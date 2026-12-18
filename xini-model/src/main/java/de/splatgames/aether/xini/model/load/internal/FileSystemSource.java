@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.load.internal;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.load.LoadProblem;
 import de.splatgames.aether.nodes.source.load.SourceLoader;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourcePolicy;
@@ -28,6 +29,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
@@ -204,9 +206,12 @@ public final class FileSystemSource implements RawSource {
     /**
      * Loads exact bytes through the sandbox and its bounded cancellation stream.
      *
+     * <p>Windows denies access when a directory is opened for reading, so a denied read of a directory gets the reason
+     * that other platforms give.
+     *
      * @param resource the canonical file identity
      * @param cancellation the cooperative token
-     * @return exact bytes or the unchanged framework problem
+     * @return exact bytes or the framework problem
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
@@ -216,7 +221,29 @@ public final class FileSystemSource implements RawSource {
         Objects.requireNonNull(resource, "resource");
         Objects.requireNonNull(cancellation, "cancellation");
         final RawRead read = ByteTransport.of(this.resolver.load(resource, cancellation));
-        return read.renamed(displayName(read.name(), this.roots));
+        return named(read, resource).renamed(displayName(read.name(), this.roots));
+    }
+
+    /**
+     * Replaces the reason of a denied read when the resource is a directory.
+     *
+     * <p>Only a failure of the file system is looked at. A refusal by the sandbox has another reason and stays as it
+     * is, so nothing is learned about a path outside the granted roots.
+     *
+     * @param read the outcome of the read
+     * @param resource the canonical file identity
+     * @return the outcome, with the reason {@code is a directory} for a directory
+     */
+    @NotNull
+    private static RawRead named(@NotNull final RawRead read, @NotNull final ResourceId resource) {
+        final LoadProblem problem = read.problem();
+        if (problem == null || !"access denied".equals(problem.detail())) {
+            return read;
+        }
+        final Path path = resource.toPath();
+        return path == null || !Files.isDirectory(path) ? read
+                : RawRead.failed(new LoadProblem(problem.name(), problem.kind(), problem.byteOffset(),
+                        "is a directory"));
     }
 
     /**
