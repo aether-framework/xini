@@ -42,7 +42,7 @@ class ScriptCeilingTest {
                 .withBelow(ResourceId.parse("mem:/a"), ScriptMode.TEXT)
                 .withBelow(ResourceId.parse("mem:/a/b/"), ScriptMode.DENY);
         final ScriptCeiling fileCeiling = ScriptCeiling.silent()
-                .withBelow(ResourceId.file(Path.of("/tmp/conf")), ScriptMode.ALLOW);
+                .withBelow(ResourceId.file(Path.of("/tmp/conf").toAbsolutePath()), ScriptMode.ALLOW);
 
         assertAll(
                 () -> assertThat(ceiling.fallback()).isEqualTo(ScriptMode.ALLOW),
@@ -55,9 +55,9 @@ class ScriptCeilingTest {
                         .isEqualTo(ScriptMode.TEXT),
                 () -> assertThat(ceiling.grantFor(ResourceId.parse("mem:/own/x.xini")))
                         .isEqualTo(ScriptMode.ALLOW),
-                () -> assertThat(fileCeiling.grantFor(ResourceId.file(Path.of("/tmp/conf/app.xini"))))
+                () -> assertThat(fileCeiling.grantFor(ResourceId.file(Path.of("/tmp/conf/app.xini").toAbsolutePath())))
                         .isEqualTo(ScriptMode.ALLOW),
-                () -> assertThat(fileCeiling.grantFor(ResourceId.file(Path.of("/tmp/confx/app.xini"))))
+                () -> assertThat(fileCeiling.grantFor(ResourceId.file(Path.of("/tmp/confx/app.xini").toAbsolutePath())))
                         .isEqualTo(ScriptMode.DENY),
                 () -> assertThat(ceiling)
                         .hasToString("ScriptCeiling[allow, 2 grants]"));

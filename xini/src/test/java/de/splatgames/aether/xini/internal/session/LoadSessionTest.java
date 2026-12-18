@@ -27,6 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
@@ -111,7 +112,11 @@ class LoadSessionTest {
         final LoadOutcome childOfFile = LoadSession.load(LoadSettings.defaults(),
                 LoadRoot.file(file.resolve("child.ini")));
         assertThat(fileSystemRoot.failure().summary()).contains("XINI1405").contains("the path is a directory");
-        assertThat(childOfFile.failure().summary()).contains("XINI1405").contains("the path cannot be resolved");
+        // Windows reports a path below a file as missing
+        assertThat(childOfFile.failure().summary()).contains("XINI1405").containsAnyOf(
+                FileSystems.getDefault().supportedFileAttributeViews().contains("posix")
+                        ? new String[]{"the path cannot be resolved"}
+                        : new String[]{"the path cannot be resolved", "the file does not exist"});
     }
 
     @Test

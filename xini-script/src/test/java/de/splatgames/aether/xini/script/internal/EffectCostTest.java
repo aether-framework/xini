@@ -22,6 +22,7 @@ import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.script.internal.key.KeyLoads;
+import de.splatgames.aether.xini.script.support.CpuCost;
 import de.splatgames.aether.xini.script.support.ScriptLoads;
 import de.splatgames.aether.xini.script.type.HostGrants;
 import org.jetbrains.annotations.NotNull;
@@ -30,7 +31,6 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.Map;
 
@@ -101,9 +101,7 @@ class EffectCostTest {
             final KeyLoads loads = grants.equals(HostGrants.NONE) ? KeyLoads.script(text)
                     : KeyLoads.of(ScriptLoads.files(Map.of("root.xini", KeyLoads.ALLOW + text), "root.xini",
                     XiniSymbols.platform(), Cancellation.NONE, ScriptCeiling.of(ScriptMode.ALLOW), grants));
-            final long started = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-            loads.checked();
-            best = Math.min(best, ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - started);
+            best = Math.min(best, CpuCost.of(loads::checked));
         }
         return best;
     }

@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.support.CpuCost;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,6 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.lang.management.ManagementFactory;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,11 +56,11 @@ class ConfigurationCostTest {
         for (int run = 0; run < 3; run++) {
             final KeyLoads loads = KeyLoads.script(text.toString());
             assertThat(loads.keyScript("root.xini", "s0.f").node()).isNotNull();
-            final long started = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-            for (int index = 0; index < count; index++) {
-                loads.keyScript("root.xini", "s" + index + ".f");
-            }
-            best = Math.min(best, ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - started);
+            best = Math.min(best, CpuCost.of(() -> {
+                for (int index = 0; index < count; index++) {
+                    loads.keyScript("root.xini", "s" + index + ".f");
+                }
+            }));
         }
         assertThat(KeyLoads.script(text.toString()).keyScript("root.xini", "s" + (count - 1) + ".f").section())
                 .isEqualTo(XiniPath.of("s" + (count - 1)));
@@ -86,9 +86,7 @@ class ConfigurationCostTest {
         for (int run = 0; run < 3; run++) {
             final KeyLoads loads = KeyLoads.script(text);
             loads.table();
-            final long started = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-            loads.dependencies();
-            best = Math.min(best, ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - started);
+            best = Math.min(best, CpuCost.of(loads::dependencies));
         }
         return best;
     }
@@ -179,10 +177,9 @@ class ConfigurationCostTest {
             assertThat(loads.table()).isNotNull();
             assertThat(loads.load().evaluator().get(XiniScriptQueries.EXTERN_DECLARATIONS, loads.file("root.xini")))
                     .isNotNull();
-            final long started = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-            assertThat(loads.load().evaluator().get(XiniScriptQueries.EXTERN_BINDINGS, loads.load().key()))
-                    .isNotNull();
-            best = Math.min(best, ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - started);
+            best = Math.min(best, CpuCost.of(() ->
+                    assertThat(loads.load().evaluator().get(XiniScriptQueries.EXTERN_BINDINGS, loads.load().key()))
+                            .isNotNull()));
         }
         return best;
     }

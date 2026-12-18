@@ -28,14 +28,15 @@ import de.splatgames.aether.xini.script.audit.AuditedFile;
 import de.splatgames.aether.xini.script.audit.AuditedScript;
 import de.splatgames.aether.xini.script.audit.XiniAuditReport;
 import de.splatgames.aether.xini.script.internal.AuditLoads;
+import de.splatgames.aether.xini.script.support.CpuCost;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -123,10 +124,9 @@ class AuditCostTest {
      */
     private static long cost(final int definitions) {
         final AuditLoads loads = load(definitions);
-        final long started = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-        final XiniAuditReport report = loads.audit();
-        final long spent = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - started;
-        assertThat(report.scripts()).hasSize(definitions / 5 * 3);
+        final AtomicReference<XiniAuditReport> report = new AtomicReference<>();
+        final long spent = CpuCost.of(() -> report.set(loads.audit()));
+        assertThat(report.get().scripts()).hasSize(definitions / 5 * 3);
         return spent;
     }
 

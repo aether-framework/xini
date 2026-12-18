@@ -460,6 +460,9 @@ class XiniMapTest {
     /**
      * Measures the processor time of an operation on the current thread.
      *
+     * <p>The clock of a thread may advance by about 16 milliseconds at once. A run of less than five such steps is
+     * measured by the elapsed time, which is never less than the processor time.
+     *
      * @param operation operation to run ten times
      * @return nanoseconds of the fastest run
      */
@@ -467,9 +470,12 @@ class XiniMapTest {
         final ThreadMXBean threads = ManagementFactory.getThreadMXBean();
         long fastest = Long.MAX_VALUE;
         for (int run = 0; run < 10; run++) {
+            final long begun = System.nanoTime();
             final long before = threads.getCurrentThreadCpuTime();
             operation.run();
-            fastest = Math.min(fastest, threads.getCurrentThreadCpuTime() - before);
+            final long spent = threads.getCurrentThreadCpuTime() - before;
+            final long elapsed = System.nanoTime() - begun;
+            fastest = Math.min(fastest, spent >= 80_000_000L ? spent : elapsed);
         }
         return Math.max(1L, fastest);
     }

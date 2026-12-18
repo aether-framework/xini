@@ -20,6 +20,7 @@ import de.splatgames.aether.xini.script.KeyDependencies;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.internal.graph.TypeOrder;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
+import de.splatgames.aether.xini.script.support.CpuCost;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -29,7 +30,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -405,9 +405,8 @@ class KeyDependencyTest {
         for (int run = 0; run < 3; run++) {
             final KeyLoads loads = KeyLoads.script(chain(count, annotation));
             loads.table();
-            final long started = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-            loads.load().evaluator().get(XiniScriptQueries.KEY_DEPENDENCIES, loads.load().key());
-            best = Math.min(best, ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - started);
+            best = Math.min(best, CpuCost.of(() ->
+                    loads.load().evaluator().get(XiniScriptQueries.KEY_DEPENDENCIES, loads.load().key())));
         }
         return best;
     }
