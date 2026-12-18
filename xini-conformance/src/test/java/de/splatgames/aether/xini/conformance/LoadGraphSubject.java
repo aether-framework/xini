@@ -374,12 +374,32 @@ final class LoadGraphSubject implements CaseSubject {
     /**
      * Renders accumulated diagnostics, as summaries when a source holds a secret.
      *
+     * <p>The expected files are written for a host without drive letters.
+     *
      * @param loaded completed load
      * @return human diagnostic snapshot
      */
     @NotNull
     private static String rendered(@NotNull final Loaded loaded) {
-        return RenderedView.render(loaded.graph(), loaded.diagnostics());
+        final String text = RenderedView.render(loaded.graph(), loaded.diagnostics());
+        return java.io.File.separatorChar == '\\' ? withoutDrives(text) : text;
+    }
+
+    /**
+     * Replaces the notes that name a missing root on a host with drive letters by those of a host without them.
+     *
+     * <p>A case is loaded from memory, which grants no root. A host with drives then denies a drive path because no
+     * root is granted and a rooted path because it names no drive. A host without drives denies a drive path because
+     * it has no drives and a rooted path because no root is granted. So each note has exactly one counterpart.
+     *
+     * @param text rendered diagnostics of a host with drive letters
+     * @return the same text as a host without drive letters renders it
+     */
+    @NotNull
+    static String withoutDrives(@NotNull final String text) {
+        return text.replace("= note: no file-system root is granted\n",
+                        "= note: drive letters exist only on Windows file systems\n")
+                .replace("= note: this path names no drive\n", "= note: no file-system root is granted\n");
     }
 
     /**

@@ -97,6 +97,20 @@ final class LoadGraphSubjectTest {
     }
 
     @Test
+    @DisplayName("the notes of a host with drive letters are turned into those of a host without them")
+    void driveNotesAreTranslated() {
+        assertThat(LoadGraphSubject.withoutDrives("""
+                  | = note: no file-system root is granted
+                  | = note: this path names no drive
+                  | = note: framework code: AN0401
+                """)).isEqualTo("""
+                  | = note: drive letters exist only on Windows file systems
+                  | = note: no file-system root is granted
+                  | = note: framework code: AN0401
+                """);
+    }
+
+    @Test
     @DisplayName("the host ceiling controls whether requested scripts are permitted")
     void hostCeilingAffectsScripts(@NotNull @TempDir final Path root) throws IOException {
         final String input = "#xini 1\n#scripts allow\nvalue = ${NOPE}\n";

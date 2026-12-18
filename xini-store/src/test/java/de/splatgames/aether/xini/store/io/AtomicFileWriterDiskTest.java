@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
@@ -131,6 +132,9 @@ class AtomicFileWriterDiskTest {
         Arrays.fill(first, (byte) 'x');
         Arrays.fill(second, (byte) 'y');
         Files.write(file, first);
+        // Windows replaces no file that is open and may refuse to open one that is being replaced; the pause leaves
+        // the writer a gap, and a refused read is no partial content
+        final boolean windows = "\\".equals(file.getFileSystem().getSeparator());
         final AtomicBoolean stop = new AtomicBoolean();
         final AtomicReference<Throwable> readerFailure = new AtomicReference<>();
         final AtomicInteger reads = new AtomicInteger();
@@ -141,7 +145,16 @@ class AtomicFileWriterDiskTest {
         final Thread reader = Thread.ofPlatform().daemon(true).name("atomic-file-reader").start(() -> {
             try {
                 for (int read = 0; read < 100_000 && !stop.get(); read++) {
-                    final byte[] observed = Files.readAllBytes(file);
+                    final byte[] observed;
+                    try {
+                        observed = Files.readAllBytes(file);
+                    } catch (final FileSystemException refused) {
+                        if (!windows) {
+                            throw refused;
+                        }
+                        Thread.sleep(5);
+                        continue;
+                    }
                     if (Arrays.equals(observed, first)) {
                         sawFirst.set(true);
                         firstRead.countDown();
@@ -152,6 +165,9 @@ class AtomicFileWriterDiskTest {
                         throw new AssertionError("reader observed partial content of " + observed.length + " bytes");
                     }
                     reads.incrementAndGet();
+                    if (windows) {
+                        Thread.sleep(5);
+                    }
                 }
             } catch (final Throwable failure) {
                 readerFailure.set(failure);
@@ -162,11 +178,12 @@ class AtomicFileWriterDiskTest {
             assertThat(firstRead.await(60, TimeUnit.SECONDS)).as("reader observes the original content").isTrue();
             final AtomicFileWriter writer = AtomicFileWriter.of(XiniFileStore.disk());
             final WriteOutcome replacement = writer.write(file, second);
-            assertThat(replacement.status()).isEqualTo(WriteOutcome.Status.WRITTEN);
+            assertThat(replacement.status()).as("first write: %s", replacement).isEqualTo(WriteOutcome.Status.WRITTEN);
             assertThat(secondRead.await(60, TimeUnit.SECONDS)).as("reader observes replacement content").isTrue();
             for (int write = 1; write < 300; write++) {
                 final WriteOutcome outcome = writer.write(file, (write & 1) == 0 ? second : first);
-                assertThat(outcome.status()).isEqualTo(WriteOutcome.Status.WRITTEN);
+                assertThat(outcome.status()).as("write %s: %s", write, outcome)
+                        .isEqualTo(WriteOutcome.Status.WRITTEN);
             }
         } finally {
             stop.set(true);

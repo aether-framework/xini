@@ -284,7 +284,8 @@ class HowToSamplesTest {
         try (PrintStream stream = new PrintStream(printed, true, StandardCharsets.UTF_8)) {
             ConditionsHowTo.printLimit(config.resolve("server.xini"), stream);
         }
-        assertEquals(SampleFiles.read(BASE + "conditions/output.txt"), printed.toString(StandardCharsets.UTF_8));
+        assertEquals(SampleFiles.read(BASE + "conditions/output.txt"),
+                printed.toString(StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n"));
 
         final Path wrong = SampleFiles.copy(this.tempDir.resolve("wrong"), BASE + "conditions/wrong/config/",
                 "server.xini");

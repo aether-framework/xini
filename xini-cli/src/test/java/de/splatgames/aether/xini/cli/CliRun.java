@@ -66,7 +66,8 @@ record CliRun(int status, @NotNull String out, @NotNull String err) {
     @NotNull
     static List<String> positions(@NotNull final String report) {
         return report.lines().map(POSITION::matcher).filter(Matcher::find)
-                .map(match -> match.group(1) + " " + match.group(2) + " " + match.group(3) + ":" + match.group(4))
+                .map(match -> match.group(1) + " " + match.group(2).replace("\\\\", "\\")
+                        + " " + match.group(3) + ":" + match.group(4))
                 .toList();
     }
 }

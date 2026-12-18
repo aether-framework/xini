@@ -29,6 +29,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Verifies {@code xini migrate} on files on disk.
@@ -168,15 +169,23 @@ class MigrateCommandTest {
     }
 
     @Test
-    @DisplayName("a missing input is XINI7108 with exit 3, and a control character in a name is not printed")
-    void readFailure(@TempDir @NotNull final Path directory) throws IOException {
-        Files.writeString(directory.resolve("bell\u0007.ini"), "#xini 1\n");
+    @DisplayName("a missing input is XINI7108 with exit 3")
+    void readFailure(@TempDir @NotNull final Path directory) {
         final CliRun missing = CliRun.run(directory, "migrate", "absent.ini");
-        final CliRun bell = CliRun.run(directory, "migrate", "bell\u0007.ini");
         assertAll(
                 () -> assertThat(missing.status()).isEqualTo(3),
                 () -> assertThat(missing.err())
-                        .isEqualTo("error[XINI7108]: cannot read `absent.ini`: the file does not exist\n"),
+                        .isEqualTo("error[XINI7108]: cannot read `absent.ini`: the file does not exist\n"));
+    }
+
+    @Test
+    @DisplayName("a control character in a name is not printed")
+    void controlCharacterInAName(@TempDir @NotNull final Path directory) throws IOException {
+        assumeTrue("/".equals(directory.getFileSystem().getSeparator()),
+                "Windows allows no control character in a file name");
+        Files.writeString(directory.resolve("bell\u0007.ini"), "#xini 1\n");
+        final CliRun bell = CliRun.run(directory, "migrate", "bell\u0007.ini");
+        assertAll(
                 () -> assertThat(bell.status()).isEqualTo(1),
                 () -> assertThat(bell.err()).contains("XINI7150").doesNotContain("\u0007"));
     }

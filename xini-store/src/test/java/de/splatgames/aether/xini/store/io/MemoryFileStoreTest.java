@@ -39,12 +39,12 @@ class MemoryFileStoreTest {
     @DisplayName("the fixture creates writes replaces forces waits and deletes according to the seam")
     void followsTheSeam() throws Exception {
         final MemoryFileStore store = new MemoryFileStore();
-        final Path target = Path.of("/conf/app.ini");
+        final Path target = Path.of("/conf/app.ini").toAbsolutePath();
         final Path temp = store.createTemp(target);
 
         store.write(temp, "new".getBytes(StandardCharsets.UTF_8));
         store.replace(temp, target);
-        store.forceDirectory(Path.of("/conf"));
+        store.forceDirectory(target.getParent());
         store.sleep(50);
         store.delete(target);
 
@@ -52,7 +52,7 @@ class MemoryFileStoreTest {
                 () -> assertThat(temp.getFileName().toString()).isEqualTo(".xini-0000000000000001.tmp"),
                 () -> assertThat(store.created()).containsExactly(temp),
                 () -> assertThat(store.paths()).isEmpty(),
-                () -> assertThat(store.forcedDirectories()).containsExactly(Path.of("/conf")),
+                () -> assertThat(store.forcedDirectories()).containsExactly(target.getParent()),
                 () -> assertThat(store.sleeps()).containsExactly(50L),
                 () -> assertThat(store.deleted()).containsExactly(target));
     }
@@ -61,7 +61,7 @@ class MemoryFileStoreTest {
     @DisplayName("fixture data is copied and read-only paths are rejected")
     void copiesDataAndTracksWritability() {
         final MemoryFileStore store = new MemoryFileStore();
-        final Path target = Path.of("/conf/app.ini");
+        final Path target = Path.of("/conf/app.ini").toAbsolutePath();
         final byte[] bytes = "old".getBytes(StandardCharsets.UTF_8);
         store.put(target, bytes);
         bytes[0] = 'x';

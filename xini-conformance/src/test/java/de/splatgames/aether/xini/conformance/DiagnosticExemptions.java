@@ -183,14 +183,14 @@ final class DiagnosticExemptions {
         final String source;
         try {
             if (!Files.isRegularFile(file)) {
-                throw new IllegalArgumentException(where + "no test source " + project.relativize(file));
+                throw new IllegalArgumentException(where + "no test source " + relative(project, file));
             }
             source = Files.readString(file, StandardCharsets.UTF_8);
         } catch (final IOException exception) {
             throw new UncheckedIOException("cannot read " + file, exception);
         }
         if (!source.contains("void " + matcher.group(3) + "(")) {
-            throw new IllegalArgumentException(where + project.relativize(file) + " declares no method "
+            throw new IllegalArgumentException(where + relative(project, file) + " declares no method "
                     + matcher.group(3));
         }
     }
@@ -219,13 +219,25 @@ final class DiagnosticExemptions {
             try {
                 final String text = Files.readString(source, StandardCharsets.UTF_8);
                 if (!Pattern.compile("\\b" + Pattern.quote(member) + "\\(").matcher(text).find()) {
-                    throw new IllegalArgumentException(where + project.relativize(source) + " declares no member "
+                    throw new IllegalArgumentException(where + relative(project, source) + " declares no member "
                             + member);
                 }
             } catch (final IOException exception) {
                 throw new UncheckedIOException("cannot read " + source, exception);
             }
         }
+    }
+
+    /**
+     * Names a file below the project with forward slashes on every platform.
+     *
+     * @param project project directory
+     * @param file file below the project
+     * @return the relative name
+     */
+    @NotNull
+    private static String relative(@NotNull final Path project, @NotNull final Path file) {
+        return project.relativize(file).toString().replace(java.io.File.separatorChar, '/');
     }
 
     /**

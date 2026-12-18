@@ -48,7 +48,7 @@ class AtomicFileWriterTest {
     /**
      * Target shared by scenarios.
      */
-    private static final Path TARGET = Path.of("/conf/app.ini");
+    private static final Path TARGET = Path.of("/conf/app.ini").toAbsolutePath();
 
     /**
      * Prior bytes shared by scenarios.
@@ -73,7 +73,7 @@ class AtomicFileWriterTest {
                         "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437")),
                 () -> assertThat(memory.bytes(TARGET)).containsExactly(NEW),
                 () -> assertThat(memory.paths()).containsExactly(TARGET),
-                () -> assertThat(memory.forcedDirectories()).containsExactly(Path.of("/conf")),
+                () -> assertThat(memory.forcedDirectories()).containsExactly(TARGET.getParent()),
                 () -> assertThat(memory.sleeps()).isEmpty());
     }
 

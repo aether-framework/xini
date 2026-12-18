@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourcePolicy;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceResolvers;
+import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -145,7 +146,9 @@ class IncludeRoutingTest {
     @DisplayName("absolute routing asks a file-system member before hosts and skips memory")
     void absoluteRoutingUsesFileSystemBeforeHostAndSkipsMemory() throws IOException {
         final Path root = this.temporaryDirectory.toRealPath();
-        final String request = root.resolve("missing.xini").toString();
+        final String request = ((IncludePathCheck.Accepted) IncludePathScanner.scan(
+                root.resolve("missing.xini").toString())).request();
+        final boolean drives = "\\".equals(root.getFileSystem().getSeparator());
         final SourceResolver files = new SourceResolver(new FileSystemSource(
                 ResourcePolicy.builder().allowRoot(root).build()));
         final AtomicInteger memoryLookups = new AtomicInteger();
@@ -157,7 +160,7 @@ class IncludeRoutingTest {
         final RecordingResolver host = new RecordingResolver(found);
         final ChainResolver chain = new ChainResolver(List.of(files, memory, host));
         assertAll(
-                () -> assertThat(IncludeRouting.resolve(chain, request, MEMORY_BASE, false)).isSameAs(found),
+                () -> assertThat(IncludeRouting.resolve(chain, request, MEMORY_BASE, drives)).isSameAs(found),
                 () -> assertThat(memoryLookups).hasValue(0),
                 () -> assertThat(host.calls()).containsExactly(request + "|mem:/dir/app.xini"));
     }

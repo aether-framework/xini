@@ -273,12 +273,12 @@ final class CaseDirectoriesTest {
     void nestedGroupsAndCasesFreezeInFullPathOrder(@NotNull @TempDir final Path root) throws IOException {
         writeCase(Files.createDirectories(root.resolve("a")), "ini", "ok", "tree", "a=1\n", ENTRY_TREE);
         writeCase(Files.createDirectories(root.resolve("B/z")), "ini", "ok", "tree", "a=1\n", ENTRY_TREE);
-        writeCase(Files.createDirectories(root.resolve("b/a")), "ini", "ok", "tree", "a=1\n", ENTRY_TREE);
-        writeCase(Files.createDirectories(root.resolve("b/x/deep")), "ini", "ok", "tree", "a=1\n", ENTRY_TREE);
-        writeCase(Files.createDirectories(root.resolve("c")), "ini", "ok", "tree", "a=1\n", ENTRY_TREE);
+        writeCase(Files.createDirectories(root.resolve("c/a")), "ini", "ok", "tree", "a=1\n", ENTRY_TREE);
+        writeCase(Files.createDirectories(root.resolve("c/x/deep")), "ini", "ok", "tree", "a=1\n", ENTRY_TREE);
+        writeCase(Files.createDirectories(root.resolve("d")), "ini", "ok", "tree", "a=1\n", ENTRY_TREE);
 
         assertThat(TestNodes.run(CaseDirectories.of(root, IniSyntaxSubject.INSTANCE)).keySet())
-                .containsExactly("B/z", "a", "b/a", "b/x/deep", "c");
+                .containsExactly("B/z", "a", "c/a", "c/x/deep", "d");
     }
 
     @Test

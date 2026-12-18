@@ -43,7 +43,7 @@ class AtomicFileWriterFuzzTest {
     /**
      * Target used by every generated scenario.
      */
-    private static final Path TARGET = Path.of("/conf/app.ini");
+    private static final Path TARGET = Path.of("/conf/app.ini").toAbsolutePath();
 
     /**
      * Prior bytes used to verify untouched outcomes.
