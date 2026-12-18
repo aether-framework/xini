@@ -30,12 +30,15 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -177,7 +180,7 @@ final class DiskFileStore implements XiniFileStore {
                     return Files.createFile(candidate, PosixFilePermissions.asFileAttribute(
                             EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)));
                 }
-                return Files.createFile(candidate);
+                return restricted(target, Files.createFile(candidate));
             } catch (final FileAlreadyExistsException exists) {
                 collision = exists;
             }
@@ -220,7 +223,15 @@ final class DiskFileStore implements XiniFileStore {
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(temp, "temp");
         final PosixFileAttributeView tempView = Files.getFileAttributeView(temp, PosixFileAttributeView.class);
-        if (tempView == null || !Files.exists(target)) {
+        if (!Files.exists(target)) {
+            return;
+        }
+        if (tempView == null) {
+            final AclFileAttributeView targetAcl = Files.getFileAttributeView(target, AclFileAttributeView.class);
+            final AclFileAttributeView tempAcl = Files.getFileAttributeView(temp, AclFileAttributeView.class);
+            if (targetAcl != null && tempAcl != null) {
+                copyAcl(targetAcl, tempAcl);
+            }
             return;
         }
         final PosixFileAttributes targetAttributes = Files.readAttributes(target, PosixFileAttributes.class);
@@ -235,6 +246,48 @@ final class DiskFileStore implements XiniFileStore {
             }
         }
         Files.setPosixFilePermissions(temp, permissionsFor(targetAttributes.permissions(), groupSet));
+    }
+
+    /**
+     * Gives a new temporary file the access list of its target before any content is written.
+     *
+     * @param target target whose access list is copied
+     * @param temp empty temporary file
+     * @return {@code temp}
+     * @throws IOException if the access list cannot be read or applied; the temporary file is deleted first
+     */
+    @NotNull
+    private Path restricted(@NotNull final Path target, @NotNull final Path temp) throws IOException {
+        try {
+            this.copyPermissions(target, temp);
+        } catch (final IOException failure) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (final IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+        return temp;
+    }
+
+    /**
+     * Copies an access list, unless both files have the same one.
+     *
+     * <p>A file that inherits everything from its directory gives the temporary file the same list, which is then left
+     * alone and keeps inheriting. An empty list is never copied: the platform reports it also for a file without any
+     * restriction, and applied to the temporary file it would lock everyone out.
+     *
+     * @param target access list of the target
+     * @param temp access list of the temporary file
+     * @throws IOException if an access list cannot be read or applied
+     */
+    static void copyAcl(@NotNull final AclFileAttributeView target, @NotNull final AclFileAttributeView temp)
+            throws IOException {
+        final List<AclEntry> wanted = target.getAcl();
+        if (!wanted.isEmpty() && !wanted.equals(temp.getAcl())) {
+            temp.setAcl(wanted);
+        }
     }
 
     /**

@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.store.io;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -31,11 +32,17 @@ import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.StringTokenizer;
 import java.util.concurrent.atomic.AtomicLong;
@@ -195,6 +202,68 @@ class DiskFileStoreTest {
     }
 
     @Test
+    @DisplayName("an access list is copied only when it differs, and an empty one never")
+    void copiesADifferentAccessList() throws IOException {
+        final List<AclEntry> owner = List.of(entry("owner"));
+        final List<AclEntry> inherited = List.of(entry("owner"), entry("everyone"));
+        final FakeAcl restricted = new FakeAcl(inherited);
+        final FakeAcl same = new FakeAcl(inherited);
+        final FakeAcl unrestricted = new FakeAcl(inherited);
+
+        DiskFileStore.copyAcl(new FakeAcl(owner), restricted);
+        DiskFileStore.copyAcl(new FakeAcl(inherited), same);
+        DiskFileStore.copyAcl(new FakeAcl(List.of()), unrestricted);
+
+        assertAll(
+                () -> assertThat(restricted.getAcl()).isEqualTo(owner),
+                () -> assertThat(restricted.changes).isEqualTo(1),
+                () -> assertThat(same.changes).isZero(),
+                () -> assertThat(unrestricted.changes).isZero());
+    }
+
+    @Test
+    @Tag("windows")
+    @DisplayName("replacement keeps an access list that is stricter than the one of the directory")
+    void keepsAStricterAccessList() throws IOException {
+        final Path directory = this.tempDir.toRealPath();
+        assumeTrue(Files.getFileAttributeView(directory, PosixFileAttributeView.class) == null
+                        && Files.getFileAttributeView(directory, AclFileAttributeView.class) != null,
+                "the temporary file system has no access lists of its own");
+        final Path target = directory.resolve("secret.ini");
+        Files.write(target, new byte[]{'o'});
+        final AclFileAttributeView view = Files.getFileAttributeView(target, AclFileAttributeView.class);
+        final List<AclEntry> inherited = view.getAcl();
+        view.setAcl(List.of(AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(view.getOwner())
+                .setPermissions(EnumSet.allOf(AclEntryPermission.class)).build()));
+        final List<AclEntry> strict = view.getAcl();
+        assumeTrue(!strict.equals(inherited), "the directory already grants access to the owner only");
+
+        final Path temp = XiniFileStore.disk().createTemp(target);
+        final List<AclEntry> beforeContent = Files.getFileAttributeView(temp, AclFileAttributeView.class).getAcl();
+        XiniFileStore.disk().delete(temp);
+        final WriteOutcome outcome = AtomicFileWriter.of(XiniFileStore.disk()).write(target, new byte[]{'n'});
+
+        assertAll(
+                () -> assertThat(beforeContent).isEqualTo(strict),
+                () -> assertThat(outcome.status()).isEqualTo(WriteOutcome.Status.WRITTEN),
+                () -> assertThat(Files.readAllBytes(target)).containsExactly((byte) 'n'),
+                () -> assertThat(Files.getFileAttributeView(target, AclFileAttributeView.class).getAcl())
+                        .isEqualTo(strict));
+    }
+
+    /**
+     * Creates an entry that grants reading.
+     *
+     * @param name name of the principal
+     * @return new entry
+     */
+    @NotNull
+    private static AclEntry entry(@NotNull final String name) {
+        return AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(new FakeUser(name))
+                .setPermissions(AclEntryPermission.READ_DATA).build();
+    }
+
+    @Test
     @DisplayName("disk writing never creates and truncates shorter content")
     void writeNeverCreatesAndTruncates() throws IOException {
         final Path directory = this.tempDir.toRealPath();
@@ -285,5 +354,73 @@ class DiskFileStoreTest {
             }
         }
         return null;
+    }
+
+    /**
+     * A principal that is only a name.
+     *
+     * @param getName name of the principal
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private record FakeUser(@NotNull String getName) implements UserPrincipal {
+    }
+
+    /**
+     * An access list in memory that counts its changes.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private static final class FakeAcl implements AclFileAttributeView {
+
+        /**
+         * Current entries.
+         */
+        @NotNull
+        private List<AclEntry> entries;
+
+        /**
+         * Number of times the list was set.
+         */
+        private int changes;
+
+        /**
+         * Creates a list.
+         *
+         * @param entries initial entries
+         */
+        private FakeAcl(@NotNull final List<AclEntry> entries) {
+            this.entries = entries;
+        }
+
+        @NotNull
+        @Override
+        public String name() {
+            return "acl";
+        }
+
+        @NotNull
+        @Override
+        public List<AclEntry> getAcl() {
+            return this.entries;
+        }
+
+        @Override
+        public void setAcl(@NotNull final List<AclEntry> acl) {
+            this.entries = List.copyOf(acl);
+            this.changes++;
+        }
+
+        @NotNull
+        @Override
+        public UserPrincipal getOwner() {
+            return new FakeUser("owner");
+        }
+
+        @Override
+        public void setOwner(@NotNull final UserPrincipal owner) {
+            throw new UnsupportedOperationException("the owner is never changed");
+        }
     }
 }
