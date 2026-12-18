@@ -43,6 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
 import java.nio.charset.Charset;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -174,7 +175,27 @@ public final class XiniResolvers {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static ResourceResolver fileSystem(@NotNull final ResourcePolicy policy) {
-        return new SourceResolver(new FileSystemSource(Objects.requireNonNull(policy, "policy")));
+        return fileSystem(policy, Map.of());
+    }
+
+    /**
+     * Creates a raw-byte-capturing file-system resolver that also accepts other spellings of its roots.
+     *
+     * <p>A policy grants the real path of a directory only. A host can name the same directory through a symbolic
+     * link, or through a short name on Windows. An absolute request below such a spelling is resolved below the real
+     * path. The policy still decides about every file, so a spelling that leads outside its roots is denied.
+     *
+     * @param policy the roots, symbolic-link handling and decoder
+     * @param spellings the real path by each other absolute normalized spelling of a granted directory
+     * @return a new immutable resolver
+     * @throws NullPointerException if an argument, a key or a value is {@code null}
+     */
+    @NotNull
+    @Contract(value = "_, _ -> new", pure = true)
+    public static ResourceResolver fileSystem(@NotNull final ResourcePolicy policy,
+                                              @NotNull final Map<Path, Path> spellings) {
+        return new SourceResolver(new FileSystemSource(
+                Objects.requireNonNull(policy, "policy"), Objects.requireNonNull(spellings, "spellings")));
     }
 
     /**

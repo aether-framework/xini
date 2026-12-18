@@ -18,6 +18,7 @@
 package de.splatgames.aether.xini.cli.internal;
 
 import de.splatgames.aether.xini.XiniDiagnostic;
+import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -30,7 +31,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>The name of a diagnostic's file is taken from the full {@link XiniDiagnostic#resource() resource} the facade
  * loaded, never from the bounded presented name, which can be cut and shared by two files. The path is shown relative
  * to the working directory when it lies inside it and absolute otherwise; the mapping is injective, so two files never
- * get one name.
+ * get one name. The facade names a file by its real path, so a working directory that is spelled through a symbolic
+ * link, or through a short name on Windows, is recognized by its real path too.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -44,6 +46,12 @@ final class FileNames {
     private final Path working;
 
     /**
+     * Real path of the working directory, or the directory itself when it cannot be read.
+     */
+    @NotNull
+    private final Path realWorking;
+
+    /**
      * Creates the namer of one load.
      *
      * @param working absolute working directory
@@ -51,6 +59,13 @@ final class FileNames {
      */
     FileNames(@NotNull final Path working) {
         this.working = Objects.requireNonNull(working, "working").toAbsolutePath().normalize();
+        Path real;
+        try {
+            real = this.working.toRealPath();
+        } catch (final IOException _) {
+            real = this.working;
+        }
+        this.realWorking = real;
     }
 
     /**
@@ -74,6 +89,9 @@ final class FileNames {
         }
         if (path.startsWith(this.working) && !path.equals(this.working)) {
             return this.working.relativize(path).toString();
+        }
+        if (path.startsWith(this.realWorking) && !path.equals(this.realWorking)) {
+            return this.realWorking.relativize(path).toString();
         }
         return path.toString();
     }

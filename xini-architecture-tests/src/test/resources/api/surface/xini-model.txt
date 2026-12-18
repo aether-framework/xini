@@ -783,6 +783,7 @@ experimental public final class de.splatgames.aether.xini.model.load.XiniResolve
     public static method classpath(java.lang.ClassLoader, java.lang.String, de.splatgames.aether.nodes.source.load.SourceLoader): de.splatgames.aether.nodes.source.resource.ResourceResolver
     public static method decoder(java.nio.charset.Charset, long): de.splatgames.aether.nodes.source.load.SourceLoader
     public static method fileSystem(de.splatgames.aether.nodes.source.resource.ResourcePolicy): de.splatgames.aether.nodes.source.resource.ResourceResolver
+    public static method fileSystem(de.splatgames.aether.nodes.source.resource.ResourcePolicy, java.util.Map<java.nio.file.Path, java.nio.file.Path>): de.splatgames.aether.nodes.source.resource.ResourceResolver
     public static method memory(java.util.Map<java.lang.String, byte[]>, de.splatgames.aether.nodes.source.load.SourceLoader): de.splatgames.aether.nodes.source.resource.ResourceResolver
     public static method memory(java.util.function.Function<? super java.lang.String, byte[]>, de.splatgames.aether.nodes.source.load.SourceLoader): de.splatgames.aether.nodes.source.resource.ResourceResolver
     public static method read(de.splatgames.aether.nodes.source.resource.ResourceSnapshot, de.splatgames.aether.nodes.source.ResourceId): de.splatgames.aether.xini.model.source.FileRead

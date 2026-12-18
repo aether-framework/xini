@@ -68,8 +68,10 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -269,7 +271,7 @@ public final class LoadSession {
 
         final List<Path> roots = roots(settings, realRoot, cancellation);
         final ResourceResolver fileSystem = roots.isEmpty()
-                ? null : fileSystem(roots, configured, settings.followsLinks(), cancellation);
+                ? null : fileSystem(roots, configured, settings, cancellation);
         final List<Function<? super String, byte @Nullable []>> memorySets = settings.memorySets(cancellation);
         final List<ClasspathMember> classpathMembers = settings.classpathMembers();
         final List<ResourceResolver> hostResolvers = settings.hostResolvers();
@@ -720,7 +722,7 @@ public final class LoadSession {
         Objects.requireNonNull(cancellation, "cancellation");
         final List<Path> roots = roots(Objects.requireNonNull(settings, "settings"), realRoot, cancellation);
         return roots.isEmpty() ? null : fileSystem(roots, XiniResolvers.decoder(settings.charset(),
-                settings.loadLimits().maxFileBytes()), settings.followsLinks(), cancellation);
+                settings.loadLimits().maxFileBytes()), settings, cancellation);
     }
 
     /**
@@ -793,7 +795,7 @@ public final class LoadSession {
      *
      * @param roots non-empty real or normalized roots
      * @param decoder configured decoder
-     * @param followsLinks whether links inside roots may be followed
+     * @param settings loader settings with the link policy and the directories as the host spelled them
      * @param cancellation cooperative cancellation token
      * @return one immutable file-system resolver
      */
@@ -801,16 +803,38 @@ public final class LoadSession {
     @SuppressWarnings("CheckReturnValue")
     private static ResourceResolver fileSystem(@NotNull final List<Path> roots,
                                                @NotNull final SourceLoader decoder,
-                                               final boolean followsLinks,
+                                               @NotNull final LoadSettings settings,
                                                @NotNull final Cancellation cancellation) {
         final ResourcePolicy.Builder policy = ResourcePolicy.builder();
-        policy.symlinks(followsLinks ? SymlinkPolicy.FOLLOW_WITHIN_ROOTS : SymlinkPolicy.NEVER_FOLLOW);
+        policy.symlinks(settings.followsLinks() ? SymlinkPolicy.FOLLOW_WITHIN_ROOTS : SymlinkPolicy.NEVER_FOLLOW);
         policy.loader(decoder);
         for (final Path root : roots) {
             cancellation.checkCancelled();
             policy.allowRoot(root);
         }
-        return XiniResolvers.fileSystem(policy.build());
+        return XiniResolvers.fileSystem(policy.build(), spellings(settings));
+    }
+
+    /**
+     * Collects the directories that the host granted by a spelling other than their real path.
+     *
+     * @param settings immutable loader settings
+     * @return real path by spelling, empty when every directory was named by its real path
+     */
+    @NotNull
+    private static Map<Path, Path> spellings(@NotNull final LoadSettings settings) {
+        final List<Path> granted = new ArrayList<>(settings.allowedRoots());
+        if (settings.jail() != null) {
+            granted.add(settings.jail());
+        }
+        final Map<Path, Path> result = new HashMap<>();
+        for (final Path directory : granted) {
+            final Path real = realPath(directory);
+            if (!real.equals(directory)) {
+                result.put(directory, real);
+            }
+        }
+        return result;
     }
 
     /**

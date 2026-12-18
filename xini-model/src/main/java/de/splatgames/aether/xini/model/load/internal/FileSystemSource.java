@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -69,13 +70,31 @@ public final class FileSystemSource implements RawSource {
     private final List<Path> roots;
 
     /**
-     * Rebuilds a policy around a byte-preserving transport loader.
+     * The real path of each directory that the host named by another spelling.
+     */
+    @NotNull
+    private final Map<Path, Path> spellings;
+
+    /**
+     * Rebuilds a policy whose roots are named by their real paths only.
      *
      * @param policy the host's roots, links and decoder policy
      * @throws NullPointerException if {@code policy} is {@code null}
      */
     public FileSystemSource(@NotNull final ResourcePolicy policy) {
+        this(policy, Map.of());
+    }
+
+    /**
+     * Rebuilds a policy around a byte-preserving transport loader.
+     *
+     * @param policy the host's roots, links and decoder policy
+     * @param spellings real path by absolute normalized spelling of a granted directory
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public FileSystemSource(@NotNull final ResourcePolicy policy, @NotNull final Map<Path, Path> spellings) {
         Objects.requireNonNull(policy, "policy");
+        this.spellings = Map.copyOf(Objects.requireNonNull(spellings, "spellings"));
         this.decoder = policy.loader();
         this.absolute = !policy.roots().isEmpty();
         this.roots = List.copyOf(policy.roots());
@@ -134,7 +153,10 @@ public final class FileSystemSource implements RawSource {
     }
 
     /**
-     * Delegates sandboxed resolution unchanged.
+     * Delegates sandboxed resolution.
+     *
+     * <p>An absolute request below a spelling of a granted directory is passed on below the real path of that
+     * directory. The sandbox alone decides about the result, so a spelling never widens what it grants.
      *
      * @param request the request spelling
      * @param base an owned file identity, or {@code null}
@@ -144,7 +166,39 @@ public final class FileSystemSource implements RawSource {
     @NotNull
     @Override
     public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
-        return this.resolver.resolve(Objects.requireNonNull(request, "request"), base);
+        return this.resolver.resolve(this.real(Objects.requireNonNull(request, "request")), base);
+    }
+
+    /**
+     * Replaces the spelling of a granted directory at the start of an absolute request by its real path.
+     *
+     * <p>The longest matching spelling wins. A request that already lies below a granted root stays as written.
+     *
+     * @param request the request spelling
+     * @return the request below the real path, or {@code request} itself when no spelling applies
+     */
+    @NotNull
+    private String real(@NotNull final String request) {
+        if (this.spellings.isEmpty()) {
+            return request;
+        }
+        final Path path;
+        try {
+            path = Path.of(request);
+        } catch (final InvalidPathException _) {
+            return request;
+        }
+        if (!path.isAbsolute() || this.roots.stream().anyMatch(path::startsWith)) {
+            return request;
+        }
+        Path spelling = null;
+        for (final Path candidate : this.spellings.keySet()) {
+            if (path.startsWith(candidate)
+                    && (spelling == null || candidate.getNameCount() > spelling.getNameCount())) {
+                spelling = candidate;
+            }
+        }
+        return spelling == null ? request : this.spellings.get(spelling).resolve(spelling.relativize(path)).toString();
     }
 
     /**

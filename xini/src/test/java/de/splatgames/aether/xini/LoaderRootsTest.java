@@ -21,6 +21,7 @@ import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -71,6 +72,49 @@ class LoaderRootsTest {
         final XiniLoader loader = Xini.loader().allowRoot(shared).build();
         assertThat(loader.load(absoluteRoot).getString("shared")).isEqualTo("yes");
         assertThat(loader.load(relativeRoot).getString("shared")).isEqualTo("yes");
+    }
+
+    @Test
+    @Tag("symlink")
+    void grantedLinkAdmitsAbsoluteIncludesOfItsSpellingOnly() throws IOException {
+        final Path app = Files.createDirectory(this.tempDir.resolve("app"));
+        final Path real = Files.createDirectory(this.tempDir.resolve("real"));
+        Files.writeString(real.resolve("value.xini"), "shared = yes\n", StandardCharsets.UTF_8);
+        Files.writeString(this.tempDir.resolve("secret.xini"), "secret = yes\n", StandardCharsets.UTF_8);
+        final Path granted = this.tempDir.resolve("granted");
+        final Path other = this.tempDir.resolve("other");
+        try {
+            Files.createSymbolicLink(granted, real);
+            Files.createSymbolicLink(other, real);
+            Files.createSymbolicLink(real.resolve("escape.xini"), this.tempDir.resolve("secret.xini"));
+        } catch (final IOException | UnsupportedOperationException | SecurityException exception) {
+            Assumptions.assumeTrue(false, "symbolic links are unavailable: " + exception.getClass().getSimpleName());
+        }
+        final Path inside = including(app, "inside.xini", granted.resolve("value.xini"));
+        final Path ungranted = including(app, "ungranted.xini", other.resolve("value.xini"));
+        final Path escaping = including(app, "escaping.xini", granted.resolve("escape.xini"));
+        final XiniLoader allowed = Xini.loader().allowRoot(granted).build();
+        final XiniLoader jailed = Xini.loader().root(granted).allowRoot(app).build();
+
+        assertThat(allowed.load(inside).getString("shared")).isEqualTo("yes");
+        assertThat(jailed.load(inside).getString("shared")).isEqualTo("yes");
+        assertThat(allowed.tryLoad(ungranted).codes()).contains("XINI1404");
+        assertThat(allowed.tryLoad(escaping).codes()).contains("XINI1404");
+    }
+
+    /**
+     * Writes a file that includes another file by its absolute path.
+     *
+     * @param directory directory of the new file
+     * @param name name of the new file
+     * @param included absolute path to include
+     * @return path of the new file
+     * @throws IOException if the file cannot be written
+     */
+    @NotNull
+    private static Path including(@NotNull final Path directory, @NotNull final String name,
+                                  @NotNull final Path included) throws IOException {
+        return Files.writeString(directory.resolve(name), "#include '" + included + "'\n", StandardCharsets.UTF_8);
     }
 
     @Test
