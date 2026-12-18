@@ -50,7 +50,7 @@ class ScriptNestingStackTest {
             throws InterruptedException {
         final AtomicReference<Object> outcome = new AtomicReference<>("not finished");
         final SyntaxLimits limits = SyntaxLimits.defaults().withMaxNesting(limit).withMaxConditionNesting(limit)
-                .withMaxConditionalNesting(limit);
+                .withMaxConditionalNesting(limit).withMaxModeDepth(2_048);
         final Thread thread = new Thread(null, () -> {
             try {
                 outcome.set(ScriptParseSupport.parse(source, limits));
@@ -107,10 +107,12 @@ class ScriptNestingStackTest {
             + "conditionNot,conditional,unclosed,unclosedList,unclosedBlock";
 
     /**
-     * Forms whose frames are small enough for the full ceiling on a one-megabyte stack.
+     * Forms whose frames are small enough for the full ceiling on a one-megabyte stack, with room to spare.
+     *
+     * <p>The other forms need about a megabyte or more when their code was compiled quickly, whose frames are larger
+     * than interpreted ones, so whether they fit would depend on the timing of the compiler.
      */
-    private static final String LIGHT = "paren,op,tuple,block,stmt,unary,not,check,closure,condition,conditionNot,"
-            + "conditional,unclosed,unclosedList,unclosedBlock";
+    private static final String LIGHT = "unary,not,closure,condition,conditionNot,conditional";
 
     /**
      * Parses every depth around the limit and far past it and requires a parse, never an error.
@@ -150,6 +152,13 @@ class ScriptNestingStackTest {
     @ValueSource(ints = {512})
     void theCeilingHoldsOnOneMegabyteForLightForms(final int limit) throws InterruptedException {
         requireParses(LIGHT, limit, 1_048_576L);
+    }
+
+    @ParameterizedTest(name = "limit {0}")
+    @DisplayName("the ceiling holds on a sixteen-megabyte stack for every form")
+    @ValueSource(ints = {512})
+    void theCeilingHoldsOnSixteenMegabytes(final int limit) throws InterruptedException {
+        requireParses(ALL, limit, 16_777_216L);
     }
 
     @ParameterizedTest(name = "{0} past the limit reports nesting")

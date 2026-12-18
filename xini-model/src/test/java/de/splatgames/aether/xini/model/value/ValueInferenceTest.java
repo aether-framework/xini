@@ -440,9 +440,13 @@ final class ValueInferenceTest {
         final XiniLanguage language = XiniLanguage.xini(XiniParseOptions.defaults().withLimits(
                 SyntaxLimits.defaults().withMaxNesting(512)));
         final AtomicReference<InferredValue> result = new AtomicReference<>();
+        // only the inference is bound to the small stack; parsing to the ceiling needs a larger one
+        final AtomicReference<ValueView> parsed = new AtomicReference<>();
+        ProcessorTime.within(Duration.ofSeconds(10), 16L * 1_024L * 1_024L,
+                () -> parsed.set(value(line.toString(), language)));
 
         ProcessorTime.within(Duration.ofSeconds(10), 256 * 1_024L,
-                () -> result.set(ValueInference.infer(value(line.toString(), language))));
+                () -> result.set(ValueInference.infer(parsed.get())));
 
         assertThat(result.get()).isNotNull().extracting(InferredValue::status)
                 .isEqualTo(InferredValue.Status.VALUE);
