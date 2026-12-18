@@ -1,0 +1,12 @@
+id	evidence	checked
+format	xini-cli/src/test/java/de/splatgames/aether/xini/cli/FormatCommandTest.java	yes
+format-check	xini-cli/src/test/java/de/splatgames/aether/xini/cli/FormatCommandTest.java	yes
+cli-version	xini-cli/src/test/java/de/splatgames/aether/xini/cli/AllJarTest.java	yes
+check	xini-cli/src/test/java/de/splatgames/aether/xini/cli/XiniMainTest.java	yes
+explain	xini-cli/src/test/java/de/splatgames/aether/xini/cli/ExplainCommandTest.java	yes
+export-json	xini-cli/src/test/java/de/splatgames/aether/xini/cli/ExportCommandTest.java	yes
+migrate	xini-cli/src/test/java/de/splatgames/aether/xini/cli/MigrateCommandTest.java	yes
+lsp-start	editors/intellij/src/test/java/de/splatgames/aether/xini/intellij/XiniServerLocationTest.java	yes
+migrate-server	xini-examples/src/test/java/de/splatgames/aether/xini/examples/howto/HowToSamplesTest.java	yes
+vscode-install	editors/vscode/README.md	no
+maven-validate	xini-examples/src/test/java/de/splatgames/aether/xini/examples/scenario/maven/ConfigCheckBuildTest.java	yes

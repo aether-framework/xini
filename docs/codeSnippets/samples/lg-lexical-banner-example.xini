@@ -1,0 +1,6 @@
+#xini 1
+banner = """
+    Welcome to
+      XINI \
+    today
+    """

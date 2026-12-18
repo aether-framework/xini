@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[app]
+port: int = 8080
+sum = ${ answer() + 1 }
+bad: int = ${ "text" }
+script {
+    fn answer() -> int { 42 }
+}

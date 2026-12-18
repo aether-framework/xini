@@ -1,0 +1,12 @@
+evaluations total=0
+read a.y
+a.y = int 2
+evaluations a.y=1
+hits
+replace input.xini <- same.xini
+evaluations a.y=1
+hits
+read a.y
+a.y = int 2
+evaluations a.y=1
+hits a.y=1

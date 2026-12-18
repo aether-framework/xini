@@ -1,0 +1,16 @@
+error[XINI1502]: two files are named `app`
+ --> mem:/input.xini:2:9
+  |
+2 | #module app
+  |         ^^^ second file with this name
+ ::: mem:/a.xini:2:9
+  |
+2 | #module app
+  |         --- first file with this name
+  |
+  | = note: mem:/a.xini is included from here
+ ::: mem:/input.xini:3:10
+  |
+3 | #include 'a.xini'
+  |          --------
+  | = help: a name must be unique in one load; remove one include or rename one file

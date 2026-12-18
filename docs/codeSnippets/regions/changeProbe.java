@@ -1,0 +1,11 @@
+final byte[] bytes = "port = 8080\n".getBytes(StandardCharsets.UTF_8);
+final Path file = directory.resolve("server.ini");
+final FileFingerprint expected = FileFingerprint.of(bytes);
+Files.write(file, bytes);
+final ChangeProbe probe = ChangeProbe.of(XiniFileStore.disk());
+final ChangeProbe.State first = probe.check(file, expected).state();
+Files.write(file, new byte[]{'x'}, StandardOpenOption.APPEND);
+final ChangeProbe.State second = probe.check(file, expected).state();
+Files.delete(file);
+final ChangeProbe.State third = probe.check(file, expected).state();
+return List.of(first, second, third);

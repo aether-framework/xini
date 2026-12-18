@@ -1,0 +1,7 @@
+#xini 1
+#module low
+#scripts deny
+data: int = 1
+computed: int = ${ 1 }
+untyped = ${ 1 }
+fn f(x: int) -> int = x

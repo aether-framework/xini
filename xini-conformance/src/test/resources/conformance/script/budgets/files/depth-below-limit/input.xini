@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+[a]
+v: int = ${ let f = |x: int| x + 1; let g = |x: int| f(x) * 2; g(1) }

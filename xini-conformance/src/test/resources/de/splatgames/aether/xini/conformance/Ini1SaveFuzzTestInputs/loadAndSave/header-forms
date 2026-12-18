@@ -1,0 +1,8 @@
+  [indented]
+k = 1
+[trailing]  	
+k = 2
+[[double]]
+k = 3
+[]]
+k = 4

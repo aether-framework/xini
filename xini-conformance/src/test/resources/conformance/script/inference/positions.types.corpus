@@ -1,0 +1,133 @@
+===
+key-annotation-into-body
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+p: u16 = ${ 8000 + 80 }
+q = ${ 8000 + 80 }
+r: double = ${ 3 }
+---
+t.p = u16 computed declared runs
+t.q = int computed runs
+t.r = double computed declared runs
+===
+parameter-into-argument
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn wide(n: long) -> long { n }
+    fn real(x: double) -> double { x }
+}
+[t]
+a = ${ wide(5) }
+b = ${ real(5) }
+---
+t.a = long computed runs
+t.b = double computed runs
+===
+let-into-initialiser
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let x: u8 = 200; x }
+b = ${ let y: double = 1; y }
+---
+t.a = u8 computed runs
+t.b = double computed runs
+===
+result-into-tail
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn big() -> long { 5 }
+    fn small() -> u8 { 255 }
+}
+[t]
+a = ${ big() }
+b = ${ small() }
+---
+t.a = long computed runs
+t.b = u8 computed runs
+===
+result-into-return
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f(c: boolean) -> long { if c { return 1; } 2 }
+}
+[t]
+a = ${ f(true) }
+---
+t.a = long computed runs
+===
+branch-into-branch
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+c: boolean = true
+a = ${ if self.c { 1 } else { 2L } }
+b = ${ if self.c { 1.5F } else { 2 } }
+d = ${ match 1 { 1 => 3, _ => 4L } }
+---
+t.c = boolean data declared
+t.a = long computed runs
+t.b = float computed runs
+t.d = long computed runs
+===
+operand-partner
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+n: long = 5
+a = ${ self.n * 2 }
+b = ${ 2 * self.n }
+---
+t.n = long data declared
+t.a = long computed runs
+t.b = long computed runs
+===
+undeclared-key-default
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+n = 5
+m = 3000000000
+x = 1.5
+a = ${ self.n }
+b = ${ self.m }
+c = ${ self.x }
+---
+t.n = int data
+t.m = long data
+t.x = double data
+t.a = int computed runs
+t.b = long computed runs
+t.c = double computed runs
+===
+declared-key
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+n: u16 = 5
+a = ${ self.n + 1 }
+---
+t.n = u16 data declared
+t.a = u16 computed runs

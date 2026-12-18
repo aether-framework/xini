@@ -1,0 +1,18 @@
+===
+no-marker
+:error
+===
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+error XINI0006 1:1
+===
+marker
+:ok
+===
+#xini 1
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1

@@ -1,0 +1,8 @@
+error[XINI1129]: `T` is not a unit of `Ticks`
+ --> mem:/input.xini:4:12
+  |
+4 | x: Ticks = 60T
+  |            ^^^
+  |
+  | = help: did you mean `t`?
+  | = note: the units of `Ticks` are `t`, `sec`, `minute`

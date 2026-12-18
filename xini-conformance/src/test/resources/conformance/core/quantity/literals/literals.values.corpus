@@ -1,0 +1,228 @@
+===
+fraction-last
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 1minute0.5sec
+---
+x = quantity fixed Ticks 1210 | 1minute0.5sec
+===
+underscores
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 1_2sec3_4t
+---
+x = quantity fixed Ticks 274 | 1_2sec3_4t
+===
+negative-zero
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = -0t
+---
+x = quantity fixed Ticks 0 | -0t
+===
+leading-zeros
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 007t
+---
+x = text fixed string - | 007t
+error XINI1102 4:12
+===
+long-bounds
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: Ticks = 9223372036854775807t
+b: Ticks = -9223372036854775808t
+---
+a = quantity fixed Ticks 9223372036854775807 | 9223372036854775807t
+b = quantity fixed Ticks -9223372036854775808 | -9223372036854775808t
+===
+int-bounds
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: Health = 1073741823.5heart
+b: Health = -1073741824heart
+---
+a = quantity fixed Health 2147483647 | 1073741823.5heart
+b = quantity fixed Health -2147483648 | -1073741824heart
+===
+optional-value
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks? = 5t
+---
+x = quantity fixed Ticks 5 | 5t
+===
+empty-composites
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: List<Ticks> = []
+b: Map<string, Ticks> = {}
+---
+a = list fixed List<Ticks> [] | []
+b = map fixed Map<string, Ticks> {} | {}
+===
+list-forms
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: List<Ticks> = [-1minute30sec, 0.5sec, 1_000t]
+---
+a = list fixed List<Ticks> [-1800, 10, 1000] | [-1minute30sec, 0.5sec, 1_000t]
+===
+map-of-lists
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: Map<string, List<Health>> = { x = [1hp, 2heart], y = [] }
+---
+a = map fixed Map<string, List<Health>> {"x" = [1, 4], "y" = []} | { x = [1hp, 2heart], y = [] }
+===
+secret
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+secret s: Ticks = 60t
+---
+s = ***
+===
+in-section
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[g]
+x: Ticks = 1sec
+---
+g.x = quantity fixed Ticks 20 | 1sec
+===
+untyped
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+delay = 40t
+---
+delay = text fixed string - | 40t
+warning XINI1032 4:9
+===
+untyped-not-nameable
+:ok
+===
+#xini 1
+delay = 40t
+---
+delay = text fixed string - | 40t
+===
+untyped-incomplete
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+b = 30sec1minute
+---
+b = text fixed string - | 30sec1minute
+===
+untyped-string
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+delay = "40t"
+---
+delay = string fixed string - | 40t
+===
+untyped-declared-below
+:ok
+===
+#xini 1
+delay = 40t
+unit T { t = 1 }
+---
+delay = text fixed string - | 40t
+warning XINI1032 2:9
+===
+declared-string
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+delay: string = 40t
+---
+delay = text fixed string - | 40t
+===
+duration-stays
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a = 10min
+b: duration = 30s
+---
+a = duration fixed duration PT10M | 10min
+b = duration fixed duration PT30S | 30s
+===
+untyped-fraction-still-linted
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t }
+delay = 0.5t
+---
+delay = text fixed string - | 0.5t
+warning XINI1032 3:9
+===
+untyped-wrong-case-not-linted
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t }
+delay = 40T
+---
+delay = text fixed string - | 40T
+===
+untyped-out-of-range-still-linted
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t }
+delay = 9223372036854775808t
+---
+delay = text fixed string - | 9223372036854775808t
+warning XINI1032 3:9

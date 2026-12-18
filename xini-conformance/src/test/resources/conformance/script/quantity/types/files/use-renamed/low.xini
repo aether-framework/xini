@@ -1,0 +1,5 @@
+#xini 1
+#module app.low
+#scripts deny
+pub unit Lives: int { life = 1 }
+unit Secret { sct = 1 }

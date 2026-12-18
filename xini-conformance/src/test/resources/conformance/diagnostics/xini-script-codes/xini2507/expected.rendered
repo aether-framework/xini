@@ -1,0 +1,5 @@
+error[XINI2507]: `server.positive` is a `check`, not a value
+ --> mem:/input.xini:9:8
+  |
+9 | v = ${ root.server.positive }
+  |        ^^^^^^^^^^^^^^^^^^^^

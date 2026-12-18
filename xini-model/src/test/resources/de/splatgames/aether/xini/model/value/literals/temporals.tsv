@@ -1,0 +1,55 @@
+source	kind	type	value	findings
+2026-10-06	temporal	date	2026-10-06	-
+0000-01-01	temporal	date	0000-01-01	-
+9999-12-31	temporal	date	9999-12-31	-
+2024-02-29	temporal	date	2024-02-29	-
+2000-02-29	temporal	date	2000-02-29	-
+12:30	temporal	time	12:30	-
+00:00	temporal	time	00:00	-
+12:30:00	temporal	time	12:30	-
+12:30:15	temporal	time	12:30:15	-
+12:30:15.250	temporal	time	12:30:15.250	-
+12:30:15.5	temporal	time	12:30:15.500	-
+23:59:59.999999999	temporal	time	23:59:59.999999999	-
+2026-10-06T12:30	temporal	datetime	2026-10-06T12:30	-
+2026-10-06T12:30:00	temporal	datetime	2026-10-06T12:30	-
+2026-10-06T12:30:00Z	temporal	offsetdatetime	2026-10-06T12:30Z	-
+2026-10-06T12:30+02:00	temporal	offsetdatetime	2026-10-06T12:30+02:00	-
+2026-10-06T12:30:15.123456789-05:30	temporal	offsetdatetime	2026-10-06T12:30:15.123456789-05:30	-
+2026-10-06T12:30+18:00	temporal	offsetdatetime	2026-10-06T12:30+18:00	-
+2026-10-06T12:30-18:00	temporal	offsetdatetime	2026-10-06T12:30-18:00	-
+2026-10-06T12:30-00:00	temporal	offsetdatetime	2026-10-06T12:30Z	-
+2026-13-45	text	-	-	INVALID_DATE_TIME(date)
+2026-02-29	text	-	-	INVALID_DATE_TIME(date)
+1900-02-29	text	-	-	INVALID_DATE_TIME(date)
+2026-00-10	text	-	-	INVALID_DATE_TIME(date)
+2026-04-31	text	-	-	INVALID_DATE_TIME(date)
+2026-10-00	text	-	-	INVALID_DATE_TIME(date)
+24:00	text	-	-	INVALID_DATE_TIME(time)
+12:60	text	-	-	INVALID_DATE_TIME(time)
+23:59:60	text	-	-	INVALID_DATE_TIME(time)
+99:99	text	-	-	INVALID_DATE_TIME(time)
+2026-13-01T12:30	text	-	-	INVALID_DATE_TIME(date and time)
+2026-10-06T24:00	text	-	-	INVALID_DATE_TIME(date and time)
+2026-10-06T12:30+18:01	text	-	-	INVALID_DATE_TIME(date and time)
+2026-10-06T12:30+19:00	text	-	-	INVALID_DATE_TIME(date and time)
+2026-10-06T12:30+02:60	text	-	-	INVALID_DATE_TIME(date and time)
+2026-10-06t12:30	text	-	-	NEAR_LITERAL(a date and time|2026-10-06T12:30)
+2026-10-06T12:30z	text	-	-	NEAR_LITERAL(a date and time|2026-10-06T12:30Z)
+2026-10-06 12:30	text	-	-	-
+16:9	text	-	-	-
+1:30	text	-	-	-
+12:30:15.	text	-	-	-
+12:30:15.1234567890	text	-	-	-
+2026-10-6	text	-	-	-
+26-10-06	text	-	-	-
+2026/10/06	text	-	-	-
+12:30Z	text	-	-	-
+2026-10-06T	text	-	-	-
+2026-10-06T12	text	-	-	-
+2026-10-06T12:30+02	text	-	-	-
+2026-10-06T12:30+0200	text	-	-	-
+2026-10-06Z	text	-	-	-
++2026-10-06	text	-	-	-
+12:30:15,5	text	-	-	-
+2026-13-45t12:30	text	-	-	-

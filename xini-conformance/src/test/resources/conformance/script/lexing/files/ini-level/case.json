@@ -1,0 +1,1 @@
+{"level": "ini", "expect": "ok", "root": "input.ini", "host": {"ceiling": "allow"}, "snapshots": ["tokens", "tree", "diagnostics", "values"]}

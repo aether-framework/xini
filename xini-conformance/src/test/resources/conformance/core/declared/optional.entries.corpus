@@ -1,0 +1,32 @@
+===
+optional-missing
+:ok
+===
+#xini 1
+log: path?
+---
+log : path? -
+===
+optional-value
+:ok
+===
+#xini 1
+log: path? = /var/log/app
+---
+log : path? = path /var/log/app
+===
+optional-int
+:ok
+===
+#xini 1
+x: int? = 5
+---
+x : int? = int 5
+===
+empty-string
+:ok
+===
+#xini 1
+e: string =
+---
+e : string = string

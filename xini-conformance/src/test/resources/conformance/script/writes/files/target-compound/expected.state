@@ -1,0 +1,5 @@
+call a.w() = none
+  a.k = int 11
+  unsaved a.k
+call a.w() = none
+  a.k = int 21

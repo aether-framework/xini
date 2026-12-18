@@ -1,0 +1,2 @@
+error XINI0220 mem:/input.xini:2:1-2:7
+  help: to keep this line as a comment, write `# ...` or `; ...`

@@ -1,0 +1,87 @@
+===
+post-table-method
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: int = 3; n.min(3) }
+---
+error XINI2209 6:26
+===
+post-table-mix
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ self.rounds.sec + 5 }
+---
+error XINI2302 7:8
+===
+post-table-float
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 2.5.heart }
+---
+error XINI2323 6:8
+===
+post-table-long-into-int
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let big: long = 3; big.hp }
+---
+error XINI2323 6:27
+===
+post-table-duration-receiver
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 30s.ms }
+---
+error XINI2323 6:8
+===
+post-table-struct
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+script { struct Endpoint { port: int } }
+[a]
+r = ${ let p = Endpoint { port: 1 }; p.sec }
+---
+error XINI2209 7:40
+===
+post-table-ambiguous
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+unit Frames: long { fr = 1, sec = 24fr }
+[a]
+r = ${ 4.sec }
+---
+error XINI2212 7:8

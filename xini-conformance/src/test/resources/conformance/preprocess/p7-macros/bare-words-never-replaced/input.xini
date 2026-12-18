@@ -1,0 +1,7 @@
+#xini 1
+#define PORT 8080
+[PORT]
+value = PORT
+next = PORT + 1
+PORT = 1
+quoted = "PORT"

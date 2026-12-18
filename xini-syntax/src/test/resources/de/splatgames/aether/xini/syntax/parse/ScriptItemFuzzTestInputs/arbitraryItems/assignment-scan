@@ -1,0 +1,1 @@
+a + if let Some(v) = o { v } else { 0 }; x = if let Some(v) = o { v } else { 0 };

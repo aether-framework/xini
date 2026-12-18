@@ -1,0 +1,30 @@
+FILE@0..22
+  SECTION@0..22
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..16
+      KEY_TEXT@4..5 "a"
+      WHITESPACE@5..6 " "
+      EQUALS@6..7 "="
+      WHITESPACE@7..8 " "
+      PLAIN_VALUE@8..16
+        BARE_VALUE@8..9 "1"
+        NEWLINE@9..10 "\n"
+        VALUE_CONTINUATION@10..16
+          WHITESPACE@10..12 "  "
+          BARE_VALUE@12..13 "["
+          BARE_VALUE@13..14 "t"
+          BARE_VALUE@14..15 "]"
+          NEWLINE@15..16 "\n"
+    ENTRY@16..22
+      KEY_TEXT@16..17 "b"
+      WHITESPACE@17..18 " "
+      EQUALS@18..19 "="
+      WHITESPACE@19..20 " "
+      PLAIN_VALUE@20..22
+        BARE_VALUE@20..21 "2"
+        NEWLINE@21..22 "\n"
+  EOF@22..22 ""

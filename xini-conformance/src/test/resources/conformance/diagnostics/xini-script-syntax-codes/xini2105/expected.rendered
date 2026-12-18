@@ -1,0 +1,7 @@
+error[XINI2105]: `trait` is reserved for a later version of XINI
+ --> mem:/input.xini:4:5
+  |
+4 |     trait T { }
+  |     ^^^^^
+  |
+  | = help: write a different name, or a quoted segment for a key

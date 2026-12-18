@@ -1,0 +1,282 @@
+===
+composites-list-element
+:error
+===
+#xini 1
+l: List<int> = [1, 2.5]
+---
+error XINI1102 2:16
+===
+composites-nested
+:error
+===
+#xini 1
+g: List<List<int>> = [[1, 2], [3L]]
+---
+error XINI1102 2:22
+===
+composites-map-value
+:error
+===
+#xini 1
+w: Map<string, u8> = { cpu = 2, io = 300 }
+---
+error XINI1104 2:22
+===
+composites-scalar-for-list
+:error
+===
+#xini 1
+x: List<int> = 5
+---
+error XINI1102 2:16
+===
+composites-list-for-scalar
+:error
+===
+#xini 1
+x: int = [1]
+---
+error XINI1102 2:10
+===
+composites-bare-element
+:error
+===
+#xini 1
+l: List<bigint> = [123456789012345678901234567890]
+---
+error XINI1011 2:20
+warning XINI1020 2:20
+===
+declarations-without-value
+:error
+===
+#xini 1
+port: int
+---
+error XINI1106 2:1
+===
+declarations-empty-optional
+:error
+===
+#xini 1
+x: int? =
+---
+error XINI1107 2:1
+===
+declarations-twice-optional
+:error
+===
+#xini 1
+x: int?? = 1
+---
+error XINI1116 2:4
+===
+declarations-malformed-annotation
+:error
+===
+#xini 1
+k: = 1
+---
+error XINI1101 2:4
+===
+declarations-arity-list
+:error
+===
+#xini 1
+x: List = []
+---
+error XINI1101 2:4
+===
+declarations-arity-map
+:error
+===
+#xini 1
+x: Map<string> = {}
+---
+error XINI1101 2:4
+===
+declarations-arity-scalar
+:error
+===
+#xini 1
+x: int<long> = 1
+---
+error XINI1101 2:4
+===
+declarations-two-annotations
+:error
+===
+#xini 1
+k: int = 1
+k: long = 2
+---
+error XINI1201 3:1
+===
+numbers-huge-long
+:error
+===
+#xini 1
+count: long = 123456789012345678901234567890
+---
+error XINI1104 2:15
+===
+numbers-huge-suffixed-int
+:error
+===
+#xini 1
+x: int = 99999999999999999999L
+---
+error XINI1102 2:10
+===
+numbers-huge-double-inexact
+:error
+===
+#xini 1
+r: double = 100000000000000000001
+---
+error XINI1105 2:13
+===
+numbers-radix-i8
+:error
+===
+#xini 1
+m: i8 = 0xFF
+---
+error XINI1104 2:9
+===
+numbers-fixed-float-as-double
+:error
+===
+#xini 1
+x: double = 1.5F
+---
+error XINI1102 2:13
+===
+numbers-float-underflow
+:error
+===
+#xini 1
+r: float = 1e-50
+---
+error XINI1104 2:12
+===
+numbers-near-literal-typed
+:error
+===
+#xini 1
+b: bool = True
+---
+error XINI1102 2:11
+===
+table-u16-range
+:error
+===
+#xini 1
+port: u16 = 70000
+---
+error XINI1104 2:13
+===
+table-int-text
+:error
+===
+#xini 1
+port: int = 80a
+---
+error XINI1102 2:13
+===
+table-int-fixed-long
+:error
+===
+#xini 1
+n: int = 5L
+---
+error XINI1102 2:10
+===
+table-int-decimal
+:error
+===
+#xini 1
+n: int = 1.0
+---
+error XINI1102 2:10
+===
+table-double-inexact
+:error
+===
+#xini 1
+r: double = 9007199254740993
+---
+error XINI1105 2:13
+===
+table-char-two
+:error
+===
+#xini 1
+sep: char = ab
+---
+error XINI1117 2:13
+===
+table-duration-integer
+:error
+===
+#xini 1
+wait: duration = 30
+---
+error XINI1102 2:18
+===
+table-map-key
+:error
+===
+#xini 1
+m: Map<int, string> = {}
+---
+error XINI1115 2:4
+===
+table-unknown-type
+:error
+===
+#xini 1
+x: integer = 1
+---
+error XINI1100 2:4
+===
+text-types-char-empty
+:error
+===
+#xini 1
+c: char = ""
+---
+error XINI1117 2:11
+===
+text-types-char-missing
+:error
+===
+#xini 1
+c: char =
+---
+error XINI1107 2:1
+===
+text-types-path-empty
+:error
+===
+#xini 1
+p: path = ""
+---
+error XINI1113 2:11
+===
+text-types-uri-bracket
+:error
+===
+#xini 1
+api: uri = http://[::1
+---
+error XINI1113 2:12
+===
+text-types-string-list
+:error
+===
+#xini 1
+s: string = [1]
+---
+error XINI1102 2:13

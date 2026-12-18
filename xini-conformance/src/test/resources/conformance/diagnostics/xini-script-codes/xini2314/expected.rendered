@@ -1,0 +1,5 @@
+error[XINI2314]: cannot negate a value of unsigned type `Px`
+ --> mem:/input.xini:4:25
+  |
+4 | r = ${ let p: Px = 5px; -p }
+  |                         ^^

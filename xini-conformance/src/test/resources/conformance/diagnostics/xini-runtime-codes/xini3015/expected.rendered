@@ -1,0 +1,7 @@
+error[XINI3015]: deadline of `200ms` exceeded while evaluating `a.v`
+  |
+  | = help: the limit is set with `ScriptLimits.withDeadline`
+  | = note: the evaluator reports AN0656
+  | = note: while evaluating a.v
+  | = note: read by getInt("a.v")
+  | = note: in `<main>`

@@ -1,0 +1,5 @@
+error[XINI1212]: section blocks are reserved
+ --> mem:/input.xini:2:5
+  |
+2 | [a] {
+  |     ^

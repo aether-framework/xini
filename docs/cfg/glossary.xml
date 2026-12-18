@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE terms SYSTEM "https://resources.jetbrains.com/writerside/1.0/glossary.dtd">
+<terms>
+    <term name="codec">The piece that turns a configuration value into an application value and back.</term>
+    <term name="conditional symbol">A name that a conditional group tests, defined by the file, the host or XINI itself.</term>
+    <term name="conformance case">An input file of the XINI conformance suite with its committed expectation, which proves one rule of the language.</term>
+    <term name="header">The lines at the top of a file that hold its directives, before the first key or section.</term>
+    <term name="host function">A function of the application that a script calls after the file declares it and the loader grants it.</term>
+    <term name="include graph">The files one load reads, with an edge from every including file to each file it includes.</term>
+    <term name="language level">The grammar a file is read with: plain INI or XINI.</term>
+    <term name="loader">The object that loads configurations, all with the same options.</term>
+    <term name="modifier">A keyword before a key or a section that changes how it may be overridden, read or written.</term>
+    <term name="module name">The name a file gives itself so that other files can include it by that name.</term>
+    <term name="path">The full name of a key or a section, made of its section names and its key name.</term>
+    <term name="quantity">A number together with a unit of its quantity type, such as a length or a mass.</term>
+    <term name="quantity type">A kind of measure that a file declares, with its base unit and the units derived from it.</term>
+    <term name="script ceiling">The most a host lets the files below a directory, or a named module, do with scripts.</term>
+    <term name="script mode">What a file asks for its scripts: run them, show them as text, or refuse them.</term>
+    <term name="section path">The path that a section header sets as the prefix of the keys below it.</term>
+    <term name="snapshot">An unchangeable view of one version of a configuration.</term>
+    <term name="unit">A named measure of a quantity type, with its factor to the base unit.</term>
+    <term name="unit literal">An amount written with the units of a quantity type, such as 1minute30sec.</term>
+    <term name="worker task">The class that runs scripts in a worker process and owns the grants those scripts receive.</term>
+</terms>

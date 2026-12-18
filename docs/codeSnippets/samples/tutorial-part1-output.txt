@@ -1,0 +1,2 @@
+[0.0.0.0, 8080, 64, Welcome aboard, jdbc:postgresql://db/harbor, 8]
+diagnostics []

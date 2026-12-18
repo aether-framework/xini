@@ -1,0 +1,4 @@
+#xini 1
+[db]
+b = 2
+shared = "b"

@@ -1,0 +1,5 @@
+v013 = integer adaptable long -9223372036854775808 | -9223372036854775808
+v014 = text fixed string - | 18446744073709551616
+v015 = text fixed string - | -9223372036854775809
+warning XINI1020 3:8
+warning XINI1020 4:8

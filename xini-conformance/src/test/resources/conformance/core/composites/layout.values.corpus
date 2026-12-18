@@ -1,0 +1,59 @@
+===
+list-lines
+:ok
+===
+#xini 1
+x = [
+  1,
+  2,
+]
+---
+x = list fixed List<int> [1, 2] | [\u{000A}  1,\u{000A}  2,\u{000A}]
+===
+list-comments
+:ok
+===
+#xini 1
+x = [1, ; one
+  2 # two
+]
+---
+x = list fixed List<int> [1, 2] | [1, ; one\u{000A}  2 # two\u{000A}]
+===
+map-lines
+:ok
+===
+#xini 1
+x = {
+ a = 1,
+ b = 2,
+}
+---
+x = map fixed Map<string, int> {"a" = 1, "b" = 2} | {\u{000A} a = 1,\u{000A} b = 2,\u{000A}}
+===
+map-comments
+:ok
+===
+#xini 1
+x = {a = 1, # one
+ b = 2}
+---
+x = map fixed Map<string, int> {"a" = 1, "b" = 2} | {a = 1, # one\u{000A} b = 2}
+===
+nested
+:ok
+===
+#xini 1
+x = [{a = [1, 2]}, {a = [3, 4]}]
+---
+x = list fixed List<Map<string, List<int>>> [{"a" = [1, 2]}, {"a" = [3, 4]}] | [{a = [1, 2]}, {a = [3, 4]}]
+===
+raw-block-element
+:ok
+===
+#xini 1
+x = ['''
+ a
+ ''']
+---
+x = list fixed List<string> ["a\u{000A}"] | ['''\u{000A} a\u{000A} ''']

@@ -1,0 +1,5 @@
+error[XINI1725]: condition nested deeper than 1
+ --> mem:/input.xini:2:6
+  |
+2 | #if ((true))
+  |      ^

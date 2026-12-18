@@ -1,0 +1,42 @@
+===
+map-03
+:error
+===
+#xini 1
+m = { a = 1, a = 2 }
+---
+error XINI1013 2:14
+===
+map-04
+:error
+===
+#xini 1
+m = { a = 1, b = "x" }
+---
+error XINI1012 2:18
+===
+map-05
+:error
+===
+#xini 1
+m = { a: 1 }
+---
+error XINI1010 2:10
+===
+map-06
+:error
+===
+#xini 1
+fmt = {0} of {1}
+---
+error XINI1010 2:9
+error XINI0026 2:11
+===
+map-08
+:error
+===
+#xini 1
+identity = { a = 1, "a" = 2, 'a' = 3 }
+---
+error XINI1013 2:21
+error XINI1013 2:30

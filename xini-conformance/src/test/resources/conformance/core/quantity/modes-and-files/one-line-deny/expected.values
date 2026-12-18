@@ -1,0 +1,3 @@
+plain = text fixed string - | 40t
+typed = quantity fixed Ticks 40 | 40t
+over = quantity fixed Ticks 40 | 40t

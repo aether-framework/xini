@@ -1,0 +1,9 @@
+error[XINI1108]: `port` is declared `int` in mem:/base.xini and `long` here
+ --> mem:/input.xini:3:7
+  |
+3 | port: long = 81
+  |       ^^^^
+ ::: mem:/base.xini:2:7
+  |
+2 | port: int = 80
+  |       --- declared here

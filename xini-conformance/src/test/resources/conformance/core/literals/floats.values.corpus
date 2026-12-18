@@ -1,0 +1,316 @@
+===
+floats-001
+:ok
+===
+#xini 1
+v001 = 0.75
+v002 = 1.10
+v003 = 1e3
+---
+v001 = float adaptable double 0.75 | 0.75
+v002 = float adaptable double 1.1 | 1.10
+v003 = float adaptable double 1000.0 | 1e3
+===
+floats-002
+:ok
+===
+#xini 1
+v004 = 1E3
+v005 = 1e5
+v006 = 1.5e-3
+---
+v004 = float adaptable double 1000.0 | 1E3
+v005 = float adaptable double 100000.0 | 1e5
+v006 = float adaptable double 0.0015 | 1.5e-3
+===
+floats-003
+:ok
+===
+#xini 1
+v007 = 1e+5
+v008 = 1_000.5
+v009 = 1.5_0
+---
+v007 = float adaptable double 100000.0 | 1e+5
+v008 = float adaptable double 1000.5 | 1_000.5
+v009 = float adaptable double 1.5 | 1.5_0
+===
+floats-004
+:ok
+===
+#xini 1
+v010 = 1e1_0
+v011 = 0.0
+v012 = -0.0
+---
+v010 = float adaptable double 1.0E10 | 1e1_0
+v011 = float adaptable double 0.0 | 0.0
+v012 = float adaptable double -0.0 | -0.0
+===
+floats-005
+:ok
+===
+#xini 1
+v013 = +1.5
+v014 = 0e999
+v015 = 4.9e-324
+---
+v013 = float adaptable double 1.5 | +1.5
+v014 = float adaptable double 0.0 | 0e999
+v015 = float adaptable double 4.9E-324 | 4.9e-324
+===
+floats-006
+:ok
+===
+#xini 1
+v016 = 3e-324
+v017 = 1.7976931348623157e308
+v018 = 1e999
+---
+v016 = float adaptable double 4.9E-324 | 3e-324
+v017 = float adaptable double 1.7976931348623157E308 | 1.7976931348623157e308
+v018 = text fixed string - | 1e999
+warning XINI1020 4:8
+===
+floats-007
+:ok
+===
+#xini 1
+v019 = 1e-999
+v020 = 1e-324
+v021 = 1.7976931348623159e308
+---
+v019 = text fixed string - | 1e-999
+v020 = text fixed string - | 1e-324
+v021 = text fixed string - | 1.7976931348623159e308
+warning XINI1020 2:8
+warning XINI1020 3:8
+warning XINI1020 4:8
+===
+floats-008
+:ok
+===
+#xini 1
+v022 = 1e999D
+v023 = 1.5F
+v024 = 1.5f
+---
+v022 = text fixed string - | 1e999D
+v023 = float fixed float 1.5 | 1.5F
+v024 = float fixed float 1.5 | 1.5f
+warning XINI1020 2:8
+===
+floats-009
+:ok
+===
+#xini 1
+v025 = 1F
+v026 = 0.1F
+v027 = 16777217F
+---
+v025 = float fixed float 1.0 | 1F
+v026 = float fixed float 0.1 | 0.1F
+v027 = float fixed float 1.6777216E7 | 16777217F
+===
+floats-010
+:ok
+===
+#xini 1
+v028 = 3.4028235e38F
+v029 = 1.00000017881393432617187499F
+v030 = 1e40F
+---
+v028 = float fixed float 3.4028235E38 | 3.4028235e38F
+v029 = float fixed float 1.0000001 | 1.00000017881393432617187499F
+v030 = text fixed string - | 1e40F
+warning XINI1020 4:8
+===
+floats-011
+:ok
+===
+#xini 1
+v031 = 3.4028236e38F
+v032 = 1e-50F
+v033 = 1e-999F
+---
+v031 = text fixed string - | 3.4028236e38F
+v032 = text fixed string - | 1e-50F
+v033 = text fixed string - | 1e-999F
+warning XINI1020 2:8
+warning XINI1020 3:8
+warning XINI1020 4:8
+===
+floats-012
+:ok
+===
+#xini 1
+v034 = 1.5D
+v035 = 1.5d
+v036 = 1e3d
+---
+v034 = float fixed double 1.5 | 1.5D
+v035 = float fixed double 1.5 | 1.5d
+v036 = float fixed double 1000.0 | 1e3d
+===
+floats-013
+:ok
+===
+#xini 1
+v037 = 30d
+v038 = 30D
+v039 = -30d
+---
+v037 = float fixed double 30.0 | 30d
+v038 = float fixed double 30.0 | 30D
+v039 = float fixed double -30.0 | -30d
+warning XINI1023 2:8
+warning XINI1023 3:8
+warning XINI1023 4:8
+===
+floats-014
+:ok
+===
+#xini 1
+v040 = 0d
+v041 = 1_000d
+v042 = NaN
+---
+v040 = float fixed double 0.0 | 0d
+v041 = float fixed double 1000.0 | 1_000d
+v042 = float adaptable double NaN | NaN
+warning XINI1023 2:8
+warning XINI1023 3:8
+===
+floats-015
+:ok
+===
+#xini 1
+v043 = Infinity
+v044 = +Infinity
+v045 = -Infinity
+---
+v043 = float adaptable double Infinity | Infinity
+v044 = float adaptable double Infinity | +Infinity
+v045 = float adaptable double -Infinity | -Infinity
+===
+floats-016
+:ok
+===
+#xini 1
+v046 = nan
+v047 = NAN
+v048 = infinity
+---
+v046 = text fixed string - | nan
+v047 = text fixed string - | NAN
+v048 = text fixed string - | infinity
+warning XINI1024 2:8
+warning XINI1024 3:8
+warning XINI1024 4:8
+===
+floats-017
+:ok
+===
+#xini 1
+v049 = -infinity
+v050 = .5
+v051 = 5.
+---
+v049 = text fixed string - | -infinity
+v050 = text fixed string - | .5
+v051 = text fixed string - | 5.
+warning XINI1024 2:8
+===
+floats-018
+:ok
+===
+#xini 1
+v052 = 1.2.3
+v053 = 1.5L
+v054 = 1e
+---
+v052 = text fixed string - | 1.2.3
+v053 = text fixed string - | 1.5L
+v054 = text fixed string - | 1e
+===
+floats-019
+:ok
+===
+#xini 1
+v055 = 1e+
+v056 = 1._5
+v057 = 1_.5
+---
+v055 = text fixed string - | 1e+
+v056 = text fixed string - | 1._5
+v057 = text fixed string - | 1_.5
+===
+floats-020
+:ok
+===
+#xini 1
+v058 = 1.5_
+v059 = 01.5
+v060 = 00.5
+---
+v058 = text fixed string - | 1.5_
+v059 = text fixed string - | 01.5
+v060 = text fixed string - | 00.5
+===
+floats-021
+:ok
+===
+#xini 1
+v061 = 1e_5
+v062 = 1e5_
+v063 = 1.5e3.2
+---
+v061 = text fixed string - | 1e_5
+v062 = text fixed string - | 1e5_
+v063 = text fixed string - | 1.5e3.2
+===
+floats-022
+:ok
+===
+#xini 1
+v064 = 0x1.8p3
+v065 = 1,5
+v066 = 1.5 F
+---
+v064 = text fixed string - | 0x1.8p3
+v065 = text fixed string - | 1,5
+v066 = text fixed string - | 1.5 F
+===
+floats-023
+:ok
+===
+#xini 1
+v067 = 1.5FF
+v068 = 1 e3
+v069 = inf
+---
+v067 = text fixed string - | 1.5FF
+v068 = text fixed string - | 1 e3
+v069 = text fixed string - | inf
+===
+floats-024
+:ok
+===
+#xini 1
+v070 = -NaN
+v071 = +NaN
+v072 = NaNF
+---
+v070 = text fixed string - | -NaN
+v071 = text fixed string - | +NaN
+v072 = text fixed string - | NaNF
+===
+floats-025
+:ok
+===
+#xini 1
+v073 = InfinityD
+v074 = -InfinityD
+---
+v073 = text fixed string - | InfinityD
+v074 = text fixed string - | -InfinityD

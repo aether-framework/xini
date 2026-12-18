@@ -1,0 +1,87 @@
+===
+scripts-semicolon
+:ok
+===
+#xini 1
+#scripts allow ; c
+---
+===
+scripts-hash
+:ok
+===
+#xini 1
+#scripts allow # c
+---
+===
+scripts-no-blank-comment
+:error
+===
+#xini 1
+#scripts allow;x
+---
+error XINI0240 2:10
+===
+scripts-all
+:error
+===
+#xini 1
+#scripts all
+---
+error XINI0240 2:10
+===
+include-comment
+:error
+===
+#xini 1
+#include 'b.xini' ; c
+---
+error XINI1403 2:10
+===
+include-angle
+:error
+===
+#xini 1
+#include <base.xini>
+---
+error XINI0220 2:10
+===
+include-two
+:error
+===
+#xini 1
+#include 'a' 'b'
+---
+error XINI1402 2:14
+===
+module-comment
+:ok
+===
+#xini 1
+#module app.base ; c
+---
+===
+module-two
+:error
+===
+#xini 1
+#module a b
+---
+error XINI0220 2:11
+===
+define-continuation
+:error
+===
+#xini 1
+#define A \
+ 1
+---
+error XINI1704 2:11
+error XINI0023 3:2
+===
+error-bare
+:error
+===
+#xini 1
+#error
+---
+error XINI0220 2:1

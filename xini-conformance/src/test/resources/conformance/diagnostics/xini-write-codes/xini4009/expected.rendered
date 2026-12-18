@@ -1,0 +1,5 @@
+warning[XINI4009]: `k` is deprecated: `use m`
+ --> mem:/input.xini:2:21
+  |
+2 | deprecated("use m") k = 1
+  |                     ^ deprecated key

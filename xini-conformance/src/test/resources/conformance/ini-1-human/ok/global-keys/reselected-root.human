@@ -1,0 +1,22 @@
+warning[XINI1218]: an empty section name selects the root section
+ --> mem:/input.ini:2:1
+  |
+2 | []
+  | ^^
+
+warning[XINI1202]: key a is defined again; the last value is used
+ --> mem:/input.ini:3:1
+  |
+1 | a = 1
+  | - first defined here
+2 | []
+3 | a = 2
+  | ^
+
+warning[XINI1218]: an empty section name selects the root section
+ --> mem:/input.ini:6:1
+  |
+6 | [ ]
+  | ^^^
+
+warning: 3 warnings emitted

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { enum Mode { Low, High } }
+v = ${ Low }

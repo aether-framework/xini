@@ -1,0 +1,5 @@
+warning[XINI1605]: `open` names other.xini, which does not exist
+ --> mem:/input.xini:2:16
+  |
+2 | open(app.prod, 'other.xini') y = 1
+  |                ^^^^^^^^^^^^

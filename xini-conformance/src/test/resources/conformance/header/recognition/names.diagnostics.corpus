@@ -1,0 +1,1221 @@
+===
+xini-equals
+:ok
+===
+#xini 1
+#xini = 1
+[s]
+k = 1
+---
+===
+xini-colon
+:ok
+===
+#xini 1
+#xini: 1
+[s]
+k = 1
+---
+===
+xini-paren
+:error
+===
+#xini 1
+#xini()
+[s]
+k = 1
+---
+error XINI0003 2:1
+===
+xini-line-end
+:error
+===
+#xini 1
+#xini
+[s]
+k = 1
+---
+error XINI0003 2:1
+===
+xini-following-letter
+:ok
+===
+#xini 1
+#xinix
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+module-equals
+:ok
+===
+#xini 1
+#module = 1
+[s]
+k = 1
+---
+===
+module-colon
+:ok
+===
+#xini 1
+#module: 1
+[s]
+k = 1
+---
+===
+module-paren
+:error
+===
+#xini 1
+#module()
+[s]
+k = 1
+---
+error XINI1500 2:8
+===
+module-line-end
+:error
+===
+#xini 1
+#module
+[s]
+k = 1
+---
+error XINI0220 2:1
+===
+module-following-letter
+:ok
+===
+#xini 1
+#modulex
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+include-equals
+:ok
+===
+#xini 1
+#include = 1
+[s]
+k = 1
+---
+===
+include-colon
+:ok
+===
+#xini 1
+#include: 1
+[s]
+k = 1
+---
+===
+include-paren
+:error
+===
+#xini 1
+#include()
+[s]
+k = 1
+---
+error XINI0220 2:9
+===
+include-line-end
+:error
+===
+#xini 1
+#include
+[s]
+k = 1
+---
+error XINI0220 2:1
+===
+include-following-letter
+:ok
+===
+#xini 1
+#includex
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+scripts-equals
+:ok
+===
+#xini 1
+#scripts = 1
+[s]
+k = 1
+---
+===
+scripts-colon
+:ok
+===
+#xini 1
+#scripts: 1
+[s]
+k = 1
+---
+===
+scripts-paren
+:error
+===
+#xini 1
+#scripts()
+[s]
+k = 1
+---
+error XINI0240 2:9
+===
+scripts-line-end
+:error
+===
+#xini 1
+#scripts
+[s]
+k = 1
+---
+error XINI0220 2:1
+===
+scripts-following-letter
+:ok
+===
+#xini 1
+#scriptsx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+define-equals
+:ok
+===
+#xini 1
+#define = 1
+[s]
+k = 1
+---
+===
+define-colon
+:ok
+===
+#xini 1
+#define: 1
+[s]
+k = 1
+---
+===
+define-paren
+:error
+===
+#xini 1
+#define()
+[s]
+k = 1
+---
+error XINI1705 2:8
+===
+define-line-end
+:error
+===
+#xini 1
+#define
+[s]
+k = 1
+---
+error XINI0220 2:1
+===
+define-following-letter
+:ok
+===
+#xini 1
+#definex
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+undef-equals
+:ok
+===
+#xini 1
+#undef = 1
+[s]
+k = 1
+---
+===
+undef-colon
+:ok
+===
+#xini 1
+#undef: 1
+[s]
+k = 1
+---
+===
+undef-paren
+:error
+===
+#xini 1
+#undef()
+[s]
+k = 1
+---
+error XINI1700 2:7
+===
+undef-line-end
+:error
+===
+#xini 1
+#undef
+[s]
+k = 1
+---
+error XINI0220 2:1
+===
+undef-following-letter
+:ok
+===
+#xini 1
+#undefx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+if-equals
+:ok
+===
+#xini 1
+#if = 1
+[s]
+k = 1
+---
+===
+if-colon
+:ok
+===
+#xini 1
+#if: 1
+[s]
+k = 1
+---
+===
+if-paren
+:error
+===
+#xini 1
+#if()
+[s]
+k = 1
+---
+error XINI1712 2:1
+error XINI1720 2:5
+===
+if-line-end
+:error
+===
+#xini 1
+#if
+[s]
+k = 1
+---
+error XINI1712 2:1
+error XINI1714 2:1
+===
+if-following-letter
+:ok
+===
+#xini 1
+#ifx
+[s]
+k = 1
+---
+===
+ifdef-equals
+:ok
+===
+#xini 1
+#ifdef = 1
+[s]
+k = 1
+---
+===
+ifdef-colon
+:ok
+===
+#xini 1
+#ifdef: 1
+[s]
+k = 1
+---
+===
+ifdef-paren
+:error
+===
+#xini 1
+#ifdef()
+#endif
+[s]
+k = 1
+---
+error XINI1700 2:7
+===
+ifdef-line-end
+:error
+===
+#xini 1
+#ifdef
+#endif
+[s]
+k = 1
+---
+error XINI1714 2:1
+===
+ifdef-following-letter
+:ok
+===
+#xini 1
+#ifdefx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+ifndef-equals
+:ok
+===
+#xini 1
+#ifndef = 1
+[s]
+k = 1
+---
+===
+ifndef-colon
+:ok
+===
+#xini 1
+#ifndef: 1
+[s]
+k = 1
+---
+===
+ifndef-paren
+:error
+===
+#xini 1
+#ifndef()
+#endif
+[s]
+k = 1
+---
+error XINI1700 2:8
+===
+ifndef-line-end
+:error
+===
+#xini 1
+#ifndef
+#endif
+[s]
+k = 1
+---
+error XINI1714 2:1
+===
+ifndef-following-letter
+:ok
+===
+#xini 1
+#ifndefx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+elif-equals
+:ok
+===
+#xini 1
+#elif = 1
+[s]
+k = 1
+---
+===
+elif-colon
+:ok
+===
+#xini 1
+#elif: 1
+[s]
+k = 1
+---
+===
+elif-paren
+:error
+===
+#xini 1
+#elif()
+[s]
+k = 1
+---
+error XINI1710 2:1
+===
+elif-line-end
+:error
+===
+#xini 1
+#elif
+[s]
+k = 1
+---
+error XINI1710 2:1
+===
+elif-following-letter
+:ok
+===
+#xini 1
+#elifx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+else-equals
+:ok
+===
+#xini 1
+#else = 1
+[s]
+k = 1
+---
+===
+else-colon
+:ok
+===
+#xini 1
+#else: 1
+[s]
+k = 1
+---
+===
+else-paren
+:error
+===
+#xini 1
+#else()
+[s]
+k = 1
+---
+error XINI1710 2:1
+===
+else-line-end
+:error
+===
+#xini 1
+#else
+[s]
+k = 1
+---
+error XINI1710 2:1
+===
+else-following-letter
+:ok
+===
+#xini 1
+#elsex
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+endif-equals
+:ok
+===
+#xini 1
+#endif = 1
+[s]
+k = 1
+---
+===
+endif-colon
+:ok
+===
+#xini 1
+#endif: 1
+[s]
+k = 1
+---
+===
+endif-paren
+:error
+===
+#xini 1
+#endif()
+[s]
+k = 1
+---
+error XINI1710 2:1
+===
+endif-line-end
+:error
+===
+#xini 1
+#endif
+[s]
+k = 1
+---
+error XINI1710 2:1
+===
+endif-following-letter
+:ok
+===
+#xini 1
+#endifx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+error-equals
+:ok
+===
+#xini 1
+#error = 1
+[s]
+k = 1
+---
+===
+error-colon
+:ok
+===
+#xini 1
+#error: 1
+[s]
+k = 1
+---
+===
+error-paren
+:error
+===
+#xini 1
+#error()
+[s]
+k = 1
+---
+error XINI0220 2:7
+===
+error-line-end
+:error
+===
+#xini 1
+#error
+[s]
+k = 1
+---
+error XINI0220 2:1
+===
+error-following-letter
+:ok
+===
+#xini 1
+#errorx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+warning-equals
+:ok
+===
+#xini 1
+#warning = 1
+[s]
+k = 1
+---
+===
+warning-colon
+:ok
+===
+#xini 1
+#warning: 1
+[s]
+k = 1
+---
+===
+warning-paren
+:error
+===
+#xini 1
+#warning()
+[s]
+k = 1
+---
+error XINI0220 2:9
+===
+warning-line-end
+:error
+===
+#xini 1
+#warning
+[s]
+k = 1
+---
+error XINI0220 2:1
+===
+warning-following-letter
+:ok
+===
+#xini 1
+#warningx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+region-equals
+:ok
+===
+#xini 1
+#region = 1
+[s]
+k = 1
+---
+===
+region-colon
+:ok
+===
+#xini 1
+#region: 1
+[s]
+k = 1
+---
+===
+region-paren
+:ok
+===
+#xini 1
+#region()
+#endregion
+[s]
+k = 1
+---
+===
+region-line-end
+:ok
+===
+#xini 1
+#region
+#endregion
+[s]
+k = 1
+---
+===
+region-following-letter
+:ok
+===
+#xini 1
+#regionx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+endregion-equals
+:ok
+===
+#xini 1
+#endregion = 1
+[s]
+k = 1
+---
+===
+endregion-colon
+:ok
+===
+#xini 1
+#endregion: 1
+[s]
+k = 1
+---
+===
+endregion-paren
+:ok
+===
+#xini 1
+#region
+#endregion()
+[s]
+k = 1
+---
+===
+endregion-line-end
+:ok
+===
+#xini 1
+#region
+#endregion
+[s]
+k = 1
+---
+===
+endregion-following-letter
+:ok
+===
+#xini 1
+#endregionx
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+elifdef-equals
+:ok
+===
+#xini 1
+#elifdef = 1
+[s]
+k = 1
+---
+===
+elifdef-colon
+:ok
+===
+#xini 1
+#elifdef: 1
+[s]
+k = 1
+---
+===
+elifdef-paren
+:error
+===
+#xini 1
+#elifdef()
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+elifdef-line-end
+:error
+===
+#xini 1
+#elifdef
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+elifdef-following-letter
+:ok
+===
+#xini 1
+#elifdefx
+[s]
+k = 1
+---
+===
+elifndef-equals
+:ok
+===
+#xini 1
+#elifndef = 1
+[s]
+k = 1
+---
+===
+elifndef-colon
+:ok
+===
+#xini 1
+#elifndef: 1
+[s]
+k = 1
+---
+===
+elifndef-paren
+:error
+===
+#xini 1
+#elifndef()
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+elifndef-line-end
+:error
+===
+#xini 1
+#elifndef
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+elifndef-following-letter
+:ok
+===
+#xini 1
+#elifndefx
+[s]
+k = 1
+---
+===
+open-equals
+:ok
+===
+#xini 1
+#open = 1
+[s]
+k = 1
+---
+===
+open-colon
+:ok
+===
+#xini 1
+#open: 1
+[s]
+k = 1
+---
+===
+open-paren
+:error
+===
+#xini 1
+#open()
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+open-line-end
+:error
+===
+#xini 1
+#open
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+open-following-letter
+:ok
+===
+#xini 1
+#openx
+[s]
+k = 1
+---
+===
+pragma-equals
+:ok
+===
+#xini 1
+#pragma = 1
+[s]
+k = 1
+---
+===
+pragma-colon
+:ok
+===
+#xini 1
+#pragma: 1
+[s]
+k = 1
+---
+===
+pragma-paren
+:error
+===
+#xini 1
+#pragma()
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+pragma-line-end
+:error
+===
+#xini 1
+#pragma
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+pragma-following-letter
+:ok
+===
+#xini 1
+#pragmax
+[s]
+k = 1
+---
+===
+once-equals
+:ok
+===
+#xini 1
+#once = 1
+[s]
+k = 1
+---
+===
+once-colon
+:ok
+===
+#xini 1
+#once: 1
+[s]
+k = 1
+---
+===
+once-paren
+:error
+===
+#xini 1
+#once()
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+once-line-end
+:error
+===
+#xini 1
+#once
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+once-following-letter
+:ok
+===
+#xini 1
+#oncex
+[s]
+k = 1
+---
+===
+require-equals
+:ok
+===
+#xini 1
+#require = 1
+[s]
+k = 1
+---
+===
+require-colon
+:ok
+===
+#xini 1
+#require: 1
+[s]
+k = 1
+---
+===
+require-paren
+:error
+===
+#xini 1
+#require()
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+require-line-end
+:error
+===
+#xini 1
+#require
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+require-following-letter
+:ok
+===
+#xini 1
+#requirex
+[s]
+k = 1
+---
+===
+schema-equals
+:ok
+===
+#xini 1
+#schema = 1
+[s]
+k = 1
+---
+===
+schema-colon
+:ok
+===
+#xini 1
+#schema: 1
+[s]
+k = 1
+---
+===
+schema-paren
+:error
+===
+#xini 1
+#schema()
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+schema-line-end
+:error
+===
+#xini 1
+#schema
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+schema-following-letter
+:ok
+===
+#xini 1
+#schemax
+[s]
+k = 1
+---
+===
+strict-equals
+:ok
+===
+#xini 1
+#strict = 1
+[s]
+k = 1
+---
+===
+strict-colon
+:ok
+===
+#xini 1
+#strict: 1
+[s]
+k = 1
+---
+===
+strict-paren
+:error
+===
+#xini 1
+#strict()
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+strict-line-end
+:error
+===
+#xini 1
+#strict
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+strict-following-letter
+:ok
+===
+#xini 1
+#strictx
+[s]
+k = 1
+---
+===
+elifdef-blank-after-hash
+:ok
+===
+#xini 1
+# elifdef
+[s]
+k = 1
+---
+===
+elifndef-blank-after-hash
+:ok
+===
+#xini 1
+# elifndef
+[s]
+k = 1
+---
+===
+open-blank-after-hash
+:ok
+===
+#xini 1
+# open
+[s]
+k = 1
+---
+===
+pragma-blank-after-hash
+:ok
+===
+#xini 1
+# pragma
+[s]
+k = 1
+---
+===
+once-blank-after-hash
+:ok
+===
+#xini 1
+# once
+[s]
+k = 1
+---
+===
+require-blank-after-hash
+:ok
+===
+#xini 1
+# require
+[s]
+k = 1
+---
+===
+schema-blank-after-hash
+:ok
+===
+#xini 1
+# schema
+[s]
+k = 1
+---
+===
+strict-blank-after-hash
+:ok
+===
+#xini 1
+# strict
+[s]
+k = 1
+---

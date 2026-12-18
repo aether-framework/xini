@@ -1,0 +1,9 @@
+#xini 1
+#define DEBUG
+#define PROFILE "prod"
+#define REGION 'eu-west'
+#define MAX 64
+a = ${DEBUG}
+b = ${PROFILE}
+c = ${REGION}
+d = ${MAX}

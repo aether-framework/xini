@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="sections-and-paths" title="Sections and paths">
+    <link-summary>Look up how section lines and dotted keys form the path of a key, and which section forms are reserved.</link-summary>
+    <p>Every key of a XINI file has one <tooltip term="path">path</tooltip>: the segments of its section line followed by
+        the segments of its key. Each entry names the <tooltip term="conformance case">conformance case</tooltip> that
+        proves it, in <code>core/</code> of the suite.</p>
+    <chapter title="Path spellings" id="path-spellings">
+        <p>A path is a section line, a dotted key, or both (<path>paths/spellings.entries.corpus</path>).</p>
+        <table>
+            <tr>
+                <td>Spelling</td>
+                <td>Example</td>
+                <td>Resulting path</td>
+                <td>Case</td>
+            </tr>
+            <tr>
+                <td id="header-segments">Section line with segments</td>
+                <td><code>[server.http]</code> and <code>port = 8080</code></td>
+                <td><code>server.http.port</code></td>
+                <td><code>spellings-header-two-segments</code></td>
+            </tr>
+            <tr>
+                <td id="dotted-key">Dotted key</td>
+                <td><code>[server]</code> and <code>http.port = 8080</code></td>
+                <td><code>server.http.port</code></td>
+                <td><code>spellings-key-two-segments</code></td>
+            </tr>
+            <tr>
+                <td id="root-key">Key outside any section</td>
+                <td><code>server.http.port = 8080</code></td>
+                <td><code>server.http.port</code></td>
+                <td><code>spellings-mixed</code></td>
+            </tr>
+            <tr>
+                <td id="blanks-around-dots">Blanks around dots</td>
+                <td><code>[ server . http ]</code></td>
+                <td><code>server.http</code></td>
+                <td><code>spellings-blanks-around-dots</code></td>
+            </tr>
+            <tr>
+                <td id="quoted-segment">Double-quoted segment</td>
+                <td><code>"max.connections" = 5</code></td>
+                <td>One segment <code>max.connections</code></td>
+                <td><code>spellings-quoted-dot</code></td>
+            </tr>
+            <tr>
+                <td id="raw-segment">Single-quoted segment</td>
+                <td><code>['*.md']</code></td>
+                <td>One raw segment <code>*.md</code></td>
+                <td><code>spellings-raw-segment</code></td>
+            </tr>
+            <tr>
+                <td id="digit-segment">Digits and hyphens</td>
+                <td><code>[1.2]</code>, <code>max-connections</code></td>
+                <td>Ordinary segments</td>
+                <td><code>spellings-digit-segments</code>, <code>hyphen</code></td>
+            </tr>
+            <tr>
+                <td id="value-and-prefix">Value and prefix</td>
+                <td><code>level = INFO</code> and <code>level.sql = DEBUG</code></td>
+                <td>Two keys, <code>level</code> and <code>level.sql</code></td>
+                <td><code>spellings-value-and-prefix</code></td>
+            </tr>
+        </table>
+        <p>The following case puts one segment in the section line and one in the key.</p>
+        <code-block lang="ini" src="samples/lg-sections-spellings-key-two-segments.xini"/>
+        <p>Loaded, the case lists the resolved path with its type and value, then the declared section.</p>
+        <code-block lang="plain text" src="samples/lg-sections-spellings-key-two-segments-expected.txt"/>
+        <p>A quoted segment keeps its dots. The following case quotes both a section name and a key.</p>
+        <code-block lang="ini" src="samples/lg-sections-spellings-quoted-dot.xini"/>
+        <p>Loaded, the path keeps the quotes, so <code>www.example.org</code> stays one segment.</p>
+        <code-block lang="plain text" src="samples/lg-sections-spellings-quoted-dot-expected.txt"/>
+    </chapter>
+    <chapter title="Section lines" id="section-headers">
+        <p>A section line sets the <tooltip term="section path">section path</tooltip> for the keys after it, up to
+            the next section line. Section lines stand in any order, and a parent section needs no line of its own.</p>
+        <code-block lang="ini" src="samples/lg-sections-implicit-parent.xini"/>
+        <p>Loaded, both keys resolve under <code>a</code>, and each section line declares its own section.</p>
+        <code-block lang="plain text" src="samples/lg-sections-implicit-parent-expected.txt"/>
+        <p>The rules for section lines are these. The cases are in <path>paths/headers.entries.corpus</path>,
+            <path>paths/header-errors.diagnostics.corpus</path> and <path>paths/spellings.entries.corpus</path>.</p>
+        <table>
+            <tr>
+                <td>Section line</td>
+                <td>Result</td>
+                <td>Case</td>
+            </tr>
+            <tr>
+                <td id="empty-section"><code>[empty]</code> without keys</td>
+                <td>Declares the empty section <code>empty</code></td>
+                <td><code>spellings-empty-section</code></td>
+            </tr>
+            <tr>
+                <td id="reopened-section">Same section line twice</td>
+                <td>Warning <a href="value-and-type-diagnostics.topic" anchor="XINI1203"><code>XINI1203</code></a>; the keys of both parts join one section</td>
+                <td><code>reopened</code></td>
+            </tr>
+            <tr>
+                <td id="text-after-header"><code>[a] x</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI0021"><code>XINI0021</code></a>; the keys after it still load</td>
+                <td><code>stray-after</code></td>
+            </tr>
+            <tr>
+                <td id="unclosed-header"><code>[a</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI0020"><code>XINI0020</code></a></td>
+                <td><code>unclosed</code></td>
+            </tr>
+            <tr>
+                <td id="empty-segment"><code>[]</code>, <code>[a..b]</code>, <code>[a.]</code>, <code>[""]</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI1200"><code>XINI1200</code></a></td>
+                <td><code>empty</code>, <code>double-dot</code>, <code>trailing-dot</code>, <code>empty-quoted</code></td>
+            </tr>
+            <tr>
+                <td id="glob-header"><code>[*.md]</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI0029"><code>XINI0029</code></a>; write <code>['*.md']</code></td>
+                <td><code>glob</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Keys and quoted segments" id="keys">
+        <p>A bare key segment is one name. Text that is not a name needs quotes, or the line means something else.</p>
+        <table>
+            <tr>
+                <td>Key</td>
+                <td>Result</td>
+                <td>Case</td>
+            </tr>
+            <tr>
+                <td id="key-with-blank"><code>indent size = 2</code></td>
+                <td>Error: <code>indent</code> reads as a <tooltip term="modifier">modifier</tooltip>; write <code>"indent size"</code></td>
+                <td><code>words</code>, <code>quoted</code></td>
+            </tr>
+            <tr>
+                <td id="key-with-colon"><code>http://host = 1</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI1101"><code>XINI1101</code></a>: the colon starts a type</td>
+                <td><code>url</code></td>
+            </tr>
+            <tr>
+                <td id="key-empty-segment"><code>a..b = 1</code>, <code>"" = 1</code></td>
+                <td>Error <code>XINI1200</code></td>
+                <td><code>empty-segment</code>, <code>empty-quoted</code></td>
+            </tr>
+            <tr>
+                <td id="key-raw"><code>'C:\dir' = x</code></td>
+                <td>One segment; the backslash stays literal</td>
+                <td><code>raw</code></td>
+            </tr>
+            <tr>
+                <td id="key-bad-escape"><code>"k\q" = 1</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI1001"><code>XINI1001</code></a></td>
+                <td><code>names-bad-escape</code></td>
+            </tr>
+        </table>
+        <p>The cases are in <path>paths/keys.entries.corpus</path>, <path>paths/key-errors.diagnostics.corpus</path>
+            and <path>paths/spellings.entries.corpus</path>. The characters a bare name accepts are part of the
+            <a href="lexical-structure.topic" anchor="names">lexical structure</a>. The error of a modifier word is
+            part of <a href="modifiers.topic" anchor="syntax">Modifiers</a>.</p>
+    </chapter>
+    <chapter title="Duplicate keys" id="duplicate-keys">
+        <p>Two definitions of one path in one file are an error. XINI compares resolved paths, so a duplicate can hide
+            behind a different spelling.</p>
+        <code-block lang="ini" src="samples/lg-sections-duplicates-through-spelling.xini"/>
+        <p>Loaded, the case reports one error on line 5:</p>
+        <code-block lang="plain text" src="samples/lg-sections-duplicates-through-spelling-expected.txt"/>
+        <p>Line 5 defines <code>s.a.b</code> a second time and reports
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1201"><code>XINI1201</code></a>. Other spellings
+            collide in the same way, as the cases of <path>paths/duplicates.entries.corpus</path> show.</p>
+        <table>
+            <tr>
+                <td>Lines</td>
+                <td>Result</td>
+                <td>Case</td>
+            </tr>
+            <tr>
+                <td id="duplicate-same"><code>a = 1</code> and <code>a = 2</code></td>
+                <td>Error <code>XINI1201</code> on the second line</td>
+                <td><code>duplicates-same-key</code></td>
+            </tr>
+            <tr>
+                <td id="duplicate-quoted"><code>"port" = 1</code> and <code>port = 2</code></td>
+                <td>Error <code>XINI1201</code>: quotes do not change the name</td>
+                <td><code>duplicates-quoted-same-segment</code></td>
+            </tr>
+            <tr>
+                <td id="duplicate-reopened"><code>x</code> in two parts of <code>[s]</code></td>
+                <td>Warning <code>XINI1203</code> and error <code>XINI1201</code></td>
+                <td><code>duplicates-reopened</code></td>
+            </tr>
+            <tr>
+                <td id="duplicate-declaration"><code>k: int</code> and <code>k = 2</code></td>
+                <td>Errors <a href="value-and-type-diagnostics.topic" anchor="XINI1106"><code>XINI1106</code></a> and <code>XINI1201</code></td>
+                <td><code>duplicates-declaration-then-value</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Identity and case" id="identity-and-case">
+        <p>Names are case-sensitive. Keys that differ only by case are two keys, with a warning on the second.</p>
+        <code-block lang="ini" src="samples/lg-sections-duplicates-case-differs.xini"/>
+        <p>Loaded, both keys keep their values:</p>
+        <code-block lang="plain text" src="samples/lg-sections-duplicates-case-differs-expected.txt"/>
+        <p>Line 3 reports warning <a href="value-and-type-diagnostics.topic" anchor="XINI1205"><code>XINI1205</code></a>
+            for the name that differs only by case.</p>
+        <p>Names are compared in Unicode Normalization Form C (NFC). The rules for identity are these.</p>
+        <table>
+            <tr>
+                <td>Names</td>
+                <td>Result</td>
+                <td>Case</td>
+            </tr>
+            <tr>
+                <td id="identity-separators"><code>my_key</code>, <code>myKey</code>, <code>my-key</code></td>
+                <td>Three keys; warning <code>XINI1205</code> on the second and third</td>
+                <td><code>names/confusables#separators</code></td>
+            </tr>
+            <tr>
+                <td id="identity-nfc">Composed and decomposed <code>café</code></td>
+                <td>One key: error <code>XINI1201</code>, and warning <a href="value-and-type-diagnostics.topic" anchor="XINI1206"><code>XINI1206</code></a> for the decomposed name</td>
+                <td><code>names/nfc-duplicate#composed-decomposed</code></td>
+            </tr>
+            <tr>
+                <td id="identity-bidi">Name with a bidirectional control character</td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI1207"><code>XINI1207</code></a></td>
+                <td><code>names/bidi#override</code>, <code>#isolate</code></td>
+            </tr>
+        </table>
+        <p>The decomposed and bidirectional cases differ from their neighbors only in invisible code points, so they are
+            named and not shown. A decomposed name alone is stored in NFC with warning
+            <code>XINI1206</code> (<code>names/nfc#decomposed-key</code>).</p>
+    </chapter>
+    <chapter title="Section names at INI level" id="ini-level">
+        <p>At INI level a section line holds one opaque name with its dots, and a repeated key is kept twice. The
+            rules of such a file are in <a href="language-levels.topic" anchor="ini-1">Language levels and INI-1</a>.</p>
+    </chapter>
+    <chapter title="Reserved forms" id="reserved">
+        <p>Section and key forms from other configuration languages are reserved in XINI %version% and fail with an
+            error. The case of each row has the same name in <path>reserved/xini.diagnostics.corpus</path> and, read
+            at INI level, in <path>reserved/ini.ini.corpus</path>.</p>
+        <table>
+            <tr>
+                <td>You wrote</td>
+                <td>Code</td>
+                <td>What to write</td>
+                <td>At INI level</td>
+                <td>Case</td>
+            </tr>
+            <tr>
+                <td id="reserved-relative"><code>[.sub]</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1210"><code>XINI1210</code></a></td>
+                <td>The complete path, such as <code>[a.sub]</code></td>
+                <td>Section <code>.sub</code></td>
+                <td><code>relative-section</code></td>
+            </tr>
+            <tr>
+                <td id="reserved-array"><code>[[servers]]</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1211"><code>XINI1211</code></a></td>
+                <td>One named section per element, or a list value</td>
+                <td>Section <code>[servers]</code></td>
+                <td><code>array-section</code></td>
+            </tr>
+            <tr>
+                <td id="reserved-block"><code>[a] {</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1212"><code>XINI1212</code></a></td>
+                <td><code>[a]</code>, with the entries on the following lines</td>
+                <td>Section <code>a</code> with error <code>XINI0021</code></td>
+                <td><code>section-block</code></td>
+            </tr>
+            <tr>
+                <td id="reserved-qualifier"><code>[remote "origin"]</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1213"><code>XINI1213</code></a></td>
+                <td>A dot before the quoted segment: <code>[remote."origin"]</code></td>
+                <td>Section <code>remote "origin"</code></td>
+                <td><code>git-qualifier</code></td>
+            </tr>
+            <tr>
+                <td id="reserved-annotation"><code>@secret</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0050"><code>XINI0050</code></a></td>
+                <td>The modifier as a bare word before the key</td>
+                <td>Key <code>@secret</code> without a value, warning <a href="syntax-diagnostics.topic" anchor="XINI0022"><code>XINI0022</code></a></td>
+                <td><code>annotation</code></td>
+            </tr>
+            <tr>
+                <td id="reserved-append"><code>hosts += "c"</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0051"><code>XINI0051</code></a></td>
+                <td>The whole value after <code>=</code></td>
+                <td>Key <code>hosts +</code> with value <code>c</code></td>
+                <td><code>append</code></td>
+            </tr>
+            <tr>
+                <td id="reserved-template"><code>x = $"a ${b}"</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1006"><code>XINI1006</code></a></td>
+                <td>A script in <code>${ }</code>, or the string without <code>$</code></td>
+                <td>Text value <code>$"a ${b}"</code></td>
+                <td><code>template</code></td>
+            </tr>
+        </table>
+        <p>The following case writes a qualified section in the style of Git configuration.</p>
+        <code-block lang="ini" src="samples/lg-sections-git-qualifier.xini"/>
+        <p>Loaded, the case reports one error:</p>
+        <code-block lang="plain text" src="samples/lg-sections-git-qualifier-expected.txt"/>
+        <p>Error <code>XINI1213</code> points at line 2, column 9, where the quoted segment starts.</p>
+        <p>The same section line in a file without the marker is an ordinary INI section.</p>
+        <code-block lang="ini" src="samples/lg-sections-ini-git-qualifier.ini"/>
+        <p>Loaded at INI level, the mapping keeps <code>remote "origin"</code> as one section name and reports nothing.</p>
+        <code-block lang="plain text" src="samples/lg-sections-ini-git-qualifier-expected.txt"/>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="modifiers.topic">Modifiers</a>
+            <a href="values-and-types.topic">Values and types</a>
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+            <a href="language.topic">Language reference</a>
+        </category>
+    </seealso>
+</topic>

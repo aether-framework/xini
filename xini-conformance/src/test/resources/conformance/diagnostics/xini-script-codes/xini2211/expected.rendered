@@ -1,0 +1,5 @@
+error[XINI2211]: no unit `t` in scope
+ --> mem:/input.xini:3:8
+  |
+3 | x = ${ 40t }
+  |        ^^^

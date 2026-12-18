@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+n: int = 3
+check big = self.n + 1

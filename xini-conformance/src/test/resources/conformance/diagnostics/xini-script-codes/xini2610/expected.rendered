@@ -1,0 +1,7 @@
+warning[XINI2610]: `bump` needs the write capability, which is not granted; calls will be denied
+ --> mem:/input.xini:3:8
+  |
+3 | mut fn bump(x: int) -> int = x + 1
+  |        ^^^^
+  |
+  | = help: grant writes with `ScriptPolicy.allowWrites`, or below a prefix of `bump` with `allowWritesBelow`

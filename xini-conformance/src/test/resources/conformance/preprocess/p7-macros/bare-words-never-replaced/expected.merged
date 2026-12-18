@@ -1,0 +1,4 @@
+PORT.value	PORT	mem:/input.xini:4:1	[]	1
+PORT.next	PORT + 1	mem:/input.xini:5:1	[]	1
+PORT.PORT	1	mem:/input.xini:6:1	[]	1
+PORT.quoted	PORT	mem:/input.xini:7:1	[]	1

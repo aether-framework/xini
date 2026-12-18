@@ -1,0 +1,7 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+[a]
+n: int = 3
+r = ${ self.n.sec }

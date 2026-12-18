@@ -1,0 +1,40 @@
+===
+postfix-integer-literal
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t }
+[t]
+a = ${ 30.sec }
+b = ${ 3_000_000_000.t }
+c: Ticks = ${ 2.sec }
+---
+t.a = Ticks computed runs
+t.b = Ticks computed runs
+t.c = Ticks computed declared runs
+===
+postfix-variable
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t }
+[t]
+a = ${ let n: long = 3; n.sec }
+b = ${ let k: int = 3; k.t }
+---
+t.a = Ticks computed runs
+t.b = Ticks computed runs
+===
+postfix-built-in-units
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 30.s }
+b = ${ let n = 4; n.MiB }
+---
+t.a = duration computed runs
+t.b = size computed runs

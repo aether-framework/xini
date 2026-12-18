@@ -1,0 +1,2 @@
+mem:/input.xini:2:10: error[XINI1102]: value of another type than declared
+mem:/input.xini:3:8: error[XINI1102]: value of another type than declared

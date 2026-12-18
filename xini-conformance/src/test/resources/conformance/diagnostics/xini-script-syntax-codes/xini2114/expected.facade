@@ -1,0 +1,2 @@
+error XINI2114 mem:/input.xini:4:19-4:20
+  help: format with a method, for example `.to_string().pad_start(4, "0")`

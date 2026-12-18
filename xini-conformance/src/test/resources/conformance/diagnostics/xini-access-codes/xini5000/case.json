@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "access": [{"get": "string", "path": "db.hots"}], "snapshots": ["rendered", "facade"]}

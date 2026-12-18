@@ -1,0 +1,9 @@
+error[XINI3002]: division by zero
+ --> mem:/input.xini:4:13
+  |
+4 | v: int = ${ 1 / self.z }
+  |             ^^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

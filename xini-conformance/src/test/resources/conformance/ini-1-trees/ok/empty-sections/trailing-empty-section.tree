@@ -1,0 +1,17 @@
+FILE@0..12
+  ROOT_SECTION@0..6
+    ENTRY@0..6
+      KEY_TEXT@0..1 "k"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..6
+        BARE_VALUE@4..5 "v"
+        NEWLINE@5..6 "\n"
+  SECTION@6..12
+    SECTION_HEADER@6..12
+      L_BRACKET@6..7 "["
+      SECTION_TEXT@7..10 "end"
+      R_BRACKET@10..11 "]"
+      NEWLINE@11..12 "\n"
+  EOF@12..12 ""

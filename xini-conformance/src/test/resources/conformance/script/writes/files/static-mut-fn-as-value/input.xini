@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+[a]
+k: int = 1
+mut fn w() {
+  self.k = 2;
+}
+mut fn v() {
+  let g = self.w;
+}

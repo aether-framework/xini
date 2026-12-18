@@ -1,0 +1,4 @@
+error XINI2106 mem:/input.xini:3:12-3:15
+  help: write `let` or `let mut`
+error XINI2106 mem:/input.xini:3:21-3:24
+  help: write `let` or `let mut`

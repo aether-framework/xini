@@ -1,0 +1,5 @@
+warning[XINI2003]: `${` inside a value is plain text; a computed value starts the value
+ --> mem:/input.xini:3:6
+  |
+3 | a = x${ 1 }
+  |      ^^

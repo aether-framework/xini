@@ -1,0 +1,5 @@
+audit complete=true contains-scripts=true
+file mem:/up.xini rank=0 level=xini module=up requested=allow written=true grant=deny effective=deny truncated=false
+  script computed 4:1 path="v" owner=- name=- mode=deny analysed=false secret=false host-functions=[] capabilities=[] writes=[] symbols=[] effects=[]
+file mem:/input.xini rank=1 level=xini module=- requested=deny written=true grant=deny effective=deny truncated=false
+include mem:/input.xini 3:1 "up.xini" request="up.xini" optional=false outcome=entered target=mem:/up.xini failure=-

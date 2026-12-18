@@ -1,0 +1,15 @@
+error[XINI1613]: local key `port` would hide a key of mem:/base.xini
+ --> mem:/input.xini:3:7
+  |
+3 | local port = 9090
+  |       ^^^^ local key here
+ ::: mem:/base.xini:2:1
+  |
+2 | port = 8080
+  | ---- visible key here
+  |
+  | = note: mem:/base.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'base.xini'
+  |          -----------

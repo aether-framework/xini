@@ -1,0 +1,7 @@
+error[XINI1311]: a `required` key cannot define its own value
+ --> mem:/input.xini:2:1
+  |
+2 | required k: int = 1
+  | ^^^^^^^^
+  |
+  | = help: remove the value, or remove `required`

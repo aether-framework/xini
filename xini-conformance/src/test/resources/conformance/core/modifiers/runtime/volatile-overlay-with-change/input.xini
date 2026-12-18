@@ -1,0 +1,3 @@
+#xini 1
+volatile mode = "fast"
+name = "a"

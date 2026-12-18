@@ -1,0 +1,4 @@
+dbg NAMESPACE 3:1-4:11 inactive
+  trace PROPERTY 4:1-4:11 inactive
+prod NAMESPACE 6:1-7:12
+  trace PROPERTY 7:1-7:12

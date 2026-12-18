@@ -1,0 +1,3 @@
+exit 2
+error[XINI7100]: unknown command exprot; expected `check`, `explain`, `export`, `format` or `migrate`
+

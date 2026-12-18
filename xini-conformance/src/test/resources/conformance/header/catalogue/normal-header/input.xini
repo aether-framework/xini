@@ -1,0 +1,11 @@
+#xini 1
+#module app.web
+#scripts allow
+#include 'defaults.xini'
+#define TLS
+
+[server]
+port = 8443
+#ifdef TLS
+scheme = "https"
+#endif

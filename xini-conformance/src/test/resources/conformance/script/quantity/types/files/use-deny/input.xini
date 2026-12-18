@@ -1,0 +1,11 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+script {
+    use app.low::Lives;
+}
+d = ${ 3life }
+e = ${ let x: Lives = 2.life; x }

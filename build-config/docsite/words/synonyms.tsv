@@ -1,0 +1,10 @@
+discouraged	preferred
+error code	diagnostic code
+parse tree	syntax tree
+concrete syntax tree	syntax tree
+CST	syntax tree
+token type	kind
+node type	kind
+tokenizer	lexer
+scanner	lexer
+source map	say which: unit registry or output source map

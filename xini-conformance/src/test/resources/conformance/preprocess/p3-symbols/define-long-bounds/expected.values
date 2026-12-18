@@ -1,0 +1,4 @@
+min = integer adaptable long -9223372036854775808 | -9223372036854775808
+max = integer adaptable long 9223372036854775807 | 9223372036854775807
+neg = integer adaptable int -16 | -16
+l = integer adaptable int 1 | 1

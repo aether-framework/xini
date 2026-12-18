@@ -1,0 +1,4 @@
+#xini 1
+#module app.prod
+#include 'base.xini'
+override hook = ${ 2 }

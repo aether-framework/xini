@@ -1,0 +1,99 @@
+{
+  "name": "xini",
+  "displayName": "XINI",
+  "description": "XINI language support for VS Code: diagnostics, hover, navigation, semantic highlighting, outline, folding, links and formatting through the XINI language server.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "splatgames",
+  "license": "Apache-2.0",
+  "homepage": "https://docs.splatgames.de/user/aether/xini",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aether-framework/xini.git",
+    "directory": "editors/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/aether-framework/xini/issues"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "xini",
+        "aliases": [
+          "XINI",
+          "xini"
+        ],
+        "extensions": [
+          ".xini"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "xini",
+        "scopeName": "source.xini",
+        "path": "./syntaxes/xini.tmLanguage.json"
+      }
+    ],
+    "semanticTokenTypes": [
+      {
+        "id": "unit",
+        "superType": "enumMember",
+        "description": "A unit of a quantity type."
+      }
+    ],
+    "configuration": {
+      "title": "XINI",
+      "properties": {
+        "xini.server.javaHome": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Directory of the Java 25 (or newer) installation that runs the language server. Empty: `JAVA_HOME`, then `java` on the `PATH`."
+        },
+        "xini.server.jar": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Absolute path of the language server jar. Empty: the environment variable `XINI_SERVER_JAR`, then the jar inside the extension, then the jar of a development checkout."
+        },
+        "xini.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "scope": "window",
+          "description": "Traces the communication between VS Code and the language server. A verbose trace contains the text of open files."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
+    "bundle": "npm run compile && node out/tools/bundle.js",
+    "package": "vsce package --skip-license --out out/xini-0.1.0.vsix",
+    "vscode:prepublish": "npm run compile"
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "7.0.2"
+  }
+}

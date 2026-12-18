@@ -1,0 +1,60 @@
+FILE@0..109
+  ROOT_SECTION@0..24
+    ENTRY@0..24
+      BYTE_ORDER_MARK@0..1 "\u{FEFF}"
+      SEMI_COMMENT@1..11 "; settings"
+      NEWLINE@11..12 "\n"
+      KEY_TEXT@12..16 "name"
+      WHITESPACE@16..17 " "
+      EQUALS@17..18 "="
+      WHITESPACE@18..19 " "
+      PLAIN_VALUE@19..24
+        BARE_VALUE@19..23 "demo"
+        NEWLINE@23..24 "\n"
+  SECTION@24..81
+    SECTION_HEADER@24..32
+      L_BRACKET@24..25 "["
+      SECTION_TEXT@25..30 "paths"
+      R_BRACKET@30..31 "]"
+      NEWLINE@31..32 "\n"
+    ENTRY@32..54
+      KEY_TEXT@32..36 "home"
+      WHITESPACE@36..37 " "
+      EQUALS@37..38 "="
+      WHITESPACE@38..39 " "
+      PLAIN_VALUE@39..54
+        BARE_VALUE@39..53 "\"C:\\Users\\bob\""
+        NEWLINE@53..54 "\n"
+    ENTRY@54..67
+      KEY_TEXT@54..57 "tmp"
+      EQUALS@57..58 "="
+      PLAIN_VALUE@58..67
+        BARE_VALUE@58..66 "C:\\temp\\"
+        NEWLINE@66..67 "\n"
+    ENTRY@67..81
+      KEY_TEXT@67..70 "tmp"
+      WHITESPACE@70..71 " "
+      EQUALS@71..72 "="
+      WHITESPACE@72..73 " "
+      PLAIN_VALUE@73..81
+        BARE_VALUE@73..80 "D:\\temp"
+        NEWLINE@80..81 "\n"
+  SECTION@81..109
+    SECTION_HEADER@81..88
+      L_BRACKET@81..82 "["
+      SECTION_TEXT@82..86 "*.md"
+      R_BRACKET@86..87 "]"
+      NEWLINE@87..88 "\n"
+    ENTRY@88..104
+      KEY_TEXT@88..99 "indent size"
+      WHITESPACE@99..100 " "
+      EQUALS@100..101 "="
+      WHITESPACE@101..102 " "
+      PLAIN_VALUE@102..104
+        BARE_VALUE@102..103 "2"
+        NEWLINE@103..104 "\n"
+    ENTRY@104..109
+      KEY_TEXT@104..108 "flag"
+      NEWLINE@108..109 "\n"
+  EOF@109..109 ""
+warning[XINI0022]@104..108: key `flag` has no `=`; it is stored without a value

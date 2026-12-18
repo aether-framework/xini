@@ -1,0 +1,5 @@
+file mem:/leaf.xini xini
+file mem:/child.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:3:10 include child.xini entered -> mem:/child.xini
+edge mem:/child.xini:6:10 include leaf.xini entered -> mem:/leaf.xini

@@ -1,0 +1,7 @@
+#xini 1
+#undef MODE
+#ifdef MODE
+#else
+#define MODE 2
+#endif
+k = ${MODE}

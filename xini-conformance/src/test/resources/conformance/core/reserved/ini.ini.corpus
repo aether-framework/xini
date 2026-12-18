@@ -1,0 +1,70 @@
+===
+relative-section
+:ok
+===
+[.sub]
+k = v
+---
+.sub	k	0	=v
+===
+array-section
+:ok
+===
+[[servers]]
+k = v
+---
+[servers]	k	0	=v
+===
+section-block
+:error
+===
+[a] {
+k = v
+---
+a	k	0	=v
+error XINI0021 1
+===
+git-qualifier
+:ok
+===
+[remote "origin"]
+k = v
+---
+remote "origin"	k	0	=v
+===
+annotation
+:ok
+===
+@secret
+k = v
+---
+	@secret	0	-
+	k	0	=v
+warning XINI0022 1
+===
+append
+:ok
+===
+hosts += "c"
+k = v
+---
+	hosts +	0	=c
+	k	0	=v
+===
+template
+:ok
+===
+x = $"a ${b}"
+k = v
+---
+	x	0	=$"a ${b}"
+	k	0	=v
+===
+interpolation
+:ok
+===
+x = "\{a}"
+k = v
+---
+	x	0	=\\{a}
+	k	0	=v

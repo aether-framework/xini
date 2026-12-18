@@ -1,0 +1,2 @@
+file mem:/base.conf ini default none
+file mem:/run xini forced none

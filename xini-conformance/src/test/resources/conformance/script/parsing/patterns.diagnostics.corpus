@@ -1,0 +1,85 @@
+===
+wildcard-and-literals
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 1 { 0 => 1, -1 => 2, _ => 3 } }
+---
+===
+ranges
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 5 { 1 ..= 9 => 1, 10 .. 20 => 2, _ => 0 } }
+---
+===
+binding-with-sub-pattern
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 5 { n @ 1 ..= 9 => n, _ => 0 } }
+---
+===
+alternatives
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 2 { 1 | 2 => 1, _ => 0 } }
+---
+===
+strings-and-bools
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match true { true => 1, false => 0 } }
+---
+===
+string-pattern
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match "a" { "a" => 1, _ => 0 } }
+---
+===
+variant-patterns
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    enum Shape { Dot, Circle(int), Rect { w: int, h: int } }
+}
+x = ${ let s = Shape::Dot; match s { Shape::Dot => 0, Shape::Circle(r,) => r, Shape::Rect { w: n, .. } => n } }
+---
+===
+tuple-pattern
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match (1, 2) { (a, b,) => a + b } }
+---
+===
+duration-pattern
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 30s { 30s => 1, _ => 0 } }
+---
+===
+one-element-tuple-pattern
+:error
+===
+#xini 1
+#scripts allow
+x = ${ match (1, 2) { (a) => 0 } }
+---
+warning XINI2801 3:24
+error XINI2100 3:25

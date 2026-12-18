@@ -1,0 +1,263 @@
+===
+undefined
+:error
+===
+#xini 1
+#if PROFILE == "prod"
+x = 1
+#endif
+---
+symbols -
+inactive 30..35
+error XINI1721 2:5
+===
+define-forms
+:ok
+===
+#xini 1
+#define DEBUG
+#define PROFILE "prod"
+#define MAX 64
+#define R 'x'
+#define N -5
+---
+symbols DEBUG=true MAX=64 N=-5 PROFILE="prod" R="x"
+===
+redefine
+:error
+===
+#xini 1
+#define P "a"
+#define P "a"
+---
+symbols P="a"
+error XINI1702 3:9
+===
+macro-forms
+:error
+===
+#xini 1
+#define A B C
+#define F(x) x
+---
+symbols -
+error XINI1704 2:11
+error XINI1705 3:9
+===
+bad-names
+:error
+===
+#xini 1
+#define 1X
+#define os.x 1
+#define true 1
+---
+symbols -
+error XINI1700 2:9
+error XINI1701 3:9
+error XINI1700 4:9
+===
+undef-unknown
+:ok
+===
+#xini 1
+#undef NOPE
+---
+symbols -
+warning XINI1706 2:8
+===
+range
+:error
+===
+#xini 1
+#define BIG 9223372036854775808
+#if -9223372036854775808 < 0
+x = 1
+#endif
+---
+symbols -
+x = 1
+error XINI1724 2:13
+===
+conditional-define
+:ok
+===
+#xini 1
+#if java.version >= 21
+#define VT
+#endif
+#ifdef VT
+x = 1
+#endif
+---
+symbols VT=true
+x = 1
+===
+error-active
+:error
+===
+#xini 1
+#error "stop"
+---
+symbols -
+error XINI1730 2:1
+===
+error-inactive
+:ok
+===
+#xini 1
+#if false
+#error "stop"
+#warning "w"
+#endif
+x = 1
+---
+symbols -
+x = 1
+inactive 18..44
+===
+warning-body
+:ok
+===
+#xini 1
+[s]
+#warning "w"
+k = 1
+---
+symbols -
+s.k = 1
+warning XINI1731 3:1
+===
+inactive-syntax-error
+:ok
+===
+#xini 1
+#if false
+y = [1,, 2]
+#endif
+x = 1
+---
+symbols -
+x = 1
+inactive 18..29
+warning XINI1716 3:8
+===
+inactive-reserved
+:ok
+===
+#xini 1
+#if false
+#pragma once
+#endif
+---
+symbols -
+inactive 18..30
+warning XINI1716 3:1
+===
+structure-stays-error
+:error
+===
+#xini 1
+#if false
+#if true
+x = 1
+---
+symbols -
+inactive 18..32
+error XINI1712 3:1
+===
+sections-in-branches
+:ok
+===
+#xini 1
+#define T
+[a]
+#if T
+x = 1
+[b]
+y = 1
+#else
+z = 1
+#endif
+---
+symbols T=true
+a.x = 1
+b.y = 1
+inactive 50..55
+===
+sections-else
+:ok
+===
+#xini 1
+[a]
+#ifdef T
+x = 1
+[b]
+y = 1
+#else
+z = 1
+#endif
+---
+symbols -
+a.z = 1
+inactive 21..36
+===
+nested-inactive
+:ok
+===
+#xini 1
+#if false
+#if NOPE
+x = 1
+#endif
+#endif
+---
+symbols -
+inactive 18..39
+===
+elif-after-taken
+:ok
+===
+#xini 1
+#if true
+x = 1
+#elif NOPE
+x = 2
+#endif
+---
+symbols -
+x = 1
+inactive 34..39
+===
+static-error-in-elif
+:error
+===
+#xini 1
+#if true
+x = 1
+#elif 1 == "a"
+x = 2
+#endif
+---
+symbols -
+inactive 17..22
+inactive 38..43
+error XINI1722 4:9
+===
+elif-static-checks-opener-symbols
+:error
+===
+#xini 1
+#if true
+#define X "a"
+#elif X > 1
+#endif
+taken = 1
+#if X > 1
+later = 2
+#endif
+---
+symbols X="a"
+taken = 1
+inactive 70..79
+error XINI1722 7:7

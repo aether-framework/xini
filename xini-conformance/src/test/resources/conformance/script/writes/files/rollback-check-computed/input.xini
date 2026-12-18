@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+y: int = ${ self.x * 2 }
+mut fn w(n: int) {
+  self.x = n;
+}
+check small = self.y <= 20

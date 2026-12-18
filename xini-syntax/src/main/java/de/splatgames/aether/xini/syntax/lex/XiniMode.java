@@ -1,0 +1,298 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.syntax.lex;
+
+import de.splatgames.aether.nodes.lex.LexMode;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Objects;
+
+/**
+ * Identifies the lexical context active at a token boundary in XINI source text.
+ *
+ * <p>A whole-file run begins with the stack returned by {@link XiniLexer#initialModes()}; callers do not need to
+ * construct frames. INI-level runs use only {@link Line}, {@link SectionHeader} and {@link Value}. XINI-level runs also
+ * use {@link Key}, {@link Type}, {@link Composite}, {@link Trailer}, {@link Directive}, {@link Condition},
+ * {@link Script}, {@link Template} and {@link TupleIndex}. Every frame is immutable and thread-safe.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see XiniLexer
+ */
+public sealed interface XiniMode extends LexMode {
+
+    /**
+     * Represents the ordinary line context that remains at the base of a whole-file run.
+     *
+     * <p>The header flag is true while a XINI-level file is in its leading directive region. INI-level runs always use
+     * {@code false} and do not interpret the flag.
+     *
+     * @param header whether a XINI-level run is still in its header region
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Line(boolean header) implements XiniMode {
+    }
+
+    /**
+     * Represents a section-header line from its opening bracket through its line terminator.
+     *
+     * <p>An open frame scans path segments and the closing bracket. A closed frame preserves the line context so text
+     * after the closing bracket cannot be mistaken for a new line form.
+     *
+     * @param closed whether the closing bracket has been consumed
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record SectionHeader(boolean closed) implements XiniMode {
+    }
+
+    /**
+     * Represents the position of the first non-blank value token after an entry delimiter.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Value() implements XiniMode {
+    }
+
+    /**
+     * Represents the key and modifier region after the first non-blank token of a line.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Key() implements XiniMode {
+    }
+
+    /**
+     * Represents the remainder of a recognized directive line.
+     *
+     * @param name directive keyword kind, including the number sign
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Directive(@NotNull XiniKind name) implements XiniMode {
+
+        /**
+         * Rejects a missing or non-directive keyword.
+         *
+         * @throws NullPointerException if {@code name} is {@code null}
+         * @throws IllegalArgumentException if {@code name} is not a directive keyword
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Directive {
+            Objects.requireNonNull(name, "name");
+            if (!XiniKindSets.DIRECTIVE_KEYWORDS.contains(name.kind())) {
+                throw new IllegalArgumentException("not a directive keyword: " + name);
+            }
+        }
+    }
+
+    /**
+     * Represents a type-syntax region: the annotation behind a key's colon, or the head of a unit declaration.
+     *
+     * @param form grammatical form being scanned
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Type(@NotNull Type.Form form) implements XiniMode {
+
+        /**
+         * Rejects a missing type form.
+         *
+         * @throws NullPointerException if {@code form} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Type {
+            Objects.requireNonNull(form, "form");
+        }
+
+        /**
+         * Identifies the grammar that owns a type-syntax region.
+         *
+         * @author Erik Pförtner
+         * @since 0.1.0
+         */
+        public enum Form {
+
+            /**
+             * A type annotation between an entry key and its value delimiter.
+             */
+            ANNOTATION,
+            /**
+             * The head of a unit declaration between its keyword and the opening curly bracket of its unit list.
+             */
+            UNIT_HEAD
+        }
+    }
+
+    /**
+     * Represents a list, map or unit list whose nested bracket depth is counted without matching bracket kinds.
+     *
+     * @param depth positive number of currently open square or curly brackets
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Composite(int depth) implements XiniMode {
+
+        /**
+         * Rejects a non-positive open-bracket depth.
+         *
+         * @throws IllegalArgumentException if {@code depth} is less than one
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Composite {
+            if (depth < 1) {
+                throw new IllegalArgumentException("depth must be positive: " + depth);
+            }
+        }
+    }
+
+    /**
+     * Represents the remainder of a line after a closed value or composite form.
+     *
+     * @param spaced whether blank trivia has been consumed after the closed form
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Trailer(boolean spaced) implements XiniMode {
+    }
+
+    /**
+     * Represents one opaque script region while its delimiters are counted lexically.
+     *
+     * <p>Brace regions have positive depth. A head or line body combines parenthesis, square-bracket and curly-brace
+     * depth and may therefore have depth zero.
+     *
+     * @param region kind of enclosing script form
+     * @param depth current delimiter depth
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Script(@NotNull Region region, int depth) implements XiniMode {
+
+        /**
+         * Validates the region and its depth invariant.
+         *
+         * @throws NullPointerException if {@code region} is {@code null}
+         * @throws IllegalArgumentException if {@code depth} is negative or a brace region has depth zero
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Script {
+            Objects.requireNonNull(region, "region");
+            if (depth < 0) {
+                throw new IllegalArgumentException("depth must not be negative: " + depth);
+            }
+            if (depth == 0 && region != Region.HEAD && region != Region.LINE_BODY) {
+                throw new IllegalArgumentException("a brace region has a positive depth: " + region);
+            }
+        }
+
+        /**
+         * Identifies the script form whose end the lexer controls.
+         *
+         * @author Erik Pförtner
+         * @since 0.1.0
+         */
+        public enum Region {
+
+            /**
+             * A computed value opened by a dollar sign and left curly bracket.
+             */
+            VALUE,
+            /**
+             * A function, check or script-block head.
+             */
+            HEAD,
+            /**
+             * A single-expression function or check body.
+             */
+            LINE_BODY,
+            /**
+             * A curly-braced function or script body.
+             */
+            BLOCK,
+            /**
+             * A template interpolation opened by a backslash and left curly bracket.
+             */
+            INTERPOLATION
+        }
+    }
+
+    /**
+     * Represents literal text between interpolations of one script string.
+     *
+     * @param form delimiter form of the surrounding template
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Template(@NotNull Template.Form form) implements XiniMode {
+
+        /**
+         * Validates that the template form is present.
+         *
+         * @throws NullPointerException if {@code form} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Template {
+            Objects.requireNonNull(form, "form");
+        }
+
+        /**
+         * Identifies the delimiter form of a template.
+         *
+         * @author Erik Pförtner
+         * @since 0.1.0
+         */
+        public enum Form {
+
+            /**
+             * A single-line double-quoted string.
+             */
+            STRING,
+            /**
+             * A triple-double-quoted text block.
+             */
+            TEXT_BLOCK
+        }
+    }
+
+    /**
+     * Causes the digit run directly following a dot to be one integer token.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record TupleIndex() implements XiniMode {
+    }
+
+    /**
+     * Represents the one-line expression after an {@code #if} or {@code #elif} keyword.
+     *
+     * <p>The spacing bit decides whether a semicolon or number sign begins a trailing configuration comment. It is
+     * carried in the frame so incremental relexing never depends on source text before the restart position.
+     *
+     * @param spaced whether blank trivia directly precedes the next token
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record Condition(boolean spaced) implements XiniMode {
+    }
+}

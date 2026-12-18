@@ -1,0 +1,2 @@
+error XINI1702 mem:/input.xini:3:9-3:10
+  help: write `#undef` first

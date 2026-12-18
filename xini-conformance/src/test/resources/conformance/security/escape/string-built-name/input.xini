@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { fn f() -> int = 1; }
+v = ${ ("f" + "")() }

@@ -1,0 +1,7 @@
+error[XINI2202]: unknown type `usize`
+ --> mem:/input.xini:4:13
+  |
+4 | a = ${ 1.to<usize>() }
+  |             ^^^^^
+  |
+  | = help: `u64` is the unsigned 64-bit type; a list index is an `int`

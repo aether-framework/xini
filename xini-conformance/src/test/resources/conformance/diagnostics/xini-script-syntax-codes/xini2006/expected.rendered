@@ -1,0 +1,5 @@
+error[XINI2006]: empty computed value
+ --> mem:/input.xini:3:5
+  |
+3 | a = ${ }
+  |     ^^^^

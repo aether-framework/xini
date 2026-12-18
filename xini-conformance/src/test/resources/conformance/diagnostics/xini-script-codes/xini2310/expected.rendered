@@ -1,0 +1,7 @@
+error[XINI2310]: struct `P`: missing, unknown or repeated field `y`
+ --> mem:/input.xini:4:12
+  |
+4 | v = ${ P { y: 1 } }
+  |            ^
+  |
+  | = help: there is no such field

@@ -1,0 +1,7 @@
+#xini 1
+#define FAST
+#ifdef FAST
+k = 1
+#else
+k = 2
+#endif

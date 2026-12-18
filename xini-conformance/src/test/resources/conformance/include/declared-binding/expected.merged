@@ -1,0 +1,2 @@
+db.password	***	mem:/input.xini:4:1	[secret]	2
+db.pool	many	mem:/input.xini:5:1	[]	2

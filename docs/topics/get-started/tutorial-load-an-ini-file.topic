@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-load-an-ini-file" title="Load the INI file of an application">
+    <link-summary>Create a Java program that reads the plain INI file of a game server and prints its settings, without changing a byte of the file.</link-summary>
+    <p>Read the settings of the game server <code>harbor</code> from its plain INI file with a Java program that
+        prints them. Part 1 of seven creates the directory <path>config/</path> and the class
+        <code>HarborTutorial</code>, which the next parts grow. The following output is the result.</p>
+    <code-block lang="plain text" src="samples/tutorial-part1-output.txt"/>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need a Java project with the XINI library. The following list names what the project must have.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+        <p>Add the <code>%facade%</code> dependency with the following snippet.</p>
+        <include from="lib.topic" element-id="add-dependency"/>
+    </chapter>
+    <chapter title="Read the file" id="read-the-file">
+        <p>Three steps give you a runnable program. The file comes first, then the class, then the run.</p>
+        <procedure title="Create the file and the program" id="load-and-read">
+            <step>
+                <p>Create <path>config/server.ini</path> in the directory your program starts from. The following file has two sections and two <code>;</code> comments.</p>
+                <code-block lang="ini" src="samples/tutorial-part1-server-ini.ini"/>
+            </step>
+            <step>
+                <p>Create the class <code>HarborTutorial</code>. Each setting is read by its <tooltip term="path">path</tooltip>, the section name and the key name joined by a dot; the <code>@NotNull</code> annotations come with the dependency.</p>
+                <code-block lang="java" src="regions/tutorialPart1.java"/>
+            </step>
+            <step>
+                <p>Run <code>HarborTutorial.main</code> from the directory that holds <path>config/</path>. It prints the six values, then <code>diagnostics []</code>: the load reported no diagnostic.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="What you see" id="what-you-see">
+        <p>The port and the pool come back as Java <code>int</code>, although the file writes them as plain text. <code>getInt</code> converts the text when you read it, and <code>getString</code> returns the text as written, without the spaces around the equals sign.</p>
+        <p>A plain INI file is not changed by loading it. It needs no <code>#xini</code> line, and saving it
+            unchanged writes the same bytes back.</p>
+        <p>A relative path such as <code>config</code> is resolved against the working directory of the process.
+            Pass the directory as the first argument when you start the program elsewhere.</p>
+    </chapter>
+    <chapter title="Watch out for a mistyped path" id="mistyped-path">
+        <p>A path that names no key makes the getter throw <code>XiniMissingKeyException</code>. Its code is <a href="java-api-diagnostics.topic#XINI5000"><code>XINI5000</code></a>. A common cause is a missing underscore, as in <code>server.maxplayers</code>.</p>
+        <p>Copy the key name from the file, underscores included. When a key is optional, pass a fallback as the
+            second argument of the getter.</p>
+    </chapter>
+    <chapter title="Complete code of part 1" id="complete-code">
+        <p>The complete code lets you start again from here if a step went wrong. The following block holds the only file of <path>config/</path>.</p>
+        <code-block lang="ini" src="samples/tutorial-part1-server-ini.ini" collapsible="true"
+                    collapsed-title="config/server.ini"/>
+        <p>The following block holds the whole class.</p>
+        <code-block lang="java" src="regions/tutorialPart1.java" collapsible="true"
+                    collapsed-title="HarborTutorial.java"/>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>You have a runnable program that loads the unchanged INI file of <code>harbor</code> and prints six settings read by their paths. Every later part keeps these six settings and adds methods to the class.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-typed-values.topic">Give the settings their types</a>
+        </category>
+        <category ref="tasks">
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

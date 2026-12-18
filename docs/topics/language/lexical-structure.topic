@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="lexical-structure" title="Lexical structure">
+    <link-summary>Look up how a XINI file splits into lines, comments, strings and names, and what each mistake reports.</link-summary>
+    <p>Each entry is one lexical rule, the code a mistake reports, and the
+        <tooltip term="conformance case">conformance case</tooltip> that proves it. Case ids start in
+        <code>core/</code> unless they name another group; <code>#</code> marks a case in a corpus file.</p>
+    <chapter title="Encoding and line ends" id="encoding-and-line-ends">
+        <p>A XINI file is UTF-8 text. The following table names invisible characters instead of showing them.</p>
+        <table>
+            <tr><td>Input</td><td>Result</td><td>Case</td></tr>
+            <tr><td>Byte order mark before <code>#xini 1</code></td><td>Accepted</td><td><code>lexical/bom</code></td></tr>
+            <tr><td>Carriage return and line feed (CRLF), lone carriage return (CR), or a mix</td><td>Each ends a line</td><td><code>lexical/crlf</code>, <code>lexical/lone-cr</code>, <code>lexical/mixed-terminators</code></td></tr>
+            <tr><td>No terminator after the last line</td><td>Accepted</td><td><code>lexical/no-final-terminator</code></td></tr>
+            <tr><td>Text block in a CRLF file</td><td>The value holds line feed (LF) breaks</td><td><code>lexical/crlf-text-block</code></td></tr>
+            <tr id="control-character"><td>Control character such as U+0000, U+000B or U+007F</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0011"><code>XINI0011</code></a> in a value, a string or a comment</td><td><code>lexical/control-0000</code>, <code>lexical/control-in-comment</code></td></tr>
+            <tr><td>End-of-file character U+001A at the end</td><td>Error <code>XINI0011</code></td><td><code>lexical/control-001a-last</code></td></tr>
+            <tr id="bidi-in-text"><td>Bidirectional control such as U+202E</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0013"><code>XINI0013</code></a> in values and comments</td><td><code>lexical/text-flow.diagnostics#bare</code>, <code>#string</code>, <code>#comment</code></td></tr>
+            <tr><td>Tab before a key or a comment</td><td>Accepted</td><td><code>lexical/whitespace.entries#tab-before-key</code></td></tr>
+            <tr><td>Blanks at the end of a bare value</td><td>Dropped</td><td><code>lexical/whitespace.entries#trailing-blanks</code></td></tr>
+            <tr><td>U+00A0, U+0085 or U+2028 inside a value</td><td>Kept as content</td><td><code>lexical/whitespace.entries#nbsp-in-value</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Comments" id="comments">
+        <p>A line whose first non-blank character is <code>;</code> or <code>#</code> is a comment. Inside a bare
+            value, <code>;</code> or <code>#</code> starts a comment only after a blank.</p>
+        <code-block lang="ini" src="samples/lg-lexical-hash-first-with-comment.xini"/>
+        <p>Loaded, the case has one key. Its value starts with <code>#</code>, so that character is text, and the
+            blank before <code>;</code> makes the rest of the line a comment:</p>
+        <code-block lang="plain text" src="samples/lg-lexical-hash-first-with-comment-expected.txt"/>
+        <p>The following table lists the comment rules. Column one shows the line after <code>#xini 1</code>, and
+            every case is in <code>lexical/inline-comments</code>.</p>
+        <table>
+            <tr><td>Line</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>port = 8080; default</code></td><td>String <code>8080; default</code>; an attached character is content</td><td><code>.entries#attached-semicolon</code></td></tr>
+            <tr><td><code>url = http://host/#top</code></td><td>String with the <code>#</code></td><td><code>.entries#url-fragment</code></td></tr>
+            <tr><td><code>pw = "abc #1"</code></td><td>String <code>abc #1</code>; quotes protect the character</td><td><code>.entries#quoted-hash</code></td></tr>
+            <tr id="closed-without-blank"><td><code>t = "a"; note</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0026"><code>XINI0026</code></a>; write a blank before <code>;</code></td><td><code>.diagnostics#closed-without-blank</code></td></tr>
+            <tr id="comment-like-value"><td><code>x = ; note</code></td><td>String <code>; note</code> and warning <a href="syntax-diagnostics.topic" anchor="XINI0028"><code>XINI0028</code></a></td><td><code>.entries#comment-like-value</code></td></tr>
+            <tr><td><code>[server]# main</code></td><td>Section <code>server</code>; the section name ends at <code>]</code></td><td><code>.entries#section-hash</code></td></tr>
+        </table>
+        <p>An INI-level file has no inline comments. Its comment rules are part of
+            <a href="language-levels.topic" anchor="ini-1">Language levels and INI-1</a>.</p>
+    </chapter>
+    <chapter title="Lines that start with a number sign" id="number-sign-lines">
+        <p>A line that starts with <code>#</code> is a directive, a comment or a reserved attribute line. Only the
+            exact spelling of a directive name counts as a directive. A near miss stays a comment and draws a
+            warning. Each directive is described in <a href="header-and-directives.topic" anchor="catalogue">Header
+            and directives</a>.</p>
+        <table>
+            <tr><td>Line</td><td>Result</td><td>Case in <code>lexical/directive-or-comment.entries</code></td></tr>
+            <tr><td><code># include 'base.xini'</code></td><td>Comment; a blank follows the <code>#</code></td><td><code>#blank-after-hash</code></td></tr>
+            <tr id="near-directive"><td><code>#includes everything</code>, <code>#Include 'a'</code></td><td>Comment and warning <a href="syntax-diagnostics.topic" anchor="XINI0230"><code>XINI0230</code></a>; names are case-sensitive</td><td><code>#near-includes</code>, <code>#near-case</code></td></tr>
+            <tr><td><code>#TODO fix</code></td><td>Comment</td><td><code>#todo</code></td></tr>
+            <tr><td><code>#include = yes</code></td><td>Comment, not a key</td><td><code>#guard</code></td></tr>
+            <tr><td><code>#!/usr/bin/env xini</code> on line 2</td><td>Comment</td><td><code>#shebang-shaped-comment</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Key position" id="key-position">
+        <p>A line that is neither a comment nor a section line holds an entry. Its key ends at <code>=</code>, or at
+            <code>:</code> before a type.</p>
+        <table>
+            <tr><td>Line</td><td>Result</td><td>Case in <code>lexical</code></td></tr>
+            <tr id="key-without-delimiter"><td><code>a#b = 1</code>, <code>k</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0023"><code>XINI0023</code></a>; an entry needs <code>=</code> or <code>:</code></td><td><code>key-position.diagnostics#hash-after-key</code>, <code>#key-without-delimiter</code></td></tr>
+            <tr id="comment-character-in-section-line"><td><code>[a ; c]</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0029"><code>XINI0029</code></a> at the <code>;</code></td><td><code>key-position.diagnostics#comment-character-in-header</code></td></tr>
+            <tr><td><code>volatile = 1</code>, <code>int = 2</code>, <code>fn = 3</code></td><td>Ordinary keys; XINI has no reserved words</td><td><code>no-reserved-words.entries#word-01</code> to <code>#word-09</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Strings" id="strings">
+        <p>A value can be bare text or one of four quoted forms. Only the double-quoted forms decode escapes.</p>
+        <table>
+            <tr><td>Form</td><td>Escapes</td><td>Ends</td><td>Not closed</td><td>Cases in <code>strings</code></td></tr>
+            <tr><td><code>"..."</code></td><td>Yes</td><td>On the same line</td><td><a href="syntax-diagnostics.topic" anchor="XINI1000"><code>XINI1000</code></a></td><td><code>escapes.values</code></td></tr>
+            <tr><td><code>'...'</code></td><td>No; <code>${name}</code> stays text</td><td>At the next <code>'</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI1007"><code>XINI1007</code></a></td><td><code>raw.values</code></td></tr>
+            <tr><td><code>"""</code> text block</td><td>Yes, and <code>\</code> at a line end joins lines</td><td>At a line holding <code>"""</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI1003"><code>XINI1003</code></a></td><td><code>text-blocks.values</code></td></tr>
+            <tr><td><code>'''</code> raw text block</td><td>No</td><td>At a line holding <code>'''</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI1005"><code>XINI1005</code></a></td><td><code>raw-text-blocks.values</code></td></tr>
+        </table>
+        <chapter title="Escape sequences" id="escape-sequences">
+            <p>A double-quoted string accepts the following escapes. Each case is in
+                <code>strings/escapes.values</code> or <code>strings/invalid-escapes.diagnostics</code>.</p>
+            <table>
+                <tr><td>Escape</td><td>Meaning</td><td>Case</td></tr>
+                <tr><td><code>\b \t \n \f \r \s</code></td><td>Backspace, tab, line feed, form feed, carriage return, space</td><td><code>#escape-01</code> to <code>#escape-06</code></td></tr>
+                <tr><td><code>\" \' \\</code></td><td>The character itself</td><td><code>#escape-08</code> to <code>#escape-10</code></td></tr>
+                <tr><td><code>\0</code></td><td>U+0000, when no digit follows</td><td><code>#escape-07</code>, <code>#invalid-19</code></td></tr>
+                <tr><td><code>\u{H}</code></td><td>One to six hexadecimal digits up to <code>10FFFF</code>, no surrogate</td><td><code>#escape-12</code> to <code>#escape-14</code>, <code>#invalid-16</code>, <code>#invalid-18</code></td></tr>
+                <tr><td><code>\uXXXX</code></td><td>Four hexadecimal digits; two that form a surrogate pair are one character</td><td><code>#escape-16</code>, <code>#escape-17</code>, <code>#invalid-17</code></td></tr>
+            </table>
+            <p>Every other escape is error <a href="syntax-diagnostics.topic" anchor="XINI1001"><code>XINI1001</code></a>,
+                among them <code>\x41</code>, <code>\v</code>, <code>\$</code> and a lone surrogate. The escape
+                <code>\{</code> is error <a href="syntax-diagnostics.topic" anchor="XINI2008"><code>XINI2008</code></a>
+                (<code>#invalid-20</code>).</p>
+            <p>One string reports at most eight <code>XINI1001</code> errors, as <code>#eight-diagnostic-cap</code>
+                shows. It reports <code>XINI2008</code> once, however many <code>\{</code> it holds
+                (<code>#interpolation-escape-reported-once</code>).</p>
+            <p>A Windows folder name in double quotes decodes as escapes:</p>
+            <code-block lang="ini" src="samples/lg-lexical-suspicious-path-escape.xini"/>
+            <p>Loaded, the string view after <code>|</code> holds a line break and a tab:</p>
+            <code-block lang="plain text" src="samples/lg-lexical-suspicious-path-escape-expected.txt"/>
+            <p>The load warns with <a href="value-and-type-diagnostics.topic" anchor="XINI1030"><code>XINI1030</code></a>
+                at the suspicious escape. Single quotes keep every backslash: the case
+                <code>strings/raw.values#raw-02</code> reads <code>'C:\new\table'</code> as written.</p>
+        </chapter>
+        <chapter title="Text blocks" id="text-blocks">
+            <p>A text block opens with <code>"""</code> or <code>'''</code> at the end of a line. The common
+                indentation of its lines is removed, trailing blanks are dropped, and the last line break is kept.</p>
+            <code-block lang="ini" src="samples/lg-lexical-banner-example.xini"/>
+            <p>Loaded, the value marks each kept line break as <code>\u{000A}</code>:</p>
+            <code-block lang="plain text" src="samples/lg-lexical-banner-example-expected.txt"/>
+            <p>The extra indentation of the banner line <code>XINI</code> stays. The <code>\</code> at a line end joins
+                <code>today</code> to the same line.</p>
+            <p>A raw text block removes indentation the same way, but keeps every backslash:</p>
+            <code-block lang="ini" src="samples/lg-lexical-pattern-example.xini"/>
+            <p>Loaded, the expectation doubles each backslash. The <code>\</code> at the end of the first line stays
+                text and joins nothing:</p>
+            <code-block lang="plain text" src="samples/lg-lexical-pattern-example-expected.txt"/>
+            <p>Text after the opener on the same line is error
+                <a href="syntax-diagnostics.topic" anchor="XINI1004"><code>XINI1004</code></a>, as in
+                <code>strings/unclosed.diagnostics#bad-text-opener</code>. An open list or map is error
+                <a href="syntax-diagnostics.topic" anchor="XINI1010"><code>XINI1010</code></a>
+                (<code>lexical/unterminated.diagnostics#list</code>).</p>
+        </chapter>
+    </chapter>
+    <chapter title="Names" id="names">
+        <p>A key name starts with a Unicode character that can start an identifier, with <code>_</code> or with a
+            digit <code>0</code> to <code>9</code>. Each further character can continue an identifier, or is
+            <code>-</code>.</p>
+        <table>
+            <tr><td>Name</td><td>Result</td><td>Case in <code>names</code></td></tr>
+            <tr><td><code>my_key</code>, <code>myKey</code>, <code>my-key</code>, <code>größe</code>, <code>2fa</code>, <code>a-</code></td><td>Accepted</td><td><code>acceptance.entries#name-01</code> to <code>#name-12</code></td></tr>
+            <tr><td><code>a·b</code>, <code>℘</code>, <code>a℮</code>, a combining mark after a letter</td><td>Accepted</td><td><code>acceptance.entries#name-24</code>, <code>#name-26</code>, <code>#name-33</code> to <code>#name-36</code></td></tr>
+            <tr id="name-rejected"><td><code>-x</code>, <code>a/b</code>, <code>a@b</code>, <code>a+b</code>, a name with an emoji</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0029"><code>XINI0029</code></a></td><td><code>rejection.diagnostics#leading-hyphen</code>, <code>#name-16</code>, <code>#name-19</code>, <code>#name-20</code>, <code>#name-54</code></td></tr>
+            <tr><td>A name that starts with another digit, such as <code>٣a</code></td><td>Error <code>XINI0029</code></td><td><code>rejection.diagnostics#leading-arabic-digit</code></td></tr>
+            <tr><td><code>a:b = 1</code></td><td>Error <a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a>; <code>b</code> reads as a type</td><td><code>rejection.diagnostics#name-17</code></td></tr>
+        </table>
+        <p>A name of two words reads as a <tooltip term="modifier">modifier</tooltip> and a key, as
+            <a href="modifiers.topic" anchor="syntax">Modifiers</a> shows. Identity, normalization and
+            bidirectional characters in names are rules of
+            <a href="sections-and-paths.topic" anchor="identity-and-case">Sections and paths</a>.</p>
+    </chapter>
+    <chapter title="Reserved attribute lines" id="reserved">
+        <p>XINI reserves lines that start with <code>#[</code> or <code>#![</code> for attributes. Such a line is
+            an error, also when indented:</p>
+        <code-block lang="ini" src="samples/lg-lexical-attribute-in-section.xini"/>
+        <p>Loaded, the case reports one error at line 3, column 3, where the indented <code>#[</code> starts:</p>
+        <code-block lang="plain text" src="samples/lg-lexical-attribute-in-section-expected.txt"/>
+        <p>Error <a href="syntax-diagnostics.topic" anchor="XINI0052"><code>XINI0052</code></a> marks every reserved
+            form. The following table pairs each form with the line to write instead, and every case is in
+            <code>reserved/xini.diagnostics</code>.</p>
+        <table>
+            <tr><td>You wrote</td><td>Code</td><td>What to write</td><td>Case</td></tr>
+            <tr><td><code>#[derive(x)]</code></td><td><code>XINI0052</code></td><td><code># [derive(x)]</code> as a comment, or remove the line</td><td><code>#attribute-line</code></td></tr>
+            <tr><td><code>#![x]</code></td><td><code>XINI0052</code></td><td><code># [x]</code>, or remove the line</td><td><code>#file-attribute-line</code></td></tr>
+            <tr><td><code>#[old-section]</code> to comment out a section</td><td><code>XINI0052</code></td><td><code># [old-section]</code> or <code>;[old-section]</code></td><td><code>#attribute-commented-out-section</code></td></tr>
+            <tr><td><code>#[2, 3],</code> inside a list</td><td><code>XINI0052</code></td><td>Remove the line</td><td><code>#attribute-commented-out-list-element</code></td></tr>
+            <tr><td><code># [x]</code>, <code>;[x]</code> or <code>k = #[x]</code></td><td>None</td><td>Not applicable; these are a comment and a value</td><td><code>#attribute-spaced-is-comment</code></td></tr>
+        </table>
+        <p>Inside an inactive conditional branch the line draws warning
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1716"><code>XINI1716</code></a> instead, as in
+            <code>header/catalogue/reserved.diagnostics#attribute-inactive-branch</code>. At INI level these lines are
+            ordinary comments, as <a href="language-levels.topic" anchor="inert">XINI forms at INI level</a> lists.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="values-and-types.topic"/>
+            <a href="syntax-diagnostics.topic"/>
+            <a href="language.topic"/>
+        </category>
+    </seealso>
+</topic>

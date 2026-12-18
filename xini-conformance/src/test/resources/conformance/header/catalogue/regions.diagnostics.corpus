@@ -1,0 +1,20 @@
+===
+nested-balanced
+:ok
+===
+#xini 1
+#region outer
+#region inner
+#endregion inner
+#endregion outer
+---
+===
+inactive-region
+:ok
+===
+#xini 1
+#if false
+#region hidden
+#endregion hidden
+#endif
+---

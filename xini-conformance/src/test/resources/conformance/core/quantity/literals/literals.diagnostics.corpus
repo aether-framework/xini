@@ -1,0 +1,162 @@
+===
+over-int
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Health = 1073741824heart
+---
+error XINI1104 4:13
+===
+unsigned-negative
+:error
+===
+#xini 1
+unit P: u16 { px = 1 }
+x: P = -1px
+---
+error XINI1104 3:8
+===
+narrow-sum
+:error
+===
+#xini 1
+unit S: i8 { u = 1, c = 100u }
+x: S = 1c28u
+---
+error XINI1104 3:8
+===
+unit-twice-in-literal
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 1sec1sec
+---
+error XINI1130 4:12
+===
+quantity-for-int
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: int = 40t
+---
+error XINI1102 4:10
+===
+list-errors
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: List<Ticks> = [0.5t]
+b: List<Ticks> = [30sec1minute]
+c: List<Ticks> = [9223372036854775808t]
+d: List<Ticks> = ["20t"]
+e: List<Ticks> = [30s]
+f: List<Ticks> = [soon]
+---
+error XINI1105 4:19
+error XINI1130 5:19
+error XINI1104 6:19
+error XINI1102 7:18
+error XINI1102 8:18
+error XINI1011 9:19
+===
+map-errors
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: Map<string, Ticks> = { x = 1hp }
+b: Map<string, Ticks> = { x = 1 }
+---
+error XINI1129 4:31
+error XINI1102 5:25
+===
+wrong-kinds
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: Ticks = 0
+b: Ticks = t
+c: Ticks = soon
+d: Ticks = true
+e: Ticks = 10MB
+f: Ticks = 0x10
+g: Ticks = [1]
+---
+error XINI1102 4:12
+error XINI1102 5:12
+error XINI1102 6:12
+error XINI1102 7:12
+error XINI1102 8:12
+error XINI1102 9:12
+error XINI1102 10:12
+===
+one-over-each
+:error
+===
+#xini 1
+unit A: i8 { a = 1 }
+unit B: i16 { a = 1 }
+unit C: i32 { a = 1 }
+unit D: i64 { a = 1 }
+unit E: u8 { a = 1 }
+unit F: u16 { a = 1 }
+unit G: u32 { a = 1 }
+unit H: u64 { a = 1 }
+a: A = 128a
+b: B = 32768a
+c: C = 2147483648a
+d: D = 9223372036854775808a
+e: E = 256a
+f: F = 65536a
+g: G = 4294967296a
+h: H = 18446744073709551616a
+---
+error XINI1104 10:8
+error XINI1104 11:8
+error XINI1104 12:8
+error XINI1104 13:8
+error XINI1104 14:8
+error XINI1104 15:8
+error XINI1104 16:8
+error XINI1104 17:8
+===
+one-under-each
+:error
+===
+#xini 1
+unit A: i8 { a = 1 }
+unit B: i16 { a = 1 }
+unit C: i32 { a = 1 }
+unit D: i64 { a = 1 }
+unit E: u8 { a = 1 }
+unit F: u16 { a = 1 }
+unit G: u32 { a = 1 }
+unit H: u64 { a = 1 }
+a: A = -129a
+b: B = -32769a
+c: C = -2147483649a
+d: D = -9223372036854775809a
+e: E = -1a
+f: F = -1a
+g: G = -1a
+h: H = -1a
+---
+error XINI1104 10:8
+error XINI1104 11:8
+error XINI1104 12:8
+error XINI1104 13:8
+error XINI1104 14:8
+error XINI1104 15:8
+error XINI1104 16:8
+error XINI1104 17:8

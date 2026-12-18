@@ -1,0 +1,12 @@
+#xini 1
+#scripts text
+[a]
+nested = ${ { let x = { 1 }; x } }
+brace = ${ "}" + "{" }
+tight = ${1+2}
+lines = ${
+  1 +
+  2
+}
+fn add(x: int, y: int) -> int = x + y
+check small = self.tight < 10

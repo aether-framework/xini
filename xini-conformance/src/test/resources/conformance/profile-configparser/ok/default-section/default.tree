@@ -1,0 +1,27 @@
+FILE@0..22
+  SECTION@0..14
+    SECTION_HEADER@0..10
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..8 "DEFAULT"
+      R_BRACKET@8..9 "]"
+      NEWLINE@9..10 "\n"
+    ENTRY@10..14
+      KEY_TEXT@10..11 "a"
+      EQUALS@11..12 "="
+      PLAIN_VALUE@12..14
+        BARE_VALUE@12..13 "1"
+        NEWLINE@13..14 "\n"
+  SECTION@14..22
+    SECTION_HEADER@14..18
+      L_BRACKET@14..15 "["
+      SECTION_TEXT@15..16 "s"
+      R_BRACKET@16..17 "]"
+      NEWLINE@17..18 "\n"
+    ENTRY@18..22
+      KEY_TEXT@18..19 "b"
+      EQUALS@19..20 "="
+      PLAIN_VALUE@20..22
+        BARE_VALUE@20..21 "2"
+        NEWLINE@21..22 "\n"
+  EOF@22..22 ""
+warning[XINI1219]@1..8: section `DEFAULT` is an ordinary section here

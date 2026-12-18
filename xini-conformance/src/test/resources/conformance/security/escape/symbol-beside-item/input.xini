@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+#define LIMIT 3
+script { const LIMIT: int = 4; }
+v = ${ LIMIT }

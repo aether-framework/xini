@@ -1,0 +1,3 @@
+#xini 1
+local k: int = 4
+local n = 4

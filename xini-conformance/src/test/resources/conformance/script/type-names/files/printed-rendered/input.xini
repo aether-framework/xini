@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+[t]
+a: i32 = ${ "x" }
+b: bool = ${ 1 }

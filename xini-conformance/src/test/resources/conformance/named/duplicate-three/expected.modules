@@ -1,0 +1,5 @@
+module app.x mem:/a.xini 2:9 duplicated
+module app.x mem:/b.xini 2:9 duplicated
+module app.x mem:/input.xini 2:9 duplicated
+conflict duplicate app.x mem:/a.xini mem:/b.xini
+conflict duplicate app.x mem:/a.xini mem:/input.xini

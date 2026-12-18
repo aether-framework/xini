@@ -1,0 +1,147 @@
+===
+plain-name
+:ok
+===
+#xini 1
+#scripts allow
+#define PORT 8080
+#define REGION "eu-west"
+port: int = ${PORT}
+---
+===
+name-with-blanks
+:ok
+===
+#xini 1
+#scripts allow
+#define PORT 8080
+#define REGION "eu-west"
+region = ${ REGION }
+---
+===
+larger-expression
+:ok
+===
+#xini 1
+#scripts allow
+#define PORT 8080
+#define REGION "eu-west"
+tls_port: int = ${ PORT + 363 }
+---
+===
+template
+:ok
+===
+#xini 1
+#scripts allow
+#define PORT 8080
+#define REGION "eu-west"
+tag = ${ "\{REGION}/\{PORT}" }
+---
+===
+dotted-built-in
+:ok
+===
+#xini 1
+#scripts allow
+#define PORT 8080
+#define REGION "eu-west"
+os = ${os.family}
+---
+===
+undefined-name
+:error
+===
+#xini 1
+#scripts allow
+#define PORT 8080
+#define REGION "eu-west"
+x = ${UNDEFINED}
+---
+error XINI2201 5:7
+===
+text-behind-close
+:error
+===
+#xini 1
+#scripts allow
+#define PORT 8080
+#define REGION "eu-west"
+x = ${PORT}/y
+---
+error XINI2002 5:12
+===
+plain-name-deny
+:ok
+===
+#xini 1
+#scripts deny
+#define PORT 8080
+#define REGION "eu-west"
+port: int = ${PORT}
+---
+===
+name-with-blanks-deny
+:ok
+===
+#xini 1
+#scripts deny
+#define PORT 8080
+#define REGION "eu-west"
+region = ${ REGION }
+---
+===
+larger-expression-deny
+:ok
+===
+#xini 1
+#scripts deny
+#define PORT 8080
+#define REGION "eu-west"
+tls_port: int = ${ PORT + 363 }
+---
+warning XINI2015 5:1
+===
+template-deny
+:ok
+===
+#xini 1
+#scripts deny
+#define PORT 8080
+#define REGION "eu-west"
+tag = ${ "\{REGION}/\{PORT}" }
+---
+warning XINI2015 5:1
+===
+dotted-built-in-deny
+:ok
+===
+#xini 1
+#scripts deny
+#define PORT 8080
+#define REGION "eu-west"
+os = ${os.family}
+---
+===
+undefined-name-deny
+:ok
+===
+#xini 1
+#scripts deny
+#define PORT 8080
+#define REGION "eu-west"
+x = ${UNDEFINED}
+---
+warning XINI2015 5:1
+warning XINI1727 5:7
+===
+text-behind-close-deny
+:error
+===
+#xini 1
+#scripts deny
+#define PORT 8080
+#define REGION "eu-west"
+x = ${PORT}/y
+---
+error XINI2002 5:12

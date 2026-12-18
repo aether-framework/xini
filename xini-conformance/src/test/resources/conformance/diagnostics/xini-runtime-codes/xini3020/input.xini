@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+[db]
+secret pw = "HUSH"
+fn size() -> int = match root.get("db.pw") { Some(Value::Text(t)) => t.len(), _ => 0 }
+[probe]
+v: int = ${ root.db.size() }

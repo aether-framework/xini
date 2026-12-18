@@ -1,0 +1,7 @@
+warning[XINI1205]: keys `Port` and `port` differ only by case or separators
+ --> mem:/input.xini:3:1
+  |
+2 | Port = 1
+  | ---- the other spelling
+3 | port = 2
+  | ^^^^

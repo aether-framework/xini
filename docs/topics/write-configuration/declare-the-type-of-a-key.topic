@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="declare-the-type-of-a-key" title="Declare the type of a key">
+    <link-summary>Write the type after a key name, so that a wrong value stops the load at its line.</link-summary>
+    <p>Declare the type of a key, and a wrong value stops the load with an error at its line. Use it for every
+        value that a program must be able to trust, such as a port.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>A configuration file in <path>config</path>, such as <path>config/server.xini</path></li>
+        <li>Java %java% or later and the command-line jar of XINI, for the check</li>
+    </list>
+    <include from="lib.topic" element-id="cli-jar-source"/>
+    <p>The following steps give the settings of the game server harbor their types.</p>
+    <procedure title="Declare the types of the server settings" id="declare-types">
+        <step>
+            <p>Start the file with the line <code>#xini 1</code>. Without it, a file named <path>.ini</path> is
+                read as plain INI, and <code>port: int</code> becomes part of the key name. A file named
+                <path>.xini</path> is XINI without the line, with a warning.</p>
+        </step>
+        <step>
+            <p>Write a colon and the type name after each key name, before the equals sign. The following file
+                declares one <code>int</code> and two <code>string</code> keys.</p>
+            <code-block lang="ini" src="samples/howto-types-server.xini"/>
+        </step>
+        <step>
+            <p>Check the directory with the command-line tool.</p>
+            <code-block lang="shell" src="commands/check.sh"/>
+            <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. The command prints nothing
+                and ends with exit status 0 when every value matches its type.</p>
+        </step>
+    </procedure>
+    <p>A program reads the file as before. <code>server.port</code> is the number 8080, and
+        <code>server.motd</code> is the text <code>Welcome aboard</code>.</p>
+    <chapter title="Type names" id="type-names">
+        <p>A type name is lower case. The five names that cover most keys are the following.</p>
+        <table>
+            <tr>
+                <td>Kind of value</td>
+                <td>Type name</td>
+            </tr>
+            <tr>
+                <td>Yes or no</td>
+                <td><code>boolean</code> or <code>bool</code></td>
+            </tr>
+            <tr>
+                <td>Whole number</td>
+                <td><code>int</code>, <code>long</code></td>
+            </tr>
+            <tr>
+                <td>Fraction</td>
+                <td><code>double</code></td>
+            </tr>
+            <tr>
+                <td>Text</td>
+                <td><code>string</code>, <code>path</code></td>
+            </tr>
+            <tr>
+                <td>Time</td>
+                <td><code>duration</code></td>
+            </tr>
+        </table>
+        <p>Add <code>?</code> to make a key optional: <code>log: path?</code> needs no value. A name that is not a type,
+            such as <code>integer</code>, fails with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a>.</p>
+        <p><a href="values-and-types.topic">Values and types</a> lists every type, with lists and maps.</p>
+    </chapter>
+    <chapter title="Fix a value of the wrong type" id="wrong-type">
+        <p>The most common mistake is a value that does not match its type. In the following file the port is
+            written in quotes, so it is text and not a number.</p>
+        <code-block lang="ini" src="samples/howto-types-wrong.xini"/>
+        <p>The load fails with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a>. The check prints
+            the following report, with file, line and column, and ends with exit status 1.</p>
+        <code-block lang="plain text" src="samples/howto-types-error.txt"/>
+        <p>Remove the quotes, or change the declared type if the key holds text. A number outside the range of its
+            type, such as 300 for a <code>u8</code>, fails with <code>XINI1104</code> instead.</p>
+    </chapter>
+    <chapter title="Values without a type" id="values-without-type">
+        <p>A key without a declaration still gets a type: XINI infers it from the value. An undeclared
+            <code>port = 8080</code> reads as an <code>int</code>, so the program works while the value is right.</p>
+        <p>A mistyped value is not an error then. <code>01234</code> and <code>30 s</code> load as text without
+            a diagnostic, and the program fails later, when it reads the key. Declare the type of every key whose
+            wrong value must stop the load.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="give-a-number-its-unit.topic">Give a number its unit</a>
+            <a href="migrate-from-ini.topic">Migrate an INI file to XINI</a>
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
+            <a href="write-lists-and-maps.topic">Write lists and maps</a>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,7 @@
+error[XINI1401]: invalid include path: glob includes are reserved
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'conf.d/*.xini'
+  |          ^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error

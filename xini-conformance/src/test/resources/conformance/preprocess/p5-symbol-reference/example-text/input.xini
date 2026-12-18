@@ -1,0 +1,11 @@
+#xini 1
+#scripts text
+#define MAX_WORKERS 64
+#define REGION "eu-1"
+[pool]
+workers: int = ${MAX_WORKERS}
+region = ${REGION}
+name = "pool-${REGION}"
+limit = MAX_WORKERS
+double: int = ${ MAX_WORKERS * 2 }
+other = ${UNDEFINED}

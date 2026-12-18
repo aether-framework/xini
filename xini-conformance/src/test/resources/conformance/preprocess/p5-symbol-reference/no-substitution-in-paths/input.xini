@@ -1,0 +1,5 @@
+#xini 1
+#define X "a"
+#include '${X}.xini'
+[${X}]
+k = 1

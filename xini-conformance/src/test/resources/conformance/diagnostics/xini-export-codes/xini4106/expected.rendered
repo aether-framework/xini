@@ -1,0 +1,7 @@
+error[XINI4106]: the script of `n` cannot be written as source: function `double`, which a flattened export does not carry
+ --> mem:/input.xini:6:1
+  |
+6 | n: int = ${ double(2) }
+  | ^ computed key
+  |
+  | = help: export with `Computed.EVALUATE` to write the values, with `Computed.OMIT` to leave the key out, or keep the file itself

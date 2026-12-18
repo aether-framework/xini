@@ -1,0 +1,15 @@
+error[XINI1606]: `port` is required here but already defined in mem:/base.xini
+ --> mem:/input.xini:3:10
+  |
+3 | required port: int
+  |          ^^^^ required declaration refused here
+ ::: mem:/base.xini:2:1
+  |
+2 | port = 8080
+  | ---- value already defined here
+  |
+  | = note: mem:/base.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'base.xini'
+  |          -----------

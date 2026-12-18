@@ -1,0 +1,99 @@
+===
+post-quoted-segment
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ self.rounds."sec" }
+---
+error XINI2209 7:20
+===
+post-symbol-range
+:error
+===
+#xini 1
+#define LIMIT 3000000000
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ LIMIT.hp }
+---
+error XINI2303 7:8
+===
+post-struct-no-field
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+script { struct Clock { sec: int } }
+[a]
+r = ${ let p = Clock { sec: 3 }; p.minute }
+---
+error XINI2209 7:36
+===
+post-section-receiver
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ self.sec }
+---
+error XINI2501 6:8
+===
+post-unknown
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: int = 3; n.secs }
+---
+error XINI2209 6:26
+===
+post-number-dot
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 30.e3 }
+---
+error XINI2209 6:11
+===
+post-decimal-dot
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 1.5.sec }
+---
+error XINI2323 6:8
+===
+post-not-assignable
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let mut n: int = 3; n.sec = 4t; n }
+---
+error XINI2209 6:30

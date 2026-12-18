@@ -1,0 +1,51 @@
+===
+blank-after-hash
+:ok
+===
+#xini 1
+# include 'base.xini'
+---
+===
+near-includes
+:ok
+===
+#xini 1
+#includes everything
+---
+warning XINI0230 2:1
+===
+near-case
+:ok
+===
+#xini 1
+#Include 'a'
+---
+warning XINI0230 2:1
+===
+todo
+:ok
+===
+#xini 1
+#TODO fix
+---
+===
+guard
+:ok
+===
+#xini 1
+#include = yes
+---
+===
+semicolon
+:ok
+===
+#xini 1
+;#include 'x'
+---
+===
+shebang-shaped-comment
+:ok
+===
+#xini 1
+#!/usr/bin/env xini
+---

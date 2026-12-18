@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+[t]
+a: List<i32> = ${ [1, 2] }
+b: Map<string, f64> = ${ ["x": 1.0] }
+c: bool? = ${ None }

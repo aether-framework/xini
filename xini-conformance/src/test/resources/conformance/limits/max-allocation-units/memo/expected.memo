@@ -1,0 +1,9 @@
+evaluations total=0
+read a.v
+a.v ! XINI3013 [a.v]
+evaluations a.v=1
+hits
+read a.v
+a.v ! XINI3013 [a.v]
+evaluations a.v=2
+hits

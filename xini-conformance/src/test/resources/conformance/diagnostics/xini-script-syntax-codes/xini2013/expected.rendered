@@ -1,0 +1,7 @@
+error[XINI2013]: text-flow control character in a script
+ --> mem:/input.xini:3:10
+  |
+3 | x = ${ "a<U+202E>b" }
+  |          ^^^^^^^^
+  |
+  | = note: framework code: AN0105

@@ -1,0 +1,4 @@
+#xini 1
+#module app.lib
+#scripts allow
+script { pub const LIMIT: int = 1; }

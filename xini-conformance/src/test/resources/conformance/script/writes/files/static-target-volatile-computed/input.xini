@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+[a]
+volatile c: int = ${ 1 }
+mut fn w() {
+  self.c = 2;
+}

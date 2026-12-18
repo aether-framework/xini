@@ -1,0 +1,136 @@
+===
+data-kvp-typed
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+port: int = 8080
+---
+===
+computed-kvp
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+port: int = ${ 1 + 2 }
+---
+===
+computed-kvp-untyped
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+port = ${ 1 + 2 }
+---
+===
+value-body-statements
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = 1; let b = 2; a + b }
+---
+===
+modifier-computed
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+read-only w: int = ${ 2 }
+---
+===
+fn-entry-expression
+:ok
+===
+#xini 1
+#scripts allow
+fn twice(x: int) -> int = x * 2
+---
+===
+fn-entry-block
+:ok
+===
+#xini 1
+#scripts allow
+fn twice(x: int) -> int {
+    x * 2
+}
+---
+===
+fn-entry-without-parameters
+:ok
+===
+#xini 1
+#scripts allow
+fn one() -> int = 1
+---
+===
+fn-entry-without-result
+:ok
+===
+#xini 1
+#scripts allow
+fn nothing() { }
+---
+===
+fn-entry-result-without-arrow
+:error
+===
+#xini 1
+#scripts allow
+fn one() = 1
+---
+error XINI2301 3:12
+===
+fn-entry-trailing-comma
+:ok
+===
+#xini 1
+#scripts allow
+fn add(a: int, b: int,) -> int = a + b
+---
+===
+mut-fn-entry
+:ok
+===
+#xini 1
+#scripts allow
+n: int = 1
+mut fn reset() {
+    self.n = 0;
+}
+---
+warning XINI2610 4:8
+===
+check-entry
+:ok
+===
+#xini 1
+#scripts allow
+port = 80
+check positive = self.port > 0
+---
+===
+script-block
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    const A: int = 1;
+}
+
+---
+===
+script-block-empty
+:ok
+===
+#xini 1
+#scripts allow
+script {
+}
+---

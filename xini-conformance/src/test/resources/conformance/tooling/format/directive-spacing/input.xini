@@ -1,0 +1,10 @@
+#xini 1
+  #define   A true
+[app]
+#if   A&&B
+x = 1
+#elif defined( Y ) || A
+y = 2
+#else ;fallback
+z = 3
+#endif ;x

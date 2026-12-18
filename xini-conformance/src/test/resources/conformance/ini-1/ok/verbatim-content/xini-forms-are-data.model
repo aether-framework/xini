@@ -1,0 +1,9 @@
+	read-only x	0	=1
+	port: int	0	=1
+	x	0	=${a}
+	read only	0	=yes
+	volatile	0	=1
+	read-only	0	=yes
+	secret key	0	=s
+	script {	0	-
+	unit X {	0	-

@@ -1,0 +1,31 @@
+FILE@0..22
+  SECTION@0..11
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "Ä"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..11
+      KEY_TEXT@4..6 "Öl"
+      WHITESPACE@6..7 " "
+      EQUALS@7..8 "="
+      WHITESPACE@8..9 " "
+      PLAIN_VALUE@9..11
+        BARE_VALUE@9..10 "1"
+        NEWLINE@10..11 "\n"
+  SECTION@11..22
+    SECTION_HEADER@11..15
+      L_BRACKET@11..12 "["
+      SECTION_TEXT@12..13 "ä"
+      R_BRACKET@13..14 "]"
+      NEWLINE@14..15 "\n"
+    ENTRY@15..22
+      KEY_TEXT@15..17 "öl"
+      WHITESPACE@17..18 " "
+      EQUALS@18..19 "="
+      WHITESPACE@19..20 " "
+      PLAIN_VALUE@20..22
+        BARE_VALUE@20..21 "2"
+        NEWLINE@21..22 "\n"
+  EOF@22..22 ""
+warning[XINI1221]@12..13: section `ä` is repeated; only the first one counts

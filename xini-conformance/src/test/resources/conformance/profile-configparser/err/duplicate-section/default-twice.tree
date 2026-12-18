@@ -1,0 +1,32 @@
+FILE@0..32
+  SECTION@0..16
+    SECTION_HEADER@0..10
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..8 "DEFAULT"
+      R_BRACKET@8..9 "]"
+      NEWLINE@9..10 "\n"
+    ENTRY@10..16
+      KEY_TEXT@10..11 "a"
+      WHITESPACE@11..12 " "
+      EQUALS@12..13 "="
+      WHITESPACE@13..14 " "
+      PLAIN_VALUE@14..16
+        BARE_VALUE@14..15 "1"
+        NEWLINE@15..16 "\n"
+  SECTION@16..32
+    SECTION_HEADER@16..26
+      L_BRACKET@16..17 "["
+      SECTION_TEXT@17..24 "DEFAULT"
+      R_BRACKET@24..25 "]"
+      NEWLINE@25..26 "\n"
+    ENTRY@26..32
+      KEY_TEXT@26..27 "b"
+      WHITESPACE@27..28 " "
+      EQUALS@28..29 "="
+      WHITESPACE@29..30 " "
+      PLAIN_VALUE@30..32
+        BARE_VALUE@30..31 "2"
+        NEWLINE@31..32 "\n"
+  EOF@32..32 ""
+warning[XINI1219]@1..8: section `DEFAULT` is an ordinary section here
+error[XINI1215]@17..24: section `DEFAULT` is defined twice (profile `configparser`)

@@ -1,0 +1,11 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+script {
+    use app.game::Ticks;
+}
+[a]
+n: int = 3
+r = ${ self.n.sec }
+s = ${ app.game::Ticks::sec(self.n) == self.n.sec }

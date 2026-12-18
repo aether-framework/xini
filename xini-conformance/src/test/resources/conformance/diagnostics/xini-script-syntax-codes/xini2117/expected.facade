@@ -1,0 +1,2 @@
+error XINI2117 mem:/input.xini:4:5-4:9
+  help: a unit declaration stands at file level, outside `script { }`

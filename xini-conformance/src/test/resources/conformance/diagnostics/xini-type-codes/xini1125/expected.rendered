@@ -1,0 +1,8 @@
+error[XINI1125]: unit `T` is defined twice in `T`
+ --> mem:/input.xini:2:17
+  |
+2 | unit T { t = 1, T = 2 }
+  |          -      ^
+  |          first defined here
+  |
+  | = note: unit names must differ in more than ASCII case

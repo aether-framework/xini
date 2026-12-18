@@ -1,0 +1,58 @@
+===
+post-ambiguous-expected
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+unit Frames: long { fr = 1, sec = 24fr }
+[a]
+r: Ticks = ${ 4.sec }
+s: Frames = ${ 4.sec }
+---
+a.r = Ticks 4sec
+a.s = Frames 4sec
+===
+post-ambiguous-fix-constructor
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+unit Frames: long { fr = 1, sec = 24fr }
+[a]
+r = ${ Ticks::sec(4) }
+s = ${ Frames::sec(4) }
+---
+a.r = Ticks 4sec
+a.s = Frames 4sec
+===
+post-other-operand
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+unit Frames: long { fr = 1, sec = 24fr }
+[a]
+r = ${ let a: Frames = 2fr; a + 4.sec }
+s = ${ let a: Ticks = 2t; 4.sec + a }
+---
+a.r = Frames 98fr
+a.s = Ticks 82t
+===
+post-ambiguous-sum-expected
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+unit Frames: long { fr = 1, sec = 24fr }
+[a]
+r: Ticks = ${ 3.sec + 3.sec }
+---
+a.r = Ticks 6sec

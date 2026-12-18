@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+[a]
+n: int = 1
+open mut fn f() { self.n = 2; }

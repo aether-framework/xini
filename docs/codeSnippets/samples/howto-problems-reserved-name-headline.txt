@@ -1,0 +1,1 @@
+error[XINI1211]: arrays of sections are reserved; use named sub-sections

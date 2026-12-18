@@ -1,0 +1,1 @@
+m = map fixed Map<string, int> {"a" = 1, "b" = 2} | {\u{000A}#if true\u{000A}  a = 1,\u{000A}#endif\u{000A}  b = 2 }

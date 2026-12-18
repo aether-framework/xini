@@ -1,0 +1,6 @@
+#xini 1
+#module app.base
+#scripts allow
+[http]
+host = "localhost"
+open url: string = ${ "http://\{self.host}/" }

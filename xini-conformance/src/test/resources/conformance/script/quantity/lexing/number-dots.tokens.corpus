@@ -1,0 +1,282 @@
+===
+range-outside-for-head
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1..5 }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "1"
+DOT_DOT 3:9 ".."
+INT_LITERAL 3:11 "5"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""
+===
+range-in-for-head
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ for i in 1..5 { } 0 }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+FOR 3:8 "for"
+WHITESPACE 3:11 "\u{0020}"
+IDENT 3:12 "i"
+WHITESPACE 3:13 "\u{0020}"
+IN 3:14 "in"
+WHITESPACE 3:16 "\u{0020}"
+INT_LITERAL 3:17 "1"
+DOT_DOT 3:18 ".."
+INT_LITERAL 3:20 "5"
+WHITESPACE 3:21 "\u{0020}"
+L_BRACE 3:22 "{"
+WHITESPACE 3:23 "\u{0020}"
+R_BRACE 3:24 "}"
+WHITESPACE 3:25 "\u{0020}"
+INT_LITERAL 3:26 "0"
+WHITESPACE 3:27 "\u{0020}"
+SCRIPT_CLOSE 3:28 "}"
+EOF 3:29 ""
+===
+method-call
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 5.max(3) }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "5"
+DOT 3:9 "."
+IDENT 3:10 "max"
+L_PAREN 3:13 "("
+INT_LITERAL 3:14 "3"
+R_PAREN 3:15 ")"
+WHITESPACE 3:16 "\u{0020}"
+SCRIPT_CLOSE 3:17 "}"
+EOF 3:18 ""
+===
+method-call-member
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 5.abs() }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "5"
+DOT 3:9 "."
+IDENT 3:10 "abs"
+L_PAREN 3:13 "("
+R_PAREN 3:14 ")"
+WHITESPACE 3:15 "\u{0020}"
+SCRIPT_CLOSE 3:16 "}"
+EOF 3:17 ""
+===
+postfix-unit-shape
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 30.sec }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "30"
+DOT 3:10 "."
+IDENT 3:11 "sec"
+WHITESPACE 3:14 "\u{0020}"
+SCRIPT_CLOSE 3:15 "}"
+EOF 3:16 ""
+===
+tuple-access
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let t = ((1, 2), 3); t.0.1 }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+LET 3:8 "let"
+WHITESPACE 3:11 "\u{0020}"
+IDENT 3:12 "t"
+WHITESPACE 3:13 "\u{0020}"
+EQUALS 3:14 "="
+WHITESPACE 3:15 "\u{0020}"
+L_PAREN 3:16 "("
+L_PAREN 3:17 "("
+INT_LITERAL 3:18 "1"
+COMMA 3:19 ","
+WHITESPACE 3:20 "\u{0020}"
+INT_LITERAL 3:21 "2"
+R_PAREN 3:22 ")"
+COMMA 3:23 ","
+WHITESPACE 3:24 "\u{0020}"
+INT_LITERAL 3:25 "3"
+R_PAREN 3:26 ")"
+SEMI 3:27 ";"
+WHITESPACE 3:28 "\u{0020}"
+IDENT 3:29 "t"
+DOT 3:30 "."
+INT_LITERAL 3:31 "0"
+DOT 3:32 "."
+INT_LITERAL 3:33 "1"
+WHITESPACE 3:34 "\u{0020}"
+SCRIPT_CLOSE 3:35 "}"
+EOF 3:36 ""
+===
+tuple-access-blank
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let t = ((1, 2), 3); t. 0.1 }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+LET 3:8 "let"
+WHITESPACE 3:11 "\u{0020}"
+IDENT 3:12 "t"
+WHITESPACE 3:13 "\u{0020}"
+EQUALS 3:14 "="
+WHITESPACE 3:15 "\u{0020}"
+L_PAREN 3:16 "("
+L_PAREN 3:17 "("
+INT_LITERAL 3:18 "1"
+COMMA 3:19 ","
+WHITESPACE 3:20 "\u{0020}"
+INT_LITERAL 3:21 "2"
+R_PAREN 3:22 ")"
+COMMA 3:23 ","
+WHITESPACE 3:24 "\u{0020}"
+INT_LITERAL 3:25 "3"
+R_PAREN 3:26 ")"
+SEMI 3:27 ";"
+WHITESPACE 3:28 "\u{0020}"
+IDENT 3:29 "t"
+DOT 3:30 "."
+WHITESPACE 3:31 "\u{0020}"
+FLOAT_LITERAL 3:32 "0.1"
+WHITESPACE 3:35 "\u{0020}"
+SCRIPT_CLOSE 3:36 "}"
+EOF 3:37 ""
+===
+decimal-postfix-shape
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1.5.sec }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+FLOAT_LITERAL 3:8 "1.5"
+DOT 3:11 "."
+IDENT 3:12 "sec"
+WHITESPACE 3:15 "\u{0020}"
+SCRIPT_CLOSE 3:16 "}"
+EOF 3:17 ""

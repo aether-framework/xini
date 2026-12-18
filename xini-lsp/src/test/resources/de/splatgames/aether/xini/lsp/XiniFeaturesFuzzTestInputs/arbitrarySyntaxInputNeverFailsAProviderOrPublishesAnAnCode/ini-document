@@ -1,0 +1,5 @@
+; comment
+# comment
+[server]
+my key = some value
+flag

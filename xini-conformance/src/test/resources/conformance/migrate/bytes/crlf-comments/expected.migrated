@@ -1,0 +1,7 @@
+#xini 1
+; semicolon
+# hash
+;#hash-text
+   ; indented
+[s]
+k = '1 ; kept'

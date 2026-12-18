@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "root": "input.xini", "host": {"ceiling": "allow", "functions": [{"name": "twice", "params": ["int"], "result": "int", "impl": "echo"}]}, "snapshots": ["diagnostics"]}

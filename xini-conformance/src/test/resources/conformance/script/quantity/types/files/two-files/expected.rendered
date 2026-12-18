@@ -1,0 +1,27 @@
+error[XINI2302]: Ticks and Ticks do not mix in ==; convert one side explicitly
+  --> mem:/input.xini:10:45
+   |
+10 | c = ${ let a: Ticks = 40t; let bt: BT = 5t; a == bt }
+   |                                             ^^^^^^^
+   |
+   | = help: convert one side with a function
+   | = note: the expected `Ticks` is declared in `input.xini`, the found `Ticks` in `base.xini`
+
+error[XINI2302]: Ticks and Ticks do not mix in +; convert one side explicitly
+ --> mem:/input.xini:9:45
+  |
+9 | d = ${ let a: Ticks = 40t; let bt: BT = 5t; a + bt }
+  |                                             ^^^^^^
+  |
+  | = help: convert one side with a function
+  | = note: the expected `Ticks` is declared in `input.xini`, the found `Ticks` in `base.xini`
+
+error[XINI2301]: mismatched types: expected Ticks, found Ticks
+  --> mem:/input.xini:11:52
+   |
+11 | e = ${ let a: Ticks = 40t; let bt: BT = 5t; min(a, bt) }
+   |                                                    ^^
+   |
+   | = note: the expected `Ticks` is declared in `input.xini`, the found `Ticks` in `base.xini`
+
+error: aborting due to 3 previous errors

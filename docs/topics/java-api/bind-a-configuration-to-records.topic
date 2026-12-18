@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="bind-a-configuration-to-records" title="Bind a configuration to records">
+    <link-summary>Fill a record of your application, nested records included, from one section in a single call.</link-summary>
+    <p>Fill a <code>Server</code> record of your application from the section <code>[server]</code> in one call,
+        with its sub-sections as nested records.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency. You need a loaded configuration, as
+            <a href="load-a-configuration.topic">Load a configuration</a> shows. You need public records, or a lookup
+            that reaches them, which you pass to <code>bind</code>.</p>
+        <p>The examples bind the settings of a game server from a short text, so that each one shows the file it
+            reads. <code>@NotNull</code> in the records is <code>org.jetbrains.annotations.NotNull</code>, which the style check
+            of the examples requires.</p>
+    </chapter>
+    <p>The procedure binds the server section to two records.</p>
+    <procedure title="Bind the server section" id="bind-the-server-section">
+        <step>
+            <p>Declare a record for the section, with one component for each key. A component of a record type binds
+                the sub-section of its name, and an <code>Optional</code> component can be absent.</p>
+            <code-block lang="java" src="regions/bindRecordTypes.java"/>
+        </step>
+        <step>
+            <p>Call <code>bind</code> with the <tooltip term="path">path</tooltip> of the section and the record
+                class.</p>
+            <code-block lang="java" src="regions/bindRecord.java"/>
+        </step>
+        <step>
+            <p>Run the code and check the record. It holds <code>localhost</code>, <code>25565</code>,
+                <code>100</code>, the Transport Layer Security (TLS) settings <code>true</code> and <code>server.pem</code>, and an empty
+                <code>motd</code>.</p>
+        </step>
+    </procedure>
+    <p>Binding reports every problem of the record at once, in one
+        <a href="%api%/de/splatgames/aether/xini/exception/XiniBindException.html"><code>XiniBindException</code></a>, so
+        that you can repair the whole shape in one pass.</p>
+    <chapter title="Match keys to components" id="match-keys-to-components">
+        <p>A component matches a key of the same name, or of its snake-case or kebab-case spelling. The component
+            <code>maxPlayers</code> therefore binds <code>maxPlayers</code>, <code>max_players</code> or
+            <code>max-players</code>.</p>
+        <p>Two spellings of one component in a section are the error
+            <a href="java-api-diagnostics.topic#XINI5052"><code>XINI5052</code></a>; <code>exactNames()</code>
+            matches the component name only. A key or sub-section that no component binds is the warning
+            <a href="java-api-diagnostics.topic#XINI5053"><code>XINI5053</code></a>; <code>strict()</code> makes it an
+            error.</p>
+        <p>Both are options of
+            <a href="%api%/de/splatgames/aether/xini/bind/BindOptions.html"><code>BindOptions</code></a>. Pass them as
+            the second argument of <code>bind</code> on a section view. The defaults are
+            <code>BindOptions.defaults()</code>.</p>
+    </chapter>
+    <chapter title="Bind a type with a codec" id="bind-a-type-with-a-codec">
+        <p>A component whose class binding cannot read needs a <tooltip term="codec">codec</tooltip>. Register it
+            for the exact class with <code>withCodec</code>. The example reads a section into a
+            <code>PortRange</code>.</p>
+        <code-block lang="java" src="regions/bindCodecTypes.java"/>
+        <p>Build the codec from a read function and a write function. For lists, maps and the other types of the
+            language, <a href="%api%/de/splatgames/aether/xini/bind/XiniCodecs.html"><code>XiniCodecs</code></a>
+            has the ready-made codecs.</p>
+        <code-block lang="java" src="regions/bindCodec.java"/>
+        <p>The example returns the range from <code>9000</code> to <code>9002</code>. A component without a codec fails with
+            <a href="java-api-diagnostics.topic#XINI5054"><code>XINI5054</code></a>.</p>
+    </chapter>
+    <chapter title="XINI5051: no key for a component" id="no-key-for-a-component">
+        <p>The most likely failure is a key or sub-section that the file does not have.
+            <code>tryBind</code> returns the problem as data instead of throwing it.</p>
+        <code-block lang="java" src="regions/bindMissingKey.java"/>
+        <p>The file has no <code>[server.tls]</code>, so the result holds
+            <a href="java-api-diagnostics.topic#XINI5051"><code>XINI5051</code></a>. Its message is
+            <code>no key for component `tls` of</code>, followed by the binary class name of the record.
+            The rendered text adds the note <code>looked for `tls` in section `server`</code>. Add the sub-section
+            to the file, or declare the component as <code>Optional&lt;Tls&gt;</code> when the file can leave it
+            out.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="work-with-sections.topic">Work with sections</a>
+            <a href="check-a-configuration-against-a-schema.topic">Check a configuration against a schema</a>
+            <a href="read-quantities-as-records.topic">Read quantities as records</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,5 @@
+file mem:/conf/base.xini xini
+file mem:/copy/base.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:3:10 include conf/base.xini entered -> mem:/conf/base.xini
+edge mem:/input.xini:4:10 include copy/base.xini entered -> mem:/copy/base.xini

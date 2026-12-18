@@ -1,0 +1,12 @@
+#xini 1
+
+[server]
+host = "0.0.0.0"
+port = 8080
+
+[server.tls]
+enabled = true
+cert = 'certs/server.pem'
+
+[server.limits.upload]
+max_bytes = 10485760L

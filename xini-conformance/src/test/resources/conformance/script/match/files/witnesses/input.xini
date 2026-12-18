@@ -1,0 +1,11 @@
+#xini 1
+#scripts allow
+script { enum Env { Dev, Stage, Prod } }
+[a]
+enum = ${ match Env::Dev { Env::Dev => 1 } }
+range = ${ let b: u8 = 1; match b { 0 ..= 127 => "low", 129 ..= 255 => "high" } }
+guard = ${ let n = 1; match n { x if x > 0 => 1, 0 => 0 } }
+pairs = ${ match (true, false) { (false, _) => "none", (true, true) => "a" } }
+option = ${ let o: int? = None; match o { Some(n) => n } }
+result = ${ let r: Result<int, string> = Ok(1); match r { Ok(v) => v } }
+string = ${ match "a" { "a" => 1 } }

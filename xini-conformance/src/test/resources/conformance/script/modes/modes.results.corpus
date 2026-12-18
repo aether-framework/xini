@@ -1,0 +1,45 @@
+===
+allow-symbol-arithmetic-runs
+:ok
+===
+#xini 1
+#scripts allow
+#define N 2
+[a]
+v = ${ N * 2 }
+s = ${N}
+---
+a.v = int 4
+===
+text-does-not-run
+:ok
+===
+#xini 1
+#scripts text
+#define N 2
+[a]
+v = ${ N * 2 }
+s = ${N}
+---
+a.v - not run
+===
+deny-does-not-run
+:ok
+===
+#xini 1
+#scripts deny
+[a]
+v = ${ 1 }
+---
+a.v - not run
+===
+deny-ignores-script-block
+:ok
+===
+#xini 1
+#scripts deny
+script { const K: int = 2147483647 + 1; }
+[a]
+v = ${ 1 }
+---
+a.v - not run

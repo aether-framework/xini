@@ -1,0 +1,5 @@
+warning[XINI1026]: `2026-13-45` is not a valid date and is read as text
+ --> mem:/input.xini:2:8
+  |
+2 | when = 2026-13-45
+  |        ^^^^^^^^^^

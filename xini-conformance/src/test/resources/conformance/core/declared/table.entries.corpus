@@ -1,0 +1,307 @@
+===
+composites-empty-list
+:ok
+===
+#xini 1
+l: List<int> = []
+---
+l : List<int> = List<int> []
+===
+composites-list-decimal
+:ok
+===
+#xini 1
+l: List<decimal> = [1, 2.50]
+---
+l : List<decimal> = List<decimal> [1, 2.50]
+===
+composites-map
+:ok
+===
+#xini 1
+w: Map<string, long> = { cpu = 2, io = 1 }
+---
+w : Map<string, long> = Map<string, long> { cpu = 2, io = 1 }
+===
+declarations-optional-without-value
+:ok
+===
+#xini 1
+log: path?
+---
+log : path? -
+===
+declarations-optional-with-value
+:ok
+===
+#xini 1
+log: path? = /var/log/app
+---
+log : path? = path /var/log/app
+===
+declarations-empty-string
+:ok
+===
+#xini 1
+e: string =
+---
+e : string = string
+===
+declarations-optional-conforms
+:ok
+===
+#xini 1
+x: int? = 5
+---
+x : int? = int 5
+===
+names-every-name
+:ok
+===
+#xini 1
+a: bool = true
+b: boolean = false
+c: i8 = -128
+d: i16 = 1
+e: i32 = 1
+f: int = 1
+g: i64 = 1
+h: long = 1
+i: u8 = 255
+j: u16 = 1
+k: u32 = 4294967295
+l: u64 = 18446744073709551615
+m: f32 = 1.5
+n: float = 1.5
+o: f64 = 1.5
+p: double = 1.5
+q: char = x
+r: string = x
+s: duration = 30s
+t: period = P1D
+u: size = 1KiB
+v: date = 2026-10-06
+w: time = 12:30
+x: datetime = 2026-10-06T12:30:00
+y: offsetdatetime = 2026-10-06T12:30:00Z
+z: bigint = 1
+aa: decimal = 1
+ab: path = a
+ac: uri = a
+---
+a : boolean = boolean true
+b : boolean = boolean false
+c : i8 = i8 -128
+d : i16 = i16 1
+e : int = int 1
+f : int = int 1
+g : long = long 1
+h : long = long 1
+i : u8 = u8 255
+j : u16 = u16 1
+k : u32 = u32 4294967295
+l : u64 = u64 18446744073709551615
+m : float = float 1.5
+n : float = float 1.5
+o : double = double 1.5
+p : double = double 1.5
+q : char = char x
+r : string = string x
+s : duration = duration 30s
+t : period = period P1D
+u : size = size 1KiB
+v : date = date 2026-10-06
+w : time = time 12:30
+x : datetime = datetime 2026-10-06T12:30:00
+y : offsetdatetime = offsetdatetime 2026-10-06T12:30:00Z
+z : bigint = bigint 1
+aa : decimal = decimal 1
+ab : path = path a
+ac : uri = uri a
+===
+names-aliases-are-one-type
+:ok
+===
+#xini 1
+a: List<i32> = [1]
+---
+a : List<int> = List<int> [1]
+===
+numbers-huge-untyped
+:ok
+===
+#xini 1
+huge = 99999999999999999999
+---
+huge = string 99999999999999999999
+warning XINI1020 2:8
+===
+numbers-huge-double-exact
+:ok
+===
+#xini 1
+r: double = 100000000000000000000
+---
+r : double = double 100000000000000000000
+===
+numbers-huge-real-decimal
+:ok
+===
+#xini 1
+r: decimal = 1e999
+---
+r : decimal = decimal 1e999
+===
+numbers-radix-u8
+:ok
+===
+#xini 1
+m: u8 = 0xFF
+---
+m : u8 = u8 0xFF
+===
+numbers-nan-float
+:ok
+===
+#xini 1
+x: float = NaN
+---
+x : float = float NaN
+===
+numbers-near-literal-untyped
+:ok
+===
+#xini 1
+debug = True
+---
+debug = string True
+warning XINI1024 2:9
+===
+numbers-string-true
+:ok
+===
+#xini 1
+on: string = true
+---
+on : string = string true
+===
+numbers-lowercase-long
+:ok
+===
+#xini 1
+x: long = 1l
+---
+x : long = long 1l
+warning XINI1022 2:11
+===
+table-int
+:ok
+===
+#xini 1
+port: int = 8080
+---
+port : int = int 8080
+===
+table-u16
+:ok
+===
+#xini 1
+port: u16 = 8080
+---
+port : u16 = u16 8080
+===
+table-long
+:ok
+===
+#xini 1
+n: long = 5
+---
+n : long = long 5
+===
+table-float
+:ok
+===
+#xini 1
+r: float = 0.1
+---
+r : float = float 0.1
+===
+table-double-integer
+:ok
+===
+#xini 1
+r: double = 3
+---
+r : double = double 3
+===
+table-string-leading-zero
+:ok
+===
+#xini 1
+id: string = 0042
+---
+id : string = string 0042
+===
+table-string-number
+:ok
+===
+#xini 1
+version: string = 1.10
+---
+version : string = string 1.10
+===
+table-char
+:ok
+===
+#xini 1
+sep: char = ","
+---
+sep : char = char ,
+===
+table-decimal
+:ok
+===
+#xini 1
+price: decimal = 19.90
+---
+price : decimal = decimal 19.90
+===
+table-bigint
+:ok
+===
+#xini 1
+serial: bigint = 123456789012345678901234567890
+---
+serial : bigint = bigint 123456789012345678901234567890
+===
+table-path
+:ok
+===
+#xini 1
+home: path = C:\Users\bob
+---
+home : path = path C:\\Users\\bob
+===
+table-uri
+:ok
+===
+#xini 1
+api: uri = https://example.org/v1
+---
+api : uri = uri https://example.org/v1
+===
+table-list-string
+:ok
+===
+#xini 1
+hosts: List<string> = ["a", "b"]
+---
+hosts : List<string> = List<string> ["a", "b"]
+===
+table-list-long
+:ok
+===
+#xini 1
+ids: List<long> = [1, 2]
+---
+ids : List<long> = List<long> [1, 2]

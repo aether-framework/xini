@@ -1,0 +1,27 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "snapshots": [
+    "inactive"
+  ],
+  "editor": {
+    "symbols": {
+      "none": {},
+      "debug": {
+        "DEBUG": "true",
+        "PROFILE": "dev"
+      },
+      "release": {
+        "DEBUG": "false",
+        "PROFILE": "dev"
+      },
+      "prod": {
+        "DEBUG": "false",
+        "PROFILE": "prod"
+      },
+      "unknown": {
+        "VERBOSE": "true"
+      }
+    }
+  }
+}

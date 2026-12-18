@@ -1,0 +1,64 @@
+===
+same-path-protective-pair
+:error
+===
+#xini 1
+read-only k = 1
+volatile k = 2
+---
+file complete=true
+entry k written=[read-only] effective=[read-only volatile] value=1
+entry k written=[volatile] effective=[read-only volatile] value=2
+error XINI1302 3:1
+error XINI1201 3:10
+===
+protective-modifier-and-condition-across-definitions
+:error
+===
+#xini 1
+deprecated("old") k: int = 1
+required k: int
+---
+file complete=true
+entry k written=[deprecated("old")] effective=[deprecated("old")] value=1
+entry k written=[required] effective=[deprecated("old") required] value=<none>
+error XINI1201 3:10
+error XINI1310 3:10
+===
+condition-and-protective-modifier-across-definitions
+:error
+===
+#xini 1
+required k: int
+deprecated("old") k: int = 1
+---
+file complete=true
+entry k written=[required] effective=[deprecated("old") required] value=<none>
+entry k written=[deprecated("old")] effective=[deprecated("old")] value=1
+error XINI1201 3:19
+===
+section-condition-does-not-pair-with-other-header-modifier
+:error
+===
+#xini 1
+local [s]
+k = 1
+override [s]
+---
+file complete=true
+entry s.k written=[] effective=[local] value=1
+warning XINI1203 4:11
+error XINI1601 4:1
+===
+required-section-condition-does-not-pair-with-final-header
+:error
+===
+#xini 1
+final [s]
+k = 1
+required [s]
+---
+file complete=true
+entry s.k written=[] effective=[final] value=1
+warning XINI1203 4:11
+error XINI1310 4:1

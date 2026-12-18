@@ -1,0 +1,71 @@
+===
+range-outside-for-head
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1..5 }
+---
+error XINI2100 3:9
+===
+range-in-for-head
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ for i in 1..5 { } 0 }
+---
+warning XINI2801 3:12
+===
+method-call
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 5.max(3) }
+---
+error XINI2209 3:10
+===
+method-call-member
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 5.abs() }
+---
+===
+postfix-unit-shape
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 30.sec }
+---
+error XINI2209 3:11
+===
+tuple-access
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let t = ((1, 2), 3); t.0.1 }
+---
+===
+tuple-access-blank
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let t = ((1, 2), 3); t. 0.1 }
+---
+warning XINI2801 3:12
+error XINI2100 3:32
+===
+decimal-postfix-shape
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1.5.sec }
+---
+error XINI2209 3:12

@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+script {
+  extern fn tick() -> int;
+}
+[a]
+fn twice(n: int) -> int = n * 2
+fn spin(n: int) -> int { let mut t = 0; for i in 0..n { t = t + i; } t }
+first: int = ${ host::tick() }
+pair: int = ${ host::tick() * 10 + host::tick() }

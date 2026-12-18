@@ -1,0 +1,10 @@
+#xini 1
+#if false
+#error "stop"
+#warning "w"
+#endif
+[s]
+#if false
+#error "body"
+#endif
+k = 1

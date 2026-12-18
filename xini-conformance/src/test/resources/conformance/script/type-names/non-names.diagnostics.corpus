@@ -1,0 +1,125 @@
+===
+java-byte
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: byte = ${ 1 }
+---
+error XINI1100 4:4
+===
+java-short
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: short = ${ 1 }
+---
+error XINI1100 4:4
+===
+java-string
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: String = ${ "x" }
+---
+error XINI1100 4:4
+===
+rust-str
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: str = ${ "x" }
+---
+error XINI1100 4:4
+===
+boxed-integer
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: Integer = ${ 1 }
+---
+error XINI1100 4:4
+===
+boxed-boolean
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: Boolean = ${ true }
+---
+error XINI1100 4:4
+===
+uint
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: uint = ${ 1 }
+---
+error XINI1100 4:4
+===
+usize
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: usize = ${ 1 }
+---
+error XINI1100 4:4
+===
+non-name-let
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: int = ${ let x: short = 1; 1 }
+---
+warning XINI2801 4:17
+error XINI2106 4:20
+error XINI2202 4:20
+===
+non-name-parameter
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f(x: byte) -> int { 1 }
+}
+---
+error XINI2106 4:13
+error XINI2202 4:13
+===
+non-name-conversion
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1.to<usize>() }
+---
+error XINI2202 4:13
+===
+aliases-accepted
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a: i32 = ${ 1 }
+b: bool = ${ true }
+c: f64 = ${ 1.0 }
+---

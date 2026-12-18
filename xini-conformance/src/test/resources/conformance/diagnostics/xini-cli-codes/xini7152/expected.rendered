@@ -1,0 +1,2 @@
+exit 1
+error[XINI7152]: `input.xini` exists; pass `--force` to replace it

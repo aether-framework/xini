@@ -1,0 +1,5 @@
+#xini 1
+#include 'base.xini'
+a: List<app.base::Ticks> = [1sec, 2t]
+b: Map<string, app.base::Ticks> = { x = 1minute }
+c: app.base::Ticks?

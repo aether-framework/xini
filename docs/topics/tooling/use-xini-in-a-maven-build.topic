@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="use-xini-in-a-maven-build" title="Use XINI in a Maven build">
+    <link-summary>Check every configuration file of a Maven project in each build, and fail the build on an error.</link-summary>
+    <p>Check the configuration files of a Maven project in every build, and fail the build when a file has an error.
+        The Aether Nodes Maven plugin runs the check, with the XINI command-line module as its dependency.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>Maven %maven% or later, running on Java %java% or later</li>
+        <li>A project whose <path>.xini</path> and <path>.ini</path> files lie in <path>src/main/resources</path></li>
+    </list>
+    <p>The following steps add the check to the <code>validate</code> phase, the first phase of every build. For
+        the same check outside Maven, see
+        <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>.</p>
+    <procedure title="Check the configuration in every build" id="add-the-check">
+        <step>
+            <p>Add the following plugin to <code>build/plugins</code> in <path>pom.xml</path>, and save the file.</p>
+            <code-block lang="xml" src="samples/maven-config-check.xml" collapsible="true" default-state="expanded"
+                        collapsed-title="The plugin with the XINI check"/>
+            <p>The plugin finds the XINI check in its dependency <code>xini-cli</code>. <code>RESOURCES</code> keeps
+                the Java compiler away from the empty output of the check.</p>
+        </step>
+        <step>
+            <p>Define the two versions that the plugin entry reads.</p>
+            <include from="lib.topic" element-id="maven-check-versions"/>
+            <p><code>it.nodes.version</code> is the version of Aether Nodes, and <code>it.xini.version</code> is the
+                version of XINI.</p>
+        </step>
+        <step>
+            <p>Run the following command in the directory of <path>pom.xml</path>.</p>
+            <code-block lang="shell" src="commands/maven-validate.sh"/>
+            <p>The log shows the execution, in the form
+                <code>--- aether-nodes-maven-plugin:VERSION:compile (check-configuration) @ PROJECT ---</code>, and
+                the build ends with <code>BUILD SUCCESS</code> when every file is free of errors.</p>
+        </step>
+    </procedure>
+    <chapter title="Read a failed check" id="failed-check">
+        <p>An error in any file fails the build. The following file declares <code>port</code> as an
+            <code>int</code> but gives it a string.</p>
+        <code-block lang="ini" src="samples/maven-type-error.xini"/>
+        <p>The log names the file, the line, the column and the code:
+            <code>app.xini:5:13: error[XINI1102]: `server.port` expects `int`, found string</code>. The build then
+            stops with <code>xini compilation failed with 1 error</code>.</p>
+        <p>To fix it, give the key a value of its declared type, such as <code>port: int = 8080</code>, and run the
+            build again. <a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a>
+            explains the code.</p>
+    </chapter>
+    <chapter title="What the check does" id="what-the-check-does">
+        <p>The check loads each <path>.xini</path> and <path>.ini</path> file of the source directories on its own,
+            with the diagnostics of a Java load. Scripts never run, but the scripts of a file that asks for <code>allow</code> are type-checked, and the
+            check writes no file. Includes resolve
+            inside the project directory.</p>
+        <p>The plugin entry changes three defaults of the plugin, as the following table shows.
+            </p>
+        <table>
+            <tr>
+                <td>Setting</td>
+                <td>In the entry</td>
+                <td>Default</td>
+            </tr>
+            <tr>
+                <td><code>phase</code></td>
+                <td><code>validate</code>, the start of every build</td>
+                <td><code>generate-sources</code></td>
+            </tr>
+            <tr>
+                <td><code>sourceDirectories</code></td>
+                <td><path>src/main/resources</path>, next to the other resources</td>
+                <td><path>src/main/xini</path></td>
+            </tr>
+            <tr>
+                <td><code>outputKind</code></td>
+                <td><code>RESOURCES</code>, so no source directory is added</td>
+                <td><code>SOURCES</code></td>
+            </tr>
+        </table>
+        <p>A warning alone lets the build pass. Add <code>&lt;failOnWarning&gt;true&lt;/failOnWarning&gt;</code> to
+            the configuration to fail on warnings too. To skip the check once, run Maven with
+            <code>-Daether.nodes.skip=true</code>.</p>
+        <p>The plugin has no file-level switch of its own for XINI, but its <code>includes</code> and
+            <code>excludes</code> parameters pass glob patterns to the XINI check. To leave out a file, add an
+            <code>excludes</code> list to the <code>configuration</code> element.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="install.topic">Add XINI to a project</a>
+            <a href="tooling.topic">Tooling</a>
+        </category>
+        <category ref="reference">
+            <a href="command-line-options.topic">Command-line options</a>
+        </category>
+    </seealso>
+</topic>

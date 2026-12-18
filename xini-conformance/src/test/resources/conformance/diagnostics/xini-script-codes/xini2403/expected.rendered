@@ -1,0 +1,5 @@
+error[XINI2403]: refutable pattern in a `let`, `for` or closure parameter; use `match` or `if let`
+ --> mem:/input.xini:3:14
+  |
+3 | v = ${ { let 1 = 1; 2 } }
+  |              ^

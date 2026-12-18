@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+y: int = 1
+mut fn inner(n: int) {
+  self.x = n;
+}
+mut fn outer(n: int) {
+  self.inner(n);
+  self.y = 10 / (n - n);
+}

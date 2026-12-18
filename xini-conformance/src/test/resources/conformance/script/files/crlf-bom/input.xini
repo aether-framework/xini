@@ -1,0 +1,7 @@
+﻿#xini 1
+#scripts allow
+script {
+    fn twice(x: int) -> int { x * 2 }
+}
+[app]
+port: int = ${ twice(21) }

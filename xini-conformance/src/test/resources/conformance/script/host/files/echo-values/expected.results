@@ -1,0 +1,9 @@
+a.i = int -7
+a.l = long 9000000000
+a.d = double 2.5
+a.b = boolean true
+a.s = string x\ty
+a.li = List<int> [1, 2, 3]
+a.m = Map<string, int> {b = 2, a = 1}
+a.u = int 1
+a.ok = int 5

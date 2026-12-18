@@ -1,0 +1,4 @@
+error XINI1602 mem:/closed.xini:2:1
+warning XINI2015 mem:/closed.xini:2:1
+warning XINI2015 mem:/input.xini:4:10
+warning XINI2015 mem:/open.xini:2:6

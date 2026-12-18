@@ -1,0 +1,2 @@
+error XINI1132 mem:/input.xini:3:4-3:19
+  help: add `pub` to the declaration in mem:/base.xini

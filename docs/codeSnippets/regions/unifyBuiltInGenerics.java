@@ -1,0 +1,10 @@
+final UnificationTable<CheckType> table = UnificationTable.create();
+final CheckType key = CheckType.variable(table.newVar(0));
+final CheckType value = CheckType.variable(table.newVar(0));
+final CheckType inferred = CheckType.mapOf(key, CheckType.listOf(value));
+final CheckType actual = CheckType.mapOf(CheckType.STRING, CheckType.listOf(CheckType.INT));
+final Unifier<CheckType> unifier = Unifier.of(table, XiniTypeStructure.INSTANCE);
+unifier.unify(inferred, actual);
+final String resolved = unifier.resolve(inferred).name();
+final boolean poisonUnifies = unifier.unify(CheckType.ERROR, CheckType.INT) instanceof UnifyResult.Unified;
+return List.of(resolved, poisonUnifies);

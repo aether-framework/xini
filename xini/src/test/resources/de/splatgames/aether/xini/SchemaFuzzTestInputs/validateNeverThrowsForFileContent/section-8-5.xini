@@ -1,0 +1,5 @@
+#xini 1
+[server]
+port = 70000
+prot = 8080
+host = "localhost"

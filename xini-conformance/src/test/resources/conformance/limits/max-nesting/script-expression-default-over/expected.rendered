@@ -1,0 +1,7 @@
+error[XINI2118]: script nested deeper than 128
+ --> mem:/input.xini:4:140
+  |
+4 | ...(((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))...
+  |                                                ^
+  |
+  | = help: raise it with `SyntaxLimits.withMaxNesting(int)`

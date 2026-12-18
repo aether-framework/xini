@@ -1,0 +1,2 @@
+#xini 1
+unit Ticks: long { t = 1, sec = 20t }

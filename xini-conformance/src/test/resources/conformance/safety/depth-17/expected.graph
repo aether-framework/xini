@@ -1,0 +1,34 @@
+file mem:/l16.xini xini
+file mem:/l15.xini xini
+file mem:/l14.xini xini
+file mem:/l13.xini xini
+file mem:/l12.xini xini
+file mem:/l11.xini xini
+file mem:/l10.xini xini
+file mem:/l09.xini xini
+file mem:/l08.xini xini
+file mem:/l07.xini xini
+file mem:/l06.xini xini
+file mem:/l05.xini xini
+file mem:/l04.xini xini
+file mem:/l03.xini xini
+file mem:/l02.xini xini
+file mem:/l01.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:2:10 include l01.xini entered -> mem:/l01.xini
+edge mem:/l01.xini:2:10 include l02.xini entered -> mem:/l02.xini
+edge mem:/l02.xini:2:10 include l03.xini entered -> mem:/l03.xini
+edge mem:/l03.xini:2:10 include l04.xini entered -> mem:/l04.xini
+edge mem:/l04.xini:2:10 include l05.xini entered -> mem:/l05.xini
+edge mem:/l05.xini:2:10 include l06.xini entered -> mem:/l06.xini
+edge mem:/l06.xini:2:10 include l07.xini entered -> mem:/l07.xini
+edge mem:/l07.xini:2:10 include l08.xini entered -> mem:/l08.xini
+edge mem:/l08.xini:2:10 include l09.xini entered -> mem:/l09.xini
+edge mem:/l09.xini:2:10 include l10.xini entered -> mem:/l10.xini
+edge mem:/l10.xini:2:10 include l11.xini entered -> mem:/l11.xini
+edge mem:/l11.xini:2:10 include l12.xini entered -> mem:/l12.xini
+edge mem:/l12.xini:2:10 include l13.xini entered -> mem:/l13.xini
+edge mem:/l13.xini:2:10 include l14.xini entered -> mem:/l14.xini
+edge mem:/l14.xini:2:10 include l15.xini entered -> mem:/l15.xini
+edge mem:/l15.xini:2:10 include l16.xini entered -> mem:/l16.xini
+edge mem:/l16.xini:2:10 include l17.xini failed too-deep -> mem:/l17.xini

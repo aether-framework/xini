@@ -1,0 +1,4 @@
+PORT.value = text fixed string - | PORT
+PORT.next = text fixed string - | PORT + 1
+PORT.PORT = integer adaptable int 1 | 1
+PORT.quoted = string fixed string - | PORT

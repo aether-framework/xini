@@ -1,0 +1,208 @@
+===
+width-suffix-u8
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 42u8 }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "42u8"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""
+===
+width-suffix-i64
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1i64 }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "1i64"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""
+===
+trailing-amount
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1h30 }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "1h30"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""
+===
+identifier-behind-unit
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 40t_x }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "40t_x"
+WHITESPACE 3:13 "\u{0020}"
+SCRIPT_CLOSE 3:14 "}"
+EOF 3:15 ""
+===
+non-ascii-behind-unit
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 40tä }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "40t\u{00E4}"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""
+===
+fraction-long
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1.5L }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+FLOAT_LITERAL 3:8 "1.5L"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""
+===
+exponent-unit
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1e3s }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+FLOAT_LITERAL 3:8 "1e3s"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""
+===
+trailing-underscore
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1.5_ }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+FLOAT_LITERAL 3:8 "1.5_"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""

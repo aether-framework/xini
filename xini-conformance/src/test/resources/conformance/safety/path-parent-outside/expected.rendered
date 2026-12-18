@@ -1,0 +1,10 @@
+error[XINI1404]: include path ../x.xini leaves the allowed roots
+ --> mem:/input.xini:2:10
+  |
+2 | #include '../x.xini'
+  |          ^^^^^^^^^^^
+  |
+  | = note: path leaves the in-memory files
+  | = note: framework code: AN0401
+
+error: aborting due to 1 previous error

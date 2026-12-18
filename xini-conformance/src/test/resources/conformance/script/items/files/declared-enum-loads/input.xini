@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+script {
+    enum Mode { Fast, Slow }
+}
+mode: Mode = Fast

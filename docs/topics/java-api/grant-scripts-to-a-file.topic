@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="grant-scripts-to-a-file" title="Grant scripts to a file">
+    <link-summary>Let the computed values of a configuration file run, for every file or only for trusted ones.</link-summary>
+    <p>Let the computed values of a configuration file run when your application loads it. A script runs only when the
+        file asks for scripts and your <tooltip term="loader">loader</tooltip> grants them.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency and a configuration loaded from a file, as
+            <a href="load-a-configuration.topic">Load a configuration</a> shows. The examples load the following file
+            <code>config/server.xini</code>. Its <tooltip term="header">header</tooltip> asks for scripts, and <code>max_players</code> is computed from
+            <code>slots</code>.</p>
+        <code-block lang="ini" src="samples/howto-scripts-server.xini"/>
+    </chapter>
+    <p>The procedure grants scripts to every file of the load and reads the computed key.</p>
+    <procedure title="Grant scripts and read a computed value" id="grant-and-read">
+        <step>
+            <p>Let <code>file</code> be <code>Path.of("config/server.xini")</code>. Build a loader with
+                <code>scripts(ScriptMode.ALLOW)</code> and load the file with it.</p>
+            <code-block lang="java" src="regions/grantScriptsAllow.java"/>
+        </step>
+        <step>
+            <p>Run the code. The call returns <code>64</code>, which the script computed as <code>16 * 4</code>.</p>
+        </step>
+    </procedure>
+    <p>The file asks for a <tooltip term="script mode">script mode</tooltip> with its <code>#scripts</code> line
+        (<a href="header-and-directives.topic" anchor="scripts-mode">Script mode request</a>), and your loader grants
+        one. The stricter of the two applies, as
+        <a href="script-security.topic" anchor="modes">Script security</a> defines. The following table lists what each
+        effective mode does with a computed key.</p>
+    <table style="header-row">
+        <tr>
+            <td>Effective mode</td>
+            <td>A read of the computed key</td>
+        </tr>
+        <tr id="mode-allow">
+            <td><code>allow</code></td>
+            <td>Runs the script and returns the value.</td>
+        </tr>
+        <tr id="mode-text">
+            <td><code>text</code></td>
+            <td>Throws <code>XiniScriptDeniedException</code>; <code>getScriptText</code> returns the script source.</td>
+        </tr>
+        <tr id="mode-deny">
+            <td><code>deny</code></td>
+            <td>Throws <code>XiniScriptDeniedException</code>.</td>
+        </tr>
+    </table>
+    <chapter title="Grant scripts only to trusted files" id="grant-below-directory">
+        <p>Grant scripts by directory when some files come from people you do not trust, such as files a player
+            uploads. <code>scriptsBelow</code> sets the <tooltip term="script ceiling">script ceiling</tooltip> of the
+            disk files inside one directory, and <code>scripts</code> sets it for every other file.</p>
+        <code-block lang="java" src="regions/grantScriptsBelow.java"/>
+        <p>The example loads the same file twice and returns <code>[64, HOST_GRANTS_DENY]</code>. With
+            <code>trusted</code> as the directory <code>config</code>, the file computes <code>64</code>. With another
+            directory as <code>other</code>, it loads with <code>deny</code>, and the read of its computed key throws
+            <code>XiniScriptDeniedException</code> with the reason <code>HOST_GRANTS_DENY</code>.</p>
+        <p>The deepest matching directory wins. Class-path and in-memory files always get the ceiling of
+            <code>scripts</code>. <code>scriptsForModule</code> sets a ceiling for the one file that claims a
+            <code>#module</code> name, and it can only lower the grant.</p>
+    </chapter>
+    <chapter title="Give scripts a function of your application" id="host-function">
+        <primary-label ref="experimental"/>
+        <p>A script can call a <tooltip term="host function">host function</tooltip>, a function of your
+            application, when your loader grants it. The file declares the function
+            with <code>extern fn</code> in its <code>script</code> block (<a href="script-syntax.topic" anchor="items">script items</a>) and calls it as <code>host::twice</code>. The
+            <a href="%api%/de/splatgames/aether/xini/runtime/host/ScriptPolicy.html"><code>ScriptPolicy</code></a>
+            grants scripts and the function together.</p>
+        <code-block lang="java" src="regions/facadeScriptPolicy.java"/>
+        <p>The call returns <code>42</code>. Mind three points:</p>
+        <list>
+            <li>A policy replaces <code>scripts(ScriptMode)</code>; of the two calls, the last one wins.</li>
+            <li>A file that declares a function the policy does not register is refused with
+                <a href="script-diagnostics.topic" anchor="XINI2611"><code>XINI2611</code></a>.</li>
+            <li>The policy also grants the capabilities <code>clock</code>, <code>random</code> and
+                <code>environment</code>, with <code>clock(...)</code>, <code>random(seed)</code> and
+                <code>environment(...)</code>. Without a grant a script has none, and the file declares each one, as
+                <a href="script-security.topic" anchor="capabilities">Script security</a> shows.</li>
+        </list>
+    </chapter>
+    <chapter title="XINI5004: the computed key cannot be read" id="value-is-not-computed">
+        <p>The most likely failure is a loader without a grant, such as <code>Xini.load(file)</code>. The load
+            succeeds with the warning
+            <a href="syntax-diagnostics.topic" anchor="XINI2015"><code>XINI2015</code></a>, which counts the script
+            forms that do not run, and with the information <code>XINI0241</code>.</p>
+        <p>The read of the computed key then throws <code>XiniScriptDeniedException</code>, which says why the script
+            did not run.</p>
+        <code-block lang="java" src="regions/grantScriptsDenied.java"/>
+        <p>The example returns <a href="java-api-diagnostics.topic" anchor="XINI5004"><code>XINI5004</code></a>, the
+            effective mode <code>deny</code> and the reason <code>HOST_GRANTS_DENY</code>. A reason that starts with <code>HEADER</code> means that the file asks for
+            less. Grant scripts on the loader, as in the procedure, and read the key again.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="limit-what-a-load-may-use.topic">Limit what a load may use</a>
+            <a href="run-scripts-in-an-isolated-process.topic">Run scripts in an isolated process</a>
+        </category>
+        <category ref="reference">
+            <a href="script-security.topic">Script security</a>
+            <a href="script-syntax.topic" anchor="forms">Script forms</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,170 @@
+===
+names-decomposed-name
+:ok
+===
+#xini 1
+é = 1
+---
+\u{00E9} = int 1
+warning XINI1206 2:1
+===
+names-escaped-decomposed
+:ok
+===
+#xini 1
+"e\u{301}" = 1
+---
+\u{00E9} = int 1
+warning XINI1206 2:1
+===
+names-separators
+:ok
+===
+#xini 1
+my_key = 1
+my-key = 2
+myKey = 3
+---
+my_key = int 1
+my-key = int 2
+myKey = int 3
+warning XINI1205 3:1
+warning XINI1205 4:1
+===
+spellings-header-two-segments
+:ok
+===
+#xini 1
+[server.http]
+port = 8080
+---
+server.http.port = int 8080
+section server.http
+===
+spellings-key-two-segments
+:ok
+===
+#xini 1
+[server]
+http.port = 8080
+---
+server.http.port = int 8080
+section server
+===
+spellings-mixed
+:ok
+===
+#xini 1
+server.http.port = 8080
+---
+server.http.port = int 8080
+===
+spellings-blanks-around-dots
+:ok
+===
+#xini 1
+[ server . http ]
+port = 8080
+---
+server.http.port = int 8080
+section server.http
+===
+spellings-quoted-dot
+:ok
+===
+#xini 1
+["www.example.org"]
+"max.connections" = 5
+---
+"www.example.org"."max.connections" = int 5
+section "www.example.org"
+===
+spellings-mixed-bare-and-quoted-segments
+:ok
+===
+#xini 1
+[a."b.c"]
+k = 1
+---
+a."b.c".k = int 1
+section a."b.c"
+===
+spellings-raw-segment
+:ok
+===
+#xini 1
+['*.md']
+"indent size" = 2
+---
+"*.md"."indent size" = int 2
+section "*.md"
+===
+spellings-digit-segments
+:ok
+===
+#xini 1
+[1.2]
+1 = one
+---
+1.2.1 = string one
+section 1.2
+===
+spellings-free-order
+:ok
+===
+#xini 1
+[a.b]
+x = 1
+[a]
+y = 2
+---
+a.b.x = int 1
+a.y = int 2
+section a.b
+section a
+===
+spellings-empty-section
+:ok
+===
+#xini 1
+[empty]
+---
+section empty
+===
+spellings-value-and-prefix
+:ok
+===
+#xini 1
+level = INFO
+level.sql = DEBUG
+---
+level = string INFO
+level.sql = string DEBUG
+===
+spaced-header
+:ok
+===
+#xini 1
+[ server . http ]
+port = 1
+---
+server.http.port = int 1
+section server.http
+===
+spaced-key
+:ok
+===
+#xini 1
+server . http . port = 1
+---
+server.http.port = int 1
+===
+quoted-path
+:ok
+===
+#xini 1
+[a."b.c"]
+k = 1
+---
+a."b.c".k = int 1
+section a."b.c"

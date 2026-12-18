@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 Splatgames.de Software and Contributors
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.splatgames.aether.xini</groupId>
+        <artifactId>xini-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <artifactId>xini-examples</artifactId>
+
+    <name>XINI Examples</name>
+    <description>
+        Compiled example programs and the snippet sources that the JavaDoc of every published module includes.
+        Not published.
+    </description>
+
+    <properties>
+        <aether.automatic.module.name>de.splatgames.aether.xini.examples</aether.automatic.module.name>
+        <japicmp.skip>true</japicmp.skip>
+        <!-- Not published: its sources are checked through the snippets that published modules include. -->
+        <javadoc.skip>true</javadoc.skip>
+        <!-- The interpreted deep-nesting fork runs only when a build sets this to false. -->
+        <aether.deepNesting.skip>true</aether.deepNesting.skip>
+        <!-- The nested Maven build runs only when a build sets this to false, as the integration profile does. -->
+        <aether.integration.skip>true</aether.integration.skip>
+    </properties>
+
+    <!-- Each change adds the published modules its snippets and examples use. -->
+    <dependencies>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-syntax</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-model</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-script</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-runtime</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-store</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-format</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-isolation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-lsp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-cli</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-analysis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-runtime</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                The ordinary test run leaves out the tests tagged integration, which start a nested Maven build. The
+                execution integration runs them when a build passes -Dgroups=integration; the profile of that name
+                switches it on. The nested build never installs: it reads the reactor jars from a private repository.
+
+                Runs the tests tagged deep-nesting with the interpreter only and 1 MiB stacks. Skipped unless a build
+                passes -Daether.deepNesting.skip=false; the explicit skipTests value also wins over -DskipTests, so
+                that build can skip every other test.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>integration</excludedGroups>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>integration</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <skipTests>${aether.integration.skip}</skipTests>
+                            <groups>integration</groups>
+                            <excludedGroups combine.self="override"/>
+                            <failIfNoTests>true</failIfNoTests>
+                            <!-- Two nested runs of at most 300 s each, the seeding of the private repository
+                                 (at most 60 s) and 240 s to spare: the bound of a run ends a build before this one. -->
+                            <forkedProcessTimeoutInSeconds>3600</forkedProcessTimeoutInSeconds>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-integration</reportsDirectory>
+                            <systemPropertyVariables>
+                                <xini.it.maven.home>${maven.home}</xini.it.maven.home>
+                                <xini.it.local.repository>${settings.localRepository}</xini.it.local.repository>
+                                <xini.it.version>${project.version}</xini.it.version>
+                                <xini.it.nodes.version>${aether-nodes.version}</xini.it.nodes.version>
+                                <xini.it.work>${project.build.directory}/it</xini.it.work>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>deep-nesting</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <skipTests>${aether.deepNesting.skip}</skipTests>
+                            <groups>deep-nesting</groups>
+                            <excludedGroups combine.self="override"/>
+                            <argLine>@{argLine} -Xint -Xss1m</argLine>
+                            <failIfNoTests>true</failIfNoTests>
+                            <forkedProcessTimeoutInSeconds>3600</forkedProcessTimeoutInSeconds>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-deep-nesting</reportsDirectory>
+                            <systemPropertyVariables>
+                                <aether.test.deepNesting>true</aether.test.deepNesting>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-install-plugin</artifactId>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-deploy-plugin</artifactId>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- Switched on by -Dgroups=integration: runs the nested Maven build of the sample project. -->
+        <profile>
+            <id>integration</id>
+            <activation>
+                <property>
+                    <name>groups</name>
+                    <value>integration</value>
+                </property>
+            </activation>
+            <properties>
+                <aether.integration.skip>false</aether.integration.skip>
+            </properties>
+        </profile>
+    </profiles>
+</project>

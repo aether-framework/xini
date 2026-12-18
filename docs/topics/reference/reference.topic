@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="reference" title="Reference">
+    <link-summary>Look up diagnostic codes, terms, command-line options, limits and stability levels of XINI.</link-summary>
+    <section-starting-page>
+        <title>Reference</title>
+        <description>Look up diagnostic codes, terms, command-line options, limits and stability levels of XINI.</description>
+        <spotlight>
+            <a href="diagnostic-codes.topic" type="search"
+               summary="Find every diagnostic code, its severity and its explanation.">Diagnostic codes</a>
+            <a href="glossary.topic" type="library"
+               summary="Look up the terms that XINI files and the Java API use.">Glossary</a>
+        </spotlight>
+        <primary>
+            <title>Tools and promises</title>
+            <a href="command-line-options.topic" type="tools"
+               summary="Look up every command, option, default and exit status of the xini command line.">Command-line options</a>
+            <a href="stability-levels.topic" type="idea"
+               summary="See which API is stable or experimental, what INI-1 keeps and which syntax is reserved.">Stability levels and reserved syntax</a>
+            <a href="limits-and-defaults.topic" type="library"
+               summary="Find the default, strict value, largest value and error code of every limit.">Limits and defaults</a>
+            <a href="loader-profile-differences.topic" type="library"
+               summary="Compare how ini-1, windows and configparser read the same INI line.">Loader profile differences</a>
+            <a href="internal-errors.topic" type="support"
+               summary="Recognize an internal error and report it as a defect of XINI.">Internal errors</a>
+        </primary>
+        <misc>
+            <links>
+                <group>
+                    <title>Diagnostics by area</title>
+                    <a href="syntax-diagnostics.topic">Syntax diagnostics (XINI0001 to XINI2118)</a>
+                    <a href="value-and-type-diagnostics.topic">Value and type diagnostics (XINI1011 to XINI2813)</a>
+                    <a href="header-and-include-diagnostics.topic">Header and include diagnostics (XINI0241 to XINI1731)</a>
+                    <a href="script-diagnostics.topic">Script diagnostics (XINI2201 to XINI2811)</a>
+                </group>
+                <group>
+                    <title>Diagnostics of the Java API and tools</title>
+                    <a href="runtime-and-isolation-diagnostics.topic">Runtime and isolation diagnostics (XINI3001 to XINI6008)</a>
+                    <a href="java-api-diagnostics.topic">Java API diagnostics (XINI3022 to XINI5063)</a>
+                    <a href="save-and-export-diagnostics.topic">Save and export diagnostics (XINI4000 to XINI4105)</a>
+                    <a href="tooling-diagnostics.topic">Tooling diagnostics (XINI7000 to XINI7201)</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

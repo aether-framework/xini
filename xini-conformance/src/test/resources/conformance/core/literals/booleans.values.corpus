@@ -1,0 +1,10 @@
+===
+booleans-001
+:ok
+===
+#xini 1
+v001 = true
+v002 = false
+---
+v001 = boolean fixed boolean true | true
+v002 = boolean fixed boolean false | false

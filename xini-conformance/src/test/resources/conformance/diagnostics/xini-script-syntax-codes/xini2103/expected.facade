@@ -1,0 +1,2 @@
+error XINI2103 mem:/input.xini:6:14-6:15
+  help: write `(Name { ... })`

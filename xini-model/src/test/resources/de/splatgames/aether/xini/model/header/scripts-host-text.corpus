@@ -1,0 +1,33 @@
+===
+request-allow
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1 }
+---
+scripts allow text HOST_GRANTS_TEXT
+x = script 3:7 3
+info XINI0241 2:10
+warning XINI2015 3:1
+===
+request-text
+:ok
+===
+#xini 1
+#scripts text
+x = ${ 1 }
+---
+scripts text text HEADER_REQUESTS_TEXT
+x = script 3:7 3
+warning XINI2015 3:1
+===
+silent-header
+:ok
+===
+#xini 1
+x = ${ 1 }
+---
+scripts none deny HEADER_SILENT
+x = script 2:7 0
+warning XINI2015 2:1

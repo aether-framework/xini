@@ -1,0 +1,2 @@
+error XINI0006 mem:/app.xini:1:1-1:1
+  help: add `#xini 1` as the first line

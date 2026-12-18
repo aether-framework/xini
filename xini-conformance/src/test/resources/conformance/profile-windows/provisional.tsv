@@ -1,0 +1,9 @@
+# Cases whose expectation no Windows system has answered yet. The columns are separated by tabs.
+# case	position	characters
+profile-matrix/blanks/vertical-tab	key and value	U+000B
+profile-windows/err/section-header/null-after	behind the header	U+0000
+profile-windows/ok/blanks/around-key-and-value	key and value	U+0001 U+0009 U+001C U+001F
+profile-windows/ok/blanks/control	key and value	U+000B U+000C
+profile-windows/ok/blanks/null-character	section, key and value	U+0000
+profile-windows/ok/blanks/remaining-controls	section	U+0002..U+0008 U+000E..U+0019 U+001B U+001D U+001E
+profile-windows/ok/names/georgian-and-cherokee	key	U+10D0 U+1C90 U+13A0 U+AB70

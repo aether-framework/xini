@@ -1,0 +1,185 @@
+# Built-in script functions, one per line and sorted: the name, a bar and the cost. The set and the costs equal what the
+# runtime registers. An optional result that is absent allocates nothing.
+List.all | steps: 1 + elements walked + function calls; allocation: 0
+List.any | steps: 1 + elements walked + function calls; allocation: 0
+List.concat | steps: 1 + result length; allocation: 1 + elements of the result
+List.contains | steps: 1 + elements or UTF-16 units walked; allocation: 0
+List.enumerate | steps: 1 + result length; allocation: 1 + 4 per element of the result
+List.filter | steps: 1 + elements walked + function calls; allocation: 1 + elements of the result
+List.find | steps: 1 + elements walked + function calls; allocation: 1 + fields
+List.first | steps: 1; allocation: 1 + fields
+List.flat_map | steps: 1 + elements walked + function calls + elements of the returned lists; allocation: 1 + elements of the result
+List.fold | steps: 1 + elements walked + function calls; allocation: 0
+List.get | steps: 1; allocation: 1 + fields
+List.index_of | steps: 1 + elements or UTF-16 units walked; allocation: 1 + fields
+List.insert | steps: 1 + elements or UTF-16 units walked; allocation: min(16, 1 + size) per container on the path + elements moved
+List.is_empty | steps: 1; allocation: 0
+List.join | steps: 1 + elements or UTF-16 units walked; allocation: UTF-16 length of the result
+List.last | steps: 1; allocation: 1 + fields
+List.len | steps: 1; allocation: 0
+List.map | steps: 1 + elements walked + function calls; allocation: 1 + elements of the result
+List.max | steps: 1 + elements or UTF-16 units walked; allocation: 1 + fields
+List.min | steps: 1 + elements or UTF-16 units walked; allocation: 1 + fields
+List.product | steps: 1 + elements or UTF-16 units walked; allocation: 0
+List.push | steps: 1; allocation: min(16, 1 + size) per container on the path
+List.remove | steps: 1 + elements or UTF-16 units walked; allocation: min(16, 1 + size) per container on the path + elements moved
+List.reverse | steps: 1 + result length; allocation: 1 + elements of the result
+List.skip | steps: 1 + result length; allocation: 1 + elements of the result
+List.slice | steps: 1 + result length; allocation: 1 + elements of the result
+List.sorted | steps: 1 + (n + UTF-16 units of strings) * ceil(log2 n); allocation: 1 + elements of the result
+List.sorted_by_key | steps: 1 + n + function calls + (n + UTF-16 units of string keys) * ceil(log2 n); allocation: 1 + elements of the result
+List.sum | steps: 1 + elements or UTF-16 units walked; allocation: 0
+List.take | steps: 1 + result length; allocation: 1 + elements of the result
+List.zip | steps: 1 + result length; allocation: 1 + 4 per element of the result
+Map.contains_key | steps: 1 + elements or UTF-16 units walked; allocation: 0
+Map.entries | steps: 1 + result length; allocation: 1 + 4 per element of the result
+Map.filter | steps: 1 + elements walked + function calls; allocation: 1 + 2 per entry of the result
+Map.get | steps: 1 + elements or UTF-16 units walked; allocation: 1 + fields
+Map.insert | steps: 1 + elements or UTF-16 units walked; allocation: min(16, 1 + size) per container on the path
+Map.is_empty | steps: 1; allocation: 0
+Map.keys | steps: 1 + result length; allocation: 1 + elements of the result
+Map.len | steps: 1; allocation: 0
+Map.map_values | steps: 1 + elements walked + function calls; allocation: 1 + 2 per entry of the result
+Map.merge | steps: 1 + elements or UTF-16 units walked; allocation: 1 + 2 per entry of the result
+Map.remove | steps: 1 + elements or UTF-16 units walked; allocation: min(16, 1 + size) per outer container + 1 + 2 per remaining entry; 0 for an absent key
+Map.values | steps: 1 + result length; allocation: 1 + elements of the result
+Option.and_then | steps: 1 + function call; allocation: 0
+Option.expect | steps: 1; allocation: 0
+Option.is_none | steps: 1; allocation: 0
+Option.is_some | steps: 1; allocation: 0
+Option.map | steps: 1 + function call; allocation: 1 + fields
+Option.ok_or | steps: 1; allocation: 1 + fields
+Option.unwrap | steps: 1; allocation: 0
+Option.unwrap_or | steps: 1; allocation: 0
+Result.and_then | steps: 1 + function call; allocation: 0
+Result.expect | steps: 1; allocation: 0
+Result.is_err | steps: 1; allocation: 0
+Result.is_ok | steps: 1; allocation: 0
+Result.map | steps: 1 + function call; allocation: 1 + fields
+Result.map_err | steps: 1 + function call; allocation: 1 + fields
+Result.ok | steps: 1; allocation: 1 + fields
+Result.unwrap | steps: 1; allocation: 0
+Result.unwrap_or | steps: 1; allocation: 0
+Section.get | steps: 1 + elements or UTF-16 units walked; allocation: 2 for Some + 2 per Value + 1 + elements per list + 1 + 2 per entry per map + UTF-16 length of each Other
+Section.has | steps: 1 + elements or UTF-16 units walked; allocation: 0
+Section.keys | steps: 1 + result length; allocation: 1 + elements of the result
+Section.sections | steps: 1 + result length; allocation: 1 + elements of the result
+char.is_alphabetic | steps: 1; allocation: 0
+char.is_alphanumeric | steps: 1; allocation: 0
+char.is_ascii | steps: 1; allocation: 0
+char.is_digit | steps: 1; allocation: 0
+char.is_whitespace | steps: 1; allocation: 0
+char.to | steps: 1; allocation: 0
+char.to_lower | steps: 1; allocation: 0
+char.to_upper | steps: 1; allocation: 0
+char.try_to | steps: 1; allocation: 1 + fields
+date.day | steps: 1; allocation: 0
+date.month | steps: 1; allocation: 0
+date.year | steps: 1; allocation: 0
+datetime.day | steps: 1; allocation: 0
+datetime.hour | steps: 1; allocation: 0
+datetime.minute | steps: 1; allocation: 0
+datetime.month | steps: 1; allocation: 0
+datetime.nanosecond | steps: 1; allocation: 0
+datetime.second | steps: 1; allocation: 0
+datetime.year | steps: 1; allocation: 0
+displayable.to_string | steps: 1; allocation: UTF-16 length of the result
+duration.as_millis | steps: 1; allocation: 0
+duration.as_nanos | steps: 1; allocation: 0
+duration.as_seconds | steps: 1; allocation: 0
+float.abs | steps: 1; allocation: 0
+float.acos | steps: 1; allocation: 0
+float.asin | steps: 1; allocation: 0
+float.atan | steps: 1; allocation: 0
+float.atan2 | steps: 1; allocation: 0
+float.ceil | steps: 1; allocation: 0
+float.cos | steps: 1; allocation: 0
+float.exp | steps: 1; allocation: 0
+float.floor | steps: 1; allocation: 0
+float.is_finite | steps: 1; allocation: 0
+float.is_infinite | steps: 1; allocation: 0
+float.is_nan | steps: 1; allocation: 0
+float.ln | steps: 1; allocation: 0
+float.log10 | steps: 1; allocation: 0
+float.log2 | steps: 1; allocation: 0
+float.pow | steps: 1; allocation: 0
+float.round | steps: 1; allocation: 0
+float.round_even | steps: 1; allocation: 0
+float.signum | steps: 1; allocation: 0
+float.sin | steps: 1; allocation: 0
+float.sqrt | steps: 1; allocation: 0
+float.tan | steps: 1; allocation: 0
+float.trunc | steps: 1; allocation: 0
+integer.abs | steps: 1; allocation: 0
+integer.checked_add | steps: 1; allocation: 1 + fields
+integer.checked_div | steps: 1; allocation: 1 + fields
+integer.checked_mul | steps: 1; allocation: 1 + fields
+integer.checked_neg | steps: 1; allocation: 1 + fields
+integer.checked_pow | steps: 1 + bits of the exponent; allocation: 1 + fields
+integer.checked_rem | steps: 1; allocation: 1 + fields
+integer.checked_shl | steps: 1; allocation: 1 + fields
+integer.checked_shr | steps: 1; allocation: 1 + fields
+integer.checked_sub | steps: 1; allocation: 1 + fields
+integer.count_ones | steps: 1; allocation: 0
+integer.count_zeros | steps: 1; allocation: 0
+integer.div_floor | steps: 1; allocation: 0
+integer.leading_zeros | steps: 1; allocation: 0
+integer.pow | steps: 1 + bits of the exponent; allocation: 0
+integer.rem_floor | steps: 1; allocation: 0
+integer.rotate_left | steps: 1; allocation: 0
+integer.rotate_right | steps: 1; allocation: 0
+integer.signum | steps: 1; allocation: 0
+integer.swap_bytes | steps: 1; allocation: 0
+integer.to_string_radix | steps: 1; allocation: UTF-16 length of the result
+integer.trailing_zeros | steps: 1; allocation: 0
+integer.wrapping_to | steps: 1; allocation: 0
+numeric.rounding_to | steps: 1; allocation: 0
+numeric.saturating_to | steps: 1; allocation: 0
+numeric.to | steps: 1; allocation: 0
+numeric.try_to | steps: 1; allocation: 1 + fields
+offsetdatetime.day | steps: 1; allocation: 0
+offsetdatetime.hour | steps: 1; allocation: 0
+offsetdatetime.minute | steps: 1; allocation: 0
+offsetdatetime.month | steps: 1; allocation: 0
+offsetdatetime.nanosecond | steps: 1; allocation: 0
+offsetdatetime.offset_seconds | steps: 1; allocation: 0
+offsetdatetime.second | steps: 1; allocation: 0
+offsetdatetime.year | steps: 1; allocation: 0
+period.days | steps: 1; allocation: 0
+period.months | steps: 1; allocation: 0
+period.years | steps: 1; allocation: 0
+prelude.assert | steps: 1; allocation: 0
+prelude.clamp | steps: 1 + elements or UTF-16 units walked; allocation: 0
+prelude.debug | steps: 1; allocation: 0
+prelude.fail | steps: 1; allocation: 0
+prelude.max | steps: 1 + elements or UTF-16 units walked; allocation: 0
+prelude.min | steps: 1 + elements or UTF-16 units walked; allocation: 0
+prelude.todo | steps: 1; allocation: 0
+prelude.unreachable | steps: 1; allocation: 0
+size.as_bytes | steps: 1; allocation: 0
+string.char_at | steps: 1 + elements or UTF-16 units walked; allocation: 1 + fields
+string.chars | steps: 1 + elements or UTF-16 units walked; allocation: 1 + elements of the result
+string.contains | steps: 1 + elements or UTF-16 units walked; allocation: 0
+string.ends_with | steps: 1 + elements or UTF-16 units walked; allocation: 0
+string.find | steps: 1 + elements or UTF-16 units walked; allocation: 1 + fields
+string.is_empty | steps: 1; allocation: 0
+string.len | steps: 1 + elements or UTF-16 units walked; allocation: 0
+string.lines | steps: 1 + elements or UTF-16 units walked; allocation: 1 + elements + UTF-16 length of the elements
+string.matches_glob | steps: (1 + units of the text) * (1 + units of the pattern); allocation: 0
+string.pad_end | steps: 1 + result length; allocation: UTF-16 length of the result
+string.pad_start | steps: 1 + result length; allocation: UTF-16 length of the result
+string.parse | steps: 1 + elements or UTF-16 units walked; allocation: 2 + UTF-16 length of an error
+string.repeat | steps: 1 + result length; allocation: UTF-16 length of the result
+string.replace | steps: 1 + elements or UTF-16 units walked; allocation: UTF-16 length of the result
+string.split | steps: 1 + elements or UTF-16 units walked; allocation: 1 + elements + UTF-16 length of the elements
+string.starts_with | steps: 1 + elements or UTF-16 units walked; allocation: 0
+string.substring | steps: 1 + elements or UTF-16 units walked; allocation: UTF-16 length of the result
+string.to_lower | steps: 1 + elements or UTF-16 units walked; allocation: UTF-16 length of the result
+string.to_upper | steps: 1 + elements or UTF-16 units walked; allocation: UTF-16 length of the result
+string.trim | steps: 1 + elements or UTF-16 units walked; allocation: UTF-16 length of the result
+string.trim_end | steps: 1 + elements or UTF-16 units walked; allocation: UTF-16 length of the result
+string.trim_start | steps: 1 + elements or UTF-16 units walked; allocation: UTF-16 length of the result
+time.hour | steps: 1; allocation: 0
+time.minute | steps: 1; allocation: 0
+time.nanosecond | steps: 1; allocation: 0
+time.second | steps: 1; allocation: 0

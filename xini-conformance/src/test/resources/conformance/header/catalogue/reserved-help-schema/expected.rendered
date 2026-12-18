@@ -1,0 +1,9 @@
+error[XINI0221]: #schema is reserved and has no function in language version 1
+ --> mem:/input.xini:2:1
+  |
+2 | #schema
+  | ^^^^^^^
+  |
+  | = help: reserved for a later language version
+
+error: aborting due to 1 previous error

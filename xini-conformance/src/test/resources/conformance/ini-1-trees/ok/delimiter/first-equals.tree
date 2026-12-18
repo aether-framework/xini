@@ -1,0 +1,49 @@
+FILE@0..90
+  ROOT_SECTION@0..90
+    ENTRY@0..21
+      KEY_TEXT@0..6 "filter"
+      WHITESPACE@6..7 " "
+      EQUALS@7..8 "="
+      WHITESPACE@8..9 " "
+      PLAIN_VALUE@9..21
+        BARE_VALUE@9..20 "(a=b);(c=d)"
+        NEWLINE@20..21 "\n"
+    ENTRY@21..35
+      KEY_TEXT@21..26 "12:30"
+      WHITESPACE@26..27 " "
+      EQUALS@27..28 "="
+      WHITESPACE@28..29 " "
+      PLAIN_VALUE@29..35
+        BARE_VALUE@29..34 "lunch"
+        NEWLINE@34..35 "\n"
+    ENTRY@35..47
+      KEY_TEXT@35..42 "C:\\path"
+      WHITESPACE@42..43 " "
+      EQUALS@43..44 "="
+      WHITESPACE@44..45 " "
+      PLAIN_VALUE@45..47
+        BARE_VALUE@45..46 "x"
+        NEWLINE@46..47 "\n"
+    ENTRY@47..57
+      KEY_TEXT@47..50 "key"
+      EQUALS@50..51 "="
+      PLAIN_VALUE@51..57
+        BARE_VALUE@51..56 "value"
+        NEWLINE@56..57 "\n"
+    ENTRY@57..76
+      KEY_TEXT@57..71 "read-only mode"
+      WHITESPACE@71..72 " "
+      EQUALS@72..73 "="
+      WHITESPACE@73..74 " "
+      PLAIN_VALUE@74..76
+        BARE_VALUE@74..75 "1"
+        NEWLINE@75..76 "\n"
+    ENTRY@76..90
+      KEY_TEXT@76..85 "port: int"
+      WHITESPACE@85..86 " "
+      EQUALS@86..87 "="
+      WHITESPACE@87..88 " "
+      PLAIN_VALUE@88..90
+        BARE_VALUE@88..89 "1"
+        NEWLINE@89..90 "\n"
+  EOF@90..90 ""

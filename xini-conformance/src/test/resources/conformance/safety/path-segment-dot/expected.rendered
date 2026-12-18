@@ -1,0 +1,7 @@
+error[XINI1401]: invalid include path: segment ends in "." or a blank
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'a./b.xini'
+  |          ^^^^^^^^^^^
+
+error: aborting due to 1 previous error

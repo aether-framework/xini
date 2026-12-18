@@ -1,0 +1,13 @@
+#xini 1
+#scripts allow
+script {
+    extern clock;
+    extern random;
+    extern env("HOME");
+}
+started = ${ clock::now() }
+millis = ${ clock::unix_millis() }
+seed = ${ random::next_long() }
+dice = ${ random::next_int(6) }
+ratio = ${ random::next_double() }
+home = ${ env::get("HOME") }

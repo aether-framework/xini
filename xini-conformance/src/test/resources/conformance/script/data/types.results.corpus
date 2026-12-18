@@ -1,0 +1,59 @@
+===
+structs
+:ok
+===
+#xini 1
+#scripts allow
+script { struct Endpoint { host: string, port: u16 } }
+[a]
+literal = ${ let e = Endpoint { host: "a", port: 80 }; e.host + ":" + e.port.to_string() }
+shorthand = ${ let host = "h"; let port: u16 = 81; let e = Endpoint { host, port }; e.host + ":" + e.port.to_string() }
+update = ${ let e = Endpoint { host: "a", port: 80 }; let f = Endpoint { port: 81, ..e }; f.host + ":" + f.port.to_string() + " " + e.port.to_string() }
+equal = ${ Endpoint { host: "a", port: 80 } == Endpoint { host: "a", port: 80 } }
+unequal = ${ Endpoint { host: "a", port: 80 } == Endpoint { host: "a", port: 81 } }
+as_key = ${ Endpoint { host: "k", port: 9 } }
+---
+a.literal = string a:80
+a.shorthand = string h:81
+a.update = string a:81 80
+a.equal = boolean true
+a.unequal = boolean false
+a.as_key = Endpoint Endpoint("k", 9)
+===
+enums
+:ok
+===
+#xini 1
+#scripts allow
+script { enum Sink { Console, Syslog(string, u16), File { path: string, rotate: size } } fn name(s: Sink) -> string = match s { Sink::Console => "console", Sink::Syslog(h, p) => "syslog \{h}:\{p}", Sink::File { path, rotate } => "file \{path} \{rotate}" }; }
+[a]
+unit = ${ name(Sink::Console) }
+tuple = ${ name(Sink::Syslog("h", 514)) }
+struct = ${ name(Sink::File { path: "x", rotate: 10MB }) }
+equal = ${ Sink::Syslog("h", 514) == Sink::Syslog("h", 514) }
+unequal = ${ Sink::Syslog("h", 514) == Sink::Syslog("h", 515) }
+other_variant = ${ Sink::Console == Sink::Syslog("h", 514) }
+as_key = ${ Sink::Console }
+---
+a.unit = string console
+a.tuple = string syslog h:514
+a.struct = string file x 10MB
+a.equal = boolean true
+a.unequal = boolean false
+a.other_variant = boolean false
+a.as_key = Sink Console
+===
+value-semantics
+:ok
+===
+#xini 1
+#scripts allow
+script { struct P { x: int } }
+[a]
+list_copy = ${ let mut xs = [1]; let ys = xs; xs.push(2); ys.len() * 10 + xs.len() }
+struct_copy = ${ let mut p = P { x: 1 }; let q = p; p.x = 2; q.x * 10 + p.x }
+map_copy = ${ let mut m = ["a": 1]; let n = m; m["b"] = 2; n.len() * 10 + m.len() }
+---
+a.list_copy = int 12
+a.struct_copy = int 12
+a.map_copy = int 12

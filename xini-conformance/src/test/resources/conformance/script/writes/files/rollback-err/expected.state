@@ -1,0 +1,4 @@
+call a.w(false) = Err string no
+call a.w(true) = int 5
+  a.x = int 5
+  unsaved a.x

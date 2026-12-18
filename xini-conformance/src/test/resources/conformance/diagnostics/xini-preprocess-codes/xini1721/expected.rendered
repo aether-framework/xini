@@ -1,0 +1,7 @@
+error[XINI1721]: symbol `X` is not defined
+ --> mem:/input.xini:2:5
+  |
+2 | #if X || true
+  |     ^
+  |
+  | = help: test it with `defined(NAME)` or let the host define it

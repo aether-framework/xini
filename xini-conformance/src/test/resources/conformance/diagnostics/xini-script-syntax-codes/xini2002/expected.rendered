@@ -1,0 +1,7 @@
+error[XINI2002]: a computed value must be the whole value; unexpected text after `}`
+ --> mem:/input.xini:3:11
+  |
+3 | x = ${ 1 }px
+  |           ^^
+  |
+  | = help: move the text into the `${ }`, or quote the value to keep it as text

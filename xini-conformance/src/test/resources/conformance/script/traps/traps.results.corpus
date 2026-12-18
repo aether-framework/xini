@@ -1,0 +1,262 @@
+===
+t1-overflow
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let x: int = 2147483647; x + 1 }
+---
+a.v ! XINI3001 [a.v]
+===
+t2-division-by-zero
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+fn half(n: int) -> int = 10 / n
+v = ${ self.half(0) }
+r = ${ let n = 0; 7 % n }
+---
+a.v ! XINI3002 [a.v]
+a.r ! XINI3002 [a.r]
+===
+t3-shift-count
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let s = 32; 1 << s }
+---
+a.v ! XINI3003 [a.v]
+===
+t4-index
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ [1, 2][2] }
+s = ${ "abc".substring(2, 5) }
+---
+a.v ! XINI3004 [a.v]
+a.s ! XINI3004 [a.s]
+===
+t5-key-not-in-map
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ ["a": 1]["b"] }
+---
+a.v ! XINI3005 [a.v]
+===
+t6-conversion
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ 300.to<u8>() }
+---
+a.v ! XINI3006 [a.v]
+===
+t7-absent-value
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+none = ${ let o: int? = None; o.unwrap() }
+err = ${ let r: Result<int, string> = Err("e"); r.unwrap() }
+expect = ${ let o: int? = None; o.expect("needed") }
+---
+a.none ! XINI3007 [a.none]
+a.err ! XINI3007 [a.err]
+a.expect ! XINI3007 [a.expect]
+===
+t8-unhandled-error
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+raw = eighty
+port: int = ${ self.raw.parse<int>()? }
+---
+a.port ! XINI3008 [a.port]
+===
+t9-explicit-failure
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+fail: int = ${ fail("stop") }
+assert = ${ assert(1 > 2, "order"); 1 }
+todo: int = ${ todo() }
+unreachable: int = ${ unreachable() }
+---
+a.fail ! XINI3009 [a.fail]
+a.assert ! XINI3009 [a.assert]
+a.todo ! XINI3009 [a.todo]
+a.unreachable ! XINI3009 [a.unreachable]
+===
+t10-dynamic-cycle
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+x = ${ match root.get("a.y") { Some(Value::Int(v)) => v, _ => 0L } }
+y: long = ${ match root.get("a.x") { Some(Value::Int(v)) => v + 1, _ => 0L } }
+---
+a.x ! XINI3010 [a.x > a.y]
+a.y ! XINI3010 [a.y]
+===
+t11-step-limit
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+spin: int = ${ loop { } }
+---
+a.spin ! XINI3011 [a.spin]
+===
+t12-call-depth
+:ok
+===
+#xini 1
+#scripts allow
+script { fn down(n: int) -> int = down(n + 1) + 1; }
+[a]
+v = ${ down(0) }
+---
+a.v ! XINI3012 [a.v]
+===
+t13-allocation-and-length
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+length = ${ "ab".repeat(1048576).len() }
+allocation = ${ let mut s = "x"; let mut i = 0; while i < 19 { s = s + s; i += 1; } let mut n = 0; let mut j = 0; while j < 40 { let t = s + s; n += 1; j += 1; } n }
+---
+a.length ! XINI3013 [a.length]
+a.allocation ! XINI3013 [a.allocation]
+===
+t14-debug-without-sink-writes-nothing
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ debug("x"); 1 }
+---
+a.v = int 1
+===
+t20-secret-read
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+secret pw = "HUSH-pw"
+v = ${ match root.get("a.pw") { Some(Value::Text(t)) => t.len(), _ => 0 } }
+---
+a.v ! XINI3020 [a.v]
+===
+chain-through-reads
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+x: int = ${ self.y + 1 }
+y: int = ${ self.z * 2 }
+z: int = ${ let d = 0; 1 / d }
+---
+a.x ! XINI3002 [a.x > a.y > a.z]
+a.y ! XINI3002 [a.y > a.z]
+a.z ! XINI3002 [a.z]
+===
+no-construct-swallows
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+if_branch = ${ if [1][3] > 0 { 1 } else { 2 } }
+match_arm = ${ match 1 { 1 => 10 / (1 - 1), _ => 0 } }
+closure = ${ let f = |x: int| x / 0; [1].map(f).len() }
+or_default = ${ ([1].get(0) ?? [1][5]) }
+unwrap_or = ${ let o: int? = Some(1); o.unwrap_or([1][9]) }
+and_short = ${ false && [1][3] > 0 }
+and_long = ${ true && [1][3] > 0 }
+---
+a.if_branch ! XINI3004 [a.if_branch]
+a.match_arm ! XINI3002 [a.match_arm]
+a.closure ! XINI3002 [a.closure]
+a.or_default = int 1
+a.unwrap_or ! XINI3004 [a.unwrap_or]
+a.and_short = boolean false
+a.and_long ! XINI3004 [a.and_long]
+===
+question-mark-contexts
+:ok
+===
+#xini 1
+#scripts allow
+script {
+  fn first(xs: List<int>) -> int? { let v = xs.get(0)?; Some(v + 1) }
+  fn parse(s: string) -> Result<int, string> { let v = s.parse<int>()?; Ok(v * 2) }
+}
+[a]
+raw: string = 8080
+proxy_port: int? = ${ None }
+ok_top: int = ${ self.raw.parse<int>()? }
+some_top: int? = ${ Some(self.proxy_port? + 1) }
+fn_some = ${ first([4]) ?? -1 }
+fn_none = ${ first([]) ?? -1 }
+fn_ok = ${ match parse("21") { Ok(v) => v, Err(_) => -1 } }
+fn_err = ${ match parse("x") { Ok(_) => "ok", Err(_) => "err" } }
+closure_none = ${ let f = |xs: List<int>| -> int? { Some(xs.get(1)? * 3) }; f([1, 2]) ?? 0 }
+---
+a.proxy_port = none
+a.ok_top = int 8080
+a.some_top = none
+a.fn_some = int 5
+a.fn_none = int -1
+a.fn_ok = int 42
+a.fn_err = string err
+a.closure_none = int 6
+===
+secret-body-trap
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+secret pw = "HUSH-pw"
+secret v = ${ let n = self.pw.len() - 7; 10 / n }
+secret f: int = ${ fail("HUSH \{self.pw}") }
+---
+a.v ! XINI3002 ***
+a.f ! XINI3009 ***
+===
+t11-nested-read-names-the-requested-key
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+outer: int = ${ self.inner + 1 }
+inner: int = ${ loop { } }
+---
+a.outer ! XINI3011 [a.outer]
+a.inner ! XINI3011 [a.inner]

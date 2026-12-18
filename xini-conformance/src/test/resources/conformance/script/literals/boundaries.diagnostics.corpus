@@ -1,0 +1,420 @@
+===
+i8-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: i8 = ${ -128 }
+max: i8 = ${ 127 }
+---
+===
+i8-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: i8 = ${ -129 }
+---
+error XINI2303 4:16
+===
+i8-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: i8 = ${ 128 }
+---
+error XINI2303 4:16
+===
+i16-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: i16 = ${ -32768 }
+max: i16 = ${ 32767 }
+---
+===
+i16-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: i16 = ${ -32769 }
+---
+error XINI2303 4:17
+===
+i16-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: i16 = ${ 32768 }
+---
+error XINI2303 4:17
+===
+i32-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: i32 = ${ -2147483648 }
+max: i32 = ${ 2147483647 }
+---
+===
+i32-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: i32 = ${ -2147483649 }
+---
+error XINI2303 4:17
+===
+i32-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: i32 = ${ 2147483648 }
+---
+error XINI2303 4:17
+===
+int-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: int = ${ -2147483648 }
+max: int = ${ 2147483647 }
+---
+===
+int-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: int = ${ -2147483649 }
+---
+error XINI2303 4:17
+===
+int-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: int = ${ 2147483648 }
+---
+error XINI2303 4:17
+===
+i64-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: i64 = ${ -9223372036854775808 }
+max: i64 = ${ 9223372036854775807 }
+---
+===
+i64-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: i64 = ${ -9223372036854775809 }
+---
+error XINI2303 4:17
+===
+i64-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: i64 = ${ 9223372036854775808 }
+---
+error XINI2303 4:17
+===
+long-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: long = ${ -9223372036854775808 }
+max: long = ${ 9223372036854775807 }
+---
+===
+long-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: long = ${ -9223372036854775809 }
+---
+error XINI2303 4:18
+===
+long-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: long = ${ 9223372036854775808 }
+---
+error XINI2303 4:18
+===
+u8-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: u8 = ${ 0 }
+max: u8 = ${ 255 }
+---
+===
+u8-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: u8 = ${ -1 }
+---
+error XINI2303 4:16
+===
+u8-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: u8 = ${ 256 }
+---
+error XINI2303 4:16
+===
+u16-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: u16 = ${ 0 }
+max: u16 = ${ 65535 }
+---
+===
+u16-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: u16 = ${ -1 }
+---
+error XINI2303 4:17
+===
+u16-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: u16 = ${ 65536 }
+---
+error XINI2303 4:17
+===
+u32-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: u32 = ${ 0 }
+max: u32 = ${ 4294967295 }
+---
+===
+u32-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: u32 = ${ -1 }
+---
+error XINI2303 4:17
+===
+u32-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: u32 = ${ 4294967296 }
+---
+error XINI2303 4:17
+===
+u64-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: u64 = ${ 0 }
+max: u64 = ${ 18446744073709551615 }
+---
+===
+u64-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: u64 = ${ -1 }
+---
+error XINI2303 4:17
+===
+u64-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: u64 = ${ 18446744073709551616 }
+---
+error XINI2303 4:17
+===
+f32-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: f32 = ${ -16777216 }
+max: f32 = ${ 16777216 }
+---
+===
+f32-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: f32 = ${ -16777217 }
+---
+error XINI2303 4:17
+===
+f32-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: f32 = ${ 16777217 }
+---
+error XINI2303 4:17
+===
+float-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: float = ${ -16777216 }
+max: float = ${ 16777216 }
+---
+===
+float-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: float = ${ -16777217 }
+---
+error XINI2303 4:19
+===
+float-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: float = ${ 16777217 }
+---
+error XINI2303 4:19
+===
+f64-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: f64 = ${ -9007199254740992 }
+max: f64 = ${ 9007199254740992 }
+---
+===
+f64-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: f64 = ${ -9007199254740993 }
+---
+error XINI2303 4:17
+===
+f64-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: f64 = ${ 9007199254740993 }
+---
+error XINI2303 4:17
+===
+double-min-max
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+min: double = ${ -9007199254740992 }
+max: double = ${ 9007199254740992 }
+---
+===
+double-below-min
+:error
+===
+#xini 1
+#scripts allow
+[t]
+below: double = ${ -9007199254740993 }
+---
+error XINI2303 4:20
+===
+double-above-max
+:error
+===
+#xini 1
+#scripts allow
+[t]
+above: double = ${ 9007199254740993 }
+---
+error XINI2303 4:20

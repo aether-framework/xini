@@ -1,0 +1,6 @@
+#xini 1
+read-only [server]
+host = example.org
+[server.http]
+port = 8080
+volatile hits = 0

@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+#include 'base.xini'
+respawn = 1minute30sec
+waves = [1sec, -5t]
+spare = 2sec

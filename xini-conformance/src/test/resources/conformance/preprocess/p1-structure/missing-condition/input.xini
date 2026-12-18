@@ -1,0 +1,10 @@
+#xini 1
+#if
+#endif
+#ifdef
+#endif
+#ifndef
+#endif
+#if true
+#elif
+#endif

@@ -1,0 +1,64 @@
+===
+simple
+:ok
+===
+#xini 1
+port = 1
+---
+port = int 1
+===
+dotted
+:ok
+===
+#xini 1
+http.port = 1
+---
+http.port = int 1
+===
+spaced
+:ok
+===
+#xini 1
+http . port = 1
+---
+http.port = int 1
+===
+quoted
+:ok
+===
+#xini 1
+"indent size" = 2
+---
+"indent size" = int 2
+===
+quoted-dotted
+:ok
+===
+#xini 1
+logging."file.name" = app.log
+---
+logging."file.name" = string app.log
+===
+raw
+:ok
+===
+#xini 1
+'C:\dir' = x
+---
+"C:\\\\dir" = string x
+===
+digit
+:ok
+===
+#xini 1
+1 = one
+---
+1 = string one
+===
+hyphen
+:ok
+===
+#xini 1
+max-connections = 5
+---
+max-connections = int 5

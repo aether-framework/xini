@@ -1,0 +1,7 @@
+error[XINI1417]: the include prefix `xini:` is reserved for the XINI standard library
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'XiNi:std/net.xini'
+  |          ^^^^^^^^^^^^^^^^^^^
+  |
+  | = help: rename the file or use a relative path

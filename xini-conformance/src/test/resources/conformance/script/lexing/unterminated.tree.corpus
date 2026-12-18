@@ -1,0 +1,310 @@
+===
+value-at-end
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 +
+---
+FILE@0..33
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..33
+    ENTRY@23..33
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..33
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..33
+          BINARY_EXPR@30..33
+            LITERAL_EXPR@30..32
+              INT_LITERAL@30..31 "1"
+              WHITESPACE@31..32 " "
+            PLUS@32..33 "+"
+            ERROR@33..33
+  EOF@33..33 ""
+error[XINI2001]@27..29: unterminated script region opened here
+===
+value-before-section
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 +
+[next]
+k = 2
+---
+FILE@0..46
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..46
+    ENTRY@23..46
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..46
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..46
+          ASSIGN_STMT@30..46
+            BINARY_EXPR@30..41
+              LITERAL_EXPR@30..32
+                INT_LITERAL@30..31 "1"
+                WHITESPACE@31..32 " "
+              PLUS@32..33 "+"
+              NEWLINE@33..34 "\n"
+              LIST_EXPR@34..41
+                L_BRACKET@34..35 "["
+                NAME_EXPR@35..39
+                  IDENT@35..39 "next"
+                R_BRACKET@39..40 "]"
+                NEWLINE@40..41 "\n"
+            ERROR@41..43
+              IDENT@41..42 "k"
+              WHITESPACE@42..43 " "
+            EQUALS@43..44 "="
+            WHITESPACE@44..45 " "
+            LITERAL_EXPR@45..46
+              INT_LITERAL@45..46 "2"
+  EOF@46..46 ""
+error[XINI2001]@27..29: unterminated script region opened here
+error[XINI2100]@41..42: expected an assignment operator, found identifier
+===
+item-block-missing-brace
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int { 1 }
+
+---
+FILE@0..56
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..56
+    SCRIPT_BLOCK@23..56
+      KW_SCRIPT@23..29 "script"
+      WHITESPACE@29..30 " "
+      L_BRACE@30..31 "{"
+      NEWLINE@31..32 "\n"
+      SCRIPT_BODY@32..56
+        FN_DECL@32..56
+          WHITESPACE@32..36 "    "
+          FN@36..38 "fn"
+          WHITESPACE@38..39 " "
+          IDENT@39..40 "f"
+          PARAM_LIST@40..43
+            L_PAREN@40..41 "("
+            R_PAREN@41..42 ")"
+            WHITESPACE@42..43 " "
+          ARROW@43..45 "->"
+          WHITESPACE@45..46 " "
+          TYPE_REFERENCE@46..50
+            IDENT@46..49 "int"
+            WHITESPACE@49..50 " "
+          BLOCK_EXPR@50..56
+            L_BRACE@50..51 "{"
+            WHITESPACE@51..52 " "
+            LITERAL_EXPR@52..54
+              INT_LITERAL@52..53 "1"
+              WHITESPACE@53..54 " "
+            R_BRACE@54..55 "}"
+            NEWLINE@55..56 "\n"
+  EOF@56..56 ""
+error[XINI2001]@23..29: unterminated script region opened here
+===
+interpolation
+:error
+===
+#xini 1
+#scripts allow
+x = ${ "a\{ 1 }
+---
+FILE@0..38
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..38
+    ENTRY@23..38
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..38
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..38
+          TEMPLATE_EXPR@30..38
+            TEMPLATE_START@30..31 "\""
+            ERROR@31..38
+              TEMPLATE_TEXT@31..32 "a"
+              INTERPOLATION_OPEN@32..34 "\\{"
+              WHITESPACE@34..35 " "
+              INT_LITERAL@35..36 "1"
+              WHITESPACE@36..37 " "
+              INTERPOLATION_CLOSE@37..38 "}"
+  EOF@38..38 ""
+error[XINI2001]@27..29: unterminated script region opened here
+===
+string-literal
+:error
+===
+#xini 1
+#scripts allow
+x = ${ "abc }
+---
+FILE@0..36
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..36
+    ENTRY@23..36
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..36
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..36
+          LITERAL_EXPR@30..36
+            STRING@30..36 "\"abc }"
+  EOF@36..36 ""
+error[XINI2001]@27..29: unterminated script region opened here
+error[XINI2009]@30..31: unterminated string or block comment in a script
+===
+block-comment
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 /* }
+---
+FILE@0..36
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..36
+    ENTRY@23..36
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..36
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..36
+          LITERAL_EXPR@30..36
+            INT_LITERAL@30..31 "1"
+            WHITESPACE@31..32 " "
+            BLOCK_COMMENT@32..36 "/* }"
+  EOF@36..36 ""
+error[XINI2001]@27..29: unterminated script region opened here
+error[XINI2009]@32..34: unterminated string or block comment in a script
+===
+line-body-parenthesis
+:error
+===
+#xini 1
+#scripts allow
+fn f() -> int = (1
+
+---
+FILE@0..42
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..42
+    FN_ITEM@23..42
+      KW_FN@23..25 "fn"
+      WHITESPACE@25..26 " "
+      IDENT@26..27 "f"
+      SCRIPT_BODY@27..42
+        PARAM_LIST@27..30
+          L_PAREN@27..28 "("
+          R_PAREN@28..29 ")"
+          WHITESPACE@29..30 " "
+        ARROW@30..32 "->"
+        WHITESPACE@32..33 " "
+        TYPE_REFERENCE@33..37
+          IDENT@33..36 "int"
+          WHITESPACE@36..37 " "
+        EQUALS@37..38 "="
+        WHITESPACE@38..39 " "
+        ERROR@39..42
+          L_PAREN@39..40 "("
+          LITERAL_EXPR@40..42
+            INT_LITERAL@40..41 "1"
+            NEWLINE@41..42 "\n"
+  EOF@42..42 ""
+error[XINI2001]@23..25: unterminated script region opened here
+error[XINI2100]@39..40: expected a closing `)`, found `(`

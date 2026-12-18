@@ -1,0 +1,32 @@
+===
+i8-over
+:error
+===
+#xini 1
+x: i8 = 128
+---
+error XINI1104 2:9
+===
+i8-under
+:error
+===
+#xini 1
+x: i8 = -129
+---
+error XINI1104 2:9
+===
+double-inexact
+:error
+===
+#xini 1
+x: double = 9007199254740993
+---
+error XINI1105 2:13
+===
+float-inexact
+:error
+===
+#xini 1
+x: float = 16777217
+---
+error XINI1105 2:12

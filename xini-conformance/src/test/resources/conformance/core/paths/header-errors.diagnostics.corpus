@@ -1,0 +1,70 @@
+===
+names-bad-escape
+:error
+===
+#xini 1
+"k\q" = 1
+---
+error XINI1001 2:3
+===
+names-blank-key
+:error
+===
+#xini 1
+indent size = 2
+---
+error XINI1300 2:1
+===
+names-type-annotation-key-remainders
+:error
+===
+#xini 1
+http://a.example = 1
+http://b.example = 2
+C:\dir = 1
+C:\other = 2
+---
+error XINI1101 2:6
+error XINI1101 3:6
+error XINI1101 4:3
+error XINI1101 5:3
+===
+empty
+:error
+===
+#xini 1
+[]
+---
+error XINI1200 2:1
+===
+double-dot
+:error
+===
+#xini 1
+[a..b]
+---
+error XINI1200 2:3
+===
+trailing-dot
+:error
+===
+#xini 1
+[a.]
+---
+error XINI1200 2:3
+===
+empty-quoted
+:error
+===
+#xini 1
+[""]
+---
+error XINI1200 2:2
+===
+glob
+:error
+===
+#xini 1
+[*.md]
+---
+error XINI0029 2:2

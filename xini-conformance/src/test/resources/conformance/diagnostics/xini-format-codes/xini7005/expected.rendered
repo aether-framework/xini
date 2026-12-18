@@ -1,0 +1,2 @@
+exit 1
+input.xini:1:1: warning[XINI7005]: formatting would move a `#xini` line into the marker position; the file was left unchanged

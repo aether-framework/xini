@@ -1,0 +1,16 @@
+#xini 1
+
+[log]
+#if DEBUG
+level = "debug"
+#else
+level = "info"
+#endif
+
+#if ENV == "production" && WORKERS >= 8
+[pool]
+size = 64
+#endif
+
+[app]
+environment = ${ENV}

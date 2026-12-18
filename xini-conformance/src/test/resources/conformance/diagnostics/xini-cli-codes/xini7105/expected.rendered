@@ -1,0 +1,2 @@
+exit 1
+error[XINI7105]: `input.xini` is not formatted

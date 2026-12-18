@@ -1,0 +1,13 @@
+warning[XINI2610]: `w` needs the write capability, which is not granted; calls will be denied
+ --> mem:/input.xini:4:8
+  |
+4 | mut fn w() { self.k = "x"; }
+  |        ^
+  |
+  | = help: grant writes with `ScriptPolicy.allowWrites`, or below a prefix of `w` with `allowWritesBelow`
+
+error[XINI2606]: cannot write `string` to `k` of type `int`
+ --> mem:/input.xini:4:23
+  |
+4 | mut fn w() { self.k = "x"; }
+  |                       ^^^

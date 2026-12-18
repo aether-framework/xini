@@ -1,0 +1,22 @@
+# Acronym, optionally followed by its spelled-out form.
+API	application programming interface
+BOM	bill of materials
+CLI	command-line interface
+CSP	Content Security Policy
+HTML	Hypertext Markup Language
+IDE	integrated development environment
+ID	identifier
+I/O	input/output
+JAR	Java archive
+JDK	Java Development Kit
+JSON	JavaScript Object Notation
+JSON-RPC	JavaScript Object Notation remote procedure call
+JVM	Java virtual machine
+LSP	Language Server Protocol
+SMAP	source map
+TSV	tab-separated values
+URI	uniform resource identifier
+URL	uniform resource locator
+UTF	Unicode Transformation Format
+WASM	WebAssembly
+XML	Extensible Markup Language

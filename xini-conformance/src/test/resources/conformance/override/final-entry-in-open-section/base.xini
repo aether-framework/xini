@@ -1,0 +1,6 @@
+#xini 1
+#module app.base
+#scripts allow
+open [hooks]
+final a = ${ 1 }
+b = ${ 1 }

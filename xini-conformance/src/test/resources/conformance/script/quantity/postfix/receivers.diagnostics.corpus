@@ -1,0 +1,164 @@
+===
+post-receiver-matrix-int-base-long
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: long = 3; n.hp }
+---
+error XINI2323 6:25
+===
+post-receiver-matrix-int-base-u32
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: u32 = 3; n.hp }
+---
+error XINI2323 6:24
+===
+post-receiver-matrix-int-base-u64
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: u64 = 3; n.hp }
+---
+error XINI2323 6:24
+===
+post-receiver-matrix-long-base-u64
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: u64 = 3; n.sec }
+---
+error XINI2323 6:24
+===
+post-receiver-matrix-unsigned-base-i8
+:error
+===
+#xini 1
+#scripts allow
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let n: i8 = 3; n.px }
+---
+error XINI2323 5:23
+===
+post-receiver-matrix-unsigned-base-u32
+:error
+===
+#xini 1
+#scripts allow
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let n: u32 = 3; n.px }
+---
+error XINI2323 5:24
+===
+post-receiver-matrix-unsigned-base-int
+:error
+===
+#xini 1
+#scripts allow
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let n: int = 3; n.px }
+---
+error XINI2323 5:24
+===
+post-float
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let x: double = 2.0; x.hp }
+---
+error XINI2323 6:29
+===
+post-float-literal
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 2.5.heart }
+---
+error XINI2323 6:8
+===
+post-quantity-receiver
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let d: Ticks = 3t; d.sec }
+---
+error XINI2323 6:27
+===
+post-size-receiver
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let z: size = 1KB; z.B }
+---
+error XINI2323 6:27
+===
+post-literal-range
+:error
+===
+#xini 1
+#scripts allow
+unit Px: u8 { px = 1 }
+[a]
+r = ${ 300.px }
+---
+error XINI2303 5:8
+===
+post-literal-range-int
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 3_000_000_000.hp }
+---
+error XINI2303 6:8
+===
+post-suffixed-literal
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 30L.hp }
+---
+error XINI2323 6:8

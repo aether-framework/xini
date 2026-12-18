@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+[a]
+secret pw = "HUSH-old"
+secret mut fn rotate() {
+  self.pw = "HUSH-new";
+}

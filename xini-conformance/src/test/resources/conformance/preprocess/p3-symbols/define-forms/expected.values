@@ -1,0 +1,10 @@
+a = boolean fixed boolean true | true
+b = string fixed string - | prod
+c = integer adaptable int 64 | 64
+d = string fixed string - | x\\y
+e = integer adaptable int -5 | -5
+f = boolean fixed boolean false | false
+g = integer adaptable int 255 | 255
+h = integer adaptable int 5 | 5
+i = integer adaptable int 15 | 15
+j = integer adaptable int 1000 | 1000

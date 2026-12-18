@@ -1,0 +1,33 @@
+===
+postfix-decimal-receiver
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t }
+[t]
+a = ${ let x = 1.5; x.t }
+---
+error XINI2323 5:21
+===
+postfix-receiver-too-wide
+:error
+===
+#xini 1
+#scripts allow
+unit Px: u16 { px = 1 }
+[t]
+a = ${ let n: long = 3; n.px }
+---
+error XINI2323 5:25
+===
+postfix-unknown-unit
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t }
+[t]
+a = ${ 5.secs }
+---
+error XINI2209 5:10

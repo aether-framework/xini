@@ -1,0 +1,39 @@
+FILE@0..127
+  ROOT_SECTION@0..127
+    ENTRY@0..85
+      SEMI_COMMENT@0..11 "; semicolon"
+      NEWLINE@11..12 "\n"
+      HASH_COMMENT@12..18 "# hash"
+      NEWLINE@18..19 "\n"
+      WHITESPACE@19..22 "   "
+      SEMI_COMMENT@22..32 "; indented"
+      NEWLINE@32..33 "\n"
+      HASH_COMMENT@33..51 "#include extra.ini"
+      NEWLINE@51..52 "\n"
+      HASH_COMMENT@52..61 "#if DEBUG"
+      NEWLINE@61..62 "\n"
+      NEWLINE@62..63 "\n"
+      KEY_TEXT@63..67 "port"
+      WHITESPACE@67..68 " "
+      EQUALS@68..69 "="
+      WHITESPACE@69..70 " "
+      PLAIN_VALUE@70..85
+        BARE_VALUE@70..84 "8080 ; default"
+        NEWLINE@84..85 "\n"
+    ENTRY@85..101
+      KEY_TEXT@85..90 "color"
+      WHITESPACE@90..91 " "
+      EQUALS@91..92 "="
+      WHITESPACE@92..93 " "
+      PLAIN_VALUE@93..101
+        BARE_VALUE@93..100 "#ff0000"
+        NEWLINE@100..101 "\n"
+    ENTRY@101..127
+      KEY_TEXT@101..104 "url"
+      WHITESPACE@104..105 " "
+      EQUALS@105..106 "="
+      WHITESPACE@106..107 " "
+      PLAIN_VALUE@107..127
+        BARE_VALUE@107..126 "http://host/#anchor"
+        NEWLINE@126..127 "\n"
+  EOF@127..127 ""

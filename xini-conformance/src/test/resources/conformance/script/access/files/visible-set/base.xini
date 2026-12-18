@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+shared = 2
+base_only: int = 3
+down: int = ${ root.only }
+value = ${ root.shared }

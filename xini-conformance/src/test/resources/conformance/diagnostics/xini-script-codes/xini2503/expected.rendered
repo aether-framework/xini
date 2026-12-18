@@ -1,0 +1,5 @@
+error[XINI2503]: `super` above the root section
+ --> mem:/input.xini:4:13
+  |
+4 | b: int = ${ super.a }
+  |             ^^^^^ this script stands in the root section

@@ -1,0 +1,7 @@
+warning[XINI0005]: `mem:/input.xini` has no `#xini` marker and is read as XINI version 1
+ --> mem:/input.xini:1:1
+  |
+1 | name = demo
+  | ^
+  |
+  | = help: add `#xini 1` as the first line

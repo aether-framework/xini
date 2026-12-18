@@ -1,0 +1,123 @@
+===
+optional-without-value
+:ok
+===
+log: path?
+---
+log: path?
+warning XINI0005 1:1
+===
+optional-with-value
+:ok
+===
+log: path? = /var/log/app
+---
+log: path? = path /var/log/app
+warning XINI0005 1:1
+===
+required
+:error
+===
+required port: int
+---
+port: int
+warning XINI0005 1:1
+error XINI1310 1:10
+===
+without-value
+:error
+===
+port: int
+---
+port: int
+warning XINI0005 1:1
+error XINI1106 1:1
+===
+empty-optional
+:error
+===
+x: int? =
+---
+x: int? = string
+warning XINI0005 1:1
+error XINI1107 1:1
+===
+empty-string
+:ok
+===
+e: string =
+---
+e: string = string
+warning XINI0005 1:1
+===
+twice-optional
+:error
+===
+x: int?? = 1
+---
+x = int 1
+warning XINI0005 1:1
+error XINI1116 1:4
+===
+malformed-annotation
+:error
+===
+k: = 1
+---
+k = int 1
+error XINI1101 1:4
+warning XINI0005 1:1
+===
+arity-list
+:error
+===
+x: List = []
+---
+x = List<string> []
+warning XINI0005 1:1
+error XINI1101 1:4
+===
+arity-map
+:error
+===
+x: Map<string> = {}
+---
+x = Map<string, string> {}
+warning XINI0005 1:1
+error XINI1101 1:4
+===
+arity-scalar
+:error
+===
+x: int<long> = 1
+---
+x = int 1
+warning XINI0005 1:1
+error XINI1101 1:4
+===
+qualified
+:error
+===
+r: app.base::Ticks = 3sec
+---
+r = string 3sec
+warning XINI0005 1:1
+error XINI1100 1:4
+===
+two-annotations
+:error
+===
+k: int = 1
+k: long = 2
+---
+k: int = int 2
+warning XINI0005 1:1
+error XINI1201 2:1
+===
+optional-conforms
+:ok
+===
+x: int? = 5
+---
+x: int? = int 5
+warning XINI0005 1:1

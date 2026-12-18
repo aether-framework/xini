@@ -1,0 +1,162 @@
+===
+brace-in-string
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ "}" }
+---
+===
+braces-in-raw-string
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ '{{{' }
+---
+===
+brace-in-block-comment
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1 /* } */ + 2 }
+---
+===
+brace-in-nested-template
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ "a\{ "}" }b" }
+---
+===
+block-depth
+:ok
+===
+#xini 1
+#scripts allow
+f = true
+x = ${ if self.f { 1 } else { 2 } }
+---
+===
+one-brace-short
+:error
+===
+#xini 1
+#scripts allow
+x = ${ { 1 }
+---
+error XINI2001 3:5
+===
+brace-in-line-comment
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1 // }
+}
+---
+===
+nested-block-comment
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1 /* a /* } */ } */ + 2 }
+---
+===
+line-body
+:ok
+===
+#xini 1
+#scripts allow
+fn a(x: int) -> int = x * 2
+---
+===
+line-body-in-parentheses
+:ok
+===
+#xini 1
+#scripts allow
+fn b(x: int) -> int = (x
+    * 2)
+---
+===
+line-body-continuation
+:error
+===
+#xini 1
+#scripts allow
+fn c(x: int) -> int = x
+    * 2
+---
+error XINI0029 4:5
+warning XINI2012 4:5
+error XINI0023 4:7
+===
+line-body-semicolon
+:error
+===
+#xini 1
+#scripts allow
+fn a(x: int) -> int = x; x
+---
+error XINI2005 3:24
+===
+line-body-list-across-lines
+:ok
+===
+#xini 1
+#scripts allow
+fn l() -> List<int> = [1,
+    2]
+---
+===
+validator-continuation
+:error
+===
+#xini 1
+#scripts allow
+n = 3
+check big = self.n
+    > 2
+---
+error XINI2318 4:13
+error XINI0029 5:5
+warning XINI2012 5:5
+error XINI0023 5:7
+===
+block-body-comment
+:ok
+===
+#xini 1
+#scripts allow
+fn f() -> int { 1 }   # c
+---
+===
+block-body-text-behind
+:error
+===
+#xini 1
+#scripts allow
+fn f() -> int { 1 } x
+---
+error XINI0031 3:21
+===
+value-semicolon-comment
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1 } ; c
+---
+===
+value-glued-comment
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 }# c
+---
+error XINI2002 3:11

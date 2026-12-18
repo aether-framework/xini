@@ -1,0 +1,242 @@
+===
+size-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: size = 30B; let y: size = 12B; x + y }
+max_plus_zero = ${ let x: size = size::MAX; let y: size = size::ZERO; x + y }
+max_plus_one = ${ let x: size = size::MAX; let y: size = 1B; x + y }
+---
+a.normal = size 42B
+a.max_plus_zero = size 9223372036854775807B
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+===
+size-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: size = 30B; let y: size = 12B; x - y }
+min_minus_zero = ${ let x: size = size::ZERO; let y: size = size::ZERO; x - y }
+min_minus_one = ${ let x: size = size::ZERO; let y: size = 1B; x - y }
+max_minus_max = ${ let x: size = size::MAX; let y: size = size::MAX; x - y }
+below_zero = ${ let x: size = 5B; let y: size = 12B; x - y }
+---
+a.normal = size 18B
+a.min_minus_zero = size 0B
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = size 0B
+a.below_zero ! XINI3001 [a.below_zero]
+===
+size-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: size = 10B; let k: long = 3; x * k }
+scalar_left = ${ let x: size = 10B; let k: long = 3; k * x }
+max_times_one = ${ let x: size = size::MAX; let k: long = 1; x * k }
+max_times_two = ${ let x: size = size::MAX; let k: long = 2; x * k }
+max_times_zero = ${ let x: size = size::MAX; let k: long = 0; k * x }
+min_times_minus_one = ${ let x: size = size::ZERO; let k: long = -1; x * k }
+negative_factor = ${ let x: size = 12B; let k: long = -2; k * x }
+literal_adapts = ${ let x: size = 12B; x * 3 }
+literal_left = ${ let x: size = 12B; 2 * x }
+---
+a.normal = size 30B
+a.scalar_left = size 30B
+a.max_times_one = size 9223372036854775807B
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = size 0B
+a.min_times_minus_one = size 0B
+a.negative_factor ! XINI3001 [a.negative_factor]
+a.literal_adapts = size 36B
+a.literal_left = size 24B
+===
+size-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: size = 25B; let k: long = 4; x / k }
+exact = ${ let x: size = 24B; let k: long = 12; x / k }
+by_zero = ${ let x: size = 25B; let k: long = 0; x / k }
+max_by_one = ${ let x: size = size::MAX; let k: long = 1; x / k }
+negative_divisor = ${ let x: size = 25B; let k: long = -4; x / k }
+min_by_minus_one = ${ let x: size = size::ZERO; let k: long = -1; x / k }
+---
+a.normal = size 6B
+a.exact = size 2B
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_one = size 9223372036854775807B
+a.negative_divisor ! XINI3001 [a.negative_divisor]
+a.min_by_minus_one = size 0B
+===
+size-div-quantity
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: size = 25B; let y: size = 4B; x / y }
+exact = ${ let x: size = 24B; let y: size = 12B; x / y }
+by_zero = ${ let x: size = 25B; let y: size = size::ZERO; x / y }
+max_by_max = ${ let x: size = size::MAX; let y: size = size::MAX; x / y }
+---
+a.normal = long 6
+a.exact = long 2
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = long 1
+===
+size-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: size = 25B; let y: size = 4B; x % y }
+exact = ${ let x: size = 24B; let y: size = 12B; x % y }
+by_zero = ${ let x: size = 25B; let y: size = size::ZERO; x % y }
+max_by_max = ${ let x: size = size::MAX; let y: size = size::MAX; x % y }
+---
+a.normal = size 1B
+a.exact = size 0B
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = size 0B
+===
+size-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_max_one = ${ let x: size = size::MAX; let y: size = 1B; x +| y }
+sub_min_one = ${ let x: size = size::ZERO; let y: size = 1B; x -| y }
+add_normal = ${ let x: size = 30B; let y: size = 12B; x +| y }
+sub_normal = ${ let x: size = 30B; let y: size = 12B; x -| y }
+sub_below_zero = ${ let x: size = 5B; let y: size = 12B; x -| y }
+mul_max_two = ${ let x: size = size::MAX; let k: long = 2; x *| k }
+mul_normal = ${ let x: size = 10B; let k: long = 3; x *| k }
+mul_max_minus_two = ${ let x: size = size::MAX; let k: long = -2; x *| k }
+---
+a.add_max_one = size 9223372036854775807B
+a.sub_min_one = size 0B
+a.add_normal = size 42B
+a.sub_normal = size 18B
+a.sub_below_zero = size 0B
+a.mul_max_two = size 9223372036854775807B
+a.mul_normal = size 30B
+a.mul_max_minus_two = size 0B
+===
+size-compare
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+eq = ${ let x: size = 24B; let y: size = 24B; x == y }
+eq_units = ${ let x: size = 2KiB; let y: size = 2048B; x == y }
+ne = ${ let x: size = 24B; let y: size = 25B; x != y }
+lt = ${ let x: size = 24B; let y: size = 25B; x < y }
+lt_equal = ${ let x: size = 24B; let y: size = 24B; x < y }
+le = ${ let x: size = 24B; let y: size = 24B; x <= y }
+gt = ${ let x: size = size::MAX; let y: size = size::ZERO; x > y }
+ge = ${ let x: size = size::ZERO; let y: size = size::MAX; x >= y }
+---
+a.eq = boolean true
+a.eq_units = boolean true
+a.ne = boolean true
+a.lt = boolean true
+a.lt_equal = boolean false
+a.le = boolean true
+a.gt = boolean true
+a.ge = boolean false
+===
+size-constants
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+zero = ${ size::ZERO }
+min = ${ size::MIN }
+max = ${ size::MAX }
+zero_count = ${ size::ZERO.as_bytes() }
+min_count = ${ size::MIN.as_bytes() }
+max_count = ${ size::MAX.as_bytes() }
+count = ${ let x: size = 3KiB; x.as_bytes() }
+---
+a.zero = size 0B
+a.min = size 0B
+a.max = size 9223372036854775807B
+a.zero_count = long 0
+a.min_count = long 0
+a.max_count = long 9223372036854775807
+a.count = long 3072
+===
+size-ordering
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_of = ${ let x: size = 30B; let y: size = 12B; min(x, y) }
+max_of = ${ let x: size = 30B; let y: size = 12B; max(x, y) }
+clamp_below = ${ clamp(5B, 12B, 30B) }
+clamp_inside = ${ clamp(24B, 12B, 30B) }
+clamp_above = ${ clamp(size::MAX, 12B, 30B) }
+sorted = ${ [30B, size::MAX, size::ZERO, 12B].sorted() }
+---
+a.min_of = size 12B
+a.max_of = size 30B
+a.clamp_below = size 12B
+a.clamp_inside = size 24B
+a.clamp_above = size 30B
+a.sorted = List<size> [0B, 12B, 30B, 9223372036854775807B]
+===
+size-display
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+zero = ${ let x: size = size::ZERO; x }
+base = ${ let x: size = 5B; x }
+larger = ${ let x: size = 2048B; x }
+not_exact = ${ let x: size = 1025B; x }
+max = ${ let x: size = size::MAX; x }
+min = ${ let x: size = size::ZERO; x }
+to_string = ${ let x: size = 2048B; x.to_string() }
+---
+a.zero = size 0B
+a.base = size 5B
+a.larger = size 2KiB
+a.not_exact = size 1025B
+a.max = size 9223372036854775807B
+a.min = size 0B
+a.to_string = string 2KiB
+===
+size-compound
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add = ${ let mut x: size = 30B; x += 12B; x }
+sub = ${ let mut x: size = 30B; x -= 12B; x }
+mul = ${ let mut x: size = 30B; x *= 3; x }
+div = ${ let mut x: size = 30B; x /= 4; x }
+rem = ${ let mut x: size = 30B; x %= 12B; x }
+add_overflow = ${ let mut x: size = size::MAX; x += 1B; x }
+---
+a.add = size 42B
+a.sub = size 18B
+a.mul = size 90B
+a.div = size 7B
+a.rem = size 6B
+a.add_overflow ! XINI3001 [a.add_overflow]

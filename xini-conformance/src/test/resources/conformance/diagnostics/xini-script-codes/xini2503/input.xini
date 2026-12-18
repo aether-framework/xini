@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+a: int = 1
+b: int = ${ super.a }

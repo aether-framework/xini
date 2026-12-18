@@ -1,0 +1,10 @@
+*.md	k	0	=1
+*.{js,py}	k	0	=2
+branch.main	k	0	=3
+log4j.appender.A1	k	0	=4
+v1.2	k	0	=5
+production : base	k	0	=6
+section "sub"	k	0	=7
+a/b	k	0	=8
+a\\b	k	0	=9
+"quoted"	k	0	=10

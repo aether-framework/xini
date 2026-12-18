@@ -1,0 +1,7 @@
+error[XINI2321]: no conversion from `int` to `char`
+ --> mem:/input.xini:4:25
+  |
+4 |     fn f() -> char { 65.to<char>() }
+  |                         ^^
+  |
+  | = help: write `.to<u32>().to<char>()`

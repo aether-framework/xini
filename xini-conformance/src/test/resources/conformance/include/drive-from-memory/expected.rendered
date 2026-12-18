@@ -1,0 +1,19 @@
+warning[XINI1415]: include path "C:\conf\base.xini" is not portable: it contains a backslash and is absolute
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'C:\conf\base.xini'
+  |          ^^^^^^^^^^^^^^^^^^^
+  |
+  | = help: write 'C:/conf/base.xini'
+  | = help: an absolute path ties this file to one machine layout; use a path relative to this file
+
+error[XINI1404]: include path C:\conf\base.xini leaves the allowed roots
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'C:\conf\base.xini'
+  |          ^^^^^^^^^^^^^^^^^^^
+  |
+  | = note: drive letters exist only on Windows file systems
+  | = note: framework code: AN0401
+
+error: aborting due to 1 previous error; 1 warning emitted

@@ -1,0 +1,15 @@
+warning[XINI2610]: `m` needs the write capability, which is not granted; calls will be denied
+ --> mem:/input.xini:4:8
+  |
+4 | mut fn m() { }
+  |        ^
+  |
+  | = help: grant writes with `ScriptPolicy.allowWrites`, or below a prefix of `m` with `allowWritesBelow`
+
+error[XINI2618]: a `mut fn` cannot be used as a value
+ --> mem:/input.xini:5:13
+  |
+5 | v: int = ${ self.m }
+  |             ^^^^^^
+  |
+  | = help: call it where the change belongs

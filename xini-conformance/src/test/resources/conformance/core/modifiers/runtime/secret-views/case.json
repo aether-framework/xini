@@ -1,0 +1,23 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "access": [
+    {
+      "get": "string",
+      "path": "token"
+    },
+    {
+      "get": "string",
+      "path": "name"
+    }
+  ],
+  "snapshots": [
+    "runtime"
+  ],
+  "edits": [
+    {
+      "set": "name",
+      "string": "b"
+    }
+  ]
+}

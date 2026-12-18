@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "root": "input.xini", "host": {"symbols": {"PROFILE": "prod"}}, "snapshots": ["graph", "diagnostics"]}

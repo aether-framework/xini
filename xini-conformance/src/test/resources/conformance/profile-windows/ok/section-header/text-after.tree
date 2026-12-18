@@ -1,0 +1,19 @@
+FILE@0..17
+  SECTION@0..17
+    SECTION_HEADER@0..11
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "t"
+      R_BRACKET@2..3 "]"
+      WHITESPACE@3..4 " "
+      STRAY_TEXT@4..10 "; note"
+      NEWLINE@10..11 "\n"
+    ENTRY@11..17
+      KEY_TEXT@11..12 "a"
+      WHITESPACE@12..13 " "
+      EQUALS@13..14 "="
+      WHITESPACE@14..15 " "
+      PLAIN_VALUE@15..17
+        BARE_VALUE@15..16 "1"
+        NEWLINE@16..17 "\n"
+  EOF@17..17 ""
+warning[XINI1220]@4..10: text after the section header is ignored

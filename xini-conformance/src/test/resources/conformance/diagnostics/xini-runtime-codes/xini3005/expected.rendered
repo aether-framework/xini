@@ -1,0 +1,9 @@
+error[XINI3005]: key `"b"` is not in the map
+ --> mem:/input.xini:3:13
+  |
+3 | v: int = ${ ["a": 1]["b"] }
+  |             ^^^^^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

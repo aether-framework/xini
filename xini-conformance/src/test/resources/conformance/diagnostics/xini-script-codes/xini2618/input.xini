@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+fn f(x: int) -> int = x
+mut fn m() { }
+v: int = ${ self.m }

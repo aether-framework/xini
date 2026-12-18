@@ -1,0 +1,5 @@
+error[XINI2317]: a constant cannot call a host function
+ --> mem:/input.xini:3:47
+  |
+3 | script { extern fn f() -> int; const C: int = host::f(); }
+  |                                               ^^^^^^^^^

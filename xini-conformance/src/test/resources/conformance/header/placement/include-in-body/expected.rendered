@@ -1,0 +1,10 @@
+error[XINI0210]: #include must stand in the header, before the first section or key
+ --> mem:/input.xini:4:1
+  |
+2 | [server]
+  | - the header ends here
+3 | port = 8080
+4 | #include 'base.xini'
+  | ^^^^^^^^
+
+error: aborting due to 1 previous error

@@ -1,0 +1,13 @@
+error[XINI1108]: wait is declared Ticks in mem:/base.xini and Ticks here
+ --> mem:/input.xini:4:7
+  |
+4 | wait: Ticks = 2sec
+  |       ^^^^^
+ ::: mem:/base.xini:4:7
+  |
+4 | wait: Ticks = 1t
+  |       ----- declared here
+  |
+  | = note: `Ticks` of mem:/base.xini and `Ticks` of mem:/input.xini are two unit declarations; a type is its declaration
+
+error: aborting due to 1 previous error

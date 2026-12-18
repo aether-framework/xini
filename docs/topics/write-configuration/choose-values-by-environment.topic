@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="choose-values-by-environment" title="Choose values by environment">
+    <link-summary>Keep one file for every environment and let a conditional group pick the values of production.</link-summary>
+    <p>Keep one configuration file for every environment, and let a conditional group pick the values of
+        production. The application names the environment when it loads the file.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>A XINI file in <path>config</path>, such as <path>config/server.xini</path></li>
+        <li>An application that loads the file and can set the symbol <code>ENV</code></li>
+        <li>Java %java% or later and the command-line jar of XINI, for the check</li>
+    </list>
+    <include from="lib.topic" element-id="cli-jar-source"/>
+    <p>The following file is the starting point. The game server harbor allows 8 players on every machine.</p>
+    <code-block lang="ini" src="samples/howto-conditions-before.xini"/>
+    <p>The following steps give production a limit of 256 players.</p>
+    <procedure title="Give production its own player limit" id="give-production-a-limit">
+        <step>
+            <p>Replace the <code>max_players</code> line with a conditional group. The first branch holds the value
+                for production, the <code>#else</code> branch the value for every other case.</p>
+            <code-block lang="ini" src="samples/howto-conditions-server.xini"/>
+        </step>
+        <step>
+            <p>Check the directory with the command-line tool.</p>
+            <code-block lang="shell" src="commands/check.sh"/>
+            <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. The command prints nothing and
+                ends with exit status 0. The tool defines no <code>ENV</code>, so it checks the
+                <code>#else</code> branch.</p>
+        </step>
+        <step>
+            <p>Have the application define <code>ENV</code> when it loads the file. The following code defines it on
+                the <tooltip term="loader">loader</tooltip> builder and prints the limit. A program that
+                takes the value from an environment variable names the variable with
+                <code>defineFromEnvironment("ENV")</code> instead. <a href="load-a-configuration.topic">Load a
+                configuration</a> shows the loader options.</p>
+            <code-block lang="java" src="regions/howtoConditions.java"/>
+        </step>
+        <step>
+            <p>Run the program in production. It prints the limit of production.</p>
+            <code-block lang="plain text" src="samples/howto-conditions-output.txt"/>
+        </step>
+    </procedure>
+    <p>With any other value of <code>ENV</code>, or none, the application reads <code>server.max_players</code> as 8.
+        <code>server.port</code> is 8080 in every case.</p>
+    <chapter title="Fix an undefined symbol" id="undefined-symbol">
+        <p>The most common mistake is a condition that compares a symbol nobody defined. The following file tests
+            <code>ENV</code> without the <code>defined(ENV)</code> guard.</p>
+        <code-block lang="ini" src="samples/howto-conditions-wrong.xini"/>
+        <p>Loaded without <code>ENV</code>, as by the command-line check, the file fails with
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1721"><code>XINI1721</code></a>. The check
+            prints the following report and ends with exit status 1.</p>
+        <code-block lang="plain text" src="samples/howto-conditions-error.txt"/>
+        <p>Add <code>defined(ENV) &amp;&amp;</code> before the comparison, as in the procedure, or make sure that
+            every program that loads the file defines <code>ENV</code>. The right side of <code>&amp;&amp;</code> is
+            not evaluated when the left side is false, so the guarded condition never reports the symbol.</p>
+        <p>Do not give <code>ENV</code> a default with <code>#define</code> in the file. A file cannot change a
+            symbol that the application defines unless the application marks it overridable. Otherwise the load fails
+            with
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1703"><code>XINI1703</code></a>.</p>
+    </chapter>
+    <chapter title="Where conditional groups work" id="where-groups-work">
+        <p>Conditional groups work in XINI files: a <path>.xini</path> file, or a <path>.ini</path> file whose
+            first line is <code>#xini 1</code>. A <path>.xini</path> file without that line is XINI too and loads
+            with the warning <a href="language-levels.topic" anchor="no-marker"><code>XINI0005</code></a>.</p>
+        <p>In a <path>.ini</path> file without the marker, the group lines are no directives. The default profile
+            <code>ini-1</code> reads them as comments and keeps the keys of both branches. By default no environment
+            variable is a symbol: <code>ENV</code> exists only when the application defines it, or names the variable
+            with <code>defineFromEnvironment</code>.</p>
+        <p>Every operator, symbol form and group rule is listed in
+            <a href="conditionals.topic">Conditionals</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="split-a-configuration-into-files.topic">Split a configuration into files</a>
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+        </category>
+    </seealso>
+</topic>

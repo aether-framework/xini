@@ -1,0 +1,1 @@
+error XINI1602 mem:/closed.xini:3:1

@@ -1,0 +1,5 @@
+error[XINI1401]: invalid include path: empty include path
+ --> mem:/input.xini:2:10
+  |
+2 | #include ''
+  |          ^^

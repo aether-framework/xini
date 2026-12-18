@@ -1,0 +1,7 @@
+error[XINI1123]: quantity type `T` is declared twice in this file
+ --> mem:/input.xini:3:6
+  |
+2 | unit T { t = 1 }
+  |      - first declared here
+3 | unit T { u = 1 }
+  |      ^

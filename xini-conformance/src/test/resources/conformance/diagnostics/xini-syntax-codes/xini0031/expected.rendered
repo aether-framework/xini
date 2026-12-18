@@ -1,0 +1,5 @@
+error[XINI0031]: expected `:` or `=`, found key
+ --> mem:/input.xini:2:5
+  |
+2 | a.b c = 1
+  |     ^

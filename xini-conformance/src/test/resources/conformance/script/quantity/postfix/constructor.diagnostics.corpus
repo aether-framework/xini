@@ -1,0 +1,88 @@
+===
+ctor-equal
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: int = 7; Ticks::sec(n) == n.sec }
+s = ${ let n: int = 7; Health::heart(n) == n.heart }
+u = ${ let n: long = 7; duration::ms(n) == n.ms }
+---
+error XINI2211 8:35
+===
+ctor-arity
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ Ticks::sec(1, 2) }
+---
+error XINI2305 6:8
+===
+ctor-arity-none
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ Ticks::sec() }
+---
+error XINI2305 6:8
+===
+ctor-unknown
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ Ticks::hours(1) }
+---
+error XINI2211 6:15
+===
+ctor-not-a-value
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let f = Ticks::sec; f(2) }
+---
+error XINI2208 6:16
+===
+ctor-duration
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ duration::s(90) }
+s = ${ size::KiB(2) }
+---
+error XINI2211 6:18
+error XINI2211 7:14
+===
+ctor-float
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ Ticks::sec(2.5) }
+---
+error XINI2323 6:19

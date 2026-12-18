@@ -1,0 +1,17 @@
+error[XINI1104]: *** is out of range for u8
+ --> mem:/input.xini:3:1
+  |
+3 | b: u8 = ${HOSTVAL}
+  | ^
+  |
+  | = note: the value is the symbol `HOSTVAL`
+
+error[XINI1102]: h.c expects int, found string ***
+ --> mem:/input.xini:4:1
+  |
+4 | c: int = ${HOSTSTR}
+  | ^
+  |
+  | = note: the value is the symbol `HOSTSTR`
+
+error: aborting due to 2 previous errors

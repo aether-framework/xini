@@ -1,0 +1,5 @@
+error[XINI2005]: `;` in a single-expression body; use a `{ }` body for statements
+ --> mem:/input.xini:3:24
+  |
+3 | fn a(x: int) -> int = x; x
+  |                        ^

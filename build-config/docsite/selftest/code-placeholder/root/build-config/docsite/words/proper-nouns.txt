@@ -1,0 +1,26 @@
+# Proper nouns accepted after the first word of a heading.
+XINI
+INI
+Java
+Java-like
+Maven
+Gradle
+WebAssembly
+JSON
+JSON-RPC
+JVM
+JUnit
+Language
+Server
+Protocol
+URIs
+C-like
+VS
+Code
+IntelliJ
+PlantUML
+Kotlin
+GitHub
+Linux
+Windows
+macOS

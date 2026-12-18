@@ -1,0 +1,5 @@
+error[XINI1116]: an optional type cannot be optional again
+ --> mem:/input.xini:2:4
+  |
+2 | x: int?? = 1
+  |    ^^^^^

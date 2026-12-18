@@ -1,0 +1,6 @@
+#xini 1
+#define A 1.5
+#define B 10s
+#define D "a\qb"
+#define E 017
+#define G 9223372036854775808

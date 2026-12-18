@@ -1,0 +1,3 @@
+	unit Ticks { t	0	=1 }
+a	x	0	=1
+a	check x > 0	0	-

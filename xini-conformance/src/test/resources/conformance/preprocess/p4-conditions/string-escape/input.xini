@@ -1,0 +1,4 @@
+#xini 1
+#if "\q" == "q"
+d = 1
+#endif

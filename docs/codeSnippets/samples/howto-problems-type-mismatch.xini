@@ -1,0 +1,4 @@
+#xini 1
+
+[server]
+port: int = "8080"

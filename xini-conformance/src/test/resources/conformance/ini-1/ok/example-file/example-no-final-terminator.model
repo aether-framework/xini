@@ -1,0 +1,6 @@
+	name	0	=demo
+paths	home	0	=C:\\Users\\bob
+paths	tmp	0	=C:\\temp\\
+paths	tmp	1	=D:\\temp
+*.md	indent size	0	=2
+*.md	flag	0	-

@@ -1,0 +1,71 @@
+===
+pattern-forms
+:ok
+===
+#xini 1
+#scripts allow
+script { const MAX_PORT: int = 65535; struct Endpoint { host: string, port: int } enum Sink { Console, Syslog(string, u16), File { path: string, rotate: size } } }
+[a]
+wildcard = ${ match 5 { _ => "any" } }
+literal_int = ${ match 0 { 0 => "zero", _ => "other" } }
+literal_negative = ${ match -1 { -1 => "minus one", _ => "other" } }
+literal_string = ${ match "prod" { "prod" => 1, _ => 0 } }
+literal_bool = ${ match true { true => 1, false => 0 } }
+literal_duration = ${ match 30s { 30s => "half", _ => "other" } }
+range_inclusive = ${ match 9 { 1 ..= 9 => "digit", _ => "other" } }
+range_exclusive = ${ match 10 { 0 .. 10 => "in", _ => "out" } }
+range_char = ${ let c: char = "q"; match c { "a" ..= "z" => "lower", _ => "other" } }
+binding = ${ match 7 { n => n * 2 } }
+binding_at = ${ match 4 { n @ 1 ..= 9 => n + 100, _ => 0 } }
+constant = ${ match 65535 { MAX_PORT => "max", _ => "other" } }
+tuple = ${ match (1, 2) { (a, _) => a } }
+struct_fields = ${ match (Endpoint { host: "h", port: 443 }) { Endpoint { host, port: 443 } => host, Endpoint { .. } => "-" } }
+struct_rest = ${ match (Endpoint { host: "h", port: 80 }) { Endpoint { host, .. } => host } }
+variant_unit = ${ match Sink::Console { Sink::Console => 1, _ => 0 } }
+variant_tuple = ${ match Sink::Syslog("h", 514) { Sink::Syslog(_, p) => p, _ => 0 } }
+variant_struct = ${ match (Sink::File { path: "x", rotate: 1KB }) { Sink::File { path, .. } => path, _ => "-" } }
+built_in_some = ${ let o: int? = Some(0); match o { Some(0) => "zero", Some(n) => "n=\{n}", None => "absent" } }
+built_in_err = ${ let r: Result<int, string> = Err("e"); match r { Ok(_) => "ok", Err(e) => "err \{e}" } }
+alternative = ${ match "test" { "dev" | "test" => 1, _ => 0 } }
+---
+a.wildcard = string any
+a.literal_int = string zero
+a.literal_negative = string minus one
+a.literal_string = int 1
+a.literal_bool = int 1
+a.literal_duration = string half
+a.range_inclusive = string digit
+a.range_exclusive = string out
+a.range_char = string lower
+a.binding = int 14
+a.binding_at = int 104
+a.constant = string max
+a.tuple = int 1
+a.struct_fields = string h
+a.struct_rest = string h
+a.variant_unit = int 1
+a.variant_tuple = u16 514
+a.variant_struct = string x
+a.built_in_some = string zero
+a.built_in_err = string err e
+a.alternative = int 1
+===
+arm-order-and-guards
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+first_wins = ${ match 3 { 1 ..= 5 => "first", 3 => "second", _ => "other" } }
+guard_pass = ${ match 5 { x if x > 0 => "pos", _ => "nonpos" } }
+guard_fail_next_arm = ${ match (3, 4) { (a, b) | (b, a) if b == 3 => a * 100, (a, b) => a * 10 + b } }
+guard_binding_first_alternative = ${ match (3, 4) { (a, b) | (b, a) if b == 4 => a * 100, (a, b) => a * 10 + b } }
+tls = ${ match (true, false) { (false, _) => "none", (true, true) => "TLSv1.2", (true, false) => "TLSv1.3" } }
+u8_ranges = ${ let b: u8 = 200; match b { 0 ..= 127 => "low", 128 ..= 255 => "high" } }
+---
+a.first_wins = string first
+a.guard_pass = string pos
+a.guard_fail_next_arm = int 34
+a.guard_binding_first_alternative = int 300
+a.tls = string TLSv1.3
+a.u8_ranges = string high

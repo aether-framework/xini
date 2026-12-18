@@ -1,0 +1,10 @@
+#xini 1
+[app]
+#if DEBUG
+    level = trace
+    #if VERBOSE
+        extra = on
+    #endif
+#else
+    level = info
+#endif

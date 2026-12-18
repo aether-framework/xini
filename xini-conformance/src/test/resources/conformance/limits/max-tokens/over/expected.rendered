@@ -1,0 +1,10 @@
+error[XINI0040]: `mem:/input.xini` exceeds the limit of 13 tokens
+ --> mem:/input.xini:3:6
+  |
+3 |   k = 1
+  | /______
+4 |   
+  | |^
+  |
+  | = note: framework code: AN0106
+  | = help: raise the limit with `SyntaxLimits.withMaxTokens(int)` or split the file

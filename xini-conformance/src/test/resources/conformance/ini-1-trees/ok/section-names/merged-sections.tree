@@ -1,0 +1,38 @@
+FILE@0..24
+  SECTION@0..8
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..8
+      KEY_TEXT@4..5 "a"
+      EQUALS@5..6 "="
+      PLAIN_VALUE@6..8
+        BARE_VALUE@6..7 "1"
+        NEWLINE@7..8 "\n"
+  SECTION@8..16
+    SECTION_HEADER@8..12
+      L_BRACKET@8..9 "["
+      SECTION_TEXT@9..10 "t"
+      R_BRACKET@10..11 "]"
+      NEWLINE@11..12 "\n"
+    ENTRY@12..16
+      KEY_TEXT@12..13 "b"
+      EQUALS@13..14 "="
+      PLAIN_VALUE@14..16
+        BARE_VALUE@14..15 "1"
+        NEWLINE@15..16 "\n"
+  SECTION@16..24
+    SECTION_HEADER@16..20
+      L_BRACKET@16..17 "["
+      SECTION_TEXT@17..18 "s"
+      R_BRACKET@18..19 "]"
+      NEWLINE@19..20 "\n"
+    ENTRY@20..24
+      KEY_TEXT@20..21 "c"
+      EQUALS@21..22 "="
+      PLAIN_VALUE@22..24
+        BARE_VALUE@22..23 "1"
+        NEWLINE@23..24 "\n"
+  EOF@24..24 ""

@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "snapshots": ["saved"], "edits": [{"set": "a", "quantity": {"type": "Ticks", "count": 30}}, {"set": "b", "quantity": {"type": "Ticks", "count": 1220}}, {"set": "c", "quantity": {"type": "Ticks", "count": 2400}}]}

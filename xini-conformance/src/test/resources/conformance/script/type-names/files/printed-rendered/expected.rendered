@@ -1,0 +1,13 @@
+error[XINI2301]: mismatched types: expected int, found string
+ --> mem:/input.xini:4:13
+  |
+4 | a: i32 = ${ "x" }
+  |             ^^^
+
+error[XINI2301]: mismatched types: expected boolean, found int
+ --> mem:/input.xini:5:14
+  |
+5 | b: bool = ${ 1 }
+  |              ^
+
+error: aborting due to 2 previous errors

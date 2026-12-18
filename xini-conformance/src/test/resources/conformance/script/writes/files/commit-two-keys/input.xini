@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+y: int = 2
+mut fn swap() {
+  let t = self.x;
+  self.x = self.y;
+  self.y = t;
+}

@@ -1,0 +1,1 @@
+trait null var class mod as Self impl A for B { fn m(mut self) = self; }

@@ -1,0 +1,9 @@
+#xini 1
+a = 1
+#if false
+[s]
+x = 1
+#endif
+
+[s]
+y = 2L

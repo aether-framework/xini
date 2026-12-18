@@ -1,0 +1,220 @@
+===
+not-whole
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 0.5t
+---
+error XINI1105 4:12
+===
+not-whole-heart
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Health = 0.25heart
+---
+error XINI1105 4:13
+===
+out-of-range
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Health = 2000000000heart
+---
+error XINI1104 4:13
+===
+not-descending
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 30sec1minute
+---
+error XINI1130 4:12
+===
+fraction-first
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 1.5minute10sec
+---
+error XINI1130 4:12
+===
+bare-integer
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 60
+---
+error XINI1102 4:12
+===
+unit-case
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 60T
+---
+error XINI1129 4:12
+===
+unit-of-other-type
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 5hp
+---
+error XINI1129 4:12
+===
+duration
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 30s
+---
+error XINI1102 4:12
+===
+blank-inside
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 60 t
+---
+error XINI1102 4:12
+===
+string
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = "60t"
+---
+error XINI1102 4:12
+===
+empty
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks =
+---
+error XINI1107 4:1
+===
+list-unknown-unit
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+waves: List<Ticks> = [20t, 5hp]
+---
+error XINI1129 4:28
+===
+list-untyped
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+waves = [20t, 2sec]
+---
+error XINI1011 4:10
+error XINI1011 4:15
+===
+list-int
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+n: List<int> = [20t]
+---
+error XINI1011 4:17
+===
+list-mixed
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+waves: List<Ticks> = [20t, 1]
+---
+error XINI1012 4:28
+===
+map-unknown-unit
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+costs: Map<string, Health> = { hit = 1heart, fall = 3t }
+---
+error XINI1129 4:53
+===
+secret
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+secret s: Ticks = 60q
+---
+error XINI1129 4:8
+===
+symbol
+:error
+===
+#xini 1
+#define MAX 64
+unit Ticks { t = 1 }
+x: Ticks = ${MAX}
+---
+error XINI1102 4:12
+===
+deferred-duplicate
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: List<Ticks> = [20t]
+x = [40t]
+---
+error XINI1201 5:1
+===
+optional-empty
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+x: Ticks? =
+---
+error XINI1107 3:1
+===
+missing-value
+:error
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+x: Ticks
+---
+error XINI1106 3:1

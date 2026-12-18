@@ -1,0 +1,2 @@
+db.password	***	mem:/input.xini:4:1	[secret]	1
+db.user	***	mem:/base.xini:3:1	[secret]	1

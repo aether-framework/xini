@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+[t]
+p: u16 = ${ 8000 + 80 }
+q = ${ 8000 + 80 }
+r: double = ${ 3 }

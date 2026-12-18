@@ -1,0 +1,6 @@
+warning XINI2801 mem:/input.xini:7:12
+error XINI2204 mem:/input.xini:7:15
+warning XINI2801 mem:/input.xini:8:12
+error XINI2204 mem:/input.xini:8:15
+error XINI1132 mem:/input.xini:9:8
+error XINI2211 mem:/input.xini:9:30

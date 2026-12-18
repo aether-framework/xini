@@ -1,0 +1,2 @@
+error XINI0040 mem:/input.xini:5:1-5:2
+  help: raise the limit with `LoadLimits.withMaxLoadSteps(long)`

@@ -1,0 +1,11 @@
+line	status	type	java	findings
+weights = { cpu = 2, io = 1 }	VALUE	Map<string, int>	{cpu=2, io=1}	-
+labels = { "app.name" = "demo", tier = "web" }	VALUE	Map<string, string>	{app.name=demo, tier=web}	-
+m = { a = 1, a = 2 }	REJECTED	-	-	DUPLICATE_MAP_KEY
+m = { a = 1, b = "x" }	REJECTED	-	-	ELEMENT_TYPE_MISMATCH
+m = { a: 1 }	SYNTAX	-	-	-
+fmt = {0} of {1}	SYNTAX	-	-	-
+empty = {}	VALUE	Map<string, string>	{}	-
+identity = { a = 1, "a" = 2, 'a' = 3 }	REJECTED	-	-	DUPLICATE_MAP_KEY,DUPLICATE_MAP_KEY
+case = { a = 1, A = 2 }	VALUE	Map<string, int>	{a=1, A=2}	-
+unicode = { "é" = 1, "é" = 2 }	VALUE	Map<string, int>	{é=1, é=2}	-

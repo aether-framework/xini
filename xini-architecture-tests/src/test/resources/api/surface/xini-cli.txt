@@ -1,0 +1,36 @@
+# Public and protected API of xini-cli as compiled: one block per type, members indented. Generated, never edited.
+# A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+experimental public final class de.splatgames.aether.xini.cli.XiniDriverProvider implements de.splatgames.aether.nodes.driver.CompilerDriverProvider
+    public constructor()
+    public method create(): de.splatgames.aether.nodes.driver.CompilerDriver
+    public method language(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.cli.XiniMain
+    public static method main(java.lang.String[]): void
+    public static method run(java.util.List<java.lang.String>, java.lang.Appendable, java.lang.Appendable, java.nio.file.Path): int
+
+stable public enum de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant UNKNOWN_COMMAND
+    constant NO_COMMAND
+    constant EXPLAIN_ARITY
+    constant UNKNOWN_ERROR_CODE
+    constant UNKNOWN_WARNING_CODE
+    constant NOT_FORMATTED
+    constant UNKNOWN_OPTION
+    constant MISSING_OPERAND
+    constant READ_FAILED
+    constant WRITE_FAILED
+    constant OUTPUT_COLLISION
+    constant BAD_OPTION_VALUE
+    constant INPUT_IN_OUTPUT
+    constant ALREADY_XINI
+    constant NOT_INI
+    constant TARGET_EXISTS
+    constant MIGRATION_MISMATCH
+    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniCliCodes
+    public static method values(): XiniCliCodes[]

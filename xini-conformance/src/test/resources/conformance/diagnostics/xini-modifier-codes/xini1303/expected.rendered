@@ -1,0 +1,6 @@
+error[XINI1303]: `open` and `final` exclude each other
+ --> mem:/input.xini:2:7
+  |
+2 | final open k = 1
+  | ----- ^^^^
+  | `final` is written here

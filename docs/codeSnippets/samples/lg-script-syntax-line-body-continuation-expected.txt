@@ -1,0 +1,3 @@
+error XINI0029 4:5
+warning XINI2012 4:5
+error XINI0023 4:7

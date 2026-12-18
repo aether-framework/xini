@@ -1,0 +1,1 @@
+Server[host=0.0.0.0, port=8080, maxPlayers=64, tls=Tls[enabled=true, cert=certs/server.pem]]

@@ -1,0 +1,118 @@
+===
+not-mutable
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let x = 1; x = 2; x }
+---
+error XINI2311 4:19
+===
+refutable-let
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let Some(v) = Some(1); v }
+---
+error XINI2403 4:12
+===
+condition-not-boolean
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ if 1 { 1 } else { 2 } }
+---
+error XINI2313 4:11
+===
+break-value-outside-loop
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ { while true { break 1; } 0 } }
+---
+error XINI2113 4:29
+===
+arity
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ clamp(1, 2) }
+---
+error XINI2305 4:8
+===
+closure-assigns-capture
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ { let mut k = 1; let f = |x| { k = 2; x }; f(1) } }
+---
+error XINI2312 4:39
+===
+not-displayable
+:error
+===
+#xini 1
+#scripts allow
+script { struct P { x: int } enum E { A } }
+[a]
+list = ${ "\{[1, 2]}" }
+map = ${ "\{["a": 1]}" }
+tuple = ${ "\{(1, 2)}" }
+optional = ${ let p: int? = None; "\{p}" }
+result = ${ let r: Result<int, string> = Ok(1); "\{r}" }
+struct = ${ "\{P { x: 1 }}" }
+enum = ${ "\{E::A}" }
+function = ${ "\{|x: int| x}" }
+---
+error XINI2316 5:14
+error XINI2316 6:13
+error XINI2316 7:15
+error XINI2316 8:38
+error XINI2316 9:52
+error XINI2316 10:16
+error XINI2316 11:14
+error XINI2316 12:18
+===
+format-specification-reserved
+:error
+===
+#xini 1
+#scripts allow
+[a]
+port: int = 80
+v = ${ "\{self.port:04}" }
+---
+error XINI2114 5:20
+error XINI2010 5:21
+===
+unused-value-lint
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ { let a = 1; a + 1; }; 1 }
+---
+warning XINI2801 4:21
+===
+shadow-changes-type-lint
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let x = 1; let x = "s"; x }
+---
+warning XINI2801 4:12
+warning XINI2802 4:23

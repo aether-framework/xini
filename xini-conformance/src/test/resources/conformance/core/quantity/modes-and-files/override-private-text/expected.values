@@ -1,0 +1,3 @@
+respawn = quantity fixed Ticks 1800 | 1minute30sec
+waves = list fixed List<Ticks> [20, -5] | [1sec, -5t]
+spare = quantity fixed Ticks 40 | 2sec

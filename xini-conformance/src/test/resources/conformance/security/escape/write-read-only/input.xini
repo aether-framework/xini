@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+read-only k: int = 1
+mut fn w() { self.k = 2; }

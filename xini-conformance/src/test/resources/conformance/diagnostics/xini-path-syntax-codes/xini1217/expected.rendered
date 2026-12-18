@@ -1,0 +1,5 @@
+error[XINI1217]: entry before the first section (profile `configparser`)
+ --> mem:/input.ini:1:1
+  |
+1 | a = 1
+  | ^

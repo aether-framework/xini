@@ -1,0 +1,6 @@
+#xini 1
+[outer]
+#if enabled
+[inner]
+value = 1
+#endif

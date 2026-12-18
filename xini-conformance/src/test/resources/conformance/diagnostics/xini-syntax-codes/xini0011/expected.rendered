@@ -1,0 +1,5 @@
+error[XINI0011]: control character U+0001 is not allowed here; use an escape inside a string
+ --> mem:/input.xini:2:4
+  |
+2 | ; a<U+0001>b
+  |    ^^^^^^^^

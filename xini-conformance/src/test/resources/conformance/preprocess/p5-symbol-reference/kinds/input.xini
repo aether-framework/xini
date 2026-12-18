@@ -1,0 +1,10 @@
+#xini 1
+#define REGION "eu-1"
+#define RAW 'r'
+#define M 64
+#define B true
+r = ${REGION}
+w = ${RAW}
+m = ${M}
+b = ${B}
+p = ${PROFILE}

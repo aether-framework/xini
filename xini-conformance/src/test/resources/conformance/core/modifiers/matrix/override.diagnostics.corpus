@@ -1,0 +1,133 @@
+===
+override-data
+:error
+===
+#xini 1
+override k = 1
+---
+error XINI1601 2:1
+===
+override-section
+:error
+===
+#xini 1
+override [s]
+---
+error XINI1601 2:1
+===
+override-computed
+:error
+===
+#xini 1
+override k = ${ 1 }
+---
+error XINI1601 2:1
+warning XINI2015 2:10
+===
+override-fn
+:ok
+===
+#xini 1
+override fn f() -> int = 1
+---
+warning XINI2015 2:1
+===
+override-mut-fn
+:ok
+===
+#xini 1
+override mut fn g() { }
+---
+warning XINI2015 2:1
+===
+override-check
+:error
+===
+#xini 1
+override check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+override-script
+:error
+===
+#xini 1
+override script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+read-only-override
+:error
+===
+#xini 1
+read-only override k = 1
+---
+error XINI1601 2:11
+===
+volatile-override
+:error
+===
+#xini 1
+volatile override k = 1
+---
+error XINI1601 2:10
+===
+secret-override
+:error
+===
+#xini 1
+secret override k = 1
+---
+error XINI1601 2:8
+===
+final-override
+:error
+===
+#xini 1
+final override k = 1
+---
+error XINI1601 2:7
+===
+open-override
+:error
+===
+#xini 1
+open override k = 1
+---
+error XINI1601 2:6
+===
+override-deprecated
+:error
+===
+#xini 1
+override deprecated("m") k = 1
+---
+error XINI1601 2:1
+===
+override-required
+:error
+===
+#xini 1
+override required k: int
+---
+error XINI1601 2:1
+error XINI1316 2:10
+error XINI1310 2:19
+===
+override-local
+:error
+===
+#xini 1
+override local k = 1
+---
+error XINI1316 2:10
+===
+local-typed-value-mismatch
+:error
+===
+#xini 1
+local port: int = "x"
+---
+error XINI1102 2:19

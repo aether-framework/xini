@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[a]
+k: int = 1
+mut fn w(n: int) -> int {
+  let old = self.k;
+  self.k = n;
+  old
+}

@@ -1,0 +1,5 @@
+error[XINI2113]: `break` or `continue` outside of a loop, or `break` with a value outside of `loop`
+ --> mem:/input.xini:3:26
+  |
+3 | script { fn f() -> int { break; 1 } }
+  |                          ^^^^^

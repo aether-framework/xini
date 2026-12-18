@@ -1,0 +1,126 @@
+===
+if-else-adapts
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+c: boolean = true
+a = ${ if self.c { 1 } else { 2L } }
+---
+===
+if-else-incompatible
+:error
+===
+#xini 1
+#scripts allow
+[t]
+c: boolean = true
+a = ${ if self.c { 1 } else { "a" } }
+---
+error XINI2301 5:29
+===
+match-arms-incompatible
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ match 1 { 1 => true, _ => 2 } }
+---
+error XINI2301 4:34
+===
+match-arms-adapt
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ match 1 { 1 => 1.5F, _ => 2 } }
+---
+===
+if-without-else-value
+:error
+===
+#xini 1
+#scripts allow
+[t]
+c: boolean = true
+a = ${ if self.c { 1 }; 2 }
+---
+error XINI2301 5:20
+===
+never-branch-ignored
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f(c: boolean) -> long { if c { return 1; } else { 2L } }
+}
+---
+===
+let-default-then-mixed
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let mut x = 1; x += 2L; x }
+---
+error XINI2302 4:23
+===
+let-annotated-then-mixed
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let mut x: long = 1; x += 2L; x }
+---
+===
+no-widening
+:error
+===
+#xini 1
+#scripts allow
+[t]
+n: int = 1
+m: long = 2
+a = ${ self.n * self.m }
+---
+error XINI2302 6:8
+===
+suffixed-partner
+:error
+===
+#xini 1
+#scripts allow
+[t]
+n: int = 1
+a = ${ 500L * self.n }
+---
+error XINI2302 5:8
+===
+annotation-against-body
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: string = ${ 1 + 2 }
+---
+error XINI2301 4:16
+===
+argument-against-parameter
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f(s: string) -> string { s }
+}
+[t]
+a = ${ f(1) }
+---
+error XINI2301 7:10

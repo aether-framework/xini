@@ -1,0 +1,448 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+
+package de.splatgames.aether.xini.cli;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.render.ColorMode;
+import de.splatgames.aether.nodes.diagnostic.render.HumanRenderer;
+import de.splatgames.aether.nodes.diagnostic.render.ShortRenderer;
+import de.splatgames.aether.nodes.driver.CompilerDriver;
+import de.splatgames.aether.nodes.driver.DriverInvocation;
+import de.splatgames.aether.nodes.driver.DriverMain;
+import de.splatgames.aether.nodes.driver.ExitCode;
+import de.splatgames.aether.nodes.driver.cli.ArgumentFileExpander;
+import de.splatgames.aether.nodes.driver.cli.ExpandedArguments;
+import de.splatgames.aether.nodes.driver.cli.ParseOutcome;
+import de.splatgames.aether.nodes.source.SourceMap;
+import de.splatgames.aether.xini.Xini;
+import de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes;
+import de.splatgames.aether.xini.cli.internal.CliText;
+import de.splatgames.aether.xini.cli.internal.FormatCommand;
+import de.splatgames.aether.xini.cli.internal.MigrateCommand;
+import de.splatgames.aether.xini.cli.internal.InputGuard;
+import de.splatgames.aether.xini.cli.internal.OutputCollisions;
+import de.splatgames.aether.xini.cli.internal.Usage;
+import de.splatgames.aether.xini.cli.internal.XiniDriver;
+import org.jetbrains.annotations.Blocking;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Runs the {@code xini} command line.
+ *
+ * <h2>Commands</h2>
+ * The first argument selects the command; options and operands follow it.
+ * <ul>
+ *   <li>{@code xini check <files or directories>} checks every {@code .xini} and {@code .ini} file it is given or finds
+ *       below a given directory, each loaded on its own with scripts denied and the {@code --root} directory as the
+ *       only include root. It accepts the diagnostic options of the Aether Nodes compiler driver, among them
+ *       {@code --diagnostic-format human|short|raw|json|sarif}, {@code --allow}, {@code --warn}, {@code --deny},
+ *       {@code --werror}, {@code --exclude}, {@code --color} and {@code @argfile}. {@code xini check --help} lists
+ *       them. Includes resolve below the directory given by {@code --root}, the working directory by default; a file
+ *       outside that directory is loaded with the directory operand it was found in as root, or with the working
+ *       directory when it was named as a file. The options that publish output or name,
+ *       inspect or clean a cache are not accepted, because they can print digests or state derived from the
+ *       secrets of a file.</li>
+ *   <li>{@code xini export --format json|xini [-o <dir>] <files or directories>} loads the same files as
+ *       {@code check}, with scripts denied, and writes the values of each file that loads without errors below the
+ *       output directory ({@code out} by default) under the unit's name with the extension {@code .json} or
+ *       {@code .xini}. Secret values are written as {@code ***} or, with {@code --secrets omit}, left out; no option
+ *       writes them. A computed key fails the unit with {@code XINI4100} unless {@code --omit-computed} leaves it out.
+ *       Two units that would export to one name, compared without regard to case, end the run with
+ *       {@code XINI7110}, and an input that lies in the output directory ends it with {@code XINI7112}, both before
+ *       anything is written. A run removes the outputs that earlier runs recorded in the same output directory and
+ *       that it no longer writes, so each export wants an output directory of its own. A key of an INI file without
+ *       an equals sign is exported with the empty string, as the facade reads it.</li>
+ *   <li>{@code xini format [--check] <files or directories>} formats {@code .xini} files in place; {@code xini format
+ *       --help} describes it.</li>
+ *   <li>{@code xini migrate [--profile ini-1|windows|configparser] [-o <file>] [--force] <file>} rewrites one INI
+ *       file as a XINI-level file with the same model, beside it with {@code .ini} replaced by {@code .xini}, in any
+ *       case; options take their value after a space or after {@code =}; standard input ({@code -}) is not read;
+ *       {@code xini migrate --help} describes it.</li>
+ *   <li>{@code xini explain <code>} prints the explanation of one XINI ({@code XINI0001}) or Aether Nodes
+ *       ({@code AN0891}) diagnostic code; the identifier is matched without regard to ASCII case.
+ *       {@code xini --explain <code>} and {@code xini --explain=<code>} do the same, so the hint that the
+ *       diagnostics of {@code check} print can be run as it is.</li>
+ *   <li>{@code xini --help}, {@code xini -h} and {@code xini help} print the usage text to standard output;
+ *       {@code xini --version} prints {@code xini} and the library version.</li>
+ * </ul>
+ *
+ * <h2>Exit status</h2>
+ * {@code 0} when nothing failed; {@code 1} when an error was reported, or a warning under {@code --werror};
+ * {@code 2} for a usage error: an unknown first argument ({@code XINI7100}), no argument ({@code XINI7101}),
+ * {@code explain} or {@code --explain} without exactly one code ({@code XINI7102}; {@code explain --help} prints
+ * its usage and ends with {@code 0}), {@code check} or {@code export} without input, an export collision
+ * ({@code XINI7110}, {@code XINI7112}), an
+ * unknown driver option, or an unknown code given to {@code explain}; {@code 3} for unreadable input; {@code 4} for an
+ * internal error; {@code 130} for cancellation. {@code explain} ends with {@code 1} when a known code has no
+ * explanation text and its summary is printed instead.
+ *
+ * <h2>Secrets</h2>
+ * A unit that is not valid UTF-8 is reported through the facade alone, before the driver runs, because the driver would
+ * quote the first bad byte, which can be a byte of a secret; the other units of that command line are not checked.
+ *
+ * <p>Diagnostics are taken from the facade's safe projection and positioned in synthetic source text that holds
+ * only the source lines the facade itself would print: the real line of an ordinary file, the masked line of a file
+ * whose secrets the facade masks, and blank text where the facade prints no source. No output format, including the
+ * source excerpts of the human format and the snippets of SARIF, therefore prints a secret value.
+ *
+ * <h2>Thread safety</h2>
+ * The class is stateless; concurrent calls of {@link #run(List, Appendable, Appendable, Path)} are independent.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+public final class XiniMain {
+
+    /**
+     * Driver option that explains a code; also accepted in place of the {@code explain} command, because the driver's
+     * diagnostic footer tells the user to run {@code xini --explain CODE}.
+     */
+    @NotNull
+    private static final String EXPLAIN_OPTION = "--explain";
+
+    /**
+     * Prefix of the attached form {@code --explain=CODE} of the explain option.
+     */
+    @NotNull
+    private static final String EXPLAIN_PREFIX = "--explain=";
+
+    /**
+     * Prevents construction of the entry-point holder.
+     *
+     * @throws AssertionError always
+     */
+    private XiniMain() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Runs the command line and ends the process with its exit status.
+     *
+     * <p>{@code check}, {@code export} and {@code explain} run through the driver's process entry point, which
+     * cancels the build cooperatively when the process is asked to shut down. Every other form prints to the process
+     * streams and exits directly.
+     *
+     * @param args command-line arguments
+     * @throws NullPointerException if {@code args} or an element is {@code null}
+     */
+    @Blocking
+    public static void main(@NotNull final String @NotNull [] args) {
+        final List<String> arguments = List.of(args);
+        final List<String> driverArguments = driverArguments(arguments);
+        if (driverArguments != null) {
+            final boolean export = isExport(arguments);
+            final Path working = Path.of("").toAbsolutePath();
+            final InputGuard.Guarded guarded = guard(export, driverArguments, working, System.err);
+            if (export && collides(guarded, working, System.err)) {
+                System.err.flush();
+                System.exit(ExitCode.USAGE.code());
+                return;
+            }
+            if (guarded.reported()) {
+                final int status = drive(export, guarded, System.out, System.err, working);
+                System.out.flush();
+                System.err.flush();
+                System.exit(status);
+                return;
+            }
+            DriverMain.exit(export ? XiniDriver.createExport() : XiniDriver.create(),
+                    driverArguments.toArray(String[]::new));
+            return;
+        }
+        final int status = dispatch(arguments, System.out, System.err, Path.of("").toAbsolutePath());
+        System.out.flush();
+        System.err.flush();
+        System.exit(status);
+    }
+
+    /**
+     * Runs the command line without ending the process.
+     *
+     * <p>The method dispatches exactly as {@link #main(String[])} does and returns the status the process would end
+     * with. Standard output receives explanations, the plan of {@code --print-plan}, the usage text of {@code --help}
+     * and the version; standard error receives the diagnostics of {@code check} in the selected format, its timings,
+     * dispatcher diagnostics, the usage text after a missing command, and the driver's own messages. Relative operands,
+     * argument files and {@code --diagnostics-output} are resolved against {@code workingDirectory}. Neither appendable
+     * is closed. No environment variable adds options.
+     *
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=xiniCliRun :
+     * final StringBuilder out = new StringBuilder();
+     * final StringBuilder err = new StringBuilder();
+     * final int status = XiniMain.run(List.of("explain", "XINI0001"), out, err, Path.of("."));
+     * return status + " " + out.toString().lines().findFirst().orElse("");
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param args command-line arguments, first the command
+     * @param out destination of standard output
+     * @param err destination of standard error
+     * @param workingDirectory base of every relative path
+     * @return exit status between {@code 0} and {@code 130}
+     * @throws NullPointerException if an argument or an element of {@code args} is {@code null}
+     * @throws UncheckedIOException if a dispatcher message cannot be written to {@code out} or {@code err}
+     */
+    @Blocking
+    public static int run(@NotNull final List<String> args,
+                          @NotNull final Appendable out,
+                          @NotNull final Appendable err,
+                          @NotNull final Path workingDirectory) {
+        final List<String> arguments = List.copyOf(Objects.requireNonNull(args, "args"));
+        Objects.requireNonNull(out, "out");
+        Objects.requireNonNull(err, "err");
+        Objects.requireNonNull(workingDirectory, "workingDirectory");
+        final List<String> driverArguments = driverArguments(arguments);
+        if (driverArguments == null) {
+            return dispatch(arguments, out, err, workingDirectory.toAbsolutePath());
+        }
+        final boolean export = isExport(arguments);
+        final Path working = workingDirectory.toAbsolutePath();
+        final InputGuard.Guarded guarded = guard(export, driverArguments, working, err);
+        if (export && collides(guarded, working, err)) {
+            return ExitCode.USAGE.code();
+        }
+        return drive(export, guarded, out, err, workingDirectory);
+    }
+
+    /**
+     * Tells whether a command line that runs the driver runs the export driver.
+     *
+     * @param arguments command-line arguments
+     * @return {@code true} when the command is {@code export}
+     */
+    private static boolean isExport(@NotNull final List<String> arguments) {
+        return !arguments.isEmpty() && "export".equals(arguments.getFirst());
+    }
+
+    /**
+     * Reports the units of an export run whose outputs would have the same name.
+     *
+     * <p>Arguments that do not parse are left to the driver, which reports them.
+     *
+     * @param guarded the guard's outcome, whose arguments the driver would run with
+     * @param working absolute working directory
+     * @param err destination of the report
+     * @return {@code true} when at least one collision was reported and the run must not start
+     * @throws UncheckedIOException if the destination rejects the text
+     */
+    @Blocking
+    private static boolean collides(@NotNull final InputGuard.Guarded guarded,
+                                    @NotNull final Path working,
+                                    @NotNull final Appendable err) {
+        final List<String> arguments = guarded.arguments();
+        if (arguments == null) {
+            return false;
+        }
+        final ExpandedArguments expanded = ArgumentFileExpander.expand(arguments, working, Map.of(), null,
+                Cancellation.NONE);
+        if (!(XiniDriver.exportOptions().parse(expanded) instanceof final ParseOutcome.Parsed parsed)) {
+            return false;
+        }
+        final List<Diagnostic> collisions = OutputCollisions.find(parsed.options(), working);
+        try {
+            for (final Diagnostic collision : collisions) {
+                ShortRenderer.standard().render(collision, SourceMap.create(), err);
+            }
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        return !collisions.isEmpty();
+    }
+
+    /**
+     * Runs the driver on what the guard left and folds the guard's finding into the exit status.
+     *
+     * <p>A malformed unit that the guard reported counts as a failed unit: the status is the worse of that and the
+     * driver's own. When the guard left no unit, the driver does not run.
+     *
+     * @param export {@code true} to run the export driver, {@code false} for the check driver
+     * @param guarded the guard's outcome
+     * @param out destination of standard output
+     * @param err destination of standard error
+     * @param workingDirectory base of every relative path
+     * @return exit status
+     */
+    private static int drive(final boolean export,
+                             @NotNull final InputGuard.Guarded guarded,
+                             @NotNull final Appendable out,
+                             @NotNull final Appendable err,
+                             @NotNull final Path workingDirectory) {
+        if (guarded.arguments() == null) {
+            return ExitCode.COMPILATION_FAILED.code();
+        }
+        final CompilerDriver driver = export ? XiniDriver.createExport() : XiniDriver.create();
+        final ExitCode driven = driver.run(DriverInvocation.builder(guarded.arguments())
+                        .workingDirectory(workingDirectory)
+                        .stdout(out)
+                        .stderr(err)
+                        .build())
+                .exitCode();
+        return guarded.reported() ? ExitCode.COMPILATION_FAILED.worst(driven).code() : driven.code();
+    }
+
+    /**
+     * Reports the units of a command line that are not valid UTF-8, which the driver would quote byte by byte.
+     *
+     * @param export {@code true} when the arguments are those of {@code export}
+     * @param driverArguments the arguments the driver would receive
+     * @param working absolute working directory
+     * @param err destination of the report
+     * @return what remains for the driver, and whether a unit was reported
+     * @throws UncheckedIOException if the destination rejects the text
+     */
+    @NotNull
+    private static InputGuard.Guarded guard(final boolean export,
+                             @NotNull final List<String> driverArguments,
+                             @NotNull final Path working,
+                             @NotNull final Appendable err) {
+        try {
+            return InputGuard.check(export ? XiniDriver.exportOptions() : XiniDriver.options(), driverArguments,
+                    working, err);
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    /**
+     * Returns the driver arguments of a command line that runs the driver.
+     *
+     * @param arguments command-line arguments
+     * @return the arguments after {@code check} or {@code export}, or {@code --explain} and the one code of
+     *         {@code explain}, {@code --explain} or {@code --explain=CODE}; {@code null} when the dispatcher answers
+     *         the command line itself
+     */
+    @Nullable
+    private static List<String> driverArguments(@NotNull final List<String> arguments) {
+        if (arguments.isEmpty()) {
+            return null;
+        }
+        final List<String> rest = arguments.subList(1, arguments.size());
+        final String command = arguments.getFirst();
+        return switch (command) {
+            case "check", "export" -> List.copyOf(rest);
+            case "explain", EXPLAIN_OPTION -> rest.size() == 1 && !isHelp(rest.getFirst())
+                    ? List.of(EXPLAIN_OPTION, rest.getFirst()) : null;
+            default -> command.startsWith(EXPLAIN_PREFIX) && rest.isEmpty()
+                    ? List.of(EXPLAIN_OPTION, command.substring(EXPLAIN_PREFIX.length())) : null;
+        };
+    }
+
+    /**
+     * Tells whether an argument asks for help.
+     *
+     * @param argument one argument after {@code explain}
+     * @return {@code true} for {@code --help} and {@code -h}
+     */
+    private static boolean isHelp(@NotNull final String argument) {
+        return "--help".equals(argument) || "-h".equals(argument);
+    }
+
+    /**
+     * Answers a command line that does not run the driver.
+     *
+     * @param arguments command-line arguments
+     * @param out destination of standard output
+     * @param err destination of standard error
+     * @param working absolute working directory, against which {@code format} resolves its operands
+     * @return exit status
+     * @throws UncheckedIOException if a destination rejects the text
+     */
+    private static int dispatch(@NotNull final List<String> arguments,
+                                @NotNull final Appendable out,
+                                @NotNull final Appendable err,
+                                @NotNull final Path working) {
+        try {
+            if (arguments.isEmpty()) {
+                report(Diagnostic.builder(XiniCliCodes.NO_COMMAND, XiniCliCodes.NO_COMMAND.message()).build(), err);
+                err.append(Usage.text());
+                return 2;
+            }
+            final String command = arguments.getFirst();
+            switch (command) {
+                case "--help", "-h", "help" -> {
+                    out.append(Usage.text());
+                    return 0;
+                }
+                case "format" -> {
+                    return FormatCommand.run(arguments.subList(1, arguments.size()), out, err, working);
+                }
+                case "migrate" -> {
+                    return MigrateCommand.run(arguments.subList(1, arguments.size()), out, err, working);
+                }
+                case "--version" -> {
+                    out.append("xini ").append(Xini.version()).append('\n');
+                    return 0;
+                }
+                case "explain", EXPLAIN_OPTION -> {
+                    if (arguments.size() == 2 && isHelp(arguments.get(1))) {
+                        out.append(Usage.explainText());
+                        return 0;
+                    }
+                    report(Diagnostic.builder(XiniCliCodes.EXPLAIN_ARITY, XiniCliCodes.EXPLAIN_ARITY.message(
+                            Arg.number("count", arguments.size() - 1))).build(), err);
+                    return 2;
+                }
+                default -> {
+                    if (command.startsWith(EXPLAIN_PREFIX)) {
+                        report(Diagnostic.builder(XiniCliCodes.EXPLAIN_ARITY, XiniCliCodes.EXPLAIN_ARITY.message(
+                                Arg.number("count", arguments.size()))).build(), err);
+                        return 2;
+                    }
+                    report(Diagnostic.builder(XiniCliCodes.UNKNOWN_COMMAND, XiniCliCodes.UNKNOWN_COMMAND.message(
+                            Arg.code("command", shown(command)))).build(), err);
+                    return 2;
+                }
+            }
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    /**
+     * Renders one dispatcher diagnostic as plain human text without colour or source.
+     *
+     * @param diagnostic locationless diagnostic
+     * @param err destination of standard error
+     * @throws IOException if the destination rejects the text
+     */
+    private static void report(@NotNull final Diagnostic diagnostic, @NotNull final Appendable err)
+            throws IOException {
+        HumanRenderer.builder().color(ColorMode.NEVER).build().render(diagnostic, SourceMap.create(), err);
+    }
+
+    /**
+     * Returns the printable prefix of a user's command argument.
+     *
+     * @param command argument as typed
+     * @return at most 64 code points, each control character or lone surrogate replaced by U+FFFD
+     */
+    @NotNull
+    static String shown(@NotNull final String command) {
+        return CliText.shown(command);
+    }
+}

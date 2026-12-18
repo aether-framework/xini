@@ -1,0 +1,2 @@
+exit 1
+error[XINI7150]: `input.xini` already is a XINI-level file; nothing was written

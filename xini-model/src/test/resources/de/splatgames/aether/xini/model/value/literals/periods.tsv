@@ -1,0 +1,33 @@
+source	kind	type	value	findings
+P1Y2M	period	period	1,2,0	-
+P2W	period	period	0,0,14	-
+-P1D	period	period	0,0,-1	-
+P1Y2M3D	period	period	1,2,3	-
+P1Y2M3W4D	period	period	1,2,25	-
+P0D	period	period	0,0,0	-
++P1D	period	period	0,0,1	-
+-P0D	period	period	0,0,0	-
+P1_000D	period	period	0,0,1000	-
+P2147483647D	period	period	0,0,2147483647	-
+-P2147483648D	period	period	0,0,-2147483648	-
+-P2147483648Y	period	period	-2147483648,0,0	-
+P306783378W	period	period	0,0,2147483646	-
+P306783378W1D	period	period	0,0,2147483647	-
+P2147483648D	text	-	-	NUMBER_OUT_OF_RANGE(a period)
+-P2147483649D	text	-	-	NUMBER_OUT_OF_RANGE(a period)
+P306783379W	text	-	-	NUMBER_OUT_OF_RANGE(a period)
+P306783378W2D	text	-	-	NUMBER_OUT_OF_RANGE(a period)
+P99999999999999999999Y	text	-	-	NUMBER_OUT_OF_RANGE(a period)
+p1y2m	text	-	-	NEAR_LITERAL(a period|P1Y2M)
+P1d	text	-	-	NEAR_LITERAL(a period|P1D)
+P	text	-	-	-
+-P	text	-	-	-
+P1	text	-	-	-
+PT1H	text	-	-	-
+P1D1Y	text	-	-	-
+P1Y1Y	text	-	-	-
+P01Y	text	-	-	-
+P1.5Y	text	-	-	-
+P-1D	text	-	-	-
+P1Y 	text	-	-	-
+1P	text	-	-	-

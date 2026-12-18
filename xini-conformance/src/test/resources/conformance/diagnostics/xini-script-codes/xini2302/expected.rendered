@@ -1,0 +1,5 @@
+error[XINI2302]: `long` and `int` do not mix in `*`; convert one side explicitly
+ --> mem:/input.xini:5:8
+  |
+5 | a = ${ 500L * self.n }
+  |        ^^^^^^^^^^^^^

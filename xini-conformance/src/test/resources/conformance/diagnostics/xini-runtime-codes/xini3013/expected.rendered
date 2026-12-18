@@ -1,0 +1,10 @@
+error[XINI3013]: allocation limit exceeded (a string of 2097152 UTF-16 units is longer than the length limit of 1048576)
+ --> mem:/input.xini:3:52
+  |
+3 | v: string = ${ { let mut s = "x"; while true { s = s + s; } s } }
+  |                                                    ^^^^^
+  |
+  | = help: the limits are set with `ScriptLimits.withMaxLength` and `ScriptLimits.withMaxAllocationUnits`
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

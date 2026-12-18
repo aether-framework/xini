@@ -1,0 +1,4 @@
+#xini 1
+#include 'game.xini'
+#scripts allow
+override wait = ${ 80 }

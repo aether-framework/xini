@@ -1,0 +1,205 @@
+===
+server-paths
+:ok
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v1 = ${ super.port + 363 }
+v2 = ${ root.server."max-conn" / 2 }
+v3 = ${ super.super.server.port }
+v4 = ${ super.twice(super.port) }
+v5 = ${ root.server.twice(1) }
+v6 = ${ (root.server.twice)(1) }
+---
+server.port = int data declared
+server.max-conn = int data declared
+server.tls.v1 = int computed runs
+server.tls.v2 = int computed runs
+server.tls.v3 = int computed runs
+server.tls.v4 = int computed runs
+server.tls.v5 = int computed runs
+server.tls.v6 = int computed runs
+===
+overlapping-paths
+:ok
+===
+#xini 1
+#scripts allow
+[x]
+a: int = 1
+[x.a]
+b: string = "two"
+[s]
+get: int = 1
+has: int = 2
+port: int = 3
+[plain]
+port: int = 4
+[t]
+v1 = ${ root.x.a.b }
+v2 = ${ root.x.a }
+v3 = ${ root.s.get }
+v4 = ${ root.s.get + root.s.has }
+v5 = ${ root."x"."a"."b" }
+v6 = ${ root.'x'.a }
+---
+x.a = int data declared
+x.a.b = string data declared
+s.get = int data declared
+s.has = int data declared
+s.port = int data declared
+plain.port = int data declared
+t.v1 = string computed runs
+t.v2 = int computed runs
+t.v3 = int computed runs
+t.v4 = int computed runs
+t.v5 = string computed runs
+t.v6 = int computed runs
+===
+root-section-self
+:ok
+===
+#xini 1
+#scripts allow
+a: int = 1
+b: int = ${ self.a }
+---
+a = int data declared
+b = int computed declared runs
+===
+declared-forms
+:ok
+===
+#xini 1
+#scripts allow
+[k]
+a: u16 = 8080
+b = 8080
+c = 3000000000
+d = 0.75
+e = true
+f = 30s
+g = 16MiB
+h = "x"
+i = hello world
+j = 01234
+l =
+m = 40t
+n = ["a", "b"]
+o = { "a" = 1 }
+p: int? = 1
+q: List<long>? = [1]
+r: Map<string, List<int>> = {}
+s: int = ${ 1 }
+[t]
+a = ${ root.k.a }
+b = ${ root.k.b }
+c = ${ root.k.c }
+d = ${ root.k.d }
+e = ${ root.k.e }
+f = ${ root.k.f }
+g = ${ root.k.g }
+h = ${ root.k.h }
+i = ${ root.k.i }
+j = ${ root.k.j }
+l = ${ root.k.l }
+m = ${ root.k.m }
+n = ${ root.k.n }
+o = ${ root.k.o }
+p = ${ root.k.p }
+q = ${ root.k.q }
+r = ${ root.k.r }
+s = ${ root.k.s }
+---
+k.a = u16 data declared
+k.b = int data
+k.c = long data
+k.d = double data
+k.e = boolean data
+k.f = duration data
+k.g = size data
+k.h = string data
+k.i = string data
+k.j = string data
+k.l = string data
+k.m = string data
+k.n = List<string> data
+k.o = Map<string, int> data
+k.p = int? data declared
+k.q = List<long>? data declared
+k.r = Map<string, List<int>> data declared
+k.s = int computed declared runs
+t.a = u16 computed runs
+t.b = int computed runs
+t.c = long computed runs
+t.d = double computed runs
+t.e = boolean computed runs
+t.f = duration computed runs
+t.g = size computed runs
+t.h = string computed runs
+t.i = string computed runs
+t.j = string computed runs
+t.l = string computed runs
+t.m = string computed runs
+t.n = List<string> computed runs
+t.o = Map<string, int> computed runs
+t.p = int? computed runs
+t.q = List<long>? computed runs
+t.r = Map<string, List<int>> computed runs
+t.s = int computed runs
+===
+unknown-types-read-as-declared
+:error
+===
+#xini 1
+#scripts allow
+port2 = ${ 1 }
+port3: Nope = 1
+v: int = ${ self.port3 + 1 }
+w: int = ${ self.port2 + 1 }
+---
+port2 = int computed runs
+port3 = {error} data declared
+v = int computed declared runs
+w = int computed declared runs
+===
+functions-as-values
+:ok
+===
+#xini 1
+#scripts allow
+fn f(x: int) -> int = x
+v: int = ${ self.f(1) }
+w: int = ${ let g = self.f; g(1) }
+---
+v = int computed declared runs
+w = int computed declared runs
+===
+script-declared-types-are-key-types
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    enum Color { Red, Green }
+    type Tint = Color;
+}
+k: Color = Red
+l: Tint = Red
+m: List<Tint> = []
+v: Color = ${ self.k }
+w = ${ self.l }
+x = ${ self.m }
+---
+k = Color data declared
+l = Color data declared
+m = List<Color> data declared
+v = Color computed declared runs
+w = Color computed runs
+x = List<Color> computed runs

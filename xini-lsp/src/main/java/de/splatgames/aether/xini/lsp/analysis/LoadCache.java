@@ -1,0 +1,131 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.IdeInputs;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.lang.ref.SoftReference;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Keeps the states of recent editor loads between requests.
+ *
+ * <p>A request takes a state out and puts it back when it ends, so no two requests share one; a second request for the
+ * same file meanwhile opens its own. A state is used again only when the host still gives the answers it was built
+ * from. Every host has a cache of its own, which goes with the host when the host is closed. The states are softly
+ * reachable and give way when memory runs short.
+ *
+ * <h2>Thread safety</h2>
+ * Thread-safe.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+final class LoadCache {
+
+    /**
+     * The cache of one host. The query reads nothing, so its result lives as long as the host's engine.
+     */
+    @NotNull
+    private static final QueryDef<String, LoadCache> OF_HOST =
+            QueryDef.<String, LoadCache>builder("xini.lsp.loads", (_, _) -> new LoadCache()).noBackdate().build();
+
+    /**
+     * Largest number of states: the document of a request for references and the 64 others that it may open.
+     */
+    private static final int MAX_STATES = 65;
+
+    /**
+     * The states that no request uses, the least recently used first.
+     */
+    @NotNull
+    private final Map<VfsPath, SoftReference<LoadState>> states = new LinkedHashMap<>();
+
+    /**
+     * Creates an empty cache.
+     */
+    private LoadCache() {
+        // the states come with the requests
+    }
+
+    /**
+     * Returns the cache of the host that runs a request.
+     *
+     * @param context the context of the request
+     * @return the cache
+     * @throws NullPointerException if {@code context} is {@code null}
+     */
+    @NotNull
+    static LoadCache of(@NotNull final FeatureContext context) {
+        return Objects.requireNonNull(context, "context").query(OF_HOST, IdeInputs.WORKSPACE);
+    }
+
+    /**
+     * Opens the load of a root file, from a kept state when nothing it read has changed.
+     *
+     * @param context the context of the request
+     * @param root the path of the root file
+     * @return a state that serves this request alone
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    LoadState take(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(root, "root");
+        final LoadState state = this.remove(root);
+        return state != null && state.attach(context) ? state : new LoadState(context, root);
+    }
+
+    /**
+     * Takes a state out of the cache.
+     *
+     * @param root the path of the root file
+     * @return the state, or {@code null} when none is kept
+     */
+    @Nullable
+    private LoadState remove(@NotNull final VfsPath root) {
+        synchronized (this.states) {
+            final SoftReference<LoadState> state = this.states.remove(root);
+            return state == null ? null : state.get();
+        }
+    }
+
+    /**
+     * Keeps a state whose request has ended.
+     *
+     * @param state the state
+     * @throws NullPointerException if {@code state} is {@code null}
+     */
+    void give(@NotNull final LoadState state) {
+        Objects.requireNonNull(state, "state").detach();
+        synchronized (this.states) {
+            this.states.remove(state.root());
+            this.states.put(state.root(), new SoftReference<>(state));
+            if (this.states.size() > MAX_STATES) {
+                this.states.remove(this.states.keySet().iterator().next());
+            }
+        }
+    }
+}

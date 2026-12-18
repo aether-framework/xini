@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="home" title="XINI">
+    <link-summary>Read typed, checked configuration from INI files in Java.</link-summary>
+    <section-starting-page>
+        <title>XINI</title>
+        <description>Read typed, checked configuration from INI files in Java, and keep every plain INI file valid.</description>
+        <spotlight>
+            <a href="diagnostic-codes.topic" type="search"
+               summary="Find every diagnostic code, its severity, summary, and explanation.">Diagnostic codes</a>
+            <a href="glossary.topic" type="learn"
+               summary="Look up the terms that XINI files and the Java API use.">Glossary</a>
+        </spotlight>
+        <primary>
+            <title>Find your way</title>
+            <a href="read-your-first-configuration.topic" type="start"
+               summary="Load a five-line file in Java, print two values and see one error.">Read your first configuration file</a>
+            <a href="choose-your-path.topic" type="learn"
+               summary="Get an ordered reading list for your role, from Java code to untrusted files.">Choose your path</a>
+        </primary>
+    </section-starting-page>
+</topic>

@@ -1,0 +1,2 @@
+#xini 1
+open('../../outside.xini') hook = ${ 1 }

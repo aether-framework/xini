@@ -1,0 +1,10 @@
+#xini 1
+#if true
+k = 1
+#if false
+k = 2
+#endif
+#endif
+#if false
+k = 3
+#endif

@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "snapshots": ["saved", "outcome"], "edits": [{"set": "k", "int": 5}]}

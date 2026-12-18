@@ -1,0 +1,2 @@
+exit 2
+error[XINI7112]: `input.xini` is read by this export and lies in, or would be overwritten through, the output directory `<case>`

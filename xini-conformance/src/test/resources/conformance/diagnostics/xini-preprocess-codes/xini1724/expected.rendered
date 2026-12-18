@@ -1,0 +1,5 @@
+error[XINI1724]: integer literal `99999999999999999999` is outside the range of `long`
+ --> mem:/input.xini:2:5
+  |
+2 | #if 99999999999999999999 > 0
+  |     ^^^^^^^^^^^^^^^^^^^^

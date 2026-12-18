@@ -1,0 +1,1 @@
+impl A for B { fn m(mut self) -> Self = self; }

@@ -1,0 +1,128 @@
+===
+empty
+:ok
+===
+#xini 1
+v = """
+"""
+---
+v = string fixed string - |
+===
+one-line
+:ok
+===
+#xini 1
+v = """
+    a
+    """
+---
+v = string fixed string - | a\u{000A}
+===
+indent
+:ok
+===
+#xini 1
+v = """
+      a
+        b
+      """
+---
+v = string fixed string - | a\u{000A}  b\u{000A}
+===
+blank-middle
+:ok
+===
+#xini 1
+v = """
+      a
+        
+      b
+      """
+---
+v = string fixed string - | a\u{000A}\u{000A}b\u{000A}
+===
+space-escape
+:ok
+===
+#xini 1
+v = """
+    a\s
+    """
+---
+v = string fixed string - | a \u{000A}
+===
+join
+:ok
+===
+#xini 1
+v = """
+    a\
+    b
+    """
+---
+v = string fixed string - | ab\u{000A}
+===
+quotes
+:ok
+===
+#xini 1
+v = """
+    a \""" b
+    """
+---
+v = string fixed string - | a """ b\u{000A}
+===
+tab-indent
+:ok
+===
+#xini 1
+v = """
+	alpha
+	  beta
+	"""
+---
+v = string fixed string - | alpha\u{000A}  beta\u{000A}
+===
+banner-example
+:ok
+===
+#xini 1
+banner = """
+    Welcome to
+      XINI \
+    today
+    """
+---
+banner = string fixed string - | Welcome to\u{000A}  XINI today\u{000A}
+===
+trailing-blanks
+:ok
+===
+#xini 1
+v = """
+    a  
+    """
+---
+v = string fixed string - | a\u{000A}
+===
+join-indented
+:ok
+===
+#xini 1
+v = """
+    a \
+      b
+    """
+---
+v = string fixed string - | a   b\u{000A}
+===
+blank-closing
+:ok
+===
+#xini 1
+v = """
+    a
+    
+    """
+---
+v = string fixed string - | a\u{000A}\u{000A}

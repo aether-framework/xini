@@ -1,0 +1,5 @@
+error[XINI1128]: invalid factor of unit `none`: not positive
+ --> mem:/input.xini:2:28
+  |
+2 | unit Ticks { t = 1, none = 0 }
+  |                            ^

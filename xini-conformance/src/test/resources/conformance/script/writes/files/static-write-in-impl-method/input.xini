@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+script {
+  struct P { x: int }
+  impl P {
+    fn m(self) -> int { root.a.k = 2; 1 }
+  }
+}
+[a]
+k: int = 1

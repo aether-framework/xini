@@ -1,0 +1,7 @@
+#xini 1
+#define TOKEN "HUSH-1"
+[s]
+secret a = ${TOKEN}
+secret b = ${NOPE}
+secret d = ${HOSTSEC}
+plain = ${NOPE}

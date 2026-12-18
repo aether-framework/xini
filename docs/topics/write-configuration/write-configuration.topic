@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-configuration" title="User guide">
+    <link-summary>Write and maintain XINI files: typed values, units, secrets, sections, includes and environments.</link-summary>
+    <section-starting-page>
+        <title>User guide</title>
+        <description>Write and maintain configuration files, from a plain INI file to typed, checked XINI.</description>
+        <spotlight>
+            <a href="declare-the-type-of-a-key.topic" type="start"
+               summary="Start here: write the type after a key name, so that a wrong value stops the load at its line.">Declare the type of a key</a>
+            <a href="migrate-from-ini.topic" type="tools"
+               summary="Turn a plain INI file into XINI with the same values, then add types one key at a time.">Migrate an INI file to XINI</a>
+        </spotlight>
+        <primary>
+            <title>Write values</title>
+            <a href="give-a-number-its-unit.topic" type="idea"
+               summary="Declare your own units, such as game ticks, and have every value with a unit checked.">Give a number its unit</a>
+            <a href="write-lists-and-maps.topic" type="library"
+               summary="Write several values of one key as a list, and named values as a map.">Write lists and maps</a>
+            <a href="mark-a-value-as-secret.topic" type="account"
+               summary="Keep a password out of exports and error reports, which show *** instead.">Mark a value as secret</a>
+            <a href="compute-a-value-with-a-script.topic" type="development"
+               summary="Compute a key from other keys, and see what the application must grant first.">Compute a value with a script</a>
+        </primary>
+        <secondary>
+            <title>Organize files</title>
+            <a href="group-keys-in-sections.topic" type="tools"
+               summary="Nest settings under a parent section with dotted headers such as [server.tls].">Group keys in sections</a>
+            <a href="split-a-configuration-into-files.topic" type="documents"
+               summary="Move sections into files of their own, while the application still loads one file.">Split a configuration into files</a>
+            <a href="override-a-value-from-another-file.topic" type="settings"
+               summary="Give one machine its own value for a shared key, and keep the shared file unchanged.">Override a value from another file</a>
+            <a href="choose-values-by-environment.topic" type="cross-platform"
+               summary="Keep one file for every environment and let a condition pick the values.">Choose values by environment</a>
+        </secondary>
+        <misc>
+            <cards>
+                <title>Fix a file</title>
+                <a href="configuration-problems-and-fixes.topic" type="support"
+                   summary="Match the first line of an error report to its cause and its fix.">Configuration problems and fixes</a>
+            </cards>
+            <links>
+                <group>
+                    <title>Related sections</title>
+                    <a href="language.topic">Language reference</a>
+                    <a href="java-api.topic">Java API guide</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

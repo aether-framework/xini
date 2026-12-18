@@ -1,0 +1,138 @@
+===
+eq-true
+:ok
+===
+#xini 1
+#if PROFILE == "prod"
+x = 1
+#else
+x = 2
+#endif
+---
+symbols -
+x = 1
+inactive 42..47
+===
+guarded-undefined
+:ok
+===
+#xini 1
+#if defined(NOPE) && NOPE == "a"
+x = 1
+#endif
+---
+symbols -
+inactive 41..46
+===
+relational
+:ok
+===
+#xini 1
+#if MAX_WORKERS > 8
+x = 1
+#endif
+---
+symbols -
+x = 1
+===
+not-bool-symbol
+:error
+===
+#xini 1
+#if MAX_WORKERS
+x = 1
+#endif
+---
+symbols -
+inactive 24..29
+error XINI1723 2:5
+===
+order-strings
+:error
+===
+#xini 1
+#if PROFILE > "a"
+x = 1
+#endif
+---
+symbols -
+inactive 26..31
+error XINI1722 2:13
+===
+mixed-types
+:error
+===
+#xini 1
+#if MAX_WORKERS == "64"
+x = 1
+#endif
+---
+symbols -
+inactive 32..37
+error XINI1722 2:17
+===
+bang
+:ok
+===
+#xini 1
+#if !DEBUG
+x = 1
+#else
+x = 2
+#endif
+---
+symbols -
+x = 2
+inactive 19..24
+===
+builtins
+:ok
+===
+#xini 1
+#if java.version >= 21 && os.family != "windows" && xini.version >= 1
+x = 1
+#endif
+---
+symbols -
+x = 1
+===
+host-define
+:error
+===
+#xini 1
+#define PROFILE "dev"
+---
+symbols -
+error XINI1703 2:9
+===
+overridable
+:ok
+===
+#xini 1
+#undef MODE
+#ifdef MODE
+#define HIDDEN
+#endif
+#define MODE 2
+y = ok
+---
+symbols MODE=2
+y = ok
+inactive 32..46
+===
+duplicate-11-8-8
+:error
+===
+#xini 1
+#if PROFILE == "prod"
+workers = 8
+#else
+workers = 4
+#endif
+workers = 2
+---
+symbols -
+workers = 2
+inactive 48..59
+warning XINI1716 7:1
+error XINI1201 7:1

@@ -1,0 +1,5 @@
+#xini 1
+; head
+[server]
+port: int = 8081 ; the port
+host = "a"

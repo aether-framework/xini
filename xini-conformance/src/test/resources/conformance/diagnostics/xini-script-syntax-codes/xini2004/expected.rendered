@@ -1,0 +1,5 @@
+error[XINI2004]: `#` is not valid in a script; comments are `//` and `/* */`
+ --> mem:/input.xini:3:10
+  |
+3 | x = ${ 1 #
+  |          ^ help: script comments start with two slashes: `//`

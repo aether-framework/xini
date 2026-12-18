@@ -1,0 +1,5 @@
+#xini 1
+#undef os.name
+#ifndef os.name
+k = 1
+#endif

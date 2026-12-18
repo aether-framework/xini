@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="choose-your-path" title="Choose your path">
+    <link-summary>Pick the reading list for your role: Java application, configuration files, INI migration or untrusted files.</link-summary>
+    <section-starting-page>
+        <title>Choose your path</title>
+        <description>Pick the reading list that matches your work and read its pages in order.</description>
+        <spotlight>
+            <a href="read-your-first-configuration.topic" type="start"
+               summary="Start here if you are unsure: load one file in Java and see one error.">Read your first configuration file</a>
+            <a href="what-xini-is.topic" type="learn"
+               summary="Find out what XINI adds to INI and when another format fits better.">What XINI is</a>
+        </spotlight>
+        <misc>
+            <links>
+                <group>
+                    <title>Configure a Java application</title>
+                    <a href="install.topic"
+                       summary="Add the one dependency to a Maven or Gradle build.">Add XINI to a project</a>
+                    <a href="read-your-first-configuration.topic"
+                       summary="Load a five-line file and print two values.">Read your first configuration file</a>
+                    <a href="load-a-configuration.topic"
+                       summary="Load files, text or in-memory files, and get load errors as data.">Load a configuration</a>
+                    <a href="read-typed-values.topic"
+                       summary="Read a key as an int, a duration, an enum, a list or a map.">Read typed values</a>
+                    <a href="bind-a-configuration-to-records.topic"
+                       summary="Fill a record of your application from one section.">Bind a configuration to records</a>
+                </group>
+                <group>
+                    <title>Write configuration files</title>
+                    <a href="what-xini-is.topic"
+                       summary="See what a XINI file can hold beyond plain INI.">What XINI is</a>
+                    <a href="declare-the-type-of-a-key.topic"
+                       summary="Write a type after a key, so a wrong value stops the load.">Declare the type of a key</a>
+                    <a href="give-a-number-its-unit.topic"
+                       summary="Declare units such as game ticks and have every amount checked.">Give a number its unit</a>
+                    <a href="group-keys-in-sections.topic"
+                       summary="Nest settings with dotted section headers.">Group keys in sections</a>
+                    <a href="split-a-configuration-into-files.topic"
+                       summary="Move sections into files of their own and include them.">Split a configuration into files</a>
+                    <a href="compute-a-value-with-a-script.topic"
+                       summary="Compute a key from other keys with a script the application grants.">Compute a value with a script</a>
+                </group>
+                <group>
+                    <title>Move an application from INI</title>
+                    <a href="tutorial-load-an-ini-file.topic"
+                       summary="Read an existing INI file from Java without changing a byte of it.">Load the INI file of an application</a>
+                    <a href="migrate-from-ini.topic"
+                       summary="Turn the INI file into a XINI file with the same values.">Migrate an INI file to XINI</a>
+                    <a href="language-levels.topic"
+                       summary="See when a file is read as INI or XINI, and what INI-1 keeps.">Language levels and INI-1</a>
+                    <a href="declare-the-type-of-a-key.topic"
+                       summary="Add types one key at a time.">Declare the type of a key</a>
+                </group>
+                <group>
+                    <title>Accept files from users</title>
+                    <a href="grant-scripts-to-a-file.topic"
+                       summary="Grant scripts to every file, or only to trusted directories.">Grant scripts to a file</a>
+                    <a href="script-security.topic"
+                       summary="Look up when a script runs and what it can reach.">Script security</a>
+                    <a href="limit-what-a-load-may-use.topic"
+                       summary="Bound the size, files, keys and script work of a load.">Limit what a load may use</a>
+                    <a href="run-scripts-in-an-isolated-process.topic"
+                       summary="Run scripts in worker processes with their own memory and time limits.">Run scripts in an isolated process</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

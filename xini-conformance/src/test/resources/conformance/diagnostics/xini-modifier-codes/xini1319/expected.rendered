@@ -1,0 +1,15 @@
+error[XINI1319]: a `required` declaration needs a type
+ --> mem:/input.xini:2:10
+  |
+2 | required name
+  |          ^^^^
+  |
+  | = help: write the type behind the key: `required name: string`
+
+error[XINI1310]: required key `name` has no value
+ --> mem:/input.xini:2:10
+  |
+2 | required name
+  |          ^^^^
+  |
+  | = note: load root is mem:/input.xini

@@ -1,0 +1,19 @@
+FILE@0..14
+  ROOT_SECTION@0..14
+    ENTRY@0..8
+      KEY_TEXT@0..1 "a"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..8
+        BARE_VALUE@4..7 "x\u{001A}y"
+        NEWLINE@7..8 "\n"
+    ENTRY@8..14
+      KEY_TEXT@8..9 "b"
+      WHITESPACE@9..10 " "
+      EQUALS@10..11 "="
+      WHITESPACE@11..12 " "
+      PLAIN_VALUE@12..14
+        BARE_VALUE@12..13 "1"
+        NEWLINE@13..14 "\n"
+  EOF@14..14 ""

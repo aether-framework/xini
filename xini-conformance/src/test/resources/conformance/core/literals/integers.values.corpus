@@ -1,0 +1,334 @@
+===
+integers-001
+:ok
+===
+#xini 1
+v001 = 0
+v002 = -0
+v003 = +5
+---
+v001 = integer adaptable int 0 | 0
+v002 = integer adaptable int 0 | -0
+v003 = integer adaptable int 5 | +5
+===
+integers-002
+:ok
+===
+#xini 1
+v004 = 8080
+v005 = 2147483647
+v006 = 2147483648
+---
+v004 = integer adaptable int 8080 | 8080
+v005 = integer adaptable int 2147483647 | 2147483647
+v006 = integer adaptable long 2147483648 | 2147483648
+===
+integers-003
+:ok
+===
+#xini 1
+v007 = -2147483648
+v008 = -2147483649
+v009 = 3000000000
+---
+v007 = integer adaptable int -2147483648 | -2147483648
+v008 = integer adaptable long -2147483649 | -2147483649
+v009 = integer adaptable long 3000000000 | 3000000000
+===
+integers-004
+:ok
+===
+#xini 1
+v010 = 9223372036854775807
+v011 = 9223372036854775808
+v012 = 18446744073709551615
+---
+v010 = integer adaptable long 9223372036854775807 | 9223372036854775807
+v011 = integer adaptable u64 9223372036854775808 | 9223372036854775808
+v012 = integer adaptable u64 18446744073709551615 | 18446744073709551615
+===
+integers-005
+:ok
+===
+#xini 1
+v013 = -9223372036854775808
+v014 = 18446744073709551616
+v015 = -9223372036854775809
+---
+v013 = integer adaptable long -9223372036854775808 | -9223372036854775808
+v014 = text fixed string - | 18446744073709551616
+v015 = text fixed string - | -9223372036854775809
+warning XINI1020 3:8
+warning XINI1020 4:8
+===
+integers-006
+:ok
+===
+#xini 1
+v016 = 99999999999999999999
+v017 = 30L
+v018 = 30l
+---
+v016 = text fixed string - | 99999999999999999999
+v017 = integer fixed long 30 | 30L
+v018 = integer fixed long 30 | 30l
+warning XINI1020 2:8
+warning XINI1022 4:8
+===
+integers-007
+:ok
+===
+#xini 1
+v019 = 0L
+v020 = 9223372036854775807L
+v021 = -9223372036854775808L
+---
+v019 = integer fixed long 0 | 0L
+v020 = integer fixed long 9223372036854775807 | 9223372036854775807L
+v021 = integer fixed long -9223372036854775808 | -9223372036854775808L
+===
+integers-008
+:ok
+===
+#xini 1
+v022 = 9223372036854775808L
+v023 = 1_000
+v024 = 1_000_000L
+---
+v022 = text fixed string - | 9223372036854775808L
+v023 = integer adaptable int 1000 | 1_000
+v024 = integer fixed long 1000000 | 1_000_000L
+warning XINI1020 2:8
+===
+integers-009
+:ok
+===
+#xini 1
+v025 = 0xFF_FF
+v026 = 0x1F
+v027 = 0x10d
+---
+v025 = integer adaptable int 65535 | 0xFF_FF
+v026 = integer adaptable int 31 | 0x1F
+v027 = integer adaptable int 269 | 0x10d
+===
+integers-010
+:ok
+===
+#xini 1
+v028 = 0xFFFFFFFF
+v029 = 0x7FFFFFFF
+v030 = 0x80000000
+---
+v028 = integer adaptable long 4294967295 | 0xFFFFFFFF
+v029 = integer adaptable int 2147483647 | 0x7FFFFFFF
+v030 = integer adaptable long 2147483648 | 0x80000000
+===
+integers-011
+:ok
+===
+#xini 1
+v031 = -0x80
+v032 = -0x80000000
+v033 = 0xFFFFFFFFFFFFFFFF
+---
+v031 = integer adaptable int -128 | -0x80
+v032 = integer adaptable int -2147483648 | -0x80000000
+v033 = integer adaptable u64 18446744073709551615 | 0xFFFFFFFFFFFFFFFF
+===
+integers-012
+:ok
+===
+#xini 1
+v034 = -0x8000000000000000
+v035 = 0x10000000000000000
+v036 = -0x8000000000000001
+---
+v034 = integer adaptable long -9223372036854775808 | -0x8000000000000000
+v035 = text fixed string - | 0x10000000000000000
+v036 = text fixed string - | -0x8000000000000001
+warning XINI1020 3:8
+warning XINI1020 4:8
+===
+integers-013
+:ok
+===
+#xini 1
+v037 = 0xFFL
+v038 = 0xffl
+v039 = 0xFFFFFFFFFFFFFFFFL
+---
+v037 = integer fixed long 255 | 0xFFL
+v038 = integer fixed long 255 | 0xffl
+v039 = text fixed string - | 0xFFFFFFFFFFFFFFFFL
+warning XINI1022 3:8
+warning XINI1020 4:8
+===
+integers-014
+:ok
+===
+#xini 1
+v040 = 0o755
+v041 = 0o17
+v042 = 0o1777777777777777777777
+---
+v040 = integer adaptable int 493 | 0o755
+v041 = integer adaptable int 15 | 0o17
+v042 = integer adaptable u64 18446744073709551615 | 0o1777777777777777777777
+===
+integers-015
+:ok
+===
+#xini 1
+v043 = 0o2000000000000000000000
+v044 = 0b1010_0101
+v045 = 0b1L
+---
+v043 = text fixed string - | 0o2000000000000000000000
+v044 = integer adaptable int 165 | 0b1010_0101
+v045 = integer fixed long 1 | 0b1L
+warning XINI1020 2:8
+===
+integers-016
+:ok
+===
+#xini 1
+v046 = 0X1F
+v047 = 0O17
+v048 = 0B101
+---
+v046 = text fixed string - | 0X1F
+v047 = text fixed string - | 0O17
+v048 = text fixed string - | 0B101
+warning XINI1024 2:8
+warning XINI1024 3:8
+warning XINI1024 4:8
+===
+integers-017
+:ok
+===
+#xini 1
+v049 = 0b
+v050 = 1__000
+v051 = _1
+---
+v049 = text fixed string - | 0b
+v050 = text fixed string - | 1__000
+v051 = text fixed string - | _1
+warning XINI1024 2:8
+===
+integers-018
+:ok
+===
+#xini 1
+v052 = 1_
+v053 = 1_L
+v054 = 0_1
+---
+v052 = text fixed string - | 1_
+v053 = text fixed string - | 1_L
+v054 = text fixed string - | 0_1
+===
+integers-019
+:ok
+===
+#xini 1
+v055 = 017
+v056 = 007
+v057 = 00
+---
+v055 = text fixed string - | 017
+v056 = text fixed string - | 007
+v057 = text fixed string - | 00
+===
+integers-020
+:ok
+===
+#xini 1
+v058 = -017
+v059 = 0x_FF
+v060 = 0xFF_
+---
+v058 = text fixed string - | -017
+v059 = text fixed string - | 0x_FF
+v060 = text fixed string - | 0xFF_
+===
+integers-021
+:ok
+===
+#xini 1
+v061 = 0x
+v062 = 0xG
+v063 = 0X
+---
+v061 = text fixed string - | 0x
+v062 = text fixed string - | 0xG
+v063 = text fixed string - | 0X
+===
+integers-022
+:ok
+===
+#xini 1
+v064 = 0o8
+v065 = 0b2
+v066 = - 5
+---
+v064 = text fixed string - | 0o8
+v065 = text fixed string - | 0b2
+v066 = text fixed string - | - 5
+===
+integers-023
+:ok
+===
+#xini 1
+v067 = +-5
+v068 = ５
+v069 = 1,000
+---
+v067 = text fixed string - | +-5
+v068 = text fixed string - | \u{FF15}
+v069 = text fixed string - | 1,000
+===
+integers-024
+:ok
+===
+#xini 1
+v070 = 8080x
+v071 = 255u8
+v072 = 5i64
+---
+v070 = text fixed string - | 8080x
+v071 = text fixed string - | 255u8
+v072 = text fixed string - | 5i64
+===
+integers-025
+:ok
+===
+#xini 1
+v073 = 1.5f32
+v074 = 1u
+v075 = 5i32
+---
+v073 = text fixed string - | 1.5f32
+v074 = text fixed string - | 1u
+v075 = text fixed string - | 5i32
+===
+integers-026
+:ok
+===
+#xini 1
+v076 = 7u64
+v077 = 1f64
+v078 = 1i8
+---
+v076 = text fixed string - | 7u64
+v077 = text fixed string - | 1f64
+v078 = text fixed string - | 1i8
+===
+integers-027
+:ok
+===
+#xini 1
+v079 = 1u16
+---
+v079 = text fixed string - | 1u16

@@ -1,0 +1,2 @@
+delay = text fixed string - | 40t
+warning XINI1032 4:9

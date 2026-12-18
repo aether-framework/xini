@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+[a]
+n: int = 1
+open fn f() -> int = 1

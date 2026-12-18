@@ -1,0 +1,242 @@
+===
+attribute
+:error
+===
+#xini 1
+#scripts allow
+script {
+    @volatile
+    extern fn now() -> long;
+}
+
+---
+error XINI2611 5:15
+===
+attribute-arguments
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    @allow("unused", "shadowing",)
+    fn f() -> int { 1 }
+}
+
+---
+===
+unknown-attribute
+:error
+===
+#xini 1
+#scripts allow
+script {
+    @inline
+    fn f() -> int { 1 }
+}
+
+---
+error XINI2116 4:6
+===
+pub-fn
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    pub fn f() -> int { 1 }
+}
+
+---
+warning XINI2812 4:5
+===
+fn-item-expression
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f(x: int) -> int = x + 1;
+}
+
+---
+===
+fn-item-unit-result
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() { }
+}
+
+---
+===
+struct-item
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int, y: int, }
+}
+
+---
+===
+struct-item-empty
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct E { }
+}
+
+---
+===
+enum-item
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    enum Shape { Dot, Circle(int), Rect { w: int, h: int }, }
+}
+
+---
+===
+enum-item-trailing-commas
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    enum Pair { Two(int, int,), Named { a: int, b: int, } }
+}
+
+---
+===
+const-item
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    const N: int = 3;
+}
+
+---
+===
+type-item
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    type Ports = List<int>;
+}
+
+---
+===
+impl-item
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+    impl P {
+        fn get(self) -> int { self.x }
+        fn add(self, d: int) -> int = self.x + d;
+        fn make(x: int) -> P { P { x } }
+    }
+}
+
+---
+===
+impl-attribute-on-method
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+    impl P {
+        @deprecated("use x")
+        fn get(self) -> int { self.x }
+    }
+}
+
+---
+===
+use-item
+:error
+===
+#xini 1
+#scripts allow
+script {
+    use app.base::helper;
+}
+
+---
+error XINI2513 4:9
+===
+use-item-alias
+:error
+===
+#xini 1
+#scripts allow
+script {
+    use app.base::helper as h;
+}
+
+---
+error XINI2513 4:9
+===
+extern-fn
+:error
+===
+#xini 1
+#scripts allow
+script {
+    extern fn lookup(name: string) -> int;
+}
+
+---
+error XINI2611 4:15
+===
+extern-clock
+:error
+===
+#xini 1
+#scripts allow
+script {
+    extern clock;
+}
+
+---
+error XINI2613 4:12
+===
+extern-random
+:error
+===
+#xini 1
+#scripts allow
+script {
+    extern random;
+}
+
+---
+error XINI2613 4:12
+===
+extern-env
+:error
+===
+#xini 1
+#scripts allow
+script {
+    extern env("HOME", "USER",);
+}
+
+---
+error XINI2613 4:16
+error XINI2613 4:24

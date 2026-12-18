@@ -1,0 +1,3 @@
+#xini 1
+#scripts allow
+script { fn f(a: int) -> int { let b = (a, a); let c = (b, b); let d = (c, c); let e = (d, d); let g = (e, e); let h = (g, g); let i = (h, h); let j = (i, i); let k = (j, j); let l = (k, k); let m = (l, l); let n = (m, m); let o = (n, n); let p = (o, o); let q = (p, p); let r = (q, q); let s = (r, r); 1 } }

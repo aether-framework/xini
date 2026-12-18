@@ -1,0 +1,7 @@
+error[XINI0006]: `mem:/app.xini` has no `#xini` marker, which this host requires
+ --> mem:/app.xini:1:1
+  |
+1 | k = 1
+  | ^
+  |
+  | = help: add `#xini 1` as the first line

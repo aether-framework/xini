@@ -1,0 +1,5 @@
+error[XINI1124]: `d` cannot be a unit name: it is a literal suffix
+ --> mem:/input.xini:2:12
+  |
+2 | unit Age { d = 1 }
+  |            ^

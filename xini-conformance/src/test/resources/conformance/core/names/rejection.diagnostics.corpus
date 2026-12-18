@@ -1,0 +1,128 @@
+===
+name-15
+:error
+===
+#xini 1
+a b = 1
+---
+error XINI1300 2:1
+===
+name-16
+:error
+===
+#xini 1
+a/b = 1
+---
+error XINI0029 2:2
+===
+name-17
+:error
+===
+#xini 1
+a:b = 1
+---
+error XINI1100 2:3
+===
+name-19
+:error
+===
+#xini 1
+a@b = 1
+---
+error XINI0029 2:2
+===
+name-20
+:error
+===
+#xini 1
+a+b = 1
+---
+error XINI0029 2:2
+===
+name-40
+:error
+===
+#xini 1
+a‌ = 1
+---
+error XINI0029 2:2
+===
+name-42
+:error
+===
+#xini 1
+a‍ = 1
+---
+error XINI0029 2:2
+===
+name-44
+:error
+===
+#xini 1
+a­ = 1
+---
+error XINI0029 2:2
+===
+name-46
+:error
+===
+#xini 1
+a﻿ = 1
+---
+error XINI0029 2:2
+===
+name-48
+:error
+===
+#xini 1
+a‮ = 1
+---
+error XINI1207 2:2
+===
+name-50
+:error
+===
+#xini 1
+a⁦ = 1
+---
+error XINI1207 2:2
+===
+name-52
+:error
+===
+#xini 1
+a  = 1
+---
+error XINI0029 2:2
+===
+name-54
+:error
+===
+#xini 1
+a😀 = 1
+---
+error XINI0029 2:2
+===
+name-56
+:error
+===
+#xini 1
+aⸯ = 1
+---
+error XINI0029 2:2
+===
+leading-hyphen
+:error
+===
+#xini 1
+-x = 1
+---
+error XINI0029 2:1
+===
+leading-arabic-digit
+:error
+===
+#xini 1
+٣a = 1
+---
+error XINI0029 2:1

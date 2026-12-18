@@ -1,0 +1,6 @@
+error[XINI0010]: malformed UTF-8 input at byte 8
+  |
+  | = note: in mem:/input.ini
+  | = help: pass the charset of the file to the loader, or save it as UTF-8
+
+error: aborting due to 1 previous error

@@ -1,0 +1,50 @@
+===
+ctor-qualified
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ Ticks::minute(2) }
+---
+a.r = Ticks 2minute
+===
+ctor-alias
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+script { type T = Ticks; }
+[a]
+r = ${ T::sec(2) }
+---
+a.r = Ticks 2sec
+===
+ctor-unit-named-max
+:ok
+===
+#xini 1
+#scripts allow
+unit Odd: long { one = 1, MAX = 10one }
+[a]
+r = ${ Odd::MAX }
+s = ${ Odd::MAX(2) }
+---
+a.r = Odd 9223372036854775807one
+a.s = Odd 2MAX
+===
+ctor-overflow
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: int = 2147483647; Health::heart(n) }
+---
+a.r ! XINI3001 [a.r]

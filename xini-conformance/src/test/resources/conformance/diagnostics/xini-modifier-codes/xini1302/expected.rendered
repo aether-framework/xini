@@ -1,0 +1,6 @@
+error[XINI1302]: `volatile` has no effect on a read-only key
+ --> mem:/input.xini:2:11
+  |
+2 | read-only volatile k = 1
+  | --------- ^^^^^^^^
+  | `read-only` is written here

@@ -1,0 +1,24 @@
+===
+missing-required-value
+:error
+===
+#xini 1
+port: int
+---
+error XINI1106 2:1
+===
+empty-optional
+:error
+===
+#xini 1
+x: int? =
+---
+error XINI1107 2:1
+===
+twice-optional
+:error
+===
+#xini 1
+x: int?? = 1
+---
+error XINI1116 2:4

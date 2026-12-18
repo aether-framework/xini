@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="configuration-problems-and-fixes" title="Configuration problems and fixes">
+    <link-summary>Match the first line of a XINI report to its cause, fix the line it points at, and check again.</link-summary>
+    <p>Find the message that a load or the check prints after the code, then follow its row to the fix. The
+        entries hold for XINI files: <path>.xini</path> files and files that start with <code>#xini 1</code>.</p>
+    <table>
+        <tr>
+            <td>The report says</td>
+            <td>Cause and fix</td>
+        </tr>
+        <tr>
+            <td><code>`server.port` expects `int`, found string `8080`</code></td>
+            <td>A value does not match its declared type</td>
+        </tr>
+        <tr>
+            <td><code>string is not closed; missing `&quot;`</code></td>
+            <td>A string is not closed</td>
+        </tr>
+        <tr>
+            <td><code>included file database.xini does not exist</code></td>
+            <td>An included file does not exist</td>
+        </tr>
+        <tr>
+            <td><code>key `server.port` is defined twice in this file</code></td>
+            <td>A key is defined twice</td>
+        </tr>
+        <tr>
+            <td><code>`40t` is text, not a `Ticks`; `gameplay.delay` has no declared type</code></td>
+            <td>A <tooltip term="unit">unit</tooltip> value stays text</td>
+        </tr>
+        <tr>
+            <td><code>this file contains 1 script forms that will not run: the host grants `deny`</code></td>
+            <td>A computed value is not computed</td>
+        </tr>
+        <tr>
+            <td><code>arrays of sections are reserved; use named sub-sections</code></td>
+            <td>Arrays of sections are reserved</td>
+        </tr>
+        <tr>
+            <td><code>`server.max_players` is read-only</code></td>
+            <td>The application cannot change a value</td>
+        </tr>
+        <tr>
+            <td><code>bare text `ada` is not allowed in a list or map; quote it</code></td>
+            <td><a href="write-lists-and-maps.topic" anchor="bare-names">Fix bare names in a list</a></td>
+        </tr>
+        <tr>
+            <td><code>unknown modifier</code></td>
+            <td><a href="mark-a-value-as-secret.topic" anchor="unknown-modifier">Fix an unknown <tooltip term="modifier">modifier</tooltip></a></td>
+        </tr>
+        <tr>
+            <td><code>`server.host` is not open for overriding</code></td>
+            <td><a href="override-a-value-from-another-file.topic" anchor="locked-key">Fix a key that the shared file locks</a></td>
+        </tr>
+        <tr>
+            <td><code>symbol `ENV` is not defined</code></td>
+            <td><a href="choose-values-by-environment.topic" anchor="undefined-symbol">Fix an undefined symbol</a></td>
+        </tr>
+    </table>
+    <chapter title="Run the check" id="run-the-check">
+        <p>Each fix ends with the check. It loads each <path>.xini</path> and <path>.ini</path> file inside
+            <path>config</path>, prints errors and warnings, and ends with exit status 1 when a file has an error.
+            Nothing is printed for a clean directory.</p>
+        <include from="lib.topic" element-id="cli-jar-source"/>
+        <code-block lang="shell" src="commands/check.sh"/>
+        <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. A <path>.xini</path> file without the
+            line <code>#xini 1</code> is still XINI, with the warning
+            <a href="language-levels.topic" anchor="no-marker"><code>XINI0005</code></a>. A <path>.ini</path> file
+            without that line is plain INI.</p>
+    </chapter>
+    <chapter title="XINI1102: a value does not match its declared type" id="type-mismatch">
+        <p>In the following file the key declares <code>int</code>, but its value stands in quotes.</p>
+        <code-block lang="ini" src="samples/howto-problems-type-mismatch.xini"/>
+        <p>The report starts with the following line.</p>
+        <code-block lang="plain text" src="samples/howto-problems-type-mismatch-headline.txt"/>
+        <p>A quoted value is text, so the load fails with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a>.</p>
+        <procedure title="Fix the value" id="fix-type-mismatch">
+            <step>
+                <p>Remove the quotes, as in <code>port: int = 8080</code>. If the key holds text, declare
+                    <code>string</code> instead.</p>
+            </step>
+            <step>
+                <p>Run the check again from the project directory.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p>The check prints nothing.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="XINI1000: a string is not closed" id="unclosed-string">
+        <p>In the following file the message of the day opens a quote and the line ends before the closing
+            quote.</p>
+        <code-block lang="ini" src="samples/howto-problems-unclosed-string.xini"/>
+        <p>The report starts with the following line.</p>
+        <code-block lang="plain text" src="samples/howto-problems-unclosed-string-headline.txt"/>
+        <p>The load fails with <a href="syntax-diagnostics.topic" anchor="XINI1000"><code>XINI1000</code></a> at the
+            opening quote. In a plain INI file under the default profile <code>ini-1</code> the same line is no error: the value
+            is the text <code>"Welcome aboard</code>, quote included.</p>
+        <procedure title="Close the string" id="fix-unclosed-string">
+            <step>
+                <p>Add the closing quote at the end of the value. For text over several lines, write a text
+                    block that opens with <code>"""</code> instead.</p>
+            </step>
+            <step>
+                <p>Run the check again.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p>The check prints nothing.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="XINI1403: an included file does not exist" id="missing-include">
+        <p>The following file includes <path>database.xini</path>, which is not in the directory.</p>
+        <code-block lang="ini" src="samples/howto-problems-missing-include.xini"/>
+        <p>The report starts with the following line.</p>
+        <code-block lang="plain text" src="samples/howto-problems-missing-include-headline.txt"/>
+        <p>The load fails with
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1403"><code>XINI1403</code></a>, and the
+            report points at the file name in the <code>#include</code> line.</p>
+        <procedure title="Point the include at the file" id="fix-missing-include">
+            <step>
+                <p>Correct the file name, or create the file. For a file that only some machines have, write
+                    <code>#include?</code> instead of <code>#include</code>.</p>
+            </step>
+            <step>
+                <p>Run the check again.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p>The check prints nothing.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="XINI1201: a key is defined twice" id="duplicate-key">
+        <p>The following file sets <code>port</code> twice in one section.</p>
+        <code-block lang="ini" src="samples/howto-problems-duplicate-key.xini"/>
+        <p>The report starts with the following line.</p>
+        <code-block lang="plain text" src="samples/howto-problems-duplicate-key-headline.txt"/>
+        <p>In a XINI file the second line fails with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1201"><code>XINI1201</code></a>, and the report
+            marks the first line too. A plain INI file under the default profile <code>ini-1</code> reports a warning instead and keeps both
+            lines.</p>
+        <procedure title="Keep one definition" id="fix-duplicate-key">
+            <step>
+                <p>Delete the line whose value is wrong. To change a value on one machine only, set it in a file
+                    of its own and include that file.</p>
+            </step>
+            <step>
+                <p>Run the check again.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p>The check prints nothing.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="XINI1032: a unit value stays text" id="untyped-unit">
+        <p>The following file declares the unit <code>Ticks</code>, but the key <code>delay</code> has no type.</p>
+        <code-block lang="ini" src="samples/howto-problems-untyped-unit.xini"/>
+        <p>The report starts with the following line.</p>
+        <code-block lang="plain text" src="samples/howto-problems-untyped-unit-headline.txt"/>
+        <p>The file loads, with the warning
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1032"><code>XINI1032</code></a>. The value is the
+            text <code>"40t"</code>, not 40 ticks, and the check ends with exit status 0.</p>
+        <procedure title="Give the key its unit type" id="fix-untyped-unit">
+            <step>
+                <p>Declare the type of the key, as in <code>delay: Ticks = 40t</code>. Quote the value instead when
+                    you want text.</p>
+            </step>
+            <step>
+                <p>Run the check again.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p>The warning is gone, and the check prints nothing.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="XINI2015: a computed value is not computed" id="script-not-granted">
+        <p>The following file asks for scripts with <code>#scripts allow</code> and computes
+            <code>max_players</code> from <code>slots</code>.</p>
+        <code-block lang="ini" src="samples/howto-problems-script-not-granted.xini"/>
+        <p>The report contains the following warning.</p>
+        <code-block lang="plain text" src="samples/howto-problems-script-not-granted-headline.txt"/>
+        <p>A script runs only when the file asks for it and the application grants it. A load that grants nothing
+            reports the info
+            <a href="header-and-include-diagnostics.topic" anchor="XINI0241"><code>XINI0241</code></a>, which says
+            the request is reduced to <code>deny</code>. The check reports neither, because it reads the scripts
+            without running them.</p>
+        <p>The load also reports the warning
+            <a href="syntax-diagnostics.topic" anchor="XINI2015"><code>XINI2015</code></a>. Confirm the result in
+            the application, because the warning stays for every file with a script.</p>
+        <procedure title="Get the value computed" id="fix-script-not-granted">
+            <step>
+                <p>Ask the owner of the application to grant scripts to the file. A grant of
+                    <code>allow</code> computes <code>max_players</code> as 64.</p>
+            </step>
+            <step>
+                <p>If the application must not run scripts, replace the script with the value, as in
+                    <code>max_players: int = 64</code>. Remove the line <code>#scripts allow</code> too, or a load that grants nothing reports the info
+                    <code>XINI0241</code>. Then run the check.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p>The check prints nothing.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="XINI1211: arrays of sections are reserved" id="reserved-name">
+        <p>The following file writes a section in double brackets, as some other configuration languages do.</p>
+        <code-block lang="ini" src="samples/howto-problems-reserved-name.xini"/>
+        <p>The report starts with the following line.</p>
+        <code-block lang="plain text" src="samples/howto-problems-reserved-name-headline.txt"/>
+        <p>In a XINI file the line fails with
+            <a href="syntax-diagnostics.topic" anchor="XINI1211"><code>XINI1211</code></a>. In a plain INI file
+            <code>[[servers]]</code> is a section whose name is <code>[servers]</code>, brackets included.</p>
+        <procedure title="Name each section" id="fix-reserved-name">
+            <step>
+                <p>Write one named section per server, such as <code>[servers.main]</code>, or one key whose value
+                    is a list.</p>
+            </step>
+            <step>
+                <p>Run the check again.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p>The check prints nothing.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="XINI4000: the application cannot change a value" id="read-only">
+        <p>The following file loads without a report, but it marks <code>max_players</code> as
+            <code>read-only</code>.</p>
+        <code-block lang="ini" src="samples/howto-problems-read-only.xini"/>
+        <p>When the application sets that key, the change is refused with the following error, and the file stays
+            as it was.</p>
+        <code-block lang="plain text" src="samples/howto-problems-read-only-headline.txt"/>
+        <p>The code is <a href="save-and-export-diagnostics.topic" anchor="XINI4000"><code>XINI4000</code></a>.
+            The modifier binds the application, not other files.</p>
+        <procedure title="Allow the change" id="fix-read-only">
+            <step>
+                <p>Remove <code>read-only</code> from the key if the application must change it. Otherwise change the
+                    value in the file.</p>
+            </step>
+            <step>
+                <p>Run the application again and repeat the change. It no longer fails with
+                    <code>XINI4000</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
+            <a href="declare-the-type-of-a-key.topic">Declare the type of a key</a>
+            <a href="give-a-number-its-unit.topic">Give a number its unit</a>
+            <a href="split-a-configuration-into-files.topic">Split a configuration into files</a>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+        </category>
+    </seealso>
+</topic>

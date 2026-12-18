@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "host": {"ceiling": "allow"}, "access": [{"get": "snapshot-call", "path": "bump"}], "snapshots": ["rendered", "facade"]}

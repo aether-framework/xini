@@ -1,0 +1,5 @@
+#xini 1
+#if true
+#define A 1
+k = ${A}
+#endif

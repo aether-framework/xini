@@ -1,0 +1,5 @@
+#xini 1
+
+[s]
+k: string = "v"
+l: List<int> = [1, 2]

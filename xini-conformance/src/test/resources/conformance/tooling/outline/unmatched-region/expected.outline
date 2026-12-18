@@ -1,0 +1,4 @@
+app NAMESPACE 2:1-5:6
+  open PACKAGE 3:1-3:13
+  a PROPERTY 4:1-4:6
+  b PROPERTY 5:1-5:6

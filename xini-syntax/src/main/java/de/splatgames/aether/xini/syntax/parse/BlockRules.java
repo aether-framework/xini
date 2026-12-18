@@ -1,0 +1,901 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.syntax.parse;
+
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.lex.TokenFlags;
+import de.splatgames.aether.nodes.parse.CompletedMarker;
+import de.splatgames.aether.nodes.parse.Marker;
+import de.splatgames.aether.nodes.parse.NestingScope;
+import de.splatgames.aether.nodes.parse.Parser;
+import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
+
+/**
+ * Parses script blocks, statements and control-flow expressions.
+ *
+ * <p>The statement loop is the single seam that later statement forms extend. Block-like expressions at statement
+ * start end at their closing brace, while the same forms remain ordinary operands elsewhere. Directly parsed forms
+ * open a prechecked nesting scope because they do not pass through Pratt parsing. Loop and function context is explicit
+ * and restored around every nested body. Instances are confined to one parser thread.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+final class BlockRules extends ParserBase<XiniKind> {
+
+    /**
+     * No loop may receive a jump.
+     */
+    private static final int LOOP_NONE = 0;
+
+    /**
+     * An unconditional loop may receive a valued break.
+     */
+    private static final int LOOP_VALUE = 1;
+
+    /**
+     * A conditional loop accepts only valueless jumps.
+     */
+    private static final int LOOP_OTHER = 2;
+
+    /**
+     * Shared script-region state.
+     */
+    @NotNull
+    private final ScriptContext context;
+
+    /**
+     * Expression rules used for every head and body expression.
+     */
+    @NotNull
+    private final ExpressionRules expressions;
+
+    /**
+     * Pattern rules used by bindings, loops and match arms.
+     */
+    @NotNull
+    private final PatternRules patterns;
+
+    /**
+     * Type rules used by typed local bindings.
+     */
+    @NotNull
+    private final ScriptTypeRules types;
+
+    /**
+     * Statement and item rules installed after mutually recursive construction.
+     */
+    @Nullable
+    private ScriptRules items;
+
+    /**
+     * Whether return is valid in the current body.
+     */
+    private boolean functionContext;
+
+    /**
+     * Kind of loop targeted by a jump in the current body.
+     */
+    private int loopContext = LOOP_NONE;
+
+    /**
+     * Whether the most recent statement-list parse ended in a tail expression.
+     */
+    private boolean tail;
+
+    /**
+     * Raw index of the final statement terminator when no tail exists.
+     */
+    private int lastStatementToken = -1;
+
+    /**
+     * Creates block rules over one parser and the mutually recursive rule families.
+     *
+     * @param parser parser to drive
+     * @param context shared script state
+     * @param expressions expression rules
+     * @param patterns pattern rules
+     * @param types type rules
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    BlockRules(@NotNull final Parser parser,
+               @NotNull final ScriptContext context,
+               @NotNull final ExpressionRules expressions,
+               @NotNull final PatternRules patterns,
+               @NotNull final ScriptTypeRules types) {
+        super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
+        this.context = Objects.requireNonNull(context, "context");
+        this.expressions = Objects.requireNonNull(expressions, "expressions");
+        this.patterns = Objects.requireNonNull(patterns, "patterns");
+        this.types = Objects.requireNonNull(types, "types");
+    }
+
+    /**
+     * Installs the mutually recursive statement and item rules once construction is complete.
+     *
+     * @param items rules bound to the same parser and context
+     * @throws NullPointerException if {@code items} is {@code null}
+     * @throws IllegalStateException if rules were already installed
+     */
+    void items(@NotNull final ScriptRules items) {
+        if (this.items != null) {
+            throw new IllegalStateException("script item rules are already installed");
+        }
+        this.items = Objects.requireNonNull(items, "items");
+    }
+
+    /**
+     * Parses statements and an optional tail expression through the active bound.
+     *
+     * <p>A block-like statement needs no semicolon: a following token that starts a {@code let} or an expression
+     * belongs to the next statement. Every recovery branch consumes a token before continuing, including an unmatched
+     * block opener that produced a zero-width error.
+     */
+    void statements() {
+        this.tail = false;
+        this.lastStatementToken = -1;
+        final int start = this.parser().currentIndex();
+        while (!this.context.atBound()) {
+            this.context.poll(this.parser().currentIndex() - start);
+            final int before = this.parser().position();
+            final ScriptRules itemRules = this.requireItems();
+            if (this.context.kind() == XiniKind.LET) {
+                this.letStatement();
+                continue;
+            }
+            if (itemRules.startsItem()) {
+                itemRules.misplacedItem();
+                continue;
+            }
+            if (!isBlockLikeStart(this.context.kind()) && this.assignmentStatement()) {
+                continue;
+            }
+            if (this.context.kind() == XiniKind.SEMI) {
+                final Marker empty = this.open();
+                this.lastStatementToken = this.parser().currentIndex();
+                this.bump();
+                this.complete(empty, XiniKind.EMPTY_STMT);
+                continue;
+            }
+
+            final boolean blockLike = isBlockLikeStart(this.context.kind());
+            final CompletedMarker expression = blockLike ? this.scopedBlockLike() : this.expressions.expression();
+            if (this.context.atBound()) {
+                this.tail = true;
+                return;
+            }
+            this.finishExpressionStatement(expression, blockLike, before);
+        }
+    }
+
+    /**
+     * Parses one {@code let} statement.
+     */
+    private void letStatement() {
+        final Marker binding = this.open();
+        this.bump();
+        if (this.context.kind() == XiniKind.MUT) {
+            this.bump();
+            if (this.context.kind() == XiniKind.IDENT) {
+                final Marker pattern = this.open();
+                this.context.name();
+                this.complete(pattern, XiniKind.BINDING_PATTERN);
+            } else {
+                this.context.expected("a name", "`mut` stands directly before a single name");
+                this.patterns.pattern();
+            }
+        } else {
+            this.patterns.pattern();
+        }
+        if (this.context.kind() == XiniKind.COLON) {
+            this.bump();
+            this.types.type();
+        }
+        if (this.context.kind() == XiniKind.EQUALS) {
+            this.bump();
+        } else {
+            this.context.expected("`=`", "a `let` needs a value");
+        }
+        this.expressions.expression();
+        this.statementSemicolon();
+        this.complete(binding, XiniKind.LET_STMT);
+    }
+
+    /**
+     * Parses one assignment statement when the statement is assignment-shaped.
+     *
+     * @return whether an assignment was parsed
+     */
+    private boolean assignmentStatement() {
+        final int operator = this.scanAssignment();
+        if (operator < 0) {
+            return false;
+        }
+        final Marker assignment = this.open();
+        final boolean rightShiftEquals = this.context.kindAt(operator) == XiniKind.GT;
+        final int previous = this.context.narrow(operator);
+        this.expressions.assignmentPlace(rightShiftEquals);
+        if (!this.context.atBound()) {
+            this.context.expected("an assignment operator",
+                    "only a local, a field, an index or a key path can be assigned");
+            this.context.skipTo(operator);
+        }
+        this.context.widen(previous);
+        if (this.context.kind() == XiniKind.GT) {
+            this.parser().bumpGlued(XiniKind.SHR_EQ.kind(), 3);
+        } else {
+            this.bump();
+        }
+        this.expressions.expression();
+        this.statementSemicolon();
+        this.complete(assignment, XiniKind.ASSIGN_STMT);
+        return true;
+    }
+
+    /**
+     * Completes an expression statement and recovers from a missing terminator.
+     *
+     * @param expression completed expression
+     * @param blockLike whether the expression is block-like
+     * @param before parser position before the statement
+     */
+    private void finishExpressionStatement(@NotNull final CompletedMarker expression, final boolean blockLike,
+                                           final int before) {
+        final Marker statement = expression.precede();
+        if (this.context.kind() == XiniKind.SEMI) {
+            this.lastStatementToken = this.parser().currentIndex();
+            this.bump();
+            this.complete(statement, XiniKind.EXPR_STMT);
+            return;
+        }
+        this.complete(statement, XiniKind.EXPR_STMT);
+        this.lastStatementToken = -1;
+        if (blockLike) {
+            if (this.context.kind() != XiniKind.LET && !startsExpression(this.context.kind())) {
+                this.context.expected("`;` or the end of the block",
+                        "wrap the block expression in parentheses to use its value");
+                this.skipStatement();
+            }
+            if (this.parser().position() == before && !this.context.atBound()) {
+                this.consumeErrorToken();
+            }
+            return;
+        }
+        this.context.expected("`;` or the end of the block", null);
+        this.skipStatement();
+        if (this.parser().position() == before && !this.context.atBound()) {
+            this.consumeErrorToken();
+        }
+    }
+
+    /**
+     * Parses a matched braced block.
+     *
+     * @return completed block or an error node when the opener is unmatched
+     */
+    @NotNull
+    CompletedMarker block() {
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
+        if (this.context.kind() != XiniKind.L_BRACE || closer < 0) {
+            this.context.expected("a block", null);
+            return this.complete(this.open(), XiniKind.ERROR);
+        }
+        final Marker block = this.open();
+        this.bump();
+        final int previousBound = this.context.narrow(closer);
+        final int savedChain = this.context.openChain();
+        final boolean savedTail = this.tail;
+        final int savedLastStatementToken = this.lastStatementToken;
+        this.context.chain(0);
+        this.statements();
+        this.tail = savedTail;
+        this.lastStatementToken = savedLastStatementToken;
+        this.context.chain(savedChain);
+        this.context.widen(previousBound);
+        if (!this.context.atBound() && this.parser().currentIndex() == closer) {
+            this.bump();
+        }
+        return this.complete(block, XiniKind.BLOCK_EXPR);
+    }
+
+    /**
+     * Parses a block-like expression at its keyword or opening brace.
+     *
+     * @return completed expression or recovery node
+     */
+    @NotNull
+    CompletedMarker blockLike() {
+        return switch (this.context.kind()) {
+            case L_BRACE -> this.block();
+            case IF -> this.ifExpression();
+            case MATCH -> this.matchExpression();
+            case LOOP -> this.loopExpression();
+            case WHILE -> this.whileExpression();
+            case FOR -> this.forExpression();
+            default -> {
+                this.context.expected("a block expression", null);
+                yield this.complete(this.open(), XiniKind.ERROR);
+            }
+        };
+    }
+
+    /**
+     * Opens the parser scope that a directly parsed block-like expression does not receive from Pratt parsing.
+     *
+     * @return completed expression or bounded depth-recovery node
+     * @throws IllegalStateException if the framework refuses a scope accepted by the explicit depth check
+     */
+    @NotNull
+    CompletedMarker scopedBlockLike() {
+        if (this.parser().depth() >= this.parser().options().maxNesting()) {
+            return this.refusedBlockLike();
+        }
+        try (final NestingScope scope = this.nest()) {
+            if (scope.overflowed()) {
+                throw new IllegalStateException("script depth precheck allowed a parser overflow");
+            }
+            return this.blockLike();
+        }
+    }
+
+    /**
+     * Retains one refused directly parsed expression without entering framework overflow recovery.
+     *
+     * @return recovery node covering a matched group or the introducing keyword
+     */
+    @NotNull
+    private CompletedMarker refusedBlockLike() {
+        final int index = this.parser().currentIndex();
+        this.context.tooDeep(index, false);
+        final Marker error = this.open();
+        final int closer = this.context.closer(index);
+        if (closer > index) {
+            do {
+                this.context.poll(this.parser().currentIndex() - index);
+                this.bump();
+            } while (!this.context.atBound() && this.parser().currentIndex() <= closer);
+        } else if (!this.context.atBound()) {
+            this.bump();
+        }
+        return this.complete(error, XiniKind.ERROR);
+    }
+
+    /**
+     * Parses a return, break or continue expression.
+     *
+     * @return completed jump expression
+     */
+    @NotNull
+    CompletedMarker jump() {
+        final XiniKind keyword = this.context.kind();
+        final int keywordIndex = this.parser().currentIndex();
+        final Marker jump = this.open();
+        if (keyword == XiniKind.RETURN && !this.functionContext) {
+            this.report(XiniScriptSyntaxCodes.RETURN_OUTSIDE_FUNCTION, keywordIndex);
+        } else if ((keyword == XiniKind.BREAK || keyword == XiniKind.CONTINUE)
+                && this.loopContext == LOOP_NONE) {
+            this.report(XiniScriptSyntaxCodes.JUMP_OUTSIDE_LOOP, keywordIndex);
+        }
+        this.bump();
+        if (keyword != XiniKind.CONTINUE && startsExpression(this.context.kind())
+                && (this.context.kind() != XiniKind.L_BRACE || this.expressions.braceOperandAllowed())) {
+            final int operand = this.parser().currentIndex();
+            if (keyword == XiniKind.BREAK && this.loopContext == LOOP_OTHER) {
+                this.report(XiniScriptSyntaxCodes.JUMP_OUTSIDE_LOOP, operand);
+            }
+            this.expressions.expressionOpen();
+        }
+        final XiniKind node = keyword == XiniKind.RETURN ? XiniKind.RETURN_EXPR
+                : keyword == XiniKind.BREAK ? XiniKind.BREAK_EXPR : XiniKind.CONTINUE_EXPR;
+        return this.complete(jump, node);
+    }
+
+    /**
+     * Returns whether the most recently parsed statement list has a tail expression.
+     *
+     * @return {@code true} when its final child is an expression node
+     */
+    boolean hasTail() {
+        return this.tail;
+    }
+
+    /**
+     * Returns the token to label for a missing tail expression.
+     *
+     * @return final statement terminator index, or {@code -1}
+     */
+    int lastStatementToken() {
+        return this.lastStatementToken;
+    }
+
+    /**
+     * Sets the function and loop context at a script-body entry.
+     *
+     * @param function whether returns are accepted
+     */
+    void bodyContext(final boolean function) {
+        this.functionContext = function;
+        this.loopContext = LOOP_NONE;
+    }
+
+    /**
+     * Enters a declaration body and returns the encoded previous context.
+     *
+     * @param function whether returns are accepted
+     * @return context token for {@link #restoreContext(int)}
+     */
+    int enterBody(final boolean function) {
+        final int saved = (this.functionContext ? 4 : 0) | this.loopContext;
+        this.bodyContext(function);
+        return saved;
+    }
+
+    /**
+     * Records a statement terminator for missing-tail diagnostics.
+     *
+     * @param rawIndex raw semicolon index
+     */
+    void statementTerminated(final int rawIndex) {
+        this.tail = false;
+        this.lastStatementToken = rawIndex;
+    }
+
+    /**
+     * Requires a statement semicolon and skips malformed trailing statement text.
+     */
+    void statementSemicolon() {
+        if (this.context.kind() == XiniKind.SEMI) {
+            final int token = this.parser().currentIndex();
+            this.bump();
+            this.statementTerminated(token);
+            return;
+        }
+        this.context.expected("`;`", null);
+        int cursor = this.parser().currentIndex();
+        final int start = cursor;
+        while (this.context.kindAt(cursor) != XiniKind.EOF
+                && this.context.kindAt(cursor) != XiniKind.SEMI) {
+            this.context.poll(cursor - start);
+            final int closer = this.context.closer(cursor);
+            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
+        }
+        this.context.skipTo(cursor);
+        if (this.context.kind() == XiniKind.SEMI) {
+            final int token = this.parser().currentIndex();
+            final Marker error = this.open();
+            this.bump();
+            this.complete(error, XiniKind.ERROR);
+            this.statementTerminated(token);
+        }
+    }
+
+    /**
+     * Enters a closure body and returns the encoded previous context.
+     *
+     * @return context token for {@link #restoreContext(int)}
+     */
+    int enterClosure() {
+        final int saved = (this.functionContext ? 4 : 0) | this.loopContext;
+        this.functionContext = true;
+        this.loopContext = LOOP_NONE;
+        return saved;
+    }
+
+    /**
+     * Restores a context token returned by {@link #enterClosure()}.
+     *
+     * @param saved encoded function and loop context
+     */
+    void restoreContext(final int saved) {
+        this.functionContext = (saved & 4) != 0;
+        this.loopContext = saved & 3;
+    }
+
+    /**
+     * Parses a flat if/else-if/else expression.
+     *
+     * @return completed if expression
+     */
+    @NotNull
+    private CompletedMarker ifExpression() {
+        final Marker expression = this.open();
+        final int start = this.parser().currentIndex();
+        boolean first = true;
+        while (first || (this.context.kind() == XiniKind.ELSE
+                && this.context.kindAt(this.context.next(this.parser().currentIndex())) == XiniKind.IF)) {
+            this.context.poll(this.parser().currentIndex() - start);
+            final Marker arm = this.open();
+            if (!first) {
+                this.bump();
+            }
+            first = false;
+            this.bump();
+            this.condition();
+            this.requiredBlock();
+            this.complete(arm, XiniKind.IF_ARM);
+        }
+        if (this.context.kind() == XiniKind.ELSE) {
+            final Marker arm = this.open();
+            this.bump();
+            if (this.context.kind() == XiniKind.L_BRACE
+                    && this.context.closer(this.parser().currentIndex()) >= 0) {
+                this.block();
+            } else {
+                this.context.expected("`if` or a block", null);
+                this.complete(this.open(), XiniKind.ERROR);
+            }
+            this.complete(arm, XiniKind.ELSE_ARM);
+        }
+        return this.complete(expression, XiniKind.IF_EXPR);
+    }
+
+    /**
+     * Parses an ordinary or pattern-binding control-flow condition.
+     */
+    private void condition() {
+        if (this.context.kind() != XiniKind.LET) {
+            this.expressions.expressionNoStruct();
+            return;
+        }
+        final Marker condition = this.open();
+        this.bump();
+        this.patterns.pattern();
+        if (this.context.kind() == XiniKind.EQUALS) {
+            this.bump();
+        } else {
+            this.context.expected("`=`", null);
+        }
+        this.expressions.letScrutinee();
+        this.complete(condition, XiniKind.LET_CONDITION);
+    }
+
+    /**
+     * Parses a match expression and every arm inside its matched brace.
+     *
+     * @return completed match expression
+     */
+    @NotNull
+    private CompletedMarker matchExpression() {
+        final Marker match = this.open();
+        this.bump();
+        this.expressions.expressionNoStruct();
+        if (this.context.kind() != XiniKind.L_BRACE
+                || this.context.closer(this.parser().currentIndex()) < 0) {
+            this.context.expected("`{`", null);
+            this.complete(this.open(), XiniKind.ERROR);
+            return this.complete(match, XiniKind.MATCH_EXPR);
+        }
+        final int closer = this.context.closer(this.parser().currentIndex());
+        this.bump();
+        final int previousBound = this.context.narrow(closer);
+        final int savedChain = this.context.openChain();
+        final int start = this.parser().currentIndex();
+        this.context.chain(0);
+        while (!this.context.atBound()) {
+            this.context.poll(this.parser().currentIndex() - start);
+            final int before = this.parser().position();
+            this.matchArm(closer);
+            if (this.parser().position() == before && !this.context.atBound()) {
+                this.consumeErrorToken();
+            }
+        }
+        this.context.chain(savedChain);
+        this.context.widen(previousBound);
+        if (!this.context.atBound() && this.parser().currentIndex() == closer) {
+            this.bump();
+        }
+        return this.complete(match, XiniKind.MATCH_EXPR);
+    }
+
+    /**
+     * Parses one match arm through its optional trailing comma.
+     *
+     * @param bound raw arm-list closer
+     */
+    private void matchArm(final int bound) {
+        final Marker arm = this.open();
+        this.patterns.pattern();
+        if (this.context.kind() == XiniKind.IF) {
+            final Marker guard = this.open();
+            this.bump();
+            this.expressions.expressionOpen();
+            this.complete(guard, XiniKind.MATCH_GUARD);
+        }
+        if (this.context.kind() != XiniKind.FAT_ARROW) {
+            this.context.expected("`=>`", null);
+            this.skipArm(bound);
+            this.complete(arm, XiniKind.MATCH_ARM);
+            return;
+        }
+        this.bump();
+        final boolean blockLike = isBlockLikeStart(this.context.kind());
+        if (blockLike) {
+            this.scopedBlockLike();
+        } else {
+            this.expressions.expression();
+        }
+        if (this.context.kind() == XiniKind.COMMA) {
+            this.bump();
+        } else if (!this.context.atBound() && !blockLike) {
+            this.context.expected("`,` or `}`", null);
+            this.skipArm(bound);
+        }
+        this.complete(arm, XiniKind.MATCH_ARM);
+    }
+
+    /**
+     * Parses an unconditional loop expression.
+     *
+     * @return completed loop expression
+     */
+    @NotNull
+    private CompletedMarker loopExpression() {
+        final Marker loop = this.open();
+        this.bump();
+        this.loopBlock(LOOP_VALUE);
+        return this.complete(loop, XiniKind.LOOP_EXPR);
+    }
+
+    /**
+     * Parses a conditional loop expression.
+     *
+     * @return completed while expression
+     */
+    @NotNull
+    private CompletedMarker whileExpression() {
+        final Marker loop = this.open();
+        this.bump();
+        this.condition();
+        this.loopBlock(LOOP_OTHER);
+        return this.complete(loop, XiniKind.WHILE_EXPR);
+    }
+
+    /**
+     * Parses an iteration expression with an optional explicit range.
+     *
+     * @return completed for expression
+     */
+    @NotNull
+    private CompletedMarker forExpression() {
+        final Marker loop = this.open();
+        this.bump();
+        this.patterns.pattern();
+        if (this.context.kind() == XiniKind.IN) {
+            this.bump();
+        } else {
+            this.context.expected("`in`", null);
+        }
+        final CompletedMarker iterable = this.expressions.expressionNoStruct();
+        if (this.context.kind() == XiniKind.DOT_DOT || this.context.kind() == XiniKind.DOT_DOT_EQ) {
+            final Marker range = iterable.precede();
+            this.bump();
+            this.expressions.expressionNoStruct();
+            this.complete(range, XiniKind.RANGE_EXPR);
+        }
+        this.loopBlock(LOOP_OTHER);
+        return this.complete(loop, XiniKind.FOR_EXPR);
+    }
+
+    /**
+     * Parses a required loop block under a temporary jump context.
+     *
+     * @param loopKind loop-context constant
+     */
+    private void loopBlock(final int loopKind) {
+        final int saved = this.loopContext;
+        this.loopContext = loopKind;
+        try {
+            this.requiredBlock();
+        } finally {
+            this.loopContext = saved;
+        }
+    }
+
+    /**
+     * Parses a matched required block or inserts a zero-width error node.
+     */
+    private void requiredBlock() {
+        if (this.context.kind() == XiniKind.L_BRACE
+                && this.context.closer(this.parser().currentIndex()) >= 0) {
+            this.block();
+            return;
+        }
+        this.context.expected("a block", null);
+        this.complete(this.open(), XiniKind.ERROR);
+    }
+
+    /**
+     * Scans one statement for its first level-zero assignment operator.
+     *
+     * <p>Matched bracket groups are jumped forward. The scan stops before control-flow forms whose own pattern binding
+     * may contain an equals sign, so every token is inspected at its own nesting level at most once.
+     *
+     * @return raw operator index, or {@code -1} when the statement is not assignment-shaped
+     */
+    private int scanAssignment() {
+        int cursor = this.parser().currentIndex();
+        final int start = cursor;
+        while (this.context.kindAt(cursor) != XiniKind.EOF) {
+            this.context.poll(cursor - start);
+            final XiniKind kind = this.context.kindAt(cursor);
+            final int flags = this.parser().tokens().flags(cursor);
+            if ((flags & (TokenFlags.MALFORMED | TokenFlags.UNTERMINATED)) != 0
+                    || kind == XiniKind.ERROR_TOKEN || kind == XiniKind.SEMI
+                    || kind == XiniKind.IF || kind == XiniKind.WHILE) {
+                return -1;
+            }
+            final int closer = this.context.closer(cursor);
+            if (closer > cursor) {
+                cursor = this.context.next(closer);
+                continue;
+            }
+            if (kind == XiniKind.GT) {
+                final int second = this.context.next(cursor);
+                final int equals = this.context.next(second);
+                if (this.context.kindAt(second) == XiniKind.GT
+                        && this.context.kindAt(equals) == XiniKind.EQUALS
+                        && (this.parser().tokens().flags(cursor) & TokenFlags.JOINT_WITH_NEXT) != 0
+                        && (this.parser().tokens().flags(second) & TokenFlags.JOINT_WITH_NEXT) != 0) {
+                    return cursor;
+                }
+            }
+            if (XiniKindSets.ASSIGNMENT_OPERATORS.contains(kind.kind())) {
+                if (kind != XiniKind.EQUALS) {
+                    return cursor;
+                }
+                int previous = cursor - 1;
+                while (previous >= start && this.parser().tokens().kind(previous).isTrivia()) {
+                    this.context.poll(cursor - previous);
+                    previous--;
+                }
+                if (previous < start || this.context.kindAt(previous) != XiniKind.GT
+                        || (this.parser().tokens().flags(previous) & TokenFlags.JOINT_WITH_NEXT) == 0) {
+                    return cursor;
+                }
+            }
+            cursor = this.context.next(cursor);
+        }
+        return -1;
+    }
+
+    /**
+     * Returns the installed mutually recursive statement rules.
+     *
+     * @return non-null item rules
+     * @throws IllegalStateException if construction did not install the rules
+     */
+    @NotNull
+    private ScriptRules requireItems() {
+        if (this.items == null) {
+            throw new IllegalStateException("script item rules were not installed");
+        }
+        return this.items;
+    }
+
+    /**
+     * Skips malformed statement text to a semicolon or the active bound.
+     */
+    private void skipStatement() {
+        int cursor = this.parser().currentIndex();
+        final int start = cursor;
+        while (this.context.kindAt(cursor) != XiniKind.EOF
+                && this.context.kindAt(cursor) != XiniKind.SEMI) {
+            this.context.poll(cursor - start);
+            final int closer = this.context.closer(cursor);
+            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
+        }
+        this.context.skipTo(cursor);
+        if (this.context.kind() == XiniKind.SEMI) {
+            final Marker error = this.open();
+            this.lastStatementToken = this.parser().currentIndex();
+            this.bump();
+            this.complete(error, XiniKind.ERROR);
+        }
+    }
+
+    /**
+     * Skips a malformed match arm to its next top-level comma or the arm-list bound.
+     *
+     * @param bound raw arm-list closer
+     */
+    private void skipArm(final int bound) {
+        int cursor = this.parser().currentIndex();
+        final int start = cursor;
+        while (cursor < bound && this.context.kindAt(cursor) != XiniKind.COMMA) {
+            this.context.poll(cursor - start);
+            final int closer = this.context.closer(cursor);
+            cursor = closer > cursor && closer < bound ? this.context.next(closer) : this.context.next(cursor);
+        }
+        this.context.skipTo(cursor);
+        if (this.context.kind() == XiniKind.COMMA) {
+            this.bump();
+        }
+    }
+
+    /**
+     * Reports one context diagnostic at a raw token index.
+     *
+     * @param code diagnostic declaration
+     * @param rawIndex labelled raw token index
+     * @throws NullPointerException if {@code code} is {@code null}
+     */
+    private void report(@NotNull final XiniScriptSyntaxCodes code, final int rawIndex) {
+        Objects.requireNonNull(code, "code");
+        this.context.report(Diagnostic.builder(code, code.message())
+                .label(Label.primary(this.span(rawIndex)))
+                .build());
+    }
+
+    /**
+     * Creates a source span for one raw token.
+     *
+     * @param rawIndex raw token index
+     * @return token span
+     */
+    @NotNull
+    private Span span(final int rawIndex) {
+        return Span.of(this.parser().tokens().unitId(rawIndex), this.parser().tokens().start(rawIndex),
+                this.parser().tokens().end(rawIndex));
+    }
+
+    /**
+     * Consumes one unexpected token in a recovery node.
+     */
+    private void consumeErrorToken() {
+        final Marker error = this.open();
+        this.bump();
+        this.complete(error, XiniKind.ERROR);
+    }
+
+    /**
+     * Tests whether a token begins a block-like expression.
+     *
+     * @param kind declaration kind
+     * @return whether statement parsing applies the block-like termination rule
+     */
+    private static boolean isBlockLikeStart(@NotNull final XiniKind kind) {
+        return kind == XiniKind.L_BRACE || kind == XiniKind.IF || kind == XiniKind.MATCH
+                || kind == XiniKind.LOOP || kind == XiniKind.WHILE || kind == XiniKind.FOR;
+    }
+
+    /**
+     * Tests whether a token can begin an expression, such as the operand of a jump or the statement after a block.
+     *
+     * @param kind declaration kind
+     * @return whether an expression begins here
+     */
+    private static boolean startsExpression(@NotNull final XiniKind kind) {
+        return switch (kind) {
+            case INT_LITERAL, FLOAT_LITERAL, DURATION_LITERAL, SIZE_LITERAL, UNIT_LITERAL,
+                    STRING, RAW_STRING, TEXT_BLOCK, RAW_TEXT_BLOCK, TEMPLATE_START,
+                    TRUE, FALSE, IDENT, SELF, SUPER, ROOT, L_PAREN, L_BRACKET, L_BRACE,
+                    IF, MATCH, LOOP, WHILE, FOR, PIPE, PIPE_PIPE, MINUS, BANG,
+                    RETURN, BREAK, CONTINUE -> true;
+            default -> false;
+        };
+    }
+}

@@ -1,0 +1,31 @@
+<plugin>
+    <groupId>de.splatgames.aether.nodes</groupId>
+    <artifactId>aether-nodes-maven-plugin</artifactId>
+    <version>${it.nodes.version}</version>
+    <executions>
+        <execution>
+            <id>check-configuration</id>
+            <!-- The goal binds to generate-sources by default; a check belongs at the start. -->
+            <phase>validate</phase>
+            <goals>
+                <goal>compile</goal>
+            </goals>
+            <configuration>
+                <!-- Configuration files live with the resources, not in src/main/xini. -->
+                <sourceDirectories>
+                    <sourceDirectory>src/main/resources</sourceDirectory>
+                </sourceDirectories>
+                <!-- The check publishes nothing to compile. -->
+                <outputKind>RESOURCES</outputKind>
+            </configuration>
+        </execution>
+    </executions>
+    <dependencies>
+        <!-- The XINI check driver is a dependency of the plugin, not of the project. -->
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-cli</artifactId>
+            <version>${it.xini.version}</version>
+        </dependency>
+    </dependencies>
+</plugin>

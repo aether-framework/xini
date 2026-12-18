@@ -1,0 +1,8 @@
+===
+closed-without-blank
+:error
+===
+#xini 1
+t = "a"; note
+---
+error XINI0026 2:8

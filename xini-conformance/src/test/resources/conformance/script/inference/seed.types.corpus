@@ -1,0 +1,19 @@
+===
+forms-and-secret
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn answer() -> int { 42 }
+}
+[app]
+port: int = 8080
+name = demo
+sum = ${ 1 + 2 }
+secret token: string = HUSH-token
+---
+app.port = int data declared
+app.name = string data
+app.sum = int computed runs
+app.token = string data declared secret

@@ -1,0 +1,34 @@
+===
+closure-solved-by-call
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let f = |x| x + 1; f(2L) }
+b = ${ let g = |x| x; g(1.5) }
+---
+t.a = long computed runs
+t.b = double computed runs
+===
+closure-annotated
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let f = |x: int| -> long { x.to<long>() }; f(1) }
+---
+t.a = long computed runs
+===
+closure-into-map
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ [1, 2, 3].map(|x| x * 2) }
+b = ${ [1L, 2L].map(|x| x + 1) }
+---
+t.a = List<int> computed runs
+t.b = List<long> computed runs

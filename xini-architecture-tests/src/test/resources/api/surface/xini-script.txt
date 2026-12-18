@@ -1,0 +1,2381 @@
+# Public and protected API of xini-script as compiled: one block per type, members indented. Generated, never edited.
+# A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+experimental public record de.splatgames.aether.xini.script.CheckedScript @ApiStatus.Experimental
+    component definition
+    component type
+    component body
+    component reads
+    component facts
+    public constructor(de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.xini.script.check.CheckedBody, de.splatgames.aether.xini.script.name.ReadSet, java.util.Map<de.splatgames.aether.xini.script.name.ConfigurationTarget$Key, de.splatgames.aether.xini.script.type.KeyFacts>)
+    public method body(): de.splatgames.aether.xini.script.check.CheckedBody
+    public method definition(): de.splatgames.aether.xini.script.name.KeyDefinition
+    public final method equals(java.lang.Object): boolean
+    public method facts(): java.util.Map<de.splatgames.aether.xini.script.name.ConfigurationTarget$Key, de.splatgames.aether.xini.script.type.KeyFacts>
+    public final method hashCode(): int
+    public method reads(): de.splatgames.aether.xini.script.name.ReadSet
+    public method secretReads(): java.util.List<de.splatgames.aether.xini.script.name.ReadSite>
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.EffectSet @ApiStatus.Experimental
+    component readsSecret
+    component readsDynamically
+    component usesHost
+    component isVolatile
+    component writesOpen
+    public static final field NONE: EffectSet
+    public constructor(boolean, boolean, boolean, boolean, boolean)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method isVolatile(): boolean
+    public method readsDynamically(): boolean
+    public method readsSecret(): boolean
+    public final method toString(): java.lang.String
+    public method usesHost(): boolean
+    public method writesOpen(): boolean
+
+experimental public record de.splatgames.aether.xini.script.ItemRef @ApiStatus.Experimental
+    component file
+    component owner
+    component name
+    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.lang.String)
+    public constructor(de.splatgames.aether.xini.model.query.FileKey, @Nullable java.lang.String, java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public method file(): de.splatgames.aether.xini.model.query.FileKey
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public method owner(): @Nullable java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.KeyDependencies @ApiStatus.Experimental
+    public static method create(java.util.List<de.splatgames.aether.xini.script.name.KeyDefinition>, java.util.BitSet, int[][], java.util.BitSet): KeyDependencies @ApiStatus.Internal
+    public method direct(de.splatgames.aether.xini.script.name.KeyDefinition): java.util.List<de.splatgames.aether.xini.script.name.KeyDefinition>
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method isCyclic(de.splatgames.aether.xini.script.name.KeyDefinition): boolean
+    public method toString(): java.lang.String
+    public method transitive(de.splatgames.aether.xini.script.name.KeyDefinition): java.util.List<de.splatgames.aether.xini.script.name.KeyDefinition>
+
+experimental public final class de.splatgames.aether.xini.script.ScriptEffects @ApiStatus.Experimental
+    public static method create(java.util.Map<de.splatgames.aether.xini.script.name.KeyDefinition, EffectSet>, java.util.Map<ItemRef, EffectSet>, java.util.Set<de.splatgames.aether.xini.script.name.KeyDefinition>): ScriptEffects @ApiStatus.Internal
+    public static method create(java.util.Map<de.splatgames.aether.xini.script.name.KeyDefinition, EffectSet>, java.util.Map<ItemRef, EffectSet>, java.util.Set<de.splatgames.aether.xini.script.name.KeyDefinition>, java.util.Map<de.splatgames.aether.xini.script.name.KeyDefinition, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>>, java.util.Map<de.splatgames.aether.xini.script.name.KeyDefinition, java.util.List<de.splatgames.aether.xini.script.name.KeyDefinition>>): ScriptEffects @ApiStatus.Internal
+    public method declaresSecret(de.splatgames.aether.xini.script.name.KeyDefinition): boolean
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method of(ItemRef): EffectSet
+    public method of(de.splatgames.aether.xini.script.name.KeyDefinition): EffectSet
+    public method toString(): java.lang.String
+    public method writes(de.splatgames.aether.xini.script.name.KeyDefinition): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method writingCalls(de.splatgames.aether.xini.script.name.KeyDefinition): java.util.List<de.splatgames.aether.xini.script.name.KeyDefinition>
+
+experimental public final class de.splatgames.aether.xini.script.ScriptForms @ApiStatus.Experimental
+    public method checks(): java.util.List<ScriptForms$Form>
+    public static method create(java.util.List<ScriptForms$Form>, java.util.Map<de.splatgames.aether.xini.model.path.XiniPath, ScriptForms$Form>, java.util.Map<de.splatgames.aether.xini.model.path.XiniPath, java.util.List<ScriptForms$Reader>>): ScriptForms @ApiStatus.Internal
+    public method equals(@Nullable java.lang.Object): boolean
+    public method forms(): java.util.List<ScriptForms$Form>
+    public method hashCode(): int
+    public method staticReaders(de.splatgames.aether.xini.model.path.XiniPath): java.util.List<ScriptForms$Reader>
+    public method toString(): java.lang.String
+    public method winner(de.splatgames.aether.xini.model.path.XiniPath): @Nullable ScriptForms$Form
+
+experimental public record de.splatgames.aether.xini.script.ScriptForms$Form @ApiStatus.Experimental
+    component definition
+    component kind
+    component runs
+    component text
+    public constructor(de.splatgames.aether.xini.script.name.KeyDefinition, ScriptForms$Kind, boolean, @Nullable de.splatgames.aether.xini.model.value.ScriptText)
+    public method definition(): de.splatgames.aether.xini.script.name.KeyDefinition
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method kind(): ScriptForms$Kind
+    public method runs(): boolean
+    public method text(): @Nullable de.splatgames.aether.xini.model.value.ScriptText
+    public method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.script.ScriptForms$Kind @ApiStatus.Experimental
+    constant COMPUTED
+    constant FUNCTION
+    constant MUT_FUNCTION
+    constant CHECK
+    public static method valueOf(java.lang.String): ScriptForms$Kind
+    public static method values(): ScriptForms$Kind[]
+
+experimental public record de.splatgames.aether.xini.script.ScriptForms$Reader @ApiStatus.Experimental
+    component definition
+    component item
+    public constructor(@Nullable de.splatgames.aether.xini.script.name.KeyDefinition, @Nullable ItemRef)
+    public method definition(): @Nullable de.splatgames.aether.xini.script.name.KeyDefinition
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method item(): @Nullable ItemRef
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.ScriptMentions @ApiStatus.Experimental
+    public static method of(CheckedScript, de.splatgames.aether.nodes.control.Cancellation, java.util.function.BiPredicate<de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.nodes.source.ResourceId>): java.util.List<de.splatgames.aether.xini.model.entry.ScriptReference>
+
+experimental public final class de.splatgames.aether.xini.script.ScriptSyntax @ApiStatus.Experimental
+    public static method absent(de.splatgames.aether.xini.model.load.XiniDocument): ScriptSyntax
+    public method document(): de.splatgames.aether.xini.model.load.XiniDocument
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method isReparsed(): boolean
+    public static method of(de.splatgames.aether.xini.model.load.XiniDocument, de.splatgames.aether.nodes.syntax.SyntaxTree): ScriptSyntax
+    public method toString(): java.lang.String
+    public method tree(): @Nullable de.splatgames.aether.nodes.syntax.SyntaxTree
+
+experimental public final class de.splatgames.aether.xini.script.XiniScriptQueries @ApiStatus.Experimental
+    public static final field AUDIT: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.audit.XiniAuditReport>
+    public static final field CHECKED_KEY: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, CheckedScript>
+    public static final field CONSTANT_BODY: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.check.CheckedBody>
+    public static final field EXTERN_BINDINGS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.ExternBindings>
+    public static final field EXTERN_DECLARATIONS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, de.splatgames.aether.xini.script.type.ExternDeclarations>
+    public static final field FUNCTION_BODY: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.hir.HirFunction>
+    public static final field HOST_GRANTS: de.splatgames.aether.nodes.pipeline.query.InputDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.HostGrants>
+    public static final field ITEM_READS: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.name.ReadSet>
+    public static final field KEY_DEPENDENCIES: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, KeyDependencies>
+    public static final field KEY_FACTS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.type.KeyFacts>
+    public static final field KEY_READS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.name.ReadSet>
+    public static final field KEY_TYPE: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.KeyRef, de.splatgames.aether.xini.script.type.KeyFacts>
+    public static final field METHOD_BODY: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.hir.HirMethod>
+    public static final field SCOPES: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.name.ScriptScopes>
+    public static final field SCRIPT_CHECK: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, java.lang.Boolean>
+    public static final field SCRIPT_EFFECTS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, ScriptEffects>
+    public static final field SCRIPT_FORMS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, ScriptForms>
+    public static final field SCRIPT_ITEMS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, de.splatgames.aether.xini.script.name.ScriptItems>
+    public static final field SCRIPT_SYNTAX: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, ScriptSyntax>
+    public static final field TYPE_TABLE: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.TypeTable>
+
+experimental public record de.splatgames.aether.xini.script.audit.AuditedFile @ApiStatus.Experimental
+    component resource
+    component rank
+    component level
+    component module
+    component requested
+    component requestWritten
+    component grant
+    component effective
+    component contentHash
+    component rawBytes
+    component externs
+    component capabilities
+    component symbols
+    component symbolReferences
+    component secrets
+    component scripts
+    component truncated
+    public constructor(de.splatgames.aether.nodes.source.ResourceId, int, de.splatgames.aether.xini.syntax.XiniLevel, @Nullable de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.xini.model.header.ScriptMode, boolean, de.splatgames.aether.xini.model.header.ScriptMode, de.splatgames.aether.xini.model.header.ScriptMode, @Nullable de.splatgames.aether.xini.model.source.ContentHash, boolean, java.util.List<AuditedFile$Extern>, java.util.List<java.lang.String>, java.util.List<AuditedFile$Symbol>, java.util.List<AuditedFile$SymbolReference>, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, java.util.List<AuditedScript>, boolean)
+    public method capabilities(): java.util.List<java.lang.String>
+    public method contentHash(): @Nullable de.splatgames.aether.xini.model.source.ContentHash
+    public method effective(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method equals(@Nullable java.lang.Object): boolean
+    public method externs(): java.util.List<AuditedFile$Extern>
+    public method grant(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method hashCode(): int
+    public method level(): de.splatgames.aether.xini.syntax.XiniLevel
+    public method module(): @Nullable de.splatgames.aether.xini.model.header.ModuleName
+    public method rank(): int
+    public method rawBytes(): boolean
+    public method requestWritten(): boolean
+    public method requested(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method resource(): de.splatgames.aether.nodes.source.ResourceId
+    public method scripts(): java.util.List<AuditedScript>
+    public method secrets(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method symbolReferences(): java.util.List<AuditedFile$SymbolReference>
+    public method symbols(): java.util.List<AuditedFile$Symbol>
+    public method toString(): java.lang.String
+    public method truncated(): boolean
+
+experimental public record de.splatgames.aether.xini.script.audit.AuditedFile$Extern @ApiStatus.Experimental
+    component name
+    component offset
+    component line
+    component column
+    component declared
+    component isVolatile
+    component bound
+    component used
+    public constructor(java.lang.String, int, int, int, de.splatgames.aether.xini.script.type.FunctionSignature, boolean, boolean, boolean)
+    public method bound(): boolean
+    public method column(): int
+    public method declared(): de.splatgames.aether.xini.script.type.FunctionSignature
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method isVolatile(): boolean
+    public method line(): int
+    public method name(): java.lang.String
+    public method offset(): int
+    public method toString(): java.lang.String
+    public method used(): boolean
+
+experimental public record de.splatgames.aether.xini.script.audit.AuditedFile$Symbol @ApiStatus.Experimental
+    component name
+    component origin
+    component defined
+    component value
+    component masked
+    component condition
+    component reference
+    component script
+    public constructor(java.lang.String, de.splatgames.aether.xini.model.condition.XiniSymbols$Origin, boolean, @Nullable de.splatgames.aether.xini.model.condition.SymbolValue, boolean, boolean, boolean, boolean)
+    public method condition(): boolean
+    public method defined(): boolean
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method masked(): boolean
+    public method name(): java.lang.String
+    public method origin(): de.splatgames.aether.xini.model.condition.XiniSymbols$Origin
+    public method reference(): boolean
+    public method script(): boolean
+    public method toString(): java.lang.String
+    public method value(): @Nullable de.splatgames.aether.xini.model.condition.SymbolValue
+
+experimental public record de.splatgames.aether.xini.script.audit.AuditedFile$SymbolReference @ApiStatus.Experimental
+    component path
+    component symbol
+    component offset
+    component line
+    component column
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, java.lang.String, int, int, int)
+    public method column(): int
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method line(): int
+    public method offset(): int
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method symbol(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.audit.AuditedInclude @ApiStatus.Experimental
+    component includer
+    component offset
+    component line
+    component column
+    component written
+    component request
+    component optional
+    component outcome
+    component target
+    component failure
+    public constructor(de.splatgames.aether.nodes.source.ResourceId, int, int, int, java.lang.String, java.lang.String, boolean, AuditedInclude$Outcome, @Nullable de.splatgames.aether.nodes.source.ResourceId, @Nullable de.splatgames.aether.xini.model.load.IncludeEdgeInfo$Failure)
+    public method column(): int
+    public method equals(@Nullable java.lang.Object): boolean
+    public method failure(): @Nullable de.splatgames.aether.xini.model.load.IncludeEdgeInfo$Failure
+    public method hashCode(): int
+    public method includer(): de.splatgames.aether.nodes.source.ResourceId
+    public method line(): int
+    public method offset(): int
+    public method optional(): boolean
+    public method outcome(): AuditedInclude$Outcome
+    public method request(): java.lang.String
+    public method target(): @Nullable de.splatgames.aether.nodes.source.ResourceId
+    public method toString(): java.lang.String
+    public method written(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.script.audit.AuditedInclude$Outcome @ApiStatus.Experimental
+    constant ENTERED
+    constant SHARED
+    constant MISSING_OPTIONAL
+    constant MISSING
+    constant DENIED
+    constant CYCLE
+    constant FAILED
+    public static method valueOf(java.lang.String): AuditedInclude$Outcome
+    public static method values(): AuditedInclude$Outcome[]
+
+experimental public record de.splatgames.aether.xini.script.audit.AuditedOverride @ApiStatus.Experimental
+    component path
+    component overridden
+    component overriddenLine
+    component overriding
+    component offset
+    component line
+    component column
+    component mode
+    component script
+    component refused
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.nodes.source.ResourceId, int, de.splatgames.aether.nodes.source.ResourceId, int, int, int, de.splatgames.aether.xini.model.header.ScriptMode, boolean, boolean)
+    public method column(): int
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method line(): int
+    public method mode(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method offset(): int
+    public method overridden(): de.splatgames.aether.nodes.source.ResourceId
+    public method overriddenLine(): int
+    public method overriding(): de.splatgames.aether.nodes.source.ResourceId
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method refused(): boolean
+    public method script(): boolean
+    public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.audit.AuditedScript @ApiStatus.Experimental
+    component file
+    component kind
+    component path
+    component owner
+    component name
+    component offset
+    component line
+    component column
+    component mode
+    component analysed
+    component secret
+    component hostFunctions
+    component capabilities
+    component writes
+    component symbols
+    component effects
+    public constructor(de.splatgames.aether.nodes.source.ResourceId, AuditedScript$Kind, @Nullable de.splatgames.aether.xini.model.path.XiniPath, @Nullable java.lang.String, @Nullable java.lang.String, int, int, int, de.splatgames.aether.xini.model.header.ScriptMode, boolean, boolean, java.util.List<java.lang.String>, java.util.List<java.lang.String>, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, java.util.List<java.lang.String>, AuditedScript$Effects)
+    public method analysed(): boolean
+    public method capabilities(): java.util.List<java.lang.String>
+    public method column(): int
+    public method effects(): AuditedScript$Effects
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method hashCode(): int
+    public method hostFunctions(): java.util.List<java.lang.String>
+    public method kind(): AuditedScript$Kind
+    public method line(): int
+    public method mode(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method name(): @Nullable java.lang.String
+    public method offset(): int
+    public method owner(): @Nullable java.lang.String
+    public method path(): @Nullable de.splatgames.aether.xini.model.path.XiniPath
+    public method secret(): boolean
+    public method symbols(): java.util.List<java.lang.String>
+    public method toString(): java.lang.String
+    public method writes(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+
+experimental public record de.splatgames.aether.xini.script.audit.AuditedScript$Effects @ApiStatus.Experimental
+    component readsSecret
+    component readsDynamically
+    component usesHost
+    component isVolatile
+    component writesOpen
+    public static final field NONE: AuditedScript$Effects
+    public constructor(boolean, boolean, boolean, boolean, boolean)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method isVolatile(): boolean
+    public method readsDynamically(): boolean
+    public method readsSecret(): boolean
+    public method toString(): java.lang.String
+    public method usesHost(): boolean
+    public method writesOpen(): boolean
+
+experimental public enum de.splatgames.aether.xini.script.audit.AuditedScript$Kind @ApiStatus.Experimental
+    constant COMPUTED
+    constant FUNCTION
+    constant MUT_FUNCTION
+    constant CHECK
+    constant ITEM_FUNCTION
+    constant METHOD
+    constant SCRIPT_BLOCK
+    public static method valueOf(java.lang.String): AuditedScript$Kind
+    public static method values(): AuditedScript$Kind[]
+
+experimental public final class de.splatgames.aether.xini.script.audit.XiniAuditReport @ApiStatus.Experimental
+    public method containsScripts(): boolean
+    public method equals(@Nullable java.lang.Object): boolean
+    public method files(): java.util.List<AuditedFile>
+    public method hashCode(): int
+    public method includes(): java.util.List<AuditedInclude>
+    public method isComplete(): boolean
+    public static method of(java.util.List<AuditedFile>, java.util.List<AuditedInclude>, java.util.List<AuditedOverride>, boolean): XiniAuditReport
+    public method overrides(): java.util.List<AuditedOverride>
+    public method render(): java.lang.String
+    public method scripts(): java.util.List<AuditedScript>
+    public method secrets(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.script.check.BodyKind @ApiStatus.Experimental
+    constant VALUE
+    constant CHECK
+    constant CONSTANT
+    public static method valueOf(java.lang.String): BodyKind
+    public static method values(): BodyKind[]
+
+experimental public final class de.splatgames.aether.xini.script.check.CheckEnvironment @ApiStatus.Experimental
+    public method annotations(): TypeAnnotations
+    public method budget(): de.splatgames.aether.nodes.control.Budget
+    public method configuration(): ConfigurationFacts
+    public method diagnostics(): de.splatgames.aether.nodes.diagnostic.report.Diagnostics
+    public method externs(): de.splatgames.aether.xini.script.type.ExternDeclarations
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method isMasked(): boolean
+    public method masked(): CheckEnvironment
+    public static method of(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.script.name.ScriptScopes, de.splatgames.aether.xini.script.type.TypeTable, de.splatgames.aether.xini.model.condition.XiniSymbols, TypeAnnotations, de.splatgames.aether.nodes.diagnostic.report.Diagnostics, de.splatgames.aether.nodes.control.Budget): CheckEnvironment
+    public method quantitiesInScope(): java.util.List<de.splatgames.aether.xini.script.type.CheckType>
+    public method scopes(): de.splatgames.aether.xini.script.name.ScriptScopes
+    public method symbols(): de.splatgames.aether.xini.model.condition.XiniSymbols
+    public method toString(): java.lang.String
+    public method types(): de.splatgames.aether.xini.script.type.TypeTable
+    public method withConfiguration(ConfigurationFacts): CheckEnvironment
+    public method withExterns(de.splatgames.aether.xini.script.type.ExternDeclarations): CheckEnvironment
+
+experimental public record de.splatgames.aether.xini.script.check.CheckedBody @ApiStatus.Experimental
+    component body
+    component locals
+    component references
+    public constructor(de.splatgames.aether.xini.script.hir.HirExpr$Block, java.util.List<de.splatgames.aether.xini.script.hir.LocalId>)
+    public constructor(de.splatgames.aether.xini.script.hir.HirExpr$Block, java.util.List<de.splatgames.aether.xini.script.hir.LocalId>, java.util.List<CheckedBody$Reference>)
+    public method body(): de.splatgames.aether.xini.script.hir.HirExpr$Block
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method locals(): java.util.List<de.splatgames.aether.xini.script.hir.LocalId>
+    public method references(): java.util.List<CheckedBody$Reference>
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.check.CheckedBody$Reference @ApiStatus.Experimental
+    component reference
+    component span
+    public constructor(de.splatgames.aether.xini.model.entry.ScriptReference, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method reference(): de.splatgames.aether.xini.model.entry.ScriptReference
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+
+experimental public interface de.splatgames.aether.xini.script.check.ConfigurationFacts @ApiStatus.Experimental
+    public static final field NONE: ConfigurationFacts
+    public method facts(de.splatgames.aether.xini.script.name.ConfigurationTarget$Key): @Nullable de.splatgames.aether.xini.script.type.KeyFacts
+    public default method moduleOf(de.splatgames.aether.nodes.source.ResourceId): @Nullable java.lang.String
+    public method reads(): de.splatgames.aether.xini.script.name.ReadSet
+    public method refusal(de.splatgames.aether.xini.script.name.ConfigurationTarget$Key): @Nullable de.splatgames.aether.xini.model.header.EffectiveScriptMode$Reason
+    public method writeFacts(de.splatgames.aether.xini.script.name.ConfigurationTarget$Key): @Nullable de.splatgames.aether.xini.script.type.WriteFacts
+
+experimental public interface de.splatgames.aether.xini.script.check.TypeAnnotations @ApiStatus.Experimental
+    public method lower(de.splatgames.aether.xini.syntax.view.script.type.TypeView): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public final class de.splatgames.aether.xini.script.check.TypeChecker @ApiStatus.Experimental
+    public static final field MAX_DEPTH: int = 256
+    public static final field MAX_DIAGNOSTICS: int = 4096
+    public method checkBody(BodyKind, java.util.List<de.splatgames.aether.xini.syntax.view.script.statement.StmtView>, @Nullable de.splatgames.aether.xini.syntax.view.script.expression.ExprView, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.analysis.unify.Expectation<de.splatgames.aether.xini.script.type.CheckType>): CheckedBody
+    public method checkFirstMethod(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirMethod @ApiStatus.Internal
+    public method checkFunction(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirFunction
+    public method checkKeyFunction(de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView, de.splatgames.aether.xini.script.type.CheckType, boolean): CheckedBody
+    public method checkMethod(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirMethod
+    public static method create(CheckEnvironment): TypeChecker
+
+stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant NAME_NOT_FOUND
+    constant UNKNOWN_TYPE
+    constant DUPLICATE_DEFINITION
+    constant PRIVATE_ITEM
+    constant ITEM_AND_KEY
+    constant WRONG_KIND
+    constant NO_MEMBER
+    constant UNQUALIFIED_VARIANT
+    constant UNKNOWN_UNIT
+    constant AMBIGUOUS_UNIT
+    constant TYPE_TOO_LARGE
+    constant MISMATCHED_TYPES
+    constant TYPES_DO_NOT_MIX
+    constant LITERAL_DOES_NOT_FIT
+    constant CANNOT_INFER
+    constant WRONG_ARGUMENT_COUNT
+    constant NOT_CALLABLE
+    constant OPERATOR_NOT_DEFINED
+    constant TYPE_NOT_KEY_STORABLE
+    constant TRY_NOT_ALLOWED
+    constant STRUCT_FIELD
+    constant NOT_MUTABLE
+    constant CAPTURED_ASSIGNMENT
+    constant EXPECTED_BOOLEAN
+    constant NEGATED_UNSIGNED
+    constant TYPE_NOT_A_MAP_KEY
+    constant NOT_DISPLAYABLE
+    constant NOT_CONSTANT
+    constant CHECK_RESULT
+    constant INFINITE_TYPE
+    constant NESTED_OPTIONAL
+    constant NO_CONVERSION
+    constant CHAR_LENGTH
+    constant NOT_AN_INTEGER
+    constant MALFORMED_UNIT_LITERAL
+    constant NON_EXHAUSTIVE_MATCH
+    constant UNREACHABLE_ARM
+    constant REFUTABLE_PATTERN
+    constant ALTERNATIVES_DIFFER
+    constant PATTERN_TYPE
+    constant EMPTY_RANGE_PATTERN
+    constant REPEATED_BINDING
+    constant MATCH_TOO_COMPLEX
+    constant KEY_NOT_FOUND
+    constant NO_SECTION_HERE
+    constant SUPER_ABOVE_ROOT
+    constant SCRIPT_DOES_NOT_RUN
+    constant VALUE_CYCLE
+    constant DERIVED_FROM_SECRET
+    constant NOT_A_VALUE
+    constant OVERRIDE_CHANGES_KIND
+    constant UNDECLARED_KEY_READ
+    constant SEGMENT_NOT_PLAIN
+    constant MODULE_NOT_VISIBLE
+    constant WRITE_OUTSIDE_MUT_FN
+    constant MUT_FN_CALL
+    constant WRITE_READ_ONLY
+    constant WRITE_FINAL
+    constant NOT_WRITABLE
+    constant WRITE_TYPE
+    constant SECRET_WRITES_OPEN
+    constant CLOSURE_WRITE
+    constant WRITE_NOT_GRANTED
+    constant HOST_FUNCTION_NOT_REGISTERED
+    constant HOST_SIGNATURE_DIFFERS
+    constant CAPABILITY_NOT_GRANTED
+    constant VARIABLE_NOT_DECLARED
+    constant TYPE_NOT_HOST_PASSABLE
+    constant HOST_FUNCTION_NOT_DECLARED
+    constant VOLATILE_NOT_ALLOWED
+    constant MUT_FN_VALUE
+    constant CAPABILITY_NOT_DECLARED
+    constant UNUSED
+    constant SHADOW_CHANGES_TYPE
+    constant FLOAT_EQUALITY
+    constant REDUNDANT_FINAL
+    constant BINDING_LOOKS_LIKE_VARIANT
+    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniScriptCodes
+    public static method values(): XiniScriptCodes[]
+
+experimental public enum de.splatgames.aether.xini.script.hir.BinaryOperator @ApiStatus.Experimental
+    constant ADD
+    constant SUBTRACT
+    constant MULTIPLY
+    constant DIVIDE
+    constant REMAINDER
+    constant ADD_WRAPPING
+    constant SUBTRACT_WRAPPING
+    constant MULTIPLY_WRAPPING
+    constant ADD_SATURATING
+    constant SUBTRACT_SATURATING
+    constant MULTIPLY_SATURATING
+    constant BIT_AND
+    constant BIT_OR
+    constant BIT_XOR
+    constant SHIFT_LEFT
+    constant SHIFT_RIGHT
+    constant EQUAL
+    constant NOT_EQUAL
+    constant LESS
+    constant LESS_EQUAL
+    constant GREATER
+    constant GREATER_EQUAL
+    constant AND
+    constant OR
+    public method isComparison(): boolean
+    public method isShortCircuit(): boolean
+    public method symbol(): java.lang.String
+    public static method valueOf(java.lang.String): BinaryOperator
+    public static method values(): BinaryOperator[]
+
+experimental public sealed interface de.splatgames.aether.xini.script.hir.HirExpr permits HirExpr$Literal, HirExpr$Unit, HirExpr$Local, HirExpr$Constant, HirExpr$Symbol, HirExpr$Unary, HirExpr$Binary, HirExpr$Block, HirExpr$If, HirExpr$Call, HirExpr$Return, HirExpr$ListOf, HirExpr$MapOf, HirExpr$TupleOf, HirExpr$OptionalOf, HirExpr$ResultOf, HirExpr$StructOf, HirExpr$VariantOf, HirExpr$Field, HirExpr$Index, HirExpr$Coalesce, HirExpr$Interpolation, HirExpr$CallMethod, HirExpr$CallBuiltin, HirExpr$UpdateBuiltin, HirExpr$FunctionValue, HirExpr$CallValue, HirExpr$Closure, HirExpr$Try, HirExpr$Loop, HirExpr$While, HirExpr$ForEach, HirExpr$ForRange, HirExpr$Break, HirExpr$Continue, HirExpr$Match, HirExpr$Matches, HirExpr$Error, HirExpr$KeyRead, HirExpr$SectionRead, HirExpr$CallHost, HirExpr$CallCapability @ApiStatus.Experimental
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Binary implements HirExpr @ApiStatus.Experimental
+    component operator
+    component left
+    component right
+    component type
+    component span
+    public constructor(BinaryOperator, HirExpr, HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method left(): HirExpr
+    public method operator(): BinaryOperator
+    public method right(): HirExpr
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Block implements HirExpr @ApiStatus.Experimental
+    component statements
+    component tail
+    component type
+    component span
+    public constructor(java.util.List<HirStmt>, @Nullable HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method statements(): java.util.List<HirStmt>
+    public method tail(): @Nullable HirExpr
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Break implements HirExpr @ApiStatus.Experimental
+    component value
+    component span
+    public constructor(@Nullable HirExpr, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): @Nullable HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Call implements HirExpr @ApiStatus.Experimental
+    component function
+    component arguments
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.util.List<HirExpr>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method arguments(): java.util.List<HirExpr>
+    public final method equals(java.lang.Object): boolean
+    public method function(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$CallBuiltin implements HirExpr @ApiStatus.Experimental
+    component function
+    component arguments
+    component typeArgument
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.type.BuiltinSignature, java.util.List<HirExpr>, @Nullable de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method arguments(): java.util.List<HirExpr>
+    public final method equals(java.lang.Object): boolean
+    public method function(): de.splatgames.aether.xini.script.type.BuiltinSignature
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method typeArgument(): @Nullable de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$CallCapability implements HirExpr @ApiStatus.Experimental
+    component function
+    component arguments
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.type.CapabilityFunction, java.util.List<HirExpr>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method arguments(): java.util.List<HirExpr>
+    public final method equals(java.lang.Object): boolean
+    public method function(): de.splatgames.aether.xini.script.type.CapabilityFunction
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$CallHost implements HirExpr @ApiStatus.Experimental
+    component function
+    component arguments
+    component isVolatile
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.util.List<HirExpr>, boolean, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method arguments(): java.util.List<HirExpr>
+    public final method equals(java.lang.Object): boolean
+    public method function(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method hashCode(): int
+    public method isVolatile(): boolean
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$CallMethod implements HirExpr @ApiStatus.Experimental
+    component method
+    component arguments
+    component type
+    component span
+    public constructor(MethodRef, java.util.List<HirExpr>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method arguments(): java.util.List<HirExpr>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method method(): MethodRef
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$CallValue implements HirExpr @ApiStatus.Experimental
+    component callee
+    component arguments
+    component type
+    component span
+    public constructor(HirExpr, java.util.List<HirExpr>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method arguments(): java.util.List<HirExpr>
+    public method callee(): HirExpr
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Closure implements HirExpr @ApiStatus.Experimental
+    component parameters
+    component captures
+    component locals
+    component body
+    component type
+    component span
+    public constructor(java.util.List<LocalId>, java.util.List<LocalId>, java.util.List<LocalId>, HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method body(): HirExpr
+    public method captures(): java.util.List<LocalId>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method locals(): java.util.List<LocalId>
+    public method parameters(): java.util.List<LocalId>
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Coalesce implements HirExpr @ApiStatus.Experimental
+    component left
+    component right
+    component type
+    component span
+    public constructor(HirExpr, HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method left(): HirExpr
+    public method right(): HirExpr
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Constant implements HirExpr @ApiStatus.Experimental
+    component item
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method item(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Continue implements HirExpr @ApiStatus.Experimental
+    component span
+    public constructor(de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Error implements HirExpr @ApiStatus.Experimental
+    component span
+    public constructor(de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Field implements HirExpr @ApiStatus.Experimental
+    component receiver
+    component index
+    component type
+    component span
+    public constructor(HirExpr, int, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method index(): int
+    public method receiver(): HirExpr
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$FieldValue @ApiStatus.Experimental
+    component index
+    component value
+    public constructor(int, HirExpr)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method index(): int
+    public final method toString(): java.lang.String
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$ForEach implements HirExpr @ApiStatus.Experimental
+    component element
+    component elementType
+    component iterable
+    component body
+    component span
+    public constructor(@Nullable LocalId, de.splatgames.aether.xini.script.type.CheckType, HirExpr, HirExpr$Block, de.splatgames.aether.nodes.source.Span)
+    public method body(): HirExpr$Block
+    public method element(): @Nullable LocalId
+    public method elementType(): de.splatgames.aether.xini.script.type.CheckType
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method iterable(): HirExpr
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$ForRange implements HirExpr @ApiStatus.Experimental
+    component element
+    component start
+    component end
+    component inclusive
+    component body
+    component span
+    public constructor(@Nullable LocalId, HirExpr, HirExpr, boolean, HirExpr$Block, de.splatgames.aether.nodes.source.Span)
+    public method body(): HirExpr$Block
+    public method element(): @Nullable LocalId
+    public method end(): HirExpr
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method inclusive(): boolean
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method start(): HirExpr
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$FunctionValue implements HirExpr @ApiStatus.Experimental
+    component function
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public method function(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$If implements HirExpr @ApiStatus.Experimental
+    component branches
+    component otherwise
+    component type
+    component span
+    public constructor(java.util.List<HirExpr$If$Branch>, @Nullable HirExpr$Block, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method branches(): java.util.List<HirExpr$If$Branch>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method otherwise(): @Nullable HirExpr$Block
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$If$Branch @ApiStatus.Experimental
+    component condition
+    component block
+    public constructor(HirExpr, HirExpr$Block)
+    public method block(): HirExpr$Block
+    public method condition(): HirExpr
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Index implements HirExpr @ApiStatus.Experimental
+    component receiver
+    component index
+    component type
+    component span
+    public constructor(HirExpr, HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method index(): HirExpr
+    public method receiver(): HirExpr
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Interpolation implements HirExpr @ApiStatus.Experimental
+    component parts
+    component span
+    public constructor(java.util.List<HirExpr>, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method parts(): java.util.List<HirExpr>
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$KeyRead implements HirExpr @ApiStatus.Experimental
+    component target
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.ConfigurationTarget$Key, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method target(): de.splatgames.aether.xini.script.name.ConfigurationTarget$Key
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$ListOf implements HirExpr @ApiStatus.Experimental
+    component elements
+    component type
+    component span
+    public constructor(java.util.List<HirExpr>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method elements(): java.util.List<HirExpr>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Literal implements HirExpr @ApiStatus.Experimental
+    component value
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.model.value.XiniValue, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): de.splatgames.aether.xini.model.value.XiniValue
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Local implements HirExpr @ApiStatus.Experimental
+    component local
+    component type
+    component span
+    public constructor(LocalId, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method local(): LocalId
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Loop implements HirExpr @ApiStatus.Experimental
+    component body
+    component type
+    component span
+    public constructor(HirExpr$Block, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method body(): HirExpr$Block
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$MapOf implements HirExpr @ApiStatus.Experimental
+    component entries
+    component type
+    component span
+    public constructor(java.util.List<HirExpr$MapOf$Entry>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method entries(): java.util.List<HirExpr$MapOf$Entry>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$MapOf$Entry @ApiStatus.Experimental
+    component key
+    component value
+    public constructor(HirExpr, HirExpr)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method key(): HirExpr
+    public final method toString(): java.lang.String
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Match implements HirExpr @ApiStatus.Experimental
+    component scrutinee
+    component arms
+    component type
+    component span
+    public constructor(HirExpr, java.util.List<HirExpr$Match$Arm>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method arms(): java.util.List<HirExpr$Match$Arm>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method scrutinee(): HirExpr
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Match$Arm @ApiStatus.Experimental
+    component pattern
+    component guard
+    component body
+    component span
+    public constructor(HirPattern, @Nullable HirExpr, HirExpr, de.splatgames.aether.nodes.source.Span)
+    public method body(): HirExpr
+    public final method equals(java.lang.Object): boolean
+    public method guard(): @Nullable HirExpr
+    public final method hashCode(): int
+    public method pattern(): HirPattern
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Matches implements HirExpr @ApiStatus.Experimental
+    component value
+    component pattern
+    component span
+    public constructor(HirExpr, HirPattern, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method pattern(): HirPattern
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$OptionalOf implements HirExpr @ApiStatus.Experimental
+    component value
+    component type
+    component span
+    public constructor(@Nullable HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): @Nullable HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$ResultOf implements HirExpr @ApiStatus.Experimental
+    component ok
+    component value
+    component type
+    component span
+    public constructor(boolean, HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method ok(): boolean
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Return implements HirExpr @ApiStatus.Experimental
+    component value
+    component span
+    public constructor(@Nullable HirExpr, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): @Nullable HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$SectionRead implements HirExpr @ApiStatus.Experimental
+    component target
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.ConfigurationTarget$Section, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method target(): de.splatgames.aether.xini.script.name.ConfigurationTarget$Section
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$StructOf implements HirExpr @ApiStatus.Experimental
+    component declaration
+    component fields
+    component base
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.util.List<HirExpr$FieldValue>, @Nullable HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method base(): @Nullable HirExpr
+    public method declaration(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method equals(java.lang.Object): boolean
+    public method fields(): java.util.List<HirExpr$FieldValue>
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Symbol implements HirExpr @ApiStatus.Experimental
+    component symbol
+    component value
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Constant, de.splatgames.aether.xini.model.value.XiniValue, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method symbol(): de.splatgames.aether.xini.script.name.XiniSymbol$Constant
+    public method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): de.splatgames.aether.xini.model.value.XiniValue
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Try implements HirExpr @ApiStatus.Experimental
+    component operand
+    component mode
+    component type
+    component span
+    public constructor(HirExpr, HirExpr$Try$Mode, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method mode(): HirExpr$Try$Mode
+    public method operand(): HirExpr
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public enum de.splatgames.aether.xini.script.hir.HirExpr$Try$Mode @ApiStatus.Experimental
+    constant RETURN
+    constant YIELD_NONE
+    constant TRAP
+    constant FAIL_CHECK
+    public static method valueOf(java.lang.String): HirExpr$Try$Mode
+    public static method values(): HirExpr$Try$Mode[]
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$TupleOf implements HirExpr @ApiStatus.Experimental
+    component elements
+    component type
+    component span
+    public constructor(java.util.List<HirExpr>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method elements(): java.util.List<HirExpr>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Unary implements HirExpr @ApiStatus.Experimental
+    component operator
+    component operand
+    component type
+    component span
+    public constructor(UnaryOperator, HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method operand(): HirExpr
+    public method operator(): UnaryOperator
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Unit implements HirExpr @ApiStatus.Experimental
+    component span
+    public constructor(de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$UpdateBuiltin implements HirExpr @ApiStatus.Experimental
+    component function
+    component target
+    component path
+    component arguments
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.type.BuiltinSignature, LocalId, java.util.List<HirStmt$Update$Step>, java.util.List<HirExpr>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method arguments(): java.util.List<HirExpr>
+    public final method equals(java.lang.Object): boolean
+    public method function(): de.splatgames.aether.xini.script.type.BuiltinSignature
+    public final method hashCode(): int
+    public method path(): java.util.List<HirStmt$Update$Step>
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method target(): LocalId
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$VariantOf implements HirExpr @ApiStatus.Experimental
+    component declaration
+    component variant
+    component fields
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, int, java.util.List<HirExpr$FieldValue>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method declaration(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method equals(java.lang.Object): boolean
+    public method fields(): java.util.List<HirExpr$FieldValue>
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method variant(): int
+
+experimental public record de.splatgames.aether.xini.script.hir.HirExpr$While implements HirExpr @ApiStatus.Experimental
+    component condition
+    component body
+    component span
+    public constructor(HirExpr, HirExpr$Block, de.splatgames.aether.nodes.source.Span)
+    public method body(): HirExpr$Block
+    public method condition(): HirExpr
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirFunction @ApiStatus.Experimental
+    component symbol
+    component signature
+    component parameters
+    component body
+    component locals
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.script.type.FunctionSignature, java.util.List<LocalId>, HirExpr, java.util.List<LocalId>, de.splatgames.aether.nodes.source.Span)
+    public method body(): HirExpr
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method locals(): java.util.List<LocalId>
+    public method parameters(): java.util.List<LocalId>
+    public method signature(): de.splatgames.aether.xini.script.type.FunctionSignature
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method symbol(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.hir.HirMethod @ApiStatus.Experimental
+    component method
+    component signature
+    component parameters
+    component body
+    component locals
+    component span
+    public constructor(MethodRef, de.splatgames.aether.xini.script.type.FunctionSignature, java.util.List<LocalId>, HirExpr, java.util.List<LocalId>, de.splatgames.aether.nodes.source.Span)
+    public method body(): HirExpr
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method locals(): java.util.List<LocalId>
+    public method method(): MethodRef
+    public method parameters(): java.util.List<LocalId>
+    public method signature(): de.splatgames.aether.xini.script.type.FunctionSignature
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+
+experimental public sealed interface de.splatgames.aether.xini.script.hir.HirPattern permits HirPattern$Wildcard, HirPattern$Binding, HirPattern$Literal, HirPattern$Constant, HirPattern$Range, HirPattern$Tuple, HirPattern$OptionalOf, HirPattern$ResultOf, HirPattern$Struct, HirPattern$Variant, HirPattern$DynamicValue, HirPattern$Or, HirPattern$Never, HirPattern$Error @ApiStatus.Experimental
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Binding implements HirPattern @ApiStatus.Experimental
+    component local
+    component pattern
+    component type
+    component span
+    public constructor(LocalId, @Nullable HirPattern, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method local(): LocalId
+    public method pattern(): @Nullable HirPattern
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Constant implements HirPattern @ApiStatus.Experimental
+    component value
+    component type
+    component span
+    public constructor(HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$DynamicValue implements HirPattern @ApiStatus.Experimental
+    component variant
+    component value
+    component span
+    public constructor(ValueVariant, HirPattern, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): HirPattern
+    public method variant(): ValueVariant
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Error implements HirPattern @ApiStatus.Experimental
+    component span
+    public constructor(de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$FieldPattern @ApiStatus.Experimental
+    component index
+    component pattern
+    public constructor(int, HirPattern)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method index(): int
+    public method pattern(): HirPattern
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Literal implements HirPattern @ApiStatus.Experimental
+    component value
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.model.value.XiniValue, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): de.splatgames.aether.xini.model.value.XiniValue
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Never implements HirPattern @ApiStatus.Experimental
+    component locals
+    component span
+    public constructor(java.util.List<LocalId>, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method locals(): java.util.List<LocalId>
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$OptionalOf implements HirPattern @ApiStatus.Experimental
+    component value
+    component type
+    component span
+    public constructor(@Nullable HirPattern, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): @Nullable HirPattern
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Or implements HirPattern @ApiStatus.Experimental
+    component alternatives
+    component type
+    component span
+    public constructor(java.util.List<HirPattern>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method alternatives(): java.util.List<HirPattern>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Range implements HirPattern @ApiStatus.Experimental
+    component start
+    component end
+    component inclusive
+    component type
+    component span
+    public constructor(HirPattern, HirPattern, boolean, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method end(): HirPattern
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method inclusive(): boolean
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method start(): HirPattern
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$ResultOf implements HirPattern @ApiStatus.Experimental
+    component ok
+    component value
+    component type
+    component span
+    public constructor(boolean, HirPattern, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method ok(): boolean
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): HirPattern
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Struct implements HirPattern @ApiStatus.Experimental
+    component declaration
+    component fields
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.util.List<HirPattern$FieldPattern>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method declaration(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method equals(java.lang.Object): boolean
+    public method fields(): java.util.List<HirPattern$FieldPattern>
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Tuple implements HirPattern @ApiStatus.Experimental
+    component elements
+    component type
+    component span
+    public constructor(java.util.List<HirPattern>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method elements(): java.util.List<HirPattern>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Variant implements HirPattern @ApiStatus.Experimental
+    component declaration
+    component variant
+    component fields
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, int, java.util.List<HirPattern$FieldPattern>, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public method declaration(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method equals(java.lang.Object): boolean
+    public method fields(): java.util.List<HirPattern$FieldPattern>
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method variant(): int
+
+experimental public record de.splatgames.aether.xini.script.hir.HirPattern$Wildcard implements HirPattern @ApiStatus.Experimental
+    component type
+    component span
+    public constructor(de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public sealed interface de.splatgames.aether.xini.script.hir.HirStmt permits HirStmt$Let, HirStmt$Destructure, HirStmt$Assign, HirStmt$Update, HirStmt$Expr, HirStmt$WriteKey @ApiStatus.Experimental
+    public method span(): de.splatgames.aether.nodes.source.Span
+
+experimental public record de.splatgames.aether.xini.script.hir.HirStmt$Assign implements HirStmt @ApiStatus.Experimental
+    component target
+    component value
+    component span
+    public constructor(LocalId, HirExpr, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method target(): LocalId
+    public final method toString(): java.lang.String
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirStmt$Destructure implements HirStmt @ApiStatus.Experimental
+    component pattern
+    component value
+    component span
+    public constructor(HirPattern, HirExpr, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method pattern(): HirPattern
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirStmt$Expr implements HirStmt @ApiStatus.Experimental
+    component expression
+    component span
+    public constructor(HirExpr, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public method expression(): HirExpr
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.hir.HirStmt$Let implements HirStmt @ApiStatus.Experimental
+    component local
+    component mutable
+    component value
+    component span
+    public constructor(@Nullable LocalId, boolean, HirExpr, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method local(): @Nullable LocalId
+    public method mutable(): boolean
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.HirStmt$Update implements HirStmt @ApiStatus.Experimental
+    component target
+    component path
+    component operator
+    component value
+    component span
+    public constructor(LocalId, java.util.List<HirStmt$Update$Step>, @Nullable BinaryOperator, HirExpr, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method operator(): @Nullable BinaryOperator
+    public method path(): java.util.List<HirStmt$Update$Step>
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method target(): LocalId
+    public final method toString(): java.lang.String
+    public method value(): HirExpr
+
+experimental public sealed interface de.splatgames.aether.xini.script.hir.HirStmt$Update$Step permits HirStmt$Update$Step$Field, HirStmt$Update$Step$Index @ApiStatus.Experimental
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirStmt$Update$Step$Field implements HirStmt$Update$Step @ApiStatus.Experimental
+    component index
+    component type
+    public constructor(int, de.splatgames.aether.xini.script.type.CheckType)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method index(): int
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirStmt$Update$Step$Index implements HirStmt$Update$Step @ApiStatus.Experimental
+    component index
+    component type
+    public constructor(HirExpr, de.splatgames.aether.xini.script.type.CheckType)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method index(): HirExpr
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+
+experimental public record de.splatgames.aether.xini.script.hir.HirStmt$WriteKey implements HirStmt @ApiStatus.Experimental
+    component target
+    component type
+    component operator
+    component value
+    component span
+    public constructor(de.splatgames.aether.xini.script.name.ConfigurationTarget$Key, de.splatgames.aether.xini.script.type.CheckType, @Nullable BinaryOperator, HirExpr, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method operator(): @Nullable BinaryOperator
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method target(): de.splatgames.aether.xini.script.name.ConfigurationTarget$Key
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method value(): HirExpr
+
+experimental public record de.splatgames.aether.xini.script.hir.LocalId @ApiStatus.Experimental
+    component index
+    component name
+    public constructor(int, java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method index(): int
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.hir.MethodRef @ApiStatus.Experimental
+    component owner
+    component name
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public method owner(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.script.hir.UnaryOperator @ApiStatus.Experimental
+    constant NEGATE
+    constant NOT
+    public method symbol(): java.lang.String
+    public static method valueOf(java.lang.String): UnaryOperator
+    public static method values(): UnaryOperator[]
+
+experimental public record de.splatgames.aether.xini.script.hir.UnitArithmetic @ApiStatus.Experimental
+    component type
+    component base
+    component negatable
+    component wrapping
+    public constructor(de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.xini.script.type.CheckType, boolean, boolean)
+    public method allows(UnaryOperator): boolean
+    public method base(): de.splatgames.aether.xini.script.type.CheckType
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method negatable(): boolean
+    public static method of(de.splatgames.aether.xini.script.type.CheckType): @Nullable UnitArithmetic
+    public method result(BinaryOperator, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.xini.script.type.CheckType): @Nullable de.splatgames.aether.xini.script.type.CheckType
+    public final method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.script.type.CheckType
+    public method wrapping(): boolean
+
+experimental public enum de.splatgames.aether.xini.script.hir.ValueVariant @ApiStatus.Experimental
+    constant BOOL
+    constant INT
+    constant UINT
+    constant FLOAT
+    constant CHAR
+    constant TEXT
+    constant DURATION
+    constant SIZE
+    constant LIST
+    constant MAP
+    constant OTHER
+    public static method find(java.lang.String): @Nullable ValueVariant
+    public method payload(): de.splatgames.aether.xini.script.type.CheckType
+    public method text(): java.lang.String
+    public static method valueOf(java.lang.String): ValueVariant
+    public static method values(): ValueVariant[]
+
+experimental public sealed interface de.splatgames.aether.xini.script.name.ConfigurationTarget permits ConfigurationTarget$Key, ConfigurationTarget$Section @ApiStatus.Experimental
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+
+experimental public record de.splatgames.aether.xini.script.name.ConfigurationTarget$Key implements ConfigurationTarget @ApiStatus.Experimental
+    component path
+    component definingFile
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, @Nullable de.splatgames.aether.nodes.source.ResourceId)
+    public method definingFile(): @Nullable de.splatgames.aether.nodes.source.ResourceId
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.name.ConfigurationTarget$Section implements ConfigurationTarget @ApiStatus.Experimental
+    component path
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public final method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.script.name.ItemKind @ApiStatus.Experimental
+    constant FN
+    constant CONST
+    constant STRUCT
+    constant ENUM
+    constant TYPE_ALIAS
+    constant EXTERN_FN
+    constant EXTERN_CAPABILITY
+    constant QUANTITY
+    public method mayBePublic(): boolean
+    public method namespace(): XiniNamespace
+    public method phrase(): java.lang.String
+    public static method valueOf(java.lang.String): ItemKind
+    public static method values(): ItemKind[]
+
+experimental public record de.splatgames.aether.xini.script.name.KeyDefinition @ApiStatus.Experimental
+    component file
+    component path
+    public constructor(de.splatgames.aether.xini.model.query.FileKey, de.splatgames.aether.xini.model.path.XiniPath)
+    public final method equals(java.lang.Object): boolean
+    public method file(): de.splatgames.aether.xini.model.query.FileKey
+    public final method hashCode(): int
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.name.ReadSet @ApiStatus.Experimental
+    public method at(de.splatgames.aether.nodes.source.Span): @Nullable ConfigurationTarget
+    public method equals(@Nullable java.lang.Object): boolean
+    public method failedAt(de.splatgames.aether.nodes.source.Span): boolean
+    public method hasDynamicReads(): boolean
+    public method hashCode(): int
+    public static method of(java.util.List<ReadSite>, java.util.List<WriteSite>, java.util.List<de.splatgames.aether.nodes.source.Span>): ReadSet
+    public method sites(): java.util.List<ReadSite>
+    public method toString(): java.lang.String
+    public method writes(): java.util.List<WriteSite>
+    public method writtenAt(de.splatgames.aether.nodes.source.Span): @Nullable ConfigurationTarget
+
+experimental public record de.splatgames.aether.xini.script.name.ReadSite @ApiStatus.Experimental
+    component span
+    component target
+    public constructor(de.splatgames.aether.nodes.source.Span, ConfigurationTarget)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method target(): ConfigurationTarget
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.name.ScriptIdentifiers
+    public static method isIdentifier(java.lang.CharSequence): boolean
+    public static method isNormalized(java.lang.CharSequence): boolean
+    public static method normalize(java.lang.String): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.name.ScriptItems @ApiStatus.Experimental
+    public method capabilities(): java.util.List<ScriptItems$Declaration>
+    public method declarations(): java.util.List<ScriptItems$Declaration>
+    public static method empty(de.splatgames.aether.nodes.source.ResourceId): ScriptItems
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method find(java.lang.String, XiniNamespace): @Nullable ScriptItems$Declaration
+    public method findMethod(java.lang.String, java.lang.String): @Nullable ScriptItems$Method
+    public method hashCode(): int
+    public method impls(): java.util.List<ScriptItems$ImplBlock>
+    public method isAnalysed(): boolean
+    public static method of(de.splatgames.aether.nodes.source.ResourceId, boolean, java.util.List<ScriptItems$Declaration>, java.util.List<ScriptItems$ImplBlock>, java.util.List<ScriptItems$UseItem>, java.util.List<ScriptItems$Declaration>): ScriptItems
+    public method size(): int
+    public method toString(): java.lang.String
+    public method uses(): java.util.List<ScriptItems$UseItem>
+
+experimental public record de.splatgames.aether.xini.script.name.ScriptItems$Declaration @ApiStatus.Experimental
+    component symbol
+    component isPublic
+    component isAccepted
+    component nameSpan
+    component span
+    component attributes
+    public constructor(XiniSymbol$Item, boolean, boolean, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.source.Span, java.util.List<java.lang.String>)
+    public method attributes(): java.util.List<java.lang.String>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method isAccepted(): boolean
+    public method isPublic(): boolean
+    public method nameSpan(): de.splatgames.aether.nodes.source.Span
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method symbol(): XiniSymbol$Item
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.name.ScriptItems$ImplBlock @ApiStatus.Experimental
+    component typeName
+    component typeNameSpan
+    component span
+    component methods
+    public constructor(de.splatgames.aether.nodes.analysis.Name, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.source.Span, java.util.List<ScriptItems$Method>)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method methods(): java.util.List<ScriptItems$Method>
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+    public method typeName(): de.splatgames.aether.nodes.analysis.Name
+    public method typeNameSpan(): de.splatgames.aether.nodes.source.Span
+
+experimental public record de.splatgames.aether.xini.script.name.ScriptItems$Method @ApiStatus.Experimental
+    component name
+    component nameSpan
+    component span
+    component hasSelf
+    public constructor(de.splatgames.aether.nodes.analysis.Name, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.source.Span, boolean)
+    public final method equals(java.lang.Object): boolean
+    public method hasSelf(): boolean
+    public final method hashCode(): int
+    public method name(): de.splatgames.aether.nodes.analysis.Name
+    public method nameSpan(): de.splatgames.aether.nodes.source.Span
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.name.ScriptItems$UseItem @ApiStatus.Experimental
+    component module
+    component moduleSpan
+    component name
+    component nameSpan
+    component localName
+    component aliasSpan
+    component span
+    public constructor(de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.analysis.Name, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.analysis.Name, @Nullable de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.source.Span)
+    public method aliasSpan(): @Nullable de.splatgames.aether.nodes.source.Span
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method localName(): de.splatgames.aether.nodes.analysis.Name
+    public method module(): de.splatgames.aether.xini.model.header.ModuleName
+    public method moduleSpan(): de.splatgames.aether.nodes.source.Span
+    public method name(): de.splatgames.aether.nodes.analysis.Name
+    public method nameSpan(): de.splatgames.aether.nodes.source.Span
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.name.ScriptScopes @ApiStatus.Experimental
+    public static final field MAX_SUGGESTION_CANDIDATES: int = 256 @ApiStatus.Internal
+    public method analysedFiles(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
+    public static method create(java.util.List<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol$Import>>, java.util.Map<XiniSymbol, de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId>>): ScriptScopes @ApiStatus.Internal
+    public static method empty(): ScriptScopes
+    public method equals(@Nullable java.lang.Object): boolean
+    public method exports(de.splatgames.aether.nodes.source.ResourceId): java.util.List<XiniSymbol>
+    public method fileScope(de.splatgames.aether.nodes.source.ResourceId): @Nullable de.splatgames.aether.nodes.analysis.scope.Scope<XiniSymbol>
+    public method hashCode(): int
+    public method module(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName): @Nullable de.splatgames.aether.nodes.source.ResourceId
+    public method moduleAnalysed(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName): boolean
+    public method resolve(de.splatgames.aether.nodes.source.ResourceId, java.lang.String, XiniNamespace): ScriptScopes$Lookup
+    public method resolveQualified(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName, java.lang.String, XiniNamespace): ScriptScopes$Lookup
+    public method resolveQualifiedWithoutSuggestions(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName, java.lang.String, XiniNamespace): ScriptScopes$Lookup @ApiStatus.Internal
+    public method spanOf(XiniSymbol): @Nullable de.splatgames.aether.nodes.source.Span
+    public method toString(): java.lang.String
+    public method visibleModules(de.splatgames.aether.nodes.source.ResourceId): java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId> @ApiStatus.Internal
+
+experimental public record de.splatgames.aether.xini.script.name.ScriptScopes$Lookup @ApiStatus.Experimental
+    component resolution
+    component edge
+    public constructor(de.splatgames.aether.nodes.analysis.Resolution<XiniSymbol>, @Nullable XiniEdge)
+    public method edge(): @Nullable XiniEdge
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method resolution(): de.splatgames.aether.nodes.analysis.Resolution<XiniSymbol>
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.name.WriteSite @ApiStatus.Experimental
+    component span
+    component target
+    public constructor(de.splatgames.aether.nodes.source.Span, ConfigurationTarget)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method target(): ConfigurationTarget
+    public final method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.script.name.XiniEdge @ApiStatus.Experimental
+    constant LEXICAL
+    constant FILE
+    constant IMPORT
+    constant MODULE
+    constant INCLUDE
+    constant PRELUDE
+    public static method valueOf(java.lang.String): XiniEdge
+    public static method values(): XiniEdge[]
+
+experimental public enum de.splatgames.aether.xini.script.name.XiniNamespace implements de.splatgames.aether.nodes.analysis.Namespace @ApiStatus.Experimental
+    constant VALUE
+    constant TYPE
+    constant EXTERN
+    public method displayName(): java.lang.String
+    public static method valueOf(java.lang.String): XiniNamespace
+    public static method values(): XiniNamespace[]
+
+experimental public sealed interface de.splatgames.aether.xini.script.name.XiniSymbol extends de.splatgames.aether.nodes.analysis.Symbol permits XiniSymbol$Item, XiniSymbol$Constant, XiniSymbol$Import @ApiStatus.Experimental
+
+experimental public record de.splatgames.aether.xini.script.name.XiniSymbol$Constant implements XiniSymbol @ApiStatus.Experimental
+    component name
+    component type
+    component origin
+    component file
+    public constructor(de.splatgames.aether.nodes.analysis.Name, de.splatgames.aether.xini.model.condition.SymbolType, de.splatgames.aether.xini.model.condition.XiniSymbols$Origin, de.splatgames.aether.nodes.source.ResourceId)
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method hashCode(): int
+    public method name(): de.splatgames.aether.nodes.analysis.Name
+    public method namespace(): XiniNamespace
+    public method origin(): de.splatgames.aether.xini.model.condition.XiniSymbols$Origin
+    public method toString(): java.lang.String
+    public method type(): de.splatgames.aether.xini.model.condition.SymbolType
+
+experimental public record de.splatgames.aether.xini.script.name.XiniSymbol$Import implements XiniSymbol @ApiStatus.Experimental
+    component name
+    component target
+    component file
+    public constructor(de.splatgames.aether.nodes.analysis.Name, XiniSymbol$Item, de.splatgames.aether.nodes.source.ResourceId)
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method hashCode(): int
+    public method name(): de.splatgames.aether.nodes.analysis.Name
+    public method namespace(): XiniNamespace
+    public method target(): XiniSymbol$Item
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.name.XiniSymbol$Item implements XiniSymbol @ApiStatus.Experimental
+    component name
+    component kind
+    component file
+    public constructor(de.splatgames.aether.nodes.analysis.Name, ItemKind, de.splatgames.aether.nodes.source.ResourceId)
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method hashCode(): int
+    public method kind(): ItemKind
+    public method name(): de.splatgames.aether.nodes.analysis.Name
+    public method namespace(): XiniNamespace
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.type.BuiltinSignature @ApiStatus.Experimental
+    public method constraint(): @Nullable BuiltinSignature$TypeParameter
+    public method form(): BuiltinSignature$Form
+    public method id(): java.lang.String
+    public method isMutating(): boolean
+    public method name(): java.lang.String
+    public method parameters(): java.util.List<BuiltinSignature$Parameter>
+    public method receiver(): BuiltinSignature$Receiver
+    public method result(): SignatureType
+    public method text(): java.lang.String
+    public method toString(): java.lang.String
+    public method typeParameters(): java.util.List<BuiltinSignature$TypeParameter>
+
+experimental public enum de.splatgames.aether.xini.script.type.BuiltinSignature$Bound
+    constant ANY
+    constant NUMERIC
+    constant INTEGER
+    constant FLOAT
+    constant ORD
+    constant DATA
+    constant EQUAL
+    constant CAST
+    constant PARSABLE
+    constant U32
+    constant STRING
+    public method accepts(CheckType, TypeMembers): boolean
+    public method phrase(): java.lang.String
+    public static method valueOf(java.lang.String): BuiltinSignature$Bound
+    public static method values(): BuiltinSignature$Bound[]
+
+experimental public enum de.splatgames.aether.xini.script.type.BuiltinSignature$Form
+    constant FUNCTION
+    constant METHOD
+    constant CONSTANT
+    public static method valueOf(java.lang.String): BuiltinSignature$Form
+    public static method values(): BuiltinSignature$Form[]
+
+experimental public record de.splatgames.aether.xini.script.type.BuiltinSignature$Parameter
+    component name
+    component type
+    public constructor(java.lang.String, SignatureType)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
+    public method type(): SignatureType
+
+experimental public enum de.splatgames.aether.xini.script.type.BuiltinSignature$Receiver
+    constant PRELUDE
+    constant INTEGER
+    constant FLOAT
+    constant NUMERIC
+    constant DISPLAYABLE
+    constant CHAR
+    constant STRING
+    constant LIST
+    constant MAP
+    constant OPTION
+    constant RESULT
+    constant DURATION
+    constant SIZE
+    constant DATE
+    constant TIME
+    constant DATETIME
+    constant OFFSETDATETIME
+    constant PERIOD
+    constant SECTION
+    public method accepts(CheckType): boolean
+    public method bind(CheckType): java.util.Map<java.lang.String, CheckType>
+    public method key(): java.lang.String
+    public static method valueOf(java.lang.String): BuiltinSignature$Receiver
+    public static method values(): BuiltinSignature$Receiver[]
+
+experimental public record de.splatgames.aether.xini.script.type.BuiltinSignature$TypeParameter
+    component name
+    component bound
+    component explicit
+    public constructor(java.lang.String, BuiltinSignature$Bound, boolean)
+    public method bound(): BuiltinSignature$Bound
+    public final method equals(java.lang.Object): boolean
+    public method explicit(): boolean
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.type.BuiltinSignatures @ApiStatus.Experimental
+    public method all(): java.util.List<BuiltinSignature>
+    public method constant(CheckType, java.lang.String): @Nullable BuiltinSignature
+    public method find(java.lang.String): @Nullable BuiltinSignature
+    public method function(java.lang.String): @Nullable BuiltinSignature
+    public method member(CheckType, java.lang.String): @Nullable BuiltinSignature
+    public method preludeNames(): java.util.Set<java.lang.String>
+    public static method standard(): BuiltinSignatures
+
+experimental public enum de.splatgames.aether.xini.script.type.CapabilityFunction @ApiStatus.Experimental
+    constant CLOCK_NOW
+    constant CLOCK_UNIX_MILLIS
+    constant RANDOM_NEXT_LONG
+    constant RANDOM_NEXT_INT
+    constant RANDOM_NEXT_DOUBLE
+    constant ENV_GET
+    public static method find(java.lang.String, java.lang.String): @Nullable CapabilityFunction
+    public method functionName(): java.lang.String
+    public method isVolatile(): boolean
+    public method module(): java.lang.String
+    public method parameterTypes(): java.util.List<CheckType>
+    public method result(): CheckType
+    public static method valueOf(java.lang.String): CapabilityFunction
+    public static method values(): CapabilityFunction[]
+
+experimental public final class de.splatgames.aether.xini.script.type.CheckType
+    public static final field BOOLEAN: CheckType
+    public static final field CHAR: CheckType
+    public static final field DOUBLE: CheckType
+    public static final field DURATION: CheckType
+    public static final field ERROR: CheckType
+    public static final field FLOAT: CheckType
+    public static final field INT: CheckType
+    public static final field LONG: CheckType
+    public static final field MAX_DEPTH: int = 1025
+    public static final field MAX_NAME_NODES: int = 1024
+    public static final field MAX_SIZE: int = 65536
+    public static final field NEVER: CheckType
+    public static final field SECTION: CheckType
+    public static final field SIZE: CheckType
+    public static final field STRING: CheckType
+    public static final field UNIT: CheckType
+    public static final field VALUE: CheckType
+    public method arguments(): java.util.List<CheckType>
+    public method atom(): @Nullable de.splatgames.aether.xini.model.type.XiniType
+    public static method builtIn(java.lang.String): @Nullable CheckType
+    public method declaration(): @Nullable de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public static method declared(de.splatgames.aether.xini.script.name.XiniSymbol$Item): CheckType
+    public method depth(): int
+    public method equals(@Nullable java.lang.Object): boolean
+    public method form(): CheckType$Form
+    public static method functionOf(java.util.List<CheckType>, CheckType): CheckType
+    public method hasError(): boolean
+    public method hashCode(): int
+    public static method isBuiltInName(java.lang.String): boolean
+    public method isDeclared(): boolean
+    public method isResolved(): boolean
+    public static method listOf(CheckType): CheckType
+    public static method mapOf(CheckType, CheckType): CheckType
+    public method name(): java.lang.String
+    public static method of(de.splatgames.aether.xini.model.type.XiniType): CheckType
+    public static method optionalOf(CheckType): CheckType
+    public method origin(): @Nullable de.splatgames.aether.nodes.source.ResourceId
+    public static method quantity(de.splatgames.aether.xini.model.type.QuantityDeclaration): CheckType
+    public static method resultOf(CheckType, CheckType): CheckType
+    public method size(): int
+    public method toKeyType(): @Nullable de.splatgames.aether.xini.model.type.XiniType
+    public method toString(): java.lang.String
+    public static method tupleOf(java.util.List<CheckType>): CheckType
+    public method variable(): @Nullable de.splatgames.aether.nodes.analysis.unify.InferenceVar
+    public static method variable(de.splatgames.aether.nodes.analysis.unify.InferenceVar): CheckType
+    public method withArguments(java.util.List<CheckType>): CheckType
+    public method withinLimits(): boolean
+
+experimental public enum de.splatgames.aether.xini.script.type.CheckType$Form
+    constant ATOM
+    constant UNIT
+    constant NEVER
+    constant SECTION
+    constant VALUE
+    constant LIST
+    constant MAP
+    constant OPTIONAL
+    constant RESULT
+    constant TUPLE
+    constant FUNCTION
+    constant VARIABLE
+    constant ERROR
+    public static method valueOf(java.lang.String): CheckType$Form
+    public static method values(): CheckType$Form[]
+
+experimental public final class de.splatgames.aether.xini.script.type.ExternBindings @ApiStatus.Experimental
+    public static method create(java.util.Collection<ExternBindings$Function>, java.util.Set<de.splatgames.aether.nodes.source.ResourceId>, java.util.Set<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, ? extends java.util.Collection<java.lang.String>>): ExternBindings @ApiStatus.Internal
+    public method equals(@Nullable java.lang.Object): boolean
+    public method function(de.splatgames.aether.xini.script.name.XiniSymbol$Item): @Nullable ExternBindings$Function
+    public method functions(de.splatgames.aether.nodes.source.ResourceId): java.util.List<ExternBindings$Function>
+    public method hasClock(de.splatgames.aether.nodes.source.ResourceId): boolean
+    public method hasRandom(de.splatgames.aether.nodes.source.ResourceId): boolean
+    public method hashCode(): int
+    public method toString(): java.lang.String
+    public method variables(de.splatgames.aether.nodes.source.ResourceId): java.util.Set<java.lang.String>
+
+experimental public record de.splatgames.aether.xini.script.type.ExternBindings$Function @ApiStatus.Experimental
+    component item
+    component declared
+    component registered
+    component isVolatile
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, FunctionSignature, HostSignature, boolean)
+    public method declared(): FunctionSignature
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method isVolatile(): boolean
+    public method item(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public method registered(): HostSignature
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.type.ExternDeclarations @ApiStatus.Experimental
+    public static final field EMPTY: ExternDeclarations
+    public method clock(): @Nullable de.splatgames.aether.nodes.source.Span
+    public static method create(java.util.Set<java.lang.String>, java.util.Set<java.lang.String>, @Nullable de.splatgames.aether.nodes.source.Span, @Nullable de.splatgames.aether.nodes.source.Span, java.util.List<ExternDeclarations$Variable>): ExternDeclarations @ApiStatus.Internal
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method isRejected(java.lang.String): boolean
+    public method isVolatile(java.lang.String): boolean
+    public method random(): @Nullable de.splatgames.aether.nodes.source.Span
+    public method toString(): java.lang.String
+    public method variable(java.lang.String): @Nullable ExternDeclarations$Variable
+    public method variables(): java.util.List<ExternDeclarations$Variable>
+
+experimental public record de.splatgames.aether.xini.script.type.ExternDeclarations$Variable @ApiStatus.Experimental
+    component name
+    component written
+    component span
+    public constructor(java.lang.String, java.lang.String, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method toString(): java.lang.String
+    public method written(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.type.FunctionResultType
+    public method equals(@Nullable java.lang.Object): boolean
+    public method errorType(): @Nullable de.splatgames.aether.xini.model.type.XiniType
+    public static method from(CheckType): @Nullable FunctionResultType
+    public method hashCode(): int
+    public method kind(): FunctionResultType$Kind
+    public method name(): java.lang.String
+    public static method of(de.splatgames.aether.xini.model.type.XiniType): FunctionResultType
+    public static method resultOf(de.splatgames.aether.xini.model.type.XiniType, de.splatgames.aether.xini.model.type.XiniType): FunctionResultType
+    public method toCheckType(): CheckType
+    public method toString(): java.lang.String
+    public static method unit(): FunctionResultType
+    public static method unitResultOf(de.splatgames.aether.xini.model.type.XiniType): FunctionResultType
+    public method valueType(): @Nullable de.splatgames.aether.xini.model.type.XiniType
+
+experimental public enum de.splatgames.aether.xini.script.type.FunctionResultType$Kind
+    constant VALUE
+    constant UNIT
+    constant RESULT
+    public static method valueOf(java.lang.String): FunctionResultType$Kind
+    public static method values(): FunctionResultType$Kind[]
+
+experimental public final class de.splatgames.aether.xini.script.type.FunctionSignature
+    public method equals(@Nullable java.lang.Object): boolean
+    public method functionType(): CheckType
+    public method hashCode(): int
+    public method isMutating(): boolean
+    public method isSecret(): boolean
+    public method name(): java.lang.String
+    public static method of(java.lang.String, java.util.List<FunctionSignature$Parameter>, CheckType): FunctionSignature
+    public method parameterTypes(): java.util.List<CheckType>
+    public method parameters(): java.util.List<FunctionSignature$Parameter>
+    public method result(): CheckType
+    public method toHostSignature(): @Nullable HostSignature
+    public method toString(): java.lang.String
+    public method withMutating(boolean): FunctionSignature
+    public method withSecret(boolean): FunctionSignature
+
+experimental public record de.splatgames.aether.xini.script.type.FunctionSignature$Parameter
+    component name
+    component type
+    public constructor(java.lang.String, CheckType)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
+    public method type(): CheckType
+
+experimental public final class de.splatgames.aether.xini.script.type.HostGrants @ApiStatus.Experimental
+    public static final field NONE: HostGrants
+    public method equals(@Nullable java.lang.Object): boolean
+    public method functions(): HostSignatures
+    public method grantsAnyWrite(): boolean
+    public method grantsClock(): boolean
+    public method grantsRandom(): boolean
+    public method grantsVariable(java.lang.String): boolean
+    public method grantsWrite(de.splatgames.aether.xini.model.path.XiniPath): boolean
+    public method hashCode(): int
+    public method toString(): java.lang.String
+    public method variables(): java.util.Set<java.lang.String>
+    public method withClock(): HostGrants
+    public method withFunctions(HostSignatures): HostGrants
+    public method withRandom(): HostGrants
+    public method withVariables(java.util.Collection<java.lang.String>): HostGrants
+    public method withWrites(): HostGrants
+    public method withWritesBelow(java.util.Collection<de.splatgames.aether.xini.model.path.XiniPath>): HostGrants
+
+experimental public final class de.splatgames.aether.xini.script.type.HostSignature
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method name(): java.lang.String
+    public static method of(java.lang.String, FunctionResultType, de.splatgames.aether.xini.model.type.XiniType...): HostSignature
+    public method parameters(): java.util.List<de.splatgames.aether.xini.model.type.XiniType>
+    public method result(): FunctionResultType
+    public method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.type.HostSignatures
+    public static final field EMPTY: HostSignatures
+    public method all(): java.util.List<HostSignature>
+    public method equals(@Nullable java.lang.Object): boolean
+    public method find(java.lang.String): @Nullable HostSignature
+    public method hashCode(): int
+    public method isEmpty(): boolean
+    public static method of(java.util.Collection<HostSignature>): HostSignatures
+    public method size(): int
+    public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.type.KeyFacts @ApiStatus.Experimental
+    component file
+    component form
+    component type
+    component declared
+    component secret
+    component runs
+    component deprecated
+    public constructor(de.splatgames.aether.nodes.source.ResourceId, KeyFacts$Form, CheckType, boolean, boolean, boolean, @Nullable java.lang.String)
+    public method declared(): boolean
+    public method deprecated(): @Nullable java.lang.String
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method form(): KeyFacts$Form
+    public method hashCode(): int
+    public method runs(): boolean
+    public method secret(): boolean
+    public final method toString(): java.lang.String
+    public method type(): CheckType
+
+experimental public enum de.splatgames.aether.xini.script.type.KeyFacts$Form @ApiStatus.Experimental
+    constant DATA
+    constant COMPUTED
+    constant FUNCTION
+    constant MUT_FUNCTION
+    public static method valueOf(java.lang.String): KeyFacts$Form
+    public static method values(): KeyFacts$Form[]
+
+experimental public sealed interface de.splatgames.aether.xini.script.type.SignatureType permits SignatureType$Fixed, SignatureType$Variable, SignatureType$Applied @ApiStatus.Experimental
+    public method instantiate(java.util.Map<java.lang.String, CheckType>): CheckType
+
+experimental public record de.splatgames.aether.xini.script.type.SignatureType$Applied implements SignatureType
+    component form
+    component arguments
+    public constructor(CheckType$Form, java.util.List<SignatureType>)
+    public method arguments(): java.util.List<SignatureType>
+    public final method equals(java.lang.Object): boolean
+    public method form(): CheckType$Form
+    public final method hashCode(): int
+    public method instantiate(java.util.Map<java.lang.String, CheckType>): CheckType
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.type.SignatureType$Fixed implements SignatureType
+    component type
+    public constructor(CheckType)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method instantiate(java.util.Map<java.lang.String, CheckType>): CheckType
+    public final method toString(): java.lang.String
+    public method type(): CheckType
+
+experimental public record de.splatgames.aether.xini.script.type.SignatureType$Variable implements SignatureType
+    component name
+    public constructor(java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method instantiate(java.util.Map<java.lang.String, CheckType>): CheckType
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public interface de.splatgames.aether.xini.script.type.TypeMembers @ApiStatus.OverrideOnly
+    public static final field NONE: TypeMembers
+    public static final field OPAQUE: TypeMembers
+    public method isPlainEnum(CheckType): boolean
+    public method members(CheckType): @Nullable java.util.List<CheckType>
+
+experimental public final class de.splatgames.aether.xini.script.type.TypeNames
+    public static method hint(java.lang.String): @Nullable java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.type.TypeRules
+    public static final field MAX_STEPS: int = 1048576
+    public static method data(CheckType, TypeMembers): TypeVerdict
+    public static method equatable(CheckType, TypeMembers): TypeVerdict
+    public static method hostParameter(CheckType, TypeMembers): TypeVerdict
+    public static method hostResult(CheckType, TypeMembers): TypeVerdict
+    public static method isDisplayable(CheckType): boolean
+    public static method isFloat(CheckType): boolean
+    public static method isInteger(CheckType): boolean
+    public static method isOrdered(CheckType): boolean
+    public static method keyStorable(CheckType, TypeMembers): TypeVerdict
+    public static method mapKey(CheckType, TypeMembers): TypeVerdict
+
+experimental public final class de.splatgames.aether.xini.script.type.TypeTable implements TypeMembers @ApiStatus.Experimental
+    public method alias(de.splatgames.aether.xini.script.name.XiniSymbol$Item): @Nullable CheckType
+    public method constantType(de.splatgames.aether.xini.script.name.XiniSymbol$Item): @Nullable CheckType
+    public static method create(java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, TypeTable$StructType>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, TypeTable$EnumType>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, CheckType>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, CheckType>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, FunctionSignature>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.util.List<TypeTable$MethodType>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<de.splatgames.aether.xini.script.name.XiniSymbol$Item>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.type.TypeResolver>): TypeTable @ApiStatus.Internal
+    public static method create(java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, TypeTable$StructType>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, TypeTable$EnumType>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, CheckType>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, CheckType>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, FunctionSignature>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.util.List<TypeTable$MethodType>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<de.splatgames.aether.xini.script.name.XiniSymbol$Item>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.type.TypeResolver>, java.util.Map<de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.model.type.QuantityDeclaration>): TypeTable @ApiStatus.Internal
+    public static method empty(): TypeTable
+    public method enumType(de.splatgames.aether.xini.script.name.XiniSymbol$Item): @Nullable TypeTable$EnumType
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method isPlainEnum(CheckType): boolean
+    public method members(CheckType): @Nullable java.util.List<CheckType>
+    public method method(de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.lang.String): @Nullable TypeTable$MethodType
+    public method methods(de.splatgames.aether.xini.script.name.XiniSymbol$Item): java.util.List<TypeTable$MethodType>
+    public method quantity(de.splatgames.aether.xini.script.name.XiniSymbol$Item): @Nullable de.splatgames.aether.xini.model.type.QuantityDeclaration
+    public method resolver(de.splatgames.aether.nodes.source.ResourceId): de.splatgames.aether.xini.model.type.TypeResolver
+    public method signature(de.splatgames.aether.xini.script.name.XiniSymbol$Item): @Nullable FunctionSignature
+    public method struct(de.splatgames.aether.xini.script.name.XiniSymbol$Item): @Nullable TypeTable$StructType
+    public method toString(): java.lang.String
+    public method typeOf(de.splatgames.aether.xini.script.name.XiniSymbol$Item): CheckType
+
+experimental public record de.splatgames.aether.xini.script.type.TypeTable$EnumType @ApiStatus.Experimental
+    component symbol
+    component variants
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.util.List<TypeTable$Variant>)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method symbol(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method toString(): java.lang.String
+    public method variants(): java.util.List<TypeTable$Variant>
+
+experimental public record de.splatgames.aether.xini.script.type.TypeTable$Field @ApiStatus.Experimental
+    component name
+    component type
+    public constructor(java.lang.String, CheckType)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
+    public method type(): CheckType
+
+experimental public enum de.splatgames.aether.xini.script.type.TypeTable$Form @ApiStatus.Experimental
+    constant UNIT
+    constant TUPLE
+    constant STRUCT
+    public static method valueOf(java.lang.String): TypeTable$Form
+    public static method values(): TypeTable$Form[]
+
+experimental public record de.splatgames.aether.xini.script.type.TypeTable$MethodType @ApiStatus.Experimental
+    component name
+    component hasSelf
+    component signature
+    public constructor(java.lang.String, boolean, FunctionSignature)
+    public final method equals(java.lang.Object): boolean
+    public method hasSelf(): boolean
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public method signature(): FunctionSignature
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.type.TypeTable$StructType @ApiStatus.Experimental
+    component symbol
+    component fields
+    public constructor(de.splatgames.aether.xini.script.name.XiniSymbol$Item, java.util.List<TypeTable$Field>)
+    public final method equals(java.lang.Object): boolean
+    public method fields(): java.util.List<TypeTable$Field>
+    public final method hashCode(): int
+    public method symbol(): de.splatgames.aether.xini.script.name.XiniSymbol$Item
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.type.TypeTable$Variant @ApiStatus.Experimental
+    component name
+    component form
+    component fields
+    public constructor(java.lang.String, TypeTable$Form, java.util.List<TypeTable$Field>)
+    public method equals(@Nullable java.lang.Object): boolean
+    public method fields(): java.util.List<TypeTable$Field>
+    public method form(): TypeTable$Form
+    public method hashCode(): int
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.type.TypeVerdict
+    component reason
+    component offender
+    component enclosing
+    public static final field ACCEPTED: TypeVerdict
+    public constructor(TypeVerdict$Reason, @Nullable CheckType, @Nullable CheckType)
+    public method enclosing(): @Nullable CheckType
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method isAccepted(): boolean
+    public method isReportable(): boolean
+    public method offender(): @Nullable CheckType
+    public method phrase(): java.lang.String
+    public method reason(): TypeVerdict$Reason
+    public final method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.script.type.TypeVerdict$Reason
+    constant ACCEPTED
+    constant POISONED
+    constant UNRESOLVED
+    constant TOO_LARGE
+    constant UNIT
+    constant NEVER
+    constant SECTION
+    constant DYNAMIC_VALUE
+    constant FUNCTION
+    constant RESULT
+    constant TUPLE
+    constant NESTED_OPTIONAL
+    constant INNER_OPTIONAL
+    constant MAP_KEY
+    constant MAP_KEY_NOT_STRING
+    constant OPTIONAL_ERROR
+    public static method valueOf(java.lang.String): TypeVerdict$Reason
+    public static method values(): TypeVerdict$Reason[]
+
+experimental public record de.splatgames.aether.xini.script.type.WriteFacts @ApiStatus.Experimental
+    component readOnly
+    component finalIn
+    public static final field OPEN: WriteFacts
+    public constructor(boolean, @Nullable de.splatgames.aether.nodes.source.ResourceId)
+    public final method equals(java.lang.Object): boolean
+    public method finalIn(): @Nullable de.splatgames.aether.nodes.source.ResourceId
+    public final method hashCode(): int
+    public method isFinalFor(de.splatgames.aether.nodes.source.ResourceId): boolean
+    public method readOnly(): boolean
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.type.XiniTypeStructure implements de.splatgames.aether.nodes.analysis.unify.TypeStructure<CheckType>
+    public static final field INSTANCE: XiniTypeStructure
+    public method arity(CheckType): int
+    public method asVariable(CheckType): @Nullable de.splatgames.aether.nodes.analysis.unify.InferenceVar
+    public method child(CheckType, int): CheckType
+    public method fromVariable(de.splatgames.aether.nodes.analysis.unify.InferenceVar): CheckType
+    public method isError(CheckType): boolean
+    public method sameShape(CheckType, CheckType): boolean
+    public method withChildren(CheckType, java.util.List<CheckType>): CheckType

@@ -1,0 +1,27 @@
+FILE@0..24
+  ROOT_SECTION@0..24
+    ENTRY@0..8
+      KEY_TEXT@0..1 "a"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..8
+        BARE_VALUE@4..7 "x\u{0085}y"
+        NEWLINE@7..8 "\n"
+    ENTRY@8..16
+      KEY_TEXT@8..9 "b"
+      WHITESPACE@9..10 " "
+      EQUALS@10..11 "="
+      WHITESPACE@11..12 " "
+      PLAIN_VALUE@12..16
+        BARE_VALUE@12..15 "x\u{2028}y"
+        NEWLINE@15..16 "\n"
+    ENTRY@16..24
+      KEY_TEXT@16..17 "c"
+      WHITESPACE@17..18 " "
+      EQUALS@18..19 "="
+      WHITESPACE@19..20 " "
+      PLAIN_VALUE@20..24
+        BARE_VALUE@20..23 "x\u{2029}y"
+        NEWLINE@23..24 "\n"
+  EOF@24..24 ""

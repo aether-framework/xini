@@ -1,0 +1,5 @@
+error[XINI2320]: nested optional `int`??; write (`int`?)?
+ --> mem:/input.xini:3:18
+  |
+3 | script { fn f(x: int??) -> int = 1; }
+  |                  ^^^^^

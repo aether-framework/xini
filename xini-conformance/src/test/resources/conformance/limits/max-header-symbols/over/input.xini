@@ -1,0 +1,5 @@
+#xini 1
+#define A 1
+#define B 2
+[a]
+k = 1

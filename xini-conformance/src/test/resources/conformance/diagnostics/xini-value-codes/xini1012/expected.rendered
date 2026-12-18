@@ -1,0 +1,6 @@
+error[XINI1012]: elements have different types: `string` and `int`
+ --> mem:/input.xini:2:11
+  |
+2 | x = ["a", 1]
+  |      ---  ^
+  |      the first element

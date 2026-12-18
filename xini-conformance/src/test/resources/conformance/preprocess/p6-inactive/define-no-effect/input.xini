@@ -1,0 +1,14 @@
+#xini 1
+#define KEEP
+#if false
+#define X
+#undef KEEP
+#define 1BAD
+#define os.x 1
+#endif
+#ifdef X
+a = 1
+#endif
+#ifdef KEEP
+b = 1
+#endif

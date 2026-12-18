@@ -1,0 +1,7 @@
+#xini 1
+#define A B C
+#define F(x) x
+#define G B
+#define H OTHER
+#define J ${A}
+#define K 1 2

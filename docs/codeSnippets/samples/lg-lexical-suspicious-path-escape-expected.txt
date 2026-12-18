@@ -1,0 +1,2 @@
+t = string fixed string - | C:\u{000A}ew\u{0009}able
+warning XINI1030 2:8

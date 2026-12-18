@@ -1,0 +1,11 @@
+warning[XINI2801]: unused variable `x`
+ --> mem:/input.xini:3:14
+  |
+3 | v = ${ { let x = 1; let x = "a"; x } }
+  |              ^
+
+warning[XINI2802]: `x` is shadowed with a different type in the same block
+ --> mem:/input.xini:3:25
+  |
+3 | v = ${ { let x = 1; let x = "a"; x } }
+  |                         ^

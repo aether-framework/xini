@@ -1,0 +1,1 @@
+error[XINI4005]: `"a=b"` cannot be written to the INI file `mem:/input.ini`: the generated entry would read differently

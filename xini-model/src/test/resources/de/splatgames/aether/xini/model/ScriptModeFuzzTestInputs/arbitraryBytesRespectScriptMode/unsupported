@@ -1,0 +1,4 @@
+#xini 2
+#scripts allow
+x = ${ 1 }
+

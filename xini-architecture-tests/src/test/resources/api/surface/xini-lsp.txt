@@ -1,0 +1,25 @@
+# Public and protected API of xini-lsp as compiled: one block per type, members indented. Generated, never edited.
+# A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+experimental public final class de.splatgames.aether.xini.lsp.XiniLanguageFeatures
+    public static final field LANGUAGE_ID: java.lang.String = "xini"
+    public static method builder(de.splatgames.aether.xini.syntax.XiniParseOptions): de.splatgames.aether.nodes.ide.LanguageFeatures$Builder
+    public static method create(): de.splatgames.aether.nodes.ide.LanguageFeatures
+    public static method create(de.splatgames.aether.xini.syntax.XiniParseOptions): de.splatgames.aether.nodes.ide.LanguageFeatures
+
+experimental public final class de.splatgames.aether.xini.lsp.XiniServer
+    public static final field SERVER_NAME: java.lang.String = "xini-lsp"
+    public static final field SERVER_VERSION: java.lang.String = "0.1.0"
+    public static method builder(): de.splatgames.aether.nodes.lsp.LanguageServer$Builder
+    public static method builder(de.splatgames.aether.nodes.ide.LanguageFeatures): de.splatgames.aether.nodes.lsp.LanguageServer$Builder
+    public static method main(java.lang.String[]): void
+
+experimental public enum de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant INACTIVE_BRANCH
+    constant DIAGNOSTICS_OMITTED
+    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniLspCodes
+    public static method values(): XiniLspCodes[]

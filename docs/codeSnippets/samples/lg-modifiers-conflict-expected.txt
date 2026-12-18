@@ -1,0 +1,6 @@
+server.host {read-only} = string example.org
+server.http.port {read-only} = int 8080
+server.http.hits {read-only volatile} = int 0
+section server {read-only}
+section server.http
+error XINI1302 6:1

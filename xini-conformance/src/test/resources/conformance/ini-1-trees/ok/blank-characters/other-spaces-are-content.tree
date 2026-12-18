@@ -1,0 +1,34 @@
+FILE@0..44
+  ROOT_SECTION@0..44
+    ENTRY@0..8
+      KEY_TEXT@0..1 "a"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..8
+        BARE_VALUE@4..7 " x "
+        NEWLINE@7..8 "\n"
+    ENTRY@8..16
+      KEY_TEXT@8..11 "\u{000B}k\u{000B}"
+      WHITESPACE@11..12 " "
+      EQUALS@12..13 "="
+      WHITESPACE@13..14 " "
+      PLAIN_VALUE@14..16
+        BARE_VALUE@14..15 "v"
+        NEWLINE@15..16 "\n"
+    ENTRY@16..22
+      KEY_TEXT@16..17 "f"
+      WHITESPACE@17..18 " "
+      EQUALS@18..19 "="
+      PLAIN_VALUE@19..22
+        BARE_VALUE@19..21 "\u{000C}v"
+        NEWLINE@21..22 "\n"
+    ENTRY@22..39
+      KEY_TEXT@22..38 " ; not a comment"
+      NEWLINE@38..39 "\n"
+    ENTRY@39..44
+      KEY_TEXT@39..43 "　[x]"
+      NEWLINE@43..44 "\n"
+  EOF@44..44 ""
+warning[XINI0022]@22..38: key ` ;` has no `=`; it is stored without a value
+warning[XINI0022]@39..43: key `　[x]` has no `=`; it is stored without a value

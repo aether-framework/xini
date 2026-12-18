@@ -1,0 +1,14 @@
+FILE@0..6
+  SECTION@0..4
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+  SECTION@4..6
+    SECTION_HEADER@4..6
+      L_BRACKET@4..5 "["
+      SECTION_TEXT@5..6 "s"
+  EOF@6..6 ""
+error[XINI0020]@4..5: section header is not closed; missing `]`
+error[XINI1215]@5..6: section `s` is defined twice (profile `configparser`)

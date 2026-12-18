@@ -1,0 +1,5 @@
+#xini 1
+#module m
+#scripts allow
+both: int = 1
+script { pub const both: int = 2; }

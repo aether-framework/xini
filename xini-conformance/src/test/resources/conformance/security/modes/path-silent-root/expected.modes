@@ -1,0 +1,3 @@
+mode mem:/low.xini request=allow grant=allow effective=allow requested
+mode mem:/mid.xini request=allow grant=allow effective=allow requested
+mode mem:/input.xini request=deny grant=allow effective=deny

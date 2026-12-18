@@ -1,0 +1,10 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+script {
+    use app.gone::Ticks;
+}
+r = ${ let x: app.gone::Ticks? = None; 0 }

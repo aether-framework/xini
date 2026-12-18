@@ -1,0 +1,2 @@
+error XINI2115 mem:/input.xini:3:10-3:12
+  help: move it into a `script { }` block

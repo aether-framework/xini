@@ -1,0 +1,2 @@
+error XINI1503 mem:/b.xini:2:9-2:17
+  help: module names are compared exactly; use one spelling for one module and distinct names otherwise

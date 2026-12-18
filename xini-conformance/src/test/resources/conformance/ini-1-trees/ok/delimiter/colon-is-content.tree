@@ -1,0 +1,31 @@
+FILE@0..64
+  ROOT_SECTION@0..64
+    ENTRY@0..18
+      KEY_TEXT@0..17 "host: example.org"
+      NEWLINE@17..18 "\n"
+    ENTRY@18..34
+      KEY_TEXT@18..29 "http://host"
+      WHITESPACE@29..30 " "
+      EQUALS@30..31 "="
+      WHITESPACE@31..32 " "
+      PLAIN_VALUE@32..34
+        BARE_VALUE@32..33 "1"
+        NEWLINE@33..34 "\n"
+    ENTRY@34..50
+      KEY_TEXT@34..37 "::1"
+      WHITESPACE@37..38 " "
+      EQUALS@38..39 "="
+      WHITESPACE@39..40 " "
+      PLAIN_VALUE@40..50
+        BARE_VALUE@40..49 "localhost"
+        NEWLINE@49..50 "\n"
+    ENTRY@50..64
+      KEY_TEXT@50..55 "k : v"
+      WHITESPACE@55..56 " "
+      EQUALS@56..57 "="
+      WHITESPACE@57..58 " "
+      PLAIN_VALUE@58..64
+        BARE_VALUE@58..63 "x : y"
+        NEWLINE@63..64 "\n"
+  EOF@64..64 ""
+warning[XINI0022]@0..17: key `host` has no `=`; it is stored without a value

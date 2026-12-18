@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+fn f() = 1
+check c = true
+script { }
+x = ${ 1 }
+

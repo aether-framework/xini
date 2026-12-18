@@ -1,0 +1,4 @@
+error[XINI3025]: function f returned an error: no
+  |
+  | = note: while evaluating f
+  | = note: read by call("f")

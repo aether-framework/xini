@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+local k: int = 4
+v: int = ${ self.k }

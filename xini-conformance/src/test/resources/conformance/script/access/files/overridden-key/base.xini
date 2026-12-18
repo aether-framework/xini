@@ -1,0 +1,7 @@
+#xini 1
+#module base
+#scripts allow
+port = 8080
+fixed: int = 1
+v: int = ${ self.port }
+w: int = ${ base::port + self.fixed }

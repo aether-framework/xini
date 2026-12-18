@@ -1,0 +1,8 @@
+#xini 1
+#if 1 == "a"
+x = 1
+#elif true
+x = 2
+#else
+x = 3
+#endif

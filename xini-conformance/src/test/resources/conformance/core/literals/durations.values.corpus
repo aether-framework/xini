@@ -1,0 +1,213 @@
+===
+durations-001
+:ok
+===
+#xini 1
+v001 = 30s
+v002 = 250ms
+v003 = 1h30min
+---
+v001 = duration fixed duration PT30S | 30s
+v002 = duration fixed duration PT0.25S | 250ms
+v003 = duration fixed duration PT1H30M | 1h30min
+===
+durations-002
+:ok
+===
+#xini 1
+v004 = 1.5h
+v005 = -5min
+v006 = +5min
+---
+v004 = duration fixed duration PT1H30M | 1.5h
+v005 = duration fixed duration PT-5M | -5min
+v006 = duration fixed duration PT5M | +5min
+===
+durations-003
+:ok
+===
+#xini 1
+v007 = 0s
+v008 = 0ns
+v009 = 1us
+---
+v007 = duration fixed duration PT0S | 0s
+v008 = duration fixed duration PT0S | 0ns
+v009 = duration fixed duration PT0.000001S | 1us
+===
+durations-004
+:ok
+===
+#xini 1
+v010 = 1h2min3s4ms5us6ns
+v011 = 1_000ms
+v012 = 0.001us
+---
+v010 = duration fixed duration PT1H2M3.004005006S | 1h2min3s4ms5us6ns
+v011 = duration fixed duration PT1S | 1_000ms
+v012 = duration fixed duration PT0.000000001S | 0.001us
+===
+durations-005
+:ok
+===
+#xini 1
+v013 = 1.5_0s
+v014 = 1h0.5min
+v015 = 2562047h
+---
+v013 = duration fixed duration PT1.5S | 1.5_0s
+v014 = duration fixed duration PT1H30S | 1h0.5min
+v015 = duration fixed duration PT2562047H | 2562047h
+===
+durations-006
+:ok
+===
+#xini 1
+v016 = 9223372036854775807ns
+v017 = -9223372036854775808ns
+v018 = -2562047h47min16s854ms775us808ns
+---
+v016 = duration fixed duration PT2562047H47M16.854775807S | 9223372036854775807ns
+v017 = duration fixed duration PT-2562047H-47M-16.854775808S | -9223372036854775808ns
+v018 = duration fixed duration PT-2562047H-47M-16.854775808S | -2562047h47min16s854ms775us808ns
+===
+durations-007
+:ok
+===
+#xini 1
+v019 = 2562047h47min16s854ms775us807ns
+v020 = 2562048h
+v021 = 9223372036854775808ns
+---
+v019 = duration fixed duration PT2562047H47M16.854775807S | 2562047h47min16s854ms775us807ns
+v020 = text fixed string - | 2562048h
+v021 = text fixed string - | 9223372036854775808ns
+warning XINI1020 3:8
+warning XINI1020 4:8
+===
+durations-008
+:ok
+===
+#xini 1
+v022 = -9223372036854775809ns
+v023 = 2562047h47min16s854ms775us808ns
+v024 = 99999999999999999999h
+---
+v022 = text fixed string - | -9223372036854775809ns
+v023 = text fixed string - | 2562047h47min16s854ms775us808ns
+v024 = text fixed string - | 99999999999999999999h
+warning XINI1020 2:8
+warning XINI1020 3:8
+warning XINI1020 4:8
+===
+durations-009
+:ok
+===
+#xini 1
+v025 = 999999999999999999999h
+v026 = 0.5ns
+v027 = 0.0001us
+---
+v025 = text fixed string - | 999999999999999999999h
+v026 = text fixed string - | 0.5ns
+v027 = text fixed string - | 0.0001us
+warning XINI1020 2:8
+warning XINI1028 3:8
+warning XINI1028 4:8
+===
+durations-010
+:ok
+===
+#xini 1
+v028 = 1.0000000000001h
+v029 = 30S
+v030 = 5MIN
+---
+v028 = text fixed string - | 1.0000000000001h
+v029 = text fixed string - | 30S
+v030 = text fixed string - | 5MIN
+warning XINI1028 2:8
+warning XINI1024 3:8
+warning XINI1024 4:8
+===
+durations-011
+:ok
+===
+#xini 1
+v031 = 1H30Min
+v032 = 10Ms
+v033 = 1min1h
+---
+v031 = text fixed string - | 1H30Min
+v032 = text fixed string - | 10Ms
+v033 = text fixed string - | 1min1h
+warning XINI1024 2:8
+warning XINI1024 3:8
+===
+durations-012
+:ok
+===
+#xini 1
+v034 = 1s1s
+v035 = 1.5h30min
+v036 = 30 s
+---
+v034 = text fixed string - | 1s1s
+v035 = text fixed string - | 1.5h30min
+v036 = text fixed string - | 30 s
+===
+durations-013
+:ok
+===
+#xini 1
+v037 = 1h 30min
+v038 = 30sec
+v039 = 5m
+---
+v037 = text fixed string - | 1h 30min
+v038 = text fixed string - | 30sec
+v039 = text fixed string - | 5m
+===
+durations-014
+:ok
+===
+#xini 1
+v040 = 1h-30min
+v041 = 01s
+v042 = 1.s
+---
+v040 = text fixed string - | 1h-30min
+v041 = text fixed string - | 01s
+v042 = text fixed string - | 1.s
+===
+durations-015
+:ok
+===
+#xini 1
+v043 = .5s
+v044 = 1__0s
+v045 = s
+---
+v043 = text fixed string - | .5s
+v044 = text fixed string - | 1__0s
+v045 = text fixed string - | s
+===
+durations-016
+:ok
+===
+#xini 1
+v046 = 1MIN1H
+v047 = 0.5NS
+v048 = 40t
+---
+v046 = text fixed string - | 1MIN1H
+v047 = text fixed string - | 0.5NS
+v048 = text fixed string - | 40t
+===
+durations-017
+:ok
+===
+#xini 1
+v049 = 1minute30sec
+---
+v049 = text fixed string - | 1minute30sec

@@ -1,0 +1,17 @@
+===
+row-55
+:error
+===
+#xini 1
+motd = "Hello", said Bob
+---
+error XINI0026 2:15
+===
+row-56
+:error
+===
+#xini 1
+tags = [alpha, beta]
+---
+error XINI1011 2:9
+error XINI1011 2:16

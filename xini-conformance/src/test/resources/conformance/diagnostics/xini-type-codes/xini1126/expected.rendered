@@ -1,0 +1,5 @@
+error[XINI1126]: quantity type `Ticks` has no base unit; exactly one unit must be `= 1`
+ --> mem:/input.xini:2:6
+  |
+2 | unit Ticks { }
+  |      ^^^^^

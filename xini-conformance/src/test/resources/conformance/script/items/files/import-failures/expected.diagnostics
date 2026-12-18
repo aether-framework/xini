@@ -1,0 +1,6 @@
+warning XINI2015 mem:/deny.xini:4:1
+error XINI2513 mem:/input.xini:6:7
+error XINI2204 mem:/input.xini:7:17
+error XINI2201 mem:/input.xini:8:17
+error XINI2204 mem:/input.xini:9:17
+error XINI2204 mem:/input.xini:11:18

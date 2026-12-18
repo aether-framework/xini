@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+[a]
+v: int = ${ let mut i = 0; while i < 4 { i += 1; } i }

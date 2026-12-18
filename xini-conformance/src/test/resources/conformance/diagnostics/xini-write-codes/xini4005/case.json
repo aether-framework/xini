@@ -1,0 +1,1 @@
+{"level": "ini", "expect": "error", "edits": [{"segments": ["a=b"], "string": "x"}], "snapshots": ["rendered", "facade"]}

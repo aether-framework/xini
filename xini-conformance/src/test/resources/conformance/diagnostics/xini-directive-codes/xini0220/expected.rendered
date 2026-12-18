@@ -1,0 +1,7 @@
+error[XINI0220]: malformed `#undef` directive: expected a symbol name
+ --> mem:/input.xini:2:1
+  |
+2 | #undef
+  | ^^^^^^
+  |
+  | = help: to keep this line as a comment, write `# ...` or `; ...`

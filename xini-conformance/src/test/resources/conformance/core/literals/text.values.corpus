@@ -1,0 +1,105 @@
+===
+text-001
+:ok
+===
+#xini 1
+v001 =
+v002 = hello world
+v003 = yes
+---
+v001 = text fixed string - |
+v002 = text fixed string - | hello world
+v003 = text fixed string - | yes
+===
+text-002
+:ok
+===
+#xini 1
+v004 = no
+v005 = on
+v006 = off
+---
+v004 = text fixed string - | no
+v005 = text fixed string - | on
+v006 = text fixed string - | off
+===
+text-003
+:ok
+===
+#xini 1
+v007 = null
+v008 = truefoo
+v009 = falſe
+---
+v007 = text fixed string - | null
+v008 = text fixed string - | truefoo
+v009 = text fixed string - | fal\u{017F}e
+===
+text-004
+:ok
+===
+#xini 1
+v010 = C:\Users\bob
+v011 = #ff0000
+v012 = http://host/#top
+---
+v010 = text fixed string - | C:\\Users\\bob
+v011 = text fixed string - | #ff0000
+v012 = text fixed string - | http://host/#top
+===
+text-005
+:ok
+===
+#xini 1
+v013 = a${b}
+v014 = ;
+v015 = ;note
+---
+v013 = text fixed string - | a${b}
+v014 = text fixed string - | ;
+v015 = text fixed string - | ;note
+warning XINI2003 2:9
+===
+text-006
+:ok
+===
+#xini 1
+v016 = NO
+v017 = True
+v018 = TRUE
+---
+v016 = text fixed string - | NO
+v017 = text fixed string - | True
+v018 = text fixed string - | TRUE
+warning XINI1024 3:8
+warning XINI1024 4:8
+===
+text-007
+:ok
+===
+#xini 1
+v019 = tRuE
+v020 = False
+v021 = FALSE
+---
+v019 = text fixed string - | tRuE
+v020 = text fixed string - | False
+v021 = text fixed string - | FALSE
+warning XINI1024 2:8
+warning XINI1024 3:8
+warning XINI1024 4:8
+===
+text-008
+:ok
+===
+#xini 1
+v022 = ; note
+v023 = # note
+v024 = #	x
+---
+v022 = text fixed string - | ; note
+v023 = text fixed string - | # note
+v024 = text fixed string - | #\u{0009}x
+warning XINI0028 2:8
+warning XINI0028 3:8
+warning XINI0028 4:8

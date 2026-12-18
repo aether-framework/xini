@@ -1,0 +1,133 @@
+query	expected first url
+glossary	glossary.html
+diagnostic codes	diagnostic-codes.html
+XINI1011	value-and-type-diagnostics.html#XINI1011
+stability levels	stability-levels.html
+experimental API	stability-levels.html
+reserved syntax	stability-levels.html
+command-line options	command-line-options.html
+exit status	command-line-options.html
+--omit-computed	command-line-options.html
+xini format --check	format-xini-files.html
+XiniFormatter	format-xini-files.html
+export secrets to json	use-the-command-line-tool.html
+migrate ini file	use-the-command-line-tool.html
+language server	connect-an-editor-to-the-language-server.html
+XiniServer	connect-an-editor-to-the-language-server.html
+reuse a loader	how-a-configuration-is-loaded.html
+XiniSnapshot	how-a-configuration-is-loaded.html
+load a configuration file	load-a-configuration.html
+tryLoad	load-a-configuration.html
+add xini dependency	install.html
+Xini.version	install.html
+read first configuration file	read-your-first-configuration.html
+quickstart	read-your-first-configuration.html
+declare the type of a key	declare-the-type-of-a-key.html
+type names int string	declare-the-type-of-a-key.html
+nested section	group-keys-in-sections.html
+section header with a dot	group-keys-in-sections.html
+declare a unit	give-a-number-its-unit.html
+declare a quantity type with units	give-a-number-its-unit.html
+migrate ini to xini	migrate-from-ini.html
+xini migrate	migrate-from-ini.html
+split configuration into files	split-a-configuration-into-files.html
+include another file	split-a-configuration-into-files.html
+what is xini	what-xini-is.html
+ini promise byte for byte	what-xini-is.html
+read an ini file of an application	tutorial-load-an-ini-file.html
+XiniMissingKeyException tutorial	tutorial-load-an-ini-file.html
+declare the type of a key	tutorial-typed-values.html
+getDuration	tutorial-typed-values.html
+nested section	tutorial-sections.html
+section view ownKeys	tutorial-sections.html
+declare a unit for ticks	tutorial-units.html
+read a quantity as a record	tutorial-units.html
+split configuration into several files	tutorial-includes.html
+include database file xini tutorial	tutorial-includes.html
+bind configuration section to java record	tutorial-bind-records.html
+max_players maxPlayers record binding	tutorial-bind-records.html
+save a changed value	tutorial-change-and-save.html
+trySave	tutorial-change-and-save.html
+ifdef	conditionals.html#ifdef
+define symbol	conditionals.html#symbols
+inactive branch warning	conditionals.html#inactive-branches
+include another file	includes-and-named-files.html
+optional include	includes-and-named-files.html
+module name	includes-and-named-files.html
+reserved directive pragma	header-and-directives.html#reserved
+header directive in the body	header-and-directives.html#placement
+scripts directive mode	header-and-directives.html#scripts-mode
+override a key from an included file	overriding.html
+open final override required local	overriding.html
+read an int with a default	read-typed-values.html
+getEnum	read-typed-values.html
+check a configuration against a schema	check-a-configuration-against-a-schema.html
+XiniKey	check-a-configuration-against-a-schema.html
+save a changed value	change-and-save-a-configuration.html
+trySave	change-and-save-a-configuration.html
+sections and paths	sections-and-paths.html
+quoted path segment	sections-and-paths.html
+read-only modifier	modifiers.html#read-only
+modifier combinations	modifiers.html#combinations
+xini marker	language-levels.html#marker
+is my file ini or xini	language-levels.html
+reserved attribute line	lexical-structure.html#reserved
+text block	lexical-structure.html#text-blocks
+inline comment	lexical-structure.html#comments
+escape sequence	lexical-structure.html#escape-sequences
+unit literal	quantity-types-and-unit-literals.html
+declare a unit	quantity-types-and-unit-literals.html
+read a quantity as a record	read-quantities-as-records.html
+getQuantity	read-quantities-as-records.html
+walk sub-sections of a section	work-with-sections.html
+requireSection	work-with-sections.html
+bind a section to a record	bind-a-configuration-to-records.html
+tryBind	bind-a-configuration-to-records.html
+reload a changed file	reload-a-configuration.html
+onChange listener	reload-a-configuration.html
+tooling	tooling.html
+production values	choose-values-by-environment.html
+different values in production	choose-values-by-environment.html
+mark a value as secret	mark-a-value-as-secret.html
+hide a password in a configuration file	mark-a-value-as-secret.html
+write lists and maps	write-lists-and-maps.html
+comma separated list	write-lists-and-maps.html
+loader profile differences	loader-profile-differences.html
+GetPrivateProfileString	loader-profile-differences.html
+override a value on one machine	override-a-value-from-another-file.html
+own value for one machine	override-a-value-from-another-file.html
+configuration problems and fixes	configuration-problems-and-fixes.html
+configuration file does not load	configuration-problems-and-fixes.html
+language reference	language.html
+script operator precedence	script-syntax.html#operators
+reserved script words	script-syntax.html#words
+script type inference	script-types.html#inference
+no implicit numeric conversion	script-types.html#no-implicit-conversion
+postfix unit	quantity-arithmetic-and-postfix-units.html#postfix-units
+quantity arithmetic	quantity-arithmetic-and-postfix-units.html#arithmetic
+script capabilities clock random env	script-security.html#capabilities
+script reads a secret key	script-security.html#secrets
+grant scripts to a file	grant-scripts-to-a-file.html
+computed value is not computed	grant-scripts-to-a-file.html
+limit what a load may use	limit-what-a-load-may-use.html
+script step limit	limit-what-a-load-may-use.html
+run scripts in an isolated process	run-scripts-in-an-isolated-process.html
+XiniIsolation	run-scripts-in-an-isolated-process.html
+limits and defaults	limits-and-defaults.html
+maximum file size	limits-and-defaults.html
+compute a value with a script	compute-a-value-with-a-script.html
+computed key from other keys	compute-a-value-with-a-script.html
+check does not run scripts	compute-a-value-with-a-script.html#check-limits
+choose your path	choose-your-path.html
+reading list for my role	choose-your-path.html
+user guide	write-configuration.html
+java api guide	java-api.html
+edit xini files in vs code	edit-xini-in-vs-code.html
+install the vsix file	edit-xini-in-vs-code.html
+xini.server.javaHome	edit-xini-in-vs-code.html
+intellij plugin for xini	edit-xini-in-intellij.html
+XINI_JAVA_HOME	edit-xini-in-intellij.html
+GitHub Dark Material colors	edit-xini-in-intellij.html
+use xini in a maven build	use-xini-in-a-maven-build.html
+check configuration files in a maven build	use-xini-in-a-maven-build.html
+aether-nodes-maven-plugin	use-xini-in-a-maven-build.html

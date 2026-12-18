@@ -1,0 +1,5 @@
+pool.workers	64	mem:/input.xini:5:1	[]	1
+pool.region	eu-1	mem:/input.xini:6:1	[]	1
+pool.name	pool-${REGION}	mem:/input.xini:7:1	[]	1
+pool.limit	MAX_WORKERS	mem:/input.xini:8:1	[]	1
+pool.version	1	mem:/input.xini:9:1	[]	1

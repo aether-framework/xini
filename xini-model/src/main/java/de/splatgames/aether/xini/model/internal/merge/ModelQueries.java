@@ -1,0 +1,79 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.model.internal.merge;
+
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
+import de.splatgames.aether.xini.model.internal.header.FileGrants;
+import de.splatgames.aether.xini.model.internal.modifier.LoadProtection;
+import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Defines the queries whose results only the model itself reads.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+public final class ModelQueries {
+
+    /**
+     * Quantity types one file can name: its own and the public ones of the uniquely named files it includes.
+     *
+     * <p>The provider demands {@link XiniModelQueries#QUANTITY_TYPES} for the file and for every uniquely named file
+     * of its visible set, and the source graph and the module table for the visible set. It never demands the script
+     * mode and reports nothing itself.
+     */
+    @NotNull
+    public static final QueryDef<FileKey, NameableQuantities> NAMEABLE_QUANTITIES =
+            QueryDef.of("xini.model.nameableQuantities", ModelProviders::nameableQuantities);
+
+    /**
+     * Load-wide protective modifiers used while reading every file.
+     */
+    @NotNull
+    public static final QueryDef<LoadKey, LoadProtection> PROTECTION =
+            QueryDef.of("xini.model.protection", ModelProviders::protection);
+
+    /**
+     * Load-wide distinct paths and their defining document ranks.
+     */
+    @NotNull
+    public static final QueryDef<LoadKey, LoadPaths> LOAD_PATHS =
+            QueryDef.of("xini.model.loadPaths", ModelProviders::loadPaths);
+
+    /**
+     * Successfully resolved quoted override grants written by one file.
+     *
+     * <p>The provider resolves only active facts. {@link XiniModelQueries#MODEL_CHECK} demands this query only when
+     * a file actually writes a quoted {@code open} target, preserving single-file work otherwise.
+     */
+    @NotNull
+    public static final QueryDef<FileKey, FileGrants> GRANTS =
+            QueryDef.of("xini.model.grants", ModelProviders::grants);
+
+    /**
+     * Prevents construction.
+     *
+     * @throws AssertionError always
+     */
+    private ModelQueries() {
+        throw new AssertionError("no instances");
+    }
+}

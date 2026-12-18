@@ -1,0 +1,5 @@
+#xini 1
+#if defined(PATH) || defined(HOME) || defined(env.PATH) || defined(USER)
+k = 1
+#endif
+p = ${PATH}

@@ -1,0 +1,5 @@
+error[XINI1113]: `` is not a valid path
+ --> mem:/input.xini:2:11
+  |
+2 | p: path = ""
+  |           ^^

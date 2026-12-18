@@ -1,0 +1,7 @@
+#xini 1
+#if false
+#include 'http://x'
+#include "a\qb"
+#include '../out.xini'
+#endif
+k = 1

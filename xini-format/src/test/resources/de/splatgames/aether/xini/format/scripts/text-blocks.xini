@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+[text]
+value = ${ f("""
+  first
+  second
+  """) }
+raw = ${ '''
+  untouched
+  ''' }

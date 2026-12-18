@@ -1,0 +1,11 @@
+#xini 1
+#scripts allow
+script {
+ pub fn g(x: int) -> int { if x > 1 { x } else { 0 } }
+ struct P { x: int, y: int }
+ enum E { A, B(int), C { z: int } }
+ const LIMIT: int = 10;
+ type Pair = (int, int);
+ use app.base::Env;
+ extern fn host(x: int) -> int;
+}

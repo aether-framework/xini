@@ -1,0 +1,93 @@
+# Public and protected API of xini-format as compiled: one block per type, members indented. Generated, never edited.
+# A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+experimental public final class de.splatgames.aether.xini.format.XiniFormatOptions
+    public method addMarker(): boolean
+    public static method builder(): XiniFormatOptions$Builder
+    public static method defaults(): XiniFormatOptions
+    public method equals(@Nullable java.lang.Object): boolean
+    public method forcedLevel(): @Nullable de.splatgames.aether.xini.syntax.XiniLevel
+    public method hashCode(): int
+    public method indentBranches(): boolean
+    public method indentWidth(): int
+    public method iniLevel(): XiniFormatOptions$IniLevel
+    public method lineEnding(): XiniFormatOptions$LineEnding
+    public method maxBlankLines(): int
+    public method parseOptions(): de.splatgames.aether.xini.syntax.XiniParseOptions
+    public method quoteIncludePaths(): boolean
+    public method sortModifiers(): boolean
+    public method toBuilder(): XiniFormatOptions$Builder
+    public method toString(): java.lang.String
+    public method useTabs(): boolean
+
+experimental public static final class de.splatgames.aether.xini.format.XiniFormatOptions$Builder @ApiStatus.Experimental
+    public method addMarker(boolean): XiniFormatOptions$Builder
+    public method build(): XiniFormatOptions
+    public method forcedLevel(@Nullable de.splatgames.aether.xini.syntax.XiniLevel): XiniFormatOptions$Builder
+    public method indentBranches(boolean): XiniFormatOptions$Builder
+    public method indentWidth(int): XiniFormatOptions$Builder
+    public method iniLevel(XiniFormatOptions$IniLevel): XiniFormatOptions$Builder
+    public method lineEnding(XiniFormatOptions$LineEnding): XiniFormatOptions$Builder
+    public method maxBlankLines(int): XiniFormatOptions$Builder
+    public method parseOptions(de.splatgames.aether.xini.syntax.XiniParseOptions): XiniFormatOptions$Builder
+    public method quoteIncludePaths(boolean): XiniFormatOptions$Builder
+    public method sortModifiers(boolean): XiniFormatOptions$Builder
+    public method useTabs(boolean): XiniFormatOptions$Builder
+
+experimental public enum de.splatgames.aether.xini.format.XiniFormatOptions$IniLevel @ApiStatus.Experimental
+    constant KEEP
+    constant FORMAT
+    public static method valueOf(java.lang.String): XiniFormatOptions$IniLevel
+    public static method values(): XiniFormatOptions$IniLevel[]
+
+experimental public enum de.splatgames.aether.xini.format.XiniFormatOptions$LineEnding @ApiStatus.Experimental
+    constant PRESERVE
+    constant LF
+    constant CRLF
+    constant CR
+    public static method valueOf(java.lang.String): XiniFormatOptions$LineEnding
+    public static method values(): XiniFormatOptions$LineEnding[]
+
+experimental public final class de.splatgames.aether.xini.format.XiniFormatResult
+    public method changed(): boolean
+    public method diagnostics(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public method edits(): java.util.List<de.splatgames.aether.nodes.diagnostic.suggest.TextEdit>
+    public method level(): de.splatgames.aether.xini.syntax.XiniLevel
+    public method status(): XiniFormatResult$Status
+    public method succeeded(): boolean
+    public method text(): java.lang.String
+    public method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.format.XiniFormatResult$Status @ApiStatus.Experimental
+    constant FORMATTED
+    constant UNCHANGED
+    constant INI_LEVEL_KEPT
+    constant REFUSED
+    public static method valueOf(java.lang.String): XiniFormatResult$Status
+    public static method values(): XiniFormatResult$Status[]
+
+experimental public final class de.splatgames.aether.xini.format.XiniFormatter
+    public static method create(): XiniFormatter
+    public static method create(XiniFormatOptions): XiniFormatter
+    public method format(de.splatgames.aether.nodes.source.SourceUnit): XiniFormatResult
+    public method format(de.splatgames.aether.nodes.source.SourceUnit, de.splatgames.aether.nodes.control.Cancellation): XiniFormatResult
+    public method format(de.splatgames.aether.xini.syntax.XiniParse): XiniFormatResult
+    public method format(de.splatgames.aether.xini.syntax.XiniParse, de.splatgames.aether.nodes.control.Cancellation): XiniFormatResult
+    public method options(): XiniFormatOptions
+    public method toString(): java.lang.String
+
+stable public enum de.splatgames.aether.xini.format.diagnostic.XiniFormatCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant KEPT_ERROR_REGIONS
+    constant COMMENT_DROPPED
+    constant COMMENT_DUPLICATED
+    constant TOKENS_CHANGED
+    constant NOT_IDEMPOTENT
+    constant MARKER_POSITION
+    constant INI_LEVEL_KEPT
+    constant DIAGNOSTICS_CHANGED
+    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniFormatCodes
+    public static method values(): XiniFormatCodes[]

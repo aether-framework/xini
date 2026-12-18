@@ -1,0 +1,107 @@
+===
+double-comma
+:error
+===
+#xini 1
+x = [1,,2]
+---
+error XINI0031 2:8
+===
+missing-comma
+:error
+===
+#xini 1
+x = [1 2]
+---
+error XINI1010 2:8
+===
+computed-element
+:error
+===
+#xini 1
+x = [1, ${x}]
+---
+error XINI2016 2:9
+===
+text-after-list
+:error
+===
+#xini 1
+x = [1] x
+---
+error XINI0026 2:9
+===
+duplicate-map-key
+:error
+===
+#xini 1
+x = { a = 1, "a" = 2 }
+---
+error XINI1013 2:14
+===
+out-of-range-element
+:error
+===
+#xini 1
+x = [99999999999999999999]
+---
+error XINI1011 2:6
+warning XINI1020 2:6
+===
+pattern
+:error
+===
+#xini 1
+pattern = [a-z]+
+---
+error XINI1011 2:12
+error XINI0026 2:16
+===
+format
+:error
+===
+#xini 1
+fmt = {0} of {1}
+---
+error XINI1010 2:9
+error XINI0026 2:11
+===
+mixed-kind-reversed
+:error
+===
+#xini 1
+x = ["a", 1]
+---
+error XINI1012 2:11
+===
+fixed-types-reversed
+:error
+===
+#xini 1
+x = [2.5F, 1L]
+---
+error XINI1012 2:12
+===
+integer-ranges-reversed
+:error
+===
+#xini 1
+x = [18446744073709551615, -1]
+---
+error XINI1012 2:28
+===
+exactness-reversed
+:error
+===
+#xini 1
+x = [2.5, 9007199254740993]
+---
+error XINI1012 2:11
+===
+float-range-reversed
+:error
+===
+#xini 1
+x = [1F, 1e40]
+---
+error XINI1012 2:10

@@ -1,0 +1,9 @@
+#xini 1
+#define ACTIVE true
+#if ACTIVE
+#if true
+#include 'active.xini'
+#else
+#include 'missing.xini'
+#endif
+#endif

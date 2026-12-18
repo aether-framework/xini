@@ -1,0 +1,5 @@
+error[XINI2513]: no file named `app.base` is visible from this file
+ --> mem:/input.xini:4:9
+  |
+4 |     use app.base::helper;
+  |         ^^^^^^^^

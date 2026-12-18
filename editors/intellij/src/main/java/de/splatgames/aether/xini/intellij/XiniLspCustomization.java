@@ -1,0 +1,61 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.intellij;
+
+import com.intellij.platform.lsp.api.customization.LspCustomization;
+import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}.
+ *
+ * <p>Every other customizer - diagnostics, hover, navigation, formatting and the rest - stays the platform default. The
+ * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
+ *
+ * <p>The single support instance is created with the customization and returned on every call; it holds no state and
+ * is thread-safe.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see XiniClientDescriptor
+ * @see XiniSemanticTokensSupport
+ */
+final class XiniLspCustomization extends LspCustomization {
+
+    /**
+     * Semantic-token support that adds and colours the {@code unit} token type.
+     */
+    @NotNull
+    private final XiniSemanticTokensSupport semanticTokens = new XiniSemanticTokensSupport();
+
+    /**
+     * Creates the customization of the XINI client.
+     */
+    XiniLspCustomization() {
+    }
+
+    /**
+     * Returns the semantic-token support of the XINI client.
+     *
+     * @return the same {@code XiniSemanticTokensSupport} on every call
+     */
+    @Override
+    @NotNull
+    public LspSemanticTokensCustomizer getSemanticTokensCustomizer() {
+        return this.semanticTokens;
+    }
+}

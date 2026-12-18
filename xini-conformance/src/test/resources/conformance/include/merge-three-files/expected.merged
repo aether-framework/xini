@@ -1,0 +1,4 @@
+db.root	3	mem:/input.xini:5:1	[]	1
+db.b	2	mem:/b.xini:3:1	[]	1
+db.shared	b	mem:/b.xini:4:1	[]	2
+db.a	1	mem:/a.xini:3:1	[]	1

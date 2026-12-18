@@ -1,0 +1,195 @@
+===
+unsuffixed-integer
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 42 }
+b = ${ 1_000 }
+c = ${ 0xFF }
+d = ${ 0o17 }
+e = ${ 0b1010 }
+---
+t.a = int computed runs
+t.b = int computed runs
+t.c = int computed runs
+t.d = int computed runs
+t.e = int computed runs
+===
+suffixed-integer
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 42L }
+b = ${ 42l }
+c = ${ 0xFFL }
+---
+t.a = long computed runs
+t.b = long computed runs
+t.c = long computed runs
+===
+unsuffixed-decimal
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1.5 }
+b = ${ 1e3 }
+c = ${ 2.5e-3 }
+---
+t.a = double computed runs
+t.b = double computed runs
+t.c = double computed runs
+===
+suffixed-decimal
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1.5F }
+b = ${ 2F }
+c = ${ 1.5D }
+d = ${ 30D }
+e = ${ 1.5f }
+f = ${ 1.5d }
+---
+t.a = float computed runs
+t.b = float computed runs
+t.c = double computed runs
+t.d = double computed runs
+t.e = float computed runs
+t.f = double computed runs
+===
+special-floats
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ NaN }
+b = ${ Infinity }
+c: float = ${ NaN }
+d: float = ${ Infinity }
+e: double = ${ -Infinity }
+---
+t.a = double computed runs
+t.b = double computed runs
+t.c = float computed declared runs
+t.d = float computed declared runs
+t.e = double computed declared runs
+===
+boolean
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ true }
+b = ${ false }
+---
+t.a = boolean computed runs
+t.b = boolean computed runs
+===
+string
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ "text" }
+b = ${ "" }
+c = ${ "a\tb" }
+---
+t.a = string computed runs
+t.b = string computed runs
+t.c = string computed runs
+===
+raw-string
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 'C:\temp' }
+b = ${ '' }
+---
+t.a = string computed runs
+t.b = string computed runs
+===
+text-block
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ """
+    one
+    two
+    """ }
+b = ${ '''
+    raw \n
+    ''' }
+---
+t.a = string computed runs
+t.b = string computed runs
+===
+duration
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 30s }
+b = ${ 250ms }
+c = ${ 1h30min }
+---
+t.a = duration computed runs
+t.b = duration computed runs
+t.c = duration computed runs
+===
+size
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 512MiB }
+b = ${ 10MB }
+---
+t.a = size computed runs
+t.b = size computed runs
+===
+radix-magnitude
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 0xFFFFFFFF }
+b: u32 = ${ 0xFFFFFFFF }
+c: long = ${ 0xFFFFFFFF }
+d: u64 = ${ 0xFFFFFFFF }
+e: double = ${ 0xFFFFFFFF }
+---
+t.a = long computed runs
+t.b = u32 computed declared runs
+t.c = long computed declared runs
+t.d = u64 computed declared runs
+t.e = double computed declared runs
+===
+hex-digit-f
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 0x1F }
+b = ${ 0x1D }
+---
+t.a = int computed runs
+t.b = int computed runs

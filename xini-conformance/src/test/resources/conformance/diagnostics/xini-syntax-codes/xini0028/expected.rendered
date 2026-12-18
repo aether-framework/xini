@@ -1,0 +1,5 @@
+warning[XINI0028]: the value starts with `;` and is not a comment
+ --> mem:/input.xini:2:5
+  |
+2 | x = ; note
+  |     ^^^^^^

@@ -1,0 +1,4 @@
+#xini 1
+#module app.base
+#scripts allow
+open(app.prod) k = 1

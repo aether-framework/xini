@@ -1,0 +1,3 @@
+warning XINI2015 mem:/base.xini:2:1
+error XINI1600 mem:/input.xini:3:10
+warning XINI2015 mem:/input.xini:3:10

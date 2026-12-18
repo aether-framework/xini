@@ -1,0 +1,29 @@
+===
+read-only-volatile
+:error
+===
+#xini 1
+read-only [a]
+volatile [a.b]
+[a.b]
+k = 1
+---
+a.b.k {read-only volatile} = int 1
+section a {read-only}
+section a.b {volatile}
+section a.b
+error XINI1302 3:1
+warning XINI1203 4:2
+===
+secret-read-only
+:ok
+===
+#xini 1
+secret [a]
+read-only [a]
+k = 1
+---
+a.k {secret read-only} = ***
+section a {secret}
+section a {read-only}
+warning XINI1203 3:12

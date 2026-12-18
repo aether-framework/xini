@@ -1,0 +1,70 @@
+# code	module|none	module test reference, or why no input reaches the code
+XINI1021	none	lint number-like-text is allowed by default and no public entry point sets a lint level
+XINI1031	none	lint bare-text is allowed by default and no public entry point sets a lint level
+XINI1204	none	lint value-and-section is allowed by default and no public entry point sets a lint level
+XINI1315	none	lint implicit-override is allowed by default and no public entry point sets a lint level
+XINI0030	none	the lexers take every character outside scripts, so the framework lexer error this code renames is never raised
+XINI1413	none	needs a file system that ignores case; on a case-sensitive one the include is not found and XINI1403 is raised
+XINI2511	none	lint undeclared-key-read is allowed by default and no public entry point sets a lint level
+XINI3014	none	no script function writes output and nothing charges the output limit, so no script reaches it
+XINI3016	none	cancellation comes from another thread of the host while a script runs, which no file can request
+XINI3017	none	the step and depth limits stop every script before the native stack of the evaluating thread runs out
+XINI3021	none	the failure code of a refused write: of a call the host granted no write to (the facade renders that one as XINI5009), when the key file is not writable, or when the key was removed or turned computed since the load; the case host cannot make a file read-only or change the configuration under a running call
+XINI3023	none	needs a host function that ignores the deadline and the cancellation, which no granted function of a case does
+XINI3026	module	xini-runtime/src/test/java/de/splatgames/aether/xini/runtime/eval/ExecutorSecretTest.java#masksDefects
+XINI3027	none	needs a second thread that holds the configuration longer than a request of an isolated executor may take, which no file can request
+XINI4003	none	the case files are writable; a read-only memory file or a class-path resource needs host code, see XiniMemoryFilesTest#readOnlyFilesRefuseChanges
+XINI4004	none	a write policy is a Java object the manifest cannot name, see SetMatrixTest#rootOnlyPolicyRefusesAnIncludedDefinitionAtSetTime
+XINI4006	none	the loader charset is a host option and the cases are UTF-8, which encodes every character, see EditPlannerTest#refusesUnencodableValuesWithoutCharacters
+XINI4008	none	an insertion target outside the graph is chosen by a Java write policy, see XiniTransactionTest#explicitInsertionTargetRequiresAGraphFileAndDoesNotMoveExistingKeys
+XINI4010	module	xini/src/test/java/de/splatgames/aether/xini/internal/live/CommitChecksTest.java#setIsRefused
+XINI4011	module	xini/src/test/java/de/splatgames/aether/xini/RemoveStaticReaderTest.java#directRemove
+XINI4031	none	needs the file to change on disk between load and save, see RetargetedLinkTest#guardsTheRoot
+XINI4032	none	needs the file to be deleted between load and save, see SaveOutcomeTest#reportsADeletedFile
+XINI4033	none	needs a file system that refuses the replacement, see XiniStoreTest#reportsReplacementRefusal
+XINI4034	none	needs a file system without atomic replacement, see XiniStoreOutcomeTest#appliesInPlaceFallbackOption
+XINI4035	none	needs a write that fails at the file system, see XiniMemoryFilesTest#filesMarkedAfterAChangeFailTheSave
+XINI4037	none	raised only when the store re-parses its own output and finds it differs, which is a defect of the store; ModelAgreementTest builds the mismatch directly, no save reaches it
+XINI4038	none	raised only when the values the store re-reads differ from those it wrote, which is a defect of the store; ModelAgreementTest builds the mismatch directly, no save reaches it
+XINI4039	none	needs a file system without atomic replacement and the in-place option, see AtomicFileWriterTest#rewritesInPlaceWhenAllowed
+XINI4041	none	needs a save of several files that fails after the first one, see XiniStoreTest#distinguishesCancellationBoundary
+XINI4042	none	needs the file to change on disk between load and save, see SaveOutcomeTest#overwritesAChangedFile
+XINI4060	module	xini/src/test/java/de/splatgames/aether/xini/ReloadOutcomeTest.java#keepsEverythingOnFailure
+XINI4061	module	xini/src/test/java/de/splatgames/aether/xini/ReloadOutcomeTest.java#forgetsChangesByDefault
+XINI4062	module	xini/src/test/java/de/splatgames/aether/xini/DocumentChangesTest.java#refusesAChangeOnBothSides
+XINI4063	module	xini/src/test/java/de/splatgames/aether/xini/internal/bind/SchemaCheckLockTest.java#givesUp
+XINI4105	none	the export limit is a host option; the default of 64 MiB needs an input far above the case size, see ExportDiagnosticsTest#overTheLimit
+XINI5011	module	xini/src/test/java/de/splatgames/aether/xini/ExecutorSeamTest.java#throwingFactoryFailsTheLoad
+XINI5050	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#callerLookupUnlocksPackagePrivateRecords
+XINI5051	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#exactNamesSeparateMissingAndUnknownDiagnostics
+XINI5052	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#claimsAllAmbiguousCandidatesAndReportsTheirLocations
+XINI5053	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#exactNamesSeparateMissingAndUnknownDiagnostics
+XINI5054	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#reportsNonRecordsAndUnsupportedGenericShapes
+XINI5055	module	xini/src/test/java/de/splatgames/aether/xini/internal/bind/BindRegressionTest.java#reportsACodecThatReturnsNoValue
+XINI5056	module	xini/src/test/java/de/splatgames/aether/xini/internal/load/QuantityRegistrationTest.java#aRecordFitsExactlyTheBaseTypesItsComponentHolds
+XINI5057	module	xini/src/test/java/de/splatgames/aether/xini/internal/view/BindLimitsTest.java#sixtyFourRecordFramesSucceedAndSixtyFiveFail
+XINI5060	module	xini/src/test/java/de/splatgames/aether/xini/SchemaLoadTest.java#builderCopiesAndReplacesValidationOptions
+XINI5061	module	xini/src/test/java/de/splatgames/aether/xini/SchemaLoadTest.java#loaderCollectsSchemaDiagnosticsAfterLanguageChecks
+XINI5062	module	xini/src/test/java/de/splatgames/aether/xini/SchemaLoadTest.java#loaderCollectsSchemaDiagnosticsAfterLanguageChecks
+XINI5063	module	xini/src/test/java/de/splatgames/aether/xini/SchemaLoadTest.java#warningPolicySucceedsWithDiagnostic
+XINI6000	module	xini-isolation/src/test/java/de/splatgames/aether/xini/isolation/wire/XiniWireTest.java#classifiesMalformedPayloadFailures
+XINI6001	module	xini-isolation/src/test/java/de/splatgames/aether/xini/isolation/wire/XiniWireTest.java#classifiesVersionFailures
+XINI6002	none	declared, never raised: every value the isolation wire carries is transferable, so no transfer fails with it
+XINI6003	module	xini-isolation/src/test/java/de/splatgames/aether/xini/isolation/internal/OutcomeMappingTest.java#workerFailures
+XINI6004	module	xini-isolation/src/test/java/de/splatgames/aether/xini/isolation/internal/OutcomeMappingTest.java#workerFailures
+XINI6005	module	xini-isolation/src/test/java/de/splatgames/aether/xini/isolation/internal/OutcomeMappingTest.java#hardLimitNamesTheLimit
+XINI6006	module	xini-isolation/src/test/java/de/splatgames/aether/xini/isolation/XiniWorkerTaskTest.java#failsWhenTheLoadDiffers
+XINI6007	module	xini-isolation/src/test/java/de/splatgames/aether/xini/isolation/internal/ResponseValidatorTest.java#programWithoutImageIsNotShippable
+XINI6008	module	xini-isolation/src/test/java/de/splatgames/aether/xini/isolation/XiniWorkerTaskTest.java#failsWhenAModeDoesNotApply
+XINI7001	module	xini-format/src/test/java/de/splatgames/aether/xini/format/internal/OutputCheckTest.java#translatesFrameworkProblemsWithoutFrameworkMessages
+XINI7002	module	xini-format/src/test/java/de/splatgames/aether/xini/format/internal/OutputCheckTest.java#translatesFrameworkProblemsWithoutFrameworkMessages
+XINI7003	module	xini-format/src/test/java/de/splatgames/aether/xini/format/XiniFormatterTest.java#refusesBugDiagnosticsWithoutEdits
+XINI7004	module	xini-format/src/test/java/de/splatgames/aether/xini/format/internal/OutputCheckTest.java#reportsNonIdempotentOutputAfterEarlierChecks
+XINI7006	none	the command line formats INI files at INI level and drops this note from its output, see XiniFormatterTest#keepsIniByDefault
+XINI7007	module	xini-format/src/test/java/de/splatgames/aether/xini/format/internal/OutputCheckTest.java#reportsDiagnosticChangesAfterEquivalentTokens
+XINI7101	none	an empty command line is not a case: the manifest refuses an empty cli list, see XiniMainTest#noCommandIsUsageError
+XINI7103	none	the command line knows every code the facade raises, so the fallback for an unknown error code is unreachable, see CheckCompilerTest#unknownCodesFallBack
+XINI7104	none	the command line knows every code the facade raises, so the fallback for an unknown warning code is unreachable, see CheckCompilerTest#unknownCodesFallBack
+XINI7153	none	raised only when the migrated file reads differently from its input, which is a defect of the migration; no module test reaches it
+XINI7200	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/analysis/EditorSemanticsTest.java#branchNotTakenIsOneHint
+XINI7201	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/analysis/EditorSemanticsTest.java#boundKeepsErrorsFirstAndCountsTheRest

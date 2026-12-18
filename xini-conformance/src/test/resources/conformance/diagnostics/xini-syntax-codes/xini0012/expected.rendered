@@ -1,0 +1,5 @@
+warning[XINI0012]: end-of-file character U+001A is ignored
+ --> mem:/input.ini:1:1
+  |
+1 | <U+001A>
+  | ^^^^^^^^

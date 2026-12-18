@@ -1,0 +1,7 @@
+#xini 1
+#define MAX 300
+#define B true
+a: u16 = ${MAX}
+d: bool = ${B}
+e: string = ${MAX}
+f: double = ${MAX}

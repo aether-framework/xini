@@ -1,0 +1,5 @@
+error[XINI2201]: cannot find `a` in this scope
+ --> mem:/input.xini:3:7
+  |
+3 | x = ${a.b}
+  |       ^

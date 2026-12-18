@@ -1,0 +1,29 @@
+#xini 1
+#define MAX_WORKERS 64
+#if PROFILE > "a"
+a = 1
+#endif
+#if MAX_WORKERS == "64"
+b = 1
+#endif
+#if MAX_WORKERS
+c = 1
+#endif
+#if defined PROFILE
+d = 1
+#endif
+#if !1
+e = 1
+#endif
+#if 1 && true
+f = 1
+#endif
+#if true < false
+g = 1
+#endif
+#if 1
+h = 1
+#endif
+#if "a"
+i = 1
+#endif

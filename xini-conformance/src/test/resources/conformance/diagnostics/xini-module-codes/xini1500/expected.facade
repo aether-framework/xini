@@ -1,0 +1,2 @@
+error XINI1500 mem:/input.xini:2:8-2:10
+  help: write a dotted name of ASCII letters, digits and `_`, for example `#module app.base`

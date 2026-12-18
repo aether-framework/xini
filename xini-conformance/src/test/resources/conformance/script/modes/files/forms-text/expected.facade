@@ -1,0 +1,5 @@
+a.data computed=false text=throws XINI5008 get="1"
+a.sym computed=false text=throws XINI5008 get="5"
+a.tick computed=false text=throws XINI5008 get="2sec"
+a.v computed=true text=12:12 " K + 1 " get=denied XINI5004 header-requests-text
+a.twice computed=true text=13:11 " LIMIT * 2 " get=denied XINI5004 header-requests-text

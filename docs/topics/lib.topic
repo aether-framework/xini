@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="lib" title="Library" is-library="true">
+    <snippet id="prerequisites">
+        <list>
+            <li>A JDK of version %java% or later</li>
+            <li>Maven %maven% or later, or Gradle</li>
+        </list>
+    </snippet>
+    <snippet id="add-dependency">
+        <tabs group="build-tool">
+            <tab title="Maven" group-key="maven">
+                <code-block lang="xml" ignore-vars="false"><![CDATA[<dependency>
+    <groupId>%group%</groupId>
+    <artifactId>%facade%</artifactId>
+    <version>%version%</version>
+</dependency>]]></code-block>
+            </tab>
+            <tab title="Gradle" group-key="gradle">
+                <code-block lang="kotlin" ignore-vars="false"><![CDATA[dependencies {
+    implementation("%group%:%facade%:%version%")
+}]]></code-block>
+            </tab>
+        </tabs>
+    </snippet>
+    <snippet id="add-bom">
+        <tabs group="build-tool">
+            <tab title="Maven" group-key="maven">
+                <code-block lang="xml" ignore-vars="false"><![CDATA[<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>%group%</groupId>
+            <artifactId>%bom%</artifactId>
+            <version>%version%</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>]]></code-block>
+            </tab>
+            <tab title="Gradle" group-key="gradle">
+                <code-block lang="kotlin" ignore-vars="false"><![CDATA[dependencies {
+    implementation(platform("%group%:%bom%:%version%"))
+}]]></code-block>
+            </tab>
+        </tabs>
+    </snippet>
+    <snippet id="cli-jar-source">
+        <p>The command-line jar is the Maven artifact <code>%group%:xini-cli:%version%</code> with the classifier
+            <code>all</code>. Fetch <path>xini-cli-%version%-all.jar</path> from the Maven repository that holds your XINI
+            dependency, and use its file name in place of <code>XINI_CLI_JAR</code>.</p>
+    </snippet>
+    <snippet id="editor-package-source">
+        <p>The release publishes the files <path>xini-%version%.vsix</path> and
+            <path>xini-intellij-%version%.zip</path>. Download them from the
+            <a href="https://github.com/aether-framework/xini/releases">releases of the XINI repository on GitHub</a>.</p>
+    </snippet>
+    <snippet id="lsp-jar-source">
+        <p>The server jar is the Maven artifact <code>%group%:xini-lsp:%version%</code> with the classifier
+            <code>all</code>. Download <path>xini-lsp-%version%-all.jar</path> from the repository that serves XINI.</p>
+    </snippet>
+    <snippet id="format-artifact">
+        <tabs group="build-tool">
+            <tab title="Maven" group-key="maven">
+                <code-block lang="xml" ignore-vars="false"><![CDATA[<dependency>
+    <groupId>%group%</groupId>
+    <artifactId>xini-format</artifactId>
+    <version>%version%</version>
+</dependency>]]></code-block>
+            </tab>
+            <tab title="Gradle" group-key="gradle">
+                <code-block lang="kotlin" ignore-vars="false"><![CDATA[dependencies {
+    implementation("%group%:xini-format:%version%")
+}]]></code-block>
+            </tab>
+        </tabs>
+    </snippet>
+    <snippet id="types-legend">
+        <p>Each types line gives the <tooltip term="path">path</tooltip>, the type, the form and the flags
+            <code>declared</code>, <code>secret</code> and <code>runs</code> where they hold.</p>
+    </snippet>
+    <snippet id="isolation-artifact">
+        <tabs group="build-tool">
+            <tab title="Maven" group-key="maven">
+                <code-block lang="xml" ignore-vars="false"><![CDATA[<dependency>
+    <groupId>%group%</groupId>
+    <artifactId>xini-isolation</artifactId>
+    <version>%version%</version>
+</dependency>]]></code-block>
+            </tab>
+            <tab title="Gradle" group-key="gradle">
+                <code-block lang="kotlin" ignore-vars="false"><![CDATA[dependencies {
+    implementation("%group%:xini-isolation:%version%")
+}]]></code-block>
+            </tab>
+        </tabs>
+    </snippet>
+    <snippet id="maven-check-versions">
+        <code-block lang="xml" ignore-vars="false"><![CDATA[<properties>
+    <it.nodes.version>%nodes-version%</it.nodes.version>
+    <it.xini.version>%version%</it.xini.version>
+</properties>]]></code-block>
+    </snippet>
+</topic>

@@ -1,0 +1,5 @@
+#xini 1
+#include 'a.xini'
+#include 'b.xini'
+[db]
+root = 3

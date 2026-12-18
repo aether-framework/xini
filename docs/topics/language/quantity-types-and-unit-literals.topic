@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="quantity-types-and-unit-literals" title="Quantity types and unit literals">
+    <link-summary>Declare your own units, such as ticks or hit points, and write typed amounts like 1minute30sec.</link-summary>
+    <p>A <tooltip term="quantity">quantity</tooltip> is a whole count of the base <tooltip term="unit">unit</tooltip> of its <tooltip term="quantity type">quantity type</tooltip>, and a <tooltip term="unit literal">unit literal</tooltip> writes an amount. Each entry names its <tooltip term="conformance case">conformance case</tooltip> in <code>core/quantity/</code> of the suite.</p>
+    <p>The following table shows the literal forms for a type <code>Ticks</code> with units <code>t</code>, <code>sec</code> and <code>minute</code>.</p>
+    <table>
+        <tr><td>Form</td><td>Written</td><td>Count of <code>t</code></td><td>Case</td></tr>
+        <tr><td>One amount</td><td><code>60t</code></td><td>60</td><td><code>respawn</code></td></tr>
+        <tr><td>Larger unit</td><td><code>10minute</code></td><td>12000</td><td><code>payday</code></td></tr>
+        <tr><td>Several amounts</td><td><code>1minute30sec</code></td><td>1800</td><td><code>grace-one-type</code></td></tr>
+        <tr><td>Fraction in the last amount</td><td><code>1minute0.5sec</code></td><td>1210</td><td><code>fraction-last</code></td></tr>
+        <tr><td>Sign and digit groups</td><td><code>-1_000t</code></td><td>-1000</td><td><code>debt</code></td></tr>
+    </table>
+    <p>The following file declares <code>Ticks</code> and sets one key of that type.</p>
+    <code-block lang="ini" src="samples/lg-quantities-grace.xini"/>
+    <p>Loaded, the key holds a count of 1,800 base units, and the source text stays as written.</p>
+    <code-block lang="plain text" src="samples/lg-quantities-grace-expected.txt"/>
+    <p>Each value line reads <code>path = kind adaptability type count | text</code>. The unit <code>t</code> is the base of <code>Ticks</code>, so one <code>minute</code> is 1,200 and thirty <code>sec</code> are 600.</p>
+
+    <chapter title="Unit declaration" id="unit-declaration">
+        <p>A declaration has the form <code>unit Name: base { unit = factor, ... }</code>. The base type is optional and sets the range of the count. Without it the range is that of <code>long</code>, as <code>base-unit-last</code> shows.</p>
+        <p>The body can span several lines, hold comments and blank lines, and end with a comma, as the following case shows.</p>
+        <code-block lang="ini" src="samples/lg-quantities-multi-line.xini"/>
+        <p>Loaded, the comment and the blank line inside the braces do not change the declaration.</p>
+        <code-block lang="plain text" src="samples/lg-quantities-multi-line-expected.txt"/>
+        <p>The units and factors of a declaration follow these rules. A code in the last column is the error a violation reports.</p>
+        <table>
+            <tr><td>Rule</td><td>Case</td><td>Violation</td></tr>
+            <tr id="base-type"><td>The base is one of <code>i8</code>, <code>i16</code>, <code>i32</code>, <code>int</code>, <code>i64</code>, <code>long</code>, <code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>.</td><td><code>base-accepted</code>, <code>base-rejected</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1121"><code>XINI1121</code></a></td></tr>
+            <tr id="base-unit"><td>Exactly one unit has the factor 1, in any position of the list.</td><td><code>base-unit-last</code>, <code>no-base</code>, <code>empty-body</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1126"><code>XINI1126</code></a></td></tr>
+            <tr id="same-factor"><td>No two units resolve to the same factor.</td><td><code>two-bases</code>, <code>same-factor</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1127"><code>XINI1127</code></a></td></tr>
+            <tr id="factor"><td>A factor is an unsigned decimal integer or an amount of units that stand before it in the list.</td><td><code>compound-and-fraction-factor</code>, <code>factor-forms</code>, <code>below</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1128"><code>XINI1128</code></a></td></tr>
+            <tr id="factor-value"><td>A factor is positive, whole in base units, and inside the range of the base.</td><td><code>zero</code>, <code>fraction</code>, <code>range</code>, <code>factor-at-range</code></td><td><code>XINI1128</code></td></tr>
+            <tr id="unit-twice"><td>Unit names of one type differ by more than letter case; two types can share a unit name.</td><td><code>unit-twice</code>, <code>unit-case-twice</code>, <code>same-unit-two-types</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1125"><code>XINI1125</code></a></td></tr>
+            <tr id="interpolation"><td>A factor holds no <code>${ }</code> script.</td><td><code>interpolation</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2016"><code>XINI2016</code></a></td></tr>
+        </table>
+        <p>The place of a declaration in the file follows these rules.</p>
+        <table>
+            <tr><td>Rule</td><td>Case</td><td>Violation</td></tr>
+            <tr id="placement"><td>The declaration stands before the first section line.</td><td><code>after-section</code>, <code>inactive-after-section</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI1131"><code>XINI1131</code></a></td></tr>
+            <tr><td>A key can use the type before its declaration and inside sections.</td><td><code>used-above-and-in-section</code></td><td>None</td></tr>
+            <tr id="declared-twice"><td>A file declares a type name once.</td><td><code>twice</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1123"><code>XINI1123</code></a></td></tr>
+            <tr id="inactive-branch"><td>A declaration in an inactive conditional branch declares nothing.</td><td><code>inactive-branch</code>, <code>active-branch</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a> on use</td></tr>
+            <tr id="no-modifier"><td>No <tooltip term="modifier">modifier</tooltip> stands before <code>unit</code>.</td><td><code>modifier</code>, <code>secret-unit-active</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1304"><code>XINI1304</code></a></td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Names" id="names">
+        <p>A type name is an identifier that does not start with a digit and holds no hyphen, such as <code>Ticks2</code> (<code>type-name-digit</code>). A unit name holds letters of the American Standard Code for Information Interchange (ASCII) only. A name that breaks this makes the whole line malformed.</p>
+        <p>The following table lists the names that a declaration rejects.</p>
+        <table>
+            <tr><td>Name</td><td>Case</td><td>Violation</td></tr>
+            <tr id="malformed-name"><td>Type name with a hyphen or a leading digit; unit name with a digit or a letter beyond ASCII</td><td><code>name-hyphen</code>, <code>name-digit-body-swallowed</code>, <code>unit-name-digit</code>, <code>unit-name-non-ascii</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI1120"><code>XINI1120</code></a></td></tr>
+            <tr id="reserved-type-name"><td>Type name that is a built-in type, a script prelude type, a script keyword or a reserved word, such as <code>int</code>, <code>List</code>, <code>Result</code> or <code>match</code></td><td><code>names-built-in</code>, <code>names-prelude</code>, <code>names-reserved</code>, <code>names-later</code>, <code>names-guide</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1122"><code>XINI1122</code></a></td></tr>
+            <tr><td>Type name equal to a defined symbol</td><td><code>symbol-name</code></td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1726"><code>XINI1726</code></a></td></tr>
+            <tr id="banned-unit-name"><td>Unit name of a built-in duration or size, such as <code>min</code> or <code>KiB</code>, or of a number suffix or exponent, such as <code>L</code> or <code>e</code></td><td><code>unit-names-banned</code>, <code>unit-builtin</code>, <code>unit-suffix</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1124"><code>XINI1124</code></a></td></tr>
+        </table>
+        <p>The word <code>unit</code> starts a declaration only when a type name and a body follow. As a key name, a section name, a typed key or a key after a modifier it stays ordinary (<code>unit-key</code>, <code>unit-section</code>, <code>unit-key-typed-string</code>, <code>unit-modifier</code>).</p>
+    </chapter>
+
+    <chapter title="Unit literal forms" id="unit-literal-forms">
+        <p>A unit literal is one or more amounts, each a number glued to a unit name. It is read as a quantity only on a key whose declared type is a quantity type.</p>
+        <p>The following case declares a list of <code>Ticks</code> with a negative compound amount, a fraction and digit groups.</p>
+        <code-block lang="ini" src="samples/lg-quantities-list-forms.xini"/>
+        <p>Loaded, every element is a count of base units. A fraction is allowed as long as the count comes out whole.</p>
+        <code-block lang="plain text" src="samples/lg-quantities-list-forms-expected.txt"/>
+        <p>The following table lists the rules of a literal.</p>
+        <table>
+            <tr><td>Rule</td><td>Case</td><td>Violation</td></tr>
+            <tr id="order"><td>Amounts stand in descending unit order, each unit once, and only the last has a fraction.</td><td><code>not-descending</code>, <code>unit-twice-in-literal</code>, <code>fraction-first</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1130"><code>XINI1130</code></a></td></tr>
+            <tr id="whole"><td>The amount is a whole number of base units.</td><td><code>shield</code>, <code>not-whole</code>, <code>not-whole-heart</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1105"><code>XINI1105</code></a></td></tr>
+            <tr id="range"><td>The count lies inside the range of the base.</td><td><code>long-bounds</code>, <code>out-of-range</code>, <code>one-over-each</code>, <code>unsigned-negative</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1104"><code>XINI1104</code></a></td></tr>
+            <tr id="unit-of-type"><td>The unit belongs to the declared type, with the same letter case.</td><td><code>unit-case</code>, <code>unit-of-other-type</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1129"><code>XINI1129</code></a></td></tr>
+            <tr id="no-literal"><td>A sign, digit groups and <code>-0t</code> are allowed, leading zeros are not.</td><td><code>underscores</code>, <code>negative-zero</code>, <code>leading-zeros</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a></td></tr>
+            <tr><td>A bare number, a quoted string, a blank before the unit or a built-in duration is no unit literal.</td><td><code>bare-integer</code>, <code>string</code>, <code>blank-inside</code>, <code>duration</code></td><td><code>XINI1102</code></td></tr>
+            <tr><td>A unit literal on a key of type <code>int</code> is a type error.</td><td><code>quantity-for-int</code></td><td><code>XINI1102</code></td></tr>
+            <tr id="missing-value"><td>A key without <code>=</code> needs an optional type.</td><td><code>spare</code>, <code>missing-value</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1106"><code>XINI1106</code></a></td></tr>
+            <tr id="empty-value"><td>An <code>=</code> with nothing after it is an error, also for an optional type.</td><td><code>empty</code>, <code>optional-empty</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1107"><code>XINI1107</code></a></td></tr>
+            <tr id="mixed-elements"><td>A list or map of a quantity type mixes no unit literals with other elements; other wrong elements report their own rule.</td><td><code>waves</code>, <code>costs</code>, <code>list-mixed</code>, <code>map-errors</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1012"><code>XINI1012</code></a></td></tr>
+            <tr id="secret"><td>A <code>secret</code> quantity is masked wherever a value is shown.</td><td><code>secret</code> of <code>literals.values.corpus</code></td><td>None</td></tr>
+        </table>
+        <p>Inside a list, each element reports its own error. The following case breaks one rule per line.</p>
+        <code-block lang="ini" src="samples/lg-quantities-list-errors.xini"/>
+        <p>Loaded, the case reports one error per line:</p>
+        <code-block lang="plain text" src="samples/lg-quantities-list-errors-expected.txt"/>
+        <p>Lines 4 to 8 report <code>XINI1105</code>, <code>XINI1130</code>, <code>XINI1104</code> and <code>XINI1102</code> twice. The last element, <code>soon</code>, is bare text and reports the list rule <a href="value-and-type-diagnostics.topic" anchor="XINI1011"><code>XINI1011</code></a>.</p>
+    </chapter>
+
+    <chapter title="Untyped keys" id="untyped-keys">
+        <p>On a key without a declared type, a unit literal stays text. When a unit the file can see reads that text, a warning names the missing type.</p>
+        <code-block lang="ini" src="samples/lg-quantities-untyped.xini"/>
+        <p>Loaded, the value is a text, and the warning points at the literal.</p>
+        <code-block lang="plain text" src="samples/lg-quantities-untyped-expected.txt"/>
+        <p>The following table lists when <a href="value-and-type-diagnostics.topic" anchor="XINI1032"><code>XINI1032</code></a> appears on an untyped key.</p>
+        <table>
+            <tr><td>Value</td><td>Case</td><td>Warning</td></tr>
+            <tr><td>Literal of a unit declared in the file, before or after the key</td><td><code>untyped</code>, <code>untyped-declared-below</code></td><td>Yes</td></tr>
+            <tr><td>Fraction or out-of-range amount of a declared unit</td><td><code>untyped-fraction-still-linted</code>, <code>untyped-out-of-range-still-linted</code></td><td>Yes</td></tr>
+            <tr><td>Literal when no unit is declared</td><td><code>untyped-not-nameable</code></td><td>No</td></tr>
+            <tr><td>Amounts out of order, or a unit in another letter case</td><td><code>untyped-incomplete</code>, <code>untyped-wrong-case-not-linted</code></td><td>No</td></tr>
+            <tr><td>Quoted string, or a key declared <code>string</code></td><td><code>untyped-string</code>, <code>declared-string</code></td><td>No</td></tr>
+        </table>
+        <p>Built-in durations such as <code>10min</code> keep their own type on an untyped key, as <code>duration-stays</code> shows. An untyped list of unit literals reports <code>XINI1011</code> for each element, as <code>list-untyped</code> shows.</p>
+    </chapter>
+
+    <chapter title="Quantity types across files" id="across-files">
+        <p>A quantity type belongs to the file that declares it. Another file reaches it only through the <tooltip term="module name">module name</tooltip> of a <code>pub</code> declaration, as in the following base file.</p>
+        <code-block lang="ini" src="samples/lg-quantities-qualified-base.xini"/>
+        <p>The root file includes it and names the type as <code>app.base::Ticks</code>.</p>
+        <code-block lang="ini" src="samples/lg-quantities-qualified-input.xini"/>
+        <p>Loaded, the list, the map and the optional key all have the type of the base file.</p>
+        <code-block lang="plain text" src="samples/lg-quantities-qualified-expected.txt"/>
+        <p>The following table lists the rules. Each case is a directory of <code>modes-and-files/</code>, except <code>quantity-private</code>, which is in <code>named/</code> of the suite.</p>
+        <table>
+            <tr><td>Rule</td><td>Case</td><td>Violation</td></tr>
+            <tr><td>A plain type name from another file is unknown.</td><td><code>bare-name-is-file-local</code></td><td><code>XINI1100</code></td></tr>
+            <tr><td>A qualified name works in lists, maps and through a middle file.</td><td><code>qualified-composites</code>, <code>qualified-transitive</code>, <code>qualified-two-modules</code></td><td>None</td></tr>
+            <tr><td>A qualified name of a type that does not exist is unknown.</td><td><code>qualified-unknown-name</code></td><td><code>XINI1100</code></td></tr>
+            <tr id="private-type"><td>A qualified name of a type without <code>pub</code> is refused.</td><td><code>quantity-private</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1132"><code>XINI1132</code></a></td></tr>
+            <tr><td>A later file sets a typed key without a type, and the literal is read with the declared type.</td><td><code>override-chain</code>, <code>required-supplied</code>, <code>secret-override</code></td><td>None</td></tr>
+            <tr><td>Such an override follows every literal rule.</td><td><code>override-errors</code></td><td><code>XINI1129</code>, <code>XINI1105</code></td></tr>
+            <tr id="second-type"><td>Declaring the key again with a same-named type of the later file is a second type.</td><td><code>nominal-private</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1108"><code>XINI1108</code></a></td></tr>
+        </table>
+        <p>The rules for a later file that sets a key again are in <a href="overriding.topic">Overriding</a>.
+            The <tooltip term="script mode">script mode</tooltip> of a file does not change any of these results. The cases ending in <code>-deny</code>, <code>-text</code> and <code>-allow</code> give the same values in all three modes.</p>
+    </chapter>
+
+    <chapter title="At INI level" id="ini-level">
+        <p>An INI-level file has no quantity types, as <a href="language-levels.topic" anchor="inert">XINI forms at INI level</a> lists. A key that a XINI file declares with a quantity type is the exception. An included INI file that sets it is read with that type and reports the same errors (<code>ini-forms</code>, <code>ini-errors</code>).</p>
+    </chapter>
+
+    <chapter title="Saving unit literals" id="round-trip">
+        <p>An unchanged quantity saves byte for byte in every literal form, as <code>unchanged-literals</code> shows. Setting a key to the count it already has keeps its text, as <code>equal-count-keeps-bytes</code> shows.</p>
+        <p>A changed count is written with as few amounts as possible. In the following file, each key starts with two amounts.</p>
+        <code-block lang="ini" src="samples/lg-quantities-several-amounts.xini"/>
+        <p>The case sets the counts 1820, 2400, 7 and 0 and saves. The file after the save:</p>
+        <code-block lang="plain text" src="samples/lg-quantities-several-amounts-expected.txt"/>
+        <p>Each key gets one amount in the largest unit that divides the count, and a count of 0 is written in the base unit. A single amount keeps its unit when the changed count is a whole multiple of that unit, and otherwise falls back to the base unit. A comment after the value stays, as <code>single-amount-keeps-unit</code> shows.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="values-and-types.topic"/>
+            <a href="modifiers.topic"/>
+            <a href="value-and-type-diagnostics.topic"/>
+            <a href="language.topic"/>
+        </category>
+    </seealso>
+</topic>

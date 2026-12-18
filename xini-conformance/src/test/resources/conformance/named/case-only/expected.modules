@@ -1,0 +1,4 @@
+module app.base mem:/a.xini 2:9
+module app.Base mem:/b.xini 2:9
+unnamed mem:/input.xini
+conflict case app.base mem:/a.xini app.Base mem:/b.xini

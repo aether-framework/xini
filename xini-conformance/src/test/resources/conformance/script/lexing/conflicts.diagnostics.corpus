@@ -1,0 +1,297 @@
+===
+c01-semicolon
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = 1; a }   ; note
+---
+===
+c02-hash
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 # c
+}
+---
+error XINI2004 3:10
+===
+c02-directive-in-block
+:error
+===
+#xini 1
+#scripts allow
+script {
+#if true
+    fn f() -> int { 1 }
+#endif
+}
+---
+error XINI2004 4:1
+error XINI2004 6:1
+===
+c03-lines
+:ok
+===
+#xini 1
+#scripts allow
+x = ${
+    1
+    + 2
+}
+---
+===
+c04-bracket-line
+:ok
+===
+#xini 1
+#scripts allow
+x = ${
+[1]
+}
+---
+===
+c05-equals
+:ok
+===
+#xini 1
+#scripts allow
+fn m(a: int) -> bool = match a { 1 => a == 1, _ => a >= 2 }
+---
+===
+c06-colon
+:ok
+===
+#xini 1
+#scripts allow
+port: u16 = ${ let p: u16 = 80; p }
+---
+===
+c07-raw-string
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 'a' }
+---
+===
+c08-url
+:ok
+===
+#xini 1
+#scripts allow
+url = http://x
+u = ${ "http://x" }
+---
+===
+c08-slash-comment-line
+:error
+===
+#xini 1
+#scripts allow
+// note
+---
+error XINI0029 3:1
+error XINI0023 3:4
+===
+c09-quoted-segment
+:ok
+===
+#xini 1
+#scripts allow
+max-conn = 3
+x = ${ self."max-conn" }
+---
+===
+c09-minus
+:error
+===
+#xini 1
+#scripts allow
+max-conn = 3
+x = ${ self.max-conn }
+---
+error XINI2501 4:8
+error XINI2201 4:17
+===
+c10-dots
+:ok
+===
+#xini 1
+#scripts allow
+[a.b]
+k = 1
+[c]
+x = ${ root.a.b.k }
+y = ${ 1.5 }
+---
+===
+c11-brace-in-string
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ "{" }
+---
+===
+c12-generics
+:ok
+===
+#xini 1
+#scripts allow
+l: List<List<int>> = ${ [[1]] }
+w = ${ 5.to<u16>() }
+---
+===
+c12-chained-comparison
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 < 2 > 3 }
+---
+error XINI2104 3:14
+===
+c13-closure-or-bit
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ [1, 2].map(|v| v | 1) }
+y = ${ true || false }
+---
+===
+c14-struct-in-head
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ if P { x: 1 }.x == 1 { 1 } else { 2 } }
+---
+error XINI2103 6:11
+===
+c15-longest-match
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1 +| 2 }
+y = ${ 1 +% 2 }
+---
+===
+c16-bare-word
+:error
+===
+#xini 1
+#scripts allow
+x = ${ word }
+---
+error XINI2201 3:8
+===
+c17-text-mode
+:ok
+===
+#xini 1
+#scripts text
+x = ${ 1 + 2 }
+---
+warning XINI2015 3:1
+===
+c18-key-with-blank
+:error
+===
+#xini 1
+#scripts allow
+my key = 1
+---
+error XINI1300 3:1
+===
+c19-case-sensitive
+:error
+===
+#xini 1
+#scripts allow
+port = 1
+x = ${ self.Port }
+---
+error XINI2501 4:8
+===
+c20-legacy-opener
+:ok
+===
+#xini 1
+#scripts allow
+a = /data/${USER}/x
+---
+warning XINI2003 3:11
+===
+c21-dotted-habit
+:error
+===
+#xini 1
+#scripts allow
+x = ${a.b}
+---
+error XINI2201 3:7
+===
+c21-colon-habit
+:error
+===
+#xini 1
+#scripts allow
+x = ${env:HOME}
+---
+error XINI2201 3:7
+error XINI2100 3:10
+===
+c22-plain-string
+:error
+===
+#xini 1
+#scripts allow
+x = "\{"
+---
+error XINI2008 3:6
+===
+c23-text-after-close
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 }px
+---
+error XINI2002 3:11
+===
+c24-comment-after-close
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1 } # ok
+---
+===
+c25-dollar
+:error
+===
+#xini 1
+#scripts allow
+x = ${ $x }
+---
+error XINI2017 3:8
+error XINI2100 3:9
+===
+c26-symbol-and-item
+:error
+===
+#xini 1
+#scripts allow
+#define NAME 1
+script {
+    fn NAME() -> int { 1 }
+}
+---
+error XINI1726 5:8

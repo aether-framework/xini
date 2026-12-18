@@ -1,0 +1,7 @@
+error[XINI0210]: `#undef` must stand in the header, before the first section or key
+ --> mem:/input.xini:4:1
+  |
+3 | k = 1
+  | - the header ends here
+4 | #undef A
+  | ^^^^^^

@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="modifiers" title="Modifiers">
+    <link-summary>Look up what each XINI modifier does, where it can stand, and which combinations are errors.</link-summary>
+    <p>A <tooltip term="modifier">modifier</tooltip> is a word before a key or a section line. Each entry names
+        its effect and its <tooltip term="conformance case">conformance case</tooltip>; a case without a group is in
+        <code>core/modifiers</code> of the suite.</p>
+    <chapter title="Modifier list" id="modifier-list">
+        <p>XINI %version% has nine modifiers. Without one, later data replaces data
+            (<code>override/data-by-data</code>); a script replacement needs <code>open</code> and
+            <code>override</code> (<code>override/script-closed</code>).</p>
+        <deflist>
+            <def title="read-only" id="read-only">
+                <p>The application cannot set the key: a set is refused with
+                    <a href="save-and-export-diagnostics.topic" anchor="XINI4000"><code>XINI4000</code></a>.
+                    Case: <code>save/read-only-refused</code>.</p>
+            </def>
+            <def title="volatile" id="volatile">
+                <p>The application can set the key, and a save writes nothing for it into the file.
+                    Case: <code>save/volatile-set</code>.</p>
+            </def>
+            <def title="secret" id="secret">
+                <p>The value is masked wherever it is shown, as <code>***</code> in listings and exports.
+                    Cases: <code>recognition-02</code>, <code>secret-prefix</code>, <code>export/secret-redact</code>.</p>
+            </def>
+            <def title="final" id="final">
+                <p>A later file cannot replace a final key:
+                    <a href="header-and-include-diagnostics.topic" anchor="XINI1600"><code>XINI1600</code></a>. It
+                    cannot add a key to a final section:
+                    <a href="header-and-include-diagnostics.topic" anchor="XINI1604"><code>XINI1604</code></a>.
+                    Cases: <code>override/data-by-data</code>, <code>override/seal-ini</code>.</p>
+            </def>
+            <def title="open, open(target, ...)" id="open">
+                <p>A later <code>override</code> definition can replace it with a script. Targets limit this to
+                    named modules or quoted file names; a missing file warns with
+                    <a href="header-and-include-diagnostics.topic" anchor="XINI1605"><code>XINI1605</code></a>.
+                    Cases: <code>override/open-section-script</code>, <code>override/grant-by-path</code>,
+                    <code>override/grant-path-missing</code>.</p>
+            </def>
+            <def title="override" id="override">
+                <p>Marks a definition, a function included, that replaces one of an earlier file. With nothing to
+                    replace, it is <a href="header-and-include-diagnostics.topic" anchor="XINI1601"><code>XINI1601</code></a>.
+                    Cases: <code>override/overrides-nothing</code>, <code>script/overrides/files/o8-fn-overrides-nothing</code>.</p>
+            </def>
+            <def title="deprecated(&quot;message&quot;)" id="deprecated">
+                <p>A later file that sets the key, and a script that reads it, get the warning
+                    <a href="value-and-type-diagnostics.topic" anchor="XINI1312"><code>XINI1312</code></a>.
+                    Cases: <code>files/deprecated-across-files</code>,
+                    <code>script/access/reads.diagnostics#deprecated-once-per-site</code>.</p>
+            </def>
+            <def title="required" id="required">
+                <p>Declares a key with a type and no value, as in <code>required port: int</code>. A later file,
+                    an INI file included, supplies the value. Case: <code>files/required-satisfied-by-ini</code>.</p>
+            </def>
+            <def title="local" id="local">
+                <p>The key stays private to its file and is not among the loaded entries.
+                    Cases: <code>recognition-07</code>, <code>local-prefix</code>.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Syntax" id="syntax">
+        <p>Modifiers stand before the key name, separated by blanks. The following case puts two modifiers on one
+            key.</p>
+        <code-block lang="ini" src="samples/lg-modifiers-recognition-02.xini"/>
+        <p>Loaded, the entry shows the key, its modifiers in braces and the masked value.</p>
+        <code-block lang="plain text" src="samples/lg-modifiers-recognition-02-expected.txt"/>
+        <p>A modifier word can still be a key name: <code>volatile volatile = 1</code> declares the key
+            <code>volatile</code> (case <code>recognition-04</code>). A key name of several words is an error,
+            because the first word is read as a modifier.</p>
+        <code-block lang="ini" src="samples/lg-modifiers-syntax-12.xini"/>
+        <p>Loaded, the case reports one error with its line and column.</p>
+        <code-block lang="plain text" src="samples/lg-modifiers-syntax-12-expected.txt"/>
+        <p>Error <a href="syntax-diagnostics.topic" anchor="XINI1300"><code>XINI1300</code></a> names an unknown
+            modifier. Each mistake in the following table is one case of <code>syntax/errors</code>.</p>
+        <table>
+            <tr>
+                <td>You wrote</td>
+                <td>Code</td>
+                <td>Case</td>
+            </tr>
+            <tr>
+                <td id="unknown-modifier"><code>raed-only</code>, <code>readonly</code>, <code>read_only</code>, <code>readOnly</code></td>
+                <td><code>XINI1300</code></td>
+                <td><code>syntax-01</code> to <code>syntax-04</code></td>
+            </tr>
+            <tr>
+                <td id="repeated-modifier"><code>secret secret k = 1</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1301"><code>XINI1301</code></a></td>
+                <td><code>syntax-05</code></td>
+            </tr>
+            <tr>
+                <td id="modifier-argument"><code>deprecated</code> without a message, <code>secret("a")</code>, <code>open()</code>, <code>deprecated(x)</code>, <code>deprecated("a", "b")</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1305"><code>XINI1305</code></a></td>
+                <td><code>syntax-06</code> to <code>syntax-10</code></td>
+            </tr>
+            <tr>
+                <td id="blank-before-parenthesis"><code>open (x)</code> with a blank before the parenthesis</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0031"><code>XINI0031</code></a></td>
+                <td><code>syntax-11</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Where a modifier can stand" id="applicability">
+        <p>A modifier stands before a data key, a computed value, a function or a section line. No modifier
+            stands before <code>check</code> or <code>script { }</code>: each one reports
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1304"><code>XINI1304</code></a> there.</p>
+        <p>The following table lists the other forms. The cases are in <code>matrix</code>, and the conditions on
+            two files in <code>override/section-conditions-across-files</code>.</p>
+        <table>
+            <tr>
+                <td>Modifier</td>
+                <td>Data key</td>
+                <td>Computed value</td>
+                <td><code>fn</code>, <code>mut fn</code></td>
+                <td>Section line</td>
+            </tr>
+            <tr>
+                <td><code>read-only</code>, <code>secret</code>, <code>final</code>, <code>open</code>, <code>deprecated</code>, <code>local</code></td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Yes</td>
+            </tr>
+            <tr>
+                <td><code>volatile</code></td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td><code>XINI1304</code></td>
+                <td>Yes</td>
+            </tr>
+            <tr>
+                <td><code>override</code></td>
+                <td>Only over an earlier definition</td>
+                <td>Only over an earlier definition</td>
+                <td>Only over an earlier definition</td>
+                <td>Only over an earlier definition</td>
+            </tr>
+            <tr>
+                <td><code>required</code></td>
+                <td>Only as a declaration without value</td>
+                <td><code>XINI1304</code></td>
+                <td><code>XINI1304</code></td>
+                <td>Only with a value from a later file</td>
+            </tr>
+        </table>
+        <p>An <code>override</code> without an earlier definition reports <code>XINI1601</code>.</p>
+        <p>Error <a href="value-and-type-diagnostics.topic" anchor="XINI1310"><code>XINI1310</code></a> marks a
+            required section without a later value. Warning
+            <a href="syntax-diagnostics.topic" anchor="XINI2015"><code>XINI2015</code></a> on a computed value or a
+            function comes from the <tooltip term="script mode">script mode</tooltip>, because the matrix cases do not
+            allow scripts.</p>
+    </chapter>
+    <chapter title="Combinations" id="combinations">
+        <p>Most modifiers combine freely on one key. The following pairs are errors; every other pair of
+            <code>read-only</code>, <code>volatile</code>, <code>secret</code>, <code>final</code>,
+            <code>open</code>, <code>deprecated</code> and <code>local</code> loads without one.</p>
+        <table>
+            <tr>
+                <td>Combination</td>
+                <td>Code</td>
+                <td>Case in <code>matrix</code></td>
+            </tr>
+            <tr>
+                <td id="read-only-volatile"><code>read-only</code> and <code>volatile</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI1302"><code>XINI1302</code></a></td>
+                <td><code>pairs/read-only-volatile</code></td>
+            </tr>
+            <tr>
+                <td id="final-open"><code>final</code> and <code>open</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI1303"><code>XINI1303</code></a></td>
+                <td><code>pairs/final-open</code></td>
+            </tr>
+            <tr>
+                <td id="exclusive"><code>local</code> with <code>final</code>, <code>open</code>, <code>override</code> or <code>required</code>; <code>required</code> with <code>final</code> or <code>deprecated</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI1316"><code>XINI1316</code></a></td>
+                <td><code>final-local</code>, <code>open-local</code>, <code>override-local</code>, <code>required-local</code>, <code>final-required</code>, <code>deprecated-required</code></td>
+            </tr>
+        </table>
+        <p>A <code>required</code> declaration needs a type, or it reports
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1319"><code>XINI1319</code></a>
+            (<code>files/required-without-type-supplied</code>). A value of its own is
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1311"><code>XINI1311</code></a>, and an optional
+            type, as in <code>required k: int?</code>, is <code>XINI1316</code>.</p>
+    </chapter>
+    <chapter title="Modifiers on sections" id="sections">
+        <p>A modifier before a section line applies to every key of the section and of its subsections. A key
+            that adds a modifier the section forbids reports the conflict at the key.</p>
+        <code-block lang="ini" src="samples/lg-modifiers-conflict.xini"/>
+        <p>Loaded, <code>server.http.port</code> inherits <code>read-only</code>:</p>
+        <code-block lang="plain text" src="samples/lg-modifiers-conflict-expected.txt"/>
+        <p>The <code>volatile</code> key reports <code>XINI1302</code> on line 6. Modifiers of several section lines of
+            one section unite (case <code>secret-read-only</code>). They also reach keys written before the later
+            section line, which warns with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1203"><code>XINI1203</code></a> (case
+            <code>header-after-key</code>). <code>open</code> and <code>final</code> on two section lines of one
+            section report <code>XINI1303</code> (case <code>open-final</code>).</p>
+    </chapter>
+    <chapter title="Modifiers across files" id="across-files">
+        <p>A modifier stays on a key when a later file sets the key without writing the modifier again. In the
+            following case, <code>base.xini</code> declares the key.</p>
+        <code-block lang="ini" src="samples/lg-modifiers-sticky-base.xini"/>
+        <p>The root file includes it and sets the key without a modifier.</p>
+        <code-block lang="ini" src="samples/lg-modifiers-sticky-input.xini"/>
+        <p>Loaded, the merged entry keeps both modifiers. The fields are <tooltip term="path">path</tooltip>, value,
+            origin, modifiers and the number of definitions.</p>
+        <code-block lang="plain text" src="samples/lg-modifiers-sticky-expected.txt"/>
+        <p>The load also warns with <code>XINI1312</code> on line 3 of the root, because the key is deprecated.
+            A section modifier of an earlier file covers keys that a later file adds, an INI file included (cases
+            <code>files/read-only-section-covers-ini</code>, <code>files/secret-section-across-files</code>).</p>
+        <p>A conflict across files is still a conflict: a later <code>volatile [s]</code> over a read-only key of
+            <code>s</code> reports <code>XINI1302</code> at the key
+            (<code>files/volatile-section-over-read-only-entry</code>). A required key that an INI file supplies with
+            a value of the wrong type reports
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a>
+            (<code>files/required-ini-wrong-type</code>).</p>
+    </chapter>
+    <chapter title="Read-only at run time" id="read-only-run-time">
+        <p><code>read-only</code> concerns the application, not the files: a later file can still set the key.
+            The following case loads a read-only key and then tries to set it.</p>
+        <code-block lang="ini" src="samples/lg-modifiers-read-only-refused.xini"/>
+        <p>The outcome lists the refused edit and a save that changed nothing.</p>
+        <code-block lang="plain text" src="samples/lg-modifiers-read-only-refused-expected.txt"/>
+        <p>The set is refused with <code>XINI4000</code>, and the file stays as it was.</p>
+    </chapter>
+    <chapter title="Modifiers at INI level" id="ini-level">
+        <p>An INI-level file has no modifiers. The words belong to the key name, as
+            <a href="language-levels.topic" anchor="inert">XINI forms at INI level</a> shows.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="sections-and-paths.topic"/>
+            <a href="values-and-types.topic"/>
+            <a href="overriding.topic"/>
+            <a href="language.topic"/>
+        </category>
+    </seealso>
+</topic>

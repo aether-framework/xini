@@ -1,0 +1,1 @@
+banner = string fixed string - | Welcome to\u{000A}  XINI today\u{000A}

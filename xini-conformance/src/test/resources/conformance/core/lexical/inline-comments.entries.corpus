@@ -1,0 +1,105 @@
+===
+semicolon-comment
+:ok
+===
+#xini 1
+port = 8080 ; default
+---
+port = int 8080
+===
+hash-comment
+:ok
+===
+#xini 1
+port = 8080 # default
+---
+port = int 8080
+===
+attached-semicolon
+:ok
+===
+#xini 1
+port = 8080; default
+---
+port = string 8080; default
+===
+hash-first
+:ok
+===
+#xini 1
+color = #ff0000
+---
+color = string #ff0000
+===
+hash-first-with-comment
+:ok
+===
+#xini 1
+color = #ff0000 ; red
+---
+color = string #ff0000
+===
+url-fragment
+:ok
+===
+#xini 1
+url = http://host/#top
+---
+url = string http://host/#top
+===
+embedded-comment-chars
+:ok
+===
+#xini 1
+name = a;b#c
+---
+name = string a;b#c
+===
+hash-after-blank
+:ok
+===
+#xini 1
+pw = abc #1
+---
+pw = string abc
+===
+quoted-hash
+:ok
+===
+#xini 1
+pw = "abc #1"
+---
+pw = string abc #1
+===
+comment-like-value
+:ok
+===
+#xini 1
+x = ; note
+---
+x = string ; note
+warning XINI0028 2:5
+===
+closed-with-comment
+:ok
+===
+#xini 1
+t = "a" ; note
+---
+t = string a
+===
+section-semicolon
+:ok
+===
+#xini 1
+[server] ; main
+---
+section server
+===
+section-hash
+:ok
+===
+#xini 1
+[server]# main
+---
+section server

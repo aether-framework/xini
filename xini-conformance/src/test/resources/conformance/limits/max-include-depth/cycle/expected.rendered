@@ -1,0 +1,31 @@
+error[XINI1406]: include cycle: mem:/input.xini -> mem:/b.xini -> mem:/c.xini -> mem:/d.xini -> mem:/e.xini -> mem:/input.xini
+ --> mem:/e.xini:2:10
+  |
+2 | #include 'input.xini'
+  |          ^^^^^^^^^^^^
+  |
+  | = note: mem:/b.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'b.xini'
+  |          --------
+  | = note: mem:/c.xini is included from here
+ ::: mem:/b.xini:2:10
+  |
+2 | #include 'c.xini'
+  |          --------
+  | = note: mem:/d.xini is included from here
+ ::: mem:/c.xini:2:10
+  |
+2 | #include 'd.xini'
+  |          --------
+  | = note: mem:/e.xini is included from here
+ ::: mem:/d.xini:2:10
+  |
+2 | #include 'e.xini'
+  |          --------
+  | = note: framework code: AN0402
+  | = note: in file included from mem:/d.xini:2:10
+  | = note: in file included from mem:/c.xini:2:10
+  | = note: in file included from mem:/b.xini:2:10
+  | = note: in file included from mem:/input.xini:2:10

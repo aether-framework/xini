@@ -1,0 +1,2 @@
+error XINI3013 mem:/input.xini:3:52-3:57
+  help: the limits are set with `ScriptLimits.withMaxLength` and `ScriptLimits.withMaxAllocationUnits`

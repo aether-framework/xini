@@ -1,0 +1,14 @@
+error[XINI1407]: includes nested deeper than 1
+ --> mem:/b.xini:2:10
+  |
+2 | #include 'c.xini'
+  |          ^^^^^^^^
+  |
+  | = help: raise the limit with `LoadLimits.withMaxIncludeDepth(int)`
+  | = note: mem:/b.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'b.xini'
+  |          --------
+  | = note: framework code: AN0403
+  | = note: in file included from mem:/input.xini:2:10

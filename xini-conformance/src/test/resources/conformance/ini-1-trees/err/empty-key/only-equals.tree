@@ -1,0 +1,7 @@
+FILE@0..2
+  ROOT_SECTION@0..2
+    ENTRY@0..2
+      EQUALS@0..1 "="
+      NEWLINE@1..2 "\n"
+  EOF@2..2 ""
+error[XINI0024]@0..1: empty key before `=`

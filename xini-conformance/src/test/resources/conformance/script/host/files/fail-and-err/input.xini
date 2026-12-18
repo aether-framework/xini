@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+script {
+  extern fn boom(s: string) -> int;
+  extern fn refuse(s: string) -> Result<int, string>;
+}
+[a]
+f: int = ${ host::boom("HUSH-fail") }
+e: string = ${ match host::refuse("no") { Ok(_) => "ok", Err(m) => m } }
+q: int = ${ host::refuse("HUSH-err")? }

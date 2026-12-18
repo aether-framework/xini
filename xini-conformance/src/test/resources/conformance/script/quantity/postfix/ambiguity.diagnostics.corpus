@@ -1,0 +1,37 @@
+===
+post-ambiguous
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+unit Frames: long { fr = 1, sec = 24fr }
+[a]
+r = ${ 4.sec }
+---
+error XINI2212 7:8
+===
+post-ambiguous-sum
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+unit Frames: long { fr = 1, sec = 24fr }
+[a]
+r = ${ 5.sec + 5.sec }
+---
+error XINI2212 7:8
+===
+post-builtin-name-taken
+:error
+===
+#xini 1
+#scripts allow
+unit Clock: long { tick = 1, min = 60tick }
+[a]
+r = ${ 4.min }
+---
+error XINI1124 3:30

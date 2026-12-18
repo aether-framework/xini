@@ -1,0 +1,26 @@
+#xini 1
+#define REGION "eu"
+
+[server]
+host = localhost
+#if DEBUG
+port = 8081
+log = trace
+#if PROFILE == "prod"
+trace_sink = remote
+#else
+trace_sink = console
+#endif
+#elif PROFILE == "prod"
+port = 443
+#else
+port = 8080
+#if PROFILE == "prod"
+tls = on
+#endif
+#endif
+
+#ifdef REGION
+[region]
+name = eu-west
+#endif

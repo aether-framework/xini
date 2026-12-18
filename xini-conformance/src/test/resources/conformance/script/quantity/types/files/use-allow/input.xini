@@ -1,0 +1,12 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+script {
+    use app.game::Ticks;
+}
+d = ${ 30.sec }
+e = ${ 1minute }
+f = ${ let x: Ticks = 2t; x }

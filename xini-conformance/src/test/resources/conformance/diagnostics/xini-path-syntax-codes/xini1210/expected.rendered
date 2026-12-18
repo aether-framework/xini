@@ -1,0 +1,5 @@
+error[XINI1210]: relative sections are reserved; write the full path
+ --> mem:/input.xini:2:2
+  |
+2 | [.sub]
+  |  ^

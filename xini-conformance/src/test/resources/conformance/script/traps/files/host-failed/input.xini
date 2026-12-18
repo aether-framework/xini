@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+script {
+  extern fn boom(s: string) -> int;
+}
+[a]
+v: int = ${ host::boom("HUSH-host") }
+secret pw = "HUSH-pw"
+secret w: int = ${ host::boom(self.pw) }

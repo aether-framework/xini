@@ -1,0 +1,275 @@
+===
+literal-expected
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+a: Ticks = ${ 3sec }
+b: Frames = ${ 3sec }
+c = ${ let p: Ticks? = Some(5sec); p }
+---
+t.a = Ticks computed declared runs
+t.b = Frames computed declared runs
+t.c = Ticks? computed runs
+===
+literal-expected-1
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+x: Ticks = ${ 3sec + 3sec + 3sec }
+y: Frames = ${ 3sec - 1sec * 2 + 1sec }
+---
+t.x = Ticks computed declared runs
+t.y = Frames computed declared runs
+===
+literal-expected-3
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+script {
+    fn f(t: Ticks) -> int {
+        match t { 3sec => 1, 1minute => 2, -5t => 3, _ => 0 }
+    }
+}
+[t]
+r = ${ f(1t) }
+---
+t.r = int computed runs
+===
+literal-unique-pair
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+a = ${ 1minute30sec }
+c = ${ 1minute }
+x = ${ 3sec + 1minute }
+y = ${ 1minute - 3sec }
+z = ${ Ticks::sec(3) }
+---
+t.a = Ticks computed runs
+t.c = Ticks computed runs
+t.x = Ticks computed runs
+t.y = Ticks computed runs
+t.z = Ticks computed runs
+===
+literal-unique-pair-1
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+a: Ticks = ${ 1minute }
+b: Ticks = ${ 60sec }
+c: Ticks = ${ 1200t }
+---
+t.a = Ticks computed declared runs
+t.b = Ticks computed declared runs
+t.c = Ticks computed declared runs
+===
+literal-fraction
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+h: Health = ${ 2.5heart }
+n: Ticks = ${ -1minute }
+m = ${ -1minute30sec }
+---
+t.h = Health computed declared runs
+t.n = Ticks computed declared runs
+t.m = Ticks computed runs
+===
+literal-range-2
+:ok
+===
+#xini 1
+#scripts allow
+unit Q: i8 { q = 1 }
+[t]
+hi: Q = ${ 127q }
+lo: Q = ${ -128q }
+---
+t.hi = Q computed declared runs
+t.lo = Q computed declared runs
+===
+literal-range-3
+:ok
+===
+#xini 1
+#scripts allow
+unit Q: u8 { q = 1 }
+[t]
+hi: Q = ${ 255q }
+lo: Q = ${ 0q }
+---
+t.hi = Q computed declared runs
+t.lo = Q computed declared runs
+===
+literal-range-4
+:ok
+===
+#xini 1
+#scripts allow
+unit Q: i16 { q = 1 }
+[t]
+hi: Q = ${ 32767q }
+lo: Q = ${ -32768q }
+---
+t.hi = Q computed declared runs
+t.lo = Q computed declared runs
+===
+literal-range-5
+:ok
+===
+#xini 1
+#scripts allow
+unit Q: u16 { q = 1 }
+[t]
+hi: Q = ${ 65535q }
+lo: Q = ${ 0q }
+---
+t.hi = Q computed declared runs
+t.lo = Q computed declared runs
+===
+literal-range-6
+:ok
+===
+#xini 1
+#scripts allow
+unit Q: int { q = 1 }
+[t]
+hi: Q = ${ 2147483647q }
+lo: Q = ${ -2147483648q }
+---
+t.hi = Q computed declared runs
+t.lo = Q computed declared runs
+===
+literal-range-7
+:ok
+===
+#xini 1
+#scripts allow
+unit Q: u32 { q = 1 }
+[t]
+hi: Q = ${ 4294967295q }
+lo: Q = ${ 0q }
+---
+t.hi = Q computed declared runs
+t.lo = Q computed declared runs
+===
+literal-range-8
+:ok
+===
+#xini 1
+#scripts allow
+unit Q: long { q = 1 }
+[t]
+hi: Q = ${ 9223372036854775807q }
+lo: Q = ${ -9223372036854775808q }
+---
+t.hi = Q computed declared runs
+t.lo = Q computed declared runs
+===
+literal-range-9
+:ok
+===
+#xini 1
+#scripts allow
+unit Q: u64 { q = 1 }
+[t]
+hi: Q = ${ 18446744073709551615q }
+lo: Q = ${ 0q }
+---
+t.hi = Q computed declared runs
+t.lo = Q computed declared runs
+===
+literal-other-operand
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+s = ${ let a = 5t; a + 3sec }
+l = ${ let a = 5t; 3sec - a }
+g = ${ let a = 5t; a - (3sec) }
+m = ${ let a = 5t; a + -1sec }
+c = ${ let a = 5t; a == 3sec }
+e = ${ let f: Frames = 2fr; f + 1sec }
+---
+t.s = Ticks computed runs
+t.l = Ticks computed runs
+t.g = Ticks computed runs
+t.m = Ticks computed runs
+t.c = boolean computed runs
+t.e = Frames computed runs
+===
+binary-expected
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+x: Ticks = ${ 3sec + 3sec }
+y: Ticks = ${ 3sec * 2 }
+z: Frames = ${ 2 * 3sec }
+w: Ticks = ${ (3sec) -| -1sec }
+---
+t.x = Ticks computed declared runs
+t.y = Ticks computed declared runs
+t.z = Frames computed declared runs
+t.w = Ticks computed declared runs
+===
+ctor-alias-1
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+script {
+    type T = Ticks;
+}
+[t]
+a: Ticks = ${ T::minute(1) }
+b = ${ T::sec(3) }
+---
+t.a = Ticks computed declared runs
+t.b = Ticks computed runs

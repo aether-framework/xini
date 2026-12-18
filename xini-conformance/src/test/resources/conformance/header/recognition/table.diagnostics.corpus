@@ -1,0 +1,300 @@
+===
+row-01
+:error
+===
+#xini 1
+#include 'base.xini'
+[s]
+k = 1
+---
+error XINI1403 2:10
+===
+row-02
+:error
+===
+#xini 1
+  #include 'base.xini'
+[s]
+k = 1
+---
+error XINI1403 2:12
+===
+row-04
+:ok
+===
+#xini 1
+;include 'base.xini'
+[s]
+k = 1
+---
+===
+row-05
+:ok
+===
+#xini 1
+#includes 'base.xini'
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+row-06
+:ok
+===
+#xini 1
+#INCLUDE 'base.xini'
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+row-07
+:ok
+===
+#xini 1
+#inlcude 'base.xini'
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+row-08
+:ok
+===
+#xini 1
+#include'base.xini'
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+row-09
+:ok
+===
+#xini 1
+#include? 'local.xini'
+[s]
+k = 1
+---
+===
+row-10
+:error
+===
+#xini 1
+#include ? 'local.xini'
+[s]
+k = 1
+---
+error XINI0220 2:10
+===
+row-11
+:ok
+===
+#xini 1
+#include = yes
+[s]
+k = 1
+---
+===
+row-12
+:ok
+===
+#xini 1
+#include: yes
+[s]
+k = 1
+---
+===
+row-13
+:error
+===
+#xini 1
+#include the certificate here
+[s]
+k = 1
+---
+error XINI0220 2:10
+===
+row-14
+:error
+===
+#xini 1
+#if you change this, restart
+[s]
+k = 1
+---
+error XINI1712 2:1
+error XINI1720 2:9
+===
+row-15
+:ok
+===
+#xini 1
+#if=1
+[s]
+k = 1
+---
+===
+row-16
+:ok
+===
+#xini 1
+#define DEBUG true
+#if(DEBUG)
+#endif
+---
+===
+row-17
+:ok
+===
+#xini 1
+#if!DEBUG
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+row-18
+:ok
+===
+#xini 1
+# if this is set, restart
+[s]
+k = 1
+---
+===
+row-19
+:ok
+===
+#xini 1
+#elseif DEBUG
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+row-20
+:ok
+===
+#xini 1
+#endif;
+[s]
+k = 1
+---
+warning XINI0230 2:1
+===
+row-21
+:ok
+===
+#xini 1
+#ifdef DEBUG
+#endif ; server block
+---
+===
+row-22
+:error
+===
+#xini 1
+#ifdef DEBUG
+#else use the default
+#endif
+---
+error XINI0220 3:7
+===
+row-23
+:ok
+===
+#xini 1
+#TODO tidy up
+[s]
+k = 1
+---
+===
+row-24
+:ok
+===
+#xini 1
+#port = 8080
+[s]
+k = 1
+---
+===
+row-25
+:error
+===
+#xini 1
+#define the port
+[s]
+k = 1
+---
+error XINI1704 2:13
+===
+row-26
+:error
+===
+#xini 1
+#error handling below
+[s]
+k = 1
+---
+error XINI0220 2:8
+===
+row-27
+:error
+===
+#xini 1
+#pragma once
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+row-28
+:error
+===
+#xini 1
+#elifdef DEBUG
+[s]
+k = 1
+---
+error XINI0221 2:1
+===
+row-29
+:ok
+===
+#xini 1
+#!/usr/bin/env xini
+[s]
+k = 1
+---
+===
+row-30
+:ok
+===
+#xini 1
+#
+[s]
+k = 1
+---
+===
+row-31
+:ok
+===
+#xini 1
+port = 80 #if DEBUG
+[s]
+k = 1
+---
+===
+row-33
+:error
+===
+#xini 1
+# one
+# two
+# three
+# four
+# five
+#xini 1
+---
+error XINI0003 7:1

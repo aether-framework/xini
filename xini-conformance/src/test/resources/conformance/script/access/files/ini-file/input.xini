@@ -1,0 +1,6 @@
+#xini 1
+#include 'old.ini'
+#scripts allow
+a = ${ root.Main.Port }
+b = ${ root.Main.name }
+c = ${ root.main.Port }

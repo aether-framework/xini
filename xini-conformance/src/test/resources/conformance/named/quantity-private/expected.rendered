@@ -1,0 +1,13 @@
+error[XINI1132]: quantity type Lives is private to app.base
+ --> mem:/input.xini:3:4
+  |
+3 | y: app.base::Lives = 1hp
+  |    ^^^^^^^^^^^^^^^
+ ::: mem:/base.xini:3:6
+  |
+3 | unit Lives { hp = 1 }
+  |      ----- declared here without `pub`
+  |
+  | = help: add `pub` to the declaration in mem:/base.xini
+
+error: aborting due to 1 previous error

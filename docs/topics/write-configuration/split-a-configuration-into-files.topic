@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="split-a-configuration-into-files" title="Split a configuration into files">
+    <link-summary>Move sections into files of their own and include them, so the application still loads one file.</link-summary>
+    <p>Move the database and gameplay settings of <path>server.xini</path> into files of their own and include them.
+        The application still loads <path>server.xini</path> and sees every key of the three files.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>A <path>config</path> directory with one <path>server.xini</path> that holds the sections
+            <code>[database]</code> and <code>[gameplay]</code></li>
+        <li>The command-line jar of XINI and Java %java% or later, to check the result</li>
+    </list>
+    <include from="lib.topic" element-id="cli-jar-source"/>
+    <p>The following procedure splits the configuration of the game server harbor into three files in
+        <path>config</path>.</p>
+    <procedure title="Split server.xini into three files" id="split-the-file">
+        <step>
+            <p>Create <path>config/database.xini</path> and move the <code>[database]</code> section into it.</p>
+            <code-block lang="ini" src="samples/tutorial-part5-database.xini"/>
+        </step>
+        <step>
+            <p>Create <path>config/gameplay.xini</path> and move the <code>unit Ticks</code> declaration and the
+                <code>[gameplay]</code> section into it.</p>
+            <code-block lang="ini" src="samples/tutorial-part5-gameplay.xini"/>
+        </step>
+        <step>
+            <p>Add one <code>#include</code> line per file after the <code>#xini 1</code> line of
+                <path>server.xini</path>. The <code>[database]</code> section at its end keeps only the value that
+                differs on this machine.</p>
+            <code-block lang="ini" src="samples/tutorial-part5-server.xini"/>
+        </step>
+        <step>
+            <p>Run the check from the directory that contains <path>config</path>.</p>
+            <code-block lang="shell" src="commands/check.sh"/>
+            <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. Exit status 0 without output
+                means that every file and every include loads.</p>
+        </step>
+    </procedure>
+    <p>An application that loads <path>config/server.xini</path> sees the keys of all three files. It reads
+        <code>database.url</code> from <path>database.xini</path> and <code>gameplay.respawn</code> from
+        <path>gameplay.xini</path>, and <code>database.pool</code> is 16. Give each file its own <code>#xini 1</code>
+        line; an included <path>.xini</path> file without it loads with the warning
+        <a href="language-levels.topic" anchor="no-marker"><code>XINI0005</code></a>.</p>
+    <chapter title="Which value wins" id="which-value-wins">
+        <p>Sections of the same name in several files merge key by key. When two files set the same key, one value
+            wins, and the following table shows which.</p>
+        <table>
+            <tr>
+                <td>Where the key is set</td>
+                <td>Value that wins</td>
+            </tr>
+            <tr>
+                <td>In the including file and in an included file</td>
+                <td>The value of the including file</td>
+            </tr>
+            <tr>
+                <td>In two included files</td>
+                <td>The value of the file whose <code>#include</code> line comes later</td>
+            </tr>
+        </table>
+        <p>That is why <code>pool = 16</code> in <path>server.xini</path> replaces the 8 of
+            <path>database.xini</path>. Put shared defaults in included files and the values of one installation in
+            the file that includes them.</p>
+    </chapter>
+    <chapter title="Where an include path points" id="where-a-path-points">
+        <p>The path in <code>#include</code> is relative to the directory of the file that contains the line. A file
+            in <path>config/net</path> reaches <path>config/shared.xini</path> as <code>'../shared.xini'</code>.
+            Write each file name in its exact letter case, because a different case is reported on every
+            system.</p>
+        <p>An include never leaves its root directory. A Java application that loads a file uses the directory of
+            that file as the root, unless it sets another one. The command-line check uses the working directory,
+            or the directory given by <code>--root</code>.</p>
+        <p>Write <code>#include?</code> instead of <code>#include</code> for a file that does not exist on every
+            machine. An absent file is then skipped without a diagnostic, and a present one is loaded as usual.</p>
+    </chapter>
+    <chapter title="Fix an included file that does not exist" id="file-does-not-exist">
+        <p>A misspelled file name in an <code>#include</code> line fails the load. The code is
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1403"><code>XINI1403</code></a>, and the message
+            names the file, such as <code>included file databse.xini does not exist</code>, and points at the
+            line.</p>
+        <p>Correct the name, or create the file, and run the check again until it ends with exit status 0. A path
+            that leads out of the root, such as <code>'../../secrets.xini'</code>, fails with
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1404"><code>XINI1404</code></a> instead.
+            Move that file into the root directory rather than widening the root.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="group-keys-in-sections.topic">Group keys in sections</a>
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
+            <a href="override-a-value-from-another-file.topic">Override a value from another file</a>
+        </category>
+        <category ref="reference">
+            <a href="command-line-options.topic">Command-line options</a>
+        </category>
+    </seealso>
+</topic>

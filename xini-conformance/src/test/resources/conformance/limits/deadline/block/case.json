@@ -1,0 +1,24 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "ok",
+  "root": "input.xini",
+  "snapshots": [
+    "diagnostics",
+    "results"
+  ],
+  "host": {
+    "ceiling": "allow",
+    "functions": [
+      {
+        "name": "wait",
+        "params": [],
+        "result": "int",
+        "impl": "block"
+      }
+    ],
+    "limits": {
+      "deadlineMillis": 200
+    }
+  }
+}

@@ -1,0 +1,4 @@
+#xini 1
+#if X || true
+a = 1
+#endif

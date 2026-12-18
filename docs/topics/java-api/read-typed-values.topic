@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="read-typed-values" title="Read typed values">
+    <link-summary>Read a key as an int, a duration, an enum, a list or a map, with or without a fallback.</link-summary>
+    <p>Read a key as a Java type such as <code>int</code>, <code>Duration</code> or an enum, and choose what happens
+        when the key is absent.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency and a configuration, loaded as
+            <a href="load-a-configuration.topic">Load a configuration</a> shows. The examples parse a short text
+            instead, so that each one shows the file it reads.</p>
+    </chapter>
+    <p>The procedure reads three keys of a server section.</p>
+    <procedure title="Read a port, a backlog and a timeout" id="read-port-backlog-timeout">
+        <step>
+            <p>Call the getter of the type you want with the <tooltip term="path">path</tooltip> of the key. Pass a
+                second argument to get a fallback, or call the <code>find</code> form to get <code>null</code>.</p>
+            <code-block lang="java" src="regions/facadeTypedTriad.java"/>
+        </step>
+        <step>
+            <p>Run the code and check the three values. The file holds <code>port</code> and <code>timeout</code>,
+                but no <code>backlog</code>, so the call returns <code>8080</code>, the fallback <code>50</code> and
+                a <code>Duration</code> of 30 seconds.</p>
+        </step>
+    </procedure>
+    <p>Every typed value getter of
+        <a href="%api%/de/splatgames/aether/xini/XiniSection.html"><code>XiniSection</code></a> comes in the same
+        three forms. A configuration is a section too, so its paths are complete dotted paths.</p>
+    <chapter title="Choose the form for an absent key" id="choose-the-form">
+        <p>The three forms differ only when the key is absent. A key that holds a value of another type fails in all
+            three forms, the fallback form included.</p>
+        <table>
+            <tr>
+                <td>Form</td>
+                <td>Key is absent</td>
+                <td>Key holds another type</td>
+            </tr>
+            <tr>
+                <td><code>getInt(path)</code></td>
+                <td>Throws <code>XiniMissingKeyException</code></td>
+                <td>Throws <code>XiniTypeException</code></td>
+            </tr>
+            <tr>
+                <td><code>getInt(path, fallback)</code></td>
+                <td>Returns the fallback</td>
+                <td>Throws <code>XiniTypeException</code></td>
+            </tr>
+            <tr>
+                <td><code>findInt(path)</code></td>
+                <td>Returns <code>null</code></td>
+                <td>Throws <code>XiniTypeException</code></td>
+            </tr>
+        </table>
+        <p>The same forms exist for every value type the section offers, from strings and numbers to durations,
+            dates, enums, lists and maps. A typed getter returns the value of a <code>secret</code> key in clear, so keep it out of
+            logs.</p>
+    </chapter>
+    <chapter title="Read an enum" id="read-an-enum">
+        <p>Pass the enum class to <code>getEnum</code>. The example reads into <code>Difficulty</code>, an enum
+            with the constants <code>PEACEFUL</code>, <code>EASY</code>, <code>NORMAL</code> and <code>HARD</code>.
+            The strict getter matches the constant name exactly.</p>
+        <code-block lang="java" src="regions/typedWorldEnum.java"/>
+        <p>The example returns <code>HARD</code>, <code>EASY</code> and <code>PEACEFUL</code>. The lobby has no
+            difficulty, so the fallback applies.</p>
+        <p>The arena holds the text <code>"easy"</code>. The strict getter
+            refuses it with <a href="java-api-diagnostics.topic#XINI5007"><code>XINI5007</code></a>. The lenient view that
+            <code>lenient()</code> returns reads text more loosely. For an enum, it ignores case and reads a hyphen as
+            an underscore.</p>
+    </chapter>
+    <chapter title="Read a list and a map" id="read-a-list-and-a-map">
+        <p>Pass the element class to <code>getList</code> and the value class to <code>getMap</code>. Map keys are
+            always strings.</p>
+        <code-block lang="java" src="regions/typedSpawnListAndMap.java"/>
+        <p>The list holds <code>overworld</code> and <code>nether</code>, and the map holds <code>zombie</code> and
+            <code>skeleton</code> in this order. Both keep the order of the file and cannot be changed. The element
+            class must be a single type such as <code>String</code> or <code>Integer</code>, not a record or a
+            collection. An element that cannot be read as that class, such as text read as
+            <code>Integer</code>, fails the whole call with <code>XINI5001</code>.</p>
+    </chapter>
+    <chapter title="XINI5001: the value has another type" id="value-has-another-type">
+        <p>The most common failure is a number in quotes. In a XINI file, <code>port = "8080"</code> holds a
+            string, and <code>getInt</code> refuses it with
+            <a href="java-api-diagnostics.topic#XINI5001"><code>XINI5001</code></a>.</p>
+        <code-block lang="java" src="regions/facadeTypeError.java"/>
+        <p>The example returns <code>XINI5001: int from string</code>. The methods <code>code()</code>,
+            <code>expected()</code> and <code>found()</code> name only types. The message of the exception quotes
+            the line of the file, masked only for a <code>secret</code> key. Remove the quotes in the file, or read the key through
+            <code>lenient()</code> when the file is not yours to change.</p>
+        <p>A misspelled path fails with
+            <a href="java-api-diagnostics.topic#XINI5000"><code>XINI5000</code></a> instead. Its
+            <code>suggestion()</code> returns a similar key that exists, such as <code>server.port</code> for
+            <code>server.prot</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="check-a-configuration-against-a-schema.topic">Check a configuration against a schema</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

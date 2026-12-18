@@ -1,0 +1,7 @@
+error[XINI3024]: constant `A` could not be evaluated: XINI3002 division by zero
+ --> mem:/input.xini:3:25
+  |
+3 | script { const A: int = 1 / 0; }
+  |                         ^^^^^
+  |
+  | = note: in `<main>`

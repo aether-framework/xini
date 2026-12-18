@@ -1,0 +1,5 @@
+error[XINI2408]: `match` or pattern is too complex to check; add a `_` arm or split it
+ --> mem:/input.xini:3:14
+  |
+3 | ...tch (true, true, true, true, true, true, true, true, true, true, true, true, true, true, t...
+  |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

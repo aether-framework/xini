@@ -1,0 +1,9 @@
+error[XINI0221]: the directive #unsafe is reserved for a later XINI version
+ --> mem:/input.xini:2:1
+  |
+2 | #unsafe reflection
+  | ^^^^^^^
+  |
+  | = help: remove the line; this XINI version does not support it
+
+error: aborting due to 1 previous error

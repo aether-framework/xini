@@ -1,0 +1,240 @@
+===
+stored-ticks
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 60t
+---
+x boolean mismatch | unparsable
+x i8 mismatch | Integer 60
+x i16 mismatch | Integer 60
+x int mismatch | Integer 60
+x long mismatch | Long 60
+x u8 mismatch | Integer 60
+x u16 mismatch | Integer 60
+x u32 mismatch | Long 60
+x u64 mismatch | BigInteger 60
+x bigint mismatch | BigInteger 60
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "60t" | String "60t"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+x Ticks XiniQuantity 3sec | XiniQuantity 3sec
+x List<Ticks> mismatch | mismatch
+x Map<string, Ticks> mismatch | mismatch
+x Health mismatch | unparsable
+x List<Health> mismatch | mismatch
+x Map<string, Health> mismatch | mismatch
+===
+stored-long-maximum
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Ticks = 9223372036854775807t
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unrepresentable
+x i16 mismatch | unrepresentable
+x int mismatch | unrepresentable
+x long mismatch | Long 9223372036854775807
+x u8 mismatch | unrepresentable
+x u16 mismatch | unrepresentable
+x u32 mismatch | unrepresentable
+x u64 mismatch | BigInteger 9223372036854775807
+x bigint mismatch | BigInteger 9223372036854775807
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "9223372036854775807t" | String "9223372036854775807t"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+x Ticks XiniQuantity 9223372036854775807t | XiniQuantity 9223372036854775807t
+x List<Ticks> mismatch | mismatch
+x Map<string, Ticks> mismatch | mismatch
+x Health mismatch | unparsable
+x List<Health> mismatch | mismatch
+x Map<string, Health> mismatch | mismatch
+===
+stored-negative-health
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Health = -1hp
+---
+x boolean mismatch | unparsable
+x i8 mismatch | Integer -1
+x i16 mismatch | Integer -1
+x int mismatch | Integer -1
+x long mismatch | Long -1
+x u8 mismatch | unrepresentable
+x u16 mismatch | unrepresentable
+x u32 mismatch | unrepresentable
+x u64 mismatch | unrepresentable
+x bigint mismatch | BigInteger -1
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "-1hp" | String "-1hp"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+x Ticks mismatch | unparsable
+x List<Ticks> mismatch | mismatch
+x Map<string, Ticks> mismatch | mismatch
+x Health XiniQuantity -1hp | XiniQuantity -1hp
+x List<Health> mismatch | mismatch
+x Map<string, Health> mismatch | mismatch
+===
+stored-list
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: List<Ticks> = [20t, 2sec]
+---
+x boolean mismatch | mismatch
+x i8 mismatch | mismatch
+x i16 mismatch | mismatch
+x int mismatch | mismatch
+x long mismatch | mismatch
+x u8 mismatch | mismatch
+x u16 mismatch | mismatch
+x u32 mismatch | mismatch
+x u64 mismatch | mismatch
+x bigint mismatch | mismatch
+x float mismatch | mismatch
+x double mismatch | mismatch
+x decimal mismatch | mismatch
+x char mismatch | mismatch
+x string String "[20t, 2sec]" | String "[20t, 2sec]"
+x duration mismatch | mismatch
+x period mismatch | mismatch
+x size mismatch | mismatch
+x date mismatch | mismatch
+x time mismatch | mismatch
+x datetime mismatch | mismatch
+x offsetdatetime mismatch | mismatch
+x List<int> mismatch [0] | List [20, 40]
+x List<string> List ["20t", "2sec"] | List ["20t", "2sec"]
+x Map<string, int> mismatch | mismatch
+x Ticks mismatch | mismatch
+x List<Ticks> List [1sec, 2sec] | List [1sec, 2sec]
+x Map<string, Ticks> mismatch | mismatch
+x Health mismatch | mismatch
+x List<Health> mismatch [0] | unparsable [0]
+x Map<string, Health> mismatch | mismatch
+===
+stored-map
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+x: Map<string, Ticks> = { a = 1t }
+---
+x boolean mismatch | mismatch
+x i8 mismatch | mismatch
+x i16 mismatch | mismatch
+x int mismatch | mismatch
+x long mismatch | mismatch
+x u8 mismatch | mismatch
+x u16 mismatch | mismatch
+x u32 mismatch | mismatch
+x u64 mismatch | mismatch
+x bigint mismatch | mismatch
+x float mismatch | mismatch
+x double mismatch | mismatch
+x decimal mismatch | mismatch
+x char mismatch | mismatch
+x string String "{ a = 1t }" | String "{ a = 1t }"
+x duration mismatch | mismatch
+x period mismatch | mismatch
+x size mismatch | mismatch
+x date mismatch | mismatch
+x time mismatch | mismatch
+x datetime mismatch | mismatch
+x offsetdatetime mismatch | mismatch
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch ["a"] | Map {"a" = 1}
+x Ticks mismatch | mismatch
+x List<Ticks> mismatch | mismatch
+x Map<string, Ticks> Map {"a" = 1t} | Map {"a" = 1t}
+x Health mismatch | mismatch
+x List<Health> mismatch | mismatch
+x Map<string, Health> mismatch ["a"] | unparsable ["a"]
+===
+two-types-one-unit-name
+:ok
+===
+#xini 1
+unit T: long { t = 1 }
+unit S: long { t = 1 }
+x: T = 200t
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unrepresentable
+x i16 mismatch | Integer 200
+x int mismatch | Integer 200
+x long mismatch | Long 200
+x u8 mismatch | Integer 200
+x u16 mismatch | Integer 200
+x u32 mismatch | Long 200
+x u64 mismatch | BigInteger 200
+x bigint mismatch | BigInteger 200
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "200t" | String "200t"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+x T XiniQuantity 200t | XiniQuantity 200t
+x List<T> mismatch | mismatch
+x Map<string, T> mismatch | mismatch
+x S mismatch | XiniQuantity 200t
+x List<S> mismatch | mismatch
+x Map<string, S> mismatch | mismatch

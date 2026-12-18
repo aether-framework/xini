@@ -1,0 +1,5 @@
+error[XINI1010]: list is not closed; expected `]`
+ --> mem:/input.xini:2:5
+  |
+2 | x = [1,
+  |     ^

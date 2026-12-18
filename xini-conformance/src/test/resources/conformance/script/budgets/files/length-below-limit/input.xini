@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+[a]
+v: int = ${ "ab".repeat(3).len() }

@@ -1,0 +1,77 @@
+===
+post-builtin-each-duration
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+h = ${ let n: int = 2; n.h }
+min = ${ let n: int = 2; n.min }
+s = ${ let n: int = 2; n.s }
+ms = ${ let n: int = 2; n.ms }
+us = ${ let n: int = 2; n.us }
+ns = ${ let n: int = 2; n.ns }
+---
+a.h = duration 2h
+a.min = duration 2min
+a.s = duration 2s
+a.ms = duration 2ms
+a.us = duration 2us
+a.ns = duration 2ns
+===
+post-builtin-each-size
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+B = ${ let n: int = 2; n.B }
+KB = ${ let n: int = 2; n.KB }
+MB = ${ let n: int = 2; n.MB }
+GB = ${ let n: int = 2; n.GB }
+TB = ${ let n: int = 2; n.TB }
+PB = ${ let n: int = 2; n.PB }
+KiB = ${ let n: int = 2; n.KiB }
+MiB = ${ let n: int = 2; n.MiB }
+GiB = ${ let n: int = 2; n.GiB }
+TiB = ${ let n: int = 2; n.TiB }
+PiB = ${ let n: int = 2; n.PiB }
+---
+a.B = size 2B
+a.KB = size 2KB
+a.MB = size 2MB
+a.GB = size 2GB
+a.TB = size 2TB
+a.PB = size 2PB
+a.KiB = size 2KiB
+a.MiB = size 2MiB
+a.GiB = size 2GiB
+a.TiB = size 2TiB
+a.PiB = size 2PiB
+===
+post-builtin-equals-literal
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+d = ${ 90.s == 90s }
+z = ${ 3.KiB == 3KiB }
+q = ${ 3.heart == 3heart }
+---
+a.d = boolean true
+a.z = boolean true
+a.q = boolean true
+===
+post-builtin-not-shadowed
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, tick = 50t }
+[a]
+r = ${ let n: int = 2; n.ms }
+---
+a.r = duration 2ms

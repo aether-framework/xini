@@ -1,0 +1,13 @@
+warning[XINI2801]: unused variable `x`
+ --> mem:/input.xini:3:48
+  |
+3 | script { fn f(o: int?) -> int = match o { Some(x) | None => 1 }; }
+  |                                                ^
+
+error[XINI2404]: alternatives of a pattern bind different names or types
+ --> mem:/input.xini:3:53
+  |
+3 | script { fn f(o: int?) -> int = match o { Some(x) | None => 1 }; }
+  |                                                     ^^^^
+  |
+  | = help: this alternative does not bind `x`, the first one does

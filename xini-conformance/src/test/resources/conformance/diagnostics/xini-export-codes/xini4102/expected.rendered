@@ -1,0 +1,5 @@
+error[XINI4102]: the script source of `n` is not available: its file runs under script mode deny
+ --> mem:/input.xini:3:1
+  |
+3 | n: int = ${ 1 + 2 }
+  | ^ computed key

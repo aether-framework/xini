@@ -1,0 +1,3 @@
+[server.limits]
+chat_per_minute: int = 30
+idle_kick = 300s

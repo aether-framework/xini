@@ -1,0 +1,96 @@
+refused core/quantity/modes-and-files/qualified-composites	XINI4104
+refused diagnostics/xini-access-codes/xini5004	XINI4102
+refused diagnostics/xini-export-codes/xini4100	XINI4102
+refused diagnostics/xini-export-codes/xini4102	XINI4102
+refused diagnostics/xini-export-codes/xini4103	XINI4106 struct _, which a flattened export does not carry
+refused diagnostics/xini-export-codes/xini4104	XINI4104
+refused diagnostics/xini-export-codes/xini4106	XINI4106 function _, which a flattened export does not carry
+refused diagnostics/xini-modifier-codes/xini1312	XINI4106 key _ that is read in one file only (a _ key, or a read that names a module)
+refused diagnostics/xini-preprocess-codes/xini1727	XINI4102
+refused diagnostics/xini-runtime-codes/xini3008	XINI4106 function _, which a flattened export does not carry
+refused diagnostics/xini-runtime-codes/xini3010	XINI4106 read of a key by a name that is computed
+refused diagnostics/xini-runtime-codes/xini3012	XINI4106 function _, which a flattened export does not carry
+refused diagnostics/xini-runtime-codes/xini3018	XINI4106 host function _, which a file declares with an _
+refused diagnostics/xini-runtime-codes/xini3019	XINI4102
+refused diagnostics/xini-runtime-codes/xini3020	XINI4106 key _, whose definition the export does not write
+refused diagnostics/xini-script-syntax-codes/xini2015	XINI4102
+refused export/computed-denied	XINI4102
+refused export/local-read	XINI4106 key _ that is read in one file only (a _ key, or a read that names a module) | XINI4106 key _, whose definition the export does not write
+refused export/local-secret	XINI4106 it is a secret key
+refused limits/deadline/block	XINI4106 host function _, which a file declares with an _
+refused override/grant-by-path	XINI4102
+refused override/required-open-script-override	XINI4102
+refused override/script-double-opt-in	XINI4102
+refused preprocess/p3-symbols/no-environment	XINI4102
+refused preprocess/p3-symbols/symbols-stay-in-file	XINI4102
+refused preprocess/p5-symbol-reference/example-deny	XINI4102
+refused preprocess/p5-symbol-reference/second-token-is-script	XINI4102
+refused preprocess/p5-symbol-reference/secret-entries	XINI4102
+refused preprocess/p5-symbol-reference/symbol-reference-scripts	XINI4102
+refused script/access/files/local-is-unrelated	XINI4106 key _ that is read in one file only (a _ key, or a read that names a module)
+refused script/access/files/own-definition	XINI4106 key _ that is read in one file only (a _ key, or a read that names a module)
+refused script/evaluation/files/dynamic-read	XINI4106 read of a key by a name that is computed
+refused script/evaluation/files/membership-read	XINI4106 read of a section
+refused script/files/crlf-bom	XINI4106 function _, which a flattened export does not carry
+refused script/files/mode-deny	XINI4102
+refused script/files/run-host	XINI4106 host function _, which a file declares with an _
+refused script/host/files/capabilities-denied	XINI4106 capability call _, which a file declares with _
+refused script/host/files/echo-values	XINI4106 host function _, which a file declares with an _
+refused script/host/files/extern-match	XINI4106 host function _, which a file declares with an _
+refused script/host/files/fail-and-err	XINI4106 host function _, which a file declares with an _
+refused script/host/files/volatile-not-kept	XINI4106 host function _, which a file declares with an _
+refused script/items/files/declared-enum-loads	XINI4103
+refused script/items/files/pub-use	XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
+refused script/items/files/text-mode-items	XINI4106 its file shows scripts as text, while the document runs the scripts of other keys
+refused script/modes/files/forms-allow	XINI4106 constant _, which a flattened export does not carry | XINI4106 preprocessor symbol _ defined in a file
+refused script/modes/files/forms-deny	XINI4102
+refused script/modes/files/override-allow-over-deny	XINI4102
+refused script/modes/files/override-text-over-allow	XINI4106 its file shows scripts as text, while the document runs the scripts of other keys
+refused script/modes/files/read-text-file	XINI4106 its file shows scripts as text, while the document runs the scripts of other keys | XINI4106 read of a key by a name that is computed
+refused script/overrides/files/o8-fn-same-signature	XINI4106 key _, whose definition the export does not write
+refused script/quantity/postfix/files/post-imported	XINI4106 module-qualified name _
+refused script/quantity/types/files/constants-qualified	XINI4106 alias _ made by a use declaration | XINI4106 module-qualified name _
+refused script/quantity/types/files/import	XINI4106 alias _ made by a use declaration
+refused script/quantity/types/files/literal-expected-5	XINI4106 module-qualified name _
+refused script/quantity/types/files/use-allow	XINI4106 alias _ made by a use declaration
+refused script/quantity/types/files/use-deny	XINI4106 alias _ made by a use declaration
+refused script/quantity/types/files/use-renamed	XINI4106 alias _ made by a use declaration
+refused script/quantity/types/files/use-text	XINI4106 alias _ made by a use declaration
+refused script/secrets/files/audit-masks-through-calls	XINI4106 it is a secret key
+refused script/secrets/files/module-read-declared	XINI4106 it is a secret key
+refused script/secrets/files/secret-host-call	XINI4106 host function _, which a file declares with an _ | XINI4106 it is a secret key
+refused script/traps/files/host-failed	XINI4106 host function _, which a file declares with an _ | XINI4106 it is a secret key
+refused script/traps/files/script-denied	XINI4102
+refused script/type-names/files/extern-alias	XINI4106 host function _, which a file declares with an _
+refused script/writes/files/rollback-trap-script-denied	XINI4102
+refused security/escape/capability-above-grant	XINI4106 capability call _, which a file declares with _
+refused security/escape/included-file-raises-mode	XINI4102
+refused security/escape/mode-in-comment	XINI4102
+refused security/modes/path-deny-leaf	XINI4102
+refused security/modes/path-silent-root	XINI4102
+refused security/modes/path-text-between	XINI4106 its file shows scripts as text, while the document runs the scripts of other keys
+refused security/modes/request-allow-host-deny	XINI4102
+refused security/modes/request-allow-host-silent	XINI4102
+refused security/modes/request-deny-host-allow	XINI4102
+refused security/modes/request-deny-host-deny	XINI4102
+refused security/modes/request-deny-host-silent	XINI4102
+refused security/modes/request-deny-host-text	XINI4102
+refused security/modes/request-silent-host-allow	XINI4102
+refused security/modes/request-silent-host-deny	XINI4102
+refused security/modes/request-silent-host-silent	XINI4102
+refused security/modes/request-silent-host-text	XINI4102
+refused security/modes/request-text-host-deny	XINI4102
+refused security/modes/request-text-host-silent	XINI4102
+refused security/secrets/audit-secret-host-call	XINI4102
+refused security/secrets/computed-secret	XINI4102
+refused security/secrets/computed-secret-text-mode	XINI4102
+refused security/secrets/dynamic-read-fails	XINI4102
+renamed core/quantity/modes-and-files/qualified-two-modules
+renamed script/quantity/types/files/nominal-key
+skipped load-errors 664
+skipped not-loadable-by-the-facade 3
+skipped platform-or-forced-level 9
+undecided limits/max-file-bytes/at-limit
+undecided limits/max-nesting/at-limit
+undecided limits/max-tokens/at-limit
+written 518

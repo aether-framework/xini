@@ -1,0 +1,82 @@
+===
+block-expression
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ { let a = 1; a } }
+---
+===
+let-mut-and-assignment
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut a = 1; a = 2; a }
+---
+===
+let-pattern-with-type
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let (a, b): (int, int) = (1, 2); a + b }
+---
+===
+compound-assignments
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut a = 1; a += 1; a -= 1; a *= 2; a /= 2; a %= 3; a &= 1; a |= 1; a ^= 1; a <<= 1; a >>= 1; a }
+---
+===
+empty-statements
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ ;; 1 }
+---
+===
+block-statement
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ if true { 1; } 2 }
+---
+warning XINI2801 3:18
+===
+expression-statement
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int { 1 }
+}
+x = ${ f(); 2 }
+---
+warning XINI2801 6:8
+===
+block-statement-then-operator
+:error
+===
+#xini 1
+#scripts allow
+x = ${ match 1 { _ => 1 } + 1 }
+---
+error XINI2100 3:27
+===
+block-ending-in-semicolon
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() { 1; }
+}
+
+---
+warning XINI2801 4:14

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="language" title="Language reference">
+    <link-summary>Look up what a XINI file means: its values, types, header, includes and scripts.</link-summary>
+    <section-starting-page>
+        <title>Language reference</title>
+        <description>Look up what a XINI file means, rule by rule, each backed by a conformance case.</description>
+        <spotlight>
+            <a href="language-levels.topic" type="start"
+               summary="Find out whether a file is read as INI or XINI, and what an INI file keeps.">Language levels and INI-1</a>
+            <a href="values-and-types.topic" type="library"
+               summary="See which type a value gets from its spelling or its declaration.">Values and types</a>
+        </spotlight>
+        <primary>
+            <title>Files, values and types</title>
+            <a href="lexical-structure.topic" type="tools"
+               summary="See how a file splits into lines, comments, strings and names, and what each mistake reports.">Lexical structure</a>
+            <a href="quantity-types-and-unit-literals.topic" type="idea"
+               summary="Declare your own units, such as ticks, and write typed amounts like 1minute30sec.">Quantity types and unit literals</a>
+            <a href="sections-and-paths.topic" type="tools"
+               summary="See how section lines and dotted keys form the path of a key.">Sections and paths</a>
+            <a href="modifiers.topic" type="settings"
+               summary="See what each modifier does, where it can stand, and which combinations are errors.">Modifiers</a>
+        </primary>
+        <secondary>
+            <title>Headers and files</title>
+            <a href="header-and-directives.topic" type="settings"
+               summary="See every directive a file can carry, and when its scripts run.">Header and directives</a>
+            <a href="includes-and-named-files.topic" type="tools"
+               summary="Look up include paths, merge order, safety limits and module names.">Includes and named files</a>
+            <a href="overriding.topic" type="tools"
+               summary="Find out whether a later file can replace a key of an included file.">Overriding</a>
+            <a href="conditionals.topic" type="tools"
+               summary="Look up conditional directives, symbols and conditions.">Conditionals</a>
+        </secondary>
+        <misc>
+            <cards>
+                <title>Scripts</title>
+                <a href="script-syntax.topic" type="tools"
+                   summary="Write computed values, functions, checks and item blocks, and see what each mistake reports.">Script syntax</a>
+                <a href="script-types.topic" type="tools"
+                   summary="Look up the type an expression gets and which mismatch reports which code.">Script types and inference</a>
+                <a href="quantity-arithmetic-and-postfix-units.topic" type="tools"
+                   summary="Look up what a script can compute with quantities such as 40t.">Quantity arithmetic and postfix units</a>
+                <a href="script-security.topic" type="tools"
+                   summary="Look up when a script runs, what it can reach and how it handles secrets.">Script security</a>
+            </cards>
+        </misc>
+    </section-starting-page>
+</topic>

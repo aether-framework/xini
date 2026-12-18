@@ -1,0 +1,7 @@
+error[XINI1712]: `#if` is not closed by `#endif`
+ --> mem:/input.xini:3:1
+  |
+2 | #if true
+  | --- the outermost open group starts here
+3 | #if false
+  | ^^^

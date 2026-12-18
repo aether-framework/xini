@@ -1,0 +1,2 @@
+warning XINI1415 mem:/input.xini:2:10-2:24
+  help: write 'conf/db.xini'

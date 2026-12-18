@@ -1,0 +1,8 @@
+warning[XINI1203]: section `a` is reopened
+ --> mem:/input.xini:4:2
+  |
+2 | [a]
+  |  - first opened here
+3 | x = 1
+4 | [a]
+  |  ^

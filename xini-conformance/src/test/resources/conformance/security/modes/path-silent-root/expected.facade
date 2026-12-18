@@ -1,0 +1,3 @@
+top.v computed=true text=throws XINI5004 get=denied XINI5004 header-silent
+mid.v computed=true text=5:12 " 2 " get="2"
+low.v computed=true text=5:12 " 3 " get="3"

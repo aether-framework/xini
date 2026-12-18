@@ -1,0 +1,3 @@
+file mem:/legacy.ini xini marker valid 1.0
+file mem:/other.ini ini extension none
+file mem:/app.xini xini marker valid 1.0

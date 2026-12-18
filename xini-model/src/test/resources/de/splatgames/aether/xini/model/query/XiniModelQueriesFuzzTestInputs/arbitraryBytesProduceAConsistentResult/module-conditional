@@ -1,0 +1,5 @@
+#xini 1
+#if defined(X)
+#module a.b
+#endif
+#module c.d

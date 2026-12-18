@@ -1,0 +1,48 @@
+===
+raw-01
+:ok
+===
+#xini 1
+v = ''
+---
+v = string fixed string - |
+===
+raw-02
+:ok
+===
+#xini 1
+v = 'C:\new\table'
+---
+v = string fixed string - | C:\\new\\table
+===
+raw-03
+:ok
+===
+#xini 1
+v = '^\d+\s*$'
+---
+v = string fixed string - | ^\\d+\\s*$
+===
+raw-04
+:ok
+===
+#xini 1
+v = 'double " quote'
+---
+v = string fixed string - | double " quote
+===
+raw-05
+:ok
+===
+#xini 1
+v = '${name}'
+---
+v = string fixed string - | ${name}
+===
+raw-06
+:ok
+===
+#xini 1
+v = 'a\nb'
+---
+v = string fixed string - | a\\nb

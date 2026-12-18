@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+secret plain = "QZJVWKQZJVWK"
+
+[l]
+local secret hidden = "QZJVWKQZJVWK"
+secret x: string = ${ self.hidden }
+n: int = 1
+sum: int = ${ 1 + 2 }

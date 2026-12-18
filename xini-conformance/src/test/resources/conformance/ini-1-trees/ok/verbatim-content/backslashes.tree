@@ -1,0 +1,59 @@
+FILE@0..86
+  ROOT_SECTION@0..86
+    ENTRY@0..16
+      KEY_TEXT@0..1 "a"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..16
+        BARE_VALUE@4..15 "line\\nbreak"
+        NEWLINE@15..16 "\n"
+    ENTRY@16..23
+      KEY_TEXT@16..17 "t"
+      WHITESPACE@17..18 " "
+      EQUALS@18..19 "="
+      WHITESPACE@19..20 " "
+      PLAIN_VALUE@20..23
+        BARE_VALUE@20..22 "\\t"
+        NEWLINE@22..23 "\n"
+    ENTRY@23..34
+      KEY_TEXT@23..24 "u"
+      WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      PLAIN_VALUE@27..34
+        BARE_VALUE@27..33 "\\u0041"
+        NEWLINE@33..34 "\n"
+    ENTRY@34..41
+      KEY_TEXT@34..35 "q"
+      WHITESPACE@35..36 " "
+      EQUALS@36..37 "="
+      WHITESPACE@37..38 " "
+      PLAIN_VALUE@38..41
+        BARE_VALUE@38..40 "\\\""
+        NEWLINE@40..41 "\n"
+    ENTRY@41..56
+      KEY_TEXT@41..44 "dir"
+      WHITESPACE@44..45 " "
+      EQUALS@45..46 "="
+      WHITESPACE@46..47 " "
+      PLAIN_VALUE@47..56
+        BARE_VALUE@47..55 "C:\\temp\\"
+        NEWLINE@55..56 "\n"
+    ENTRY@56..65
+      KEY_TEXT@56..60 "next"
+      WHITESPACE@60..61 " "
+      EQUALS@61..62 "="
+      WHITESPACE@62..63 " "
+      PLAIN_VALUE@63..65
+        BARE_VALUE@63..64 "1"
+        NEWLINE@64..65 "\n"
+    ENTRY@65..86
+      KEY_TEXT@65..68 "unc"
+      WHITESPACE@68..69 " "
+      EQUALS@69..70 "="
+      WHITESPACE@70..71 " "
+      PLAIN_VALUE@71..86
+        BARE_VALUE@71..85 "\\\\server\\share"
+        NEWLINE@85..86 "\n"
+  EOF@86..86 ""

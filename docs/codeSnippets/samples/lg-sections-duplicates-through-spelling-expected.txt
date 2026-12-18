@@ -1,0 +1,4 @@
+s.a.b = int 2
+section s
+section s.a
+error XINI1201 5:1

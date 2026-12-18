@@ -1,0 +1,4 @@
+#xini 1
+#module app.base
+pub unit Ticks: long { t = 1, sec = 20t }
+pub unit Beats: i16 { beat = 1 }

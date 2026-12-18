@@ -1,0 +1,18 @@
+#xini 1
+#if true || false && false
+a = 1
+#endif
+#if !true || true
+b = 1
+#endif
+#if !(true || true)
+c = 1
+#else
+c = 2
+#endif
+#if (1 < 2) == true
+d = 1
+#endif
+#if false && true || true
+e = 1
+#endif

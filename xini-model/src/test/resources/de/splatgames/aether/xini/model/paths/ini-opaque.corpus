@@ -1,0 +1,21 @@
+===
+dotted-section
+:ok
+===
+[www.example.org]
+a.b = 1
+---
+"www.example.org"."a.b" = 1
+section "www.example.org"
+===
+reopened
+:ok
+===
+[a]
+x = 1
+[a]
+y = 2
+---
+a.x = 1
+a.y = 2
+section a

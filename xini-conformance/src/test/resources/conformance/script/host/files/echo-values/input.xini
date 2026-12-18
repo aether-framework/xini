@@ -1,0 +1,23 @@
+#xini 1
+#scripts allow
+script {
+  extern fn e_int(v: int) -> int;
+  extern fn e_long(v: long) -> long;
+  extern fn e_double(v: double) -> double;
+  extern fn e_bool(v: boolean) -> boolean;
+  extern fn e_string(v: string) -> string;
+  extern fn e_list(v: List<int>) -> List<int>;
+  extern fn e_map(v: Map<string, int>) -> Map<string, int>;
+  extern fn e_unit();
+  extern fn e_ok(v: int) -> Result<int, string>;
+}
+[a]
+i: int = ${ host::e_int(-7) }
+l: long = ${ host::e_long(9000000000L) }
+d: double = ${ host::e_double(2.5) }
+b: boolean = ${ host::e_bool(true) }
+s: string = ${ host::e_string("x\ty") }
+li = ${ host::e_list([1, 2, 3]) }
+m = ${ host::e_map(["b": 2, "a": 1]) }
+u: int = ${ { host::e_unit(); 1 } }
+ok: int = ${ host::e_ok(5)? }

@@ -1,0 +1,6 @@
+#xini 1
+# include "x.xini"
+#Include "y.xini"
+#define   X 1
+[app]
+a = 1

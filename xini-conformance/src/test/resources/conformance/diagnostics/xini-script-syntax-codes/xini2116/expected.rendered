@@ -1,0 +1,5 @@
+error[XINI2116]: unknown attribute `@frozen`
+ --> mem:/input.xini:3:11
+  |
+3 | script { @frozen fn f() -> int = 1; }
+  |           ^^^^^^

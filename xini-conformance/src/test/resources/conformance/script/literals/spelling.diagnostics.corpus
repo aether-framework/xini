@@ -1,0 +1,183 @@
+===
+leading-zero
+:error
+===
+#xini 1
+#scripts allow
+[t]
+i = ${ 017 }
+---
+error XINI2010 4:8
+===
+leading-zero-decimal
+:error
+===
+#xini 1
+#scripts allow
+[t]
+i = ${ 01.5 }
+---
+error XINI2010 4:8
+===
+zero-alone
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+i = ${ 0 }
+j = ${ 0.5 }
+---
+===
+suffix-lower-l
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 42l }
+---
+warning XINI1022 4:8
+===
+suffix-d-after-integer
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 30d }
+b = ${ 30D }
+---
+warning XINI1023 4:8
+warning XINI1023 5:8
+===
+suffix-lower-f
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1.5f }
+b = ${ 2f }
+---
+===
+width-suffix-u8
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 42u8 }
+---
+error XINI2010 4:8
+===
+width-suffix-i64
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1i64 }
+---
+error XINI2010 4:8
+===
+width-suffix-f32
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1.5f32 }
+---
+error XINI2010 4:8
+===
+width-suffix-u64-hex
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 0xFFu64 }
+---
+error XINI2010 4:8
+===
+underscore-double
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1__0 }
+---
+error XINI2010 4:8
+===
+underscore-trailing
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1_ }
+---
+error XINI2010 4:8
+===
+underscore-after-prefix
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 0x_1 }
+---
+error XINI2010 4:8
+===
+underscore-before-dot
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1_.5 }
+---
+error XINI2010 4:8
+===
+underscore-after-dot
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1._5 }
+---
+error XINI2209 4:10
+===
+underscore-after-exponent
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1e_5 }
+---
+error XINI2010 4:8
+===
+underscore-before-suffix
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1_L }
+---
+error XINI2010 4:8
+===
+underscore-between-digits
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1_000_000 }
+b = ${ 0xFF_FF }
+c = ${ 1_000.5 }
+---

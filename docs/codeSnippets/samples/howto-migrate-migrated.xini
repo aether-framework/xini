@@ -1,0 +1,10 @@
+#xini 1
+; harbor - settings of the game server
+[server]
+host = 0.0.0.0
+port = 8080
+motd = Welcome aboard
+
+[gameplay]
+respawn = 60t
+delay = 40t

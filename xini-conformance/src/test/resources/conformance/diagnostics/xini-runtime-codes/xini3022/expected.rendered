@@ -1,0 +1,8 @@
+error[XINI3022]: check `small` failed: the check is false
+ --> mem:/input.xini:4:13
+  |
+4 | check small = self.n < 3
+  |             ^^^^^^^^^^^^
+  |
+  | = note: `n` = 5
+  | = note: in `<main>`

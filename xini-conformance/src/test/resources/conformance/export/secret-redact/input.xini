@@ -1,0 +1,6 @@
+#xini 1
+secret token = "QZJVWKQZJVWK"
+plain = "p"
+
+[db]
+secret pass: string = "QZJVWKQZJVWK"

@@ -1,0 +1,22 @@
+FILE@0..21
+  SECTION@0..8
+    SECTION_HEADER@0..8
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..6 "empty"
+      R_BRACKET@6..7 "]"
+      NEWLINE@7..8 "\n"
+  SECTION@8..21
+    SECTION_HEADER@8..15
+      L_BRACKET@8..9 "["
+      SECTION_TEXT@9..13 "next"
+      R_BRACKET@13..14 "]"
+      NEWLINE@14..15 "\n"
+    ENTRY@15..21
+      KEY_TEXT@15..16 "k"
+      WHITESPACE@16..17 " "
+      EQUALS@17..18 "="
+      WHITESPACE@18..19 " "
+      PLAIN_VALUE@19..21
+        BARE_VALUE@19..20 "v"
+        NEWLINE@20..21 "\n"
+  EOF@21..21 ""

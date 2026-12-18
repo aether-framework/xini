@@ -1,0 +1,18 @@
+#xini 1
+[app]
+name = demo
+#if DEBUG
+level = trace
+#elif PROFILE == "prod"
+level = warn
+#else
+level = info
+#endif
+#region tuning
+threads = 4
+pool = 8
+#endregion
+[cache]
+#region
+size = 10
+#endregion

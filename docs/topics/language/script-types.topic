@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="script-types" title="Script types and inference">
+    <link-summary>Look up the type a script expression gets, how it is inferred, and which mismatch reports which code.</link-summary>
+    <show-structure for="chapter" depth="2"/>
+    <p>Each entry is one typing rule, the code a mistake reports, and the
+        <tooltip term="conformance case">conformance case</tooltip> that proves it. A column head names the directory
+        or corpus file of its cells; ids start in <code>script/</code>, and <code>#</code> marks a case in a file.</p>
+    <chapter title="Type names" id="type-names">
+        <p>Scripts use the type names of declared keys. Five have a second spelling.</p>
+        <table>
+            <tr><td>Type</td><td>Also written</td><td>Cases in <code>type-names/annotations.types</code></td></tr>
+            <tr><td><code>int</code>, <code>long</code></td><td><code>i32</code>, <code>i64</code></td><td><code>#annotation-i32</code>, <code>#annotation-i64</code></td></tr>
+            <tr><td><code>float</code>, <code>double</code></td><td><code>f32</code>, <code>f64</code></td><td><code>#annotation-f32</code>, <code>#annotation-f64</code></td></tr>
+            <tr><td><code>boolean</code></td><td><code>bool</code></td><td><code>#annotation-bool</code></td></tr>
+            <tr><td><code>i8</code>, <code>i16</code>, <code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code></td><td>Not applicable</td><td><code>#other-widths</code></td></tr>
+        </table>
+        <p>The full list of key types is part of <a href="values-and-types.topic" anchor="declared-types">Values and
+            types</a>. A spelling from another language is no type name. The following table lists where it is
+            reported.</p>
+        <table>
+            <tr><td>You wrote</td><td>Code</td><td>Case in <code>type-names</code></td></tr>
+            <tr id="non-names"><td><code>a: byte = ${ 1 }</code>, also <code>short</code>, <code>String</code>, <code>str</code>, <code>Integer</code>, <code>Boolean</code>, <code>uint</code>, <code>usize</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a></td><td><code>non-names.diagnostics#java-byte</code> to <code>#usize</code></td></tr>
+            <tr><td><code>let x: short = 1;</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a> and <code>XINI2202</code></td><td><code>non-names.diagnostics#non-name-let</code></td></tr>
+            <tr><td><code>1.to&lt;usize&gt;()</code></td><td><a href="script-diagnostics.topic" anchor="XINI2202"><code>XINI2202</code></a></td><td><code>non-names.diagnostics#non-name-conversion</code></td></tr>
+        </table>
+        <p>The following case uses the second spellings inside containers:</p>
+        <code-block lang="ini" src="samples/lg-script-types-container-alias.xini"/>
+        <include from="lib.topic" element-id="types-legend"/>
+        <code-block lang="plain text" src="samples/lg-script-types-container-alias-expected.txt"/>
+        <p>The form <code>computed</code> marks a key with a script, and <code>runs</code> marks a script that runs.</p>
+    </chapter>
+    <chapter title="Composite types" id="composite-types">
+        <p>A script type can be built from other types. The following table lists the forms, each in
+            <code>parsing/types.diagnostics</code>.</p>
+        <table>
+            <tr><td>Type</td><td>Form</td><td>Case</td></tr>
+            <tr><td>List, map, result</td><td><code>List&lt;int&gt;</code>, <code>Map&lt;string, List&lt;u8&gt;&gt;</code>, <code>Result&lt;int, string&gt;</code></td><td><code>#list-map-result</code></td></tr>
+            <tr><td>Empty tuple and tuple</td><td><code>()</code>, <code>(int, string)</code>; <code>(int)</code> is <code>int</code></td><td><code>#unit-grouping-tuple</code></td></tr>
+            <tr><td>Function</td><td><code>fn(int, int) -> int</code>, <code>fn()</code>, <code>(fn() -> int)?</code></td><td><code>#function-types</code></td></tr>
+            <tr><td>Optional and never</td><td><code>int?</code>, <code>List&lt;int&gt;?</code>, <code>never</code></td><td><code>#never-and-optional</code></td></tr>
+            <tr><td>Declared in a script</td><td><code>struct</code>, <code>enum</code> and <code>type</code> items, also as key types</td><td><code>access/paths.types#script-declared-types-are-key-types</code></td></tr>
+        </table>
+        <p>A section is no value of any type. Reading <code>root.server</code> or <code>self</code> as a whole
+            reports <a href="script-diagnostics.topic" anchor="XINI2308"><code>XINI2308</code></a> (<code>access/reads.diagnostics#section-root</code>, <code>#section-self</code>).</p>
+    </chapter>
+    <chapter title="Literal types" id="literal-types">
+        <p>A literal without a suffix adapts to the type that its position expects. Without an expected type, it
+            takes the default type of the following table.</p>
+        <table>
+            <tr><td>Literal</td><td>Default type</td><td>Case in <code>literals</code></td></tr>
+            <tr><td><code>8080</code>, <code>2147483647</code>, <code>0x7FFFFFFF</code></td><td><code>int</code></td><td><code>defaults.types#integer-width</code>, <code>#radix-width</code></td></tr>
+            <tr><td><code>2147483648</code>, <code>0xFFFFFFFF</code>, <code>42L</code></td><td><code>long</code></td><td><code>#integer-width</code>, <code>rows.types#radix-magnitude</code>, <code>#suffixed-integer</code></td></tr>
+            <tr><td><code>1.5</code>, <code>1e3</code>, <code>1.5D</code>, <code>NaN</code></td><td><code>double</code></td><td><code>defaults.types#decimal-default</code>, <code>rows.types#special-floats</code></td></tr>
+            <tr><td><code>1.5F</code>, <code>2F</code></td><td><code>float</code></td><td><code>rows.types#suffixed-decimal</code></td></tr>
+            <tr><td><code>30s</code>, <code>512MiB</code></td><td><code>duration</code>, <code>size</code></td><td><code>rows.types#duration</code>, <code>#size</code></td></tr>
+            <tr><td><code>"x"</code> where a <code>char</code> is expected</td><td><code>char</code>, when it holds one character</td><td><code>strings.diagnostics#char-one-scalar</code></td></tr>
+        </table>
+        <p>An expected type changes the literal: <code>a: u16 = ${ 8080 }</code> is a <code>u16</code>, and
+            <code>b: double = ${ 3 }</code> a <code>double</code> (<code>literals/defaults.types#expected-type</code>).
+            The following table lists the literals that do not adapt.</p>
+        <table>
+            <tr><td>You wrote</td><td>Code</td><td>Case in <code>literals</code></td></tr>
+            <tr id="literal-mismatch"><td><code>n: int = ${ 5L }</code>, <code>n: int = ${ 1.0 }</code>, <code>s: string = ${ 5 }</code></td><td><a href="script-diagnostics.topic" anchor="XINI2301"><code>XINI2301</code></a></td><td><code>adaptation.diagnostics#suffixed-integer-fixed</code>, <code>#decimal-never-integer</code>, <code>#integer-not-string</code></td></tr>
+            <tr id="literal-range"><td><code>d: u8 = ${ 256 }</code>, <code>y: u8 = ${ -1 }</code>, <code>m: int = ${ 0xFFFFFFFF }</code></td><td><a href="script-diagnostics.topic" anchor="XINI2303"><code>XINI2303</code></a></td><td><code>adaptation.diagnostics#u8-overflow</code>, <code>signs.diagnostics#negative-unsigned</code>, <code>adaptation.diagnostics#radix-not-int</code></td></tr>
+            <tr><td><code>f: float = ${ 16_777_217 }</code></td><td><code>XINI2303</code>; the float cannot hold it exactly</td><td><code>adaptation.diagnostics#float-inexact-integer</code></td></tr>
+            <tr><td><code>${ 18_446_744_073_709_551_615 }</code> with no type</td><td><code>XINI2303</code>; it fits <code>u64</code> only</td><td><code>adaptation.diagnostics#beyond-long-default</code>, <code>#beyond-long-u64</code></td></tr>
+            <tr><td><code>b: i8 = ${ -(128) }</code></td><td><code>XINI2303</code>; only a sign directly before the digits is part of the literal</td><td><code>signs.diagnostics#parenthesised-not-folded</code></td></tr>
+            <tr id="char-literal"><td><code>let c: char = "xy";</code></td><td><a href="script-diagnostics.topic" anchor="XINI2322"><code>XINI2322</code></a></td><td><code>strings.diagnostics#char-two-scalars</code></td></tr>
+            <tr><td><code>${ () }</code></td><td>An error; the key gets no type</td><td><code>defaults.types#unit-value</code></td></tr>
+        </table>
+        <p>The range of every integer and floating-point type is in <code>literals/boundaries.diagnostics</code>, one
+            case for each end of each type.</p>
+    </chapter>
+    <chapter title="Inference" id="inference">
+        <p>A type flows into an expression from its position. The key annotation reaches the body:</p>
+        <code-block lang="ini" src="samples/lg-script-types-key-annotation-into-body.xini"/>
+        <p>The same sum is a <code>u16</code> on the annotated key and an <code>int</code> on the other:</p>
+        <code-block lang="plain text" src="samples/lg-script-types-key-annotation-into-body-expected.txt"/>
+        <p>The following table lists the positions that pass a type, each in
+            <code>inference/positions.types</code>.</p>
+        <table>
+            <tr><td>Position</td><td>Example</td><td>Case</td></tr>
+            <tr><td>Parameter to argument</td><td><code>wide(5)</code> with <code>n: long</code> is a <code>long</code></td><td><code>#parameter-into-argument</code></td></tr>
+            <tr><td><code>let</code> annotation to initializer</td><td><code>let x: u8 = 200;</code></td><td><code>#let-into-initialiser</code></td></tr>
+            <tr><td>Result type to tail and <code>return</code></td><td><code>fn big() -> long { 5 }</code></td><td><code>#result-into-tail</code>, <code>#result-into-return</code></td></tr>
+            <tr><td>One branch to the other</td><td><code>if c { 1 } else { 2L }</code> is a <code>long</code></td><td><code>#branch-into-branch</code></td></tr>
+            <tr><td>One operand to the other</td><td><code>self.n * 2</code> with <code>n: long</code> is a <code>long</code></td><td><code>#operand-partner</code></td></tr>
+            <tr><td>Key without a type</td><td><code>n = 5</code> reads as <code>int</code>, <code>m = 3000000000</code> as <code>long</code></td><td><code>#undeclared-key-default</code></td></tr>
+            <tr><td>Call to closure</td><td><code>let f = |x| x + 1; f(2L)</code> is a <code>long</code></td><td><code>inference/closures.types#closure-solved-by-call</code></td></tr>
+        </table>
+        <p>A type that nothing determines is <a href="script-diagnostics.topic" anchor="XINI2304"><code>XINI2304</code></a>. An empty list, <code>None</code> or an unused closure need
+            an annotation, as <code>inference/unsolved.diagnostics#empty-list</code> and <code>#none-alone</code>
+            show. A closure in a <code>let</code> gets one type, so <code>f(1); f("a")</code> is <code>XINI2301</code>
+            (<code>#no-let-generalisation</code>).</p>
+    </chapter>
+    <chapter title="No implicit conversion" id="no-implicit-conversion">
+        <p>Two values of different numeric types never meet in one operation. The following case multiplies an
+            <code>int</code> key with a <code>long</code> key:</p>
+        <code-block lang="ini" src="samples/lg-script-types-no-widening.xini"/>
+        <p>Each diagnostics line gives the severity, the code and the line and column.</p>
+        <code-block lang="plain text" src="samples/lg-script-types-no-widening-expected.txt"/>
+        <p>Error <a href="script-diagnostics.topic" anchor="XINI2302"><code>XINI2302</code></a> names the two types. Convert one side with <code>to&lt;long&gt;()</code>, as
+            <code>type-names/annotations.types#conversion-alias</code> does. The following table
+            lists the related rules of <code>inference/unification.diagnostics</code>.</p>
+        <table>
+            <tr><td>Rule</td><td>Result</td><td>Case</td></tr>
+            <tr><td>A suffixed literal is fixed</td><td><code>500L * self.n</code> with <code>n: int</code> is <code>XINI2302</code></td><td><code>#suffixed-partner</code></td></tr>
+            <tr><td>A <code>let</code> without a type takes its first value</td><td><code>let mut x = 1; x += 2L;</code> is <code>XINI2302</code></td><td><code>#let-default-then-mixed</code>, <code>#let-annotated-then-mixed</code></td></tr>
+            <tr><td>Branches agree</td><td><code>if c { 1 } else { "a" }</code> is <code>XINI2301</code></td><td><code>#if-else-incompatible</code>, <code>#match-arms-incompatible</code></td></tr>
+            <tr><td><code>if</code> without <code>else</code> has no value</td><td><code>${ if self.c { 1 }; 2 }</code> is <code>XINI2301</code></td><td><code>#if-without-else-value</code></td></tr>
+            <tr><td>A branch that returns does not count</td><td>Accepted</td><td><code>#never-branch-ignored</code></td></tr>
+        </table>
+        <p>The checker does not fold constants into a range check: <code>const A: int = 2147483647 + 1;</code> is
+            accepted and left to the run time (<code>items/items.diagnostics#const-overflow-is-left-to-the-runtime</code>).</p>
+    </chapter>
+    <chapter title="Reading configuration" id="configuration-reads">
+        <p>A script reads a key through <code>self</code>, <code>super</code> or <code>root</code>, and the read has
+            the type of the key. The following table lists the reads and their results.</p>
+        <table>
+            <tr><td>Read</td><td>Result</td><td>Case in <code>access</code></td></tr>
+            <tr><td><code>c: long = ${ self.i }</code> with <code>i: int</code></td><td><code>XINI2301</code>, while <code>a: long = ${ 1 }</code> is accepted</td><td><code>reads.diagnostics#no-adaptation-of-a-read</code></td></tr>
+            <tr id="path-not-found"><td><code>root.server.prot</code>, <code>super.Port</code></td><td><a href="script-diagnostics.topic" anchor="XINI2501"><code>XINI2501</code></a></td><td><code>reads.diagnostics#misspelt-key</code>, <code>#case-mismatch</code></td></tr>
+            <tr><td>A key inside an inactive <code>#if</code> branch</td><td><code>XINI2501</code></td><td><code>reads.diagnostics#inactive-key</code></td></tr>
+            <tr id="super-above-root"><td><code>super.super.super.port</code> from <code>[server.tls]</code></td><td><a href="script-diagnostics.topic" anchor="XINI2503"><code>XINI2503</code></a></td><td><code>reads.diagnostics#super-above-root</code></td></tr>
+            <tr><td><code>root.server.positive</code> for a <code>check</code></td><td><a href="script-diagnostics.topic" anchor="XINI2507"><code>XINI2507</code></a></td><td><code>reads.diagnostics#check-is-no-value</code></td></tr>
+            <tr><td><code>self."a\{1}"</code>, <code>self."a\q"</code></td><td><a href="script-diagnostics.topic" anchor="XINI2512"><code>XINI2512</code></a></td><td><code>reads.diagnostics#quoted-segment-interpolated</code>, <code>#quoted-segment-escape</code></td></tr>
+            <tr><td><code>self.m</code> for a <code>mut fn</code></td><td><a href="script-diagnostics.topic" anchor="XINI2618"><code>XINI2618</code></a></td><td><code>reads.diagnostics#mut-fn-as-value</code></td></tr>
+            <tr><td><code>self.f</code> for a <code>fn</code></td><td>A function value</td><td><code>paths.types#functions-as-values</code></td></tr>
+            <tr><td>A <code>deprecated</code> key</td><td>Warning <a href="value-and-type-diagnostics.topic" anchor="XINI1312"><code>XINI1312</code></a> at every read</td><td><code>reads.diagnostics#deprecated-once-per-site</code></td></tr>
+        </table>
+        <p>A key without a declared type reads with the type of its value, as <code>access/paths.types#declared-forms</code>
+            lists for every value form. A <tooltip term="unit literal">unit literal</tooltip> on such a key reads as
+            <code>string</code>.</p>
+    </chapter>
+    <chapter title="Reads across files" id="across-files">
+        <p>A script reads the merged value of a key, so a file that includes it can change the type its scripts see.
+            The included file <path>base.xini</path> reads its own <code>port</code> twice:</p>
+        <code-block lang="ini" src="samples/lg-script-types-overridden-key-base.xini"/>
+        <p>The root file <path>input.xini</path> sets <code>port</code> to a number beyond <code>int</code>:</p>
+        <code-block lang="ini" src="samples/lg-script-types-overridden-key.xini"/>
+        <p>Each diagnostics line gives the severity, the code and the site.</p>
+        <code-block lang="plain text" src="samples/lg-script-types-overridden-key-diagnostics.txt"/>
+        <p>The read <code>self.port</code> in line 6 sees the merged <code>long</code>. The read
+            <code>base::port</code> in line 7 names the module and sees the definition of <path>base.xini</path>.
+            The types show the merged key:</p>
+        <code-block lang="plain text" src="samples/lg-script-types-overridden-key-types.txt"/>
+        <p>The following table lists the other rules of reads across files. Each case is a directory of
+            <code>access/files</code>.</p>
+        <table>
+            <tr><td>Read</td><td>Result</td><td>Case</td></tr>
+            <tr><td>A key that only the including file defines</td><td><code>XINI2501</code>; a file sees what it includes</td><td><code>visible-set</code></td></tr>
+            <tr><td>A <code>local</code> key of another file, also as <code>base::hidden</code></td><td><code>XINI2501</code></td><td><code>local-keys</code>, <code>local-other-file</code></td></tr>
+            <tr><td><code>m::http.port</code>, <code>m::LONE</code> of a file with <code>#module m</code></td><td>The key, or the public constant</td><td><code>module-paths</code></td></tr>
+            <tr id="read-of-script-that-does-not-run"><td>A computed key or a function of a file whose scripts do not run</td><td><a href="script-diagnostics.topic" anchor="XINI2504"><code>XINI2504</code></a>; its data keys read normally</td><td><code>other-modes</code></td></tr>
+            <tr><td>A key of an included INI file</td><td>The type of its value; <code>root.main.Port</code> for <code>[Main]</code> is <code>XINI2501</code></td><td><code>ini-file</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Overriding script entries" id="overrides">
+        <p>A function or check of an included file is replaced under the rules of
+            <a href="overriding.topic">Overriding</a>. On top of them, the replacement keeps what the entry is. Each
+            case is a directory of <code>overrides/files</code>.</p>
+        <table>
+            <tr><td>Higher file writes</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>override fn f(y: int) -> int</code> for <code>open fn f(x: int) -> int</code></td><td>Wins; parameter names can differ</td><td><code>o8-fn-same-signature</code>, <code>o8-fn-renamed-parameter</code></td></tr>
+            <tr id="kind-change"><td>Another parameter or result type, a value for a function, <code>mut fn</code> for <code>fn</code></td><td><a href="script-diagnostics.topic" anchor="XINI2510"><code>XINI2510</code></a></td><td><code>o8-fn-other-signature</code>, <code>o8-fn-other-return</code>, <code>o8-value-over-fn</code>, <code>o8-mut-fn-over-fn</code></td></tr>
+            <tr><td><code>override check positive</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1304"><code>XINI1304</code></a>; a check cannot be overridden</td><td><code>o8-check-not-overridable</code></td></tr>
+            <tr><td><code>check positive</code> with the name of a lower check</td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1600"><code>XINI1600</code></a></td><td><code>o8-check-duplicate</code></td></tr>
+            <tr><td>A check with another name</td><td>Both checks apply</td><td><code>o8-checks-accumulate</code></td></tr>
+        </table>
+        <p>The other cases follow the decision table of overriding. A function that is not <code>open</code>, an
+            <code>override</code> without a lower entry and a missing <code>override</code> report its codes
+            (<code>o8-fn-not-open</code>, <code>o8-fn-overrides-nothing</code>, <code>o8-fn-missing-override</code>).</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="quantity-arithmetic-and-postfix-units.topic"/>
+            <a href="modifiers.topic"/>
+            <a href="script-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,72 @@
+===
+width-suffix-u8
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 42u8 }
+---
+error XINI2010 3:8
+===
+width-suffix-i64
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1i64 }
+---
+error XINI2010 3:8
+===
+trailing-amount
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1h30 }
+---
+error XINI2010 3:8
+===
+identifier-behind-unit
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 40t_x }
+---
+error XINI2010 3:8
+===
+non-ascii-behind-unit
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 40tä }
+---
+error XINI2010 3:8
+===
+fraction-long
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1.5L }
+---
+error XINI2010 3:8
+===
+exponent-unit
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1e3s }
+---
+error XINI2010 3:8
+===
+trailing-underscore
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1.5_ }
+---
+error XINI2010 3:8

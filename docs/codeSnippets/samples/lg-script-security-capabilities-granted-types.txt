@@ -1,0 +1,6 @@
+started = offsetdatetime computed runs
+millis = long computed runs
+seed = long computed runs
+dice = int computed runs
+ratio = double computed runs
+home = string? computed runs

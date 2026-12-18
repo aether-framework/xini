@@ -1,0 +1,1 @@
+extern clock; extern random; extern env("A", "B",); extern foo;

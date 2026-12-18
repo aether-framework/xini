@@ -1,0 +1,5 @@
+error[XINI0026]: unexpected text after the list
+ --> mem:/input.xini:2:9
+  |
+2 | x = [1] x
+  |         ^

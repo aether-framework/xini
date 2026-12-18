@@ -1,0 +1,334 @@
+===
+constants-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ Ticks::FOO }
+---
+error XINI2209 8:15
+===
+constants-2
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ Ticks::hp(1) }
+---
+error XINI2211 8:15
+===
+count-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a.count(1) }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2305 8:155
+===
+count-2
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a.count<long>() }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2208 8:155
+===
+to-conversion
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ (40t).to<long>() }
+---
+error XINI2321 8:14
+===
+to-conversion-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p.try_to<int>() }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2321 8:155
+===
+to-conversion-2
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a.saturating_to<int>() }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2321 8:155
+===
+ordering-builtins-7
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; min(a, h) }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:141
+error XINI2301 8:160
+===
+ordering-builtins-8
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a == h }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+match-catch-all
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; match a { 0t => 1, 1sec => 2 } }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2401 8:159
+===
+match-other-type
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; match a { 5hp => 1, _ => 0 } }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2405 8:163
+===
+match-range
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; match a { 0t ..= 20t => 1, _ => 0 } }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2405 8:163
+===
+computed-list-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+v: List<Ticks> = ${ [20t, 2hp] }
+---
+error XINI2301 8:27
+===
+map-key-not-storable
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+m = ${ [1t: "a"] }
+---
+error XINI2308 8:8
+===
+clash-struct-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script {
+    struct Ticks {}
+}
+---
+error XINI2203 5:12
+===
+clash-struct-2
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script {
+    enum Ticks { A }
+}
+---
+error XINI2203 5:10
+===
+clash-struct-3
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script {
+    type Ticks = int;
+}
+---
+error XINI2203 5:10
+===
+clash-struct-4
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks { }
+script {
+    struct Ticks {}
+    fn f(t: Ticks) -> int = 0;
+}
+---
+error XINI1126 3:6
+error XINI2203 5:12
+===
+pub-signature-private
+:error
+===
+#xini 1
+#module app.main
+#scripts allow
+unit Lives { life = 1 }
+script {
+    pub fn f() -> Lives = 1life;
+}
+---
+error XINI2204 6:19
+===
+impl-quantity
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script {
+    impl Ticks {
+        fn half(self) -> Ticks = self / 2;
+    }
+}
+---
+error XINI2208 5:10

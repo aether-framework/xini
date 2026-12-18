@@ -1,0 +1,4 @@
+#xini 1
+#include 'base.xini'
+k = "txt"
+n: string = "x"

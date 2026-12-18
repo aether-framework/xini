@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "root": "input.xini", "host": {"ceiling": "allow", "limits": {"depth": 1}}, "snapshots": ["diagnostics", "results"]}

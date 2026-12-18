@@ -1,0 +1,5 @@
+error[XINI1120]: malformed unit declaration; expected `{`
+ --> mem:/input.xini:2:18
+  |
+2 | unit Ticks: long = 5
+  |                  ^

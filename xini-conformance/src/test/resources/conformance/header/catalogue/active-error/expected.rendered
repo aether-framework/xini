@@ -1,0 +1,7 @@
+error[XINI1730]: stop here
+ --> mem:/input.xini:2:1
+  |
+2 | #error "stop here"
+  | ^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error

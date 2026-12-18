@@ -1,0 +1,4 @@
+port = long data
+fixed = int data declared
+v = int computed declared runs
+w = int computed declared runs

@@ -1,0 +1,6 @@
+error[XINI4000]: `k` is read-only
+ --> mem:/input.xini:2:11
+  |
+2 | read-only k = 1
+  | --------- ^ read-only key
+  | made read-only here

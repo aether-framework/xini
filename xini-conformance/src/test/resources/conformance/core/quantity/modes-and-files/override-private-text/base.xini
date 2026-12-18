@@ -1,0 +1,6 @@
+#xini 1
+#scripts text
+unit Ticks { t = 1, sec = 20t, minute = 60sec }
+respawn: Ticks = 60t
+waves: List<Ticks> = [1t]
+spare: Ticks?

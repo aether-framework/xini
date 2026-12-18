@@ -1,0 +1,7 @@
+set mode ok
+set name ok
+save changed
+memory mode=slow
+memory name=b
+reload mode=fast
+reload name=b

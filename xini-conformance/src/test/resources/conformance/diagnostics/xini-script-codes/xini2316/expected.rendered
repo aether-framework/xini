@@ -1,0 +1,5 @@
+error[XINI2316]: `fn() -> int` is not displayable; convert it explicitly
+ --> mem:/input.xini:3:12
+  |
+3 | v = ${ "\{ || 1 }" }
+  |            ^^^^

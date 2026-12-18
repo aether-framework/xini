@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+k: int = 1
+mut fn bump() -> int { self.k = 2; 1 }

@@ -1,0 +1,46 @@
+===
+decomposed-key
+:ok
+===
+#xini 1
+café = 1
+---
+caf\u{00E9} = int 1
+warning XINI1206 2:1
+===
+decomposed-header
+:ok
+===
+#xini 1
+[café]
+k = 1
+---
+caf\u{00E9}.k = int 1
+section caf\u{00E9}
+warning XINI1206 2:2
+===
+decomposed-quoted
+:ok
+===
+#xini 1
+"café" = 1
+---
+caf\u{00E9} = int 1
+warning XINI1206 2:1
+===
+angstrom
+:ok
+===
+#xini 1
+Å = 1
+---
+\u{00C5} = int 1
+warning XINI1206 2:1
+===
+ligature
+:ok
+===
+#xini 1
+ﬁ = 1
+---
+\u{FB01} = int 1

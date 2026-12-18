@@ -1,0 +1,4 @@
+a.v computed=true text=5:13 " match root.get("computed") { Some(Value::Int(v)) => v, _ => 0L } " get=failed XINI3019
+a.d computed=true text=6:13 " match root.get("data") { Some(Value::Int(v)) => v, _ => 0L } " get="1"
+data computed=false text=throws XINI5008 get="1"
+computed computed=true text=5:19 " 1 " get=denied XINI5004 header-requests-text

@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "cli": ["migrate", "input.xini"], "snapshots": ["rendered"]}

@@ -1,0 +1,5 @@
+error[XINI1104]: `128` is out of range for `i8`
+ --> mem:/input.xini:2:9
+  |
+2 | x: i8 = 128
+  |         ^^^

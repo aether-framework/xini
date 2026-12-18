@@ -1,0 +1,12 @@
+FILE@0..12
+  ROOT_SECTION@0..12
+    ENTRY@0..12
+      KEY_TEXT@0..4 "name"
+      WHITESPACE@4..5 " "
+      EQUALS@5..6 "="
+      WHITESPACE@6..7 " "
+      PLAIN_VALUE@7..12
+        BARE_VALUE@7..11 "demo"
+        EOF_CHARACTER@11..12 "\u{001A}"
+  EOF@12..12 ""
+warning[XINI0012]@11..12: end-of-file character U+001A is ignored

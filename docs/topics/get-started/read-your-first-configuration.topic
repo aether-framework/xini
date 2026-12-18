@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="read-your-first-configuration" title="Read your first configuration file">
+    <link-summary>Load a five-line configuration file in Java, print two values, then see how XINI reports a typo.</link-summary>
+    <p>Write a Java program that reads where the game server harbor listens, and see the report for a value of the
+        wrong type. You need a JDK of version %java% or later and a Maven or Gradle project.</p>
+    <procedure title="Load the file and read two values" id="load-and-read">
+        <step>
+            <p>Add the dependency <code>%facade%</code> to your build. <a href="install.topic">Add XINI to a
+                project</a> explains it and checks it.</p>
+            <include from="lib.topic" element-id="add-dependency"/>
+        </step>
+        <step>
+            <p>Save the following file as <path>config/server.xini</path> in your project directory.</p>
+            <code-block lang="ini" src="samples/quickstart-server.xini"/>
+        </step>
+        <step>
+            <p>Save the following class in your project. It loads the file with
+                <a href="%api%/de/splatgames/aether/xini/Xini.html"><code>Xini.load</code></a> and prints the host
+                and the port. With the second argument <code>check</code> it prints the
+                <a href="%api%/de/splatgames/aether/xini/load/XiniLoadResult.html">report of the load</a> instead.</p>
+            <code-block lang="java" src="regions/quickstart.java"/>
+        </step>
+        <step>
+            <p>Run the class <code>Quickstart</code> with the program argument <code>config</code>. It prints the
+                host and the port of the file.</p>
+            <code-block lang="plain text" src="samples/quickstart-output.txt"/>
+        </step>
+    </procedure>
+    <p><code>Xini.load</code> reads and checks the whole file before it returns. The line <code>#xini 1</code>
+        marks the file as XINI, and <code>port: int</code> declares the type of the key. The
+        <tooltip term="path">path</tooltip> <code>server.port</code> names the key <code>port</code> in the section
+        <code>[server]</code>, and <code>getInt</code> returns it as an <code>int</code>.</p>
+    <chapter title="Make a mistake on purpose" id="make-a-mistake">
+        <p>Change the port to <code>8O80</code>, with the letter O in place of the first zero. The changed
+            file looks like the following example.</p>
+        <code-block lang="ini" src="samples/quickstart-broken.xini"/>
+        <p>Run the class again with the program arguments <code>config check</code>. A bad value stops the load
+            before your code reads anything, so a typo never reaches the running server. The class prints the
+            following report.</p>
+        <code-block lang="plain text" src="samples/quickstart-error.txt"/>
+        <p>The first line names the code,
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a>, and the key.
+            The arrow line gives the file, seen from the folder it was loaded from, with line 5 and column 13. The
+            marker shows the value that is not an <code>int</code>. Without <code>check</code>, <code>Xini.load</code> throws a
+            <code>XiniLoadException</code> for this file.</p>
+        <p>Put the zero back and run the check again. It prints nothing, because the file has no problem left. Run the
+            class without <code>check</code> to see the host and the port again, with the corrected file.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+        <category ref="concepts">
+            <a href="what-xini-is.topic">What XINI is</a>
+        </category>
+        <category ref="tasks">
+            <a href="declare-the-type-of-a-key.topic">Declare the type of a key</a>
+        </category>
+    </seealso>
+</topic>

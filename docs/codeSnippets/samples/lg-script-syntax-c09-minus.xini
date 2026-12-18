@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+max-conn = 3
+x = ${ self.max-conn }

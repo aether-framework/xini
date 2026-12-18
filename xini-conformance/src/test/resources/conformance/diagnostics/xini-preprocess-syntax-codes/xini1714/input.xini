@@ -1,0 +1,5 @@
+#xini 1
+#ifdef
+#endif
+[s]
+k = 1

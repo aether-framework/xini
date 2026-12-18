@@ -1,0 +1,11 @@
+error[XINI0031]: expected a value, found `,`
+ --> mem:/input.xini:3:8
+  |
+3 | k = [1,,,,,,]
+  |        ^
+
+error[XINI0031]: expected a value, found `,`
+ --> mem:/input.xini:5:6
+  |
+5 | n = [,,,,,,,,,,,,,,,,,,,,]
+  |      ^

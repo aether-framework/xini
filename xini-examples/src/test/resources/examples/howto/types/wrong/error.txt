@@ -1,0 +1,8 @@
+error[XINI1102]: `server.port` expects `int`, found string `8080`
+ --> config/server.xini:5:13
+  |
+5 | port: int = "8080"
+  |             ^^^^^^
+
+error: aborting due to 1 previous error
+for more information about this error, try `xini --explain XINI1102`

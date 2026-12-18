@@ -1,0 +1,11 @@
+[0.0.0.0, 8080, 64, Welcome aboard, jdbc:postgresql://db/harbor, 8]
+diagnostics []
+diagnostics []
+[8080, 64]
+PT30S
+10485760
+[true, certs/server.pem, [30, PT5M]]
+[Ticks[count=60], Ticks[count=12000]]
+[jdbc:postgresql://db/harbor, 16, Ticks[count=60], 8080]
+Server[host=0.0.0.0, port=8080, maxPlayers=64, tls=Tls[enabled=true, cert=certs/server.pem]]
+[128, [server.xini]]

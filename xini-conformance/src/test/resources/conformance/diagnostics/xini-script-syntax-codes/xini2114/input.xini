@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+n: int = 1
+v = ${ "a\{ self.n:4 }" }

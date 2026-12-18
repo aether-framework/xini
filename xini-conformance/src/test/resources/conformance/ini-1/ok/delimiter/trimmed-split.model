@@ -1,0 +1,5 @@
+	key	0	=value
+	k	0	=v
+	a	0	==b
+	b	0	== c
+	url	0	=http://h/?a=1&b=2

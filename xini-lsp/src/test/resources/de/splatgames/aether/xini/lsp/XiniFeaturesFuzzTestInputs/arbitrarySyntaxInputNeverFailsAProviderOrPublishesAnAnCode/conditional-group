@@ -1,0 +1,9 @@
+#xini 1
+#define FAST
+#if FAST
+k = 1
+#elif DEBUG
+k = [1,, 2]
+#else
+k = "open
+#endif

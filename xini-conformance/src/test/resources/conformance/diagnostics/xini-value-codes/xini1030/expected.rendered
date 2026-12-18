@@ -1,0 +1,5 @@
+warning[XINI1030]: `\n` is an escape; for a path use a raw string `'...'` or `\\`
+ --> mem:/input.xini:2:8
+  |
+2 | t = "C:\new\table"
+  |        ^^

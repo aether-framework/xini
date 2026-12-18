@@ -1,0 +1,12 @@
+#xini 1
+#if "a\tb" == 'a\tb'
+a = 1
+#else
+a = 2
+#endif
+#if "\u00e9" == "é"
+b = 1
+#endif
+#if "a" != "A"
+c = 1
+#endif

@@ -1,0 +1,7 @@
+set port XINI4000
+set name ok
+save changed
+memory port=1
+memory name=b
+reload port=1
+reload name=b

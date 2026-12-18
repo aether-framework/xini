@@ -1,0 +1,2 @@
+error XINI2002 mem:/input.xini:3:11-3:13
+  help: move the text into the `${ }`, or quote the value to keep it as text

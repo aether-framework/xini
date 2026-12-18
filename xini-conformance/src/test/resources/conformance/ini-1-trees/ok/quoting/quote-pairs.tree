@@ -1,0 +1,84 @@
+FILE@0..132
+  ROOT_SECTION@0..132
+    ENTRY@0..21
+      KEY_TEXT@0..3 "dir"
+      WHITESPACE@3..4 " "
+      EQUALS@4..5 "="
+      WHITESPACE@5..6 " "
+      PLAIN_VALUE@6..21
+        BARE_VALUE@6..20 "\"C:\\new\\table\""
+        NEWLINE@20..21 "\n"
+    ENTRY@21..37
+      KEY_TEXT@21..26 "title"
+      WHITESPACE@26..27 " "
+      EQUALS@27..28 "="
+      WHITESPACE@28..29 " "
+      PLAIN_VALUE@29..37
+        BARE_VALUE@29..36 "\"hello\""
+        NEWLINE@36..37 "\n"
+    ENTRY@37..49
+      KEY_TEXT@37..42 "mixed"
+      WHITESPACE@42..43 " "
+      EQUALS@43..44 "="
+      WHITESPACE@44..45 " "
+      PLAIN_VALUE@45..49
+        BARE_VALUE@45..48 "\"a'"
+        NEWLINE@48..49 "\n"
+    ENTRY@49..57
+      KEY_TEXT@49..51 "sq"
+      WHITESPACE@51..52 " "
+      EQUALS@52..53 "="
+      WHITESPACE@53..54 " "
+      PLAIN_VALUE@54..57
+        BARE_VALUE@54..56 "''"
+        NEWLINE@56..57 "\n"
+    ENTRY@57..65
+      KEY_TEXT@57..60 "one"
+      WHITESPACE@60..61 " "
+      EQUALS@61..62 "="
+      WHITESPACE@62..63 " "
+      PLAIN_VALUE@63..65
+        BARE_VALUE@63..64 "'"
+        NEWLINE@64..65 "\n"
+    ENTRY@65..79
+      KEY_TEXT@65..70 "inner"
+      WHITESPACE@70..71 " "
+      EQUALS@71..72 "="
+      WHITESPACE@72..73 " "
+      PLAIN_VALUE@73..79
+        BARE_VALUE@73..78 "\" x \""
+        NEWLINE@78..79 "\n"
+    ENTRY@79..92
+      KEY_TEXT@79..83 "tail"
+      WHITESPACE@83..84 " "
+      EQUALS@84..85 "="
+      WHITESPACE@85..86 " "
+      PLAIN_VALUE@86..92
+        BARE_VALUE@86..89 "\"a\""
+        WHITESPACE@89..91 "  "
+        NEWLINE@91..92 "\n"
+    ENTRY@92..107
+      KEY_TEXT@92..98 "nested"
+      WHITESPACE@98..99 " "
+      EQUALS@99..100 "="
+      WHITESPACE@100..101 " "
+      PLAIN_VALUE@101..107
+        BARE_VALUE@101..106 "\"\"x\"\""
+        NEWLINE@106..107 "\n"
+    ENTRY@107..120
+      KEY_TEXT@107..111 "both"
+      WHITESPACE@111..112 " "
+      EQUALS@112..113 "="
+      WHITESPACE@113..114 " "
+      PLAIN_VALUE@114..120
+        BARE_VALUE@114..119 "'\"x\"'"
+        NEWLINE@119..120 "\n"
+    ENTRY@120..132
+      KEY_TEXT@120..123 "mid"
+      WHITESPACE@123..124 " "
+      EQUALS@124..125 "="
+      WHITESPACE@125..126 " "
+      PLAIN_VALUE@126..132
+        BARE_VALUE@126..131 "\"a\"b\""
+        NEWLINE@131..132 "\n"
+  EOF@132..132 ""

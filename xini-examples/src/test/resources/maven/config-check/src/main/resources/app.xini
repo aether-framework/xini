@@ -1,0 +1,9 @@
+#xini 1
+
+[server]
+host = "localhost"
+port: int = 8080
+
+[inventory]
+page_size: int = 50
+warehouses = ["north", "south"]

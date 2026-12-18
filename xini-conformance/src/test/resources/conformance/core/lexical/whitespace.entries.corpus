@@ -1,0 +1,56 @@
+===
+tab-before-key
+:ok
+===
+#xini 1
+	k = 1
+---
+k = int 1
+===
+tab-before-comment
+:ok
+===
+#xini 1
+	; comment
+---
+===
+trailing-blanks
+:ok
+===
+#xini 1
+k = value   
+---
+k = string value
+===
+nbsp-in-value
+:ok
+===
+#xini 1
+k = b
+---
+k = string \u{00A0}b
+===
+next-line-content
+:ok
+===
+#xini 1
+k = ab
+---
+k = string a\u{0085}b
+===
+line-separator-content
+:ok
+===
+#xini 1
+k = a b
+---
+k = string a\u{2028}b
+===
+tab-before-inline-comment
+:ok
+===
+#xini 1
+x = 	; note
+---
+x = string ; note
+warning XINI0028 2:6

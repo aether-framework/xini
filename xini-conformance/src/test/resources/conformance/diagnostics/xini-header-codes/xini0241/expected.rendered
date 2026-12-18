@@ -1,0 +1,7 @@
+info[XINI0241]: scripts of `mem:/input.xini` requested `text` and run as `deny`
+ --> mem:/input.xini:2:10
+  |
+2 | #scripts text
+  |          ^^^^ requested here
+  |
+  | = note: the host grants `deny` for this file

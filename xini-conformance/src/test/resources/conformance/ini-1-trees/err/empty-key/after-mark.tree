@@ -1,0 +1,11 @@
+FILE@0..5
+  ROOT_SECTION@0..5
+    ENTRY@0..5
+      BYTE_ORDER_MARK@0..1 "\u{FEFF}"
+      EQUALS@1..2 "="
+      WHITESPACE@2..3 " "
+      PLAIN_VALUE@3..5
+        BARE_VALUE@3..4 "x"
+        NEWLINE@4..5 "\n"
+  EOF@5..5 ""
+error[XINI0024]@1..2: empty key before `=`

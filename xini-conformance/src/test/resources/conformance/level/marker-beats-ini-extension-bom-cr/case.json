@@ -1,0 +1,11 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "ok",
+  "root": "settings.ini",
+  "snapshots": [
+    "level",
+    "diagnostics",
+    "merged"
+  ]
+}

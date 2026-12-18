@@ -1,0 +1,7 @@
+error[XINI1726]: `MAX` is a symbol and cannot be declared as a quantity type
+ --> mem:/input.xini:3:6
+  |
+2 | #define MAX 64
+  |         --- symbol defined here
+3 | unit MAX { x = 1 }
+  |      ^^^

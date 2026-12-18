@@ -1,0 +1,68 @@
+===
+double-specials
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+nan = ${ 0.0 / 0.0 }
+nan_not_equal_itself = ${ let x: double = NaN; x != x }
+nan_not_less = ${ let x: double = NaN; x < 1.0 }
+negative_zero = ${ 0.0 * -1.0 }
+negated_zero = ${ let x: double = 0.0; -x }
+zeros_equal = ${ let x: double = -0.0; x == 0.0 }
+infinity = ${ 1.0 / 0.0 }
+negative_infinity = ${ 1.0 / -0.0 }
+infinity_minus_infinity = ${ Infinity - Infinity }
+overflow_to_infinity = ${ 1e308 * 10.0 }
+inexact_sum = ${ 0.1 + 0.2 }
+---
+a.nan = double NaN
+a.nan_not_equal_itself = boolean true
+a.nan_not_less = boolean false
+a.negative_zero = double -0.0
+a.negated_zero = double -0.0
+a.zeros_equal = boolean true
+a.infinity = double Infinity
+a.negative_infinity = double -Infinity
+a.infinity_minus_infinity = double NaN
+a.overflow_to_infinity = double Infinity
+a.inexact_sum = double 0.30000000000000004
+===
+double-remainder
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ 5.5 % 2.0 }
+negative_dividend = ${ -5.5 % 2.0 }
+negative_divisor = ${ 5.5 % -2.0 }
+by_zero = ${ 1.0 % 0.0 }
+division_by_zero_is_no_trap = ${ let x: double = 1.0; x / 0.0 }
+---
+a.normal = double 1.5
+a.negative_dividend = double -1.5
+a.negative_divisor = double 1.5
+a.by_zero = double NaN
+a.division_by_zero_is_no_trap = double Infinity
+===
+float-specials
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+nan = ${ let x: float = 0.0; x / x }
+negative_zero = ${ let x: float = 0.0; x * -1.0 }
+overflow_to_infinity = ${ let x: float = 3.4028235e38; x * 2.0 }
+rounded_sum = ${ let x: float = 0.1; x + 0.2 }
+rounded_quotient = ${ let x: float = 1.0; x / 3.0 }
+remainder = ${ let x: float = 5.5; x % 2.0 }
+---
+a.nan = float NaN
+a.negative_zero = float -0.0
+a.overflow_to_infinity = float Infinity
+a.rounded_sum = float 0.3
+a.rounded_quotient = float 0.33333334
+a.remainder = float 1.5

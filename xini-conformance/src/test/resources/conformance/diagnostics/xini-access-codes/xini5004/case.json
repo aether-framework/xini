@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "host": {"ceiling": "deny"}, "access": [{"get": "int", "path": "sum"}], "snapshots": ["rendered", "facade"]}

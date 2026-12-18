@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+script {
+ struct Counter { value: int }
+ impl Counter {
+  fn get(self) -> int = self.value;
+  fn next(self) -> int { self.value + 1 }
+ }
+}

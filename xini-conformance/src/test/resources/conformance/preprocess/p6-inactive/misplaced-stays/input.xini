@@ -1,0 +1,6 @@
+#xini 1
+[a]
+k = 1
+#if false
+#include 'base.xini'
+#endif

@@ -1,0 +1,180 @@
+===
+sizes-001
+:ok
+===
+#xini 1
+v001 = 512MiB
+v002 = 10MB
+v003 = 1.5KiB
+---
+v001 = size fixed size 536870912 | 512MiB
+v002 = size fixed size 10000000 | 10MB
+v003 = size fixed size 1536 | 1.5KiB
+===
+sizes-002
+:ok
+===
+#xini 1
+v004 = 0B
+v005 = 1B
+v006 = 1KB
+---
+v004 = size fixed size 0 | 0B
+v005 = size fixed size 1 | 1B
+v006 = size fixed size 1000 | 1KB
+===
+sizes-003
+:ok
+===
+#xini 1
+v007 = 1KiB
+v008 = 1MB
+v009 = 1MiB
+---
+v007 = size fixed size 1024 | 1KiB
+v008 = size fixed size 1000000 | 1MB
+v009 = size fixed size 1048576 | 1MiB
+===
+sizes-004
+:ok
+===
+#xini 1
+v010 = 1GB
+v011 = 1GiB
+v012 = 1TB
+---
+v010 = size fixed size 1000000000 | 1GB
+v011 = size fixed size 1073741824 | 1GiB
+v012 = size fixed size 1000000000000 | 1TB
+===
+sizes-005
+:ok
+===
+#xini 1
+v013 = 1TiB
+v014 = 1PB
+v015 = 1PiB
+---
+v013 = size fixed size 1099511627776 | 1TiB
+v014 = size fixed size 1000000000000000 | 1PB
+v015 = size fixed size 1125899906842624 | 1PiB
+===
+sizes-006
+:ok
+===
+#xini 1
+v016 = 1.0B
+v017 = 0.001KB
+v018 = 1_024KiB
+---
+v016 = size fixed size 1 | 1.0B
+v017 = size fixed size 1 | 0.001KB
+v018 = size fixed size 1048576 | 1_024KiB
+===
+sizes-007
+:ok
+===
+#xini 1
+v019 = 8191PiB
+v020 = 9223PB
+v021 = 9223372036854775807B
+---
+v019 = size fixed size 9222246136947933184 | 8191PiB
+v020 = size fixed size 9223000000000000000 | 9223PB
+v021 = size fixed size 9223372036854775807 | 9223372036854775807B
+===
+sizes-008
+:ok
+===
+#xini 1
+v022 = 8192PiB
+v023 = 9224PB
+v024 = 9223372036854775808B
+---
+v022 = text fixed string - | 8192PiB
+v023 = text fixed string - | 9224PB
+v024 = text fixed string - | 9223372036854775808B
+warning XINI1020 2:8
+warning XINI1020 3:8
+warning XINI1020 4:8
+===
+sizes-009
+:ok
+===
+#xini 1
+v025 = 0.5B
+v026 = 1.5B
+v027 = 0.0001KB
+---
+v025 = text fixed string - | 0.5B
+v026 = text fixed string - | 1.5B
+v027 = text fixed string - | 0.0001KB
+warning XINI1028 2:8
+warning XINI1028 3:8
+warning XINI1028 4:8
+===
+sizes-010
+:ok
+===
+#xini 1
+v028 = 10mb
+v029 = 10Mb
+v030 = 10kb
+---
+v028 = text fixed string - | 10mb
+v029 = text fixed string - | 10Mb
+v030 = text fixed string - | 10kb
+warning XINI1024 2:8
+warning XINI1024 3:8
+warning XINI1024 4:8
+===
+sizes-011
+:ok
+===
+#xini 1
+v031 = 10mib
+v032 = 1KIB
+v033 = 1b
+---
+v031 = text fixed string - | 10mib
+v032 = text fixed string - | 1KIB
+v033 = text fixed string - | 1b
+warning XINI1024 2:8
+warning XINI1024 3:8
+warning XINI1024 4:8
+===
+sizes-012
+:ok
+===
+#xini 1
+v034 = -1KB
+v035 = +1KB
+v036 = 1KB1B
+---
+v034 = text fixed string - | -1KB
+v035 = text fixed string - | +1KB
+v036 = text fixed string - | 1KB1B
+===
+sizes-013
+:ok
+===
+#xini 1
+v037 = 10M
+v038 = 10K
+v039 = 10 MB
+---
+v037 = text fixed string - | 10M
+v038 = text fixed string - | 10K
+v039 = text fixed string - | 10 MB
+===
+sizes-014
+:ok
+===
+#xini 1
+v040 = 1EB
+v041 = -10mb
+v042 = 1KB
+---
+v040 = text fixed string - | 1EB
+v041 = text fixed string - | -10mb
+v042 = text fixed string - | 1\u{212A}B

@@ -1,0 +1,72 @@
+===
+template-in-script
+:ok
+===
+#xini 1
+#scripts allow
+a = ${ let n = 2; "n=\{n}" }
+---
+===
+nested-template
+:ok
+===
+#xini 1
+#scripts allow
+a = ${ "a\{ "b\{ 1 }c" }d" }
+---
+===
+braces-in-interpolation
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f(x: int) -> int { x }
+}
+x = ${ "a\{ f({1}) }b" }
+---
+===
+raw-string-has-no-interpolation
+:ok
+===
+#xini 1
+#scripts allow
+a = ${ '\{1}' }
+---
+===
+interpolation-in-plain-string
+:error
+===
+#xini 1
+#scripts allow
+a = "x\{1}"
+---
+error XINI2008 3:7
+===
+interpolation-in-bare-value
+:ok
+===
+#xini 1
+#scripts allow
+a = x\{1}
+---
+===
+nested-opener
+:error
+===
+#xini 1
+#scripts allow
+a = ${ ${ 1 } }
+---
+error XINI2007 3:8
+error XINI2100 3:11
+===
+text-block-interpolation
+:ok
+===
+#xini 1
+#scripts allow
+a = ${ """
+    n=\{1 + 1}
+    """ }
+---

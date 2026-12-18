@@ -1,0 +1,49 @@
+source	kind	type	value	findings
+hello world	text	-	-	-
+8080	integer	~int	8080	-
+30L	integer	long	30	-
+0xFF_FF	integer	~int	65535	-
+0xFFFFFFFF	integer	~long	4294967295	-
+01234	text	-	-	-
+0o755	integer	~int	493	-
+0b1010_0101	integer	~int	165	-
+255u8	text	-	-	-
+3000000000	integer	~long	3000000000	-
+99999999999999999999	text	-	-	NUMBER_OUT_OF_RANGE(an integer)
++5	integer	~int	5	-
+- 5	text	-	-	-
+0X1F	text	-	-	NEAR_LITERAL(an integer|0x1F)
+1__000	text	-	-	-
+0.75	float	~double	0.75	-
+1.5F	float	float	1.5	-
+1e3	float	~double	1000.0	-
+1.10	float	~double	1.1	-
+1.2.3	text	-	-	-
+.5	text	-	-	-
+5.	text	-	-	-
+NaN	float	~double	NaN	-
+-Infinity	float	~double	-Infinity	-
+30d	float	double	30.0	DOUBLE_SUFFIX_LOOKS_LIKE_UNIT(|30.0)
+true	boolean	boolean	true	-
+True	text	-	-	NEAR_LITERAL(a boolean|true)
+yes	text	-	-	-
+1	integer	~int	1	-
+NO	text	-	-	-
+null	text	-	-	-
+<empty>	text	-	-	-
+C:\\Users\\bob	text	-	-	-
+30s	duration	duration	30000000000	-
+1h30min	duration	duration	5400000000000	-
+512MiB	size	size	536870912	-
+10mb	text	-	-	NEAR_LITERAL(a size|10MB)
+2026-10-06	temporal	date	2026-10-06	-
+12:30	temporal	time	12:30	-
+16:9	text	-	-	-
+2026-10-06T12:30:00Z	temporal	offsetdatetime	2026-10-06T12:30Z	-
+P1Y2M	period	period	1,2,0	-
+#ff0000	text	-	-	-
+http://host/#top	text	-	-	-
+1e5	float	~double	100000.0	-
+2026-13-45	text	-	-	INVALID_DATE_TIME(date)
+40t	text	-	-	-
+1minute30sec	text	-	-	-

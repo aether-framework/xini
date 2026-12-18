@@ -1,0 +1,1 @@
+error[XINI4103]: `p` holds a struct value, which JSON export cannot write

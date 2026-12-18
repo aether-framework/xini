@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="read-quantities-as-records" title="Read quantities as records">
+    <link-summary>Read a value such as 3sec of a declared quantity type as your own record or as a count, and write it back.</link-summary>
+    <p>Read a <tooltip term="quantity">quantity</tooltip> such as <code>respawn: Ticks = 3sec</code> as a
+        <code>Ticks</code> record of your application, with its count in the base
+        <tooltip term="unit">unit</tooltip> of the type.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency.</p>
+        <p>You need a file that declares a <tooltip term="quantity type">quantity type</tooltip>. The examples use
+            the type <code>Ticks</code> of a game server: its base unit is <code>t</code>, one game tick, and
+            <code>sec</code> is 20 ticks.</p>
+        <p>Each example parses a short text, so that you see the file it reads.</p>
+    </chapter>
+    <p>The procedure reads a respawn delay and a list of delays, each a
+        quantity, as <code>Ticks</code> records.</p>
+    <procedure title="Read the respawn delay as a record" id="read-respawn-delay">
+        <step>
+            <p>Declare a record with one component of type <code>byte</code>, <code>short</code>, <code>int</code>,
+                <code>long</code> or <code>BigInteger</code>. It receives the count in the base unit. A component
+                narrower than the base type fails the load with
+                <a href="java-api-diagnostics.topic#XINI5056"><code>XINI5056</code></a>.</p>
+            <code-block lang="java" src="regions/quantityTicksRecord.java"/>
+            <p>Check: <code>long</code> is the base type of <code>Ticks</code>.</p>
+        </step>
+        <step>
+            <p>Register the record for the type name with <code>quantity</code> on the
+                <tooltip term="loader">loader</tooltip>, then ask for the record class.</p>
+            <code-block lang="java" src="regions/quantityRegistration.java"/>
+        </step>
+        <step>
+            <p>Run the code and check the counts. It returns <code>60</code> for <code>3sec</code>, and
+                <code>20</code> and <code>40</code> for the list <code>[1sec, 40t]</code>.</p>
+        </step>
+    </procedure>
+    <p>Every configuration of that loader reads the record wherever you pass its class. The count is always in
+        the base unit of the file.</p>
+    <chapter title="Read the count without a record" id="read-the-count">
+        <p>Without a record, <code>getQuantity</code> returns an
+            <a href="%api%/de/splatgames/aether/xini/model/value/XiniQuantity.html"><code>XiniQuantity</code></a>:
+            the count in the base unit and the type that the file declares. <code>findQuantity</code> and the
+            form with a fallback work as for every typed getter.</p>
+        <code-block lang="java" src="regions/quantityCount.java"/>
+        <p>The example returns the count <code>1800</code> for <code>1minute30sec</code> and the type name
+            <code>Ticks</code>.</p>
+    </chapter>
+    <chapter title="Write a quantity back" id="write-a-quantity-back">
+        <p>Pass a registered record, or a changed <code>XiniQuantity</code>, to <code>set</code>. The save writes a
+            literal in a unit of the type.</p>
+        <code-block lang="java" src="regions/quantityWrite.java"/>
+        <p>The saved file holds <code>respawn: Ticks = 4sec</code> and <code>delay: Ticks = 50t</code>. Which unit a
+            literal gets is explained in
+            <a href="change-and-save-a-configuration.topic#unit-of-a-written-quantity">Change and save a
+                configuration</a>.</p>
+    </chapter>
+    <chapter title="XINI5001: the key has no quantity type" id="key-has-no-quantity-type">
+        <p>The most common failure is a key without its type, such as <code>respawn = 3sec</code>. The value is
+            then text, and <code>getQuantity</code> refuses it with
+            <a href="java-api-diagnostics.topic#XINI5001"><code>XINI5001</code></a>.</p>
+        <code-block lang="java" src="regions/quantityUndeclared.java"/>
+        <p>The message of the exception shows the line to write:
+            <code>declare the key as `respawn: Ticks = 3sec`, or read it with `lenient().getQuantity(path, type)`</code>.
+            Add the type in the file. When the file is not yours to change, read the key through
+            <code>lenient()</code> and pass the type that <code>snapshot().findQuantityType("Ticks")</code>
+            returns.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="read-typed-values.topic">Read typed values</a>
+            <a href="bind-a-configuration-to-records.topic">Bind a configuration to records</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

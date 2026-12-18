@@ -1,0 +1,5 @@
+error[XINI2502]: `super` has no section here; items read keys through `root.`
+ --> mem:/input.xini:3:25
+  |
+3 | script { const A: int = super.x; }
+  |                         ^^^^^ stands in an item, not in a section

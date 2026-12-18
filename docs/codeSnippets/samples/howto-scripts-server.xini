@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+
+[server]
+slots: int = 16
+max_players: int = ${ self.slots * 4 }

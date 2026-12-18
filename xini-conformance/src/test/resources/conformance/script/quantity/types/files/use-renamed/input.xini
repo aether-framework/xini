@@ -1,0 +1,13 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+script {
+    use app.game::Ticks as GT;
+    use app.low::Lives as L;
+}
+d = ${ let x: GT = 30.sec; x }
+e = ${ let y: L = 1life; y }
+f = ${ GT::minute(2) }

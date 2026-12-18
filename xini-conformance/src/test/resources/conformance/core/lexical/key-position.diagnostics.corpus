@@ -1,0 +1,24 @@
+===
+hash-after-key
+:error
+===
+#xini 1
+a#b = 1
+---
+error XINI0023 2:1
+===
+comment-character-in-header
+:error
+===
+#xini 1
+[a ; c]
+---
+error XINI0029 2:4
+===
+key-without-delimiter
+:error
+===
+#xini 1
+k
+---
+error XINI0023 2:1

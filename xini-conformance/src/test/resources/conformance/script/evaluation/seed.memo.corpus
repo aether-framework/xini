@@ -1,0 +1,27 @@
+===
+second-read-hits
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+x: int = ${ 20 }
+y: int = ${ self.x + 1 }
+---
+evaluations total=0
+read a.x
+a.x = int 20
+evaluations a.x=1
+hits
+read a.y
+a.y = int 21
+evaluations a.x=1 a.y=1
+hits a.x=1
+read a.x
+a.x = int 20
+evaluations a.x=1 a.y=1
+hits a.x=2
+read a.y
+a.y = int 21
+evaluations a.x=1 a.y=1
+hits a.x=2 a.y=1

@@ -1,0 +1,21 @@
+term	type
+codec	bind.XiniCodec
+conditional symbol	model.condition.XiniSymbols
+conformance case	conformance.ConformanceCase
+header	model.header.XiniHeader
+host function	runtime.host.HostFunction
+include graph	model.load.XiniSourceGraph
+language level	syntax.XiniLevel
+loader	load.XiniLoader
+modifier	model.modifier.XiniModifier
+module name	model.header.ModuleName
+path	model.path.XiniPath
+quantity	model.value.XiniQuantity
+quantity type	model.type.QuantityDeclaration
+script ceiling	model.header.ScriptCeiling
+script mode	model.header.ScriptMode
+section path	model.path.SectionPath
+snapshot	live.XiniSnapshot
+unit	model.type.XiniUnit
+unit literal	model.value.UnitLiterals
+worker task	isolation.XiniWorkerTask

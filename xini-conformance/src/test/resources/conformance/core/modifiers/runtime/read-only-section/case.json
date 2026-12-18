@@ -1,0 +1,27 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "access": [
+    {
+      "get": "string",
+      "path": "server.port"
+    },
+    {
+      "get": "string",
+      "path": "client.port"
+    }
+  ],
+  "snapshots": [
+    "runtime"
+  ],
+  "edits": [
+    {
+      "set": "server.port",
+      "int": 2
+    },
+    {
+      "set": "client.port",
+      "int": 2
+    }
+  ]
+}

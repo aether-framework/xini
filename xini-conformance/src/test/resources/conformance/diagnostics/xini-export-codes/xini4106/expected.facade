@@ -1,0 +1,2 @@
+error XINI4106 mem:/input.xini:6:1-6:2
+  help: export with `Computed.EVALUATE` to write the values, with `Computed.OMIT` to leave the key out, or keep the file itself

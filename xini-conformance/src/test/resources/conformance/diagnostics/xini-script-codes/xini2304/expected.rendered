@@ -1,0 +1,11 @@
+error[XINI2304]: cannot infer the type of `l`; add an annotation
+ --> mem:/input.xini:4:12
+  |
+4 | a = ${ let l = []; 1 }
+  |            ^
+
+warning[XINI2801]: unused variable `l`
+ --> mem:/input.xini:4:12
+  |
+4 | a = ${ let l = []; 1 }
+  |            ^

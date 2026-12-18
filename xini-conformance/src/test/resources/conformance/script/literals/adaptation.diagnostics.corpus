@@ -1,0 +1,177 @@
+===
+decimal-never-integer
+:error
+===
+#xini 1
+#scripts allow
+[t]
+n: int = ${ 1.0 }
+---
+error XINI2301 4:13
+===
+exponent-never-integer
+:error
+===
+#xini 1
+#scripts allow
+[t]
+n: int = ${ 1e3 }
+---
+error XINI2301 4:13
+===
+suffixed-integer-fixed
+:error
+===
+#xini 1
+#scripts allow
+[t]
+x: int = ${ 5L }
+---
+error XINI2301 4:13
+===
+suffixed-decimal-fixed
+:error
+===
+#xini 1
+#scripts allow
+[t]
+g: float = ${ 0.1D }
+---
+error XINI2301 4:15
+===
+suffixed-float-fixed
+:error
+===
+#xini 1
+#scripts allow
+[t]
+g: double = ${ 1.5F }
+---
+error XINI2301 4:16
+===
+radix-not-int
+:error
+===
+#xini 1
+#scripts allow
+[t]
+m: int = ${ 0xFFFFFFFF }
+---
+error XINI2303 4:13
+===
+radix-fits-u32
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+m: u32 = ${ 0xFFFFFFFF }
+---
+===
+beyond-long-default
+:error
+===
+#xini 1
+#scripts allow
+[t]
+x = ${ 18_446_744_073_709_551_615 }
+---
+error XINI2303 4:8
+===
+beyond-long-u64
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+x: u64 = ${ 18_446_744_073_709_551_615 }
+---
+===
+beyond-u64
+:error
+===
+#xini 1
+#scripts allow
+[t]
+x: u64 = ${ 18_446_744_073_709_551_616 }
+---
+error XINI2303 4:13
+===
+float-inexact-integer
+:error
+===
+#xini 1
+#scripts allow
+[t]
+f: float = ${ 16_777_217 }
+---
+error XINI2303 4:15
+===
+double-inexact-integer
+:error
+===
+#xini 1
+#scripts allow
+[t]
+d: double = ${ 9_007_199_254_740_993 }
+---
+error XINI2303 4:16
+===
+integer-not-string
+:error
+===
+#xini 1
+#scripts allow
+[t]
+s: string = ${ 5 }
+---
+error XINI2301 4:16
+===
+decimal-not-boolean
+:error
+===
+#xini 1
+#scripts allow
+[t]
+b: boolean = ${ 1.5 }
+---
+error XINI2301 4:17
+===
+integer-not-duration
+:error
+===
+#xini 1
+#scripts allow
+[t]
+d: duration = ${ 5 }
+---
+error XINI2301 4:18
+===
+nan-not-int
+:error
+===
+#xini 1
+#scripts allow
+[t]
+n: int = ${ NaN }
+---
+error XINI2301 4:13
+===
+u8-overflow
+:error
+===
+#xini 1
+#scripts allow
+[t]
+d: u8 = ${ 256 }
+---
+error XINI2303 4:12
+===
+u16-fits
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+c: u16 = ${ 8080 }
+---

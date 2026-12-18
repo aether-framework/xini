@@ -1,0 +1,7 @@
+warning[XINI0022]: key fn(x) has no `=`; it is stored without a value
+  --> mem:/input.ini:11:1
+   |
+11 | fn(x)
+   | ^^^^^
+
+warning: 1 warning emitted

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE instance-profile SYSTEM "https://resources.jetbrains.com/writerside/1.0/product-profile.dtd">
+<instance-profile id="xini" name="XINI" start-page="home.topic">
+    <toc-element topic="home.topic" toc-title="Get started">
+        <toc-element topic="what-xini-is.topic"/>
+        <toc-element topic="install.topic"/>
+        <toc-element topic="read-your-first-configuration.topic"/>
+        <toc-element toc-title="Tutorial">
+            <toc-element topic="tutorial-load-an-ini-file.topic"/>
+            <toc-element topic="tutorial-typed-values.topic"/>
+            <toc-element topic="tutorial-sections.topic"/>
+            <toc-element topic="tutorial-units.topic"/>
+            <toc-element topic="tutorial-includes.topic"/>
+            <toc-element topic="tutorial-bind-records.topic"/>
+            <toc-element topic="tutorial-change-and-save.topic"/>
+        </toc-element>
+        <toc-element topic="choose-your-path.topic"/>
+    </toc-element>
+    <toc-element topic="language.topic">
+        <toc-element toc-title="Files, values and types">
+            <toc-element topic="language-levels.topic"/>
+            <toc-element topic="lexical-structure.topic"/>
+            <toc-element topic="values-and-types.topic"/>
+            <toc-element topic="quantity-types-and-unit-literals.topic"/>
+            <toc-element topic="sections-and-paths.topic"/>
+            <toc-element topic="modifiers.topic"/>
+        </toc-element>
+        <toc-element toc-title="Headers and files">
+            <toc-element topic="header-and-directives.topic"/>
+            <toc-element topic="includes-and-named-files.topic"/>
+            <toc-element topic="overriding.topic"/>
+            <toc-element topic="conditionals.topic"/>
+        </toc-element>
+        <toc-element toc-title="Scripts">
+            <toc-element topic="script-syntax.topic"/>
+            <toc-element topic="script-types.topic"/>
+            <toc-element topic="quantity-arithmetic-and-postfix-units.topic"/>
+            <toc-element topic="script-security.topic"/>
+        </toc-element>
+    </toc-element>
+    <toc-element topic="write-configuration.topic">
+        <toc-element toc-title="Write values">
+            <toc-element topic="declare-the-type-of-a-key.topic"/>
+            <toc-element topic="give-a-number-its-unit.topic"/>
+            <toc-element topic="write-lists-and-maps.topic"/>
+            <toc-element topic="mark-a-value-as-secret.topic"/>
+            <toc-element topic="compute-a-value-with-a-script.topic"/>
+        </toc-element>
+        <toc-element toc-title="Organize files">
+            <toc-element topic="group-keys-in-sections.topic"/>
+            <toc-element topic="split-a-configuration-into-files.topic"/>
+            <toc-element topic="override-a-value-from-another-file.topic"/>
+            <toc-element topic="choose-values-by-environment.topic"/>
+        </toc-element>
+        <toc-element topic="migrate-from-ini.topic"/>
+        <toc-element topic="configuration-problems-and-fixes.topic"/>
+    </toc-element>
+    <toc-element topic="java-api.topic">
+        <toc-element toc-title="Read configuration">
+            <toc-element topic="how-a-configuration-is-loaded.topic"/>
+            <toc-element topic="load-a-configuration.topic"/>
+            <toc-element topic="read-typed-values.topic"/>
+            <toc-element topic="read-quantities-as-records.topic"/>
+            <toc-element topic="work-with-sections.topic"/>
+        </toc-element>
+        <toc-element toc-title="Check, bind and change">
+            <toc-element topic="check-a-configuration-against-a-schema.topic"/>
+            <toc-element topic="bind-a-configuration-to-records.topic"/>
+            <toc-element topic="change-and-save-a-configuration.topic"/>
+            <toc-element topic="reload-a-configuration.topic"/>
+        </toc-element>
+        <toc-element toc-title="Run scripts safely">
+            <toc-element topic="grant-scripts-to-a-file.topic"/>
+            <toc-element topic="limit-what-a-load-may-use.topic"/>
+            <toc-element topic="run-scripts-in-an-isolated-process.topic"/>
+        </toc-element>
+    </toc-element>
+    <toc-element topic="tooling.topic">
+        <toc-element topic="format-xini-files.topic"/>
+        <toc-element topic="use-the-command-line-tool.topic"/>
+        <toc-element topic="use-xini-in-a-maven-build.topic"/>
+        <toc-element topic="connect-an-editor-to-the-language-server.topic"/>
+        <toc-element topic="edit-xini-in-vs-code.topic"/>
+        <toc-element topic="edit-xini-in-intellij.topic"/>
+    </toc-element>
+    <toc-element topic="reference.topic">
+        <toc-element topic="diagnostic-codes.topic"/>
+        <toc-element topic="internal-errors.topic"/>
+        <toc-element toc-title="Diagnostics by area">
+            <toc-element topic="syntax-diagnostics.topic"/>
+            <toc-element topic="value-and-type-diagnostics.topic"/>
+            <toc-element topic="header-and-include-diagnostics.topic"/>
+            <toc-element topic="script-diagnostics.topic"/>
+            <toc-element topic="runtime-and-isolation-diagnostics.topic"/>
+            <toc-element topic="java-api-diagnostics.topic"/>
+            <toc-element topic="save-and-export-diagnostics.topic"/>
+            <toc-element topic="tooling-diagnostics.topic"/>
+        </toc-element>
+        <toc-element topic="command-line-options.topic"/>
+        <toc-element topic="limits-and-defaults.topic"/>
+        <toc-element topic="loader-profile-differences.topic"/>
+        <toc-element topic="stability-levels.topic"/>
+        <toc-element topic="glossary.topic"/>
+    </toc-element>
+</instance-profile>

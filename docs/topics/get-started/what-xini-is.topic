@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="what-xini-is" title="What XINI is">
+    <link-summary>Learn what XINI adds to INI, what it never does, and when another format fits better.</link-summary>
+    <p>XINI is a configuration language for Java applications that reads plain INI files and adds types, units, nested
+        sections, includes and checks. Use it when your application keeps its settings in INI files and you want
+        mistakes reported before the application starts.</p>
+    <chapter title="The same server in INI and XINI" id="same-server">
+        <p>The following file is the plain INI file of the game server <code>harbor</code>. XINI loads it
+            unchanged.</p>
+        <code-block lang="ini" src="samples/howto-migrate-before.ini"/>
+        <p>The next file is the same configuration in XINI. The marker <code>#xini 1</code> turns on the XINI
+            features, <code>port: int</code> gives the key a type, and <code>Ticks</code> is a
+            <tooltip term="unit">unit</tooltip> of game ticks.</p>
+        <code-block lang="ini" src="samples/howto-migrate-typed.xini"/>
+        <p>Notice two things. A value that does not fit its type, such as <code>port: int = "8080"</code>, is an
+            error with a line and column, not a surprise at run time. The value <code>60t</code> is a count of
+            ticks, not text.</p>
+    </chapter>
+    <chapter title="Two levels of one language" id="two-levels">
+        <p>Every file is read at one of two levels, which decide the features it can use. A file named
+            <path>.ini</path> stays plain INI until it carries the marker <code>#xini 1</code>, so an existing
+            file never changes its meaning by accident. <a href="language-levels.topic">Language levels</a> states
+            the rules.</p>
+        <p>The following table shows how a file gets its level.</p>
+                <table>
+            <tr>
+                <td>File</td>
+                <td>Level</td>
+                <td>What the file can use</td>
+            </tr>
+            <tr>
+                <td><path>server.ini</path> without a marker</td>
+                <td>INI</td>
+                <td>Sections, keys, values as text and comment lines that start with <code>;</code> or <code>#</code></td>
+            </tr>
+            <tr>
+                <td>Any file with <code>#xini 1</code> on line 1</td>
+                <td>XINI</td>
+                <td>Types, units, nested sections, includes, conditions and scripts</td>
+            </tr>
+            <tr>
+                <td><path>server.xini</path> without a marker</td>
+                <td>XINI</td>
+                <td>The same as a file with the marker, unless the application requires the marker</td>
+            </tr>
+        </table>
+        <p>At the INI level, XINI syntax means nothing. The line <code>port: int = 8080</code> in a plain INI file
+            defines a key whose name is <code>port: int</code>. Add the marker when you want the type.</p>
+    </chapter>
+    <chapter title="The INI promise" id="ini-promise">
+        <p>XINI keeps a fixed promise for plain INI files, named after its reference profile <code>INI-1</code>. A
+            file that conforms to that profile behaves as follows:</p>
+        <list>
+            <li>It loads without an error.</li>
+            <li>It yields the same section, key and text value as a plain INI reader.</li>
+            <li>It runs nothing and includes no other file.</li>
+            <li>It is written back byte for byte when no value changed.</li>
+        </list>
+        <p>Text that looks like XINI in a plain INI file, such as a directive or a script, stays inert text.</p>
+    </chapter>
+    <chapter title="What XINI never does on its own" id="what-it-does-not-do">
+        <p>A configuration file can come from a person you do not trust, so loading one has no side effects you did
+            not ask for. XINI reads the files you name. Their includes come from the directory of the file and from
+            the directories and sources you allow, and from nowhere else.</p>
+        <p>A script computes a value from other values, such as the number of players from the number of slots. It
+            runs only when the file requests it with <code>#scripts</code> and your application grants it; the
+            default grant is <code>deny</code>. A refused script leaves a warning at load, and reading the key it
+            computes fails with error <a href="java-api-diagnostics.topic" anchor="XINI5004"><code>XINI5004</code></a>.</p>
+        <p>A value marked <code>secret</code>, such as a database password, is masked everywhere except where your
+            program asks for it. <a href="mark-a-value-as-secret.topic" anchor="where-the-value-appears">Mark a value as
+            secret</a> lists those places.</p>
+    </chapter>
+    <chapter title="The parts" id="the-parts">
+        <p>You add one dependency, <code>%facade%</code>, and it brings the layers it needs. The other artifacts
+            are optional. <code>xini-isolation</code> runs scripts in a separate process, <code>xini-format</code> formats
+            files. The modules <code>xini-cli</code> and <code>xini-lsp</code> are tools you run, not libraries you add.</p>
+        <p><a href="stability-levels.topic">Stability levels</a> lists every module and which of its types are
+            stable.</p>
+    </chapter>
+    <chapter title="When to use something else" id="when-to-use-something-else">
+        <p>XINI is built for application settings that people edit by hand and that a Java program reads. Other
+            formats fit other jobs. The following table helps you choose.</p>
+        <table>
+            <tr>
+                <td>Your situation</td>
+                <td>Better choice</td>
+            </tr>
+            <tr>
+                <td>Settings read by programs in several languages</td>
+                <td>JSON, YAML or TOML, which every platform reads</td>
+            </tr>
+            <tr>
+                <td>Data exchanged between services, not edited by people</td>
+                <td>JSON or a binary format</td>
+            </tr>
+            <tr>
+                <td>A few flat keys and no wish for a dependency</td>
+                <td><code>java.util.Properties</code></td>
+            </tr>
+            <tr>
+                <td>Deep trees of objects and arrays</td>
+                <td>JSON or YAML; XINI sections stay shallow and readable</td>
+            </tr>
+            <tr>
+                <td>INI files that need types, units, checks or several files</td>
+                <td>XINI</td>
+            </tr>
+        </table>
+        <p>XINI can export its values as JSON, so another program can still read them. The command-line tool does
+            this with one command.</p>
+    </chapter>
+    <chapter title="Requirements" id="requirements">
+        <p>XINI needs Java %java% or later. It is an ordinary library on the class path: it needs no module path and
+            no command-line flag to open packages.</p>
+        <p>Plain INI files need no change. A <path>.ini</path> file uses XINI features only after you add the
+            marker, so you can move one file at a time. The next page shows how to add XINI to a project.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="install.topic">Add XINI to a project</a>
+            <a href="read-your-first-configuration.topic">Read your first configuration file</a>
+            <a href="migrate-from-ini.topic">Migrate an INI file to XINI</a>
+            <a href="declare-the-type-of-a-key.topic">Declare the type of a key</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

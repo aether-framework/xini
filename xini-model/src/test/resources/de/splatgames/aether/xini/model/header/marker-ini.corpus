@@ -1,0 +1,17 @@
+===
+marker-beats-extension
+:ok
+===
+#xini 1
+x: int = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+===
+no-marker-ini
+:ok
+===
+x = ${ 1 }
+---
+scripts none deny HEADER_SILENT
+x = ${ 1 }

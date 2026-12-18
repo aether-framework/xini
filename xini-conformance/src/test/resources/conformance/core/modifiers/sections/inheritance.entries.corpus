@@ -1,0 +1,93 @@
+===
+conflict
+:error
+===
+#xini 1
+read-only [server]
+host = example.org
+[server.http]
+port = 8080
+volatile hits = 0
+---
+server.host {read-only} = string example.org
+server.http.port {read-only} = int 8080
+server.http.hits {read-only volatile} = int 0
+section server {read-only}
+section server.http
+error XINI1302 6:1
+===
+without-conflict
+:ok
+===
+#xini 1
+read-only [server]
+host = example.org
+[server.http]
+port = 8080
+---
+server.host {read-only} = string example.org
+server.http.port {read-only} = int 8080
+section server {read-only}
+section server.http
+===
+header-after-key
+:ok
+===
+#xini 1
+[a]
+k = "value"
+secret [a]
+---
+a.k {secret} = ***
+section a
+section a {secret}
+warning XINI1203 4:9
+===
+secret-prefix
+:ok
+===
+#xini 1
+secret [db]
+password = value
+---
+db.password {secret} = ***
+section db {secret}
+===
+deprecated-prefix
+:ok
+===
+#xini 1
+deprecated("old") [api]
+port = 1
+---
+api.port {deprecated("old")} = int 1
+section api {deprecated("old")}
+===
+local-prefix
+:ok
+===
+#xini 1
+local [private]
+k = 1
+---
+section private {local}
+===
+open-prefix
+:ok
+===
+#xini 1
+open [public]
+k = 1
+---
+public.k {open} = int 1
+section public {open}
+===
+final-prefix
+:ok
+===
+#xini 1
+final [fixed]
+k = 1
+---
+fixed.k {final} = int 1
+section fixed {final}

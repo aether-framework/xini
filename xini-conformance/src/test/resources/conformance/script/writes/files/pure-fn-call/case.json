@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "root": "input.xini", "host": {"ceiling": "allow", "writes": true, "calls": [{"function": "a.f", "arguments": [2]}]}, "snapshots": ["diagnostics", "state"]}

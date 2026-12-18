@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="header-and-directives" title="Header and directives">
+    <link-summary>Every directive a XINI file can carry, where it stands, and which names are reserved.</link-summary>
+    <p>The <tooltip term="header">header</tooltip> holds the directive lines at the top of a XINI file. Each entry
+        gives a directive, its form and the conformance cases of <code>header/</code> that show it.</p>
+    <chapter title="Directive catalogue" id="catalogue">
+        <p>A directive is <code>#</code> followed directly by one of the following names.</p>
+        <deflist type="medium">
+            <def title="#xini VERSION" id="directive-xini">
+                <p>The marker, on the first line or on the second after a <code>#!</code> line
+                    (<code>level/shebang-marker-bom-crlf</code>). A <code>#xini</code> line anywhere else is
+                    <a href="syntax-diagnostics.topic" anchor="XINI0003"><code>XINI0003</code></a>
+                    (<code>names</code> <code>xini-line-end</code>).</p>
+            </def>
+            <def title="#module NAME" id="directive-module">
+                <p>One name for the file, such as <code>#module app.base</code>. A second name on the line is
+                    <a href="syntax-diagnostics.topic" anchor="XINI0220"><code>XINI0220</code></a>
+                    (<code>forms</code> <code>module-comment</code>, <code>module-two</code>).</p>
+            </def>
+            <def title="#include 'FILE' and #include? 'FILE'" id="directive-include">
+                <p>One quoted file name; <code>#include?</code> makes it optional (<code>forms</code>
+                    <code>include-angle</code>, <code>include-two</code>).</p>
+            </def>
+            <def title="#scripts MODE" id="directive-scripts">
+                <p>One word: <code>allow</code>, <code>text</code> or <code>deny</code>. Any other word is
+                    <a href="syntax-diagnostics.topic" anchor="XINI0240"><code>XINI0240</code></a>
+                    (<code>forms</code> <code>scripts-all</code>, <code>scripts/unknown-word</code>).</p>
+            </def>
+            <def title="#define NAME VALUE and #undef NAME" id="directive-define">
+                <p>Define or remove a symbol (<code>define.diagnostics.corpus</code>).</p>
+            </def>
+            <def title="#if CONDITION, #ifdef NAME, #ifndef NAME, #elif CONDITION, #else, #endif" id="directive-conditional">
+                <p>A conditional group (<code>names</code> <code>if-line-end</code>, <code>table</code>
+                    <code>row-16</code>, <code>row-21</code>).</p>
+            </def>
+            <def title="#error 'MESSAGE' and #warning 'MESSAGE'" id="directive-message">
+                <p>One quoted message, which <code>#error</code> reports as error
+                    <a href="header-and-include-diagnostics.topic" anchor="XINI1730"><code>XINI1730</code></a>
+                    (<code>active-error</code>, <code>messages</code>).</p>
+                <p>The <code>#warning</code> directive reports it as
+                    <a href="header-and-include-diagnostics.topic" anchor="XINI1731"><code>XINI1731</code></a>.</p>
+            </def>
+            <def title="#region LABEL and #endregion" id="directive-region">
+                <p>Editor folding marks. They nest, the label is optional, and they report nothing
+                    (<code>regions</code> <code>nested-balanced</code>, <code>inactive-region</code>).</p>
+            </def>
+        </deflist>
+        <p>Any other <code>#</code> line is a comment, except the reserved names and the attribute lines
+            <code>#[</code> and <code>#![</code>, which are
+            <a href="syntax-diagnostics.topic" anchor="XINI0052"><code>XINI0052</code></a> (<code>core/reserved</code>
+            <code>attribute-line</code>). Symbol values, conditions and inactive branches follow the rules of
+            <a href="conditionals.topic">conditionals</a>. The include page owns the rules for file names and
+            <tooltip term="module name">module names</tooltip>.</p>
+    </chapter>
+    <chapter title="A typical header" id="typical-header">
+        <p>The following <path>input.xini</path> uses five directives before its first section.</p>
+        <code-block lang="ini" src="samples/lg-header-normal-header.xini"/>
+        <p>The included <path>defaults.xini</path> holds the lower layer.</p>
+        <code-block lang="ini" src="samples/lg-header-normal-header-defaults.xini"/>
+        <p>Each line of the merged view gives the <tooltip term="path">path</tooltip>, the value, the winning site, the modifiers and the number of
+            layers that define the path. The symbol <code>TLS</code> activates <code>scheme</code>
+            (<code>catalogue</code> <code>normal-header</code>).</p>
+        <code-block lang="plain text" src="samples/lg-header-normal-header-merged.txt"/>
+    </chapter>
+    <chapter title="Header boundary" id="boundary">
+        <p>The header ends at the first line that is neither a directive nor a comment. Blank lines and comments
+            keep it open, and a key inside an inactive group ends it as well. In the following case the key
+            <code>k</code> sits in a <code>#if false</code> group.</p>
+        <code-block lang="ini" src="samples/lg-header-inactive-content-ends-header.xini"/>
+        <p>The <code>#include</code> after the group stands in the body and reports
+            <a href="syntax-diagnostics.topic" anchor="XINI0210"><code>XINI0210</code></a>. Each diagnostics line
+            gives the severity, the code and the line and column.</p>
+        <code-block lang="plain text" src="samples/lg-header-inactive-content-ends-header-expected.txt"/>
+        <p>An unparsable line also ends the header (<code>unparsable-ends-header</code>). A conditional group can start in
+            the header and close in the body (<code>group-crosses-boundary</code>).</p>
+    </chapter>
+    <chapter title="Placement rules" id="placement">
+        <p>Six directives stand only in the header. The following table lists the rule for each set.</p>
+        <table>
+            <tr>
+                <td>Rule</td>
+                <td>Directives</td>
+                <td>Code</td>
+                <td>Cases</td>
+            </tr>
+            <tr>
+                <td>Header only; in the body they have no effect</td>
+                <td><code>#include</code>, <code>#include?</code>, <code>#define</code>, <code>#undef</code>,
+                    <code>#scripts</code>, <code>#module</code></td>
+                <td><code>XINI0210</code></td>
+                <td><code>body.diagnostics.corpus</code>, <code>body-define-does-not-run</code></td>
+            </tr>
+            <tr>
+                <td>Not inside a conditional group</td>
+                <td><code>#scripts</code>, <code>#module</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0211"><code>XINI0211</code></a></td>
+                <td><code>scripts-in-conditional</code>, <code>module-in-conditional</code></td>
+            </tr>
+            <tr>
+                <td>At most once per file</td>
+                <td><code>#scripts</code>, <code>#module</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0212"><code>XINI0212</code></a></td>
+                <td><code>scripts-twice</code>, <code>module-twice</code></td>
+            </tr>
+        </table>
+        <p>The following file puts an include after the first section.</p>
+        <code-block lang="ini" src="samples/lg-header-include-in-body.xini"/>
+        <p>The rendered diagnostic points at the line where the header ended.</p>
+        <code-block lang="plain text" src="samples/lg-header-include-in-body-expected.txt"/>
+    </chapter>
+    <chapter title="Recognition and near misses" id="recognition">
+        <p>The name must follow <code>#</code> directly, in lower case, and end at a blank, the line end or
+            <code>(</code>. A blank after <code>#</code>, or <code>=</code> or <code>:</code> after the name, makes the
+            line a comment (<code>names</code> <code>*-equals</code>, <code>*-colon</code>,
+            <code>*-blank-after-hash</code>).</p>
+        <p>A comment that looks like a live directive is warning
+            <a href="syntax-diagnostics.topic" anchor="XINI0230"><code>XINI0230</code></a>. The following case misspells
+            <code>#include</code>.</p>
+        <code-block lang="ini" src="samples/lg-header-row-07.xini"/>
+        <p>The line stays a comment, and the load reports the warning on line 2.</p>
+        <code-block lang="plain text" src="samples/lg-header-row-07-expected.txt"/>
+        <p>The table lists the lines that are comments and the lines that warn.</p>
+        <table>
+            <tr>
+                <td>You write</td>
+                <td>Result</td>
+            </tr>
+            <tr>
+                <td><code>#INCLUDE 'base.xini'</code>, <code>#DEFINE X</code></td>
+                <td>Comment, <code>XINI0230</code> (<code>row-06</code>, <code>define-case</code>)</td>
+            </tr>
+            <tr>
+                <td><code>#include'base.xini'</code>, <code>#if!DEBUG</code>, <code>#endif;</code></td>
+                <td>Comment, <code>XINI0230</code> (<code>row-08</code>, <code>row-17</code>, <code>row-20</code>)</td>
+            </tr>
+            <tr>
+                <td><code>#elseif</code>, <code>#elsif</code>, <code>#fi</code>, <code>#end</code>,
+                    <code>#import</code></td>
+                <td>Comment, <code>XINI0230</code> (<code>row-19</code>, <code>elsif-alias</code>,
+                    <code>fi-alias</code>, <code>end-alias</code>, <code>import-alias</code>)</td>
+            </tr>
+            <tr>
+                <td><code># if this is set</code>, <code>#TODO</code>, <code>#port = 8080</code></td>
+                <td>Comment (<code>row-18</code>, <code>row-23</code>, <code>row-24</code>)</td>
+            </tr>
+            <tr>
+                <td><code>#include the certificate here</code></td>
+                <td>Malformed directive, <code>XINI0220</code> (<code>row-13</code>)</td>
+            </tr>
+        </table>
+        <p>A recognized name with a wrong argument is an error, not a comment. Inside <code>${ }</code> and
+            <code>script { }</code> a <code>#</code> line is
+            <a href="syntax-diagnostics.topic" anchor="XINI2004"><code>XINI2004</code></a>; inside a text block it is
+            text (<code>line-mode</code>).</p>
+    </chapter>
+    <chapter title="Script mode request" id="scripts-mode">
+        <p>The <code>#scripts</code> line requests a mode, and the host grants one. The effective mode is the lower of
+            the two, in the order <code>deny</code>, <code>text</code>, <code>allow</code>. A file without the line
+            requests <code>deny</code>, and a host that grants nothing grants <code>deny</code>.</p>
+        <p>The following file requests <code>allow</code> from a host that grants nothing.</p>
+        <code-block lang="ini" src="samples/lg-header-allow-silent.xini"/>
+        <p>The mode listing gives the file, the request, the grant, the effective mode, and <code>requested</code> when
+            the file has a <code>#scripts</code> line.</p>
+        <code-block lang="plain text" src="samples/lg-header-allow-silent-expected.txt"/>
+        <p>A grant lower than a written request also reports
+            <a href="header-and-include-diagnostics.topic" anchor="XINI0241"><code>XINI0241</code></a> as information.
+            Each of the sixteen pairs of request and grant has a case in <code>header/scripts</code>, such as
+            <code>request-text-grant-silent</code>.</p>
+        <p>A load under <code>deny</code> does not read the scripts of the file. A key typed with an enum of its
+            own <code>script</code> block is therefore
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a> there. The check
+            reads those scripts without running them, and reports no such finding.</p>
+    </chapter>
+    <chapter title="Reserved directive names" id="reserved">
+        <p>Eleven names have no function in language version 1 and are
+            <a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a> errors, in the header and in
+            the body. The table gives the replacement that the rendered help names.</p>
+        <table>
+            <tr>
+                <td>You wrote</td>
+                <td>What to write</td>
+                <td>Cases</td>
+            </tr>
+            <tr>
+                <td><code>#elifdef NAME</code></td>
+                <td><code>#elif defined(NAME)</code></td>
+                <td><code>reserved-help-elifdef</code></td>
+            </tr>
+            <tr>
+                <td><code>#elifndef NAME</code></td>
+                <td><code>#elif !defined(NAME)</code></td>
+                <td><code>reserved-help-elifndef</code></td>
+            </tr>
+            <tr>
+                <td><code>#once</code>, <code>#pragma</code></td>
+                <td>Nothing: every file is loaded once per load graph</td>
+                <td><code>reserved-help-once</code>, <code>reserved-help-pragma</code></td>
+            </tr>
+            <tr>
+                <td><code>#open</code></td>
+                <td><code>open</code> before a section header</td>
+                <td><code>reserved-help-open</code></td>
+            </tr>
+            <tr>
+                <td><code>#require</code>, <code>#schema</code>, <code>#strict</code></td>
+                <td>Nothing: reserved for a later language version</td>
+                <td><code>reserved-help-require</code>, <code>reserved-help-schema</code>,
+                    <code>reserved-help-strict</code></td>
+            </tr>
+            <tr>
+                <td><code>#feature</code>, <code>#preview</code>, <code>#unsafe</code></td>
+                <td>Nothing: remove the line</td>
+                <td><code>feature</code>, <code>preview</code>, <code>unsafe</code>,
+                    <code>reserved-help-unsafe</code></td>
+            </tr>
+        </table>
+        <p>The following file uses <code>#elifdef</code>.</p>
+        <code-block lang="ini" src="samples/lg-header-reserved-help-elifdef.xini"/>
+        <p>The rendered diagnostic names the form that works, with <code>NAME</code> standing for the symbol, here
+            <code>DEBUG</code>.</p>
+        <code-block lang="plain text" src="samples/lg-header-reserved-help-elifdef-expected.txt"/>
+        <p>Look-alikes such as <code>#Feature</code>, <code>#features</code> and <code>#review</code> are plain
+            comments with no warning. In an inactive branch a reserved name is a warning.</p>
+    </chapter>
+    <chapter title="Directives at INI level" id="ini-level">
+        <p>At INI level a directive line is a comment, and a reserved name reports nothing. The following
+            <code>ini-1/inert</code> input carries three reserved names.</p>
+        <code-block lang="ini" src="samples/lg-header-reserved-lifecycle-names.ini"/>
+        <p>Each line of the INI listing gives the section, the key, the occurrence and the value. The model holds
+            only the key, with no diagnostic.</p>
+        <code-block lang="plain text" src="samples/lg-header-reserved-lifecycle-names-expected.txt"/>
+        <p>The inert cases <code>include-directives</code> and <code>conditional-group</code> show the same for
+            <code>#include</code>, <code>#define</code> and <code>#if</code>. A <code>#xini</code> line outside the
+            marker position is the exception: it is warning
+            <a href="syntax-diagnostics.topic" anchor="XINI0004"><code>XINI0004</code></a>
+            (<code>marker-and-grant</code>).</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="includes-and-named-files.topic"/>
+            <a href="overriding.topic"/>
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

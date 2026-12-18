@@ -1,0 +1,7 @@
+error[XINI1406]: include cycle: mem:/input.xini -> mem:/input.xini
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'input.xini'
+  |          ^^^^^^^^^^^^
+  |
+  | = note: framework code: AN0402

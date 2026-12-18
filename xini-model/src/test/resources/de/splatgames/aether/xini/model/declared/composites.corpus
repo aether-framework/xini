@@ -1,0 +1,78 @@
+===
+empty-list
+:ok
+===
+l: List<int> = []
+---
+l: List<int> = List<int> []
+warning XINI0005 1:1
+===
+list-element
+:error
+===
+l: List<int> = [1, 2.5]
+---
+l: List<int> = List<double> [1, 2.5]
+warning XINI0005 1:1
+error XINI1102 1:16
+===
+list-decimal
+:ok
+===
+l: List<decimal> = [1, 2.50]
+---
+l: List<decimal> = List<decimal> [1, 2.50]
+warning XINI0005 1:1
+===
+nested
+:error
+===
+g: List<List<int>> = [[1, 2], [3L]]
+---
+g: List<List<int>> = List<List<long>> [[1, 2], [3L]]
+warning XINI0005 1:1
+error XINI1102 1:22
+===
+map
+:ok
+===
+w: Map<string, long> = { cpu = 2, io = 1 }
+---
+w: Map<string, long> = Map<string, long> { cpu = 2, io = 1 }
+warning XINI0005 1:1
+===
+map-value
+:error
+===
+w: Map<string, u8> = { cpu = 2, io = 300 }
+---
+w: Map<string, u8> = Map<string, int> { cpu = 2, io = 300 }
+warning XINI0005 1:1
+error XINI1104 1:22
+===
+scalar-for-list
+:error
+===
+x: List<int> = 5
+---
+x: List<int> = int 5
+warning XINI0005 1:1
+error XINI1102 1:16
+===
+list-for-scalar
+:error
+===
+x: int = [1]
+---
+x: int = List<int> [1]
+warning XINI0005 1:1
+error XINI1102 1:10
+===
+bare-element
+:error
+===
+l: List<bigint> = [123456789012345678901234567890]
+---
+warning XINI0005 1:1
+error XINI1011 1:20
+warning XINI1020 1:20

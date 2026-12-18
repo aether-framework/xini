@@ -1,0 +1,5 @@
+error[XINI4101]: no evaluated value was supplied for the computed key `n`
+ --> mem:/input.xini:3:1
+  |
+3 | n: int? = ${ None }
+  | ^ computed key

@@ -1,0 +1,17 @@
+evaluations total=0
+read a.v
+a.v = int 1
+evaluations a.v=1
+hits
+read a.v
+a.v = int 2
+evaluations a.v=2
+hits
+read a.s
+a.s = int 1
+evaluations a.s=1 a.v=2
+hits
+read a.s
+a.s = int 1
+evaluations a.s=1 a.v=2
+hits a.s=1

@@ -1,0 +1,4 @@
+#xini 1
+
+r: int = 1 # mem:/input.xini:3
+b: int = 2 # mem:/base.xini:2

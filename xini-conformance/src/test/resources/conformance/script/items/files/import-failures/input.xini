@@ -1,0 +1,11 @@
+#xini 1
+#scripts allow
+#include 'base.xini'
+#include 'deny.xini'
+script {
+  use absent.module::X as Absent;
+  use app.deny::X as Denied;
+  use app.base::Missing;
+  use app.base::Hidden;
+}
+v = ${ app.base::hidden() }

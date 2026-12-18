@@ -1,0 +1,6 @@
+file mem:/d.xini xini
+file mem:/b.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:2:10 include b.xini entered -> mem:/b.xini
+edge mem:/b.xini:2:10 include d.xini entered -> mem:/d.xini
+edge mem:/input.xini:3:10 include d.xini cached -> mem:/d.xini

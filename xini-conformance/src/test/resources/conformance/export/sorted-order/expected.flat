@@ -1,0 +1,11 @@
+#xini 1
+
+a: int = 2
+z: int = 1
+
+[s]
+k: int = 3
+
+[t]
+b: int = 2
+y: int = 1

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+unit Px: u16 { px = 1 }
+r = ${ let p: Px = 5px; -p }

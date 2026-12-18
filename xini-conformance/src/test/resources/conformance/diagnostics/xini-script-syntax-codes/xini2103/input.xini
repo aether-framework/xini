@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ match P { x: 1 } { _ => 0 } }

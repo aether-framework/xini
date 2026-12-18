@@ -1,0 +1,12 @@
+#xini 1
+; harbor - settings of the game server
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+
+[server]
+host = 0.0.0.0
+port: int = 8080
+motd = Welcome aboard
+
+[gameplay]
+respawn: Ticks = 60t
+delay = 40t

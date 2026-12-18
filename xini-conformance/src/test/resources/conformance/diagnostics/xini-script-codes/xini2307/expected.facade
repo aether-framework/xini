@@ -1,0 +1,2 @@
+error XINI2307 mem:/input.xini:4:24-4:31
+  help: join text by interpolation: `"...\\{x}"`

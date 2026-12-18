@@ -1,0 +1,162 @@
+===
+relative-section
+:error
+===
+#xini 1
+[.sub]
+---
+error XINI1210 2:2
+===
+array-section
+:error
+===
+#xini 1
+[[servers]]
+---
+error XINI1211 2:1
+===
+section-block
+:error
+===
+#xini 1
+[a] {
+---
+error XINI1212 2:5
+===
+git-qualifier
+:error
+===
+#xini 1
+[remote "origin"]
+---
+error XINI1213 2:9
+===
+annotation
+:error
+===
+#xini 1
+@secret
+---
+error XINI0050 2:1
+===
+append
+:error
+===
+#xini 1
+hosts += "c"
+---
+error XINI0051 2:7
+===
+template
+:error
+===
+#xini 1
+x = $"a ${b}"
+---
+error XINI1006 2:5
+===
+interpolation
+:error
+===
+#xini 1
+x = "\{a}"
+---
+error XINI2008 2:6
+===
+attribute-line
+:error
+===
+#xini 1
+#[derive(x)]
+---
+error XINI0052 2:1
+===
+file-attribute-line
+:error
+===
+#xini 1
+#![x]
+---
+error XINI0052 2:1
+===
+attribute-in-section
+:error
+===
+#xini 1
+[a]
+  #[x]
+k = 1
+---
+error XINI0052 3:3
+===
+attribute-spaced-is-comment
+:ok
+===
+#xini 1
+# [x]
+;[x]
+k = #[x]
+---
+===
+attribute-in-unit-body
+:error
+===
+#xini 1
+unit Mass {
+  #[x]
+  kg = 1
+}
+---
+error XINI0052 3:3
+===
+attribute-in-enum-like-body
+:error
+===
+#xini 1
+k = {
+  #[x]
+  a = 1
+}
+---
+error XINI0052 3:3
+===
+attribute-before-section
+:error
+===
+#xini 1
+#[x]
+[a]
+k = 1
+---
+error XINI0052 2:1
+===
+attribute-before-typed-entry
+:error
+===
+#xini 1
+#[x]
+k: int = 1
+---
+error XINI0052 2:1
+===
+attribute-commented-out-section
+:error
+===
+#xini 1
+[a]
+#[old-section]
+k = 1
+---
+error XINI0052 3:1
+===
+attribute-commented-out-list-element
+:error
+===
+#xini 1
+k = [
+  1,
+  #[2, 3],
+  4
+]
+---
+error XINI0052 4:3

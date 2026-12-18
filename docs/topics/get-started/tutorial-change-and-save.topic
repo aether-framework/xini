@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-change-and-save" title="Change a value and save the file">
+    <link-summary>Raise the player limit of a game server from Java and save it, with only that line changed.</link-summary>
+    <p>Raise the player limit of <code>harbor</code> from an admin command and write it back to its file. Part 7 of
+        seven adds one method that changes one line of <path>config/server.xini</path>. The following output is the
+        complete output of the finished program on a fresh copy of the files.</p>
+    <code-block lang="plain text" src="samples/tutorial-part7-output.txt"/>
+    <p><code>PT30S</code> and <code>PT5M</code> are the text forms of Java durations.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the program and the files of <a href="tutorial-bind-records.topic">Bind the configuration to
+            records</a>. The directory <path>config/</path> holds <path>server.ini</path> from part 1 and the three
+            files of part 5.</p>
+        <p>The save writes the file in place. Try it on a copy of <path>config/</path>.</p>
+    </chapter>
+    <chapter title="Change and save the value" id="change-and-save">
+        <p>One method sets the value and saves it. The program prints what the save wrote.</p>
+        <procedure title="Set the player limit and save it" id="set-and-save">
+            <step>
+                <p>Add the method. It sets <code>server.max_players</code>, which is checked against the declared <code>int</code>, and saves. <code>trySave()</code> reports a failure as data. The written files are absolute paths, so the method keeps their names.</p>
+                <code-block lang="java" src="regions/tutorialPart7.java"/>
+            </step>
+            <step>
+                <p>Print its result from <code>main</code>.</p>
+                <code-block lang="java" src="regions/tutorialRun7.java"/>
+            </step>
+            <step>
+                <p>Run the program. The last line is <code>[128, [server.xini]]</code>: the limit and the one file the save wrote. The part 6 line still shows <code>64</code>, because it ran before the save.</p>
+            </step>
+            <step>
+                <p>Open <path>config/server.xini</path>. The line <code>max_players: int = 64</code> reads <code>max_players: int = 128</code>, and every other line stays as it was, with its comments and includes.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Watch out for a change that is not saved" id="never-saved">
+        <p><code>set</code> changes the value in memory only. The file changes when <code>save()</code> or <code>trySave()</code> runs, so a program that only sets a value loses it at the next start.</p>
+        <p>Text for the <code>int</code> key throws <code>XiniTypeException</code> with
+            <a href="save-and-export-diagnostics.topic#XINI4001"><code>XINI4001</code></a>, and the value stays as
+            it was. The <tooltip term="modifier">modifiers</tooltip> <code>volatile</code> and
+            <code>read-only</code> change what a save does with a key; <a href="modifiers.topic">Modifiers</a>
+            describes them.</p>
+    </chapter>
+    <chapter title="Complete code of part 7" id="complete-code">
+        <p>The complete code lets you start again from here if a step went wrong. The files of <path>config/</path> are the files of part 5. The following block holds the method, which joins the class <code>HarborTutorial</code>.</p>
+        <code-block lang="java" src="regions/tutorialPart7.java" collapsible="true"
+                    collapsed-title="HarborTutorial.part7"/>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>The <code>harbor</code> program started with a plain INI file. Its settings have types and units, stand in nested sections, are split over three files and bind to records. In this last part, an admin command changes one setting and saves it without touching anything else in the files.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+        <category ref="tasks">
+            <a href="change-and-save-a-configuration.topic">Change and save a configuration</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

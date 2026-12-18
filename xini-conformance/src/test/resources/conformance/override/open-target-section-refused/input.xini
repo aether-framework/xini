@@ -1,0 +1,6 @@
+#xini 1
+#module app.x
+#scripts allow
+#include 'base.xini'
+[hooks]
+override a = ${ 2 }

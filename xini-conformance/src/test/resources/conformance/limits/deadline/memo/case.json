@@ -1,0 +1,21 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "ok",
+  "root": "input.xini",
+  "snapshots": [
+    "diagnostics",
+    "memo"
+  ],
+  "host": {
+    "ceiling": "allow",
+    "sequence": [
+      "read a.v",
+      "read a.v"
+    ],
+    "limits": {
+      "steps": 9223372036854775807,
+      "deadlineMillis": 200
+    }
+  }
+}

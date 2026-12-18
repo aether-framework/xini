@@ -1,0 +1,5 @@
+#xini 1
+# this machine runs a second server beside the first
+
+[server]
+port = 9090

@@ -1,0 +1,11 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+d: app.game::Ticks = ${ 30.sec }
+e = ${ let x: app.low::Lives = 1life; x }
+f = ${ app.game::Ticks::sec(3) }
+g = ${ app.txt::Px::MAX }
+h = ${ 30.sec }

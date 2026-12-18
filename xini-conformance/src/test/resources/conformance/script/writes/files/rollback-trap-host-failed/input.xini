@@ -1,0 +1,11 @@
+#xini 1
+#scripts allow
+script {
+  extern fn boom(s: string) -> int;
+}
+[a]
+x: int = 1
+mut fn w(n: int) {
+  self.x = 5;
+  self.x = host::boom("s");
+}

@@ -1,0 +1,30 @@
+FILE@0..19
+  SECTION@0..9
+    SECTION_HEADER@0..3
+      L_BRACKET@0..1 "["
+      R_BRACKET@1..2 "]"
+      NEWLINE@2..3 "\n"
+    ENTRY@3..9
+      KEY_TEXT@3..4 "a"
+      WHITESPACE@4..5 " "
+      EQUALS@5..6 "="
+      WHITESPACE@6..7 " "
+      PLAIN_VALUE@7..9
+        BARE_VALUE@7..8 "1"
+        NEWLINE@8..9 "\n"
+  SECTION@9..19
+    SECTION_HEADER@9..13
+      L_BRACKET@9..10 "["
+      SECTION_TEXT@10..11 "s"
+      R_BRACKET@11..12 "]"
+      NEWLINE@12..13 "\n"
+    ENTRY@13..19
+      KEY_TEXT@13..14 "b"
+      WHITESPACE@14..15 " "
+      EQUALS@15..16 "="
+      WHITESPACE@16..17 " "
+      PLAIN_VALUE@17..19
+        BARE_VALUE@17..18 "2"
+        NEWLINE@18..19 "\n"
+  EOF@19..19 ""
+warning[XINI1218]@0..2: an empty section name selects the root section

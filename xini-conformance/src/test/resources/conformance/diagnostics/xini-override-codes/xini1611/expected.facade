@@ -1,0 +1,2 @@
+warning XINI1611 mem:/b.xini:2:10-2:15
+  help: include the defining file from the overriding file

@@ -1,0 +1,5 @@
+evaluations total=0
+read a.ok
+a.ok = int 1
+evaluations a.ok=1
+hits

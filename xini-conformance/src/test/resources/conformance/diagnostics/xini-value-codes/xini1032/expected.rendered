@@ -1,0 +1,7 @@
+warning[XINI1032]: `40t` is text, not a `T`; `delay` has no declared type
+ --> mem:/input.xini:2:9
+  |
+2 | delay = 40t
+  |         ^^^
+  |
+  | = help: declare `delay: T`

@@ -1,0 +1,6 @@
+2[s]
+Host: example.org
+list = a
+  ; c
+  b
+title = "x"

@@ -1,0 +1,2 @@
+port: int = 8080
+max_players: int = 64

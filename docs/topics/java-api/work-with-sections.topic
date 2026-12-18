@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="work-with-sections" title="Work with sections">
+    <link-summary>Read the keys of one section with short paths, walk its sub-sections and list what it holds.</link-summary>
+    <p>Take the view of one section, such as <code>[world]</code>, and read its keys and sub-sections with paths
+        relative to it.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency.</p>
+        <p>You need a loaded configuration, as <a href="load-a-configuration.topic">Load a configuration</a> shows.
+            The examples parse the world sections of a game server from a short text, so that each one shows the
+            file it reads.</p>
+    </chapter>
+    <p>The procedure reads the name and the spawn point of a world.</p>
+    <procedure title="Read the keys of the world section" id="read-the-world-section">
+        <step>
+            <p>Call <code>section</code> with the <tooltip term="path">path</tooltip> of the section, then
+                call the getters of the view with a path relative to it. A path can reach into a sub-section, as
+                <code>spawn.x</code> does.</p>
+            <code-block lang="java" src="regions/sectionWorld.java"/>
+        </step>
+        <step>
+            <p>Run the code and check the values. It returns <code>Avalon</code> and <code>120</code>.</p>
+        </step>
+    </procedure>
+    <p>A section view is a
+        <a href="%api%/de/splatgames/aether/xini/XiniSection.html"><code>XiniSection</code></a> with the same
+        getters as the configuration. A view reads the current values of a live configuration, as
+        <a href="how-a-configuration-is-loaded.topic#live-and-snapshot">How a configuration is loaded</a>
+        shows.</p>
+    <chapter title="Walk the sub-sections" id="walk-the-sub-sections">
+        <p>Call <code>sections()</code> to get the sections exactly one level under a view, in the order in which the
+            file first names them. The <code>name()</code> of each is its last path segment. Take the view of one sub-section
+            with <code>section</code> on the view of its parent. It reads relative to the sub-section.</p>
+        <code-block lang="java" src="regions/sectionSubView.java"/>
+        <p>The example returns <code>-40</code>, the key <code>z</code> of <code>[world.spawn]</code>. Walking all
+            sub-sections gives each view in turn.</p>
+        <code-block lang="java" src="regions/sectionChildren.java"/>
+        <p>The example returns <code>overworld</code> with <code>6000</code>, <code>nether</code> with
+            <code>750</code> and <code>lobby</code> without a value. The <tooltip term="header">header</tooltip> <code>[world.lobby]</code> holds no
+            key, but the list names it, so check <code>isEmpty()</code> before you rely on a key.</p>
+    </chapter>
+    <chapter title="List what a section holds" id="list-what-a-section-holds">
+        <p>Call <code>ownKeys()</code> for the keys directly in a section, <code>keys()</code> for every key
+            under it, and <code>toMap()</code> for every key with its value.</p>
+        <code-block lang="java" src="regions/sectionListing.java"/>
+        <p>The example returns <code>[name]</code>, <code>[name, spawn.x]</code> and
+            <code>{name=Avalon, spawn.x=120}</code>. Keys are relative to the view and follow the file order, and
+            you can pass each one back to a getter of the same view. A <code>secret</code> value stays masked in
+            the map; read it with a typed getter.</p>
+    </chapter>
+    <chapter title="XINI5000: the section does not exist" id="section-does-not-exist">
+        <p>The most likely failure is a section that no header of the file names.
+            <code>section</code> does not fail for a missing section: it returns a view whose <code>exists()</code>
+            is <code>false</code>. Its getters fail or fall back as for an absent key. A malformed or too long
+            path throws <code>IllegalArgumentException</code>.</p>
+        <p>In a plain INI file a header such as
+            <code>[server.tls]</code> is one section name; see
+            <a href="sections-and-paths.topic#header-segments">Sections and paths</a>.</p>
+        <p>Call <code>requireSection</code> to fail at once with
+            <a href="java-api-diagnostics.topic#XINI5000"><code>XINI5000</code></a>.</p>
+        <code-block lang="java" src="regions/sectionMissing.java"/>
+        <p>The example returns <code>false</code> and <code>XINI5000</code>. The message says
+            <code>key `lobby` does not exist</code> and adds the note
+            <code>no header names `lobby` and no key lies below it</code>. Check the spelling of the section
+            in the file and in your code.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="read-typed-values.topic">Read typed values</a>
+            <a href="bind-a-configuration-to-records.topic">Bind a configuration to records</a>
+            <a href="reload-a-configuration.topic">Reload a configuration and follow changes</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

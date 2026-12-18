@@ -1,0 +1,106 @@
+===
+parse-integers
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+plain = ${ match "8080".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+leading_zero = ${ match "08080".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err(\{e})" } }
+hex = ${ match "0xFF".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+octal = ${ match "0o17".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+binary = ${ match "0b1010".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+underscore = ${ match "1_000".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+double_underscore = ${ match "1__000".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+trailing_underscore = ${ match "1_".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+negative = ${ match "-5".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+int_max = ${ match "2147483647".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+int_beyond = ${ match "2147483648".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+long_suffix = ${ match "42L".parse<long>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+long_suffix_as_int = ${ match "42L".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+width_suffix = ${ match "42u8".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+u8_max = ${ match "255".parse<u8>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+u8_beyond = ${ match "256".parse<u8>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+u8_negative = ${ match "-1".parse<u8>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+i8_min = ${ match "-128".parse<i8>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+i8_below = ${ match "-129".parse<i8>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+u64_max = ${ match "18446744073709551615".parse<u64>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+blank = ${ match " 42".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+empty = ${ match "".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+fraction_as_int = ${ match "1.5".parse<int>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+---
+a.plain = string Ok(8080)
+a.leading_zero = string Err(leading zero in '08080')
+a.hex = string Ok(255)
+a.octal = string Ok(15)
+a.binary = string Ok(10)
+a.underscore = string Ok(1000)
+a.double_underscore = string Err
+a.trailing_underscore = string Err
+a.negative = string Ok(-5)
+a.int_max = string Ok(2147483647)
+a.int_beyond = string Err
+a.long_suffix = string Ok(42)
+a.long_suffix_as_int = string Err
+a.width_suffix = string Err
+a.u8_max = string Ok(255)
+a.u8_beyond = string Err
+a.u8_negative = string Err
+a.i8_min = string Ok(-128)
+a.i8_below = string Err
+a.u64_max = string Ok(18446744073709551615)
+a.blank = string Err
+a.empty = string Err
+a.fraction_as_int = string Err
+===
+parse-floats
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+decimal = ${ match "1.5".parse<double>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+exponent = ${ match "1e3".parse<double>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+nan = ${ match "NaN".parse<double>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+infinity = ${ match "Infinity".parse<double>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+float_suffix = ${ match "1.5F".parse<float>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+double_suffix = ${ match "30d".parse<double>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+integer_text = ${ match "3".parse<double>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+word = ${ match "one".parse<double>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+---
+a.decimal = string Ok(1.5)
+a.exponent = string Ok(1000.0)
+a.nan = string Ok(NaN)
+a.infinity = string Ok(Infinity)
+a.float_suffix = string Ok(1.5)
+a.double_suffix = string Ok(30.0)
+a.integer_text = string Ok(3.0)
+a.word = string Err
+===
+parse-others
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+bool_true = ${ match "true".parse<bool>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+bool_capital = ${ match "True".parse<bool>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+bool_digit = ${ match "1".parse<bool>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+char_one = ${ match "x".parse<char>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+char_two = ${ match "xy".parse<char>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+char_empty = ${ match "".parse<char>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+duration = ${ match "250ms".parse<duration>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+duration_bare = ${ match "250".parse<duration>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+size = ${ match "10MB".parse<size>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+size_bare = ${ match "10".parse<size>() { Ok(v) => "Ok(\{v})", Err(e) => "Err" } }
+---
+a.bool_true = string Ok(true)
+a.bool_capital = string Err
+a.bool_digit = string Err
+a.char_one = string Ok(x)
+a.char_two = string Err
+a.char_empty = string Err
+a.duration = string Ok(250ms)
+a.duration_bare = string Err
+a.size = string Ok(10MB)
+a.size_bare = string Err

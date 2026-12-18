@@ -1,0 +1,12 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+script {
+    use app.low::Secret;
+    use app.game::Hidden;
+    use app.low::Nothing;
+    use app.game::Nope;
+}

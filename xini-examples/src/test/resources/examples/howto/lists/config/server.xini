@@ -1,0 +1,6 @@
+#xini 1
+
+[server]
+admins = ["ada", "grace"]
+ports = [8080, 8443]
+limits = { chat_per_minute = 30, uploads_per_hour = 10 }

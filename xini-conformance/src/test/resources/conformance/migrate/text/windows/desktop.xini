@@ -1,0 +1,14 @@
+#xini 1
+[".ShellClassInfo"]
+IconResource = C:\Windows\System32\SHELL32.dll,4
+InfoTip = Project files; do not move
+"#note" =
+ConfirmFileOp = 0
+;confirmfileop=1
+[ViewState]
+Mode =
+Vid =
+FolderType = Documents
+[ViewState]
+;Extra=1
+; trailing comment

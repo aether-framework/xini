@@ -1,0 +1,300 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
+import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
+import de.splatgames.aether.nodes.source.SourceId;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
+import de.splatgames.aether.xini.model.secret.SecretSummaries;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Publishes the diagnostics of the XINI model for an open editor document.
+ *
+ * <p>Each call opens an {@link XiniEditorLoad} of the document, collects the diagnostics the model and the script check
+ * accumulate for the whole load, translates them to the host's source map and emits them. These are the same query
+ * definitions the library runs when it loads a file, so the editor shows what a load would report: syntax, header,
+ * include, condition, modifier, type and value findings and, for files that request scripts, the script checks, with
+ * findings in inactive conditional branches demoted the way the model demotes them. A diagnostic that both checks
+ * reach is published once. The host's own parse reports nothing, so no finding is published twice. No script runs.
+ *
+ * <p>A diagnostic anchored in an included file is published on that file; the host unions the contributions of every
+ * open document that includes it and removes equal ones. A document that does not resolve yields no diagnostics.
+ *
+ * <p>Four things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
+ * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
+ * of the host that will load the file, and a configuration is not wrong because the editor lacks them; symbols set in
+ * the editor settings (see {@link EditorSymbols}) are seen. When the load writes a {@code secret} and one of the
+ * diagnostics of the check fails it, hidden ones included, every shown diagnostic of the check is published in the
+ * summary form of {@link SecretSummaries}, the rule the library applies when it renders such a load, because a message
+ * can quote secret text that no mask of the source covers. The body of every branch not taken in the root document is
+ * one {@code XINI7200} hint tagged {@link DiagnosticTag#UNNECESSARY}, which clients grey. And one check publishes at
+ * most {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first, followed by one {@code XINI7201} at the start of
+ * the root that counts the rest, over every file of the check.
+ *
+ * <p>Each open file is checked as its own root: a {@code secret} written by a root summarises the diagnostics of that
+ * root's check, but not the check of an included file that is open too, which publishes what a load of that file alone
+ * would report. The client already holds the text of every open file.
+ *
+ * <p>Nothing is caught: a cancellation of a superseded revision travels to the host, which publishes nothing for it,
+ * and any other exception is reported by the host as a provider failure. The collection, translation and emission poll
+ * the context's cancellation every 1,024 diagnostics.
+ *
+ * <h2>Thread safety</h2>
+ * Stateless and thread-safe; all state of a call lives in its load.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Internal
+public final class XiniDiagnostics implements DiagnosticsProvider {
+
+    /**
+     * The shared stateless provider.
+     */
+    @NotNull
+    public static final XiniDiagnostics INSTANCE = new XiniDiagnostics();
+
+    /**
+     * Largest number of diagnostics one check publishes, inactive hints included, before the {@code XINI7201} that
+     * counts the rest.
+     *
+     * <p>The bound protects the host's memo of each check, which lives as long as the document is open; the language
+     * server's own limit per published file still applies on top of it.
+     */
+    public static final int MAX_DIAGNOSTICS = 1_000;
+
+    /**
+     * Message of an uncoded diagnostic in a check whose diagnostics are shown as summaries.
+     */
+    @NotNull
+    private static final String UNCODED_SUMMARY = "internal error";
+
+    /**
+     * Number of diagnostics between cancellation polls.
+     */
+    private static final int POLL_INTERVAL = 1_024;
+
+    /**
+     * Prevents construction outside the shared instance.
+     */
+    private XiniDiagnostics() {
+    }
+
+    /**
+     * Checks the context's document with the XINI model and emits its translated diagnostics.
+     *
+     * @param context active tracked feature context
+     * @param diagnostics open host collector
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Override
+    public void diagnostics(@NotNull final FeatureContext context, @NotNull final Diagnostics diagnostics) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        final Cancellation cancellation = context.cancellation();
+        cancellation.checkCancelled();
+        final XiniEditorLoad load = XiniEditorLoad.open(context);
+        if (!load.isLoaded()) {
+            return;
+        }
+        final Set<Diagnostic> collected = new LinkedHashSet<>(load.evaluator().accumulated(
+                XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+        collected.addAll(load.evaluator().accumulated(
+                XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+        final List<Diagnostic> filtered = new ArrayList<>(collected.size());
+        int count = 0;
+        for (final Diagnostic diagnostic : collected) {
+            if (count++ % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            if (!isHidden(diagnostic.code())) {
+                filtered.add(diagnostic);
+            }
+        }
+        final List<Diagnostic> shown;
+        if (SecretSummaries.summarise(load.graph(), DiagnosticList.of(new ArrayList<>(collected)), cancellation)) {
+            shown = new ArrayList<>(filtered.size());
+            count = 0;
+            for (final Diagnostic diagnostic : filtered) {
+                if (count++ % POLL_INTERVAL == 0) {
+                    cancellation.checkCancelled();
+                }
+                shown.add(summary(diagnostic));
+            }
+        } else {
+            shown = filtered;
+        }
+        shown.addAll(inactiveHints(load));
+        final List<Diagnostic> kept = bound(shown, cancellation);
+        count = 0;
+        for (final Diagnostic diagnostic : kept) {
+            if (count++ % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            diagnostics.emit(HostDiagnostics.translate(diagnostic, load));
+        }
+        if (kept.size() < shown.size()) {
+            diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
+                    XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", shown.size() - kept.size()))).build());
+        }
+    }
+
+    /**
+     * Returns one {@code XINI7200} hint for each range of the root document that is greyed as inactive.
+     *
+     * <p>Only the root document of the check gets hints: an included file is greyed by its own check when it is open,
+     * under the symbols its own load sees. A root that could not be read has no document and no hints.
+     *
+     * @param load load of the check
+     * @return hints anchored in the model's unit of the root document, ascending
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private static List<Diagnostic> inactiveHints(@NotNull final XiniEditorLoad load) {
+        final XiniDocument root = load.graph().root();
+        if (root == null) {
+            return List.of();
+        }
+        final List<TextRange> ranges = InactiveRegions.of(load);
+        final List<Diagnostic> hints = new ArrayList<>(ranges.size());
+        final SourceId unit = root.unit().id();
+        for (final TextRange range : ranges) {
+            hints.add(Diagnostic.builder(XiniLspCodes.INACTIVE_BRANCH, XiniLspCodes.INACTIVE_BRANCH.message())
+                    .primary(new Span(unit, range.start(), range.end()), null)
+                    .tag(DiagnosticTag.UNNECESSARY)
+                    .build());
+        }
+        return hints;
+    }
+
+    /**
+     * Keeps at most {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first.
+     *
+     * <p>The kept diagnostics are those a stable sort by descending severity would put first: every diagnostic of a
+     * more severe level before any of a less severe one, and within the level that is cut, the earliest. They keep
+     * their accumulation order, so a check that is cut publishes the same relative order as one that is not.
+     *
+     * @param shown filtered diagnostics in accumulation order
+     * @param cancellation token polled every 1,024 diagnostics
+     * @return {@code shown} itself when it fits, otherwise the kept diagnostics in accumulation order
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static List<Diagnostic> bound(@NotNull final List<Diagnostic> shown, @NotNull final Cancellation cancellation) {
+        if (shown.size() <= MAX_DIAGNOSTICS) {
+            return shown;
+        }
+        final Severity[] levels = Severity.values();
+        final int[] perLevel = new int[levels.length];
+        int count = 0;
+        for (final Diagnostic diagnostic : shown) {
+            if (count++ % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            perLevel[diagnostic.severity().ordinal()]++;
+        }
+        final int[] quota = new int[levels.length];
+        int remaining = MAX_DIAGNOSTICS;
+        for (int level = levels.length - 1; level >= 0; level--) {
+            quota[level] = Math.min(perLevel[level], remaining);
+            remaining -= quota[level];
+        }
+        final List<Diagnostic> kept = new ArrayList<>(MAX_DIAGNOSTICS);
+        count = 0;
+        for (final Diagnostic diagnostic : shown) {
+            if (count++ % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            final int level = diagnostic.severity().ordinal();
+            if (quota[level] > 0) {
+                quota[level]--;
+                kept.add(diagnostic);
+            }
+        }
+        return kept;
+    }
+
+    /**
+     * Returns whether a code is one the editor does not show.
+     *
+     * <p>The undefined-symbol error depends on the symbols of the host that will load the file, and the host-grant
+     * findings {@code XINI2610} to {@code XINI2613} on what that host registers and grants; the editor knows neither,
+     * and a file is not wrong because the editor lacks them.
+     *
+     * @param code code of a diagnostic, or {@code null} for an uncoded one
+     * @return whether a diagnostic with this code is dropped
+     */
+    private static boolean isHidden(@Nullable final DiagnosticCode code) {
+        return code == XiniPreprocessCodes.UNDEFINED_SYMBOL
+                || code == XiniScriptCodes.WRITE_NOT_GRANTED
+                || code == XiniScriptCodes.HOST_FUNCTION_NOT_REGISTERED
+                || code == XiniScriptCodes.HOST_SIGNATURE_DIFFERS
+                || code == XiniScriptCodes.CAPABILITY_NOT_GRANTED;
+    }
+
+    /**
+     * Returns one diagnostic of a check that writes a secret and fails, in summary form.
+     *
+     * <p>A coded diagnostic gets the form the library gives it when it renders such a load. An uncoded one, a defect
+     * report of the framework, keeps only its severity, its label spans and a fixed message.
+     *
+     * @param diagnostic filtered diagnostic of the check
+     * @return the summary diagnostic
+     */
+    @NotNull
+    private static Diagnostic summary(@NotNull final Diagnostic diagnostic) {
+        final DiagnosticCode code = diagnostic.code();
+        if (code != null) {
+            return SecretSummaries.summary(diagnostic, code);
+        }
+        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), Message.text(UNCODED_SUMMARY));
+        for (final Label label : diagnostic.labels()) {
+            Objects.requireNonNull(builder.label(new Label(
+                    label.span(), null, label.style())), "summary builder");
+        }
+        return builder.build();
+    }
+}

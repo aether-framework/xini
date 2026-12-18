@@ -1,0 +1,70 @@
+===
+closure-never-used
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let f = |x| x; 1 }
+---
+warning XINI2801 4:12
+error XINI2304 4:17
+===
+closure-used
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let f = |x| x; f(1) }
+---
+===
+empty-list
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let l = []; 1 }
+---
+error XINI2304 4:12
+warning XINI2801 4:12
+===
+empty-list-annotated
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let l: List<int> = []; l.len() }
+---
+===
+none-alone
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let o = None; 1 }
+---
+error XINI2304 4:12
+warning XINI2801 4:12
+===
+none-annotated
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a: int? = ${ let o: int? = None; o }
+---
+===
+no-let-generalisation
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let f = |x| x; f(1); f("a") }
+---
+error XINI2301 4:31

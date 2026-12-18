@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+a: long = ${ match root.get("b") { Some(Value::Int(v)) => v, _ => 0L } }
+b: long = ${ self.a }

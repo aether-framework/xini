@@ -1,0 +1,1 @@
+a = list fixed List<Ticks> [-1800, 10, 1000] | [-1minute30sec, 0.5sec, 1_000t]

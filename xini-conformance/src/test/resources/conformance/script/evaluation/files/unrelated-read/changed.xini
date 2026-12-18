@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+w: int = 8
+y: int = ${ self.x + 1 }
+z: int = ${ self.y * 2 }

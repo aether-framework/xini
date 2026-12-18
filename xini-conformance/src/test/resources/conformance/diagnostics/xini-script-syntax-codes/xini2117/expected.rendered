@@ -1,0 +1,7 @@
+error[XINI2117]: a unit declaration stands at file level, outside `script { }`
+ --> mem:/input.xini:4:5
+  |
+4 |     unit Ticks: long { t = 1 }
+  |     ^^^^
+  |
+  | = help: a unit declaration stands at file level, outside `script { }`

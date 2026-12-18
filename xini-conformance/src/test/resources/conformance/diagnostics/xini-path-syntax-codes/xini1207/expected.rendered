@@ -1,0 +1,5 @@
+error[XINI1207]: bidirectional control character in a name
+ --> mem:/input.xini:2:2
+  |
+2 | a<U+202E> = 1
+  |  ^^^^^^^^

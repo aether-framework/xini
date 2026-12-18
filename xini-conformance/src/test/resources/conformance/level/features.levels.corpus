@@ -1,0 +1,541 @@
+===
+semicolon-comment
+:ok
+===
+; note
+k = 1
+---
+ini:
+	k	0	=1
+xini:
+k = int 1
+===
+hash-comment
+:ok
+===
+# note
+k = 1
+---
+ini:
+	k	0	=1
+xini:
+k = int 1
+===
+inline-comment
+:ok
+===
+port = 1 ; note
+---
+ini:
+	port	0	=1 ; note
+xini:
+port = int 1
+===
+second-marker-after-note
+:error
+===
+; first line
+#xini 1
+k = 1
+---
+ini:
+	k	0	=1
+warning XINI0004 2
+xini:
+k = int 1
+error XINI0003 3:1
+===
+header-directives
+:ok
+===
+#module app.base
+#include? 'local.xini'
+#scripts allow
+#define NAME "value"
+k = 1
+---
+ini:
+	k	0	=1
+xini:
+k = int 1
+===
+conditional-directives
+:ok
+===
+#if true
+k = 1
+#elif false
+k = 2
+#else
+k = 3
+#endif
+---
+ini:
+	k	0	=1
+	k	1	=2
+	k	2	=3
+warning XINI1202 4
+warning XINI1202 6
+xini:
+k = int 1
+===
+flat-section
+:ok
+===
+[server]
+port = 1
+---
+ini:
+server	port	0	=1
+xini:
+server.port = int 1
+section server
+===
+hierarchical-section
+:ok
+===
+[server.http]
+port = 1
+---
+ini:
+server.http	port	0	=1
+xini:
+server.http.port = int 1
+section server.http
+===
+quoted-segment
+:ok
+===
+[a."b.c"]
+k = 1
+---
+ini:
+a."b.c"	k	0	=1
+xini:
+a."b.c".k = int 1
+section a."b.c"
+===
+dotted-key
+:ok
+===
+http.port = 1
+---
+ini:
+	http.port	0	=1
+xini:
+http.port = int 1
+===
+dotted-key-then-section
+:error
+===
+http.port = 1
+[http]
+port = 2
+---
+ini:
+	http.port	0	=1
+http	port	0	=2
+xini:
+http.port = int 2
+section http
+error XINI1201 4:1
+===
+root-section-keys
+:ok
+===
+name = x
+[a]
+k = 1
+---
+ini:
+	name	0	=x
+a	k	0	=1
+xini:
+name = string x
+a.k = int 1
+section a
+===
+key-with-blanks
+:error
+===
+indent size = 2
+---
+ini:
+	indent size	0	=2
+xini:
+error XINI1300 2:1
+===
+key-without-equals
+:error
+===
+flag
+---
+ini:
+	flag	0	-
+warning XINI0022 1
+xini:
+flag -
+error XINI0023 2:1
+===
+empty-value
+:ok
+===
+x =
+---
+ini:
+	x	0	=
+xini:
+x = string
+===
+duplicate-key
+:error
+===
+a = 1
+a = 2
+---
+ini:
+	a	0	=1
+	a	1	=2
+warning XINI1202 2
+xini:
+a = int 2
+error XINI1201 3:1
+===
+reopened-section
+:ok
+===
+[a]
+k = 1
+[b]
+m = 2
+[a]
+n = 3
+---
+ini:
+a	k	0	=1
+b	m	0	=2
+a	n	0	=3
+xini:
+a.k = int 1
+b.m = int 2
+a.n = int 3
+section a
+section b
+section a
+warning XINI1203 6:2
+===
+typed-literal-inference
+:ok
+===
+port = 8080
+---
+ini:
+	port	0	=8080
+xini:
+port = int 8080
+===
+string-with-escapes
+:ok
+===
+t = "a\tb"
+---
+ini:
+	t	0	=a\\tb
+xini:
+t = string a\u{0009}b
+===
+raw-string
+:ok
+===
+p = 'C:\x'
+---
+ini:
+	p	0	=C:\\x
+xini:
+p = string C:\\x
+===
+text-block
+:ok
+===
+t = """
+  one
+  two
+  """
+---
+ini:
+	t	0	="
+	one	0	-
+	two	0	-
+	"""	0	-
+warning XINI0022 2
+warning XINI0022 3
+warning XINI0022 4
+xini:
+t = string one\u{000A}two\u{000A}
+===
+raw-text-block
+:ok
+===
+t = '''
+  one\n
+  two
+  '''
+---
+ini:
+	t	0	='
+	one\\n	0	-
+	two	0	-
+	'''	0	-
+warning XINI0022 2
+warning XINI0022 3
+warning XINI0022 4
+xini:
+t = string one\\n\u{000A}two\u{000A}
+===
+list-and-map
+:ok
+===
+h = ["a", "b"]
+w = { a = 1 }
+---
+ini:
+	h	0	=["a", "b"]
+	w	0	={ a = 1 }
+xini:
+h = List<string> ["a", "b"]
+w = Map<string, int> { a = 1 }
+===
+duration-and-size
+:ok
+===
+t = 30s
+m = 512MiB
+---
+ini:
+	t	0	=30s
+	m	0	=512MiB
+xini:
+t = duration 30s
+m = size 512MiB
+===
+declared-type
+:ok
+===
+port: int = 8080
+---
+ini:
+	port: int	0	=8080
+xini:
+port : int = int 8080
+===
+unit-declaration
+:ok
+===
+unit Ticks: long { t = 1, sec = 20t }
+[a]
+k = 1
+---
+ini:
+	unit Ticks: long { t	0	=1, sec = 20t }
+a	k	0	=1
+xini:
+a.k = int 1
+section a
+===
+unit-literal-of-quantity
+:ok
+===
+unit Ticks: long { t = 1, sec = 20t }
+[a]
+respawn: Ticks = 60t
+---
+ini:
+	unit Ticks: long { t	0	=1, sec = 20t }
+a	respawn: Ticks	0	=60t
+xini:
+a.respawn : Ticks = Ticks 60t
+section a
+===
+unit-shaped-value-without-type
+:ok
+===
+unit Ticks: long { t = 1, sec = 20t }
+[a]
+delay = 40t
+---
+ini:
+	unit Ticks: long { t	0	=1, sec = 20t }
+a	delay	0	=40t
+xini:
+a.delay = string 40t
+section a
+warning XINI1032 4:9
+===
+optional-type-declaration
+:ok
+===
+log: path?
+---
+ini:
+	log: path?	0	-
+warning XINI0022 1
+xini:
+log : path? -
+===
+modifiers
+:ok
+===
+read-only port = 1
+---
+ini:
+	read-only port	0	=1
+xini:
+port {read-only} = int 1
+===
+modifier-on-section
+:ok
+===
+secret [db]
+password = HUSH
+---
+ini:
+	secret [db]	0	-
+	password	0	=HUSH
+warning XINI0022 1
+xini:
+db.password {secret} = ***
+section db {secret}
+===
+symbol-reference
+:ok
+===
+#define MAX_WORKERS 4
+w = ${MAX_WORKERS}
+---
+ini:
+	w	0	=${MAX_WORKERS}
+xini:
+w = int 4
+===
+computed-value
+:ok
+===
+cores = 2
+w = ${ self.cores * 2 }
+---
+ini:
+	cores	0	=2
+	w	0	=${ self.cores * 2 }
+xini:
+cores = int 2
+w = script
+warning XINI2015 3:1
+===
+function
+:ok
+===
+fn timeout(retries: long) -> long = 500L * retries
+---
+ini:
+	fn timeout(retries: long) -> long	0	=500L * retries
+xini:
+warning XINI2015 2:1
+===
+writing-function
+:ok
+===
+mut fn resize(target: int) {
+}
+---
+ini:
+	mut fn resize(target: int) {	0	-
+	}	0	-
+warning XINI0022 1
+warning XINI0022 2
+xini:
+warning XINI2015 2:1
+===
+validator
+:ok
+===
+port = 1
+check valid_port = self.port > 0
+---
+ini:
+	port	0	=1
+	check valid_port	0	=self.port > 0
+xini:
+port = int 1
+warning XINI2015 3:1
+===
+item-block
+:ok
+===
+script { enum Env { Dev, Prod } }
+---
+ini:
+	script { enum Env { Dev, Prod } }	0	-
+warning XINI0022 1
+xini:
+warning XINI2015 2:1
+===
+reserved-relative-section
+:error
+===
+[.sub]
+k = v
+---
+ini:
+.sub	k	0	=v
+xini:
+error XINI1210 2:2
+===
+reserved-array-of-sections
+:error
+===
+[[x]]
+k = v
+---
+ini:
+[x]	k	0	=v
+xini:
+error XINI1211 2:1
+===
+reserved-block-after-header
+:error
+===
+[a] {
+k = v
+---
+ini:
+a	k	0	=v
+error XINI0021 1
+xini:
+a.k = string v
+section a
+error XINI1212 2:5
+===
+git-qualifier
+:error
+===
+[remote "origin"]
+url = x
+---
+ini:
+remote "origin"	url	0	=x
+xini:
+error XINI1213 2:9
+===
+case-sensitive-names
+:ok
+===
+Port = 1
+port = 2
+---
+ini:
+	Port	0	=1
+	port	0	=2
+xini:
+Port = int 1
+port = int 2
+warning XINI1205 3:1

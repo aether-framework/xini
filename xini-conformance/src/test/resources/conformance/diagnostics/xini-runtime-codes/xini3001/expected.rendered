@@ -1,0 +1,9 @@
+error[XINI3001]: `int` overflow in `+`
+ --> mem:/input.xini:3:13
+  |
+3 | v: int = ${ 2147483647 + 1 }
+  |             ^^^^^^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

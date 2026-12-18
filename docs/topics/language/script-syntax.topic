@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="script-syntax" title="Script syntax">
+    <link-summary>Look up how computed values, functions, checks and item blocks are written, and what each mistake reports.</link-summary>
+    <show-structure for="chapter" depth="2"/>
+    <p>Each entry is one syntax rule, the code a mistake reports, and the
+        <tooltip term="conformance case">conformance case</tooltip> that proves it. A column head names the directory
+        or corpus file of its cells; ids start in <code>script/</code>, and <code>#</code> marks a case in a file.</p>
+    <chapter title="Script forms" id="forms">
+        <p>A script stands in one of the following forms.</p>
+        <table>
+            <tr><td>Form</td><td>Where it stands</td><td>Cases in <code>parsing/entries.diagnostics</code></td></tr>
+            <tr id="computed-value"><td><code>key = ${ EXPR }</code></td><td>The whole value of an entry, typed or untyped, with modifiers</td><td><code>#computed-kvp</code>, <code>#computed-kvp-untyped</code>, <code>#modifier-computed</code></td></tr>
+            <tr id="function-entry"><td><code>fn NAME(PARAMS) -> TYPE = EXPR</code> or <code>{ BODY }</code></td><td>An entry line; <code>-> TYPE</code> is left out when nothing is returned</td><td><code>#fn-entry-expression</code>, <code>#fn-entry-block</code>, <code>#fn-entry-without-result</code></td></tr>
+            <tr id="mut-function"><td><code>mut fn NAME(PARAMS) { BODY }</code></td><td>An entry line; the function can write keys under the grant of <a href="script-security.topic" anchor="writes">Script security</a></td><td><code>#mut-fn-entry</code></td></tr>
+            <tr id="check"><td><code>check NAME = EXPR</code></td><td>An entry line; the expression is the verdict</td><td><code>#check-entry</code></td></tr>
+            <tr id="item-block"><td><code>script { ITEMS }</code></td><td>A line of its own, empty or not, also written <code>script{</code></td><td><code>#script-block</code>, <code>#script-block-empty</code></td></tr>
+        </table>
+        <p>The following case holds computed values of one line and of several lines:</p>
+        <code-block lang="ini" src="samples/lg-script-syntax-section-example.xini"/>
+        <p>The case loads without a diagnostic. The first three forms are entries of a section, and the items of
+            <code>script { }</code> serve every script of the file. A body can hold statements, and its last
+            expression is the value.</p>
+        <p>The words <code>fn</code>, <code>mut</code>, <code>check</code> and <code>script</code> stay ordinary key
+            and section names. The following table lists the lines that look like a form, and the forms that warn.</p>
+        <table>
+            <tr><td>Line</td><td>Result</td><td>Case in <code>lexing/entry-keywords.diagnostics</code></td></tr>
+            <tr><td><code>fn = 1</code>, <code>check: int = 3</code>, <code>[script]</code></td><td>A key or a section</td><td><code>#fn-as-key</code>, <code>#check-as-typed-key</code>, <code>#script-as-section</code></td></tr>
+            <tr id="malformed-entry"><td><code>fn key = 1</code>, <code>check x == 1</code>, <code>mut x = 1</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI1300"><code>XINI1300</code></a></td><td><code>#fn-without-parameter-list</code>, <code>#check-comparison-is-a-key</code>, <code>#mut-without-fn</code></td></tr>
+            <tr><td><code>fn one() = 1</code></td><td>Error <a href="script-diagnostics.topic" anchor="XINI2301"><code>XINI2301</code></a>; the result type needs <code>-></code></td><td><code>parsing/entries.diagnostics#fn-entry-result-without-arrow</code></td></tr>
+            <tr id="body-without-value"><td><code>a = ${ let x = 1; }</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2111"><code>XINI2111</code></a>; the body has no last expression</td><td><code>lexing/computed-values.diagnostics#body-ends-in-semicolon</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Where a script ends" id="region-ends">
+        <p>A computed value ends at the <code>}</code> that matches <code>${</code>. Braces inside strings, templates
+            and comments do not count, and block comments nest.</p>
+        <table>
+            <tr><td>Line</td><td>Result</td><td>Case in <code>lexing</code></td></tr>
+            <tr id="text-behind-close"><td><code>a = ${ 1 } + 2</code>, <code>x = ${ 1 }px</code>, <code>x = ${ 1 }# c</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2002"><code>XINI2002</code></a></td><td><code>computed-values.diagnostics#text-behind-close</code>, <code>conflicts.diagnostics#c23-text-after-close</code>, <code>region-ends.diagnostics#value-glued-comment</code></td></tr>
+            <tr id="bare-substitution"><td><code>a = ${HOME}/x</code></td><td>Error <a href="script-diagnostics.topic" anchor="XINI2201"><code>XINI2201</code></a> and <code>XINI2002</code>; <code>HOME</code> is no name</td><td><code>computed-values.diagnostics#bare-substitution</code></td></tr>
+            <tr><td><code>x = ${ 1 } # ok</code>, <code>x = ${ 1 } ; c</code></td><td>A comment after the value</td><td><code>conflicts.diagnostics#c24-comment-after-close</code>, <code>region-ends.diagnostics#value-semicolon-comment</code></td></tr>
+            <tr id="opener-in-text"><td><code>a = x${ 1 }</code></td><td>Text and warning <a href="syntax-diagnostics.topic" anchor="XINI2003"><code>XINI2003</code></a></td><td><code>computed-values.diagnostics#opener-inside-text</code></td></tr>
+            <tr><td><code>a = "${ 1 }"</code>, <code>a = '${HOME}/x'</code></td><td>Text</td><td><code>computed-values.diagnostics#opener-in-quoted-string</code>, <code>#opener-in-raw-string</code></td></tr>
+            <tr id="opener-in-list"><td><code>a = [1, ${ 2 }]</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2016"><code>XINI2016</code></a>; compute the whole list</td><td><code>computed-values.diagnostics#opener-in-list</code></td></tr>
+            <tr id="empty-body"><td><code>a = ${ }</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2006"><code>XINI2006</code></a></td><td><code>computed-values.diagnostics#empty-body</code></td></tr>
+            <tr id="nested-opener"><td><code>a = ${ ${ 1 } }</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2007"><code>XINI2007</code></a></td><td><code>interpolation.diagnostics#nested-opener</code></td></tr>
+            <tr id="unclosed"><td><code>x = ${ 1 +</code> at the end of the file</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2001"><code>XINI2001</code></a> at the opener</td><td><code>unterminated.diagnostics#value-at-end</code></td></tr>
+            <tr><td><code>x = ${ "abc }</code>, <code>x = ${ 1 /* }</code></td><td><code>XINI2001</code> and <a href="syntax-diagnostics.topic" anchor="XINI2009"><code>XINI2009</code></a></td><td><code>unterminated.diagnostics#string-literal</code>, <code>#block-comment</code></td></tr>
+        </table>
+        <p>An unclosed region also swallows the lines after it, as <code>unterminated.diagnostics#value-before-section</code>
+            shows with a section line.</p>
+    </chapter>
+    <chapter title="Line bodies" id="line-bodies">
+        <p>A function or check with <code>=</code> has a line body, which ends at the end of its line. Only an open
+            parenthesis or bracket carries it to the next line.</p>
+        <code-block lang="ini" src="samples/lg-script-syntax-line-body-continuation.xini"/>
+        <p>Each diagnostics line gives the severity, the code and the line and column.</p>
+        <code-block lang="plain text" src="samples/lg-script-syntax-line-body-continuation-expected.txt"/>
+        <p>Line 4 is read as another entry, with an invalid name and no <code>=</code>, and the warning names the
+            cause. The following table lists the rules of both kinds of body.</p>
+        <table>
+            <tr><td>Body</td><td>Result</td><td>Case in <code>lexing</code></td></tr>
+            <tr id="line-continuation"><td>Line body with an operator at the start of the next line</td><td>Warning <a href="syntax-diagnostics.topic" anchor="XINI2012"><code>XINI2012</code></a>; the body ends at its line</td><td><code>region-ends.diagnostics#line-body-continuation</code></td></tr>
+            <tr><td>That next line, read as an entry</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0029"><code>XINI0029</code></a> at the operator</td><td><code>region-ends.diagnostics#line-body-continuation</code></td></tr>
+            <tr><td>That next line, without <code>=</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0023"><code>XINI0023</code></a></td><td><code>region-ends.diagnostics#line-body-continuation</code></td></tr>
+            <tr><td>Line body inside parentheses or a list across lines</td><td>Accepted</td><td><code>region-ends.diagnostics#line-body-in-parentheses</code>, <code>#line-body-list-across-lines</code></td></tr>
+            <tr id="line-body-semicolon"><td>Line body with <code>;</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2005"><code>XINI2005</code></a></td><td><code>region-ends.diagnostics#line-body-semicolon</code></td></tr>
+            <tr id="text-behind-block"><td>Text after a block body</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0031"><code>XINI0031</code></a></td><td><code>region-ends.diagnostics#block-body-text-behind</code></td></tr>
+            <tr><td>Operator at the start of a line inside <code>${ }</code></td><td>Accepted</td><td><code>conflicts.diagnostics#c03-lines</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Characters and comments" id="characters">
+        <p>A script has line comments <code>//</code> and block comments <code>/* */</code>. A number sign is no
+            comment inside a script, so neither a comment nor a directive can stand there.</p>
+        <table>
+            <tr><td>Input</td><td>Result</td><td>Case in <code>lexing</code></td></tr>
+            <tr id="hash-in-script"><td><code>#</code> in <code>${ }</code> or in <code>script { }</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2004"><code>XINI2004</code></a></td><td><code>characters.diagnostics#hash</code>, <code>conflicts.diagnostics#c02-directive-in-block</code></td></tr>
+            <tr id="unexpected-character"><td><code>$</code>, <code>`</code>, <code>\</code> or <code>~</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2017"><code>XINI2017</code></a></td><td><code>characters.diagnostics#dollar</code>, <code>#backtick</code>, <code>#backslash</code>, <code>#tilde</code></td></tr>
+            <tr id="text-flow"><td>Bidirectional control in a string or comment</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2013"><code>XINI2013</code></a></td><td><code>characters.diagnostics#text-flow-in-string</code>, <code>#text-flow-in-comment</code></td></tr>
+            <tr><td><code>// note</code> as a line of the file</td><td>Errors <code>XINI0029</code> and <code>XINI0023</code>; <code>//</code> is no comment outside a script</td><td><code>conflicts.diagnostics#c08-slash-comment-line</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Keywords and reserved words" id="words">
+        <p>Keywords cannot name a local, a parameter or an item. Two further lists are reserved and report their own
+            codes.</p>
+        <table>
+            <tr><td>Words</td><td>As a name</td><td>Cases in <code>parsing/reserved-words.diagnostics</code></td></tr>
+            <tr id="keywords"><td><code>as break const continue else enum extern fn for if impl in let loop match mut pub return root self struct super type use while</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2100"><code>XINI2100</code></a></td><td><code>#let-let</code> to <code>#let-return</code></td></tr>
+            <tr><td><code>true false</code></td><td>Error <a href="script-diagnostics.topic" anchor="XINI2405"><code>XINI2405</code></a></td><td><code>#let-true</code>, <code>#let-false</code></td></tr>
+            <tr id="reserved-later"><td><code>action async await catch crate dyn hook macro mod on priv static throw trait try where yield</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2105"><code>XINI2105</code></a></td><td><code>#let-trait</code> to <code>#let-crate</code></td></tr>
+            <tr id="hyphen-in-path"><td><code>self.max-conn</code></td><td>Errors <a href="script-diagnostics.topic" anchor="XINI2501"><code>XINI2501</code></a> and <code>XINI2201</code>; the hyphen subtracts</td><td><code>lexing/conflicts.diagnostics#c09-minus</code></td></tr>
+            <tr id="unused-words"><td><code>byte class interface move new nil null ref short unsafe val var void</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a>; the help names the XINI form</td><td><code>#let-null</code> to <code>#let-short</code></td></tr>
+        </table>
+        <p>The word <code>unit</code> is free inside a script (<code>lexing/contextual-words.diagnostics#unit-as-local</code>).
+            A key named like a keyword is read through a quoted segment: <code>self."match"</code> works, and
+            <code>self.match</code> is <code>XINI2100</code> (<code>#reserved-word-quoted-read</code>,
+            <code>#reserved-word-after-dot</code>).</p>
+        <p>A hyphen is an operator inside a script:</p>
+        <code-block lang="ini" src="samples/lg-script-syntax-c09-minus.xini"/>
+        <p>The diagnostics show that <code>self.max</code> and <code>conn</code> were read:</p>
+        <code-block lang="plain text" src="samples/lg-script-syntax-c09-minus-expected.txt"/>
+        <p>The first error reports the missing key <code>max</code>, and the second the unknown name
+            <code>conn</code>. Write <code>self."max-conn"</code> instead (<code>lexing/conflicts.diagnostics#c09-quoted-segment</code>).
+            Names are case-sensitive (<code>#c19-case-sensitive</code>).</p>
+    </chapter>
+    <chapter title="Literals" id="literals">
+        <p>A script literal has the shapes of a configuration value, plus suffixes and radix prefixes. The types the
+            literals get are rules of <a href="script-types.topic" anchor="literal-types">Script types and inference</a>.</p>
+        <table>
+            <tr><td>Literal</td><td>Examples</td><td>Case</td></tr>
+            <tr><td>Integer</td><td><code>42</code>, <code>1_000</code>, <code>0xFF</code>, <code>0o17</code>, <code>0b1010</code>, <code>42L</code></td><td><code>literals/rows.types#unsuffixed-integer</code>, <code>#suffixed-integer</code></td></tr>
+            <tr><td>Floating point</td><td><code>1.5</code>, <code>1e3</code>, <code>2.5e-3</code>, <code>1.5F</code>, <code>1.5D</code>, <code>NaN</code>, <code>Infinity</code></td><td><code>#unsuffixed-decimal</code>, <code>#suffixed-decimal</code>, <code>#special-floats</code></td></tr>
+            <tr><td>Boolean, string</td><td><code>true</code>, <code>"text"</code>, <code>'C:\temp'</code>, <code>"""</code> and <code>'''</code> blocks</td><td><code>#boolean</code>, <code>#string</code>, <code>#raw-string</code>, <code>#text-block</code></td></tr>
+            <tr><td>Duration, size</td><td><code>30s</code>, <code>1h30min</code>, <code>512MiB</code>, <code>10MB</code></td><td><code>#duration</code>, <code>#size</code></td></tr>
+        </table>
+        <p>The following table lists the spellings that are rejected or warned about.</p>
+        <table>
+            <tr><td>You wrote</td><td>Code</td><td>Case in <code>literals/spelling.diagnostics</code></td></tr>
+            <tr id="malformed-number"><td><code>017</code>, <code>42u8</code>, <code>1i64</code>, <code>1__0</code>, <code>1_</code>, <code>0x_1</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2010"><code>XINI2010</code></a></td><td><code>#leading-zero</code>, <code>#width-suffix-u8</code>, <code>#width-suffix-i64</code>, <code>#underscore-double</code>, <code>#underscore-trailing</code>, <code>#underscore-after-prefix</code></td></tr>
+            <tr><td><code>1._5</code></td><td><a href="script-diagnostics.topic" anchor="XINI2209"><code>XINI2209</code></a>; <code>_5</code> reads as a member</td><td><code>#underscore-after-dot</code></td></tr>
+            <tr><td><code>0X1F</code></td><td><a href="script-diagnostics.topic" anchor="XINI2211"><code>XINI2211</code></a>; prefixes are lower case</td><td><code>quantity/lexing/radix-and-exponent.diagnostics#upper-case-prefix</code></td></tr>
+            <tr><td><code>42l</code></td><td>Warning <a href="value-and-type-diagnostics.topic" anchor="XINI1022"><code>XINI1022</code></a>; write <code>42L</code></td><td><code>#suffix-lower-l</code></td></tr>
+            <tr><td><code>30d</code></td><td>Warning <a href="value-and-type-diagnostics.topic" anchor="XINI1023"><code>XINI1023</code></a>; <code>d</code> means double, not days</td><td><code>#suffix-d-after-integer</code></td></tr>
+            <tr id="unknown-escape"><td><code>"\q"</code>, <code>"\uD800"</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI1001"><code>XINI1001</code></a></td><td><code>literals/strings.diagnostics#unknown-escape</code>, <code>#lone-surrogate</code></td></tr>
+            <tr id="interpolation-outside"><td><code>a = "x\{1}"</code> as a configuration value</td><td><a href="syntax-diagnostics.topic" anchor="XINI2008"><code>XINI2008</code></a>; only a script string interpolates</td><td><code>lexing/interpolation.diagnostics#interpolation-in-plain-string</code></td></tr>
+        </table>
+        <p>Script strings decode the escapes of configuration strings. A double-quoted script string interpolates
+            <code>\{EXPR}</code>, also nested (<code>lexing/interpolation.diagnostics#template-in-script</code>,
+            <code>#nested-template</code>). A raw string does not (<code>#raw-string-has-no-interpolation</code>).</p>
+    </chapter>
+    <chapter title="Operators" id="operators">
+        <p>Operators bind in the following order, from the tightest to the loosest. Each case in
+            <code>parsing/precedence.tree</code> shows two neighboring levels in its tree.</p>
+        <table>
+            <tr><td>Level</td><td>Operators</td><td>Grouping</td><td>Case</td></tr>
+            <tr id="op-postfix"><td>Postfix</td><td><code>.</code> field and method, call, index, <code>?</code></td><td>Left</td><td><code>#neg-then-field</code>, <code>#neg-then-try</code></td></tr>
+            <tr id="op-prefix"><td>Prefix</td><td><code>-</code> <code>!</code></td><td>Not applicable</td><td><code>#neg-then-mul</code>, <code>#not-then-mul</code></td></tr>
+            <tr id="op-multiplicative"><td>Multiplicative</td><td><code>*</code> <code>/</code> <code>%</code> <code>*%</code> <code>*|</code></td><td>Left</td><td><code>#add-then-mul</code>, <code>#mul-then-mul-saturating-same-level</code></td></tr>
+            <tr id="op-additive"><td>Additive</td><td><code>+</code> <code>-</code> <code>+%</code> <code>-%</code> <code>+|</code> <code>-|</code></td><td>Left</td><td><code>#shl-then-add</code>, <code>#add-then-sub-saturating-same-level</code></td></tr>
+            <tr id="op-shift"><td>Shift</td><td><code>&lt;&lt;</code> <code>&gt;&gt;</code></td><td>Left</td><td><code>#bitand-then-shl</code>, <code>#shl-then-shr-same-level</code></td></tr>
+            <tr id="op-bitwise-and-xor-or"><td>Bitwise and, xor, or</td><td><code>&amp;</code>, then <code>^</code>, then <code>|</code></td><td>Left</td><td><code>#bitxor-then-bitand</code>, <code>#bitor-then-bitxor</code></td></tr>
+            <tr id="comparison"><td>Comparison</td><td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>None</td><td><code>#eq-then-bitor</code>, <code>#and-then-eq</code></td></tr>
+            <tr id="op-logical-and-or"><td>Logical and, or</td><td><code>&amp;&amp;</code>, then <code>||</code></td><td>Left</td><td><code>#or-then-and</code>, <code>#or-then-or-same-level</code></td></tr>
+            <tr id="op-coalescing"><td>Coalescing</td><td><code>??</code></td><td>Right</td><td><code>#coalesce-then-or</code>, <code>#coalesce-then-coalesce-same-level</code></td></tr>
+        </table>
+        <p>The forms with <code>%</code> are the wrapping and the forms with <code>|</code> the saturating variants of
+            their operator. <code>-a.f</code> negates the field, as <code>#neg-then-field</code> shows. The following
+            table lists the operator forms that report an error.</p>
+        <table>
+            <tr><td>You wrote</td><td>Code</td><td>Case in <code>parsing/special-forms.diagnostics</code></td></tr>
+            <tr id="chained-comparison"><td><code>1 &lt; 2 &lt; 3</code>, <code>1 == 2 == true</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2104"><code>XINI2104</code></a>; group with parentheses</td><td><code>#chained-less</code>, <code>#chained-equality</code>, <code>#chained-grouped</code></td></tr>
+            <tr id="as-cast"><td><code>1 as long</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2107"><code>XINI2107</code></a>; write <code>1.to&lt;long&gt;()</code></td><td><code>#as-cast</code></td></tr>
+            <tr id="struct-in-head"><td><code>if P { x: 1 } == p { }</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2103"><code>XINI2103</code></a>; write <code>(P { x: 1 })</code></td><td><code>#struct-in-if-head</code>, <code>#struct-in-if-head-grouped</code></td></tr>
+            <tr id="range-outside-for"><td><code>${ 1..5 }</code></td><td><code>XINI2100</code>; a range stands in a <code>for</code> head or a pattern</td><td><code>quantity/lexing/number-dots.diagnostics#range-outside-for-head</code></td></tr>
+            <tr id="integer-member"><td><code>5.max(3)</code></td><td><code>XINI2209</code>; an integer has no member <code>max</code></td><td><code>quantity/lexing/number-dots.diagnostics#method-call</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Expressions and statements" id="expressions">
+        <p>Blocks, <code>if</code>, <code>match</code> and loops are expressions with a value. Statements end in
+            <code>;</code>, and the last expression of a block is its value.</p>
+        <table>
+            <tr><td>Construct</td><td>Form</td><td>Case in <code>parsing</code></td></tr>
+            <tr id="expr-bindings"><td>Bindings</td><td><code>let a = 1;</code>, <code>let mut a = 1;</code>, <code>let (a, b): (int, int) = (1, 2);</code></td><td><code>statements.diagnostics#let-mut-and-assignment</code>, <code>#let-pattern-with-type</code></td></tr>
+            <tr id="expr-assignment"><td>Assignment</td><td><code>=</code> and <code>+= -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code></td><td><code>statements.diagnostics#compound-assignments</code></td></tr>
+            <tr id="expr-branches"><td>Branches</td><td><code>if</code>, <code>else if</code>, <code>if let Some(v) = a</code>, <code>match</code> with guards</td><td><code>expressions.diagnostics#if-else-chain</code>, <code>#if-let</code>, <code>#match-guard-and-commas</code></td></tr>
+            <tr id="expr-loops"><td>Loops</td><td><code>loop</code>, <code>while</code>, <code>while let</code>, <code>for i in 0..3</code>, <code>for v in list</code></td><td><code>#loop</code>, <code>#while-let</code>, <code>#for-range</code>, <code>#for-list</code></td></tr>
+            <tr id="expr-jumps"><td>Jumps</td><td><code>break</code>, <code>break VALUE</code>, <code>continue</code>, <code>return</code></td><td><code>#jumps</code>, <code>#return-without-value</code></td></tr>
+            <tr id="expr-closures"><td>Closures</td><td><code>|| 1</code>, <code>|a: int, b: int| a + b</code>, <code>|a: int| -> int { a }</code></td><td><code>#closure-parameters</code>, <code>#closure-typed-block</code></td></tr>
+            <tr id="expr-collections"><td>Collections</td><td><code>[1, 2]</code>, <code>[:]</code>, <code>["a": 1]</code>, <code>(1, 2)</code>, <code>t.1</code>, <code>l[0]</code></td><td><code>#lists</code>, <code>#maps</code>, <code>#tuple-field</code>, <code>#index</code></td></tr>
+            <tr id="expr-structures"><td>Structures</td><td><code>P { x: 1, y }</code>, <code>P { x: 3, ..b }</code>, <code>Shape::Dot</code></td><td><code>#struct-literal</code>, <code>#struct-literal-base</code>, <code>#qualified-variant</code></td></tr>
+            <tr id="expr-configuration"><td>Configuration</td><td><code>self.port</code>, <code>super.b</code>, <code>root.a</code>, <code>self."a b"</code></td><td><code>#anchors</code>, <code>#quoted-segment</code></td></tr>
+        </table>
+        <p>A one-element tuple <code>(1,)</code> is <code>XINI2100</code>, in a value, a pattern and a type
+            (<code>expressions.diagnostics#one-element-tuple</code>). A value statement whose result is dropped warns
+            with <a href="script-diagnostics.topic" anchor="XINI2801"><code>XINI2801</code></a> (<code>statements.diagnostics#expression-statement</code>).</p>
+        <p>Patterns in <code>match</code>, <code>if let</code> and <code>let</code> take the following forms, each in
+            <code>parsing/patterns.diagnostics</code>.</p>
+        <table>
+            <tr><td>Pattern</td><td>Example</td><td>Case</td></tr>
+            <tr id="pattern-wildcard-and-literal"><td>Wildcard and literal</td><td><code>_</code>, <code>-1</code>, <code>"a"</code>, <code>true</code>, <code>30s</code></td><td><code>#wildcard-and-literals</code>, <code>#string-pattern</code>, <code>#duration-pattern</code></td></tr>
+            <tr id="pattern-range"><td>Range</td><td><code>1 ..= 9</code>, <code>10 .. 20</code></td><td><code>#ranges</code></td></tr>
+            <tr id="pattern-binding-and-alternative"><td>Binding and alternative</td><td><code>n @ 1 ..= 9</code>, <code>1 | 2</code></td><td><code>#binding-with-sub-pattern</code>, <code>#alternatives</code></td></tr>
+            <tr id="pattern-variant-and-tuple"><td>Variant and tuple</td><td><code>Shape::Circle(r)</code>, <code>Shape::Rect { w: n, .. }</code>, <code>(a, b)</code></td><td><code>#variant-patterns</code>, <code>#tuple-pattern</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Items" id="items">
+        <p>An item block declares functions, types and constants. All blocks of a file share one scope, so an item
+            can be used before its declaration (<code>items/scope.types#use-before-declaration</code>,
+            <code>#blocks-share-one-scope</code>).</p>
+        <table>
+            <tr><td>Item</td><td>Form</td><td>Case in <code>parsing/items.diagnostics</code></td></tr>
+            <tr id="item-function"><td>Function</td><td><code>fn f(x: int) -> int = x + 1;</code> or with a block body</td><td><code>#fn-item-expression</code>, <code>#fn-item-unit-result</code></td></tr>
+            <tr id="item-structure"><td>Structure</td><td><code>struct P { x: int, y: int }</code></td><td><code>#struct-item</code>, <code>#struct-item-empty</code></td></tr>
+            <tr id="item-enumeration"><td>Enumeration</td><td><code>enum Shape { Dot, Circle(int), Rect { w: int, h: int } }</code></td><td><code>#enum-item</code></td></tr>
+            <tr id="item-constant-and-alias"><td>Constant and alias</td><td><code>const N: int = 3;</code>, <code>type Ports = List&lt;int&gt;;</code></td><td><code>#const-item</code>, <code>#type-item</code></td></tr>
+            <tr id="item-methods"><td>Methods</td><td><code>impl P { fn get(self) -> int { self.x } }</code></td><td><code>#impl-item</code></td></tr>
+            <tr id="item-import"><td>Import</td><td><code>use app.base::helper as h;</code></td><td><code>#use-item-alias</code></td></tr>
+            <tr id="item-host-binding"><td>Host binding</td><td><code>extern fn lookup(name: string) -> int;</code>, <code>extern clock;</code></td><td><code>#extern-fn</code>, <code>#extern-clock</code></td></tr>
+        </table>
+        <p>An attribute such as <code>@deprecated("use g")</code> or <code>@allow("unused")</code> stands before an
+            item. The cases of <code>use</code> and <code>extern</code> in this table report errors, because their modules
+            and host bindings do not exist. What a host grants is part of
+            <a href="script-security.topic" anchor="capabilities">Script security</a>.</p>
+        <p>The following table lists the item mistakes.</p>
+        <table>
+            <tr><td>You wrote</td><td>Code</td><td>Case</td></tr>
+            <tr id="duplicate-item"><td>The same name twice, or <code>struct string</code>, or <code>fn min</code></td><td><a href="script-diagnostics.topic" anchor="XINI2203"><code>XINI2203</code></a></td><td><code>items/items.diagnostics#duplicate-across-blocks</code>, <code>#shadow-built-in-type</code>, <code>#shadow-built-in-function</code></td></tr>
+            <tr id="unknown-attribute"><td><code>@frozen</code>, <code>@inline</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2116"><code>XINI2116</code></a></td><td><code>items/items.diagnostics#attribute-unknown</code>, <code>parsing/items.diagnostics#unknown-attribute</code></td></tr>
+            <tr id="symbol-beside-item"><td>An item named like a symbol of the file</td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1726"><code>XINI1726</code></a></td><td><code>items/items.diagnostics#symbol-beside-item</code></td></tr>
+            <tr id="const-cycle"><td><code>const A: int = B; const B: int = A;</code></td><td><a href="script-diagnostics.topic" anchor="XINI2505"><code>XINI2505</code></a></td><td><code>items/items.diagnostics#const-cycle</code></td></tr>
+            <tr id="pub-without-module"><td><code>pub fn</code> in a file without <code>#module</code></td><td>Warning <a href="value-and-type-diagnostics.topic" anchor="XINI2812"><code>XINI2812</code></a></td><td><code>items/items.diagnostics#pub-in-unnamed-file</code></td></tr>
+            <tr id="generic-parameters"><td><code>fn f&lt;T&gt;(x: T)</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2108"><code>XINI2108</code></a></td><td><code>parsing/special-forms.diagnostics#generic-parameters</code></td></tr>
+            <tr id="reserved-item-forms"><td><code>trait</code>, <code>where</code>, <code>impl P for Q</code>, <code>mut self</code></td><td><code>XINI2105</code></td><td><code>parsing/special-forms.diagnostics#trait</code>, <code>#where-clause</code>, <code>#impl-for</code>, <code>#mut-self</code></td></tr>
+            <tr id="item-in-statement"><td><code>fn</code> inside <code>${ }</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2115"><code>XINI2115</code></a></td><td><code>parsing/special-forms.diagnostics#item-in-statement-position</code></td></tr>
+            <tr id="unit-in-script"><td><code>unit</code> declaration inside <code>script { }</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2117"><code>XINI2117</code></a></td><td><code>parsing/special-forms.diagnostics#unit-declaration-in-script</code></td></tr>
+            <tr id="nesting-limit"><td>Parentheses nested beyond the nesting limit of the host, or closures nested beyond eight levels without a bracket</td><td><a href="syntax-diagnostics.topic" anchor="XINI2118"><code>XINI2118</code></a></td><td><code>parsing/special-forms.diagnostics#nested-parentheses</code>, <code>#nested-closures</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Symbols in scripts" id="symbols">
+        <p>A script reads a <tooltip term="conditional symbol">conditional symbol</tooltip> by its name, as
+            <code>${PORT}</code> or inside an expression. A value that holds only one name is a symbol reference
+            and needs no <tooltip term="script mode">script mode</tooltip>. A larger expression is a script.</p>
+        <table>
+            <tr><td>Value</td><td>Under <code>#scripts allow</code></td><td>Under <code>#scripts deny</code></td><td>Cases in <code>lexing/symbol-references.diagnostics</code></td></tr>
+            <tr><td><code>${PORT}</code>, <code>${ REGION }</code>, <code>${os.family}</code></td><td>The value of the symbol</td><td>The value of the symbol</td><td><code>#plain-name</code>, <code>#plain-name-deny</code>, <code>#dotted-built-in-deny</code></td></tr>
+            <tr><td><code>${ PORT + 363 }</code></td><td>The result of the script</td><td>Warning <a href="syntax-diagnostics.topic" anchor="XINI2015"><code>XINI2015</code></a>; nothing runs</td><td><code>#larger-expression</code>, <code>#larger-expression-deny</code></td></tr>
+            <tr id="undefined-symbol"><td><code>${UNDEFINED}</code></td><td>Error <code>XINI2201</code></td><td>Warnings <code>XINI2015</code> and <a href="header-and-include-diagnostics.topic" anchor="XINI1727"><code>XINI1727</code></a></td><td><code>#undefined-name</code>, <code>#undefined-name-deny</code></td></tr>
+        </table>
+        <p>The following case requests <code>#scripts deny</code> and uses a symbol in an expression:</p>
+        <code-block lang="ini" src="samples/lg-script-syntax-larger-expression-deny.xini"/>
+        <p>The words <code>PORT</code> and <code>REGION</code> are the symbols of the two <code>#define</code> lines.
+            The diagnostics show the warning at the expression:</p>
+        <code-block lang="plain text" src="samples/lg-script-syntax-larger-expression-deny-expected.txt"/>
+        <p>Defining symbols is a rule of <a href="conditionals.topic" anchor="symbols">Conditionals</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="quantity-arithmetic-and-postfix-units.topic"/>
+            <a href="header-and-directives.topic"/>
+            <a href="script-diagnostics.topic"/>
+            <a href="language-levels.topic"/>
+        </category>
+    </seealso>
+</topic>

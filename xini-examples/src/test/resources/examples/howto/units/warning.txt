@@ -1,0 +1,10 @@
+warning[XINI1032]: `40t` is text, not a `Ticks`; `gameplay.delay` has no declared type
+ --> config/gameplay.xini:9:9
+  |
+9 | delay = 40t
+  |         ^^^
+  |
+  | = help: declare `delay: Ticks`
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI1032`

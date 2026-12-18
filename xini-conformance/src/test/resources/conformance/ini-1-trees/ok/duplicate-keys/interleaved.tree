@@ -1,0 +1,35 @@
+FILE@0..24
+  ROOT_SECTION@0..24
+    ENTRY@0..6
+      KEY_TEXT@0..1 "a"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..6
+        BARE_VALUE@4..5 "1"
+        NEWLINE@5..6 "\n"
+    ENTRY@6..12
+      KEY_TEXT@6..7 "b"
+      WHITESPACE@7..8 " "
+      EQUALS@8..9 "="
+      WHITESPACE@9..10 " "
+      PLAIN_VALUE@10..12
+        BARE_VALUE@10..11 "2"
+        NEWLINE@11..12 "\n"
+    ENTRY@12..18
+      KEY_TEXT@12..13 "a"
+      WHITESPACE@13..14 " "
+      EQUALS@14..15 "="
+      WHITESPACE@15..16 " "
+      PLAIN_VALUE@16..18
+        BARE_VALUE@16..17 "3"
+        NEWLINE@17..18 "\n"
+    ENTRY@18..24
+      KEY_TEXT@18..19 "a"
+      WHITESPACE@19..20 " "
+      EQUALS@20..21 "="
+      WHITESPACE@21..22 " "
+      PLAIN_VALUE@22..24
+        BARE_VALUE@22..23 "4"
+        NEWLINE@23..24 "\n"
+  EOF@24..24 ""

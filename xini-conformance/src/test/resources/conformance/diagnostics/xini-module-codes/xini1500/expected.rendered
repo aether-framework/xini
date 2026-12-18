@@ -1,0 +1,7 @@
+error[XINI1500]: invalid module name `()`: only ASCII letters, digits and `_` are allowed
+ --> mem:/input.xini:2:8
+  |
+2 | #module()
+  |        ^^
+  |
+  | = help: write a dotted name of ASCII letters, digits and `_`, for example `#module app.base`

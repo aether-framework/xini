@@ -1,0 +1,50 @@
+source	kind	type	value	findings
+30s	duration	duration	30000000000	-
+250ms	duration	duration	250000000	-
+1h30min	duration	duration	5400000000000	-
+1.5h	duration	duration	5400000000000	-
+-5min	duration	duration	-300000000000	-
++5min	duration	duration	300000000000	-
+0s	duration	duration	0	-
+0ns	duration	duration	0	-
+1us	duration	duration	1000	-
+1h2min3s4ms5us6ns	duration	duration	3723004005006	-
+1_000ms	duration	duration	1000000000	-
+0.001us	duration	duration	1	-
+1.5_0s	duration	duration	1500000000	-
+1h0.5min	duration	duration	3630000000000	-
+2562047h	duration	duration	9223369200000000000	-
+9223372036854775807ns	duration	duration	9223372036854775807	-
+-9223372036854775808ns	duration	duration	-9223372036854775808	-
+-2562047h47min16s854ms775us808ns	duration	duration	-9223372036854775808	-
+2562047h47min16s854ms775us807ns	duration	duration	9223372036854775807	-
+2562048h	text	-	-	NUMBER_OUT_OF_RANGE(a duration)
+9223372036854775808ns	text	-	-	NUMBER_OUT_OF_RANGE(a duration)
+-9223372036854775809ns	text	-	-	NUMBER_OUT_OF_RANGE(a duration)
+2562047h47min16s854ms775us808ns	text	-	-	NUMBER_OUT_OF_RANGE(a duration)
+99999999999999999999h	text	-	-	NUMBER_OUT_OF_RANGE(a duration)
+999999999999999999999h	text	-	-	NUMBER_OUT_OF_RANGE(a duration)
+0.5ns	text	-	-	FRACTIONAL_BASE_UNIT(nanoseconds)
+0.0001us	text	-	-	FRACTIONAL_BASE_UNIT(nanoseconds)
+1.0000000000001h	text	-	-	FRACTIONAL_BASE_UNIT(nanoseconds)
+30S	text	-	-	NEAR_LITERAL(a duration|30s)
+5MIN	text	-	-	NEAR_LITERAL(a duration|5min)
+1H30Min	text	-	-	NEAR_LITERAL(a duration|1h30min)
+10Ms	text	-	-	NEAR_LITERAL(a duration|10ms)
+1min1h	text	-	-	-
+1s1s	text	-	-	-
+1.5h30min	text	-	-	-
+30 s	text	-	-	-
+1h 30min	text	-	-	-
+30sec	text	-	-	-
+5m	text	-	-	-
+1h-30min	text	-	-	-
+01s	text	-	-	-
+1.s	text	-	-	-
+.5s	text	-	-	-
+1__0s	text	-	-	-
+s	text	-	-	-
+1MIN1H	text	-	-	-
+0.5NS	text	-	-	-
+40t	text	-	-	-
+1minute30sec	text	-	-	-

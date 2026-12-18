@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="group-keys-in-sections" title="Group keys in sections">
+    <link-summary>Nest TLS and limit settings under a server section with dotted headers such as [server.tls].</link-summary>
+    <p>Nest the Transport Layer Security (TLS) settings of a server under <code>[server]</code> with a dotted
+        <tooltip term="header">header</tooltip> such as <code>[server.tls]</code>. Each key then has one full
+        <tooltip term="path">path</tooltip>, such as <code>server.tls.cert</code>.</p>
+    <p>The following <path>config/server.xini</path> of the game server harbor keeps its TLS settings and its limits
+        in two sections under <code>[server]</code>.</p>
+    <code-block lang="ini" src="samples/tutorial-part3-server.xini"/>
+    <p>The key <code>cert</code> under <code>[server.tls]</code> has the path <code>server.tls.cert</code> and the
+        value <code>certs/server.pem</code>. The keys of <code>[server]</code> itself stay
+        <code>host</code> to <code>max_upload</code>; the nested keys belong to the sub-sections.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need a file that starts with the line <code>#xini 1</code>. Only a XINI file reads a dot in a
+            header as a nested <tooltip term="section path">section path</tooltip>. To check the result, you need the
+            command-line jar and Java %java% or later.</p>
+        <include from="lib.topic" element-id="cli-jar-source"/>
+    </chapter>
+    <chapter title="Nest a section" id="nest-a-section">
+        <p>The steps move the TLS keys of the server into their own section. The keys keep their values, and
+            only their place in the file changes.</p>
+        <procedure title="Move keys into a nested section" id="move-keys">
+            <step>
+                <p>Make sure the first line of <path>config/server.xini</path> is <code>#xini 1</code>.</p>
+            </step>
+            <step>
+                <p>Add the header <code>[server.tls]</code> on its own line. Its place in the file does not matter,
+                    and no <code>[server]</code> header has to come first.</p>
+            </step>
+            <step>
+                <p>Move <code>enabled</code> and <code>cert</code> under that header, without the
+                    <code>tls.</code> prefix.</p>
+            </step>
+            <step>
+                <p>Check the directory.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. Exit status 0 without output
+                    means that every path is defined once.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Spellings of one path" id="spellings-of-one-path">
+        <p>A header and a key both take dotted names, so one path has several spellings. They all name the same
+            key, and a file can mix them.</p>
+        <deflist>
+            <def title="Dotted header" id="dotted-header">
+                <p><code>[server.tls]</code> followed by <code>cert = ...</code> defines <code>server.tls.cert</code>.</p>
+            </def>
+            <def title="Dotted key" id="dotted-key">
+                <p><code>[server]</code> followed by <code>tls.cert = ...</code> defines the same path.</p>
+            </def>
+            <def title="Quoted segment" id="quoted-segment">
+                <p>A name that holds a dot is quoted, as in <code>["www.example.org"]</code> or
+                    <code>logging."file.name"</code>. The quoted part stays one segment.</p>
+            </def>
+        </deflist>
+        <p>Blanks around a dot do not count: <code>[ server . tls ]</code> is <code>[server.tls]</code>. Pick one
+            spelling per file, so that a reader finds each key in one place.</p>
+    </chapter>
+    <chapter title="Key defined twice in one file" id="key-defined-twice">
+        <p>Two spellings of one path in the same file are the same key. A file that has <code>tls.cert</code>
+            under <code>[server]</code> and <code>cert</code> under <code>[server.tls]</code> fails with <a href="value-and-type-diagnostics.topic" anchor="XINI1201"><code>XINI1201</code></a>,
+            key defined twice in one file. Remove one of the two definitions.</p>
+        <p>A header that opens the same section a second time is no error. The entries of both headers merge, and the
+            load reports the warning <a href="value-and-type-diagnostics.topic" anchor="XINI1203"><code>XINI1203</code></a>.
+            Move the later keys under the first header to clear it. The same path in another file is an
+            override and not an error.</p>
+    </chapter>
+    <chapter title="Dots in a plain INI file" id="dots-in-ini">
+        <p>A <path>.ini</path> file without the <code>#xini 1</code> line is read as plain INI. There,
+            <code>[server.tls]</code> is one section whose name holds a dot, and nothing is nested. A file named
+            <path>.xini</path> without the line is XINI and loads with the warning
+            <a href="language-levels.topic" anchor="no-marker"><code>XINI0005</code></a>.</p>
+        <p>A XINI file and an INI file of one load can use such a name. They then define two different keys, and
+            the load reports <a href="value-and-type-diagnostics.topic" anchor="XINI1214"><code>XINI1214</code></a>.</p>
+        <p>To migrate the file and get nested sections, follow
+            <a href="migrate-from-ini.topic">Migrate an INI file to XINI</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="split-a-configuration-into-files.topic">Split a configuration into files</a>
+            <a href="declare-the-type-of-a-key.topic">Declare the type of a key</a>
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+        <category ref="reference">
+            <a href="value-and-type-diagnostics.topic">Value and type diagnostics</a>
+        </category>
+    </seealso>
+</topic>

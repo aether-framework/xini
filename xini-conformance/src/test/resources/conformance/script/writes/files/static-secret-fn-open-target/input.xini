@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+[a]
+secret pw = "HUSH-pw"
+k = "plain"
+secret mut fn w() {
+  self.k = "x";
+}

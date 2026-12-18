@@ -1,0 +1,21 @@
+#xini 1
+#define D
+#define MAX_WORKERS 64
+#if PROFILE == "prod"
+r1 = 1
+#endif
+#if defined(NOPE) && NOPE == "prod"
+r3 = 1
+#endif
+#if java.version >= 21 && os.family != "windows"
+r4 = 1
+#endif
+#if !D
+r5 = 1
+#endif
+#if MAX_WORKERS > 8
+r6 = 1
+#endif
+#if xini.version >= 1
+r11 = 1
+#endif

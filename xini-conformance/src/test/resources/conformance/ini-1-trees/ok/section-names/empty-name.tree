@@ -1,0 +1,16 @@
+FILE@0..9
+  SECTION@0..9
+    SECTION_HEADER@0..3
+      L_BRACKET@0..1 "["
+      R_BRACKET@1..2 "]"
+      NEWLINE@2..3 "\n"
+    ENTRY@3..9
+      KEY_TEXT@3..4 "k"
+      WHITESPACE@4..5 " "
+      EQUALS@5..6 "="
+      WHITESPACE@6..7 " "
+      PLAIN_VALUE@7..9
+        BARE_VALUE@7..8 "v"
+        NEWLINE@8..9 "\n"
+  EOF@9..9 ""
+warning[XINI1218]@0..2: an empty section name selects the root section

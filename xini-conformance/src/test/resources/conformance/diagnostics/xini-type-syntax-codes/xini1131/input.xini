@@ -1,0 +1,4 @@
+#xini 1
+[s]
+unit T { t = 1 }
+x: T = 1t

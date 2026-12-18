@@ -1,0 +1,4 @@
+#xini 1
+timeout = 30
+final [license]
+key = "base"

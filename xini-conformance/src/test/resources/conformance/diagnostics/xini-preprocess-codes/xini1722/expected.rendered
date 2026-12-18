@@ -1,0 +1,6 @@
+error[XINI1722]: operator `==` cannot be applied to `long` and `string`
+ --> mem:/input.xini:2:7
+  |
+2 | #if 1 == "a"
+  |     - ^^ --- string
+  |     long

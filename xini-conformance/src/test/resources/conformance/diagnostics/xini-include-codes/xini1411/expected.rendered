@@ -1,0 +1,7 @@
+warning[XINI1411]: "a.xini" is included twice by this file
+ --> mem:/input.xini:3:10
+  |
+2 | #include 'a.xini'
+  |          -------- included here first
+3 | #include 'a.xini'
+  |          ^^^^^^^^

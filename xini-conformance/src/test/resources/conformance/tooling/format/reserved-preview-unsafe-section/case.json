@@ -1,0 +1,8 @@
+{
+  "level": "xini",
+  "expect": "error",
+  "snapshots": [
+    "formatted",
+    "format"
+  ]
+}

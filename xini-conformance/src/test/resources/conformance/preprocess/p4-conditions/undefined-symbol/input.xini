@@ -1,0 +1,6 @@
+#xini 1
+#if PROFILE == "prod"
+k = 1
+#else
+k = 2
+#endif

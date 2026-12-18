@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "cli": ["export", "--format", "json", "-o", "out", "input.xini", "input.ini"], "snapshots": ["rendered"]}

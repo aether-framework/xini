@@ -1,0 +1,6 @@
+#xini 1
+# where harbor keeps its players
+
+[database]
+url = "jdbc:postgresql://db/harbor"
+pool = 8

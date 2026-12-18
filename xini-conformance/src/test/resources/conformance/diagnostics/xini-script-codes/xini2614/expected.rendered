@@ -1,0 +1,5 @@
+error[XINI2614]: `env::get` needs a literal name declared by `extern env`
+ --> mem:/input.xini:4:17
+  |
+4 | v = ${ env::get("NOPE") }
+  |                 ^^^^^^

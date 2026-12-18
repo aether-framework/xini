@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "root": "input.xini", "host": {"symbols": {"PROFILE": "prod", "MAX_WORKERS": 64, "DEBUG": true, "MODE": "a", "os.family": "custom"}, "overridable": ["MODE"]}, "snapshots": ["graph", "diagnostics"]}

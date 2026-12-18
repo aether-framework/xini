@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+[t]
+n: int = 1
+m: long = 2
+a = ${ self.n * self.m }

@@ -1,0 +1,67 @@
+FILE@0..134
+  ROOT_SECTION@0..134
+    ENTRY@0..22
+      KEY_TEXT@0..4 "home"
+      WHITESPACE@4..5 " "
+      EQUALS@5..6 "="
+      WHITESPACE@6..7 " "
+      PLAIN_VALUE@7..22
+        BARE_VALUE@7..21 "\"C:\\Users\\bob\""
+        NEWLINE@21..22 "\n"
+    ENTRY@22..56
+      KEY_TEXT@22..25 "cmd"
+      WHITESPACE@25..26 " "
+      EQUALS@26..27 "="
+      WHITESPACE@27..28 " "
+      PLAIN_VALUE@28..56
+        BARE_VALUE@28..55 "\"C:\\Program Files\\x.exe\" /s"
+        NEWLINE@55..56 "\n"
+    ENTRY@56..76
+      KEY_TEXT@56..59 "msg"
+      WHITESPACE@59..60 " "
+      EQUALS@60..61 "="
+      WHITESPACE@61..62 " "
+      PLAIN_VALUE@62..76
+        BARE_VALUE@62..75 "\"unterminated"
+        NEWLINE@75..76 "\n"
+    ENTRY@76..96
+      KEY_TEXT@76..80 "said"
+      WHITESPACE@80..81 " "
+      EQUALS@81..82 "="
+      WHITESPACE@82..83 " "
+      PLAIN_VALUE@83..96
+        BARE_VALUE@83..95 "He said \"hi\""
+        NEWLINE@95..96 "\n"
+    ENTRY@96..108
+      KEY_TEXT@96..97 "a"
+      WHITESPACE@97..98 " "
+      EQUALS@98..99 "="
+      WHITESPACE@99..100 " "
+      PLAIN_VALUE@100..108
+        BARE_VALUE@100..107 "\"x\" \"y\""
+        NEWLINE@107..108 "\n"
+    ENTRY@108..114
+      KEY_TEXT@108..109 "q"
+      WHITESPACE@109..110 " "
+      EQUALS@110..111 "="
+      WHITESPACE@111..112 " "
+      PLAIN_VALUE@112..114
+        BARE_VALUE@112..113 "\""
+        NEWLINE@113..114 "\n"
+    ENTRY@114..121
+      KEY_TEXT@114..115 "e"
+      WHITESPACE@115..116 " "
+      EQUALS@116..117 "="
+      WHITESPACE@117..118 " "
+      PLAIN_VALUE@118..121
+        BARE_VALUE@118..120 "\"\""
+        NEWLINE@120..121 "\n"
+    ENTRY@121..134
+      KEY_TEXT@121..122 "s"
+      WHITESPACE@122..123 " "
+      EQUALS@123..124 "="
+      WHITESPACE@124..125 " "
+      PLAIN_VALUE@125..134
+        BARE_VALUE@125..133 "'single'"
+        NEWLINE@133..134 "\n"
+  EOF@134..134 ""

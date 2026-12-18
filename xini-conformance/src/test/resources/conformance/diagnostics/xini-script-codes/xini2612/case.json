@@ -1,0 +1,22 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "error",
+  "root": "input.xini",
+  "snapshots": [
+    "rendered",
+    "facade"
+  ],
+  "host": {
+    "ceiling": "allow",
+    "functions": [
+      {
+        "name": "f",
+        "params": [
+          "long"
+        ],
+        "result": "long"
+      }
+    ]
+  }
+}

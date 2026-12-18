@@ -1,0 +1,14 @@
+error[XINI1011]: bare text `ada` is not allowed in a list or map; quote it
+ --> config/server.xini:4:11
+  |
+4 | admins = [ada, grace]
+  |           ^^^
+
+error[XINI1011]: bare text `grace` is not allowed in a list or map; quote it
+ --> config/server.xini:4:16
+  |
+4 | admins = [ada, grace]
+  |                ^^^^^
+
+error: aborting due to 2 previous errors
+for more information about this error, try `xini --explain XINI1011`

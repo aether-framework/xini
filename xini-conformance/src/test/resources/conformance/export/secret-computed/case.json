@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "host": {"ceiling": "allow"}, "snapshots": ["json", "flat"], "export": {"computed": "evaluate", "secrets": "redact", "indent": 0}}

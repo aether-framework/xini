@@ -1,0 +1,77 @@
+===
+negative-i8-min
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+x: i8 = ${ -128 }
+---
+===
+negative-unsigned
+:error
+===
+#xini 1
+#scripts allow
+[t]
+y: u8 = ${ -1 }
+---
+error XINI2303 4:12
+===
+negative-zero-unsigned
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+y: u8 = ${ -0 }
+---
+===
+parenthesised-not-folded
+:error
+===
+#xini 1
+#scripts allow
+[t]
+b: i8 = ${ -(128) }
+---
+error XINI2303 4:14
+===
+negative-radix
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+c: i8 = ${ -0x80 }
+---
+===
+negative-long-min
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+l = ${ -9223372036854775808 }
+---
+===
+negative-beyond-long
+:error
+===
+#xini 1
+#scripts allow
+[t]
+l = ${ -9223372036854775809 }
+---
+error XINI2303 4:8
+===
+negative-suffixed
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ -1L }
+b = ${ -2F }
+c = ${ -1.5 }
+---

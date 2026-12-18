@@ -1,0 +1,21 @@
+#xini 1
+#define DEBUG
+#define PROFILE "prod"
+#define MAX 64
+#define R 'x\y'
+#define N -5
+#define F false
+#define H 0xFF
+#define B 0b101
+#define O 0o17
+#define U 1_000L
+a = ${DEBUG}
+b = ${PROFILE}
+c = ${MAX}
+d = ${R}
+e = ${N}
+f = ${F}
+g = ${H}
+h = ${B}
+i = ${O}
+j = ${U}

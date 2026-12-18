@@ -1,0 +1,35 @@
+name: Dependency Review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later
+          deny-packages: >-
+            pkg:maven/org.ow2.asm/asm,
+            pkg:maven/org.javassist/javassist,
+            pkg:maven/net.bytebuddy/byte-buddy,
+            pkg:maven/cglib/cglib,
+            pkg:maven/net.jqwik/jqwik,
+            pkg:maven/org.eclipse.lsp4j/org.eclipse.lsp4j
+          comment-summary-in-pr: always
+          warn-only: false

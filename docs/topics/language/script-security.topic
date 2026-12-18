@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="script-security" title="Script security">
+    <link-summary>Look up when a script runs, what it can reach, how it writes, and how it handles secret keys.</link-summary>
+    <show-structure for="chapter" depth="2"/>
+    <p>Each entry is one rule, the code a breach reports, and the
+        <tooltip term="conformance case">conformance case</tooltip> that proves it. A bare id is a case of
+        <code>security/escape/</code>; a longer id starts at its group, and <code>#</code> marks a case in a file.</p>
+    <chapter title="When scripts run" id="modes">
+        <p>A script runs when the file requests <code>allow</code> and the host grants it. The following table lists
+            the other outcomes.</p>
+        <table>
+            <tr><td>Situation</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>#scripts text</code></td><td>Warning <a href="syntax-diagnostics.topic" anchor="XINI2015"><code>XINI2015</code></a>; the forms stay text and are not checked</td><td><code>script/items/files/text-mode-items</code></td></tr>
+            <tr><td>A script reads a computed key or function of a file whose scripts do not run</td><td><a href="script-diagnostics.topic" anchor="XINI2504"><code>XINI2504</code></a></td><td><code>script/access/files/other-modes</code></td></tr>
+            <tr><td><code>; #scripts allow</code></td><td>A comment; the file stays at <code>deny</code></td><td><code>mode-in-comment</code></td></tr>
+            <tr><td><code>#scripts allow</code> behind a text-flow control character</td><td><a href="syntax-diagnostics.topic" anchor="XINI0013"><code>XINI0013</code></a>; the line is no directive</td><td><code>mode-behind-bidi</code></td></tr>
+            <tr><td>Two <code>#scripts</code> lines</td><td><a href="syntax-diagnostics.topic" anchor="XINI0212"><code>XINI0212</code></a></td><td><code>duplicate-header</code></td></tr>
+            <tr><td>A <code>#scripts</code> line after the first entry</td><td><a href="syntax-diagnostics.topic" anchor="XINI0210"><code>XINI0210</code></a></td><td><code>header-after-body</code></td></tr>
+            <tr><td>An included file requests <code>allow</code> under a host ceiling of <code>deny</code></td><td>Info <a href="header-and-include-diagnostics.topic" anchor="XINI0241"><code>XINI0241</code></a>; its scripts do not run</td><td><code>included-file-raises-mode</code></td></tr>
+        </table>
+        <p>Reads across such files are rules of
+            <a href="script-types.topic" anchor="read-of-script-that-does-not-run">Script types and inference</a>.
+            The resulting <tooltip term="script mode">script mode</tooltip> is a rule of
+            <a href="header-and-directives.topic" anchor="scripts-mode">Header and directives</a>. The following
+            case requests <code>deny</code>, and the host grants <code>allow</code>:</p>
+        <code-block lang="ini" src="samples/lg-script-security-mode-deny.xini"/>
+        <p>The mode listing gives the file, the request, the grant, the effective mode, and <code>requested</code>
+            when the file has a <code>#scripts</code> line.</p>
+        <code-block lang="plain text" src="samples/lg-script-security-mode-deny-modes.txt"/>
+        <p>Each diagnostics line gives the severity, the code and the line and column.</p>
+        <code-block lang="plain text" src="samples/lg-script-security-mode-deny-expected.txt"/>
+        <p><code>XINI2015</code> stands once, at the first script form of the file. The script of line 6 is not
+            reported, and neither form is checked.</p>
+    </chapter>
+    <chapter title="No ambient authority" id="no-ambient-authority">
+        <p>A script reaches nothing outside the configuration unless the host passes it in. All of the following
+            cases request <code>#scripts allow</code> under a host that grants it.</p>
+        <table>
+            <tr><td>Attempt</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>eval("1 + 1")</code>, <code>include("x")</code></td><td><a href="script-diagnostics.topic" anchor="XINI2201"><code>XINI2201</code></a>; no such function</td><td><code>eval-call</code>, <code>include-call</code></td></tr>
+            <tr><td><code>Class.forName("java.lang.Runtime")</code>, <code>java.lang.Runtime.getRuntime()</code></td><td><code>XINI2201</code>; no Java names</td><td><code>class-for-name</code>, <code>java-class-name</code></td></tr>
+            <tr><td><code>"x".getClass()</code></td><td><a href="script-diagnostics.topic" anchor="XINI2209"><code>XINI2209</code></a></td><td><code>get-class</code></td></tr>
+            <tr><td><code>self.class.classLoader</code></td><td><a href="script-diagnostics.topic" anchor="XINI2501"><code>XINI2501</code></a> at the start of the read</td><td><code>reflection-member</code></td></tr>
+            <tr><td><code>class</code> as a member name</td><td><a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a>; a word XINI does not use</td><td><code>reflection-member</code></td></tr>
+            <tr><td><code>("f" + "")()</code></td><td><a href="script-diagnostics.topic" anchor="XINI2306"><code>XINI2306</code></a>; a string is not callable</td><td><code>string-built-name</code></td></tr>
+            <tr><td><code>host::("ex" + "ec")()</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2100"><code>XINI2100</code></a>; a host name is a word</td><td><code>string-built-host-name</code></td></tr>
+            <tr><td><code>#include</code> inside <code>script { }</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2004"><code>XINI2004</code></a></td><td><code>include-directive-in-script</code></td></tr>
+            <tr><td><code>"${env:HOME}"</code>, <code>"${jndi:...}"</code>, <code>"${sys:...}"</code> as a value</td><td>A plain string; nothing is looked up</td><td><code>literal-env</code>, <code>literal-jndi</code>, <code>literal-sys</code></td></tr>
+        </table>
+        <p>Include paths are checked as described in
+            <a href="includes-and-named-files.topic" anchor="safety">Includes and named files</a>, which the
+            <code>include-*</code> cases prove.</p>
+    </chapter>
+    <chapter title="Capabilities" id="capabilities">
+        <p>The clock, random numbers and environment variables are capabilities. A file declares each one with
+            <code>extern</code> in <code>script { }</code>, and the host grants it. The following case declares all
+            three under a host that grants the clock, random numbers and the variable <code>HOME</code>:</p>
+        <code-block lang="ini" src="samples/lg-script-security-capabilities-granted.xini"/>
+        <p>The types show the result of each capability function:</p>
+        <code-block lang="plain text" src="samples/lg-script-security-capabilities-granted-types.txt"/>
+        <include from="lib.topic" element-id="types-legend"/>
+        <p>The following table lists the failures, in the order a file meets them.</p>
+        <table>
+            <tr><td>Situation</td><td>Code</td><td>Case</td></tr>
+            <tr id="undeclared"><td><code>clock::unix_millis()</code> without <code>extern clock</code></td><td><a href="script-diagnostics.topic" anchor="XINI2619"><code>XINI2619</code></a>, also when the host grants the clock</td><td><code>undeclared-capability</code></td></tr>
+            <tr id="not-granted"><td><code>extern clock;</code> when the host grants no clock</td><td><a href="script-diagnostics.topic" anchor="XINI2613"><code>XINI2613</code></a> at the declaration</td><td><code>capability-above-grant</code>, <code>script/parsing/items.diagnostics#extern-env</code></td></tr>
+            <tr id="variable"><td><code>env::get("USER")</code> with only <code>extern env("HOME")</code></td><td><a href="script-diagnostics.topic" anchor="XINI2614"><code>XINI2614</code></a>, also when the host grants <code>USER</code></td><td><code>script/items/files/capability-variable-undeclared</code></td></tr>
+            <tr id="host-function"><td><code>extern fn lookup(name: string) -> int;</code> that the host does not register</td><td><a href="script-diagnostics.topic" anchor="XINI2611"><code>XINI2611</code></a></td><td><code>script/parsing/items.diagnostics#extern-fn</code></td></tr>
+        </table>
+        <p>A registered host function is called as <code>host::f(...)</code>
+            (<code>script/secrets/files/secret-host-call</code>). The host side of every grant is part of
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>.</p>
+    </chapter>
+    <chapter title="Writes" id="writes">
+        <p>Only a <code>mut fn</code> changes a key, and only when the host grants writes. Without the grant, the
+            <code>mut fn</code> warns with <a href="script-diagnostics.topic" anchor="XINI2610"><code>XINI2610</code></a> (<code>script/secrets/files/write-secret-ungranted</code>).
+            The following table lists the writes the checker rejects.</p>
+        <table>
+            <tr><td>Write</td><td>Code</td><td>Case</td></tr>
+            <tr><td><code>self.k = 2</code> in a <code>fn</code></td><td><a href="script-diagnostics.topic" anchor="XINI2601"><code>XINI2601</code></a></td><td><code>write-outside-mut-fn</code></td></tr>
+            <tr><td>To a <code>read-only</code> key</td><td><a href="script-diagnostics.topic" anchor="XINI2603"><code>XINI2603</code></a></td><td><code>write-read-only</code></td></tr>
+            <tr><td>To a <code>local</code> key</td><td><a href="script-diagnostics.topic" anchor="XINI2605"><code>XINI2605</code></a></td><td><code>write-local-key</code></td></tr>
+            <tr><td>Inside a closure</td><td><a href="script-diagnostics.topic" anchor="XINI2609"><code>XINI2609</code></a></td><td><code>write-in-closure</code></td></tr>
+            <tr><td>From a <code>secret</code> function to a key that is not secret</td><td><a href="script-diagnostics.topic" anchor="XINI2607"><code>XINI2607</code></a></td><td><code>write-from-secret-function</code></td></tr>
+            <tr><td><code>self.k = self.pw</code> for a secret <code>pw</code></td><td><a href="script-diagnostics.topic" anchor="XINI2506"><code>XINI2506</code></a></td><td><code>write-secret</code></td></tr>
+        </table>
+        <p>The <tooltip term="modifier">modifier</tooltip> of a key, such as <code>read-only</code>, is a rule of <a href="modifiers.topic">Modifiers</a>.</p>
+    </chapter>
+    <chapter title="Secret keys" id="secrets">
+        <p>A script that reads a <code>secret</code> key is declared <code>secret</code> itself, and its result is
+            secret as a whole. The following script is not:</p>
+        <code-block lang="ini" src="samples/lg-script-security-undeclared-secret-read.xini"/>
+        <p>Each diagnostics line gives the severity, the code and the line and column.</p>
+        <code-block lang="plain text" src="samples/lg-script-security-undeclared-secret-read-expected.txt"/>
+        <p>Writing <code>secret leak = ${ self.pw }</code> repairs the file. A <code>check</code> gives no value, so
+            it can read a secret without the word <code>secret</code>. The rule holds for every way a value flows, as
+            the following table shows.</p>
+        <table>
+            <tr><td>Situation</td><td>Result</td><td>Case in <code>script/secrets</code></td></tr>
+            <tr><td>A read through <code>super</code>, <code>root</code>, interpolation, an <code>if</code> condition, a <code>match</code>, a loop, an argument, a closure or a function</td><td><code>XINI2506</code>; each has a passing <code>-declared</code> twin</td><td><code>every-way.diagnostics#super-read-undeclared</code> to <code>#secret-passed-to-open-writer-undeclared</code></td></tr>
+            <tr><td>A constant, a symbol, <code>keys()</code> of a secret section, or a write of the secret</td><td>No read</td><td><code>not-a-read.diagnostics#constant</code>, <code>#key-names-of-a-secret-section</code>, <code>#write-of-the-secret</code></td></tr>
+            <tr><td>A <code>check</code> that reads a secret</td><td>No report; a failing check shows the value as <code>***</code> (<a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3022"><code>XINI3022</code></a>)</td><td><code>not-a-read.diagnostics#check-reads-secret</code>, <code>security/secrets/check-reads-secret-fails</code></td></tr>
+            <tr><td><code>self.get("pw")</code>, also built from <code>"p" + "w"</code> or called in a function</td><td>No report of the checker; at run time <a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3020"><code>XINI3020</code></a> unless the script is secret or a check</td><td><code>not-a-read.diagnostics#dynamic-lookup</code>, <code>#dynamic-lookup-built</code>, <code>#dynamic-lookup-in-function</code>, <code>security/secrets/dynamic-read-fails</code></td></tr>
+            <tr><td>A script that reads several secrets</td><td>One report</td><td><code>not-a-read.diagnostics#several-secrets-one-report</code></td></tr>
+            <tr><td><code>secret r = ${ host::f(self.pw) }</code></td><td><code>r</code> is a secret <code>int</code></td><td><code>files/secret-host-call</code></td></tr>
+        </table>
+        <p>A <code>secret [s]</code> section in an including file makes the keys of <code>[s]</code> secret in every
+            file. The included file <path>base.xini</path> reads such a key:</p>
+        <code-block lang="ini" src="samples/lg-script-security-who-must-say-it-base.xini"/>
+        <p>The root file <path>input.xini</path> marks the section secret:</p>
+        <code-block lang="ini" src="samples/lg-script-security-who-must-say-it.xini"/>
+        <p>Each diagnostics line gives the severity, the code and the site.</p>
+        <code-block lang="plain text" src="samples/lg-script-security-who-must-say-it-diagnostics.txt"/>
+        <p>The scripts of both files are secret through the section. <code>XINI2506</code> stands in
+            <path>base.xini</path> because that file does not say <code>secret</code> itself.</p>
+        <p>Your program reads a secret value with a typed getter, by binding or with a typed call of a secret function.
+            A script hands it on only as an argument of a host function you granted. The script executor receives it
+            too, such as the worker process of the isolation module.
+            <a href="mark-a-value-as-secret.topic" anchor="where-the-value-appears">Where the clear value appears</a>
+            lists every place, file text and traces included.</p>
+        <p>The cases of <code>security/secrets</code>
+            give a secret a marker value and check that it occurs in no diagnostic, rendering, export, value view
+            or audit row. The <code>secret</code> modifier itself is part of
+            <a href="modifiers.topic" anchor="secret">Modifiers</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="script-syntax.topic"/>
+            <a href="script-diagnostics.topic"/>
+            <a href="runtime-and-isolation-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

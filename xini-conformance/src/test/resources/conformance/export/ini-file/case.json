@@ -1,0 +1,1 @@
+{"level": "ini", "expect": "ok", "snapshots": ["json", "flat"], "export": {"indent": 0}}

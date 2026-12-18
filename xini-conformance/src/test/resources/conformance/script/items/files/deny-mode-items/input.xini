@@ -1,0 +1,4 @@
+#xini 1
+#include 'deny.xini'
+#scripts allow
+v = ${ app.deny::f() }

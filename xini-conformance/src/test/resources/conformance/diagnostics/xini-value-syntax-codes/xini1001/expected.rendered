@@ -1,0 +1,7 @@
+error[XINI1001]: unknown escape sequence
+ --> mem:/input.xini:2:6
+  |
+2 | v = "\q"
+  |      ^^
+  |
+  | = help: write `\\` for a backslash, or use a raw string `'...'`

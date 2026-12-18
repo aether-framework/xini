@@ -1,0 +1,10 @@
+#xini 1
+#include 'low.xini'
+#scripts allow
+[a]
+x: long = 1
+mut fn w(n: int) {
+  self.x = 5L;
+  let v = match root.get("computed") { Some(Value::Int(v)) => v, _ => 0L };
+  self.x = v;
+}

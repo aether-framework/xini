@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+unit Health: int { hp = 1, heart = 2hp }
+[t]
+v: Health = ${ 1hp1heart }
+secret w: Health = ${ 1hp1heart }

@@ -1,0 +1,5 @@
+error[XINI2322]: a char is exactly one character, found 0
+ --> mem:/input.xini:4:36
+  |
+4 |     fn f() -> char { let c: char = ""; c }
+  |                                    ^^

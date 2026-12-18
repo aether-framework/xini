@@ -1,0 +1,5 @@
+root-only	3	mem:/input.xini:4:1	[]	1
+shared	3	mem:/input.xini:5:1	[]	4
+c-only	2	mem:/c.xini:3:1	[]	1
+b-only	1	mem:/b.xini:3:1	[]	1
+d-only	0	mem:/d.xini:2:1	[]	1

@@ -1,0 +1,1 @@
+pattern = string fixed string - | ^\\d{3}-\\d{4}$ \\\u{000A}C:\\new\\table\u{000A}

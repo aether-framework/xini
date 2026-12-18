@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="change-and-save-a-configuration" title="Change and save a configuration">
+    <link-summary>Change values while your application runs and write them back without losing comments or layout.</link-summary>
+    <p>Change a value while your application runs and write it back into its file, with every comment and blank line
+        kept.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency and a file to load, as in
+            <a href="load-a-configuration.topic">Load a configuration</a>. The example file holds the section
+            <code>[server]</code> with the line <code>port = 8080 ; behind the proxy</code>, and the variable
+            <code>file</code> points to it.</p>
+    </chapter>
+    <p>The procedure changes the port and writes it back.</p>
+    <procedure title="Change the port and save it" id="change-and-save-the-port">
+        <step>
+            <p>Load the file with <code>Xini.load</code>, call <code>set</code> with the
+                <tooltip term="path">path</tooltip> and the value, then call <code>save</code>.</p>
+            <code-block lang="java" src="regions/liveSaveFile.java"/>
+        </step>
+        <step>
+            <p>Read the file again and compare. The line <code>port = 8080 ; behind the proxy</code> has become
+                <code>port = 9090 ; behind the proxy</code>, and <code>hasUnsavedChanges()</code> returns
+                <code>false</code>.</p>
+        </step>
+    </procedure>
+    <p>A save rewrites only the edited values. Everything else in the file stays the same, byte for byte, and files
+        that hold no change are not written. To see the edits before you write them, call <code>previewSave()</code>. It
+        writes nothing and returns the <code>XiniSaveResult</code> that <code>trySave()</code> would give, with the
+        status <code>NOT_ATTEMPTED</code> and the replacement text of each edit.</p>
+    <chapter title="Change several keys at once" id="change-several-keys">
+        <p>A <code>set</code> takes effect at once, and readers see each value from the moment it is written. When two
+            values only make sense together, such as a host and its port, change them in one <code>edit</code>.</p>
+        <code-block lang="java" src="regions/liveEdit.java"/>
+        <p>The example returns <code>example.test</code>, <code>8443</code>, <code>2</code> unsaved changes and
+            <code>[XINI4000]</code>. Readers see both changed values or neither, and if the callback throws, the edit
+            changes nothing. <code>tryEdit</code> returns a refused change as data instead of throwing it.</p>
+    </chapter>
+    <chapter title="Check what a save did" id="check-what-a-save-did">
+        <p>Call <code>trySave()</code> instead of <code>save()</code> to get a
+            <a href="%api%/de/splatgames/aether/xini/edit/XiniSaveResult.html"><code>XiniSaveResult</code></a> with
+            one status per file.</p>
+        <deflist>
+            <def title="WRITTEN" id="status-written">
+                The file was replaced completely and atomically.
+            </def>
+            <def title="WRITTEN_IN_PLACE" id="status-written-in-place">
+                The file was rewritten in place, because the platform cannot replace it atomically.
+            </def>
+            <def title="UNCHANGED" id="status-unchanged">
+                The changes give the loaded bytes, so nothing was written.
+            </def>
+            <def title="CONFLICT" id="status-conflict">
+                Another program changed the file since the load, and the file was not touched.
+            </def>
+            <def title="FAILED" id="status-failed">
+                The file could not be written; the diagnostics say why and whether the file was touched.
+            </def>
+            <def title="NOT_ATTEMPTED" id="status-not-attempted">
+                The save ended before this file, or the result is a preview.
+            </def>
+        </deflist>
+        <p>Before it writes, a save checks the changed content as a load would, with the schema of the
+            <tooltip term="loader">loader</tooltip>. If that check fails, nothing is written. A failed save loses no
+            change: what is not in a file stays unsaved, and the next save tries again.</p>
+    </chapter>
+    <chapter title="Know what a save never writes" id="what-a-save-never-writes">
+        <p>A key with the <tooltip term="modifier">modifier</tooltip> <code>volatile</code> changes only in memory.
+            Your application reads the changed value, but no save writes it, and <code>unsavedChanges()</code> does not
+            list it. Every modifier is described in <a href="modifiers.topic" anchor="volatile">Modifiers</a>.</p>
+        <p>A <code>secret</code> key is masked in a preview, in diagnostics and in listings. A value you set on a
+            secret key is still written to its file in clear, so protect the file as you protect the secret.</p>
+    </chapter>
+    <chapter title="Choose the unit of a written quantity" id="unit-of-a-written-quantity">
+        <p>The save writes a <tooltip term="quantity">quantity</tooltip> that you set as a literal in a
+            <tooltip term="unit">unit</tooltip> of its type. A literal keeps its unit when the changed count is whole
+            in it, as <code>sec</code> for 80 ticks. Otherwise the save uses the largest unit that holds the count
+            exactly, and the base unit for zero.
+            <a href="read-quantities-as-records.topic#write-a-quantity-back">Read quantities as records</a> shows
+            the call.</p>
+    </chapter>
+    <chapter title="XINI4031: the file changed since the load" id="file-changed-since-the-load">
+        <p>When another program writes the file between your load and your save, the save writes nothing.
+            <code>save()</code> throws <code>XiniSaveConflictException</code>, and <code>trySave()</code> reports
+            the status <code>CONFLICT</code> with
+            <a href="save-and-export-diagnostics.topic#XINI4031"><code>XINI4031</code></a>. Your changes stay
+            unsaved. Load the file again with your changes kept, then save again.</p>
+        <code-block lang="java" src="regions/liveSaveConflict.java"/>
+        <p>The example returns <code>CONFLICT</code> and <code>[XINI4031]</code>, and the file then holds the host of
+            the other program and the port <code>9090</code>. A key or section marked <code>read-only</code> refuses
+            every write with <a href="save-and-export-diagnostics.topic#XINI4000"><code>XINI4000</code></a> and keeps
+            its value; to change it, change the file.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="check-a-configuration-against-a-schema.topic">Check a configuration against a schema</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

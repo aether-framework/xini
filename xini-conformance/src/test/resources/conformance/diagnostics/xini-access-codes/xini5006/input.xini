@@ -1,0 +1,3 @@
+#xini 1
+#scripts allow
+fn add(a: int) -> int = a + a

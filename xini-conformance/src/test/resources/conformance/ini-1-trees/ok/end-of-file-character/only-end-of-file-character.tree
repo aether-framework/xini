@@ -1,0 +1,4 @@
+FILE@0..1
+  EOF_CHARACTER@0..1 "\u{001A}"
+  EOF@1..1 ""
+warning[XINI0012]@0..1: end-of-file character U+001A is ignored

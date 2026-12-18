@@ -1,0 +1,4 @@
+a.b.c.k = int 1
+a.x = int 2
+section a.b.c
+section a

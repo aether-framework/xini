@@ -1,0 +1,2 @@
+hooks.a	${}	mem:/base.xini:5:7	[final]	2
+hooks.b	${}	mem:/input.xini:7:10	[override]	2

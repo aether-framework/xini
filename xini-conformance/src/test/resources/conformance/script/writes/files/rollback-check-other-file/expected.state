@@ -1,0 +1,4 @@
+call a.w(0) ! XINI3022 [a.positive]
+call a.w(3) = none
+  a.x = int 3
+  unsaved a.x

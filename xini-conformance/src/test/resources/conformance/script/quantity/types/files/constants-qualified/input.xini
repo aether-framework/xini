@@ -1,0 +1,10 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'base.xini'
+script {
+    use app.base::Beats as B;
+}
+hi = ${ app.base::Beats::MAX }
+lo = ${ B::MIN }
+t = ${ app.base::Ticks::ZERO }

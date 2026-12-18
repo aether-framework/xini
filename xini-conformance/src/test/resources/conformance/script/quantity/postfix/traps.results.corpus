@@ -1,0 +1,32 @@
+===
+post-overflow
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: Health = Health::MAX; n.count().heart }
+s = ${ let n: long = 9223372036854775807; n.us }
+u = ${ let n: long = -1; n.KB }
+v = ${ let n: long = 4611686018427387904; n.sec }
+w = ${ let n: int = 5; n.hp }
+---
+a.r ! XINI3001 [a.r]
+a.s ! XINI3001 [a.s]
+a.u ! XINI3001 [a.u]
+a.v ! XINI3001 [a.v]
+a.w = Health 5hp
+===
+post-overflow-constant
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 9223372036854775807.us }
+---
+a.r ! XINI3001 [a.r]

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+[result]
+value = ${ match self.code { 0 => "ok", 1..=9 => "small", _ => { "other" } } }

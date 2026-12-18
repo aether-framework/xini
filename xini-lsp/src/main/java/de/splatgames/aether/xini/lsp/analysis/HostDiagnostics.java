@@ -1,0 +1,109 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
+import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.source.Span;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Rebuilds diagnostics of the XINI model on the host's source map.
+ *
+ * <p>The host locates only spans of its own units, so every label is translated through
+ * {@link XiniEditorLoad#hostSpan(Span)}. A translated diagnostic keeps its code, severity, message and tags. A
+ * secondary label that cannot be translated is dropped. When the anchor cannot be translated the diagnostic loses all
+ * labels: a diagnostic with labels needs a primary one, and the host places a locationless diagnostic at the start of
+ * the requested file. Notes keep their kind and message and keep only their translated labels.
+ *
+ * <p>Suggestions, trace frames and the payload are dropped. The editor offers no code actions for XINI yet, and a
+ * payload would travel to the client as protocol data.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+final class HostDiagnostics {
+
+    /**
+     * Prevents construction of the static helper.
+     *
+     * @throws AssertionError always
+     */
+    private HostDiagnostics() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Translates one model diagnostic to the host's source map.
+     *
+     * @param diagnostic diagnostic of the load
+     * @param load load whose source map the diagnostic's spans name
+     * @return an equivalent diagnostic whose labels name host units
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static Diagnostic translate(@NotNull final Diagnostic diagnostic, @NotNull final XiniEditorLoad load) {
+        Objects.requireNonNull(diagnostic, "diagnostic");
+        Objects.requireNonNull(load, "load");
+        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), diagnostic.message())
+                .code(diagnostic.code());
+        final Span anchor = diagnostic.anchorSpan();
+        if (anchor != null && load.hostSpan(anchor) != null) {
+            for (final Label label : diagnostic.labels()) {
+                final Label translated = translate(label, load);
+                if (translated != null) {
+                    Objects.requireNonNull(builder.label(translated), "builder");
+                }
+            }
+        }
+        for (final Note note : diagnostic.notes()) {
+            final List<Label> labels = new ArrayList<>(note.labels().size());
+            for (final Label label : note.labels()) {
+                final Label translated = translate(label, load);
+                if (translated != null) {
+                    labels.add(translated);
+                }
+            }
+            Objects.requireNonNull(builder.child(Note.of(note.kind(), note.message(), labels)), "builder");
+        }
+        for (final DiagnosticTag tag : diagnostic.tags()) {
+            Objects.requireNonNull(builder.tag(tag), "builder");
+        }
+        return builder.build();
+    }
+
+    /**
+     * Translates one label, keeping its message and style.
+     *
+     * @param label label of the load's source map
+     * @param load load that translates spans
+     * @return the label on a host unit, or {@code null} when its span cannot be translated
+     */
+    @Nullable
+    private static Label translate(@NotNull final Label label, @NotNull final XiniEditorLoad load) {
+        final Span span = load.hostSpan(label.span());
+        return span == null ? null : new Label(span, label.message(), label.style());
+    }
+}

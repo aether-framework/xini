@@ -1,0 +1,9 @@
+error[XINI3008]: unhandled error in computed value v: no
+ --> mem:/input.xini:4:13
+  |
+4 | v: int = ${ f()? }
+  |             ^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>` at mem:/input.xini:4:13

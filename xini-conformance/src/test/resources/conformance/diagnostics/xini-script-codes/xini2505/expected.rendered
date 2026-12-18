@@ -1,0 +1,5 @@
+error[XINI2505]: cycle between computed values: `A` -> `A`
+ --> mem:/input.xini:3:25
+  |
+3 | script { const A: int = A + 1; }
+  |                         ^ `A` needs `A`

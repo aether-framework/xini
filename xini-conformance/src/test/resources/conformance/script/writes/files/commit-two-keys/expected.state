@@ -1,0 +1,4 @@
+call a.swap() = none
+  a.x = int 2
+  a.y = int 1
+  unsaved a.x a.y

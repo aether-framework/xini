@@ -1,0 +1,183 @@
+===
+enum-exhaustive
+:ok
+===
+#xini 1
+#scripts allow
+script { enum Env { Dev, Prod } }
+[a]
+v = ${ match Env::Dev { Env::Dev => 1, Env::Prod => 4 } }
+---
+===
+enum-missing-variant
+:error
+===
+#xini 1
+#scripts allow
+script { enum Env { Dev, Prod } }
+[a]
+v = ${ match Env::Dev { Env::Dev => 1 } }
+---
+error XINI2401 5:14
+===
+u8-ranges-exhaustive
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let b: u8 = 1; match b { 0 ..= 127 => "low", 128 ..= 255 => "high" } }
+---
+===
+u8-ranges-gap
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let b: u8 = 1; match b { 0 ..= 127 => "low", 129 ..= 255 => "high" } }
+---
+error XINI2401 4:29
+===
+guard-covers-nothing
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let n = 1; match n { x if x > 0 => 1, 0 => 0 } }
+---
+error XINI2401 4:25
+===
+unreachable-arm
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match "s" { "a" => 1, _ => 0, "b" => 2 } }
+---
+warning XINI2402 4:38
+===
+bool-pairs-exhaustive
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match (true, false) { (false, _) => "none", (true, true) => "a", (true, false) => "b" } }
+---
+===
+bool-pairs-missing
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match (true, false) { (false, _) => "none", (true, true) => "a" } }
+---
+error XINI2401 4:14
+===
+option-exhaustive
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let o: int? = None; match o { Some(0) => "zero", Some(n) => "n", None => "absent" } }
+---
+warning XINI2801 4:62
+===
+option-missing-none
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let o: int? = None; match o { Some(n) => n } }
+---
+error XINI2401 4:34
+===
+result-missing-err
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let r: Result<int, string> = Ok(1); match r { Ok(v) => v } }
+---
+error XINI2401 4:50
+===
+string-needs-catch-all
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match "a" { "a" => 1, "b" => 2 } }
+---
+error XINI2401 4:14
+===
+float-needs-catch-all
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match 1.0 { 1.0 => 1 } }
+---
+error XINI2401 4:14
+===
+char-needs-full-range
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let c: char = "a"; match c { "a" ..= "z" => 1 } }
+---
+error XINI2401 4:33
+===
+constant-covers-nothing
+:error
+===
+#xini 1
+#scripts allow
+script { const ZERO: int = 0; }
+[a]
+v = ${ let n = 1; match n { ZERO => 0, x if x > 0 => 1 } }
+---
+error XINI2401 5:25
+===
+alternatives-bind-same-names
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match (1, 2) { (a, 1) | (1, b) => 1, _ => 0 } }
+---
+warning XINI2801 4:24
+error XINI2404 4:32
+warning XINI2801 4:36
+===
+upper-case-binding-lint
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match 1 { Dev => 1 } }
+---
+warning XINI2801 4:18
+warning XINI2811 4:18
+===
+range-on-string-only-literals
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match 5 { "a" => 1, _ => 0 } }
+---
+error XINI2405 4:18

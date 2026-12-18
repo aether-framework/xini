@@ -1,0 +1,6 @@
+error XINI1105 4:19
+error XINI1130 5:19
+error XINI1104 6:19
+error XINI1102 7:18
+error XINI1102 8:18
+error XINI1011 9:19

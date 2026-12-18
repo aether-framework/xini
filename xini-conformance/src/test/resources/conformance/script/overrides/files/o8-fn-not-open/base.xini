@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+[a]
+fn url() -> string = "base"

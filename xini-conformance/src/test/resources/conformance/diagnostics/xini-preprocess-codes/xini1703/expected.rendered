@@ -1,0 +1,7 @@
+error[XINI1703]: symbol `os.name` is set by the host and cannot be changed in a file
+ --> mem:/input.xini:2:8
+  |
+2 | #undef os.name
+  |        ^^^^^^^
+  |
+  | = note: built in

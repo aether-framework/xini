@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="override-a-value-from-another-file" title="Override a value from another file">
+    <link-summary>Give one machine its own value for a shared key with an optional local.xini, and keep the shared file unchanged.</link-summary>
+    <p>Give one machine its own value for a shared key: the shared value stays in <path>defaults.xini</path>, and
+        the value of the machine goes into <path>local.xini</path>. Use it when one installation needs another port
+        or address than the rest.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>A <path>config</path> directory whose <path>server.xini</path> includes the shared
+            <path>defaults.xini</path></li>
+        <li>Java %java% or later and the command-line jar of XINI, for the check</li>
+    </list>
+    <include from="lib.topic" element-id="cli-jar-source"/>
+    <p>The following <path>server.xini</path> of the game server harbor is the starting point. It includes the
+        settings that every machine shares.</p>
+    <code-block lang="ini" src="samples/howto-override-before.xini"/>
+    <p>The included <path>defaults.xini</path> sets the shared host and port.</p>
+    <code-block lang="ini" src="samples/howto-override-defaults.xini"/>
+    <p>The following steps let one machine listen on port 9090 while every other machine keeps 8080.</p>
+    <procedure title="Override the port on one machine" id="override-the-port">
+        <step>
+            <p>Add the line <code>#include? 'local.xini'</code> after the line that includes
+                <path>defaults.xini</path>. The question mark makes the file optional.</p>
+            <code-block lang="ini" src="samples/howto-override-server.xini"/>
+        </step>
+        <step>
+            <p>Run the check from the directory that contains <path>config</path>, before
+                <path>local.xini</path> exists.</p>
+            <code-block lang="shell" src="commands/check.sh"/>
+            <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. The command prints nothing
+                and ends with exit status 0: the absent file is skipped, and the port is still 8080.</p>
+        </step>
+        <step>
+            <p>On the machine that differs, create <path>config/local.xini</path> with the
+                <code>[server]</code> section and only the key that changes.</p>
+            <code-block lang="ini" src="samples/howto-override-local.xini"/>
+        </step>
+        <step>
+            <p>Run the same check again. It prints nothing and ends with exit status 0.</p>
+        </step>
+        <step>
+            <p>Export the directory to JSON.</p>
+            <code-block lang="shell" src="commands/export-json.sh"/>
+            <p>The command writes one JSON file for each file of <path>config</path>.</p>
+        </step>
+        <step>
+            <p>Open <path>build/config-json/server.json</path>. It holds the merged values: the port of
+                <path>local.xini</path> and the host of <path>defaults.xini</path>.</p>
+            <code-block lang="json" src="samples/howto-override-export.json"/>
+        </step>
+    </procedure>
+    <p>An application that loads <path>config/server.xini</path> on that machine reads
+        <code>server.port</code> as 9090 and <code>server.host</code> from the shared file.
+        On every machine without <path>local.xini</path>, the port stays 8080. Keep <path>local.xini</path> out of
+        version control, so that each machine keeps its own.</p>
+    <p>The value of <path>local.xini</path> wins because its <code>#include</code> line comes later than the line of
+        <path>defaults.xini</path>. A plain key needs no <tooltip term="modifier">modifier</tooltip> to replace a plain key of a lower file.
+        <a href="overriding.topic" anchor="data-over-data">Overriding</a> gives the full rule, with the modifiers
+        that open or close a key.</p>
+    <chapter title="Fix a key that the shared file locks" id="locked-key">
+        <p>The most common failure is a key that the shared file marks <code>final</code>. In the following
+            <path>defaults.xini</path> the host is locked.</p>
+        <code-block lang="ini" src="samples/howto-override-final-defaults.xini"/>
+        <p>The <path>local.xini</path> of one machine tries to change it.</p>
+        <code-block lang="ini" src="samples/howto-override-final-local.xini"/>
+        <p>Loading <path>server.xini</path> fails with
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1600"><code>XINI1600</code></a>. The check
+            prints the following report, which points at the key in <path>local.xini</path>, and ends with exit
+            status 1.</p>
+        <code-block lang="plain text" src="samples/howto-override-final-error.txt"/>
+        <p>Remove the key from <path>local.xini</path>. If the machine must differ, remove <code>final</code> from
+            the shared file instead. Run the check again until it ends with exit status 0.</p>
+    </chapter>
+    <chapter title="File kinds the override works for" id="file-kinds">
+        <p>Write <code>#xini 1</code> as the first line of <path>local.xini</path>. Without it the file still loads
+            as XINI, with the warning
+            <a href="language-levels.topic" anchor="no-marker"><code>XINI0005</code></a>. A plain INI file such
+            as <path>local.ini</path> overrides in the same way. A section that the shared file marks
+            <code>final</code> refuses its values with
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1604"><code>XINI1604</code></a>.</p>
+        <p><a href="split-a-configuration-into-files.topic">Split a configuration into files</a> explains where an
+            include <tooltip term="path">path</tooltip> points and how the root limits it.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="choose-values-by-environment.topic">Choose values by environment</a>
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
+        </category>
+        <category ref="reference">
+            <a href="includes-and-named-files.topic">Includes and named files</a>
+            <a href="modifiers.topic">Modifiers</a>
+        </category>
+    </seealso>
+</topic>

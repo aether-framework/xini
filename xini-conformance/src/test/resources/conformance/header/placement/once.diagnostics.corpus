@@ -1,0 +1,38 @@
+===
+scripts-in-conditional
+:error
+===
+#xini 1
+#if true
+#scripts allow
+#endif
+---
+error XINI0211 3:1
+===
+module-in-conditional
+:error
+===
+#xini 1
+#if false
+#module app.base
+#endif
+---
+error XINI0211 3:1
+===
+scripts-twice
+:error
+===
+#xini 1
+#scripts text
+#scripts allow
+---
+error XINI0212 3:1
+===
+module-twice
+:error
+===
+#xini 1
+#module app.one
+#module app.two
+---
+error XINI0212 3:1

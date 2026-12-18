@@ -1,0 +1,12 @@
+#xini 1
+;#include extra.ini
+;#if DEBUG
+;#define X 1
+[app]
+name = '${X}'
+;#[attribute(x)]
+mode = '#if'
+;#endif
+;  #![inner]
+;#!not first
+path = '${HOME}/data'

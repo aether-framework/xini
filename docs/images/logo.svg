@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 -8 296 296" role="img" aria-label="XINI">
+  <defs>
+    <linearGradient id="xLight" x1="0.2" y1="0.2" x2="0.8" y2="0.8"><stop offset="0" stop-color="#8fc3c4"/><stop offset="1" stop-color="#7fb2b4"/></linearGradient>
+    <linearGradient id="xMid" x1="0.2" y1="0.2" x2="0.8" y2="0.8"><stop offset="0" stop-color="#4f8a8e"/><stop offset="1" stop-color="#457e82"/></linearGradient>
+    <linearGradient id="xDeep" x1="0.2" y1="0.2" x2="0.8" y2="0.8"><stop offset="0" stop-color="#3d6f73"/><stop offset="1" stop-color="#335f63"/></linearGradient>
+    <linearGradient id="xDark" x1="0.2" y1="0.2" x2="0.8" y2="0.8"><stop offset="0" stop-color="#28494c"/><stop offset="1" stop-color="#213e41"/></linearGradient>
+    <clipPath id="xFile"><rect x="40" y="70" width="190" height="210" rx="22"/></clipPath>
+  </defs>
+  <!-- The INI file: a page with a section header and two keys. -->
+  <rect x="40" y="70" width="190" height="210" rx="22" fill="url(#xDeep)"/>
+  <rect x="66" y="104" width="92" height="24" rx="12" fill="url(#xLight)"/>
+  <rect x="66" y="152" width="58" height="18" rx="9" fill="#7fb2b4" fill-opacity="0.55"/>
+  <rect x="132" y="152" width="72" height="18" rx="9" fill="url(#xMid)"/>
+  <rect x="66" y="194" width="58" height="18" rx="9" fill="#7fb2b4" fill-opacity="0.55"/>
+  <rect x="132" y="194" width="50" height="18" rx="9" fill="url(#xMid)"/>
+  <!-- The extension: a node set on the file's corner. -->
+  <rect x="-58" y="-58" width="116" height="116" rx="18" transform="translate(228 80) rotate(45)" fill="url(#xLight)" opacity="0.95"/>
+  <path d="M -40 -58 A 18 18 0 0 0 -58 -40 V 0 H 0 V -58 Z" transform="translate(228 80) rotate(45)" fill="#a5d2d2"/>
+  <!-- Where the node lies over the file, the overlap darkens into a facet. -->
+  <g clip-path="url(#xFile)">
+    <rect x="-58" y="-58" width="116" height="116" rx="18" transform="translate(228 80) rotate(45)" fill="url(#xDark)" opacity="0.9"/>
+  </g>
+</svg>

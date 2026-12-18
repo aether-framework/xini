@@ -1,0 +1,6 @@
+t.s = Ticks computed runs
+t.l = Ticks computed runs
+t.g = Ticks computed runs
+t.m = Ticks computed runs
+t.c = boolean computed runs
+t.e = Frames computed runs

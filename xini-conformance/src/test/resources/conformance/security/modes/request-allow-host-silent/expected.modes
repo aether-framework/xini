@@ -1,0 +1,1 @@
+mode mem:/input.xini request=allow grant=deny effective=deny requested

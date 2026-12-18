@@ -1,0 +1,3 @@
+v034 = duration fixed duration PT30S | 30s
+v035 = duration fixed duration PT1H30M | 1h30min
+v036 = size fixed size 536870912 | 512MiB

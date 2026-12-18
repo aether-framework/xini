@@ -1,0 +1,72 @@
+===
+recognition-01
+:ok
+===
+#xini 1
+read-only port = 8080
+---
+port {read-only} = int 8080
+===
+recognition-02
+:ok
+===
+#xini 1
+secret read-only token = "abc"
+---
+token {secret read-only} = ***
+===
+recognition-03
+:ok
+===
+#xini 1
+read-only port: int = 8080
+---
+port : int {read-only} = int 8080
+===
+recognition-04
+:ok
+===
+#xini 1
+volatile volatile = 1
+---
+volatile {volatile} = int 1
+===
+recognition-05
+:ok
+===
+#xini 1
+final k = 1
+---
+k {final} = int 1
+===
+recognition-06
+:ok
+===
+#xini 1
+open k = 1
+---
+k {open} = int 1
+===
+recognition-07
+:ok
+===
+#xini 1
+local k = 1
+---
+===
+recognition-08
+:ok
+===
+#xini 1
+deprecated("old") k = 1
+---
+k {deprecated("old")} = int 1
+===
+recognition-09
+:ok
+===
+#xini 1
+open(app.prod, 'other.xini') y = 1
+---
+y {open(app.prod, 'other.xini')} = int 1
+warning XINI1605 2:16

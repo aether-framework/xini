@@ -1,0 +1,194 @@
+===
+const-cycle
+:error
+===
+#xini 1
+#scripts allow
+script { const A: int = B; const B: int = A; }
+v = ${ A }
+---
+error XINI2505 3:25
+===
+const-self-cycle
+:error
+===
+#xini 1
+#scripts allow
+script { const A: int = A + 1; }
+v = ${ A }
+---
+error XINI2505 3:25
+===
+const-wrong-type
+:error
+===
+#xini 1
+#scripts allow
+script { const A: int = "x"; }
+---
+error XINI2301 3:25
+===
+const-overflow-is-left-to-the-runtime
+:ok
+===
+#xini 1
+#scripts allow
+script { const A: int = 2147483647 + 1; }
+v = ${ A }
+---
+===
+duplicate-function
+:error
+===
+#xini 1
+#scripts allow
+script { fn f() -> int = 1; fn f() -> int = 2; }
+---
+error XINI2203 3:32
+===
+duplicate-across-blocks
+:error
+===
+#xini 1
+#scripts allow
+script { const A: int = 1; }
+script { const A: int = 2; }
+---
+error XINI2203 4:16
+===
+duplicate-type
+:error
+===
+#xini 1
+#scripts allow
+script { struct P {} enum P { A } }
+---
+error XINI2203 3:27
+===
+shadow-built-in-type
+:error
+===
+#xini 1
+#scripts allow
+script { struct string {} }
+---
+error XINI2203 3:17
+===
+shadow-built-in-function
+:error
+===
+#xini 1
+#scripts allow
+script { fn min(a: int, b: int) -> int = a; }
+---
+error XINI2203 3:13
+===
+unknown-name
+:error
+===
+#xini 1
+#scripts allow
+v = ${ nope }
+---
+error XINI2201 3:8
+===
+unknown-type-in-item
+:error
+===
+#xini 1
+#scripts allow
+script { fn f(x: Nope) -> int = 1; }
+---
+error XINI2202 3:18
+===
+method-without-type
+:error
+===
+#xini 1
+#scripts allow
+script { impl Q { fn get(self) -> int = 1; } }
+---
+error XINI2202 3:15
+===
+pub-in-unnamed-file
+:ok
+===
+#xini 1
+#scripts allow
+script { pub fn f() -> int = 1; pub const C: int = 2; }
+---
+warning XINI2812 3:10
+warning XINI2812 3:33
+===
+symbol-beside-item
+:error
+===
+#xini 1
+#scripts allow
+#define LIMIT 3
+script { const LIMIT: int = 4; }
+v = ${ LIMIT }
+---
+error XINI1726 4:16
+===
+inactive-duplicate
+:ok
+===
+#xini 1
+#scripts allow
+#if false
+script { const A: int = 1; }
+#endif
+script { const A: int = 2; }
+v = ${ A }
+---
+===
+attribute-deprecated-accepted
+:ok
+===
+#xini 1
+#scripts allow
+script { @deprecated("use g") fn f() -> int = 1; fn g() -> int = 2; }
+w = ${ g() }
+---
+===
+attribute-unknown
+:error
+===
+#xini 1
+#scripts allow
+script { @frozen fn f() -> int = 1; }
+---
+error XINI2116 3:11
+===
+attribute-volatile-on-unregistered-extern
+:error
+===
+#xini 1
+#scripts allow
+script { @volatile extern fn now() -> long; }
+---
+error XINI2611 3:30
+===
+hash-in-script
+:error
+===
+#xini 1
+#scripts allow
+script {
+# note
+fn f() -> int = 1;
+}
+---
+error XINI2004 4:1
+===
+own-module-qualified
+:ok
+===
+#xini 1
+#module app.own
+#scripts allow
+script { pub const A: int = 1; const B: int = 2; }
+v = ${ app.own::A + app.own::B }
+---
+

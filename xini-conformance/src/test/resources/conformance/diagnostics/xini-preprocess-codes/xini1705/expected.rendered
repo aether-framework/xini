@@ -1,0 +1,5 @@
+error[XINI1705]: `#define F(` - function-like macros are not part of language version 1
+ --> mem:/input.xini:2:9
+  |
+2 | #define F(x) x
+  |         ^^^^

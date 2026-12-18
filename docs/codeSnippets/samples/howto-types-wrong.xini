@@ -1,0 +1,6 @@
+#xini 1
+
+[server]
+host: string = "0.0.0.0"
+port: int = "8080"
+motd: string = "Welcome aboard"

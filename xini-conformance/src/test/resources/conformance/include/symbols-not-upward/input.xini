@@ -1,0 +1,5 @@
+#xini 1
+#include 'base.xini'
+#ifdef A
+visible = 1
+#endif

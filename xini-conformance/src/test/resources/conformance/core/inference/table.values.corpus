@@ -1,0 +1,454 @@
+===
+row-01
+:ok
+===
+#xini 1
+name = hello world
+---
+name = text fixed string - | hello world
+===
+row-02
+:ok
+===
+#xini 1
+port = 8080
+---
+port = integer adaptable int 8080 | 8080
+===
+row-03
+:ok
+===
+#xini 1
+timeout = 30L
+---
+timeout = integer fixed long 30 | 30L
+===
+row-04
+:ok
+===
+#xini 1
+mask = 0xFF_FF
+---
+mask = integer adaptable int 65535 | 0xFF_FF
+===
+row-05
+:ok
+===
+#xini 1
+all = 0xFFFFFFFF
+---
+all = integer adaptable long 4294967295 | 0xFFFFFFFF
+===
+row-06
+:ok
+===
+#xini 1
+zip = 01234
+---
+zip = text fixed string - | 01234
+===
+row-07
+:ok
+===
+#xini 1
+mode = 0o755
+---
+mode = integer adaptable int 493 | 0o755
+===
+row-08
+:ok
+===
+#xini 1
+bits = 0b1010_0101
+---
+bits = integer adaptable int 165 | 0b1010_0101
+===
+row-09
+:ok
+===
+#xini 1
+level = 255u8
+---
+level = text fixed string - | 255u8
+===
+row-10
+:ok
+===
+#xini 1
+big = 3000000000
+---
+big = integer adaptable long 3000000000 | 3000000000
+===
+row-11
+:ok
+===
+#xini 1
+huge = 99999999999999999999
+---
+huge = text fixed string - | 99999999999999999999
+warning XINI1020 2:8
+===
+row-12
+:ok
+===
+#xini 1
+plus = +5
+---
+plus = integer adaptable int 5 | +5
+===
+row-13
+:ok
+===
+#xini 1
+neg = - 5
+---
+neg = text fixed string - | - 5
+===
+row-14
+:ok
+===
+#xini 1
+hex = 0X1F
+---
+hex = text fixed string - | 0X1F
+warning XINI1024 2:7
+===
+row-15
+:ok
+===
+#xini 1
+sep = 1__000
+---
+sep = text fixed string - | 1__000
+===
+row-16
+:ok
+===
+#xini 1
+ratio = 0.75
+---
+ratio = float adaptable double 0.75 | 0.75
+===
+row-17
+:ok
+===
+#xini 1
+gain = 1.5F
+---
+gain = float fixed float 1.5 | 1.5F
+===
+row-18
+:ok
+===
+#xini 1
+scale = 1e3
+---
+scale = float adaptable double 1000.0 | 1e3
+===
+row-19
+:ok
+===
+#xini 1
+version = 1.10
+---
+version = float adaptable double 1.1 | 1.10
+===
+row-20
+:ok
+===
+#xini 1
+release = 1.2.3
+---
+release = text fixed string - | 1.2.3
+===
+row-21
+:ok
+===
+#xini 1
+half = .5
+---
+half = text fixed string - | .5
+===
+row-22
+:ok
+===
+#xini 1
+x = 5.
+---
+x = text fixed string - | 5.
+===
+row-23
+:ok
+===
+#xini 1
+nan = NaN
+---
+nan = float adaptable double NaN | NaN
+===
+row-24
+:ok
+===
+#xini 1
+floor = -Infinity
+---
+floor = float adaptable double -Infinity | -Infinity
+===
+row-25
+:ok
+===
+#xini 1
+keep = 30d
+---
+keep = float fixed double 30.0 | 30d
+warning XINI1023 2:8
+===
+row-26
+:ok
+===
+#xini 1
+enabled = true
+---
+enabled = boolean fixed boolean true | true
+===
+row-27
+:ok
+===
+#xini 1
+debug = True
+---
+debug = text fixed string - | True
+warning XINI1024 2:9
+===
+row-28
+:ok
+===
+#xini 1
+verbose = yes
+---
+verbose = text fixed string - | yes
+===
+row-29
+:ok
+===
+#xini 1
+flag = 1
+---
+flag = integer adaptable int 1 | 1
+===
+row-30
+:ok
+===
+#xini 1
+country = NO
+---
+country = text fixed string - | NO
+===
+row-31
+:ok
+===
+#xini 1
+nothing = null
+---
+nothing = text fixed string - | null
+===
+row-32
+:ok
+===
+#xini 1
+empty =
+---
+empty = text fixed string - |
+===
+row-33
+:ok
+===
+#xini 1
+title = "Hello, World"
+---
+title = string fixed string - | Hello, World
+===
+row-34
+:ok
+===
+#xini 1
+pattern = '^\d+\s*$'
+---
+pattern = string fixed string - | ^\\d+\\s*$
+===
+row-35
+:ok
+===
+#xini 1
+home = C:\Users\bob
+---
+home = text fixed string - | C:\\Users\\bob
+===
+row-36
+:ok
+===
+#xini 1
+wait = 30s
+---
+wait = duration fixed duration PT30S | 30s
+===
+row-37
+:ok
+===
+#xini 1
+span = 1h30min
+---
+span = duration fixed duration PT1H30M | 1h30min
+===
+row-38
+:ok
+===
+#xini 1
+cache = 512MiB
+---
+cache = size fixed size 536870912 | 512MiB
+===
+row-39
+:ok
+===
+#xini 1
+limit = 10mb
+---
+limit = text fixed string - | 10mb
+warning XINI1024 2:9
+===
+row-40
+:ok
+===
+#xini 1
+since = 2026-10-06
+---
+since = temporal fixed date 2026-10-06 | 2026-10-06
+===
+row-41
+:ok
+===
+#xini 1
+at = 12:30
+---
+at = temporal fixed time 12:30 | 12:30
+===
+row-42
+:ok
+===
+#xini 1
+aspect = 16:9
+---
+aspect = text fixed string - | 16:9
+===
+row-43
+:ok
+===
+#xini 1
+stamp = 2026-10-06T12:30:00Z
+---
+stamp = temporal fixed offsetdatetime 2026-10-06T12:30Z | 2026-10-06T12:30:00Z
+===
+row-44
+:ok
+===
+#xini 1
+ttl = P1Y2M
+---
+ttl = period fixed period P1Y2M | P1Y2M
+===
+row-45
+:ok
+===
+#xini 1
+hosts = ["a", "b"]
+---
+hosts = list fixed List<string> ["a", "b"] | ["a", "b"]
+===
+row-46
+:ok
+===
+#xini 1
+ports = [80, 443, 8080L]
+---
+ports = list fixed List<long> [80, 443, 8080] | [80, 443, 8080L]
+===
+row-47
+:ok
+===
+#xini 1
+weights = { cpu = 2, io = 1 }
+---
+weights = map fixed Map<string, int> {"cpu" = 2, "io" = 1} | { cpu = 2, io = 1 }
+===
+row-48
+:ok
+===
+#xini 1
+color = #ff0000
+---
+color = text fixed string - | #ff0000
+===
+row-49
+:ok
+===
+#xini 1
+url = http://host/#top
+---
+url = text fixed string - | http://host/#top
+===
+row-50
+:ok
+===
+#xini 1
+port = 8080 ; default
+---
+port = integer adaptable int 8080 | 8080
+===
+row-51
+:ok
+===
+#xini 1
+pw = abc #1
+---
+pw = text fixed string - | abc
+===
+row-52
+:ok
+===
+#xini 1
+commit = 1e5
+---
+commit = float adaptable double 100000.0 | 1e5
+===
+row-53
+:ok
+===
+#xini 1
+when = 2026-13-45
+---
+when = text fixed string - | 2026-13-45
+warning XINI1026 2:8
+===
+row-57
+:ok
+===
+#xini 1
+delay = 40t
+---
+delay = text fixed string - | 40t
+===
+row-58
+:ok
+===
+#xini 1
+grace = 1minute30sec
+---
+grace = text fixed string - | 1minute30sec
+===
+row-59
+:ok
+===
+#xini 1
+disabled = false
+---
+disabled = boolean fixed boolean false | false

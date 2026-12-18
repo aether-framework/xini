@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t }
+[t]
+a = ${ let x = 1.5; x.t }

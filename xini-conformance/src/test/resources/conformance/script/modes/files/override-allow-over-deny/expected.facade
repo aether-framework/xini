@@ -1,0 +1,2 @@
+a.v computed=true text=5:21 " 2 " get="2"
+a.w computed=true text=throws XINI5004 get=denied XINI5004 header-requests-deny

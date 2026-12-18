@@ -1,0 +1,7 @@
+error[XINI2115]: items are only allowed inside a `script { }` block
+ --> mem:/input.xini:3:10
+  |
+3 | x = ${ { fn f() -> int = 1; 1 } }
+  |          ^^
+  |
+  | = help: move it into a `script { }` block

@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 2
+y: long = ${ match root.get("a.x") { Some(Value::Int(v)) => v, _ => 0L } }
+z: long = ${ self.y * 2 }

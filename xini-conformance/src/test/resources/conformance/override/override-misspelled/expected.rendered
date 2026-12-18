@@ -1,0 +1,9 @@
+error[XINI1601]: `override` on prot overrides nothing
+ --> mem:/input.xini:5:1
+  |
+5 | override prot = 9090
+  | ^^^^^^^^
+  |
+  | = help: did you mean `port`?
+
+error: aborting due to 1 previous error

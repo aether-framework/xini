@@ -1,0 +1,163 @@
+FILE@0..238
+  ROOT_SECTION@0..238
+    ENTRY@0..12
+      KEY_TEXT@0..4 "port"
+      WHITESPACE@4..5 " "
+      EQUALS@5..6 "="
+      WHITESPACE@6..7 " "
+      PLAIN_VALUE@7..12
+        BARE_VALUE@7..11 "8080"
+        NEWLINE@11..12 "\n"
+    ENTRY@12..24
+      KEY_TEXT@12..15 "zip"
+      WHITESPACE@15..16 " "
+      EQUALS@16..17 "="
+      WHITESPACE@17..18 " "
+      PLAIN_VALUE@18..24
+        BARE_VALUE@18..23 "01234"
+        NEWLINE@23..24 "\n"
+    ENTRY@24..34
+      KEY_TEXT@24..26 "id"
+      WHITESPACE@26..27 " "
+      EQUALS@27..28 "="
+      WHITESPACE@28..29 " "
+      PLAIN_VALUE@29..34
+        BARE_VALUE@29..33 "0x1F"
+        NEWLINE@33..34 "\n"
+    ENTRY@34..42
+      KEY_TEXT@34..35 "x"
+      WHITESPACE@35..36 " "
+      EQUALS@36..37 "="
+      WHITESPACE@37..38 " "
+      PLAIN_VALUE@38..42
+        BARE_VALUE@38..41 "10L"
+        NEWLINE@41..42 "\n"
+    ENTRY@42..50
+      KEY_TEXT@42..43 "v"
+      WHITESPACE@43..44 " "
+      EQUALS@44..45 "="
+      WHITESPACE@45..46 " "
+      PLAIN_VALUE@46..50
+        BARE_VALUE@46..49 "1.0"
+        NEWLINE@49..50 "\n"
+    ENTRY@50..65
+      KEY_TEXT@50..57 "version"
+      WHITESPACE@57..58 " "
+      EQUALS@58..59 "="
+      WHITESPACE@59..60 " "
+      PLAIN_VALUE@60..65
+        BARE_VALUE@60..64 "1.10"
+        NEWLINE@64..65 "\n"
+    ENTRY@65..77
+      KEY_TEXT@65..69 "flag"
+      WHITESPACE@69..70 " "
+      EQUALS@70..71 "="
+      WHITESPACE@71..72 " "
+      PLAIN_VALUE@72..77
+        BARE_VALUE@72..76 "true"
+        NEWLINE@76..77 "\n"
+    ENTRY@77..90
+      KEY_TEXT@77..84 "country"
+      WHITESPACE@84..85 " "
+      EQUALS@85..86 "="
+      WHITESPACE@86..87 " "
+      PLAIN_VALUE@87..90
+        BARE_VALUE@87..89 "NO"
+        NEWLINE@89..90 "\n"
+    ENTRY@90..100
+      KEY_TEXT@90..93 "yes"
+      WHITESPACE@93..94 " "
+      EQUALS@94..95 "="
+      WHITESPACE@95..96 " "
+      PLAIN_VALUE@96..100
+        BARE_VALUE@96..99 "yes"
+        NEWLINE@99..100 "\n"
+    ENTRY@100..108
+      KEY_TEXT@100..101 "t"
+      WHITESPACE@101..102 " "
+      EQUALS@102..103 "="
+      WHITESPACE@103..104 " "
+      PLAIN_VALUE@104..108
+        BARE_VALUE@104..107 "30s"
+        NEWLINE@107..108 "\n"
+    ENTRY@108..120
+      KEY_TEXT@108..112 "size"
+      WHITESPACE@112..113 " "
+      EQUALS@113..114 "="
+      WHITESPACE@114..115 " "
+      PLAIN_VALUE@115..120
+        BARE_VALUE@115..119 "10MB"
+        NEWLINE@119..120 "\n"
+    ENTRY@120..130
+      KEY_TEXT@120..121 "n"
+      WHITESPACE@121..122 " "
+      EQUALS@122..123 "="
+      WHITESPACE@123..124 " "
+      PLAIN_VALUE@124..130
+        BARE_VALUE@124..129 "1_000"
+        NEWLINE@129..130 "\n"
+    ENTRY@130..145
+      KEY_TEXT@130..131 "d"
+      WHITESPACE@131..132 " "
+      EQUALS@132..133 "="
+      WHITESPACE@133..134 " "
+      PLAIN_VALUE@134..145
+        BARE_VALUE@134..144 "2024-01-31"
+        NEWLINE@144..145 "\n"
+    ENTRY@145..155
+      KEY_TEXT@145..148 "exp"
+      WHITESPACE@148..149 " "
+      EQUALS@149..150 "="
+      WHITESPACE@150..151 " "
+      PLAIN_VALUE@151..155
+        BARE_VALUE@151..154 "1e3"
+        NEWLINE@154..155 "\n"
+    ENTRY@155..164
+      KEY_TEXT@155..158 "neg"
+      WHITESPACE@158..159 " "
+      EQUALS@159..160 "="
+      WHITESPACE@160..161 " "
+      PLAIN_VALUE@161..164
+        BARE_VALUE@161..163 "-0"
+        NEWLINE@163..164 "\n"
+    ENTRY@164..178
+      KEY_TEXT@164..168 "list"
+      WHITESPACE@168..169 " "
+      EQUALS@169..170 "="
+      WHITESPACE@170..171 " "
+      PLAIN_VALUE@171..178
+        BARE_VALUE@171..177 "[1, 2]"
+        NEWLINE@177..178 "\n"
+    ENTRY@178..192
+      KEY_TEXT@178..181 "map"
+      WHITESPACE@181..182 " "
+      EQUALS@182..183 "="
+      WHITESPACE@183..184 " "
+      PLAIN_VALUE@184..192
+        BARE_VALUE@184..191 "{a = 1}"
+        NEWLINE@191..192 "\n"
+    ENTRY@192..207
+      KEY_TEXT@192..199 "nothing"
+      WHITESPACE@199..200 " "
+      EQUALS@200..201 "="
+      WHITESPACE@201..202 " "
+      PLAIN_VALUE@202..207
+        BARE_VALUE@202..206 "null"
+        NEWLINE@206..207 "\n"
+    ENTRY@207..219
+      KEY_TEXT@207..211 "none"
+      WHITESPACE@211..212 " "
+      EQUALS@212..213 "="
+      WHITESPACE@213..214 " "
+      PLAIN_VALUE@214..219
+        BARE_VALUE@214..218 "none"
+        NEWLINE@218..219 "\n"
+    ENTRY@219..238
+      KEY_TEXT@219..223 "name"
+      WHITESPACE@223..224 " "
+      EQUALS@224..225 "="
+      WHITESPACE@225..226 " "
+      PLAIN_VALUE@226..238
+        BARE_VALUE@226..237 "hello world"
+        NEWLINE@237..238 "\n"
+  EOF@238..238 ""

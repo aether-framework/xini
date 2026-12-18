@@ -1,0 +1,19 @@
+warning[XINI0022]: key flag has no `=`; it is stored without a value
+ --> mem:/input.ini:1:1
+  |
+1 | flag
+  | ^^^^
+
+warning[XINI0022]: key indent has no `=`; it is stored without a value
+ --> mem:/input.ini:2:3
+  |
+2 |   indent size  
+  |   ^^^^^^^^^^^
+
+warning[XINI0022]: key flag has no `=`; it is stored without a value
+ --> mem:/input.ini:4:1
+  |
+4 | flag
+  | ^^^^
+
+warning: 3 warnings emitted

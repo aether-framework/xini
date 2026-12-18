@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+r = ${ let a: Ticks = 40t; a.count(1) }

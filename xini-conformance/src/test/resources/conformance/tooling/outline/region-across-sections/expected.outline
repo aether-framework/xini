@@ -1,0 +1,7 @@
+network PACKAGE 2:1-7:11
+http NAMESPACE 3:1-4:10
+  port PROPERTY 4:1-4:10
+https NAMESPACE 5:1-7:11
+  port PROPERTY 6:1-6:11
+other NAMESPACE 8:1-9:6
+  x PROPERTY 9:1-9:6

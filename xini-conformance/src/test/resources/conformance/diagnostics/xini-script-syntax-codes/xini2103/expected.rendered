@@ -1,0 +1,7 @@
+error[XINI2103]: struct literal is not allowed here; wrap it in parentheses
+ --> mem:/input.xini:6:14
+  |
+6 | x = ${ match P { x: 1 } { _ => 0 } }
+  |              ^
+  |
+  | = help: write `(Name { ... })`

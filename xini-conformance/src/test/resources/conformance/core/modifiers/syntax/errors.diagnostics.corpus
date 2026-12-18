@@ -1,0 +1,104 @@
+===
+syntax-01
+:error
+===
+#xini 1
+raed-only k = 1
+---
+error XINI1300 2:1
+===
+syntax-02
+:error
+===
+#xini 1
+readonly k = 1
+---
+error XINI1300 2:1
+===
+syntax-03
+:error
+===
+#xini 1
+read_only k = 1
+---
+error XINI1300 2:1
+===
+syntax-04
+:error
+===
+#xini 1
+readOnly k = 1
+---
+error XINI1300 2:1
+===
+syntax-05
+:error
+===
+#xini 1
+secret secret k = 1
+---
+error XINI1301 2:8
+===
+syntax-06
+:error
+===
+#xini 1
+deprecated port = 1
+---
+error XINI1305 2:1
+===
+syntax-07
+:error
+===
+#xini 1
+secret("a") k = 1
+---
+error XINI1305 2:7
+===
+syntax-08
+:error
+===
+#xini 1
+open() k = 1
+---
+error XINI1305 2:6
+===
+syntax-09
+:error
+===
+#xini 1
+deprecated(x) k = 1
+---
+error XINI1305 2:12
+===
+syntax-10
+:error
+===
+#xini 1
+deprecated("a", "b") k = 1
+---
+error XINI1305 2:15
+===
+syntax-11
+:error
+===
+#xini 1
+open (x) y = 1
+---
+error XINI0031 2:6
+===
+syntax-12
+:error
+===
+#xini 1
+my key name = x
+---
+error XINI1300 2:1
+===
+syntax-13
+:error
+===
+#xini 1
+a.b c = 1
+---
+error XINI0031 2:5

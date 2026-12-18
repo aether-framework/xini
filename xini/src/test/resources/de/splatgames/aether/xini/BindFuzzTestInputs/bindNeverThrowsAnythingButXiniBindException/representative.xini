@@ -1,0 +1,13 @@
+#xini 1
+host = localhost
+port = 8080
+values = [1, 2, 3]
+raw = text
+[server]
+host = localhost
+port = 8080
+values = [1, 2, 3]
+raw = text
+[server.tlsByName.primary]
+enabled = true
+cert = server.pem

@@ -1,0 +1,4 @@
+#xini 1
+#if false
+#pragma once
+#endif

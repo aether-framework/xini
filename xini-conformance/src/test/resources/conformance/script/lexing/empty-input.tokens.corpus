@@ -1,0 +1,26 @@
+===
+empty-file
+:ok
+===
+
+---
+EOF 1:1 ""
+===
+byte-order-mark-only
+:ok
+===
+﻿
+---
+BYTE_ORDER_MARK 1:1 "\u{FEFF}"
+EOF 1:2 ""
+===
+blank-lines-only
+:ok
+===
+
+
+
+---
+NEWLINE 1:1 "\u{000A}"
+NEWLINE 2:1 "\u{000A}"
+EOF 3:1 ""

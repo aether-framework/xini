@@ -1,0 +1,72 @@
+===
+same-key
+:error
+===
+a = 1
+a = 2
+---
+a = 2
+warning XINI0005 1:1
+error XINI1201 2:1
+===
+through-spelling
+:error
+===
+[s]
+a.b = 1
+[s.a]
+b = 2
+---
+s.a.b = 2
+section s
+section s.a
+warning XINI0005 1:1
+error XINI1201 4:1
+===
+reopened
+:error
+===
+[s]
+x = 1
+[t]
+[s]
+x = 2
+---
+s.x = 2
+section s
+section t
+warning XINI0005 1:1
+warning XINI1203 4:2
+error XINI1201 5:1
+===
+quoted-same-segment
+:error
+===
+"port" = 1
+port = 2
+---
+port = 2
+warning XINI0005 1:1
+error XINI1201 2:1
+===
+case-differs
+:ok
+===
+Port = 1
+port = 2
+---
+Port = 1
+port = 2
+warning XINI0005 1:1
+warning XINI1205 2:1
+===
+declaration-then-value
+:error
+===
+k: int
+k = 2
+---
+k = 2
+warning XINI0005 1:1
+error XINI1106 1:1
+error XINI1201 2:1

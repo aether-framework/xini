@@ -1,0 +1,135 @@
+===
+periods-001
+:ok
+===
+#xini 1
+v001 = P1Y2M
+v002 = P2W
+v003 = -P1D
+---
+v001 = period fixed period P1Y2M | P1Y2M
+v002 = period fixed period P14D | P2W
+v003 = period fixed period P-1D | -P1D
+===
+periods-002
+:ok
+===
+#xini 1
+v004 = P1Y2M3D
+v005 = P1Y2M3W4D
+v006 = P0D
+---
+v004 = period fixed period P1Y2M3D | P1Y2M3D
+v005 = period fixed period P1Y2M25D | P1Y2M3W4D
+v006 = period fixed period P0D | P0D
+===
+periods-003
+:ok
+===
+#xini 1
+v007 = +P1D
+v008 = -P0D
+v009 = P1_000D
+---
+v007 = period fixed period P1D | +P1D
+v008 = period fixed period P0D | -P0D
+v009 = period fixed period P1000D | P1_000D
+===
+periods-004
+:ok
+===
+#xini 1
+v010 = P2147483647D
+v011 = -P2147483648D
+v012 = -P2147483648Y
+---
+v010 = period fixed period P2147483647D | P2147483647D
+v011 = period fixed period P-2147483648D | -P2147483648D
+v012 = period fixed period P-2147483648Y | -P2147483648Y
+===
+periods-005
+:ok
+===
+#xini 1
+v013 = P306783378W
+v014 = P306783378W1D
+v015 = P2147483648D
+---
+v013 = period fixed period P2147483646D | P306783378W
+v014 = period fixed period P2147483647D | P306783378W1D
+v015 = text fixed string - | P2147483648D
+warning XINI1020 4:8
+===
+periods-006
+:ok
+===
+#xini 1
+v016 = -P2147483649D
+v017 = P306783379W
+v018 = P306783378W2D
+---
+v016 = text fixed string - | -P2147483649D
+v017 = text fixed string - | P306783379W
+v018 = text fixed string - | P306783378W2D
+warning XINI1020 2:8
+warning XINI1020 3:8
+warning XINI1020 4:8
+===
+periods-007
+:ok
+===
+#xini 1
+v019 = P99999999999999999999Y
+v020 = p1y2m
+v021 = P1d
+---
+v019 = text fixed string - | P99999999999999999999Y
+v020 = text fixed string - | p1y2m
+v021 = text fixed string - | P1d
+warning XINI1020 2:8
+warning XINI1024 3:8
+warning XINI1024 4:8
+===
+periods-008
+:ok
+===
+#xini 1
+v022 = P
+v023 = -P
+v024 = P1
+---
+v022 = text fixed string - | P
+v023 = text fixed string - | -P
+v024 = text fixed string - | P1
+===
+periods-009
+:ok
+===
+#xini 1
+v025 = PT1H
+v026 = P1D1Y
+v027 = P1Y1Y
+---
+v025 = text fixed string - | PT1H
+v026 = text fixed string - | P1D1Y
+v027 = text fixed string - | P1Y1Y
+===
+periods-010
+:ok
+===
+#xini 1
+v028 = P01Y
+v029 = P1.5Y
+v030 = P-1D
+---
+v028 = text fixed string - | P01Y
+v029 = text fixed string - | P1.5Y
+v030 = text fixed string - | P-1D
+===
+periods-011
+:ok
+===
+#xini 1
+v031 = 1P
+---
+v031 = text fixed string - | 1P

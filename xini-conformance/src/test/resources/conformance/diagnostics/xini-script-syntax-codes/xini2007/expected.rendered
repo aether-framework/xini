@@ -1,0 +1,13 @@
+error[XINI2007]: `${` inside a script; this is already script context
+ --> mem:/input.xini:3:25
+  |
+3 | script { const A: int = ${ 1 }; }
+  |                         ^^
+
+error[XINI2100]: expected `;`, found integer
+ --> mem:/input.xini:3:28
+  |
+3 | script { const A: int = ${ 1 }; }
+  |                            ^
+  |
+  | = help: inside `script { }` a line terminator is whitespace; end the item with `;`

@@ -1,0 +1,4 @@
+#xini 1
+#module host
+#scripts allow
+script { pub struct Thing {} }

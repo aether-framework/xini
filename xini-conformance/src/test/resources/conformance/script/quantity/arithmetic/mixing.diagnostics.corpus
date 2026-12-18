@@ -1,0 +1,1157 @@
+===
+two-quantities-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let b: Frames = 2fr; a + b }
+---
+error XINI2302 7:49
+===
+two-quantities-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let b: Frames = 2fr; a - b }
+---
+error XINI2302 7:49
+===
+two-quantities-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let b: Frames = 2fr; a % b }
+---
+error XINI2302 7:49
+===
+two-quantities-eq
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let b: Frames = 2fr; a == b }
+---
+error XINI2302 7:49
+===
+two-quantities-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let b: Frames = 2fr; a < b }
+---
+error XINI2302 7:49
+===
+two-quantities-wrapping
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let b: Frames = 2fr; a +% b }
+---
+error XINI2302 7:49
+===
+two-quantities-saturating
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let b: Frames = 2fr; a +| b }
+---
+error XINI2302 7:49
+===
+quantity-duration
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let d: duration = 2s; a + d }
+---
+error XINI2302 7:50
+===
+duration-quantity
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let d: duration = 2s; d - a }
+---
+error XINI2302 7:50
+===
+quantity-size
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let z: size = 1KB; a + z }
+---
+error XINI2302 7:47
+===
+duration-size
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let d: duration = 2s; let z: size = 1KB; d + z }
+---
+error XINI2302 7:49
+===
+size-duration
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let d: duration = 2s; let z: size = 1KB; z < d }
+---
+error XINI2302 7:49
+===
+duration-compare-quantity
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let d: duration = 2s; d == a }
+---
+error XINI2302 7:50
+===
+quantity-i8-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i8 = 1; a + n }
+---
+error XINI2302 7:43
+===
+quantity-i8-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i8 = 1; a - n }
+---
+error XINI2302 7:43
+===
+quantity-i8-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i8 = 1; a % n }
+---
+error XINI2302 7:43
+===
+quantity-i8-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i8 = 1; a < n }
+---
+error XINI2302 7:43
+===
+factor-i8
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i8 = 2; a * n }
+---
+error XINI2302 7:43
+===
+quantity-i16-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i16 = 1; a + n }
+---
+error XINI2302 7:44
+===
+quantity-i16-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i16 = 1; a - n }
+---
+error XINI2302 7:44
+===
+quantity-i16-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i16 = 1; a % n }
+---
+error XINI2302 7:44
+===
+quantity-i16-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i16 = 1; a < n }
+---
+error XINI2302 7:44
+===
+factor-i16
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: i16 = 2; a * n }
+---
+error XINI2302 7:44
+===
+quantity-int-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: int = 1; a + n }
+---
+error XINI2302 7:44
+===
+quantity-int-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: int = 1; a - n }
+---
+error XINI2302 7:44
+===
+quantity-int-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: int = 1; a % n }
+---
+error XINI2302 7:44
+===
+quantity-int-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: int = 1; a < n }
+---
+error XINI2302 7:44
+===
+factor-int
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: int = 2; a * n }
+---
+error XINI2302 7:44
+===
+quantity-long-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: long = 1; a + n }
+---
+error XINI2302 7:45
+===
+quantity-long-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: long = 1; a - n }
+---
+error XINI2302 7:45
+===
+quantity-long-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: long = 1; a % n }
+---
+error XINI2302 7:45
+===
+quantity-long-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: long = 1; a < n }
+---
+error XINI2302 7:45
+===
+quantity-u8-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u8 = 1; a + n }
+---
+error XINI2302 7:43
+===
+quantity-u8-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u8 = 1; a - n }
+---
+error XINI2302 7:43
+===
+quantity-u8-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u8 = 1; a % n }
+---
+error XINI2302 7:43
+===
+quantity-u8-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u8 = 1; a < n }
+---
+error XINI2302 7:43
+===
+factor-u8
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u8 = 2; a * n }
+---
+error XINI2302 7:43
+===
+quantity-u16-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u16 = 1; a + n }
+---
+error XINI2302 7:44
+===
+quantity-u16-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u16 = 1; a - n }
+---
+error XINI2302 7:44
+===
+quantity-u16-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u16 = 1; a % n }
+---
+error XINI2302 7:44
+===
+quantity-u16-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u16 = 1; a < n }
+---
+error XINI2302 7:44
+===
+factor-u16
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u16 = 2; a * n }
+---
+error XINI2302 7:44
+===
+quantity-u32-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u32 = 1; a + n }
+---
+error XINI2302 7:44
+===
+quantity-u32-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u32 = 1; a - n }
+---
+error XINI2302 7:44
+===
+quantity-u32-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u32 = 1; a % n }
+---
+error XINI2302 7:44
+===
+quantity-u32-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u32 = 1; a < n }
+---
+error XINI2302 7:44
+===
+factor-u32
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u32 = 2; a * n }
+---
+error XINI2302 7:44
+===
+quantity-u64-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u64 = 1; a + n }
+---
+error XINI2302 7:44
+===
+quantity-u64-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u64 = 1; a - n }
+---
+error XINI2302 7:44
+===
+quantity-u64-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u64 = 1; a % n }
+---
+error XINI2302 7:44
+===
+quantity-u64-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u64 = 1; a < n }
+---
+error XINI2302 7:44
+===
+factor-u64
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: u64 = 2; a * n }
+---
+error XINI2302 7:44
+===
+quantity-float-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: float = 1.0; a + n }
+---
+error XINI2302 7:48
+===
+quantity-float-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: float = 1.0; a - n }
+---
+error XINI2302 7:48
+===
+quantity-float-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: float = 1.0; a % n }
+---
+error XINI2302 7:48
+===
+quantity-float-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: float = 1.0; a < n }
+---
+error XINI2302 7:48
+===
+factor-float
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: float = 2.0; a * n }
+---
+error XINI2302 7:48
+===
+quantity-double-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: double = 1.0; a + n }
+---
+error XINI2302 7:49
+===
+quantity-double-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: double = 1.0; a - n }
+---
+error XINI2302 7:49
+===
+quantity-double-rem
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: double = 1.0; a % n }
+---
+error XINI2302 7:49
+===
+quantity-double-lt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: double = 1.0; a < n }
+---
+error XINI2302 7:49
+===
+factor-double
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: double = 2.0; a * n }
+---
+error XINI2302 7:49
+===
+literal-does-not-adapt
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a + 5 }
+---
+error XINI2302 7:28
+===
+literal-does-not-adapt-compare
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a < 5 }
+---
+error XINI2302 7:28
+===
+float-literal-factor
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a * 2.0 }
+---
+error XINI2302 7:28
+===
+duration-factor-int
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let d: duration = 2s; let n: int = 2; d * n }
+---
+error XINI2302 7:46
+===
+size-factor-int
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let z: size = 1KB; let n: int = 2; z / n }
+---
+error XINI2302 7:43
+===
+times-quantity
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a * a }
+---
+error XINI2307 7:28
+===
+scalar-over-quantity
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let n: long = 2; n / a }
+---
+error XINI2307 7:45
+===
+bit-and
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a & a }
+---
+error XINI2307 7:28
+===
+bit-or
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a | a }
+---
+error XINI2307 7:28
+===
+bit-xor
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a ^ a }
+---
+error XINI2307 7:28
+===
+shift-left
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a << 1 }
+---
+error XINI2307 7:28
+===
+shift-right
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a >> 1 }
+---
+error XINI2307 7:28
+===
+duration-times-duration
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let d: duration = 2s; d * d }
+---
+error XINI2307 7:30
+===
+size-bit-and
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let z: size = 1KB; z & z }
+---
+error XINI2307 7:27
+===
+size-wrapping-plus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let z: size = 1KB; z +% z }
+---
+error XINI2307 7:27
+===
+size-wrapping-minus
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let z: size = 1KB; z -% z }
+---
+error XINI2307 7:27
+===
+size-wrapping-times
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let z: size = 1KB; let n: long = 2; z *% n }
+---
+error XINI2307 7:44
+===
+negate-size
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let z: size = 1KB; -z }
+---
+error XINI2314 7:27
+===
+negate-unsigned
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let p: Px = 5px; -p }
+---
+error XINI2314 7:25
+===
+negate-parenthesised
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ -(5px) }
+---
+error XINI2314 7:8
+===
+negative-literal-unsigned
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let q: Px = -5px; q }
+---
+error XINI2303 7:20
+===
+negative-literal-size
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let s: size = -1KB; s }
+---
+error XINI2303 7:22
+===
+to-base
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a.to<long>() }
+---
+error XINI2321 7:30
+===
+to-int
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a.to<int>() }
+---
+error XINI2321 7:30
+===
+checked-add
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; a.checked_add(a) }
+---
+error XINI2209 7:30
+===
+into-quantity-implicit
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let x: Ticks = 5; x }
+---
+error XINI2301 7:23
+===
+out-of-quantity-implicit
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1 }
+unit Px: u16 { px = 1 }
+[a]
+r = ${ let a: Ticks = 40t; let x: long = a; x }
+---
+error XINI2301 7:42

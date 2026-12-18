@@ -1,0 +1,6 @@
+#xini 1
+
+[l]
+x: int = 2
+y: int = 11
+z: float = 2.0F

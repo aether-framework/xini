@@ -1,0 +1,2958 @@
+===
+closure-without-parameters
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = || 1; f() }
+---
+FILE@0..49
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..49
+    ENTRY@23..49
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..49
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..48
+          LET_STMT@30..44
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "f"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            CLOSURE_EXPR@38..42
+              PIPE_PIPE@38..40 "||"
+              WHITESPACE@40..41 " "
+              LITERAL_EXPR@41..42
+                INT_LITERAL@41..42 "1"
+            SEMI@42..43 ";"
+            WHITESPACE@43..44 " "
+          CALL_EXPR@44..48
+            NAME_EXPR@44..45
+              IDENT@44..45 "f"
+            ARG_LIST@45..48
+              L_PAREN@45..46 "("
+              R_PAREN@46..47 ")"
+              WHITESPACE@47..48 " "
+        SCRIPT_CLOSE@48..49 "}"
+  EOF@49..49 ""
+===
+closure-parameters
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = |a: int, b: int| a + b; f(1, 2) }
+---
+FILE@0..71
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..71
+    ENTRY@23..71
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..71
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..70
+          LET_STMT@30..62
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "f"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            CLOSURE_EXPR@38..60
+              PIPE@38..39 "|"
+              CLOSURE_PARAM@39..45
+                BINDING_PATTERN@39..40
+                  IDENT@39..40 "a"
+                COLON@40..41 ":"
+                WHITESPACE@41..42 " "
+                TYPE_REFERENCE@42..45
+                  IDENT@42..45 "int"
+              COMMA@45..46 ","
+              WHITESPACE@46..47 " "
+              CLOSURE_PARAM@47..53
+                BINDING_PATTERN@47..48
+                  IDENT@47..48 "b"
+                COLON@48..49 ":"
+                WHITESPACE@49..50 " "
+                TYPE_REFERENCE@50..53
+                  IDENT@50..53 "int"
+              PIPE@53..54 "|"
+              WHITESPACE@54..55 " "
+              BINARY_EXPR@55..60
+                NAME_EXPR@55..57
+                  IDENT@55..56 "a"
+                  WHITESPACE@56..57 " "
+                PLUS@57..58 "+"
+                WHITESPACE@58..59 " "
+                NAME_EXPR@59..60
+                  IDENT@59..60 "b"
+            SEMI@60..61 ";"
+            WHITESPACE@61..62 " "
+          CALL_EXPR@62..70
+            NAME_EXPR@62..63
+              IDENT@62..63 "f"
+            ARG_LIST@63..70
+              L_PAREN@63..64 "("
+              LITERAL_EXPR@64..65
+                INT_LITERAL@64..65 "1"
+              COMMA@65..66 ","
+              WHITESPACE@66..67 " "
+              LITERAL_EXPR@67..68
+                INT_LITERAL@67..68 "2"
+              R_PAREN@68..69 ")"
+              WHITESPACE@69..70 " "
+        SCRIPT_CLOSE@70..71 "}"
+  EOF@71..71 ""
+===
+closure-typed-block
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = |a: int| -> int { a * 2 }; f(2) }
+---
+FILE@0..71
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..71
+    ENTRY@23..71
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..71
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..70
+          LET_STMT@30..65
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "f"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            CLOSURE_EXPR@38..63
+              PIPE@38..39 "|"
+              CLOSURE_PARAM@39..45
+                BINDING_PATTERN@39..40
+                  IDENT@39..40 "a"
+                COLON@40..41 ":"
+                WHITESPACE@41..42 " "
+                TYPE_REFERENCE@42..45
+                  IDENT@42..45 "int"
+              PIPE@45..46 "|"
+              WHITESPACE@46..47 " "
+              ARROW@47..49 "->"
+              WHITESPACE@49..50 " "
+              TYPE_REFERENCE@50..54
+                IDENT@50..53 "int"
+                WHITESPACE@53..54 " "
+              BLOCK_EXPR@54..63
+                L_BRACE@54..55 "{"
+                WHITESPACE@55..56 " "
+                BINARY_EXPR@56..62
+                  NAME_EXPR@56..58
+                    IDENT@56..57 "a"
+                    WHITESPACE@57..58 " "
+                  STAR@58..59 "*"
+                  WHITESPACE@59..60 " "
+                  LITERAL_EXPR@60..62
+                    INT_LITERAL@60..61 "2"
+                    WHITESPACE@61..62 " "
+                R_BRACE@62..63 "}"
+            SEMI@63..64 ";"
+            WHITESPACE@64..65 " "
+          CALL_EXPR@65..70
+            NAME_EXPR@65..66
+              IDENT@65..66 "f"
+            ARG_LIST@66..70
+              L_PAREN@66..67 "("
+              LITERAL_EXPR@67..68
+                INT_LITERAL@67..68 "2"
+              R_PAREN@68..69 ")"
+              WHITESPACE@69..70 " "
+        SCRIPT_CLOSE@70..71 "}"
+  EOF@71..71 ""
+===
+closure-pattern-parameter
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = |(a, b): (int, int)| a + b; f((1, 2)) }
+---
+FILE@0..77
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..77
+    ENTRY@23..77
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..77
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..76
+          LET_STMT@30..66
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "f"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            CLOSURE_EXPR@38..64
+              PIPE@38..39 "|"
+              CLOSURE_PARAM@39..57
+                TUPLE_PATTERN@39..45
+                  L_PAREN@39..40 "("
+                  BINDING_PATTERN@40..41
+                    IDENT@40..41 "a"
+                  COMMA@41..42 ","
+                  WHITESPACE@42..43 " "
+                  BINDING_PATTERN@43..44
+                    IDENT@43..44 "b"
+                  R_PAREN@44..45 ")"
+                COLON@45..46 ":"
+                WHITESPACE@46..47 " "
+                TUPLE_TYPE@47..57
+                  L_PAREN@47..48 "("
+                  TYPE_REFERENCE@48..51
+                    IDENT@48..51 "int"
+                  COMMA@51..52 ","
+                  WHITESPACE@52..53 " "
+                  TYPE_REFERENCE@53..56
+                    IDENT@53..56 "int"
+                  R_PAREN@56..57 ")"
+              PIPE@57..58 "|"
+              WHITESPACE@58..59 " "
+              BINARY_EXPR@59..64
+                NAME_EXPR@59..61
+                  IDENT@59..60 "a"
+                  WHITESPACE@60..61 " "
+                PLUS@61..62 "+"
+                WHITESPACE@62..63 " "
+                NAME_EXPR@63..64
+                  IDENT@63..64 "b"
+            SEMI@64..65 ";"
+            WHITESPACE@65..66 " "
+          CALL_EXPR@66..76
+            NAME_EXPR@66..67
+              IDENT@66..67 "f"
+            ARG_LIST@67..76
+              L_PAREN@67..68 "("
+              TUPLE_EXPR@68..74
+                L_PAREN@68..69 "("
+                LITERAL_EXPR@69..70
+                  INT_LITERAL@69..70 "1"
+                COMMA@70..71 ","
+                WHITESPACE@71..72 " "
+                LITERAL_EXPR@72..73
+                  INT_LITERAL@72..73 "2"
+                R_PAREN@73..74 ")"
+              R_PAREN@74..75 ")"
+              WHITESPACE@75..76 " "
+        SCRIPT_CLOSE@76..77 "}"
+  EOF@77..77 ""
+===
+jumps
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f(n: int) -> int {
+        for i in 0..n {
+            if i == 2 { continue; }
+            if i == 3 { break; }
+        }
+        let v = loop { break 5; };
+        return v + n;
+    }
+}
+
+---
+FILE@0..226
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..226
+    SCRIPT_BLOCK@23..226
+      KW_SCRIPT@23..29 "script"
+      WHITESPACE@29..30 " "
+      L_BRACE@30..31 "{"
+      NEWLINE@31..32 "\n"
+      SCRIPT_BODY@32..224
+        FN_DECL@32..224
+          WHITESPACE@32..36 "    "
+          FN@36..38 "fn"
+          WHITESPACE@38..39 " "
+          IDENT@39..40 "f"
+          PARAM_LIST@40..49
+            L_PAREN@40..41 "("
+            PARAM@41..47
+              IDENT@41..42 "n"
+              COLON@42..43 ":"
+              WHITESPACE@43..44 " "
+              TYPE_REFERENCE@44..47
+                IDENT@44..47 "int"
+            R_PAREN@47..48 ")"
+            WHITESPACE@48..49 " "
+          ARROW@49..51 "->"
+          WHITESPACE@51..52 " "
+          TYPE_REFERENCE@52..56
+            IDENT@52..55 "int"
+            WHITESPACE@55..56 " "
+          BLOCK_EXPR@56..224
+            L_BRACE@56..57 "{"
+            NEWLINE@57..58 "\n"
+            EXPR_STMT@58..161
+              FOR_EXPR@58..161
+                WHITESPACE@58..66 "        "
+                FOR@66..69 "for"
+                WHITESPACE@69..70 " "
+                BINDING_PATTERN@70..72
+                  IDENT@70..71 "i"
+                  WHITESPACE@71..72 " "
+                IN@72..74 "in"
+                WHITESPACE@74..75 " "
+                RANGE_EXPR@75..80
+                  LITERAL_EXPR@75..76
+                    INT_LITERAL@75..76 "0"
+                  DOT_DOT@76..78 ".."
+                  NAME_EXPR@78..80
+                    IDENT@78..79 "n"
+                    WHITESPACE@79..80 " "
+                BLOCK_EXPR@80..161
+                  L_BRACE@80..81 "{"
+                  NEWLINE@81..82 "\n"
+                  EXPR_STMT@82..118
+                    IF_EXPR@82..118
+                      IF_ARM@82..118
+                        WHITESPACE@82..94 "            "
+                        IF@94..96 "if"
+                        WHITESPACE@96..97 " "
+                        BINARY_EXPR@97..104
+                          NAME_EXPR@97..99
+                            IDENT@97..98 "i"
+                            WHITESPACE@98..99 " "
+                          EQ_EQ@99..101 "=="
+                          WHITESPACE@101..102 " "
+                          LITERAL_EXPR@102..104
+                            INT_LITERAL@102..103 "2"
+                            WHITESPACE@103..104 " "
+                        BLOCK_EXPR@104..118
+                          L_BRACE@104..105 "{"
+                          WHITESPACE@105..106 " "
+                          EXPR_STMT@106..116
+                            CONTINUE_EXPR@106..114
+                              CONTINUE@106..114 "continue"
+                            SEMI@114..115 ";"
+                            WHITESPACE@115..116 " "
+                          R_BRACE@116..117 "}"
+                          NEWLINE@117..118 "\n"
+                  IF_EXPR@118..151
+                    IF_ARM@118..151
+                      WHITESPACE@118..130 "            "
+                      IF@130..132 "if"
+                      WHITESPACE@132..133 " "
+                      BINARY_EXPR@133..140
+                        NAME_EXPR@133..135
+                          IDENT@133..134 "i"
+                          WHITESPACE@134..135 " "
+                        EQ_EQ@135..137 "=="
+                        WHITESPACE@137..138 " "
+                        LITERAL_EXPR@138..140
+                          INT_LITERAL@138..139 "3"
+                          WHITESPACE@139..140 " "
+                      BLOCK_EXPR@140..151
+                        L_BRACE@140..141 "{"
+                        WHITESPACE@141..142 " "
+                        EXPR_STMT@142..149
+                          BREAK_EXPR@142..147
+                            BREAK@142..147 "break"
+                          SEMI@147..148 ";"
+                          WHITESPACE@148..149 " "
+                        R_BRACE@149..150 "}"
+                        NEWLINE@150..151 "\n"
+                  WHITESPACE@151..159 "        "
+                  R_BRACE@159..160 "}"
+                  NEWLINE@160..161 "\n"
+            LET_STMT@161..196
+              WHITESPACE@161..169 "        "
+              LET@169..172 "let"
+              WHITESPACE@172..173 " "
+              BINDING_PATTERN@173..175
+                IDENT@173..174 "v"
+                WHITESPACE@174..175 " "
+              EQUALS@175..176 "="
+              WHITESPACE@176..177 " "
+              LOOP_EXPR@177..194
+                LOOP@177..181 "loop"
+                WHITESPACE@181..182 " "
+                BLOCK_EXPR@182..194
+                  L_BRACE@182..183 "{"
+                  WHITESPACE@183..184 " "
+                  EXPR_STMT@184..193
+                    BREAK_EXPR@184..191
+                      BREAK@184..189 "break"
+                      WHITESPACE@189..190 " "
+                      LITERAL_EXPR@190..191
+                        INT_LITERAL@190..191 "5"
+                    SEMI@191..192 ";"
+                    WHITESPACE@192..193 " "
+                  R_BRACE@193..194 "}"
+              SEMI@194..195 ";"
+              NEWLINE@195..196 "\n"
+            EXPR_STMT@196..218
+              RETURN_EXPR@196..216
+                WHITESPACE@196..204 "        "
+                RETURN@204..210 "return"
+                WHITESPACE@210..211 " "
+                BINARY_EXPR@211..216
+                  NAME_EXPR@211..213
+                    IDENT@211..212 "v"
+                    WHITESPACE@212..213 " "
+                  PLUS@213..214 "+"
+                  WHITESPACE@214..215 " "
+                  NAME_EXPR@215..216
+                    IDENT@215..216 "n"
+              SEMI@216..217 ";"
+              NEWLINE@217..218 "\n"
+            WHITESPACE@218..222 "    "
+            R_BRACE@222..223 "}"
+            NEWLINE@223..224 "\n"
+      R_BRACE@224..225 "}"
+      NEWLINE@225..226 "\n"
+  EOF@226..226 ""
+===
+return-without-value
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() { return; }
+}
+
+---
+FILE@0..57
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..57
+    SCRIPT_BLOCK@23..57
+      KW_SCRIPT@23..29 "script"
+      WHITESPACE@29..30 " "
+      L_BRACE@30..31 "{"
+      NEWLINE@31..32 "\n"
+      SCRIPT_BODY@32..55
+        FN_DECL@32..55
+          WHITESPACE@32..36 "    "
+          FN@36..38 "fn"
+          WHITESPACE@38..39 " "
+          IDENT@39..40 "f"
+          PARAM_LIST@40..43
+            L_PAREN@40..41 "("
+            R_PAREN@41..42 ")"
+            WHITESPACE@42..43 " "
+          BLOCK_EXPR@43..55
+            L_BRACE@43..44 "{"
+            WHITESPACE@44..45 " "
+            EXPR_STMT@45..53
+              RETURN_EXPR@45..51
+                RETURN@45..51 "return"
+              SEMI@51..52 ";"
+              WHITESPACE@52..53 " "
+            R_BRACE@53..54 "}"
+            NEWLINE@54..55 "\n"
+      R_BRACE@55..56 "}"
+      NEWLINE@56..57 "\n"
+  EOF@57..57 ""
+===
+coalesce
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a: int? = None; a ?? 1 }
+---
+FILE@0..58
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..58
+    ENTRY@23..58
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..58
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..57
+          LET_STMT@30..50
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..35
+              IDENT@34..35 "a"
+            COLON@35..36 ":"
+            WHITESPACE@36..37 " "
+            TYPE_REFERENCE@37..42
+              IDENT@37..40 "int"
+              QUESTION@40..41 "?"
+              WHITESPACE@41..42 " "
+            EQUALS@42..43 "="
+            WHITESPACE@43..44 " "
+            NAME_EXPR@44..48
+              IDENT@44..48 "None"
+            SEMI@48..49 ";"
+            WHITESPACE@49..50 " "
+          BINARY_EXPR@50..57
+            NAME_EXPR@50..52
+              IDENT@50..51 "a"
+              WHITESPACE@51..52 " "
+            QUESTION_QUESTION@52..54 "??"
+            WHITESPACE@54..55 " "
+            LITERAL_EXPR@55..57
+              INT_LITERAL@55..56 "1"
+              WHITESPACE@56..57 " "
+        SCRIPT_CLOSE@57..58 "}"
+  EOF@58..58 ""
+===
+coalesce-right-associative
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a: int? = None; let b: int? = None; a ?? b ?? 1 }
+---
+FILE@0..83
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..83
+    ENTRY@23..83
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..83
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..82
+          LET_STMT@30..50
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..35
+              IDENT@34..35 "a"
+            COLON@35..36 ":"
+            WHITESPACE@36..37 " "
+            TYPE_REFERENCE@37..42
+              IDENT@37..40 "int"
+              QUESTION@40..41 "?"
+              WHITESPACE@41..42 " "
+            EQUALS@42..43 "="
+            WHITESPACE@43..44 " "
+            NAME_EXPR@44..48
+              IDENT@44..48 "None"
+            SEMI@48..49 ";"
+            WHITESPACE@49..50 " "
+          LET_STMT@50..70
+            LET@50..53 "let"
+            WHITESPACE@53..54 " "
+            BINDING_PATTERN@54..55
+              IDENT@54..55 "b"
+            COLON@55..56 ":"
+            WHITESPACE@56..57 " "
+            TYPE_REFERENCE@57..62
+              IDENT@57..60 "int"
+              QUESTION@60..61 "?"
+              WHITESPACE@61..62 " "
+            EQUALS@62..63 "="
+            WHITESPACE@63..64 " "
+            NAME_EXPR@64..68
+              IDENT@64..68 "None"
+            SEMI@68..69 ";"
+            WHITESPACE@69..70 " "
+          BINARY_EXPR@70..82
+            NAME_EXPR@70..72
+              IDENT@70..71 "a"
+              WHITESPACE@71..72 " "
+            QUESTION_QUESTION@72..74 "??"
+            WHITESPACE@74..75 " "
+            BINARY_EXPR@75..82
+              NAME_EXPR@75..77
+                IDENT@75..76 "b"
+                WHITESPACE@76..77 " "
+              QUESTION_QUESTION@77..79 "??"
+              WHITESPACE@79..80 " "
+              LITERAL_EXPR@80..82
+                INT_LITERAL@80..81 "1"
+                WHITESPACE@81..82 " "
+        SCRIPT_CLOSE@82..83 "}"
+  EOF@83..83 ""
+===
+field-access
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ let p = P { x: 1 }; p.x }
+---
+FILE@0..90
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..90
+    SCRIPT_BLOCK@23..58
+      KW_SCRIPT@23..29 "script"
+      WHITESPACE@29..30 " "
+      L_BRACE@30..31 "{"
+      NEWLINE@31..32 "\n"
+      SCRIPT_BODY@32..56
+        STRUCT_DECL@32..56
+          WHITESPACE@32..36 "    "
+          STRUCT@36..42 "struct"
+          WHITESPACE@42..43 " "
+          IDENT@43..44 "P"
+          WHITESPACE@44..45 " "
+          L_BRACE@45..46 "{"
+          WHITESPACE@46..47 " "
+          FIELD_DECL@47..54
+            IDENT@47..48 "x"
+            COLON@48..49 ":"
+            WHITESPACE@49..50 " "
+            TYPE_REFERENCE@50..54
+              IDENT@50..53 "int"
+              WHITESPACE@53..54 " "
+          R_BRACE@54..55 "}"
+          NEWLINE@55..56 "\n"
+      R_BRACE@56..57 "}"
+      NEWLINE@57..58 "\n"
+    ENTRY@58..90
+      KEY_PATH@58..60
+        KEY_TEXT@58..59 "x"
+        WHITESPACE@59..60 " "
+      EQUALS@60..61 "="
+      WHITESPACE@61..62 " "
+      COMPUTED_VALUE@62..90
+        SCRIPT_OPEN@62..64 "${"
+        WHITESPACE@64..65 " "
+        SCRIPT_BODY@65..89
+          LET_STMT@65..85
+            LET@65..68 "let"
+            WHITESPACE@68..69 " "
+            BINDING_PATTERN@69..71
+              IDENT@69..70 "p"
+              WHITESPACE@70..71 " "
+            EQUALS@71..72 "="
+            WHITESPACE@72..73 " "
+            STRUCT_EXPR@73..83
+              NAME_EXPR@73..75
+                IDENT@73..74 "P"
+                WHITESPACE@74..75 " "
+              L_BRACE@75..76 "{"
+              WHITESPACE@76..77 " "
+              FIELD_INIT@77..82
+                IDENT@77..78 "x"
+                COLON@78..79 ":"
+                WHITESPACE@79..80 " "
+                LITERAL_EXPR@80..82
+                  INT_LITERAL@80..81 "1"
+                  WHITESPACE@81..82 " "
+              R_BRACE@82..83 "}"
+            SEMI@83..84 ";"
+            WHITESPACE@84..85 " "
+          FIELD_EXPR@85..89
+            NAME_EXPR@85..86
+              IDENT@85..86 "p"
+            DOT@86..87 "."
+            IDENT@87..88 "x"
+            WHITESPACE@88..89 " "
+        SCRIPT_CLOSE@89..90 "}"
+  EOF@90..90 ""
+===
+method-call
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ "ab".len() }
+---
+FILE@0..42
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..42
+    ENTRY@23..42
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..42
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..41
+          METHOD_CALL_EXPR@30..41
+            LITERAL_EXPR@30..34
+              STRING@30..34 "\"ab\""
+            DOT@34..35 "."
+            IDENT@35..38 "len"
+            ARG_LIST@38..41
+              L_PAREN@38..39 "("
+              R_PAREN@39..40 ")"
+              WHITESPACE@40..41 " "
+        SCRIPT_CLOSE@41..42 "}"
+  EOF@42..42 ""
+===
+method-call-type-arguments
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 5.to<long>() }
+---
+FILE@0..44
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..44
+    ENTRY@23..44
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..44
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..43
+          METHOD_CALL_EXPR@30..43
+            LITERAL_EXPR@30..31
+              INT_LITERAL@30..31 "5"
+            DOT@31..32 "."
+            IDENT@32..34 "to"
+            TYPE_ARGUMENTS@34..40
+              LT@34..35 "<"
+              TYPE_REFERENCE@35..39
+                IDENT@35..39 "long"
+              GT@39..40 ">"
+            ARG_LIST@40..43
+              L_PAREN@40..41 "("
+              R_PAREN@41..42 ")"
+              WHITESPACE@42..43 " "
+        SCRIPT_CLOSE@43..44 "}"
+  EOF@44..44 ""
+===
+quoted-segment
+:ok
+===
+#xini 1
+#scripts allow
+"a b" = 1
+x = ${ self."a b" }
+---
+FILE@0..52
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..52
+    ENTRY@23..33
+      KEY_PATH@23..29
+        STRING@23..28 "\"a b\""
+        WHITESPACE@28..29 " "
+      EQUALS@29..30 "="
+      WHITESPACE@30..31 " "
+      PLAIN_VALUE@31..33
+        BARE_VALUE@31..32 "1"
+        NEWLINE@32..33 "\n"
+    ENTRY@33..52
+      KEY_PATH@33..35
+        KEY_TEXT@33..34 "x"
+        WHITESPACE@34..35 " "
+      EQUALS@35..36 "="
+      WHITESPACE@36..37 " "
+      COMPUTED_VALUE@37..52
+        SCRIPT_OPEN@37..39 "${"
+        WHITESPACE@39..40 " "
+        SCRIPT_BODY@40..51
+          FIELD_EXPR@40..51
+            ANCHOR_EXPR@40..44
+              SELF@40..44 "self"
+            DOT@44..45 "."
+            STRING@45..50 "\"a b\""
+            WHITESPACE@50..51 " "
+        SCRIPT_CLOSE@51..52 "}"
+  EOF@52..52 ""
+===
+raw-quoted-segment
+:ok
+===
+#xini 1
+#scripts allow
+"a b" = 1
+x = ${ self.'a b' }
+---
+FILE@0..52
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..52
+    ENTRY@23..33
+      KEY_PATH@23..29
+        STRING@23..28 "\"a b\""
+        WHITESPACE@28..29 " "
+      EQUALS@29..30 "="
+      WHITESPACE@30..31 " "
+      PLAIN_VALUE@31..33
+        BARE_VALUE@31..32 "1"
+        NEWLINE@32..33 "\n"
+    ENTRY@33..52
+      KEY_PATH@33..35
+        KEY_TEXT@33..34 "x"
+        WHITESPACE@34..35 " "
+      EQUALS@35..36 "="
+      WHITESPACE@36..37 " "
+      COMPUTED_VALUE@37..52
+        SCRIPT_OPEN@37..39 "${"
+        WHITESPACE@39..40 " "
+        SCRIPT_BODY@40..51
+          FIELD_EXPR@40..51
+            ANCHOR_EXPR@40..44
+              SELF@40..44 "self"
+            DOT@44..45 "."
+            RAW_STRING@45..50 "'a b'"
+            WHITESPACE@50..51 " "
+        SCRIPT_CLOSE@51..52 "}"
+  EOF@52..52 ""
+===
+tuple-field
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let t = (1, 2); t.1 }
+---
+FILE@0..51
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..51
+    ENTRY@23..51
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..51
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..50
+          LET_STMT@30..46
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "t"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            TUPLE_EXPR@38..44
+              L_PAREN@38..39 "("
+              LITERAL_EXPR@39..40
+                INT_LITERAL@39..40 "1"
+              COMMA@40..41 ","
+              WHITESPACE@41..42 " "
+              LITERAL_EXPR@42..43
+                INT_LITERAL@42..43 "2"
+              R_PAREN@43..44 ")"
+            SEMI@44..45 ";"
+            WHITESPACE@45..46 " "
+          FIELD_EXPR@46..50
+            NAME_EXPR@46..47
+              IDENT@46..47 "t"
+            DOT@47..48 "."
+            INT_LITERAL@48..49 "1"
+            WHITESPACE@49..50 " "
+        SCRIPT_CLOSE@50..51 "}"
+  EOF@51..51 ""
+===
+call-trailing-comma
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ min(1, 2,) }
+---
+FILE@0..42
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..42
+    ENTRY@23..42
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..42
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..41
+          CALL_EXPR@30..41
+            NAME_EXPR@30..33
+              IDENT@30..33 "min"
+            ARG_LIST@33..41
+              L_PAREN@33..34 "("
+              LITERAL_EXPR@34..35
+                INT_LITERAL@34..35 "1"
+              COMMA@35..36 ","
+              WHITESPACE@36..37 " "
+              LITERAL_EXPR@37..38
+                INT_LITERAL@37..38 "2"
+              COMMA@38..39 ","
+              R_PAREN@39..40 ")"
+              WHITESPACE@40..41 " "
+        SCRIPT_CLOSE@41..42 "}"
+  EOF@42..42 ""
+===
+index
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ [1, 2][0] }
+---
+FILE@0..41
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..41
+    ENTRY@23..41
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..41
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..40
+          INDEX_EXPR@30..40
+            LIST_EXPR@30..36
+              L_BRACKET@30..31 "["
+              LITERAL_EXPR@31..32
+                INT_LITERAL@31..32 "1"
+              COMMA@32..33 ","
+              WHITESPACE@33..34 " "
+              LITERAL_EXPR@34..35
+                INT_LITERAL@34..35 "2"
+              R_BRACKET@35..36 "]"
+            L_BRACKET@36..37 "["
+            LITERAL_EXPR@37..38
+              INT_LITERAL@37..38 "0"
+            R_BRACKET@38..39 "]"
+            WHITESPACE@39..40 " "
+        SCRIPT_CLOSE@40..41 "}"
+  EOF@41..41 ""
+===
+question-mark
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f(r: Result<int, string>) -> Result<int, string> { let v = r?; Ok(v) }
+}
+
+---
+FILE@0..112
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..112
+    SCRIPT_BLOCK@23..112
+      KW_SCRIPT@23..29 "script"
+      WHITESPACE@29..30 " "
+      L_BRACE@30..31 "{"
+      NEWLINE@31..32 "\n"
+      SCRIPT_BODY@32..110
+        FN_DECL@32..110
+          WHITESPACE@32..36 "    "
+          FN@36..38 "fn"
+          WHITESPACE@38..39 " "
+          IDENT@39..40 "f"
+          PARAM_LIST@40..65
+            L_PAREN@40..41 "("
+            PARAM@41..63
+              IDENT@41..42 "r"
+              COLON@42..43 ":"
+              WHITESPACE@43..44 " "
+              TYPE_REFERENCE@44..63
+                IDENT@44..50 "Result"
+                TYPE_ARGUMENTS@50..63
+                  LT@50..51 "<"
+                  TYPE_REFERENCE@51..54
+                    IDENT@51..54 "int"
+                  COMMA@54..55 ","
+                  WHITESPACE@55..56 " "
+                  TYPE_REFERENCE@56..62
+                    IDENT@56..62 "string"
+                  GT@62..63 ">"
+            R_PAREN@63..64 ")"
+            WHITESPACE@64..65 " "
+          ARROW@65..67 "->"
+          WHITESPACE@67..68 " "
+          TYPE_REFERENCE@68..88
+            IDENT@68..74 "Result"
+            TYPE_ARGUMENTS@74..88
+              LT@74..75 "<"
+              TYPE_REFERENCE@75..78
+                IDENT@75..78 "int"
+              COMMA@78..79 ","
+              WHITESPACE@79..80 " "
+              TYPE_REFERENCE@80..86
+                IDENT@80..86 "string"
+              GT@86..87 ">"
+              WHITESPACE@87..88 " "
+          BLOCK_EXPR@88..110
+            L_BRACE@88..89 "{"
+            WHITESPACE@89..90 " "
+            LET_STMT@90..102
+              LET@90..93 "let"
+              WHITESPACE@93..94 " "
+              BINDING_PATTERN@94..96
+                IDENT@94..95 "v"
+                WHITESPACE@95..96 " "
+              EQUALS@96..97 "="
+              WHITESPACE@97..98 " "
+              TRY_EXPR@98..100
+                NAME_EXPR@98..99
+                  IDENT@98..99 "r"
+                QUESTION@99..100 "?"
+              SEMI@100..101 ";"
+              WHITESPACE@101..102 " "
+            CALL_EXPR@102..108
+              NAME_EXPR@102..104
+                IDENT@102..104 "Ok"
+              ARG_LIST@104..108
+                L_PAREN@104..105 "("
+                NAME_EXPR@105..106
+                  IDENT@105..106 "v"
+                R_PAREN@106..107 ")"
+                WHITESPACE@107..108 " "
+            R_BRACE@108..109 "}"
+            NEWLINE@109..110 "\n"
+      R_BRACE@110..111 "}"
+      NEWLINE@111..112 "\n"
+  EOF@112..112 ""
+===
+literals
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = 1; let b = 1.5; let c = 30s; let d = 512MiB; let e = true; let g = false; let h = "s"; let i = 'r'; 0 }
+---
+FILE@0..141
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..141
+    ENTRY@23..141
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..141
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..140
+          LET_STMT@30..41
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "a"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            LITERAL_EXPR@38..39
+              INT_LITERAL@38..39 "1"
+            SEMI@39..40 ";"
+            WHITESPACE@40..41 " "
+          LET_STMT@41..54
+            LET@41..44 "let"
+            WHITESPACE@44..45 " "
+            BINDING_PATTERN@45..47
+              IDENT@45..46 "b"
+              WHITESPACE@46..47 " "
+            EQUALS@47..48 "="
+            WHITESPACE@48..49 " "
+            LITERAL_EXPR@49..52
+              FLOAT_LITERAL@49..52 "1.5"
+            SEMI@52..53 ";"
+            WHITESPACE@53..54 " "
+          LET_STMT@54..67
+            LET@54..57 "let"
+            WHITESPACE@57..58 " "
+            BINDING_PATTERN@58..60
+              IDENT@58..59 "c"
+              WHITESPACE@59..60 " "
+            EQUALS@60..61 "="
+            WHITESPACE@61..62 " "
+            LITERAL_EXPR@62..65
+              DURATION_LITERAL@62..65 "30s"
+            SEMI@65..66 ";"
+            WHITESPACE@66..67 " "
+          LET_STMT@67..83
+            LET@67..70 "let"
+            WHITESPACE@70..71 " "
+            BINDING_PATTERN@71..73
+              IDENT@71..72 "d"
+              WHITESPACE@72..73 " "
+            EQUALS@73..74 "="
+            WHITESPACE@74..75 " "
+            LITERAL_EXPR@75..81
+              SIZE_LITERAL@75..81 "512MiB"
+            SEMI@81..82 ";"
+            WHITESPACE@82..83 " "
+          LET_STMT@83..97
+            LET@83..86 "let"
+            WHITESPACE@86..87 " "
+            BINDING_PATTERN@87..89
+              IDENT@87..88 "e"
+              WHITESPACE@88..89 " "
+            EQUALS@89..90 "="
+            WHITESPACE@90..91 " "
+            LITERAL_EXPR@91..95
+              TRUE@91..95 "true"
+            SEMI@95..96 ";"
+            WHITESPACE@96..97 " "
+          LET_STMT@97..112
+            LET@97..100 "let"
+            WHITESPACE@100..101 " "
+            BINDING_PATTERN@101..103
+              IDENT@101..102 "g"
+              WHITESPACE@102..103 " "
+            EQUALS@103..104 "="
+            WHITESPACE@104..105 " "
+            LITERAL_EXPR@105..110
+              FALSE@105..110 "false"
+            SEMI@110..111 ";"
+            WHITESPACE@111..112 " "
+          LET_STMT@112..125
+            LET@112..115 "let"
+            WHITESPACE@115..116 " "
+            BINDING_PATTERN@116..118
+              IDENT@116..117 "h"
+              WHITESPACE@117..118 " "
+            EQUALS@118..119 "="
+            WHITESPACE@119..120 " "
+            LITERAL_EXPR@120..123
+              STRING@120..123 "\"s\""
+            SEMI@123..124 ";"
+            WHITESPACE@124..125 " "
+          LET_STMT@125..138
+            LET@125..128 "let"
+            WHITESPACE@128..129 " "
+            BINDING_PATTERN@129..131
+              IDENT@129..130 "i"
+              WHITESPACE@130..131 " "
+            EQUALS@131..132 "="
+            WHITESPACE@132..133 " "
+            LITERAL_EXPR@133..136
+              RAW_STRING@133..136 "'r'"
+            SEMI@136..137 ";"
+            WHITESPACE@137..138 " "
+          LITERAL_EXPR@138..140
+            INT_LITERAL@138..139 "0"
+            WHITESPACE@139..140 " "
+        SCRIPT_CLOSE@140..141 "}"
+  EOF@141..141 ""
+===
+text-blocks
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = """
+    one
+    """; let b = '''
+    two
+    '''; 0 }
+---
+FILE@0..91
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..91
+    ENTRY@23..91
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..91
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..90
+          LET_STMT@30..59
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "a"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            LITERAL_EXPR@38..57
+              TEXT_BLOCK@38..57 "\"\"\"\n    one\n    \"\"\""
+            SEMI@57..58 ";"
+            WHITESPACE@58..59 " "
+          LET_STMT@59..88
+            LET@59..62 "let"
+            WHITESPACE@62..63 " "
+            BINDING_PATTERN@63..65
+              IDENT@63..64 "b"
+              WHITESPACE@64..65 " "
+            EQUALS@65..66 "="
+            WHITESPACE@66..67 " "
+            LITERAL_EXPR@67..86
+              RAW_TEXT_BLOCK@67..86 "'''\n    two\n    '''"
+            SEMI@86..87 ";"
+            WHITESPACE@87..88 " "
+          LITERAL_EXPR@88..90
+            INT_LITERAL@88..89 "0"
+            WHITESPACE@89..90 " "
+        SCRIPT_CLOSE@90..91 "}"
+  EOF@91..91 ""
+===
+anchors
+:ok
+===
+#xini 1
+#scripts allow
+a = 1
+[s]
+b = 2
+[s.t]
+c = ${ super.b + root.a + self.d }
+d = 3
+---
+FILE@0..85
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..29
+    ENTRY@23..29
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "a"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      PLAIN_VALUE@27..29
+        BARE_VALUE@27..28 "1"
+        NEWLINE@28..29 "\n"
+  SECTION@29..39
+    SECTION_HEADER@29..33
+      L_BRACKET@29..30 "["
+      SECTION_PATH@30..31
+        SECTION_TEXT@30..31 "s"
+      R_BRACKET@31..32 "]"
+      NEWLINE@32..33 "\n"
+    ENTRY@33..39
+      KEY_PATH@33..35
+        KEY_TEXT@33..34 "b"
+        WHITESPACE@34..35 " "
+      EQUALS@35..36 "="
+      WHITESPACE@36..37 " "
+      PLAIN_VALUE@37..39
+        BARE_VALUE@37..38 "2"
+        NEWLINE@38..39 "\n"
+  SECTION@39..85
+    SECTION_HEADER@39..45
+      L_BRACKET@39..40 "["
+      SECTION_PATH@40..43
+        SECTION_TEXT@40..41 "s"
+        DOT@41..42 "."
+        SECTION_TEXT@42..43 "t"
+      R_BRACKET@43..44 "]"
+      NEWLINE@44..45 "\n"
+    ENTRY@45..80
+      KEY_PATH@45..47
+        KEY_TEXT@45..46 "c"
+        WHITESPACE@46..47 " "
+      EQUALS@47..48 "="
+      WHITESPACE@48..49 " "
+      COMPUTED_VALUE@49..80
+        SCRIPT_OPEN@49..51 "${"
+        WHITESPACE@51..52 " "
+        SCRIPT_BODY@52..78
+          BINARY_EXPR@52..78
+            BINARY_EXPR@52..69
+              FIELD_EXPR@52..60
+                ANCHOR_EXPR@52..57
+                  SUPER@52..57 "super"
+                DOT@57..58 "."
+                IDENT@58..59 "b"
+                WHITESPACE@59..60 " "
+              PLUS@60..61 "+"
+              WHITESPACE@61..62 " "
+              FIELD_EXPR@62..69
+                ANCHOR_EXPR@62..66
+                  ROOT@62..66 "root"
+                DOT@66..67 "."
+                IDENT@67..68 "a"
+                WHITESPACE@68..69 " "
+            PLUS@69..70 "+"
+            WHITESPACE@70..71 " "
+            FIELD_EXPR@71..78
+              ANCHOR_EXPR@71..75
+                SELF@71..75 "self"
+              DOT@75..76 "."
+              IDENT@76..77 "d"
+              WHITESPACE@77..78 " "
+        SCRIPT_CLOSE@78..79 "}"
+        NEWLINE@79..80 "\n"
+    ENTRY@80..85
+      KEY_PATH@80..82
+        KEY_TEXT@80..81 "d"
+        WHITESPACE@81..82 " "
+      EQUALS@82..83 "="
+      WHITESPACE@83..84 " "
+      PLAIN_VALUE@84..85
+        BARE_VALUE@84..85 "3"
+  EOF@85..85 ""
+===
+qualified-variant
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    enum Shape { Dot }
+}
+x = ${ let s = Shape::Dot; 0 }
+---
+FILE@0..87
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..87
+    SCRIPT_BLOCK@23..57
+      KW_SCRIPT@23..29 "script"
+      WHITESPACE@29..30 " "
+      L_BRACE@30..31 "{"
+      NEWLINE@31..32 "\n"
+      SCRIPT_BODY@32..55
+        ENUM_DECL@32..55
+          WHITESPACE@32..36 "    "
+          ENUM@36..40 "enum"
+          WHITESPACE@40..41 " "
+          IDENT@41..46 "Shape"
+          WHITESPACE@46..47 " "
+          L_BRACE@47..48 "{"
+          WHITESPACE@48..49 " "
+          VARIANT@49..53
+            IDENT@49..52 "Dot"
+            WHITESPACE@52..53 " "
+          R_BRACE@53..54 "}"
+          NEWLINE@54..55 "\n"
+      R_BRACE@55..56 "}"
+      NEWLINE@56..57 "\n"
+    ENTRY@57..87
+      KEY_PATH@57..59
+        KEY_TEXT@57..58 "x"
+        WHITESPACE@58..59 " "
+      EQUALS@59..60 "="
+      WHITESPACE@60..61 " "
+      COMPUTED_VALUE@61..87
+        SCRIPT_OPEN@61..63 "${"
+        WHITESPACE@63..64 " "
+        SCRIPT_BODY@64..86
+          LET_STMT@64..84
+            LET@64..67 "let"
+            WHITESPACE@67..68 " "
+            BINDING_PATTERN@68..70
+              IDENT@68..69 "s"
+              WHITESPACE@69..70 " "
+            EQUALS@70..71 "="
+            WHITESPACE@71..72 " "
+            NAME_EXPR@72..82
+              IDENT@72..77 "Shape"
+              COLON_COLON@77..79 "::"
+              IDENT@79..82 "Dot"
+            SEMI@82..83 ";"
+            WHITESPACE@83..84 " "
+          LITERAL_EXPR@84..86
+            INT_LITERAL@84..85 "0"
+            WHITESPACE@85..86 " "
+        SCRIPT_CLOSE@86..87 "}"
+  EOF@87..87 ""
+===
+unit-grouping-tuple
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let u = (); let g = (1); let t = (1, 2,); g }
+---
+FILE@0..75
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..75
+    ENTRY@23..75
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..75
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..74
+          LET_STMT@30..42
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "u"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            TUPLE_EXPR@38..40
+              L_PAREN@38..39 "("
+              R_PAREN@39..40 ")"
+            SEMI@40..41 ";"
+            WHITESPACE@41..42 " "
+          LET_STMT@42..55
+            LET@42..45 "let"
+            WHITESPACE@45..46 " "
+            BINDING_PATTERN@46..48
+              IDENT@46..47 "g"
+              WHITESPACE@47..48 " "
+            EQUALS@48..49 "="
+            WHITESPACE@49..50 " "
+            PAREN_EXPR@50..53
+              L_PAREN@50..51 "("
+              LITERAL_EXPR@51..52
+                INT_LITERAL@51..52 "1"
+              R_PAREN@52..53 ")"
+            SEMI@53..54 ";"
+            WHITESPACE@54..55 " "
+          LET_STMT@55..72
+            LET@55..58 "let"
+            WHITESPACE@58..59 " "
+            BINDING_PATTERN@59..61
+              IDENT@59..60 "t"
+              WHITESPACE@60..61 " "
+            EQUALS@61..62 "="
+            WHITESPACE@62..63 " "
+            TUPLE_EXPR@63..70
+              L_PAREN@63..64 "("
+              LITERAL_EXPR@64..65
+                INT_LITERAL@64..65 "1"
+              COMMA@65..66 ","
+              WHITESPACE@66..67 " "
+              LITERAL_EXPR@67..68
+                INT_LITERAL@67..68 "2"
+              COMMA@68..69 ","
+              R_PAREN@69..70 ")"
+            SEMI@70..71 ";"
+            WHITESPACE@71..72 " "
+          NAME_EXPR@72..74
+            IDENT@72..73 "g"
+            WHITESPACE@73..74 " "
+        SCRIPT_CLOSE@74..75 "}"
+  EOF@75..75 ""
+===
+one-element-tuple
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let t = (1,); 0 }
+---
+FILE@0..47
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..47
+    ENTRY@23..47
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..47
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..46
+          LET_STMT@30..44
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "t"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            TUPLE_EXPR@38..42
+              L_PAREN@38..39 "("
+              LITERAL_EXPR@39..40
+                INT_LITERAL@39..40 "1"
+              COMMA@40..41 ","
+              ERROR@41..41
+              R_PAREN@41..42 ")"
+            SEMI@42..43 ";"
+            WHITESPACE@43..44 " "
+          LITERAL_EXPR@44..46
+            INT_LITERAL@44..45 "0"
+            WHITESPACE@45..46 " "
+        SCRIPT_CLOSE@46..47 "}"
+  EOF@47..47 ""
+error[XINI2100]@41..41: expected a second tuple element, found the end of the script
+===
+lists
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = [1, 2,]; let b: List<int> = []; 0 }
+---
+FILE@0..73
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..73
+    ENTRY@23..73
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..73
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..72
+          LET_STMT@30..47
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "a"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            LIST_EXPR@38..45
+              L_BRACKET@38..39 "["
+              LITERAL_EXPR@39..40
+                INT_LITERAL@39..40 "1"
+              COMMA@40..41 ","
+              WHITESPACE@41..42 " "
+              LITERAL_EXPR@42..43
+                INT_LITERAL@42..43 "2"
+              COMMA@43..44 ","
+              R_BRACKET@44..45 "]"
+            SEMI@45..46 ";"
+            WHITESPACE@46..47 " "
+          LET_STMT@47..70
+            LET@47..50 "let"
+            WHITESPACE@50..51 " "
+            BINDING_PATTERN@51..52
+              IDENT@51..52 "b"
+            COLON@52..53 ":"
+            WHITESPACE@53..54 " "
+            TYPE_REFERENCE@54..64
+              IDENT@54..58 "List"
+              TYPE_ARGUMENTS@58..64
+                LT@58..59 "<"
+                TYPE_REFERENCE@59..62
+                  IDENT@59..62 "int"
+                GT@62..63 ">"
+                WHITESPACE@63..64 " "
+            EQUALS@64..65 "="
+            WHITESPACE@65..66 " "
+            LIST_EXPR@66..68
+              L_BRACKET@66..67 "["
+              R_BRACKET@67..68 "]"
+            SEMI@68..69 ";"
+            WHITESPACE@69..70 " "
+          LITERAL_EXPR@70..72
+            INT_LITERAL@70..71 "0"
+            WHITESPACE@71..72 " "
+        SCRIPT_CLOSE@72..73 "}"
+  EOF@73..73 ""
+===
+maps
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a: Map<string, int> = [:]; let b = ["a": 1, "b": 2,]; 0 }
+---
+FILE@0..91
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..91
+    ENTRY@23..91
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..91
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..90
+          LET_STMT@30..61
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..35
+              IDENT@34..35 "a"
+            COLON@35..36 ":"
+            WHITESPACE@36..37 " "
+            TYPE_REFERENCE@37..54
+              IDENT@37..40 "Map"
+              TYPE_ARGUMENTS@40..54
+                LT@40..41 "<"
+                TYPE_REFERENCE@41..47
+                  IDENT@41..47 "string"
+                COMMA@47..48 ","
+                WHITESPACE@48..49 " "
+                TYPE_REFERENCE@49..52
+                  IDENT@49..52 "int"
+                GT@52..53 ">"
+                WHITESPACE@53..54 " "
+            EQUALS@54..55 "="
+            WHITESPACE@55..56 " "
+            MAP_EXPR@56..59
+              L_BRACKET@56..57 "["
+              COLON@57..58 ":"
+              R_BRACKET@58..59 "]"
+            SEMI@59..60 ";"
+            WHITESPACE@60..61 " "
+          LET_STMT@61..88
+            LET@61..64 "let"
+            WHITESPACE@64..65 " "
+            BINDING_PATTERN@65..67
+              IDENT@65..66 "b"
+              WHITESPACE@66..67 " "
+            EQUALS@67..68 "="
+            WHITESPACE@68..69 " "
+            MAP_EXPR@69..86
+              L_BRACKET@69..70 "["
+              MAP_ENTRY_EXPR@70..76
+                LITERAL_EXPR@70..73
+                  STRING@70..73 "\"a\""
+                COLON@73..74 ":"
+                WHITESPACE@74..75 " "
+                LITERAL_EXPR@75..76
+                  INT_LITERAL@75..76 "1"
+              COMMA@76..77 ","
+              WHITESPACE@77..78 " "
+              MAP_ENTRY_EXPR@78..84
+                LITERAL_EXPR@78..81
+                  STRING@78..81 "\"b\""
+                COLON@81..82 ":"
+                WHITESPACE@82..83 " "
+                LITERAL_EXPR@83..84
+                  INT_LITERAL@83..84 "2"
+              COMMA@84..85 ","
+              R_BRACKET@85..86 "]"
+            SEMI@86..87 ";"
+            WHITESPACE@87..88 " "
+          LITERAL_EXPR@88..90
+            INT_LITERAL@88..89 "0"
+            WHITESPACE@89..90 " "
+        SCRIPT_CLOSE@90..91 "}"
+  EOF@91..91 ""
+===
+struct-literal
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int, y: int }
+}
+x = ${ let y = 2; let p = P { x: 1, y, }; p.x }
+---
+FILE@0..113
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..113
+    SCRIPT_BLOCK@23..66
+      KW_SCRIPT@23..29 "script"
+      WHITESPACE@29..30 " "
+      L_BRACE@30..31 "{"
+      NEWLINE@31..32 "\n"
+      SCRIPT_BODY@32..64
+        STRUCT_DECL@32..64
+          WHITESPACE@32..36 "    "
+          STRUCT@36..42 "struct"
+          WHITESPACE@42..43 " "
+          IDENT@43..44 "P"
+          WHITESPACE@44..45 " "
+          L_BRACE@45..46 "{"
+          WHITESPACE@46..47 " "
+          FIELD_DECL@47..53
+            IDENT@47..48 "x"
+            COLON@48..49 ":"
+            WHITESPACE@49..50 " "
+            TYPE_REFERENCE@50..53
+              IDENT@50..53 "int"
+          COMMA@53..54 ","
+          WHITESPACE@54..55 " "
+          FIELD_DECL@55..62
+            IDENT@55..56 "y"
+            COLON@56..57 ":"
+            WHITESPACE@57..58 " "
+            TYPE_REFERENCE@58..62
+              IDENT@58..61 "int"
+              WHITESPACE@61..62 " "
+          R_BRACE@62..63 "}"
+          NEWLINE@63..64 "\n"
+      R_BRACE@64..65 "}"
+      NEWLINE@65..66 "\n"
+    ENTRY@66..113
+      KEY_PATH@66..68
+        KEY_TEXT@66..67 "x"
+        WHITESPACE@67..68 " "
+      EQUALS@68..69 "="
+      WHITESPACE@69..70 " "
+      COMPUTED_VALUE@70..113
+        SCRIPT_OPEN@70..72 "${"
+        WHITESPACE@72..73 " "
+        SCRIPT_BODY@73..112
+          LET_STMT@73..84
+            LET@73..76 "let"
+            WHITESPACE@76..77 " "
+            BINDING_PATTERN@77..79
+              IDENT@77..78 "y"
+              WHITESPACE@78..79 " "
+            EQUALS@79..80 "="
+            WHITESPACE@80..81 " "
+            LITERAL_EXPR@81..82
+              INT_LITERAL@81..82 "2"
+            SEMI@82..83 ";"
+            WHITESPACE@83..84 " "
+          LET_STMT@84..108
+            LET@84..87 "let"
+            WHITESPACE@87..88 " "
+            BINDING_PATTERN@88..90
+              IDENT@88..89 "p"
+              WHITESPACE@89..90 " "
+            EQUALS@90..91 "="
+            WHITESPACE@91..92 " "
+            STRUCT_EXPR@92..106
+              NAME_EXPR@92..94
+                IDENT@92..93 "P"
+                WHITESPACE@93..94 " "
+              L_BRACE@94..95 "{"
+              WHITESPACE@95..96 " "
+              FIELD_INIT@96..100
+                IDENT@96..97 "x"
+                COLON@97..98 ":"
+                WHITESPACE@98..99 " "
+                LITERAL_EXPR@99..100
+                  INT_LITERAL@99..100 "1"
+              COMMA@100..101 ","
+              WHITESPACE@101..102 " "
+              FIELD_INIT@102..103
+                IDENT@102..103 "y"
+              COMMA@103..104 ","
+              WHITESPACE@104..105 " "
+              R_BRACE@105..106 "}"
+            SEMI@106..107 ";"
+            WHITESPACE@107..108 " "
+          FIELD_EXPR@108..112
+            NAME_EXPR@108..109
+              IDENT@108..109 "p"
+            DOT@109..110 "."
+            IDENT@110..111 "x"
+            WHITESPACE@111..112 " "
+        SCRIPT_CLOSE@112..113 "}"
+  EOF@113..113 ""
+===
+struct-literal-base
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int, y: int }
+}
+x = ${ let b = P { x: 1, y: 2 }; let p = P { x: 3, ..b }; p.y }
+---
+FILE@0..129
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..129
+    SCRIPT_BLOCK@23..66
+      KW_SCRIPT@23..29 "script"
+      WHITESPACE@29..30 " "
+      L_BRACE@30..31 "{"
+      NEWLINE@31..32 "\n"
+      SCRIPT_BODY@32..64
+        STRUCT_DECL@32..64
+          WHITESPACE@32..36 "    "
+          STRUCT@36..42 "struct"
+          WHITESPACE@42..43 " "
+          IDENT@43..44 "P"
+          WHITESPACE@44..45 " "
+          L_BRACE@45..46 "{"
+          WHITESPACE@46..47 " "
+          FIELD_DECL@47..53
+            IDENT@47..48 "x"
+            COLON@48..49 ":"
+            WHITESPACE@49..50 " "
+            TYPE_REFERENCE@50..53
+              IDENT@50..53 "int"
+          COMMA@53..54 ","
+          WHITESPACE@54..55 " "
+          FIELD_DECL@55..62
+            IDENT@55..56 "y"
+            COLON@56..57 ":"
+            WHITESPACE@57..58 " "
+            TYPE_REFERENCE@58..62
+              IDENT@58..61 "int"
+              WHITESPACE@61..62 " "
+          R_BRACE@62..63 "}"
+          NEWLINE@63..64 "\n"
+      R_BRACE@64..65 "}"
+      NEWLINE@65..66 "\n"
+    ENTRY@66..129
+      KEY_PATH@66..68
+        KEY_TEXT@66..67 "x"
+        WHITESPACE@67..68 " "
+      EQUALS@68..69 "="
+      WHITESPACE@69..70 " "
+      COMPUTED_VALUE@70..129
+        SCRIPT_OPEN@70..72 "${"
+        WHITESPACE@72..73 " "
+        SCRIPT_BODY@73..128
+          LET_STMT@73..99
+            LET@73..76 "let"
+            WHITESPACE@76..77 " "
+            BINDING_PATTERN@77..79
+              IDENT@77..78 "b"
+              WHITESPACE@78..79 " "
+            EQUALS@79..80 "="
+            WHITESPACE@80..81 " "
+            STRUCT_EXPR@81..97
+              NAME_EXPR@81..83
+                IDENT@81..82 "P"
+                WHITESPACE@82..83 " "
+              L_BRACE@83..84 "{"
+              WHITESPACE@84..85 " "
+              FIELD_INIT@85..89
+                IDENT@85..86 "x"
+                COLON@86..87 ":"
+                WHITESPACE@87..88 " "
+                LITERAL_EXPR@88..89
+                  INT_LITERAL@88..89 "1"
+              COMMA@89..90 ","
+              WHITESPACE@90..91 " "
+              FIELD_INIT@91..96
+                IDENT@91..92 "y"
+                COLON@92..93 ":"
+                WHITESPACE@93..94 " "
+                LITERAL_EXPR@94..96
+                  INT_LITERAL@94..95 "2"
+                  WHITESPACE@95..96 " "
+              R_BRACE@96..97 "}"
+            SEMI@97..98 ";"
+            WHITESPACE@98..99 " "
+          LET_STMT@99..124
+            LET@99..102 "let"
+            WHITESPACE@102..103 " "
+            BINDING_PATTERN@103..105
+              IDENT@103..104 "p"
+              WHITESPACE@104..105 " "
+            EQUALS@105..106 "="
+            WHITESPACE@106..107 " "
+            STRUCT_EXPR@107..122
+              NAME_EXPR@107..109
+                IDENT@107..108 "P"
+                WHITESPACE@108..109 " "
+              L_BRACE@109..110 "{"
+              WHITESPACE@110..111 " "
+              FIELD_INIT@111..115
+                IDENT@111..112 "x"
+                COLON@112..113 ":"
+                WHITESPACE@113..114 " "
+                LITERAL_EXPR@114..115
+                  INT_LITERAL@114..115 "3"
+              COMMA@115..116 ","
+              WHITESPACE@116..117 " "
+              STRUCT_BASE@117..121
+                DOT_DOT@117..119 ".."
+                NAME_EXPR@119..121
+                  IDENT@119..120 "b"
+                  WHITESPACE@120..121 " "
+              R_BRACE@121..122 "}"
+            SEMI@122..123 ";"
+            WHITESPACE@123..124 " "
+          FIELD_EXPR@124..128
+            NAME_EXPR@124..125
+              IDENT@124..125 "p"
+            DOT@125..126 "."
+            IDENT@126..127 "y"
+            WHITESPACE@127..128 " "
+        SCRIPT_CLOSE@128..129 "}"
+  EOF@129..129 ""
+===
+if-else-chain
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = 2; if a == 1 { 1 } else if a == 2 { 2 } else { 3 } }
+---
+FILE@0..90
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..90
+    ENTRY@23..90
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..90
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..89
+          LET_STMT@30..41
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..36
+              IDENT@34..35 "a"
+              WHITESPACE@35..36 " "
+            EQUALS@36..37 "="
+            WHITESPACE@37..38 " "
+            LITERAL_EXPR@38..39
+              INT_LITERAL@38..39 "2"
+            SEMI@39..40 ";"
+            WHITESPACE@40..41 " "
+          IF_EXPR@41..89
+            IF_ARM@41..57
+              IF@41..43 "if"
+              WHITESPACE@43..44 " "
+              BINARY_EXPR@44..51
+                NAME_EXPR@44..46
+                  IDENT@44..45 "a"
+                  WHITESPACE@45..46 " "
+                EQ_EQ@46..48 "=="
+                WHITESPACE@48..49 " "
+                LITERAL_EXPR@49..51
+                  INT_LITERAL@49..50 "1"
+                  WHITESPACE@50..51 " "
+              BLOCK_EXPR@51..57
+                L_BRACE@51..52 "{"
+                WHITESPACE@52..53 " "
+                LITERAL_EXPR@53..55
+                  INT_LITERAL@53..54 "1"
+                  WHITESPACE@54..55 " "
+                R_BRACE@55..56 "}"
+                WHITESPACE@56..57 " "
+            IF_ARM@57..78
+              ELSE@57..61 "else"
+              WHITESPACE@61..62 " "
+              IF@62..64 "if"
+              WHITESPACE@64..65 " "
+              BINARY_EXPR@65..72
+                NAME_EXPR@65..67
+                  IDENT@65..66 "a"
+                  WHITESPACE@66..67 " "
+                EQ_EQ@67..69 "=="
+                WHITESPACE@69..70 " "
+                LITERAL_EXPR@70..72
+                  INT_LITERAL@70..71 "2"
+                  WHITESPACE@71..72 " "
+              BLOCK_EXPR@72..78
+                L_BRACE@72..73 "{"
+                WHITESPACE@73..74 " "
+                LITERAL_EXPR@74..76
+                  INT_LITERAL@74..75 "2"
+                  WHITESPACE@75..76 " "
+                R_BRACE@76..77 "}"
+                WHITESPACE@77..78 " "
+            ELSE_ARM@78..89
+              ELSE@78..82 "else"
+              WHITESPACE@82..83 " "
+              BLOCK_EXPR@83..89
+                L_BRACE@83..84 "{"
+                WHITESPACE@84..85 " "
+                LITERAL_EXPR@85..87
+                  INT_LITERAL@85..86 "3"
+                  WHITESPACE@86..87 " "
+                R_BRACE@87..88 "}"
+                WHITESPACE@88..89 " "
+        SCRIPT_CLOSE@89..90 "}"
+  EOF@90..90 ""
+===
+if-let
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a: int? = Some(1); if let Some(v) = a { v } else { 0 } }
+---
+FILE@0..90
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..90
+    ENTRY@23..90
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..90
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..89
+          LET_STMT@30..53
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            BINDING_PATTERN@34..35
+              IDENT@34..35 "a"
+            COLON@35..36 ":"
+            WHITESPACE@36..37 " "
+            TYPE_REFERENCE@37..42
+              IDENT@37..40 "int"
+              QUESTION@40..41 "?"
+              WHITESPACE@41..42 " "
+            EQUALS@42..43 "="
+            WHITESPACE@43..44 " "
+            CALL_EXPR@44..51
+              NAME_EXPR@44..48
+                IDENT@44..48 "Some"
+              ARG_LIST@48..51
+                L_PAREN@48..49 "("
+                LITERAL_EXPR@49..50
+                  INT_LITERAL@49..50 "1"
+                R_PAREN@50..51 ")"
+            SEMI@51..52 ";"
+            WHITESPACE@52..53 " "
+          IF_EXPR@53..89
+            IF_ARM@53..78
+              IF@53..55 "if"
+              WHITESPACE@55..56 " "
+              LET_CONDITION@56..72
+                LET@56..59 "let"
+                WHITESPACE@59..60 " "
+                TUPLE_STRUCT_PATTERN@60..68
+                  NAME_PATTERN@60..64
+                    IDENT@60..64 "Some"
+                  L_PAREN@64..65 "("
+                  BINDING_PATTERN@65..66
+                    IDENT@65..66 "v"
+                  R_PAREN@66..67 ")"
+                  WHITESPACE@67..68 " "
+                EQUALS@68..69 "="
+                WHITESPACE@69..70 " "
+                NAME_EXPR@70..72
+                  IDENT@70..71 "a"
+                  WHITESPACE@71..72 " "
+              BLOCK_EXPR@72..78
+                L_BRACE@72..73 "{"
+                WHITESPACE@73..74 " "
+                NAME_EXPR@74..76
+                  IDENT@74..75 "v"
+                  WHITESPACE@75..76 " "
+                R_BRACE@76..77 "}"
+                WHITESPACE@77..78 " "
+            ELSE_ARM@78..89
+              ELSE@78..82 "else"
+              WHITESPACE@82..83 " "
+              BLOCK_EXPR@83..89
+                L_BRACE@83..84 "{"
+                WHITESPACE@84..85 " "
+                LITERAL_EXPR@85..87
+                  INT_LITERAL@85..86 "0"
+                  WHITESPACE@86..87 " "
+                R_BRACE@87..88 "}"
+                WHITESPACE@88..89 " "
+        SCRIPT_CLOSE@89..90 "}"
+  EOF@90..90 ""
+===
+match-guard-and-commas
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 3 { 1 => 10, n if n > 2 => { n } _ => 0 } }
+---
+FILE@0..79
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..79
+    ENTRY@23..79
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..79
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..78
+          MATCH_EXPR@30..78
+            MATCH@30..35 "match"
+            WHITESPACE@35..36 " "
+            LITERAL_EXPR@36..38
+              INT_LITERAL@36..37 "3"
+              WHITESPACE@37..38 " "
+            L_BRACE@38..39 "{"
+            WHITESPACE@39..40 " "
+            MATCH_ARM@40..49
+              LITERAL_PATTERN@40..42
+                INT_LITERAL@40..41 "1"
+                WHITESPACE@41..42 " "
+              FAT_ARROW@42..44 "=>"
+              WHITESPACE@44..45 " "
+              LITERAL_EXPR@45..47
+                INT_LITERAL@45..47 "10"
+              COMMA@47..48 ","
+              WHITESPACE@48..49 " "
+            MATCH_ARM@49..69
+              BINDING_PATTERN@49..51
+                IDENT@49..50 "n"
+                WHITESPACE@50..51 " "
+              MATCH_GUARD@51..60
+                IF@51..53 "if"
+                WHITESPACE@53..54 " "
+                BINARY_EXPR@54..60
+                  NAME_EXPR@54..56
+                    IDENT@54..55 "n"
+                    WHITESPACE@55..56 " "
+                  GT@56..57 ">"
+                  WHITESPACE@57..58 " "
+                  LITERAL_EXPR@58..60
+                    INT_LITERAL@58..59 "2"
+                    WHITESPACE@59..60 " "
+              FAT_ARROW@60..62 "=>"
+              WHITESPACE@62..63 " "
+              BLOCK_EXPR@63..69
+                L_BRACE@63..64 "{"
+                WHITESPACE@64..65 " "
+                NAME_EXPR@65..67
+                  IDENT@65..66 "n"
+                  WHITESPACE@66..67 " "
+                R_BRACE@67..68 "}"
+                WHITESPACE@68..69 " "
+            MATCH_ARM@69..76
+              WILDCARD_PATTERN@69..71
+                UNDERSCORE@69..70 "_"
+                WHITESPACE@70..71 " "
+              FAT_ARROW@71..73 "=>"
+              WHITESPACE@73..74 " "
+              LITERAL_EXPR@74..76
+                INT_LITERAL@74..75 "0"
+                WHITESPACE@75..76 " "
+            R_BRACE@76..77 "}"
+            WHITESPACE@77..78 " "
+        SCRIPT_CLOSE@78..79 "}"
+  EOF@79..79 ""
+===
+match-last-arm-comma
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 3 { 1 => 10, _ => 0, } }
+---
+FILE@0..60
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..60
+    ENTRY@23..60
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..60
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..59
+          MATCH_EXPR@30..59
+            MATCH@30..35 "match"
+            WHITESPACE@35..36 " "
+            LITERAL_EXPR@36..38
+              INT_LITERAL@36..37 "3"
+              WHITESPACE@37..38 " "
+            L_BRACE@38..39 "{"
+            WHITESPACE@39..40 " "
+            MATCH_ARM@40..49
+              LITERAL_PATTERN@40..42
+                INT_LITERAL@40..41 "1"
+                WHITESPACE@41..42 " "
+              FAT_ARROW@42..44 "=>"
+              WHITESPACE@44..45 " "
+              LITERAL_EXPR@45..47
+                INT_LITERAL@45..47 "10"
+              COMMA@47..48 ","
+              WHITESPACE@48..49 " "
+            MATCH_ARM@49..57
+              WILDCARD_PATTERN@49..51
+                UNDERSCORE@49..50 "_"
+                WHITESPACE@50..51 " "
+              FAT_ARROW@51..53 "=>"
+              WHITESPACE@53..54 " "
+              LITERAL_EXPR@54..55
+                INT_LITERAL@54..55 "0"
+              COMMA@55..56 ","
+              WHITESPACE@56..57 " "
+            R_BRACE@57..58 "}"
+            WHITESPACE@58..59 " "
+        SCRIPT_CLOSE@59..60 "}"
+  EOF@60..60 ""
+===
+loop
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut i = 0; loop { i += 1; if i > 3 { break; } } i }
+---
+FILE@0..85
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..85
+    ENTRY@23..85
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..85
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..84
+          LET_STMT@30..45
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            MUT@34..37 "mut"
+            WHITESPACE@37..38 " "
+            BINDING_PATTERN@38..40
+              IDENT@38..39 "i"
+              WHITESPACE@39..40 " "
+            EQUALS@40..41 "="
+            WHITESPACE@41..42 " "
+            LITERAL_EXPR@42..43
+              INT_LITERAL@42..43 "0"
+            SEMI@43..44 ";"
+            WHITESPACE@44..45 " "
+          EXPR_STMT@45..82
+            LOOP_EXPR@45..82
+              LOOP@45..49 "loop"
+              WHITESPACE@49..50 " "
+              BLOCK_EXPR@50..82
+                L_BRACE@50..51 "{"
+                WHITESPACE@51..52 " "
+                ASSIGN_STMT@52..60
+                  NAME_EXPR@52..54
+                    IDENT@52..53 "i"
+                    WHITESPACE@53..54 " "
+                  PLUS_EQ@54..56 "+="
+                  WHITESPACE@56..57 " "
+                  LITERAL_EXPR@57..58
+                    INT_LITERAL@57..58 "1"
+                  SEMI@58..59 ";"
+                  WHITESPACE@59..60 " "
+                IF_EXPR@60..80
+                  IF_ARM@60..80
+                    IF@60..62 "if"
+                    WHITESPACE@62..63 " "
+                    BINARY_EXPR@63..69
+                      NAME_EXPR@63..65
+                        IDENT@63..64 "i"
+                        WHITESPACE@64..65 " "
+                      GT@65..66 ">"
+                      WHITESPACE@66..67 " "
+                      LITERAL_EXPR@67..69
+                        INT_LITERAL@67..68 "3"
+                        WHITESPACE@68..69 " "
+                    BLOCK_EXPR@69..80
+                      L_BRACE@69..70 "{"
+                      WHITESPACE@70..71 " "
+                      EXPR_STMT@71..78
+                        BREAK_EXPR@71..76
+                          BREAK@71..76 "break"
+                        SEMI@76..77 ";"
+                        WHITESPACE@77..78 " "
+                      R_BRACE@78..79 "}"
+                      WHITESPACE@79..80 " "
+                R_BRACE@80..81 "}"
+                WHITESPACE@81..82 " "
+          NAME_EXPR@82..84
+            IDENT@82..83 "i"
+            WHITESPACE@83..84 " "
+        SCRIPT_CLOSE@84..85 "}"
+  EOF@85..85 ""
+===
+while
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut i = 0; while i < 3 { i += 1; } i }
+---
+FILE@0..72
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..72
+    ENTRY@23..72
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..72
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..71
+          LET_STMT@30..45
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            MUT@34..37 "mut"
+            WHITESPACE@37..38 " "
+            BINDING_PATTERN@38..40
+              IDENT@38..39 "i"
+              WHITESPACE@39..40 " "
+            EQUALS@40..41 "="
+            WHITESPACE@41..42 " "
+            LITERAL_EXPR@42..43
+              INT_LITERAL@42..43 "0"
+            SEMI@43..44 ";"
+            WHITESPACE@44..45 " "
+          EXPR_STMT@45..69
+            WHILE_EXPR@45..69
+              WHILE@45..50 "while"
+              WHITESPACE@50..51 " "
+              BINARY_EXPR@51..57
+                NAME_EXPR@51..53
+                  IDENT@51..52 "i"
+                  WHITESPACE@52..53 " "
+                LT@53..54 "<"
+                WHITESPACE@54..55 " "
+                LITERAL_EXPR@55..57
+                  INT_LITERAL@55..56 "3"
+                  WHITESPACE@56..57 " "
+              BLOCK_EXPR@57..69
+                L_BRACE@57..58 "{"
+                WHITESPACE@58..59 " "
+                ASSIGN_STMT@59..67
+                  NAME_EXPR@59..61
+                    IDENT@59..60 "i"
+                    WHITESPACE@60..61 " "
+                  PLUS_EQ@61..63 "+="
+                  WHITESPACE@63..64 " "
+                  LITERAL_EXPR@64..65
+                    INT_LITERAL@64..65 "1"
+                  SEMI@65..66 ";"
+                  WHITESPACE@66..67 " "
+                R_BRACE@67..68 "}"
+                WHITESPACE@68..69 " "
+          NAME_EXPR@69..71
+            IDENT@69..70 "i"
+            WHITESPACE@70..71 " "
+        SCRIPT_CLOSE@71..72 "}"
+  EOF@72..72 ""
+===
+while-let
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut a: int? = Some(1); while let Some(v) = a { a = None; } 0 }
+---
+FILE@0..96
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..96
+    ENTRY@23..96
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..96
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..95
+          LET_STMT@30..57
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            MUT@34..37 "mut"
+            WHITESPACE@37..38 " "
+            BINDING_PATTERN@38..39
+              IDENT@38..39 "a"
+            COLON@39..40 ":"
+            WHITESPACE@40..41 " "
+            TYPE_REFERENCE@41..46
+              IDENT@41..44 "int"
+              QUESTION@44..45 "?"
+              WHITESPACE@45..46 " "
+            EQUALS@46..47 "="
+            WHITESPACE@47..48 " "
+            CALL_EXPR@48..55
+              NAME_EXPR@48..52
+                IDENT@48..52 "Some"
+              ARG_LIST@52..55
+                L_PAREN@52..53 "("
+                LITERAL_EXPR@53..54
+                  INT_LITERAL@53..54 "1"
+                R_PAREN@54..55 ")"
+            SEMI@55..56 ";"
+            WHITESPACE@56..57 " "
+          EXPR_STMT@57..93
+            WHILE_EXPR@57..93
+              WHILE@57..62 "while"
+              WHITESPACE@62..63 " "
+              LET_CONDITION@63..79
+                LET@63..66 "let"
+                WHITESPACE@66..67 " "
+                TUPLE_STRUCT_PATTERN@67..75
+                  NAME_PATTERN@67..71
+                    IDENT@67..71 "Some"
+                  L_PAREN@71..72 "("
+                  BINDING_PATTERN@72..73
+                    IDENT@72..73 "v"
+                  R_PAREN@73..74 ")"
+                  WHITESPACE@74..75 " "
+                EQUALS@75..76 "="
+                WHITESPACE@76..77 " "
+                NAME_EXPR@77..79
+                  IDENT@77..78 "a"
+                  WHITESPACE@78..79 " "
+              BLOCK_EXPR@79..93
+                L_BRACE@79..80 "{"
+                WHITESPACE@80..81 " "
+                ASSIGN_STMT@81..91
+                  NAME_EXPR@81..83
+                    IDENT@81..82 "a"
+                    WHITESPACE@82..83 " "
+                  EQUALS@83..84 "="
+                  WHITESPACE@84..85 " "
+                  NAME_EXPR@85..89
+                    IDENT@85..89 "None"
+                  SEMI@89..90 ";"
+                  WHITESPACE@90..91 " "
+                R_BRACE@91..92 "}"
+                WHITESPACE@92..93 " "
+          LITERAL_EXPR@93..95
+            INT_LITERAL@93..94 "0"
+            WHITESPACE@94..95 " "
+        SCRIPT_CLOSE@95..96 "}"
+  EOF@96..96 ""
+===
+for-range
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut s = 0; for i in 0..3 { s += i; } for j in 1..=2 { s += j; } s }
+---
+FILE@0..101
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..101
+    ENTRY@23..101
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..101
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..100
+          LET_STMT@30..45
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            MUT@34..37 "mut"
+            WHITESPACE@37..38 " "
+            BINDING_PATTERN@38..40
+              IDENT@38..39 "s"
+              WHITESPACE@39..40 " "
+            EQUALS@40..41 "="
+            WHITESPACE@41..42 " "
+            LITERAL_EXPR@42..43
+              INT_LITERAL@42..43 "0"
+            SEMI@43..44 ";"
+            WHITESPACE@44..45 " "
+          EXPR_STMT@45..71
+            FOR_EXPR@45..71
+              FOR@45..48 "for"
+              WHITESPACE@48..49 " "
+              BINDING_PATTERN@49..51
+                IDENT@49..50 "i"
+                WHITESPACE@50..51 " "
+              IN@51..53 "in"
+              WHITESPACE@53..54 " "
+              RANGE_EXPR@54..59
+                LITERAL_EXPR@54..55
+                  INT_LITERAL@54..55 "0"
+                DOT_DOT@55..57 ".."
+                LITERAL_EXPR@57..59
+                  INT_LITERAL@57..58 "3"
+                  WHITESPACE@58..59 " "
+              BLOCK_EXPR@59..71
+                L_BRACE@59..60 "{"
+                WHITESPACE@60..61 " "
+                ASSIGN_STMT@61..69
+                  NAME_EXPR@61..63
+                    IDENT@61..62 "s"
+                    WHITESPACE@62..63 " "
+                  PLUS_EQ@63..65 "+="
+                  WHITESPACE@65..66 " "
+                  NAME_EXPR@66..67
+                    IDENT@66..67 "i"
+                  SEMI@67..68 ";"
+                  WHITESPACE@68..69 " "
+                R_BRACE@69..70 "}"
+                WHITESPACE@70..71 " "
+          EXPR_STMT@71..98
+            FOR_EXPR@71..98
+              FOR@71..74 "for"
+              WHITESPACE@74..75 " "
+              BINDING_PATTERN@75..77
+                IDENT@75..76 "j"
+                WHITESPACE@76..77 " "
+              IN@77..79 "in"
+              WHITESPACE@79..80 " "
+              RANGE_EXPR@80..86
+                LITERAL_EXPR@80..81
+                  INT_LITERAL@80..81 "1"
+                DOT_DOT_EQ@81..84 "..="
+                LITERAL_EXPR@84..86
+                  INT_LITERAL@84..85 "2"
+                  WHITESPACE@85..86 " "
+              BLOCK_EXPR@86..98
+                L_BRACE@86..87 "{"
+                WHITESPACE@87..88 " "
+                ASSIGN_STMT@88..96
+                  NAME_EXPR@88..90
+                    IDENT@88..89 "s"
+                    WHITESPACE@89..90 " "
+                  PLUS_EQ@90..92 "+="
+                  WHITESPACE@92..93 " "
+                  NAME_EXPR@93..94
+                    IDENT@93..94 "j"
+                  SEMI@94..95 ";"
+                  WHITESPACE@95..96 " "
+                R_BRACE@96..97 "}"
+                WHITESPACE@97..98 " "
+          NAME_EXPR@98..100
+            IDENT@98..99 "s"
+            WHITESPACE@99..100 " "
+        SCRIPT_CLOSE@100..101 "}"
+  EOF@101..101 ""
+===
+for-list
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut s = 0; for v in [1, 2] { s += v; } s }
+---
+FILE@0..76
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    SCRIPTS_DIRECTIVE@8..23
+      KW_SCRIPTS@8..16 "#scripts"
+      WHITESPACE@16..17 " "
+      DIRECTIVE_ARGUMENT@17..22 "allow"
+      NEWLINE@22..23 "\n"
+  ROOT_SECTION@23..76
+    ENTRY@23..76
+      KEY_PATH@23..25
+        KEY_TEXT@23..24 "x"
+        WHITESPACE@24..25 " "
+      EQUALS@25..26 "="
+      WHITESPACE@26..27 " "
+      COMPUTED_VALUE@27..76
+        SCRIPT_OPEN@27..29 "${"
+        WHITESPACE@29..30 " "
+        SCRIPT_BODY@30..75
+          LET_STMT@30..45
+            LET@30..33 "let"
+            WHITESPACE@33..34 " "
+            MUT@34..37 "mut"
+            WHITESPACE@37..38 " "
+            BINDING_PATTERN@38..40
+              IDENT@38..39 "s"
+              WHITESPACE@39..40 " "
+            EQUALS@40..41 "="
+            WHITESPACE@41..42 " "
+            LITERAL_EXPR@42..43
+              INT_LITERAL@42..43 "0"
+            SEMI@43..44 ";"
+            WHITESPACE@44..45 " "
+          EXPR_STMT@45..73
+            FOR_EXPR@45..73
+              FOR@45..48 "for"
+              WHITESPACE@48..49 " "
+              BINDING_PATTERN@49..51
+                IDENT@49..50 "v"
+                WHITESPACE@50..51 " "
+              IN@51..53 "in"
+              WHITESPACE@53..54 " "
+              LIST_EXPR@54..61
+                L_BRACKET@54..55 "["
+                LITERAL_EXPR@55..56
+                  INT_LITERAL@55..56 "1"
+                COMMA@56..57 ","
+                WHITESPACE@57..58 " "
+                LITERAL_EXPR@58..59
+                  INT_LITERAL@58..59 "2"
+                R_BRACKET@59..60 "]"
+                WHITESPACE@60..61 " "
+              BLOCK_EXPR@61..73
+                L_BRACE@61..62 "{"
+                WHITESPACE@62..63 " "
+                ASSIGN_STMT@63..71
+                  NAME_EXPR@63..65
+                    IDENT@63..64 "s"
+                    WHITESPACE@64..65 " "
+                  PLUS_EQ@65..67 "+="
+                  WHITESPACE@67..68 " "
+                  NAME_EXPR@68..69
+                    IDENT@68..69 "v"
+                  SEMI@69..70 ";"
+                  WHITESPACE@70..71 " "
+                R_BRACE@71..72 "}"
+                WHITESPACE@72..73 " "
+          NAME_EXPR@73..75
+            IDENT@73..74 "s"
+            WHITESPACE@74..75 " "
+        SCRIPT_CLOSE@75..76 "}"
+  EOF@76..76 ""

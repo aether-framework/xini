@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+
+[plugin]
+name = "metrics"
+priority = ${ 9999 * 9999 }
+depends = ["core"]

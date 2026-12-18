@@ -1,0 +1,610 @@
+===
+arith-table-7
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -p }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2314 8:153
+===
+arith-table-8
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -(5px) }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2314 8:153
+===
+arith-table-42
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a + 5 }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-43
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a + h }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-44
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a + p }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-45
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a + 2s }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-46
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p + 2KB }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-47
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a < h }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-48
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a % n }
+---
+warning XINI2801 8:32
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-49
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a * i }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+error XINI2302 8:153
+===
+arith-table-50
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a * 1.5 }
+---
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-51
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p * n }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-52
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a * b }
+---
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:153
+===
+arith-table-53
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; n / a }
+---
+warning XINI2801 8:32
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:153
+===
+arith-table-54
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a & b }
+---
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:153
+===
+arith-table-55
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 40t * 2t }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:153
+===
+arith-table-60
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 40t + 5hp }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-61
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 40t + 5 }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-62
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 40t + 2s }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-67
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let w = 5px; -w }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2314 8:166
+===
+arith-table-68
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -1KB }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2303 8:153
+===
+arith-table-69
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a << n }
+---
+warning XINI2801 8:32
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:153
+===
+arith-table-70
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a ^ b }
+---
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:153
+===
+arith-table-71
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p | q }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:153
+===
+arith-table-72
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 2s + 1KB }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+arith-table-73
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -2KB }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2303 8:153
+===
+arith-table-74
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let z = 2KB; -z }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2314 8:166
+===
+arith-table-75
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let z = 2KB; z +% z }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:166
+===
+arith-table-78
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let mut m: Ticks = 40t; m *= b; m /= b; m += 5; m }
+---
+warning XINI2801 8:12
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2307 8:177
+error XINI2301 8:185
+error XINI2302 8:193

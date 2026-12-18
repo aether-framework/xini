@@ -1,0 +1,4 @@
+audit complete=true contains-scripts=true
+file mem:/input.xini rank=0 level=xini module=- requested=allow written=true grant=allow effective=allow truncated=false
+  capability "write"
+  script mut-function 4:1 path="w" owner=- name=- mode=allow analysed=true secret=false host-functions=[] capabilities=["write"] writes=["k"] symbols=[] effects=[]

@@ -1,0 +1,65 @@
+===
+string
+:error
+===
+#xini 1
+v = "open
+---
+error XINI1000 2:5
+===
+escaped-last-quote
+:error
+===
+#xini 1
+v = "a\"
+---
+error XINI1000 2:5
+===
+raw-string
+:error
+===
+#xini 1
+v = 'abc
+---
+error XINI1007 2:5
+===
+text-block
+:error
+===
+#xini 1
+v = """
+---
+error XINI1003 2:5
+===
+raw-text-block
+:error
+===
+#xini 1
+v = '''
+---
+error XINI1005 2:5
+===
+bad-raw-opener
+:error
+===
+#xini 1
+v = '''x'
+---
+error XINI1004 2:5
+error XINI1005 2:5
+===
+bad-text-opener
+:error
+===
+#xini 1
+v = """abc"""
+---
+error XINI1004 2:5
+===
+raw-string-trailing-text
+:error
+===
+#xini 1
+t = 'it''s'
+---
+error XINI0026 2:9

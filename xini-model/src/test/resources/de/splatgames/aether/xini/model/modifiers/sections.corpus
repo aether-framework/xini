@@ -1,0 +1,105 @@
+===
+own-pair-with-inherited-member
+:error
+===
+#xini 1
+read-only [a]
+read-only volatile [a.b]
+---
+file complete=true
+error XINI1302 3:11
+===
+prefix-inherits-to-entry
+:ok
+===
+#xini 1
+read-only [a]
+k = 1
+---
+file complete=true
+entry a.k written=[] effective=[read-only] value=1
+===
+later-header-applies-to-earlier-entry
+:ok
+===
+#xini 1
+[a]
+k = "value"
+secret [a]
+---
+file complete=true
+entry a.k written=[] effective=[secret] value=***
+mask 15..23
+warning XINI1203 4:9
+===
+section-modifier-excludes-own-path
+:ok
+===
+#xini 1
+db = 1
+secret [db]
+---
+file complete=true
+entry db written=[] effective=[] value=1
+===
+united-headers-report-exclusive-pair
+:error
+===
+#xini 1
+read-only [a]
+volatile [a]
+---
+file complete=true
+error XINI1302 3:1
+warning XINI1203 3:11
+===
+entry-final-replaces-inherited-open
+:ok
+===
+#xini 1
+open [s]
+final k = 1
+---
+file complete=true
+entry s.k written=[final] effective=[final] value=1
+===
+entry-open-target-replaces-header-target
+:ok
+===
+#xini 1
+open(a) [s]
+open(b) k = 1
+---
+file complete=true
+entry s.k written=[open(module b)] effective=[open(module b)] value=1
+===
+section-override-is-not-inherited
+:error
+===
+#xini 1
+override [s]
+k = 1
+---
+file complete=true
+entry s.k written=[] effective=[] value=1
+error XINI1601 2:1
+===
+nested-local-and-open-report-when-local-is-first
+:error
+===
+#xini 1
+local [x]
+open [x.y]
+---
+file complete=true
+error XINI1316 3:1
+===
+nested-local-and-open-report-when-open-is-first
+:error
+===
+#xini 1
+open [x.y]
+local [x]
+---
+file complete=true
+error XINI1316 3:1

@@ -1,0 +1,678 @@
+===
+literal-expected-2
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+q = ${ let f: Frames? = Some(5sec); 0 }
+---
+warning XINI2801 8:12
+===
+literal-expected-4
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+q = ${ let p: Ticks? = 5t; let q: Frames? = Some(5sec); 0 }
+---
+warning XINI2801 8:12
+error XINI2301 8:24
+warning XINI2801 8:32
+===
+literal-ambiguous
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 3sec; 0 }
+---
+warning XINI2801 8:12
+error XINI2212 8:16
+===
+literal-ambiguous-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ 3sec < 4sec }
+---
+error XINI2212 8:8
+===
+literal-ambiguous-2
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r: bool = ${ 3sec == 3sec }
+---
+error XINI2212 8:14
+===
+literal-unknown-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 30secs; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-unknown-2
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 30second; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-unknown-3
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 2mins; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-unknown-4
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 2hours; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-unknown-5
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 2millis; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-unknown-6
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 2bytes; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-unknown-7
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 3hearts; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-unknown-8
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 3beat; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-declaration-errors
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+unit Bad: long { badunit = 1, l = 1 }
+[t]
+r = ${ let x = 3badunit; 0 }
+---
+error XINI1124 7:31
+error XINI1127 7:31
+warning XINI2801 9:12
+===
+literal-declaration-errors-annotated
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+unit Bad: long { badunit = 1, l = 1 }
+[t]
+r: Bad = ${ 3badunit }
+---
+error XINI1124 7:31
+error XINI1127 7:31
+===
+literal-unknown-mixed
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 1minute5hp; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-unknown-mixed-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let x = 1minute5px; 0 }
+---
+warning XINI2801 8:12
+error XINI2211 8:16
+===
+literal-no-quantity-type-1
+:error
+===
+#xini 1
+#scripts allow
+[t]
+r = ${ let x = 1sec; 0 }
+---
+warning XINI2801 4:12
+error XINI2211 4:16
+===
+literal-no-quantity-type-2
+:error
+===
+#xini 1
+#scripts allow
+[t]
+r = ${ let x = 0X1F; 0 }
+---
+warning XINI2801 4:12
+error XINI2211 4:16
+===
+literal-mismatch
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let h: Health = 40t; let d: duration = 40t; let t: Ticks = 30s; 0 }
+---
+warning XINI2801 8:12
+error XINI2301 8:24
+warning XINI2801 8:33
+error XINI2301 8:47
+warning XINI2801 8:56
+error XINI2301 8:67
+===
+literal-mismatch-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+h: Health = ${ 40t }
+d: Ticks = ${ 30s }
+---
+error XINI2301 8:16
+error XINI2301 9:15
+===
+literal-not-whole
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let h: Health = 0.5hp; 0 }
+---
+warning XINI2801 8:12
+error XINI2324 8:24
+===
+literal-not-whole-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let t: Ticks = 0.01sec; 0 }
+---
+warning XINI2801 8:12
+error XINI2324 8:23
+===
+literal-order
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let t: Ticks = 30sec1minute; 0 }
+---
+warning XINI2801 8:12
+error XINI2324 8:23
+===
+literal-order-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let t: Ticks = 1sec1sec; 0 }
+---
+warning XINI2801 8:12
+error XINI2324 8:23
+===
+literal-fraction-not-last
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let t = 1.5minute30sec; 0 }
+---
+warning XINI2801 8:12
+error XINI2324 8:16
+===
+literal-range
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let h: Health = 2_000_000_000heart; 0 }
+---
+warning XINI2801 8:12
+error XINI2303 8:24
+===
+literal-range-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let h = 99999999999999999999999hp; 0 }
+---
+warning XINI2801 8:12
+error XINI2303 8:16
+===
+literal-range-10
+:error
+===
+#xini 1
+#scripts allow
+unit Q: i8 { q = 1 }
+[t]
+hi: Q = ${ 128q }
+lo: Q = ${ -129q }
+---
+error XINI2303 5:12
+error XINI2303 6:12
+===
+literal-range-11
+:error
+===
+#xini 1
+#scripts allow
+unit Q: u8 { q = 1 }
+[t]
+hi: Q = ${ 256q }
+lo: Q = ${ -1q }
+---
+error XINI2303 5:12
+error XINI2303 6:12
+===
+literal-range-12
+:error
+===
+#xini 1
+#scripts allow
+unit Q: i16 { q = 1 }
+[t]
+hi: Q = ${ 32768q }
+lo: Q = ${ -32769q }
+---
+error XINI2303 5:12
+error XINI2303 6:12
+===
+literal-range-13
+:error
+===
+#xini 1
+#scripts allow
+unit Q: u16 { q = 1 }
+[t]
+hi: Q = ${ 65536q }
+lo: Q = ${ -1q }
+---
+error XINI2303 5:12
+error XINI2303 6:12
+===
+literal-range-14
+:error
+===
+#xini 1
+#scripts allow
+unit Q: int { q = 1 }
+[t]
+hi: Q = ${ 2147483648q }
+lo: Q = ${ -2147483649q }
+---
+error XINI2303 5:12
+error XINI2303 6:12
+===
+literal-range-15
+:error
+===
+#xini 1
+#scripts allow
+unit Q: u32 { q = 1 }
+[t]
+hi: Q = ${ 4294967296q }
+lo: Q = ${ -1q }
+---
+error XINI2303 5:12
+error XINI2303 6:12
+===
+literal-range-16
+:error
+===
+#xini 1
+#scripts allow
+unit Q: long { q = 1 }
+[t]
+hi: Q = ${ 9223372036854775808q }
+lo: Q = ${ -9223372036854775809q }
+---
+error XINI2303 5:12
+error XINI2303 6:12
+===
+literal-range-17
+:error
+===
+#xini 1
+#scripts allow
+unit Q: u64 { q = 1 }
+[t]
+hi: Q = ${ 18446744073709551616q }
+lo: Q = ${ -1q }
+---
+error XINI2303 5:12
+error XINI2303 6:12
+===
+literal-negative-unsigned
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let p: Px = -5px; 0 }
+---
+warning XINI2801 8:12
+error XINI2303 8:20
+===
+literal-negative-unsigned-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let p = 65536px; 0 }
+---
+warning XINI2801 8:12
+error XINI2303 8:16
+===
+literal-negative-unsigned-2
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+p: Px = ${ -5px }
+s: size = ${ -1KB }
+---
+error XINI2303 8:12
+error XINI2303 9:14
+===
+literal-other-operand-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; h + 1minute }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:141
+error XINI2302 8:153
+===
+literal-other-operand-2
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let f: Frames = 1fr; f + 0.05sec }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:120
+warning XINI2801 8:141
+error XINI2324 8:178
+===
+literal-other-operand-3
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; h + 7zq }
+---
+warning XINI2801 8:12
+warning XINI2801 8:32
+warning XINI2801 8:53
+warning XINI2801 8:70
+warning XINI2801 8:87
+warning XINI2801 8:104
+warning XINI2801 8:141
+error XINI2211 8:157
+===
+literal-secret-masked
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+secret v: Health = ${ 1hp1heart }
+secret w = ${ 7zq }
+secret x = ${ 3sec }
+secret y: Px = ${ -5px }
+---
+error XINI2324 8:23
+error XINI2211 9:15
+error XINI2212 10:15
+error XINI2303 11:19
+===
+binary-expected-1
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t }
+unit Frames: long { fr = 1, sec = 24fr }
+[t]
+r = ${ let c: bool = 3sec == 3sec; 0 }
+---
+warning XINI2801 6:12
+error XINI2212 6:22
+===
+literal-secret-masked-1
+:error
+===
+#xini 1
+#scripts allow
+unit Health: int { hp = 1, heart = 2hp }
+[t]
+v: Health = ${ 1hp1heart }
+secret w: Health = ${ 1hp1heart }
+---
+error XINI2324 5:16
+error XINI2324 6:23

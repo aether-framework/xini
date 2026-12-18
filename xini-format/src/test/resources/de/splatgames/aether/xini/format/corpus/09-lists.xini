@@ -1,0 +1,5 @@
+#xini 1
+list=[1, 2,3]
+multiline = [1, # one
+ 2,
+ 3]

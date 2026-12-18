@@ -1,0 +1,296 @@
+===
+duration-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: duration = 30ns; let y: duration = 12ns; x + y }
+max_plus_zero = ${ let x: duration = duration::MAX; let y: duration = duration::ZERO; x + y }
+max_plus_one = ${ let x: duration = duration::MAX; let y: duration = 1ns; x + y }
+min_plus_minus_one = ${ let x: duration = duration::MIN; let y: duration = -1ns; x + y }
+mixed_signs = ${ let x: duration = -30ns; let y: duration = 12ns; x + y }
+---
+a.normal = duration 42ns
+a.max_plus_zero = duration 9223372036854775807ns
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_minus_one ! XINI3001 [a.min_plus_minus_one]
+a.mixed_signs = duration -18ns
+===
+duration-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: duration = 30ns; let y: duration = 12ns; x - y }
+min_minus_zero = ${ let x: duration = duration::MIN; let y: duration = duration::ZERO; x - y }
+min_minus_one = ${ let x: duration = duration::MIN; let y: duration = 1ns; x - y }
+max_minus_max = ${ let x: duration = duration::MAX; let y: duration = duration::MAX; x - y }
+max_minus_minus_one = ${ let x: duration = duration::MAX; let y: duration = -1ns; x - y }
+---
+a.normal = duration 18ns
+a.min_minus_zero = duration -9223372036854775808ns
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = duration 0ns
+a.max_minus_minus_one ! XINI3001 [a.max_minus_minus_one]
+===
+duration-neg
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: duration = 24ns; -x }
+negative = ${ let x: duration = -24ns; -x }
+max = ${ let x: duration = duration::MAX; -x }
+min = ${ let x: duration = duration::MIN; -x }
+literal_min = ${ let x: duration = -9223372036854775808ns; x }
+---
+a.normal = duration -24ns
+a.negative = duration 24ns
+a.max = duration -9223372036854775807ns
+a.min ! XINI3001 [a.min]
+a.literal_min = duration -9223372036854775808ns
+===
+duration-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: duration = 10ns; let k: long = 3; x * k }
+scalar_left = ${ let x: duration = 10ns; let k: long = 3; k * x }
+max_times_one = ${ let x: duration = duration::MAX; let k: long = 1; x * k }
+max_times_two = ${ let x: duration = duration::MAX; let k: long = 2; x * k }
+max_times_zero = ${ let x: duration = duration::MAX; let k: long = 0; k * x }
+min_times_minus_one = ${ let x: duration = duration::MIN; let k: long = -1; x * k }
+negative_factor = ${ let x: duration = 12ns; let k: long = -2; k * x }
+literal_adapts = ${ let x: duration = 12ns; x * 3 }
+literal_left = ${ let x: duration = 12ns; 2 * x }
+---
+a.normal = duration 30ns
+a.scalar_left = duration 30ns
+a.max_times_one = duration 9223372036854775807ns
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = duration 0ns
+a.min_times_minus_one ! XINI3001 [a.min_times_minus_one]
+a.negative_factor = duration -24ns
+a.literal_adapts = duration 36ns
+a.literal_left = duration 24ns
+===
+duration-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: duration = 25ns; let k: long = 4; x / k }
+exact = ${ let x: duration = 24ns; let k: long = 12; x / k }
+by_zero = ${ let x: duration = 25ns; let k: long = 0; x / k }
+max_by_one = ${ let x: duration = duration::MAX; let k: long = 1; x / k }
+negative_truncates = ${ let x: duration = -25ns; let k: long = 4; x / k }
+negative_divisor = ${ let x: duration = 25ns; let k: long = -4; x / k }
+min_by_minus_one = ${ let x: duration = duration::MIN; let k: long = -1; x / k }
+---
+a.normal = duration 6ns
+a.exact = duration 2ns
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_one = duration 9223372036854775807ns
+a.negative_truncates = duration -6ns
+a.negative_divisor = duration -6ns
+a.min_by_minus_one ! XINI3001 [a.min_by_minus_one]
+===
+duration-div-quantity
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: duration = 25ns; let y: duration = 4ns; x / y }
+exact = ${ let x: duration = 24ns; let y: duration = 12ns; x / y }
+by_zero = ${ let x: duration = 25ns; let y: duration = duration::ZERO; x / y }
+max_by_max = ${ let x: duration = duration::MAX; let y: duration = duration::MAX; x / y }
+negative_truncates = ${ let x: duration = -25ns; let y: duration = 4ns; x / y }
+min_by_minus_unit = ${ let x: duration = duration::MIN; let y: duration = -1ns; x / y }
+---
+a.normal = long 6
+a.exact = long 2
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = long 1
+a.negative_truncates = long -6
+a.min_by_minus_unit ! XINI3001 [a.min_by_minus_unit]
+===
+duration-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: duration = 25ns; let y: duration = 4ns; x % y }
+exact = ${ let x: duration = 24ns; let y: duration = 12ns; x % y }
+by_zero = ${ let x: duration = 25ns; let y: duration = duration::ZERO; x % y }
+max_by_max = ${ let x: duration = duration::MAX; let y: duration = duration::MAX; x % y }
+negative_dividend = ${ let x: duration = -25ns; let y: duration = 4ns; x % y }
+negative_divisor = ${ let x: duration = 25ns; let y: duration = -4ns; x % y }
+min_by_minus_unit = ${ let x: duration = duration::MIN; let y: duration = -1ns; x % y }
+---
+a.normal = duration 1ns
+a.exact = duration 0ns
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = duration 0ns
+a.negative_dividend = duration -1ns
+a.negative_divisor = duration 1ns
+a.min_by_minus_unit = duration 0ns
+===
+duration-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_max_one = ${ let x: duration = duration::MAX; let y: duration = 1ns; x +% y }
+sub_min_one = ${ let x: duration = duration::MIN; let y: duration = 1ns; x -% y }
+add_normal = ${ let x: duration = 30ns; let y: duration = 12ns; x +% y }
+mul_max_two = ${ let x: duration = duration::MAX; let k: long = 2; x *% k }
+mul_normal = ${ let x: duration = 10ns; let k: long = 3; x *% k }
+---
+a.add_max_one = duration -9223372036854775808ns
+a.sub_min_one = duration 9223372036854775807ns
+a.add_normal = duration 42ns
+a.mul_max_two = duration -2ns
+a.mul_normal = duration 30ns
+===
+duration-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_max_one = ${ let x: duration = duration::MAX; let y: duration = 1ns; x +| y }
+sub_min_one = ${ let x: duration = duration::MIN; let y: duration = 1ns; x -| y }
+add_normal = ${ let x: duration = 30ns; let y: duration = 12ns; x +| y }
+sub_normal = ${ let x: duration = 30ns; let y: duration = 12ns; x -| y }
+add_min_minus_one = ${ let x: duration = duration::MIN; let y: duration = -1ns; x +| y }
+mul_max_two = ${ let x: duration = duration::MAX; let k: long = 2; x *| k }
+mul_normal = ${ let x: duration = 10ns; let k: long = 3; x *| k }
+mul_max_minus_two = ${ let x: duration = duration::MAX; let k: long = -2; x *| k }
+---
+a.add_max_one = duration 9223372036854775807ns
+a.sub_min_one = duration -9223372036854775808ns
+a.add_normal = duration 42ns
+a.sub_normal = duration 18ns
+a.add_min_minus_one = duration -9223372036854775808ns
+a.mul_max_two = duration 9223372036854775807ns
+a.mul_normal = duration 30ns
+a.mul_max_minus_two = duration -9223372036854775808ns
+===
+duration-compare
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+eq = ${ let x: duration = 24ns; let y: duration = 24ns; x == y }
+eq_units = ${ let x: duration = 2min; let y: duration = 120000000000ns; x == y }
+ne = ${ let x: duration = 24ns; let y: duration = 25ns; x != y }
+lt = ${ let x: duration = 24ns; let y: duration = 25ns; x < y }
+lt_equal = ${ let x: duration = 24ns; let y: duration = 24ns; x < y }
+le = ${ let x: duration = 24ns; let y: duration = 24ns; x <= y }
+gt = ${ let x: duration = duration::MAX; let y: duration = duration::MIN; x > y }
+ge = ${ let x: duration = duration::MIN; let y: duration = duration::MAX; x >= y }
+---
+a.eq = boolean true
+a.eq_units = boolean true
+a.ne = boolean true
+a.lt = boolean true
+a.lt_equal = boolean false
+a.le = boolean true
+a.gt = boolean true
+a.ge = boolean false
+===
+duration-constants
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+zero = ${ duration::ZERO }
+min = ${ duration::MIN }
+max = ${ duration::MAX }
+zero_count = ${ duration::ZERO.as_nanos() }
+min_count = ${ duration::MIN.as_nanos() }
+max_count = ${ duration::MAX.as_nanos() }
+count = ${ let x: duration = 3min; x.as_nanos() }
+---
+a.zero = duration 0ns
+a.min = duration -9223372036854775808ns
+a.max = duration 9223372036854775807ns
+a.zero_count = long 0
+a.min_count = long -9223372036854775808
+a.max_count = long 9223372036854775807
+a.count = long 180000000000
+===
+duration-ordering
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_of = ${ let x: duration = 30ns; let y: duration = 12ns; min(x, y) }
+max_of = ${ let x: duration = 30ns; let y: duration = 12ns; max(x, y) }
+clamp_below = ${ clamp(5ns, 12ns, 30ns) }
+clamp_inside = ${ clamp(24ns, 12ns, 30ns) }
+clamp_above = ${ clamp(duration::MAX, 12ns, 30ns) }
+sorted = ${ [30ns, duration::MAX, duration::MIN, 12ns].sorted() }
+---
+a.min_of = duration 12ns
+a.max_of = duration 30ns
+a.clamp_below = duration 12ns
+a.clamp_inside = duration 24ns
+a.clamp_above = duration 30ns
+a.sorted = List<duration> [-9223372036854775808ns, 12ns, 30ns, 9223372036854775807ns]
+===
+duration-display
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+zero = ${ let x: duration = duration::ZERO; x }
+base = ${ let x: duration = 5ns; x }
+larger = ${ let x: duration = 120000000000ns; x }
+not_exact = ${ let x: duration = 60000000001ns; x }
+max = ${ let x: duration = duration::MAX; x }
+min = ${ let x: duration = duration::MIN; x }
+negative = ${ let x: duration = -120000000000ns; x }
+to_string = ${ let x: duration = 120000000000ns; x.to_string() }
+---
+a.zero = duration 0ns
+a.base = duration 5ns
+a.larger = duration 2min
+a.not_exact = duration 60000000001ns
+a.max = duration 9223372036854775807ns
+a.min = duration -9223372036854775808ns
+a.negative = duration -2min
+a.to_string = string 2min
+===
+duration-compound
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add = ${ let mut x: duration = 30ns; x += 12ns; x }
+sub = ${ let mut x: duration = 30ns; x -= 12ns; x }
+mul = ${ let mut x: duration = 30ns; x *= 3; x }
+div = ${ let mut x: duration = 30ns; x /= 4; x }
+rem = ${ let mut x: duration = 30ns; x %= 12ns; x }
+add_overflow = ${ let mut x: duration = duration::MAX; x += 1ns; x }
+---
+a.add = duration 42ns
+a.sub = duration 18ns
+a.mul = duration 90ns
+a.div = duration 7ns
+a.rem = duration 6ns
+a.add_overflow ! XINI3001 [a.add_overflow]

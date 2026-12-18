@@ -1,0 +1,60 @@
+FILE@0..75
+  SECTION@0..12
+    SECTION_HEADER@0..6
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..4 "a]b"
+      R_BRACKET@4..5 "]"
+      NEWLINE@5..6 "\n"
+    ENTRY@6..12
+      KEY_TEXT@6..7 "k"
+      WHITESPACE@7..8 " "
+      EQUALS@8..9 "="
+      WHITESPACE@9..10 " "
+      PLAIN_VALUE@10..12
+        BARE_VALUE@10..11 "1"
+        NEWLINE@11..12 "\n"
+  SECTION@12..27
+    SECTION_HEADER@12..21
+      L_BRACKET@12..13 "["
+      SECTION_TEXT@13..19 "*.[ch]"
+      R_BRACKET@19..20 "]"
+      NEWLINE@20..21 "\n"
+    ENTRY@21..27
+      KEY_TEXT@21..22 "k"
+      WHITESPACE@22..23 " "
+      EQUALS@23..24 "="
+      WHITESPACE@24..25 " "
+      PLAIN_VALUE@25..27
+        BARE_VALUE@25..26 "2"
+        NEWLINE@26..27 "\n"
+  SECTION@27..49
+    SECTION_HEADER@27..43
+      L_BRACKET@27..28 "["
+      WHITESPACE@28..29 " "
+      SECTION_TEXT@29..40 "spaced name"
+      WHITESPACE@40..41 " "
+      R_BRACKET@41..42 "]"
+      NEWLINE@42..43 "\n"
+    ENTRY@43..49
+      KEY_TEXT@43..44 "k"
+      WHITESPACE@44..45 " "
+      EQUALS@45..46 "="
+      WHITESPACE@46..47 " "
+      PLAIN_VALUE@47..49
+        BARE_VALUE@47..48 "3"
+        NEWLINE@48..49 "\n"
+  SECTION@49..75
+    SECTION_HEADER@49..67
+      L_BRACKET@49..50 "["
+      SECTION_TEXT@50..65 "www.example.org"
+      R_BRACKET@65..66 "]"
+      NEWLINE@66..67 "\n"
+    ENTRY@67..75
+      KEY_TEXT@67..70 "a.b"
+      WHITESPACE@70..71 " "
+      EQUALS@71..72 "="
+      WHITESPACE@72..73 " "
+      PLAIN_VALUE@73..75
+        BARE_VALUE@73..74 "4"
+        NEWLINE@74..75 "\n"
+  EOF@75..75 ""

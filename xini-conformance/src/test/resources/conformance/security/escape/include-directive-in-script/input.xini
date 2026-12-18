@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+script {
+#include 'other.xini'
+}

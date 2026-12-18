@@ -1,0 +1,160 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.model.internal.entry;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.condition.ActiveItems;
+import de.splatgames.aether.xini.model.internal.condition.SymbolReferences;
+import de.splatgames.aether.xini.syntax.view.FileView;
+import de.splatgames.aether.xini.syntax.view.entry.EntryView;
+import de.splatgames.aether.xini.syntax.view.value.ComputedValueView;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Range;
+
+import java.util.Objects;
+
+/**
+ * Counts active computed values, functions, checks, and script blocks through conditional branches.
+ *
+ * <p>The iterative item walk preserves source order without descending into values. Inactive forms are omitted because
+ * they cannot run in any script mode. The syntax tree bounds the work, and cancellation is polled at least every 1,024
+ * visited items. The helper is stateless and thread-safe.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+public final class ScriptForms {
+
+    /**
+     * Carries a total and the first form in source order.
+     *
+     * @param count number of direct script forms
+     * @param first span of the earliest form, or {@code null} when empty
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    public record Count(@Range(from = 0, to = Integer.MAX_VALUE) int count, @Nullable Span first) {
+    }
+
+    /**
+     * Prevents instantiation of the static helper.
+     */
+    private ScriptForms() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Counts active computed values, functions, checks and script blocks in one file.
+     *
+     * @param view typed file root
+     * @param text complete source text containing the view
+     * @param active evaluated active-item index
+     * @param cancellation cooperative token
+     * @return immutable count and a non-value label span for the earliest form
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static Count count(@NotNull final FileView view, @NotNull final String text,
+                       @NotNull final ActiveItems active, @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(view, "view");
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(active, "active");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final Counter counter = new Counter(cancellation);
+        for (final ItemWalk.Step step : ItemWalk.steps(view, active, cancellation)) {
+            counter.inspect();
+            if (step instanceof final ItemWalk.Entries entries && entries.active()) {
+                for (final EntryView entry : entries.entries()) {
+                    counter.inspect();
+                    if (entry.value() instanceof final ComputedValueView computed
+                            && SymbolReferences.classify(computed, text, active.symbols(), cancellation)
+                            .reference() == null) {
+                        final SyntaxToken delimiter = Objects.requireNonNull(entry.delimiter(), "computed delimiter");
+                        counter.add(entry.keyPath() == null ? delimiter.span() : entry.keyPath().syntax().span());
+                    }
+                }
+            } else if (step instanceof final ItemWalk.ScriptItem item && item.active()) {
+                counter.add(item.node().span());
+            }
+        }
+        return new Count(counter.count, counter.first);
+    }
+
+    /**
+     * Holds state confined to one iterative count.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private static final class Counter {
+        /**
+         * Cooperative token.
+         */
+        @NotNull
+        private final Cancellation cancellation;
+        /**
+         * Number of steps and entries inspected for cancellation polling.
+         */
+        private long inspected;
+        /**
+         * Number of forms seen.
+         */
+        private int count;
+        /**
+         * Earliest form span.
+         */
+        @Nullable
+        private Span first;
+
+        /**
+         * Creates one confined counter.
+         *
+         * @param cancellation cooperative token
+         */
+        private Counter(@NotNull final Cancellation cancellation) {
+            this.cancellation = cancellation;
+        }
+
+        /**
+         * Polls cancellation for one visited step or entry.
+         */
+        private void inspect() {
+            if ((this.inspected & 1_023L) == 0L) {
+                this.cancellation.checkCancelled();
+            }
+            this.inspected++;
+        }
+
+        /**
+         * Adds one form while retaining the smallest source offset.
+         *
+         * @param span complete item span or computed-key label span
+         */
+        private void add(@NotNull final Span span) {
+            if (this.first == null || span.range().start() < this.first.range().start()) {
+                this.first = span;
+            }
+            if (this.count < Integer.MAX_VALUE) {
+                this.count++;
+            }
+        }
+    }
+}

@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="values-and-types" title="Values and types">
+    <link-summary>Look up which type a XINI value gets from its spelling or its declaration, and which code a mistake reports.</link-summary>
+    <p>A XINI value gets its type from its spelling, or from the type you declare in front of it. Each entry names
+        the form, what it reads as, and the <tooltip term="conformance case">conformance case</tooltip> that proves
+        it. Case names refer to the corpus files in <code>core/</code> of the conformance suite.</p>
+    <chapter title="Untyped values" id="inference">
+        <p>Without a declared type, the spelling of a value decides its type.</p>
+        <table>
+            <tr><td>You write</td><td>Reads as</td><td>Case</td></tr>
+            <tr><td><code>name = hello world</code></td><td>Text, <code>string</code></td><td><code>row-01</code></td></tr>
+            <tr><td><code>title = "Hello, World"</code></td><td>String, <code>string</code></td><td><code>row-33</code></td></tr>
+            <tr><td><code>port = 8080</code></td><td>Adaptable <code>int</code></td><td><code>row-02</code></td></tr>
+            <tr><td><code>big = 3000000000</code></td><td>Adaptable <code>long</code></td><td><code>row-10</code></td></tr>
+            <tr><td><code>timeout = 30L</code></td><td>Fixed <code>long</code></td><td><code>row-03</code></td></tr>
+            <tr><td><code>ratio = 0.75</code></td><td>Adaptable <code>double</code></td><td><code>row-16</code></td></tr>
+            <tr><td><code>gain = 1.5F</code></td><td>Fixed <code>float</code></td><td><code>row-17</code></td></tr>
+            <tr><td><code>enabled = true</code></td><td><code>boolean</code></td><td><code>row-26</code></td></tr>
+            <tr><td><code>wait = 30s</code></td><td><code>duration</code></td><td><code>row-36</code></td></tr>
+            <tr><td><code>ttl = P1Y2M</code></td><td><code>period</code></td><td><code>row-44</code></td></tr>
+            <tr><td><code>cache = 512MiB</code></td><td><code>size</code></td><td><code>row-38</code></td></tr>
+            <tr><td><code>since = 2026-10-06</code></td><td><code>date</code></td><td><code>row-40</code></td></tr>
+            <tr><td><code>at = 12:30</code></td><td><code>time</code></td><td><code>row-41</code></td></tr>
+            <tr><td><code>stamp = 2026-10-06T12:30:00Z</code></td><td><code>offsetdatetime</code></td><td><code>row-43</code></td></tr>
+            <tr><td><code>hosts = ["a", "b"]</code></td><td><code>List&lt;string&gt;</code></td><td><code>row-45</code></td></tr>
+            <tr><td><code>weights = { cpu = 2, io = 1 }</code></td><td><code>Map&lt;string, int&gt;</code></td><td><code>row-47</code></td></tr>
+        </table>
+        <p>The following case writes three values without a declared type.</p>
+        <code-block lang="ini" src="samples/lg-values-inference-012.xini"/>
+        <p>Loaded, each key shows its kind, fixed or adaptable, its type and the stored value. The text after
+            <code>|</code> is the value as you wrote it.</p>
+        <code-block lang="plain text" src="samples/lg-values-inference-012-expected.txt"/>
+        <p>A duration is stored as <code>PT30S</code> for 30 seconds and <code>PT1H30M</code> for 90 minutes.</p>
+        <p>A <tooltip term="quantity">quantity</tooltip> such as <code>40t</code> needs a declared
+            <tooltip term="unit">unit</tooltip>; without one it is text, as <code>row-57</code> shows. Their rules are in
+            <a href="quantity-types-and-unit-literals.topic">Quantity types and unit literals</a>.</p>
+    </chapter>
+    <chapter title="Text as the fallback" id="text-fallback">
+        <p>A value that matches no form exactly is text, and loading goes on. Some near misses add a warning, so
+            that you notice a value that almost became typed.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>zip = 01234</code>, <code>verbose = yes</code>, <code>nothing = null</code></td><td>Text, no diagnostic</td><td><code>row-06</code>, <code>row-28</code>, <code>row-31</code></td></tr>
+            <tr><td><code>empty =</code></td><td>Text with an empty value</td><td><code>row-32</code></td></tr>
+            <tr><td><code>half = .5</code>, <code>aspect = 16:9</code></td><td>Text, no diagnostic</td><td><code>row-21</code>, <code>row-42</code></td></tr>
+            <tr><td><code>debug = True</code>, <code>limit = 10mb</code></td><td>Text and warning <a href="value-and-type-diagnostics.topic" anchor="XINI1024"><code>XINI1024</code></a></td><td><code>row-27</code>, <code>row-39</code></td></tr>
+            <tr><td><code>huge = 99999999999999999999</code></td><td>Text and warning <a href="value-and-type-diagnostics.topic" anchor="XINI1020"><code>XINI1020</code></a></td><td><code>row-11</code></td></tr>
+            <tr><td><code>when = 2026-13-45</code></td><td>Text and warning <a href="value-and-type-diagnostics.topic" anchor="XINI1026"><code>XINI1026</code></a></td><td><code>row-53</code></td></tr>
+            <tr><td><code>v = 0.5ns</code>, <code>v = 0.5B</code></td><td>Text and warning <a href="value-and-type-diagnostics.topic" anchor="XINI1028"><code>XINI1028</code></a>; not a whole number of nanoseconds or bytes</td><td><code>durations-009</code>, <code>sizes-009</code></td></tr>
+        </table>
+        <p>A value that starts with a double quote, <code>[</code> or <code>{</code> commits to a string, a list or a
+            map. It never falls back to text, so a broken one is an error.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>motd = "Hello", said Bob</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0026"><code>XINI0026</code></a></td><td><code>row-55</code></td></tr>
+            <tr><td><code>pattern = [a-z]+</code></td><td>Errors <a href="value-and-type-diagnostics.topic" anchor="XINI1011"><code>XINI1011</code></a> and <code>XINI0026</code></td><td><code>pattern</code> in <path>core/composites/errors.diagnostics.corpus</path></td></tr>
+            <tr><td><code>fmt = {0} of {1}</code></td><td>Errors <a href="syntax-diagnostics.topic" anchor="XINI1010"><code>XINI1010</code></a> and <code>XINI0026</code></td><td><code>format</code> in the same corpus</td></tr>
+        </table>
+        <p>Write such a value in quotes to keep it as a string. Quoting and comments after a value are part of
+            <a href="lexical-structure.topic">Lexical structure</a>.</p>
+    </chapter>
+    <chapter title="Fixed and adaptable values" id="adaptable">
+        <p>An integer or float without a suffix is adaptable: it takes the type its neighbors or its declaration
+            need. A suffix, and every other kind, makes the value fixed.</p>
+        <code-block lang="ini" src="samples/lg-values-list-03.xini"/>
+        <p>Loaded, the list has one type for all its elements.</p>
+        <code-block lang="plain text" src="samples/lg-values-list-03-expected.txt"/>
+        <p>The one fixed <code>8080L</code> makes the whole list <code>List&lt;long&gt;</code>. The adaptable
+            <code>80</code> and <code>443</code> follow it.</p>
+    </chapter>
+    <chapter title="Integers" id="integers">
+        <p>An integer takes the smallest of <code>int</code>, <code>long</code> and <code>u64</code> that holds it.
+            The forms come from <path>core/literals/integers.values.corpus</path>.</p>
+        <table>
+            <tr><td>Form</td><td>Example</td><td>Reads as</td><td>Case</td></tr>
+            <tr><td>Decimal with sign</td><td><code>+5</code>, <code>-0</code></td><td>Adaptable <code>int</code></td><td><code>integers-001</code></td></tr>
+            <tr><td>Beyond the <code>int</code> range</td><td><code>3000000000</code></td><td>Adaptable <code>long</code></td><td><code>integers-003</code></td></tr>
+            <tr><td>Beyond the <code>long</code> range</td><td><code>18446744073709551615</code></td><td>Adaptable <code>u64</code></td><td><code>integers-004</code></td></tr>
+            <tr><td>Digit separator</td><td><code>1_000</code></td><td>Adaptable <code>int</code> 1000</td><td><code>integers-008</code></td></tr>
+            <tr><td>Suffix <code>L</code></td><td><code>30L</code></td><td>Fixed <code>long</code></td><td><code>integers-006</code></td></tr>
+            <tr><td>Suffix <code>l</code></td><td><code>30l</code></td><td>Fixed <code>long</code> and warning <a href="value-and-type-diagnostics.topic" anchor="XINI1022"><code>XINI1022</code></a></td><td><code>integers-006</code></td></tr>
+            <tr><td>Prefix <code>0x</code></td><td><code>0xFF_FF</code>, <code>0xFFFFFFFF</code></td><td><code>int</code> 65535, <code>long</code> 4294967295</td><td><code>integers-009</code>, <code>integers-010</code></td></tr>
+            <tr><td>Prefix <code>0o</code> or <code>0b</code></td><td><code>0o755</code>, <code>0b1010_0101</code></td><td><code>int</code> 493, <code>int</code> 165</td><td><code>integers-014</code>, <code>integers-015</code></td></tr>
+            <tr><td>Upper-case prefix</td><td><code>0X1F</code></td><td>Text and warning <code>XINI1024</code></td><td><code>integers-016</code></td></tr>
+        </table>
+        <p>A number outside every range stays text. The following case shows both edges of the range.</p>
+        <code-block lang="ini" src="samples/lg-values-integers-005.xini"/>
+        <p>Loaded, the case stores two numbers and two texts, and warns twice.</p>
+        <code-block lang="plain text" src="samples/lg-values-integers-005-expected.txt"/>
+        <p>The smallest <code>long</code> still reads as a number. One step beyond either edge, the value is text
+            with warning <code>XINI1020</code> at its column.</p>
+    </chapter>
+    <chapter title="Floating-point numbers" id="floats">
+        <p>A decimal point or an exponent makes a <code>double</code>. A suffix chooses the type and makes the value
+            fixed.</p>
+        <table>
+            <tr><td>Form</td><td>Example</td><td>Reads as</td><td>Case</td></tr>
+            <tr><td>Decimal point or exponent</td><td><code>0.75</code>, <code>1e3</code>, <code>1.5e-3</code></td><td>Adaptable <code>double</code></td><td><code>floats-001</code>, <code>floats-002</code></td></tr>
+            <tr><td>Suffix <code>F</code> or <code>f</code></td><td><code>1.5F</code></td><td>Fixed <code>float</code></td><td><code>floats-008</code></td></tr>
+            <tr><td>Suffix <code>D</code> or <code>d</code></td><td><code>1.5D</code></td><td>Fixed <code>double</code></td><td><code>floats-012</code></td></tr>
+            <tr><td>Integer with <code>d</code></td><td><code>30d</code></td><td>Fixed <code>double</code> 30.0 and warning <a href="value-and-type-diagnostics.topic" anchor="XINI1023"><code>XINI1023</code></a></td><td><code>floats-013</code></td></tr>
+            <tr><td>Special values</td><td><code>NaN</code>, <code>Infinity</code>, <code>-Infinity</code></td><td>Adaptable <code>double</code></td><td><code>floats-014</code>, <code>floats-015</code></td></tr>
+            <tr><td>Missing digit</td><td><code>.5</code>, <code>5.</code></td><td>Text</td><td><code>row-21</code>, <code>row-22</code></td></tr>
+            <tr><td>Out of range</td><td><code>1e999</code>, <code>1e40F</code></td><td>Text and warning <code>XINI1020</code></td><td><code>floats-006</code>, <code>floats-010</code></td></tr>
+        </table>
+        <p>A <code>30d</code> is never 30 days. Durations have no day unit, and a period writes days as
+            <code>P30D</code>.</p>
+    </chapter>
+    <chapter title="Booleans and empty values" id="booleans">
+        <p>Only <code>true</code> and <code>false</code> are booleans. XINI has no null value: <code>null</code> and
+            an empty value are text.</p>
+        <table>
+            <tr><td>You write</td><td>Reads as</td><td>Case</td></tr>
+            <tr><td><code>true</code>, <code>false</code></td><td><code>boolean</code></td><td><code>booleans-001</code></td></tr>
+            <tr><td><code>yes</code>, <code>no</code>, <code>on</code>, <code>off</code></td><td>Text</td><td><code>text-001</code>, <code>text-002</code></td></tr>
+            <tr><td><code>True</code>, <code>TRUE</code></td><td>Text and warning <code>XINI1024</code></td><td><code>text-006</code></td></tr>
+            <tr><td><code>null</code></td><td>Text</td><td><code>text-003</code></td></tr>
+            <tr><td><code>v =</code></td><td>Text with an empty value</td><td><code>text-001</code></td></tr>
+        </table>
+        <p>To leave a typed key without a value, declare an optional type, as
+            <a anchor="optional">Optional types</a> shows.</p>
+    </chapter>
+    <chapter title="Durations" id="durations">
+        <p>A duration is a number followed by a unit, with no blank between them. The units are <code>ns</code>,
+            <code>us</code>, <code>ms</code>, <code>s</code>, <code>min</code> and <code>h</code>, in lower case.</p>
+        <table>
+            <tr><td>Rule</td><td>Example</td><td>Reads as</td><td>Case</td></tr>
+            <tr><td>One unit</td><td><code>30s</code>, <code>250ms</code></td><td><code>PT30S</code>, <code>PT0.25S</code></td><td><code>durations-001</code></td></tr>
+            <tr><td>Units from largest to smallest</td><td><code>1h30min</code></td><td><code>PT1H30M</code></td><td><code>durations-001</code></td></tr>
+            <tr><td>Fraction and sign</td><td><code>1.5h</code>, <code>-5min</code></td><td><code>PT1H30M</code>, <code>PT-5M</code></td><td><code>durations-002</code></td></tr>
+            <tr><td>Fraction only in the last unit</td><td><code>1.5h30min</code></td><td>Text</td><td><code>durations-012</code></td></tr>
+            <tr><td>Largest value</td><td><code>2562047h47min16s854ms775us807ns</code></td><td>Duration</td><td><code>durations-007</code></td></tr>
+            <tr><td>Beyond the range</td><td><code>2562048h</code></td><td>Text and warning <code>XINI1020</code></td><td><code>durations-007</code></td></tr>
+            <tr><td>Not a whole number of nanoseconds</td><td><code>0.5ns</code>, <code>1.0000000000001h</code></td><td>Text and warning <code>XINI1028</code></td><td><code>durations-009</code>, <code>durations-010</code></td></tr>
+            <tr><td>Upper-case unit</td><td><code>30S</code>, <code>5MIN</code></td><td>Text and warning <code>XINI1024</code></td><td><code>durations-010</code></td></tr>
+            <tr><td>Other spellings</td><td><code>5m</code>, <code>30sec</code>, <code>1h 30min</code>, <code>1min1h</code></td><td>Text</td><td><code>durations-011</code>, <code>durations-013</code></td></tr>
+        </table>
+        <p>Minutes are <code>min</code>; <code>5m</code> is text. Each unit appears once, so <code>1s1s</code> is text
+            as well (<code>durations-012</code>).</p>
+    </chapter>
+    <chapter title="Periods" id="periods">
+        <p>A period counts calendar years, months, weeks and days in a form that starts with <code>P</code>. A
+            sign stands before the <code>P</code>.</p>
+        <table>
+            <tr><td>Rule</td><td>Example</td><td>Reads as</td><td>Case</td></tr>
+            <tr><td>Years and months</td><td><code>P1Y2M</code></td><td><code>P1Y2M</code></td><td><code>periods-001</code></td></tr>
+            <tr><td>Weeks count seven days</td><td><code>P2W</code>, <code>P1Y2M3W4D</code></td><td><code>P14D</code>, <code>P1Y2M25D</code></td><td><code>periods-001</code>, <code>periods-002</code></td></tr>
+            <tr><td>Negative</td><td><code>-P1D</code></td><td><code>P-1D</code></td><td><code>periods-001</code></td></tr>
+            <tr><td>Field beyond the <code>int</code> range</td><td><code>P2147483648D</code></td><td>Text and warning <code>XINI1020</code></td><td><code>periods-005</code></td></tr>
+            <tr><td>Lower-case letter</td><td><code>P1d</code></td><td>Text and warning <code>XINI1024</code></td><td><code>periods-007</code></td></tr>
+            <tr><td>Time part, fraction or inner sign</td><td><code>PT1H</code>, <code>P1.5Y</code>, <code>P-1D</code></td><td>Text</td><td><code>periods-009</code>, <code>periods-010</code></td></tr>
+        </table>
+        <p>Write hours and minutes as a duration. A period holds whole calendar fields only.</p>
+    </chapter>
+    <chapter title="Sizes" id="sizes">
+        <p>A size is a whole number of bytes. Decimal units are <code>B</code>, <code>KB</code>, <code>MB</code>,
+            <code>GB</code>, <code>TB</code> and <code>PB</code>; binary units are <code>KiB</code> to
+            <code>PiB</code>.</p>
+        <table>
+            <tr><td>Rule</td><td>Example</td><td>Reads as</td><td>Case</td></tr>
+            <tr><td>Decimal unit</td><td><code>10MB</code></td><td>10000000 bytes</td><td><code>sizes-001</code></td></tr>
+            <tr><td>Binary unit</td><td><code>512MiB</code>, <code>1.5KiB</code></td><td>536870912 bytes, 1536 bytes</td><td><code>sizes-001</code></td></tr>
+            <tr><td>Largest value</td><td><code>9223372036854775807B</code></td><td>Size</td><td><code>sizes-007</code></td></tr>
+            <tr><td>Beyond the range</td><td><code>8192PiB</code></td><td>Text and warning <code>XINI1020</code></td><td><code>sizes-008</code></td></tr>
+            <tr><td>Part of a byte</td><td><code>0.5B</code>, <code>0.0001KB</code></td><td>Text and warning <code>XINI1028</code></td><td><code>sizes-009</code></td></tr>
+            <tr><td>Wrong case</td><td><code>10mb</code>, <code>1KIB</code></td><td>Text and warning <code>XINI1024</code></td><td><code>sizes-010</code>, <code>sizes-011</code></td></tr>
+            <tr><td>Sign, blank or short unit</td><td><code>-1KB</code>, <code>10 MB</code>, <code>10M</code></td><td>Text</td><td><code>sizes-012</code>, <code>sizes-013</code></td></tr>
+        </table>
+        <p>A size has no sign. <code>EB</code> is no unit, so <code>1EB</code> is text (<code>sizes-014</code>).</p>
+    </chapter>
+    <chapter title="Dates and times" id="dates-and-times">
+        <p>Dates and times are written year first, with a <code>T</code> between date and time. A value with an impossible
+            field stays text.</p>
+        <table>
+            <tr><td>Type</td><td>Example</td><td>Case</td></tr>
+            <tr><td><code>date</code></td><td><code>2026-10-06</code>, <code>2024-02-29</code></td><td><code>temporals-001</code>, <code>temporals-002</code></td></tr>
+            <tr><td><code>time</code></td><td><code>12:30</code>, <code>12:30:15.250</code></td><td><code>temporals-002</code>, <code>temporals-004</code></td></tr>
+            <tr><td><code>datetime</code></td><td><code>2026-10-06T12:30</code></td><td><code>temporals-005</code></td></tr>
+            <tr><td><code>offsetdatetime</code></td><td><code>2026-10-06T12:30:00Z</code>, <code>2026-10-06T12:30+02:00</code></td><td><code>temporals-005</code>, <code>temporals-006</code></td></tr>
+        </table>
+        <p>Offsets reach from <code>-18:00</code> to <code>+18:00</code>, and <code>-00:00</code> reads as
+            <code>Z</code> (<code>temporals-006</code>, <code>temporals-007</code>, <code>temporals-011</code>). The
+            following values are text.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>2026-02-29</code>, <code>24:00</code>, <code>12:60</code>, <code>2026-10-06T12:30+19:00</code></td><td>Text and warning <code>XINI1026</code></td><td><code>temporals-008</code> to <code>temporals-012</code></td></tr>
+            <tr><td><code>2026-10-06t12:30</code></td><td>Text and warning <code>XINI1024</code></td><td><code>temporals-012</code></td></tr>
+            <tr><td><code>2026-10-06 12:30</code>, <code>16:9</code>, <code>1:30</code></td><td>Text</td><td><code>temporals-013</code>, <code>temporals-014</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Lists and maps" id="lists-and-maps">
+        <p>A list stands in brackets and a map in braces, with commas between the elements. A map key is a name or a
+            quoted string, and map keys are always <code>string</code>.</p>
+        <table>
+            <tr><td>You write</td><td>Type</td><td>Case</td></tr>
+            <tr><td><code>["a", "b"]</code></td><td><code>List&lt;string&gt;</code></td><td><code>list-01</code></td></tr>
+            <tr><td><code>[1, 2.5]</code></td><td><code>List&lt;double&gt;</code></td><td><code>list-04</code></td></tr>
+            <tr><td><code>[1s, 500ms,]</code></td><td><code>List&lt;duration&gt;</code></td><td><code>list-05</code></td></tr>
+            <tr><td><code>[[1, 2], [3, 4]]</code></td><td><code>List&lt;List&lt;int&gt;&gt;</code></td><td><code>list-06</code></td></tr>
+            <tr><td><code>[]</code></td><td><code>List&lt;string&gt;</code></td><td><code>list-07</code></td></tr>
+            <tr><td><code>{ "app.name" = "demo", tier = "web" }</code></td><td><code>Map&lt;string, string&gt;</code></td><td><code>map-02</code></td></tr>
+            <tr><td><code>{}</code></td><td><code>Map&lt;string, string&gt;</code></td><td><code>map-07</code></td></tr>
+        </table>
+        <p>A trailing comma is allowed, and a list or map can span lines with comments between the elements
+            (<path>core/composites/layout.values.corpus</path>). An element is a literal, never bare text.</p>
+        <code-block lang="ini" src="samples/lg-values-list-08.xini"/>
+        <p>Loaded, the case reports one error per element.</p>
+        <code-block lang="plain text" src="samples/lg-values-list-08-expected.txt"/>
+        <p>Each bare word is its own error <code>XINI1011</code>. Write <code>["alpha", "beta"]</code> to get a list of strings.</p>
+        <p>The following mistakes stop a list or map.</p>
+        <table>
+            <tr><td>You write</td><td>Code</td><td>Case</td></tr>
+            <tr><td><code>[1, "a"]</code>, <code>[1L, 2.5F]</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1012"><code>XINI1012</code></a></td><td><code>list-09</code>, <code>list-10</code></td></tr>
+            <tr><td><code>{ a = 1, "a" = 2 }</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1013"><code>XINI1013</code></a></td><td><code>duplicate-map-key</code></td></tr>
+            <tr><td><code>[1 2]</code>, <code>{ a: 1 }</code></td><td><code>XINI1010</code></td><td><code>missing-comma</code>, <code>map-05</code></td></tr>
+            <tr><td><code>[1,,2]</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI0031"><code>XINI0031</code></a></td><td><code>double-comma</code></td></tr>
+            <tr><td><code>[1] x</code></td><td><code>XINI0026</code></td><td><code>text-after-list</code></td></tr>
+            <tr><td><code>[1, ${x}]</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2016"><code>XINI2016</code></a></td><td><code>computed-element</code></td></tr>
+        </table>
+        <p>Map keys are compared exactly: <code>a</code> and <code>A</code> are two keys (<code>map-09</code>), and so
+            are two Unicode spellings of <code>é</code> (<code>map-10</code>).</p>
+    </chapter>
+    <chapter title="Declared types" id="declared-types">
+        <p>Write <code>key: type = value</code> to fix the type of a key. The value is then read for that type
+            only, so <code>id: string = 0042</code> keeps its zeros (<code>table-string-leading-zero</code>).</p>
+        <table>
+            <tr><td>Type</td><td>Also written</td><td>Example</td></tr>
+            <tr><td><code>boolean</code></td><td><code>bool</code></td><td><code>a: bool = true</code></td></tr>
+            <tr><td><code>i8</code>, <code>i16</code>, <code>int</code>, <code>long</code></td><td><code>i32</code> for <code>int</code>, <code>i64</code> for <code>long</code></td><td><code>c: i8 = -128</code></td></tr>
+            <tr><td><code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>bigint</code></td><td>Not applicable</td><td><code>i: u8 = 255</code></td></tr>
+            <tr><td><code>float</code>, <code>double</code>, <code>decimal</code></td><td><code>f32</code> for <code>float</code>, <code>f64</code> for <code>double</code></td><td><code>aa: decimal = 1</code></td></tr>
+            <tr><td><code>char</code>, <code>string</code>, <code>path</code>, <code>uri</code></td><td>Not applicable</td><td><code>q: char = x</code></td></tr>
+            <tr><td><code>duration</code>, <code>period</code>, <code>size</code></td><td>Not applicable</td><td><code>s: duration = 30s</code></td></tr>
+            <tr><td><code>date</code>, <code>time</code>, <code>datetime</code>, <code>offsetdatetime</code></td><td>Not applicable</td><td><code>v: date = 2026-10-06</code></td></tr>
+            <tr><td><code>List&lt;T&gt;</code>, <code>Map&lt;string, T&gt;</code></td><td>Not applicable</td><td><code>l: List&lt;int&gt; = []</code></td></tr>
+        </table>
+        <p>Every scalar name of the table is in the case <code>names-every-name</code>. The generic types are in
+            <code>table-list-string</code> and <code>composites-map</code>. A name in the second column means the
+            same type as the first: <code>i32</code> and <code>int</code> are one type
+            (<code>names-aliases-are-one-type</code>).</p>
+        <p>A value that does not fit the declared type is an error:</p>
+        <code-block lang="ini" src="samples/lg-values-table-u16-range.xini"/>
+        <p>Loaded, the case reports one error at line 2, column 13:</p>
+        <code-block lang="plain text" src="samples/lg-values-table-u16-range-expected.txt"/>
+        <p>Error <a href="value-and-type-diagnostics.topic" anchor="XINI1104"><code>XINI1104</code></a> means that the value lies outside the range of the type. The following table lists the other mistakes.</p>
+        <table>
+            <tr><td>You write</td><td>Code</td><td>Case</td></tr>
+            <tr><td><code>x: integer = 1</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a></td><td><code>table-unknown-type</code></td></tr>
+            <tr><td><code>x: List = []</code>, <code>k: = 1</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI1101"><code>XINI1101</code></a></td><td><code>declarations-arity-list</code>, <code>declarations-malformed-annotation</code></td></tr>
+            <tr><td><code>port: int = 80a</code>, <code>wait: duration = 30</code>, <code>n: int = 5L</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a></td><td><code>table-int-text</code>, <code>table-duration-integer</code>, <code>table-int-fixed-long</code></td></tr>
+            <tr><td><code>x: i8 = 128</code></td><td><code>XINI1104</code></td><td><code>i8-over</code></td></tr>
+            <tr><td><code>r: double = 9007199254740993</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1105"><code>XINI1105</code></a></td><td><code>table-double-inexact</code></td></tr>
+            <tr><td><code>p: path = ""</code>, <code>api: uri = http://[::1</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1113"><code>XINI1113</code></a></td><td><code>text-types-path-empty</code>, <code>text-types-uri-bracket</code></td></tr>
+            <tr><td><code>m: Map&lt;int, string&gt; = {}</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1115"><code>XINI1115</code></a></td><td><code>table-map-key</code></td></tr>
+            <tr><td><code>sep: char = ab</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1117"><code>XINI1117</code></a></td><td><code>table-char-two</code></td></tr>
+            <tr><td><code>k: int = 1</code> and <code>k: long = 2</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1201"><code>XINI1201</code></a></td><td><code>declarations-two-annotations</code></td></tr>
+        </table>
+        <p>A fixed value never adapts: <code>n: int = 5L</code> is an error, while <code>r: double = 3</code> is
+            accepted (<code>table-double-integer</code>).</p>
+    </chapter>
+    <chapter title="Optional types" id="optional">
+        <p>A type with <code>?</code> lets a key stand without a value. The key then has no value at all, which is
+            different from empty text.</p>
+        <code-block lang="ini" src="samples/lg-values-optional-missing.xini"/>
+        <p>Loaded, the key has its declared type and no value.</p>
+        <code-block lang="plain text" src="samples/lg-values-optional-missing-expected.txt"/>
+        <p>The <code>-</code> marks the missing value. Three related forms are errors.</p>
+        <table>
+            <tr><td>You write</td><td>Code</td><td>Case</td></tr>
+            <tr><td><code>port: int</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1106"><code>XINI1106</code></a></td><td><code>missing-required-value</code></td></tr>
+            <tr><td><code>x: int? =</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1107"><code>XINI1107</code></a></td><td><code>empty-optional</code></td></tr>
+            <tr><td><code>x: int?? = 1</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1116"><code>XINI1116</code></a></td><td><code>twice-optional</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Conversion on read" id="access">
+        <p>Your application reads a stored value as a type, and a strict read converts it only when the type holds
+            the value exactly. A lenient read also parses text, so <code>yes</code> reads as <code>true</code>
+            (<code>stored-01</code>, <code>value-01</code>).</p>
+    </chapter>
+    <chapter title="Values at INI level" id="ini-level">
+        <p>At INI level every value is text exactly as written, so none of these rules apply. The rules of such a
+            file are in <a href="language-levels.topic" anchor="ini-1">Language levels and INI-1</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="sections-and-paths.topic"/>
+            <a href="modifiers.topic"/>
+            <a href="diagnostic-codes.topic"/>
+            <a href="language.topic"/>
+        </category>
+    </seealso>
+</topic>

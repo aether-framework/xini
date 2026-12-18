@@ -1,0 +1,2 @@
+error XINI1416 mem:/input.xini:3:11-3:19
+  help: raise the limit with `LoadLimits.withMaxIncludeRequests(int)`

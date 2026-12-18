@@ -1,0 +1,7 @@
+a = int computed declared runs
+b = int computed declared runs
+c = int computed declared runs
+d = int computed declared runs
+data = int data declared
+computed = int computed declared
+untyped = {error} computed

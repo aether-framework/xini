@@ -1,0 +1,26 @@
+===
+active-warning
+:ok
+===
+#xini 1
+#warning 'careful'
+---
+warning XINI1731 2:1
+===
+inactive-error
+:ok
+===
+#xini 1
+#if false
+#error "stop"
+#endif
+---
+===
+inactive-warning
+:ok
+===
+#xini 1
+#if false
+#warning "careful"
+#endif
+---

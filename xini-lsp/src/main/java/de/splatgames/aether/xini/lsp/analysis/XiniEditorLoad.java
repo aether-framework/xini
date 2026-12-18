@@ -1,0 +1,417 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileRange;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.SourceId;
+import de.splatgames.aether.nodes.source.SourceLimitException;
+import de.splatgames.aether.nodes.source.SourceMap;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.resource.ResourceLookup;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.load.XiniSourceGraph;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/**
+ * Runs the XINI model over the editor's view of one document for the length of one provider call.
+ *
+ * <p>The analysis host offers language providers no input of their own and no tracked text read outside a provider
+ * call, so the XINI queries cannot live on the host's engine. A load therefore builds one batch
+ * {@link QueryEvaluator} per provider call, seeded with load options whose resource snapshot reads through
+ * {@link FeatureContext#resolver()}. Every file the model reads goes through that resolver: an unsaved buffer wins over
+ * disk, and the host records the read as a dependency of the running feature, so it memoises the feature's result and
+ * runs it again exactly when a file the load read, an overlay or the settings change. The evaluator runs on the
+ * calling thread and observes the context's cancellation; it is dropped with the load.
+ *
+ * <p>Spans of the model's own source map are translated to the host's source map by {@link #hostSpan(Span)}, because
+ * the host locates only spans of its own units. Both maps hold the same text of the same revision, read through the
+ * same resolver, so a translation keeps the offsets and replaces the unit.
+ *
+ * <h2>Lifetime</h2>
+ * A load is valid only during the provider call whose context opened it. The context's resolver and query access end
+ * with the call, and so does every use of the load. What a load computed can outlive the call: a load of
+ * {@link #openShared(FeatureContext, VfsPath)} gives it back at {@link #close()}, and a later request continues with it
+ * while no file it read has changed.
+ *
+ * <h2>Thread safety</h2>
+ * Not thread-safe; a load is confined to the thread of its provider call.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Internal
+public final class XiniEditorLoad implements AutoCloseable {
+
+    /**
+     * Feature context that opened the load.
+     */
+    @NotNull
+    private final FeatureContext context;
+
+    /**
+     * The evaluator with what it computed; its evaluator is {@code null} when the root did not resolve.
+     */
+    @NotNull
+    private final LoadState state;
+
+    /**
+     * The cache that the state goes back to when the load is closed, or {@code null} for a load that is not kept.
+     */
+    @Nullable
+    private final LoadCache cache;
+
+    /**
+     * Resource of the context's own document, or {@code null} when its path did not resolve.
+     */
+    @Nullable
+    private final ResourceId document;
+
+    /**
+     * Host units already looked up, by the canonical resource the model read.
+     */
+    @NotNull
+    private final Map<ResourceId, HostUnit> hostUnits = new HashMap<>();
+
+    /**
+     * Source graph of the load once it was asked for.
+     */
+    @Nullable
+    private XiniSourceGraph graph;
+
+    /**
+     * Stores the parts of an opened load.
+     *
+     * @param context feature context of the provider call
+     * @param state the evaluator of the load
+     * @param cache the cache that the state goes back to, or {@code null} for a load that is not kept
+     */
+    private XiniEditorLoad(@NotNull final FeatureContext context, @NotNull final LoadState state,
+                           @Nullable final LoadCache cache) {
+        this.context = context;
+        this.state = state;
+        this.cache = cache;
+        this.document = state.resources().resolve(context.path().value(), null)
+                instanceof final ResourceLookup.Found found ? found.resource() : null;
+    }
+
+    /**
+     * Opens the load of the context's document.
+     *
+     * <p>The document's path is resolved through a resource snapshot over the context's resolver. A path that does not
+     * resolve gives an empty load, which {@link #isLoaded()} reports and which yields no diagnostics. Otherwise the
+     * load options carry the snapshot, the symbols of the editor settings ({@link EditorSymbols}), the default limits
+     * and profile, and a script ceiling of {@code allow} for every file. The ceiling lets each file's own
+     * {@code #scripts} request decide whether its scripts are analysed; nothing reads a computed value, so no script
+     * runs. The grants of the host are not known and not seeded. The settings are read through the context, so the
+     * host runs a check again when they change.
+     *
+     * @param context feature context of the running provider call
+     * @return a new load, valid until the provider call returns
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws IllegalStateException if the provider call has already ended
+     */
+    @NotNull
+    public static XiniEditorLoad open(@NotNull final FeatureContext context) {
+        Objects.requireNonNull(context, "context");
+        return open(context, context.path());
+    }
+
+    /**
+     * Opens the load whose root is another document, read through the context of the running provider call.
+     *
+     * <p>The load is built as {@link #open(FeatureContext)} builds the load of the context's own document, with
+     * {@code root} as its root file. Every file is read through the context's resolver, so an unsaved buffer wins and
+     * the host records each read. {@link #hostSpan(Span)} maps the context's own document to the context's unit
+     * whether or not it is the root, and every other file to a host unit holding the text the model read.
+     *
+     * @param context feature context of the running provider call
+     * @param root path of the load's root file
+     * @return a new load, valid until the provider call returns; empty when {@code root} does not resolve
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalStateException if the provider call has already ended
+     */
+    @NotNull
+    public static XiniEditorLoad open(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(root, "root");
+        return new XiniEditorLoad(context, new LoadState(context, root), null);
+    }
+
+    /**
+     * Opens the load of a root file and continues with what an earlier request computed, if no file it read and no
+     * symbol of the settings has changed since.
+     *
+     * <p>The load equals one of {@link #open(FeatureContext, VfsPath)}. It must be closed when the provider call ends;
+     * a load that is not closed only leaves nothing for the next request.
+     *
+     * @param context feature context of the running provider call
+     * @param root path of the load's root file
+     * @return a load, valid until it is closed; empty when {@code root} does not resolve
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalStateException if the provider call has already ended
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static XiniEditorLoad openShared(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
+        final LoadCache cache = LoadCache.of(context);
+        return new XiniEditorLoad(context, cache.take(context, root), cache);
+    }
+
+    /**
+     * Ends the use of the load and keeps what it computed for the next request, unless this one was cancelled.
+     */
+    @Override
+    public void close() {
+        if (this.cache != null && this.isLoaded() && !this.context.cancellation().isCancelled()) {
+            this.cache.give(this.state);
+        }
+    }
+
+    /**
+     * Returns an object that is kept with what the load computed, creating it on first use.
+     *
+     * <p>The object must depend on the files of the load alone, never on the provider call.
+     *
+     * @param <T> the type of the object
+     * @param type the class that identifies the object
+     * @param create creates the object
+     * @return the object, the same one for every request that continues with this load
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public <T> T kept(@NotNull final Class<T> type, @NotNull final Supplier<T> create) {
+        return this.state.kept(type, create);
+    }
+
+    /**
+     * Returns the cancellation of the provider call that opened the load.
+     *
+     * @return the context's request and revision cancellation
+     */
+    @NotNull
+    public Cancellation cancellation() {
+        return this.context.cancellation();
+    }
+
+    /**
+     * Returns whether the document resolved and the model can be asked.
+     *
+     * @return {@code true} unless the load is empty
+     */
+    @Contract(pure = true)
+    public boolean isLoaded() {
+        return this.state.evaluator() != null;
+    }
+
+    /**
+     * Returns the evaluator that holds the options and files of the load.
+     *
+     * @return the batch evaluator of this provider call
+     * @throws IllegalStateException if the load is empty
+     */
+    @NotNull
+    public QueryEvaluator evaluator() {
+        final QueryEvaluator evaluator = this.state.evaluator();
+        if (evaluator == null) {
+            throw new IllegalStateException("the document did not resolve");
+        }
+        return evaluator;
+    }
+
+    /**
+     * Returns the identity of the load.
+     *
+     * @return the load key of the document's resource
+     * @throws IllegalStateException if the load is empty
+     */
+    @NotNull
+    public LoadKey key() {
+        final LoadKey key = this.state.key();
+        if (key == null) {
+            throw new IllegalStateException("the document did not resolve");
+        }
+        return key;
+    }
+
+    /**
+     * Returns the resource of the context's own document, which is the root of the load unless the load was opened
+     * for another root.
+     *
+     * @return the document's canonical resource, or {@code null} when its path does not resolve
+     */
+    @Nullable
+    public ResourceId document() {
+        return this.document;
+    }
+
+    /**
+     * Returns the file key of the root of the load.
+     *
+     * @return the root file of the load
+     * @throws IllegalStateException if the load is empty
+     */
+    @NotNull
+    public FileKey rootFile() {
+        final LoadKey load = this.key();
+        return new FileKey(load, load.root());
+    }
+
+    /**
+     * Returns the source graph of the load, computing it on first use.
+     *
+     * @return the files and source map the model read
+     * @throws IllegalStateException if the load is empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public XiniSourceGraph graph() {
+        XiniSourceGraph current = this.graph;
+        if (current == null) {
+            current = this.evaluator().get(XiniModelQueries.SOURCE_GRAPH, this.key());
+            this.graph = current;
+        }
+        return current;
+    }
+
+    /**
+     * Translates a span of the model's source map to the host's source map.
+     *
+     * <p>A span inside an expansion is first reduced to its file range. The file's resource then selects the host unit:
+     * the document's own resource maps to the context's unit, and any other resource to a host unit holding the text
+     * the model read for that file. Offsets stay as they are.
+     *
+     * @param xini span of a unit of the load's source map
+     * @return the same range in a host unit, or {@code null} when the span names no unit of the load, has no file
+     *         resource, names a file the host cannot hold or reaches beyond the host text
+     * @throws NullPointerException if {@code xini} is {@code null}
+     * @throws IllegalStateException if the load is empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public Span hostSpan(@NotNull final Span xini) {
+        Objects.requireNonNull(xini, "xini");
+        final SourceMap sources = this.graph().sources();
+        if (sources.findUnit(xini.unit()) == null) {
+            return null;
+        }
+        final Span file;
+        try {
+            final Span range = sources.fileRange(xini);
+            file = range == null ? sources.fileLocation(xini) : range;
+        } catch (final IllegalArgumentException | IndexOutOfBoundsException exception) {
+            return null;
+        }
+        if (file == null) {
+            return null;
+        }
+        final SourceUnit unit = sources.findUnit(file.unit());
+        final ResourceId resource = unit == null ? null : unit.resource();
+        if (resource == null) {
+            return null;
+        }
+        HostUnit host = this.hostUnits.get(resource);
+        if (host == null) {
+            host = this.lookUp(resource, unit);
+            this.hostUnits.put(resource, host);
+        }
+        if (host.id() == null || file.end() > host.length()) {
+            return null;
+        }
+        return new Span(host.id(), file.start(), file.end());
+    }
+
+    /**
+     * Locates a span of the model's source map as a host file range.
+     *
+     * <p>The span is translated by {@link #hostSpan(Span)} and then located by the context, which assigns a file id to
+     * a file the host has not seen yet.
+     *
+     * @param xini span of a unit of the load's source map
+     * @return the host file and UTF-16 range, or {@code null} when the span has no host span or the host cannot locate
+     *         it
+     * @throws NullPointerException if {@code xini} is {@code null}
+     * @throws IllegalStateException if the load is empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public FileRange locate(@NotNull final Span xini) {
+        final Span host = this.hostSpan(xini);
+        return host == null ? null : this.context.locate(host);
+    }
+
+    /**
+     * Finds the host unit of a resource the model read.
+     *
+     * <p>The context's own document maps to the context's unit, whether or not it is the root of the load. Any other
+     * file is entered into the host's source map from the text the model itself read, so the host is never asked to
+     * parse it: its document limit applies to the document under check only, and a failed parse of an included file
+     * could not be told apart from a failed check. The host map interns equal text of a resource, so a file the host
+     * has parsed shares its unit.
+     *
+     * @param resource canonical resource of a file of the load
+     * @param model the model's unit that holds the file's text
+     * @return the host unit and its length, or a unit without identity when the host cannot hold the file
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private HostUnit lookUp(@NotNull final ResourceId resource, @NotNull final SourceUnit model) {
+        if (resource.equals(this.document)) {
+            final SourceUnit root = this.context.unit();
+            return new HostUnit(root.id(), root.length());
+        }
+        try {
+            VfsPath.of(resource.canonical());
+            final SourceUnit host = this.context.unit().map().addRoot(model.text(), resource);
+            return new HostUnit(host.id(), host.length());
+        } catch (final IllegalArgumentException | SourceLimitException exception) {
+            return HostUnit.NONE;
+        }
+    }
+
+    /**
+     * Pairs a host unit with the length of its text.
+     *
+     * @param id host unit, or {@code null} when the host has no unit for the resource
+     * @param length text length in UTF-16 units
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private record HostUnit(@Nullable SourceId id, int length) {
+
+        /**
+         * The answer for a resource the host has no unit for.
+         */
+        @NotNull
+        private static final HostUnit NONE = new HostUnit(null, 0);
+    }
+}

@@ -1,0 +1,2 @@
+error XINI1502 mem:/input.xini:2:9-2:12
+  help: a name must be unique in one load; remove one include or rename one file

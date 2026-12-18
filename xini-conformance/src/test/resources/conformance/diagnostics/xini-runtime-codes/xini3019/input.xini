@@ -1,0 +1,4 @@
+#xini 1
+#include 'base.xini'
+#scripts allow
+r: long = ${ match root.get("k") { Some(Value::Int(v)) => v, _ => 0L } }

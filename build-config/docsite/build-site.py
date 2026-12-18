@@ -1,0 +1,898 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Splatgames.de Software and Contributors
+# Licensed under the Apache License, Version 2.0. See LICENSE.
+"""Build, assemble, and verify the self-contained Writerside site.
+
+Usage:
+  build-site.py [--out DIR] [--keep] [--lock-wait SECONDS]
+  build-site.py --self-test
+
+The command exits with 0 after a clean site, 1 after a gate failure, and 2 for malformed arguments or inputs.
+"""
+from __future__ import annotations
+
+import argparse
+from contextlib import redirect_stderr
+import fcntl
+from functools import partial
+from html import unescape
+from html.parser import HTMLParser
+import io
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import urlsplit
+import zipfile
+
+LOCK_NAME = "xini-writerside.lock"
+LOCK_TIMEOUT_SECONDS = 900
+BUILD_TIMEOUT_SECONDS = 1_500
+PRODUCT = "docs/xini"
+WEB_ARCHIVE = "webHelpXINI2-all.zip"
+SEARCH_ARCHIVE = "algolia-indexes-XINI.zip"
+ABSOLUTE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:|^//")
+CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE | re.DOTALL)
+CSP_NAME = "Content-Security-Policy"
+DNS_PREFETCH_NAME = "x-dns-prefetch-control"
+FORBIDDEN_CONFIG_KEYS = {
+    "searchAlgoliaId", "searchAlgoliaApiKey", "searchAlgoliaIndexName", "feedbackUrl", "versionsService",
+}
+FONT_SUFFIXES = {".ttf", ".otf", ".woff", ".woff2", ".eot"}
+
+
+class BuildInterrupted(Exception):
+    """Signal the bounded build cleanup path after an external interruption."""
+
+
+class SiteHtml(HTMLParser):
+    """Collect the security-relevant structure of one built HTML file."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.tags: list[tuple[str, dict[str, str | None]]] = []
+        self.csp_values: list[str] = []
+        self.dns_prefetch_values: list[str] = []
+        self.robots: list[str] = []
+        self.anchors: list[str] = []
+        self.style_blocks: list[str] = []
+        self._open_tags: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        lowered = tag.lower()
+        self._open_tags.append(lowered)
+        self.tags.append((lowered, values))
+        if lowered == "meta" and (values.get("http-equiv") or "").lower() == CSP_NAME.lower():
+            self.csp_values.append(values.get("content") or "")
+        if lowered == "meta" and (values.get("http-equiv") or "").lower() == DNS_PREFETCH_NAME:
+            self.dns_prefetch_values.append(values.get("content") or "")
+        if lowered == "meta" and (values.get("name") or "").lower() == "robots":
+            self.robots.append(values.get("content") or "")
+        if lowered == "a" and values.get("href") is not None:
+            self.anchors.append(values["href"] or "")
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.tags.append((tag.lower(), dict(attrs)))
+
+    def handle_endtag(self, tag: str) -> None:
+        lowered = tag.lower()
+        for index in range(len(self._open_tags) - 1, -1, -1):
+            if self._open_tags[index] == lowered:
+                del self._open_tags[index:]
+                break
+
+    def handle_data(self, data: str) -> None:
+        if self._open_tags and self._open_tags[-1] == "style":
+            self.style_blocks.append(data)
+
+
+def repository_root() -> Path:
+    """Return the repository root containing this script."""
+    return Path(__file__).resolve().parents[2]
+
+
+def fail(message: str, log: Path | None = None) -> int:
+    """Print one failure and, when available, the tail of the builder log."""
+    print(f"build-site: {message}", file=sys.stderr)
+    if log is not None and log.is_file():
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+        if lines:
+            print("--- builder log (last 40 lines) ---", file=sys.stderr)
+            print("\n".join(lines[-40:]), file=sys.stderr)
+    return 1
+
+
+def acquire_lock(lock_file: object, timeout: float = LOCK_TIMEOUT_SECONDS) -> bool:
+    """Acquire the machine-wide Writerside lock within the bounded wait."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(min(2.0, max(0.0, deadline - time.monotonic())))
+
+
+def find_artifact(directory: Path, name: str) -> Path | None:
+    """Find one named builder artifact below an output directory."""
+    matches = sorted(directory.rglob(name))
+    return matches[0] if len(matches) == 1 else None
+
+
+def load_json(path: Path) -> object:
+    """Read one strict UTF-8 JSON file."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8", errors="strict"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"cannot read {path}: {error}") from error
+
+
+def report_findings(report: Path) -> list[tuple[str, str]]:
+    """Return errors for a missing or non-clean Writerside report."""
+    try:
+        payload = load_json(report)
+    except ValueError as error:
+        return [("site-report", str(error))]
+    if not isinstance(payload, dict):
+        return [("site-report", "report.json is not an object")]
+    findings: list[tuple[str, str]] = []
+    for kind, field in (("error", "testsErrors"), ("warning", "testsWarnings")):
+        values = payload.get(field)
+        if values != {}:
+            findings.append(("site-report", f"Writerside report contains {kind}s or has the wrong shape: {values}"))
+    return findings
+
+
+def stop_builder_group(process: subprocess.Popen[bytes]) -> None:
+    """Request builder cleanup, then reap exactly the process group if it does not exit."""
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        process.wait(timeout=10)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def run_builder(
+    root: Path,
+    scratch: Path,
+    builder: str,
+    timeout: float = BUILD_TIMEOUT_SECONDS,
+) -> tuple[int, Path, Path]:
+    """Stage the module, invoke Writerside, and return status, output directory, and log."""
+    source = scratch / "src"
+    output = scratch / "out"
+    log = scratch / "build.log"
+    source.mkdir(parents=True)
+    shutil.copytree(root / "docs", source / "docs")
+
+    properties = scratch / "idea.properties"
+    properties.write_text(
+        "\n".join(
+            (
+                f"idea.system.path={scratch / 'ide/system'}",
+                f"idea.config.path={scratch / 'ide/config'}",
+                f"idea.plugins.path={scratch / 'ide/config/plugins'}",
+                f"idea.log.path={scratch / 'ide/system/log'}",
+                "",
+            )
+        ),
+        encoding="utf-8",
+    )
+    environment = os.environ.copy()
+    environment["IDEA_PROPERTIES"] = str(properties)
+    environment["WRITERSIDE_SOURCE_DIR"] = str(source)
+
+    try:
+        with log.open("wb") as stream:
+            process = subprocess.Popen(
+                [builder, PRODUCT, str(output)],
+                env=environment,
+                stdout=stream,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            try:
+                return_code = process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                stop_builder_group(process)
+                if process.poll() is None:
+                    return fail("the killed builder process group did not exit", log), output, log
+                return fail(f"the builder did not finish in {timeout:g} s", log), output, log
+            except BuildInterrupted:
+                stop_builder_group(process)
+                raise
+    except OSError as error:
+        return fail(f"cannot start {builder}: {error}", log), output, log
+
+    report = find_artifact(output, "report.json") if output.exists() else None
+    archive = find_artifact(output, WEB_ARCHIVE) if output.exists() else None
+    search_archive = find_artifact(output, SEARCH_ARCHIVE) if output.exists() else None
+    if return_code not in (0, 255):
+        return fail(f"the builder exited with status {return_code}", log), output, log
+    if report is None:
+        return fail("the builder did not write one report.json", log), output, log
+    if archive is None:
+        return fail(f"the builder did not write {WEB_ARCHIVE}", log), output, log
+    if search_archive is None:
+        return fail(f"the builder did not write {SEARCH_ARCHIVE}", log), output, log
+    findings = report_findings(report)
+    if findings:
+        for _, message in findings:
+            print(f"build-site: {message}", file=sys.stderr)
+        return fail("the Writerside report is not clean", log), output, log
+    return 0, output, log
+
+
+def safe_extract(archive: Path, destination: Path) -> None:
+    """Extract a zip archive after rejecting absolute and parent paths."""
+    destination.mkdir(parents=True, exist_ok=False)
+    with zipfile.ZipFile(archive) as zipped:
+        for info in zipped.infolist():
+            member = PurePosixPath(info.filename)
+            if member.is_absolute() or ".." in member.parts:
+                raise ValueError(f"{archive}: unsafe member {info.filename!r}")
+        zipped.extractall(destination)
+
+
+def search_records(archive: Path) -> list[dict[str, object]]:
+    """Read every Algolia record from the builder archive."""
+    records: list[dict[str, object]] = []
+    required = {"objectID", "url", "pageTitle", "mainTitle", "breadcrumbs", "parent", "content"}
+    with zipfile.ZipFile(archive) as zipped:
+        for name in sorted(zipped.namelist()):
+            if not name.endswith(".json"):
+                continue
+            try:
+                value = json.loads(zipped.read(name).decode("utf-8", errors="strict"))
+            except (UnicodeError, json.JSONDecodeError) as error:
+                raise ValueError(f"{archive}:{name}: invalid JSON: {error}") from error
+            candidates = value if isinstance(value, list) else [value]
+            for candidate in candidates:
+                if not isinstance(candidate, dict) or not required.issubset(candidate):
+                    missing = sorted(required - set(candidate) if isinstance(candidate, dict) else required)
+                    raise ValueError(f"{archive}:{name}: search record lacks fields {missing}")
+                records.append(candidate)
+    if not records:
+        raise ValueError(f"{archive}: contains no search records")
+    return records
+
+
+def clean_search_text(content: str) -> str:
+    """Remove diagram sources and builder markup from searchable text."""
+    without_diagrams = re.sub(r"@startuml.*?@enduml", " ", content, flags=re.DOTALL | re.IGNORECASE)
+    without_bold = re.sub(r"</?b>", "", without_diagrams, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", unescape(without_bold)).strip()
+
+
+def build_search_index(archive: Path) -> list[dict[str, str]]:
+    """Convert builder search records to the compact browser index."""
+    converted: list[tuple[str, bool, str, dict[str, str]]] = []
+    for record in search_records(archive):
+        source_url = str(record["url"])
+        url = source_url.rsplit("/", 1)[-1]
+        page_file = url.split("#", 1)[0]
+        title = str(record["pageTitle"])
+        main_title = str(record["mainTitle"])
+        if "#" not in url and title != main_title:
+            title = main_title
+        item = {
+            "id": str(record["objectID"]),
+            "url": url,
+            "title": title,
+            "page": main_title,
+            "crumbs": str(record["breadcrumbs"]).replace("///", " / "),
+            "parent": str(record["parent"]),
+            "text": clean_search_text(str(record["content"])),
+        }
+        converted.append((page_file, "#" in url, url, item))
+    converted.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
+    return [entry[3] for entry in converted]
+
+
+def write_search_index(site: Path, archive: Path) -> None:
+    """Write the deterministic compact search index into the bundle."""
+    target = site / "static/search-index.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps(build_search_index(archive), ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+def patch_vendor_files(site: Path, csp_tag: str) -> None:
+    """Remove unused vendor files, the external CSS URL, and the scripted redirect."""
+    app_css = site / "frontend/app.css"
+    css = app_css.read_text(encoding="utf-8")
+    external = "url(https://resources.jetbrains.com/help/img/grazie-browser-extension/grazie_logo.png)"
+    if css.count(external) != 1:
+        raise ValueError("frontend/app.css does not contain exactly one expected Grazie URL")
+    css = css.replace(external, "none")
+    if re.search(r"url\(\s*['\"]?(?:https?:|//)", css, flags=re.IGNORECASE):
+        raise ValueError("frontend/app.css still contains an absolute URL")
+    app_css.write_text(css, encoding="utf-8", newline="\n")
+
+    removed = ("frontend/preview.css", "frontend/preview.js", "frontend/index.html")
+    searchable = [
+        path for path in site.rglob("*")
+        if path.is_file() and path.suffix.lower() in {".html", ".js", ".css"}
+        and path.relative_to(site).as_posix() not in removed
+    ]
+    reference_tokens = {
+        "frontend/preview.css": ("preview.css",),
+        "frontend/preview.js": ("preview.js",),
+        "frontend/index.html": ("frontend/index.html",),
+    }
+    for relative, tokens in reference_tokens.items():
+        for path in searchable:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if any(token in text for token in tokens):
+                raise ValueError(f"{path.relative_to(site)} references removed vendor file {relative}")
+    for relative in removed:
+        target = site / relative
+        if target.is_file():
+            target.unlink()
+
+    landing = (
+        "<!doctype html>\n<html><head><meta charset=\"utf-8\">\n"
+        + csp_tag + "\n"
+        + '</head><body><a href="home.html">Open XINI documentation</a></body></html>\n'
+    )
+    (site / "index.html").write_text(landing, encoding="utf-8", newline="\n")
+
+
+def parse_html(path: Path) -> SiteHtml:
+    """Parse one HTML file for site checks."""
+    parser = SiteHtml()
+    parser.feed(path.read_text(encoding="utf-8", errors="strict"))
+    parser.close()
+    return parser
+
+
+def expected_page_files(root: Path) -> set[str]:
+    """Read HTML names required by done and generated inventory rows."""
+    path = root / "build-config/docsite/PAGES.tsv"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines:
+        raise ValueError(f"{path}: empty inventory")
+    columns = lines[0].split("\t")
+    required = {"file", "state"}
+    if not required.issubset(columns):
+        raise ValueError(f"{path}: missing file or state column")
+    files: set[str] = set()
+    for line_number, line in enumerate(lines[1:], start=2):
+        if not line:
+            continue
+        cells = line.split("\t")
+        if len(cells) != len(columns):
+            raise ValueError(f"{path}:{line_number}: wrong column count")
+        row = dict(zip(columns, cells, strict=True))
+        if row["state"] in {"done", "generated"}:
+            files.add(Path(row["file"]).with_suffix(".html").name)
+    return files
+
+
+def check_csp(site: Path, expected: str) -> list[tuple[str, str]]:
+    """Check exactly one expected CSP meta element in every page."""
+    findings: list[tuple[str, str]] = []
+    for path in sorted(site.rglob("*.html")):
+        parsed = parse_html(path)
+        if parsed.csp_values != [expected]:
+            findings.append(("site-csp", f"{path.relative_to(site)} has CSP values {parsed.csp_values!r}"))
+    return findings
+
+
+def check_dns_prefetch(site: Path) -> list[tuple[str, str]]:
+    """Require browsers to leave external-link DNS resolution until a click."""
+    findings: list[tuple[str, str]] = []
+    for path in sorted(site.rglob("*.html")):
+        values = parse_html(path).dns_prefetch_values
+        if values != ["off"]:
+            findings.append(("site-dns-prefetch", f"{path.relative_to(site)} has DNS-prefetch values {values!r}"))
+    return findings
+
+
+def check_origin_html(site: Path) -> list[tuple[str, str]]:
+    """Reject active HTML and inline CSS that can leave the bundle or run inline."""
+    findings: list[tuple[str, str]] = []
+    remote_attributes = {"src", "srcset", "poster", "data", "action"}
+    banned_tags = {"iframe", "object", "embed", "base"}
+    for path in sorted(site.rglob("*.html")):
+        parsed = parse_html(path)
+        relative = path.relative_to(site)
+        for tag, attrs in parsed.tags:
+            if tag in banned_tags:
+                findings.append(("site-origin-html", f"{relative} contains <{tag}>"))
+            for name in attrs:
+                if name.lower().startswith("on"):
+                    findings.append(("site-origin-html", f"{relative} contains event attribute {name}"))
+            for name in remote_attributes:
+                value = attrs.get(name)
+                if not value:
+                    continue
+                values = [value]
+                if name == "srcset":
+                    values = [candidate.strip().split(None, 1)[0] for candidate in value.split(",") if candidate.strip()]
+                if any(ABSOLUTE_RE.match(candidate.strip()) for candidate in values):
+                    findings.append(("site-origin-html", f"{relative} has absolute {name}={value!r}"))
+            for name in ("href", "xlink:href"):
+                value = attrs.get(name)
+                if value and (name == "xlink:href" or tag in {"link", "image"}) and ABSOLUTE_RE.match(value.strip()):
+                    findings.append(("site-origin-html", f"{relative} has absolute {name}={value!r}"))
+            if tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
+                findings.append(("site-origin-html", f"{relative} contains meta refresh"))
+            if tag == "script" and not attrs.get("src"):
+                script_type = (attrs.get("type") or "").lower()
+                if script_type not in {"application/json", "application/ld+json"}:
+                    findings.append(("site-origin-html", f"{relative} contains inline executable script"))
+            style = attrs.get("style") or ""
+            if any(ABSOLUTE_RE.match(match.group(2).strip()) for match in CSS_URL_RE.finditer(style)):
+                findings.append(("site-origin-html", f"{relative} has an absolute URL in a style attribute"))
+        for style in parsed.style_blocks:
+            if any(ABSOLUTE_RE.match(match.group(2).strip()) for match in CSS_URL_RE.finditer(style)):
+                findings.append(("site-origin-html", f"{relative} has an absolute URL in an inline style block"))
+    return findings
+
+
+def check_links(site: Path, allowed_hosts: set[str]) -> list[tuple[str, str]]:
+    """Allow only listed hosts in external anchor links."""
+    findings: list[tuple[str, str]] = []
+    for path in sorted(site.rglob("*.html")):
+        for href in parse_html(path).anchors:
+            href = href.strip()
+            if not ABSOLUTE_RE.match(href):
+                continue
+            parsed = urlsplit(href)
+            if parsed.hostname not in allowed_hosts:
+                findings.append(("site-links", f"{path.relative_to(site)} links to unlisted host {parsed.hostname!r}"))
+    return findings
+
+
+def check_css(site: Path) -> list[tuple[str, str]]:
+    """Check CSS imports and every local URL target."""
+    findings: list[tuple[str, str]] = []
+    for path in sorted(site.rglob("*.css")):
+        text = path.read_text(encoding="utf-8", errors="strict")
+        relative = path.relative_to(site)
+        if re.search(r"@import\b", text, flags=re.IGNORECASE):
+            findings.append(("site-origin-css", f"{relative} contains @import"))
+        for match in CSS_URL_RE.finditer(text):
+            value = match.group(2).strip()
+            if value.startswith("data:") or value.startswith(("#", "%23")):
+                continue
+            if ABSOLUTE_RE.match(value):
+                findings.append(("site-origin-css", f"{relative} contains absolute URL {value!r}"))
+                continue
+            target = (path.parent / value.split("?", 1)[0].split("#", 1)[0]).resolve()
+            try:
+                target.relative_to(site.resolve())
+            except ValueError:
+                findings.append(("site-origin-css", f"{relative} URL escapes the bundle: {value!r}"))
+                continue
+            if not target.exists():
+                findings.append(("site-origin-css", f"{relative} URL target is missing: {value!r}"))
+    return findings
+
+
+def check_fonts(site: Path) -> list[tuple[str, str]]:
+    """Check the exact bundled font set and @font-face targets."""
+    findings: list[tuple[str, str]] = []
+    fonts = {
+        path.relative_to(site).as_posix()
+        for path in site.rglob("*")
+        if path.is_file() and path.suffix.lower() in FONT_SUFFIXES
+    }
+    if len(fonts) != 18 or any(not re.fullmatch(r"frontend/Montserrat-.*\.ttf", font) for font in fonts):
+        findings.append(("site-fonts", f"unexpected font set: {sorted(fonts)}"))
+    referenced: set[str] = set()
+    for css in site.rglob("*.css"):
+        text = css.read_text(encoding="utf-8", errors="strict")
+        for match in CSS_URL_RE.finditer(text):
+            value = match.group(2).strip().split("?", 1)[0].split("#", 1)[0]
+            if Path(value).suffix.lower() in FONT_SUFFIXES and not ABSOLUTE_RE.match(value):
+                target = (css.parent / value).resolve()
+                try:
+                    referenced.add(target.relative_to(site.resolve()).as_posix())
+                except ValueError:
+                    findings.append(("site-fonts", f"font URL escapes bundle in {css.relative_to(site)}: {value}"))
+    if referenced != fonts:
+        findings.append(("site-fonts", f"font references differ: files={sorted(fonts)}, refs={sorted(referenced)}"))
+    return findings
+
+
+def check_config(site: Path) -> list[tuple[str, str]]:
+    """Check privacy and search fields in the generated front-end configuration."""
+    path = site / "config.json"
+    try:
+        config = load_json(path)
+    except ValueError as error:
+        return [("site-config", str(error))]
+    if not isinstance(config, dict):
+        return [("site-config", "config.json is not an object")]
+    expected = {
+        "productId": "",
+        "feedbackWidget": False,
+        "searchService": "custom",
+        "searchServiceUrl": "xini-search",
+    }
+    findings = [
+        ("site-config", f"config.json {key} is {config.get(key)!r}, expected {value!r}")
+        for key, value in expected.items()
+        if config.get(key) != value
+    ]
+    for key in FORBIDDEN_CONFIG_KEYS:
+        if key in config:
+            findings.append(("site-config", f"config.json contains forbidden key {key}"))
+    return findings
+
+
+def check_robots(site: Path) -> list[tuple[str, str]]:
+    """Require noindex on every built topic page."""
+    findings: list[tuple[str, str]] = []
+    for path in sorted(site.glob("*.html")):
+        if path.name == "index.html":
+            continue
+        if "noindex" not in [value.lower() for value in parse_html(path).robots]:
+            findings.append(("site-robots", f"{path.name} lacks robots=noindex"))
+    return findings
+
+
+def check_search(root: Path, site: Path, cases: Path | None = None) -> list[tuple[str, str]]:
+    """Run the shipped matching logic under Node against the assembled index, with the real search cases by default."""
+    node = shutil.which("node")
+    if node is None:
+        return [("site-search", "node is required for the search test")]
+    command = [node, str(root / "build-config/docsite/search-test.js"), str(site / "static/search-index.json")]
+    if cases is not None:
+        command.append(str(cases))
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return [("site-search", "search test did not finish in 60 s")]
+    if completed.returncode != 0:
+        output = (completed.stdout + completed.stderr).strip()
+        return [("site-search", f"search test failed: {output}")]
+    return []
+
+
+def check_pages(site: Path, required: set[str]) -> list[tuple[str, str]]:
+    """Require every completed inventory page in the bundle."""
+    missing = sorted(name for name in required if not (site / name).is_file())
+    return [("site-pages", f"missing completed page {name}") for name in missing]
+
+
+def run_site_checks(
+    root: Path,
+    site: Path,
+    report: Path,
+    csp_content: str,
+    required_pages: set[str] | None = None,
+    include_search: bool = True,
+    search_cases: Path | None = None,
+) -> list[tuple[str, str]]:
+    """Run every assembled-site check and return tagged findings."""
+    findings = report_findings(report)
+    for path in sorted(site.rglob("*.html")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if any(marker in text for marker in ("Dot Executable", "Dot executable", "Cannot find Graphviz")):
+            findings.append(("site-dot", f"{path.relative_to(site)} contains a diagram error"))
+    findings.extend(check_csp(site, csp_content))
+    findings.extend(check_dns_prefetch(site))
+    findings.extend(check_origin_html(site))
+    hosts_path = root / "build-config/docsite/link-hosts.txt"
+    allowed_hosts = {
+        line.strip() for line in hosts_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    findings.extend(check_links(site, allowed_hosts))
+    findings.extend(check_css(site))
+    findings.extend(check_fonts(site))
+    findings.extend(check_config(site))
+    findings.extend(check_robots(site))
+    if include_search:
+        findings.extend(check_search(root, site, search_cases))
+    findings.extend(check_pages(site, required_pages if required_pages is not None else expected_page_files(root)))
+    return findings
+
+
+def csp_values(root: Path) -> tuple[str, str]:
+    """Return the exact CSP tag and its content attribute."""
+    path = root / "docs/cfg/head.html"
+    tag = path.read_text(encoding="utf-8").strip()
+    parser = SiteHtml()
+    parser.feed(tag)
+    if len(parser.csp_values) != 1:
+        raise ValueError(f"{path}: expected exactly one CSP meta element")
+    return tag, parser.csp_values[0]
+
+
+def assemble_site(root: Path, output: Path, scratch: Path) -> tuple[Path, Path]:
+    """Unpack, patch, index, and verify the builder output."""
+    web_archive = find_artifact(output, WEB_ARCHIVE)
+    search_archive = find_artifact(output, SEARCH_ARCHIVE)
+    report = find_artifact(output, "report.json")
+    if web_archive is None or search_archive is None or report is None:
+        raise ValueError("builder output is incomplete")
+    site = scratch / "site"
+    safe_extract(web_archive, site)
+    write_search_index(site, search_archive)
+    csp_tag, csp_content = csp_values(root)
+    patch_vendor_files(site, csp_tag)
+    findings = run_site_checks(root, site, report, csp_content)
+    if findings:
+        for check, message in findings:
+            print(f"build-site: [{check}] {message}", file=sys.stderr)
+        raise ValueError(f"assembled site has {len(findings)} findings")
+    return site, report
+
+
+def prepare_destination(destination: Path) -> None:
+    """Create an absent output directory or accept an empty one."""
+    if destination.exists():
+        if not destination.is_dir() or any(destination.iterdir()):
+            raise ValueError(f"output directory is not empty: {destination}")
+    else:
+        destination.mkdir(parents=True)
+
+
+def self_test() -> int:
+    """Exercise assembled-site checks, bounded locking, timeout, and cleanup helpers."""
+    root = repository_root()
+    _, csp_content = csp_values(root)
+    with tempfile.TemporaryDirectory(prefix="docsite-build-selftest-") as temporary:
+        base = Path(temporary)
+        fixture_root = root / "build-config/docsite/selftest"
+        # The fixture site holds four pages, so it is checked with search cases of its own.
+        fixture_checks = partial(run_site_checks, search_cases=fixture_root / "search-cases.tsv")
+        passing = base / "site-pass"
+        shutil.copytree(fixture_root / "site-pass", passing)
+        passing_findings = fixture_checks(
+            root, passing / "site", passing / "report.json", csp_content, {"home.html"}, include_search=True,
+        )
+        if passing_findings:
+            raise AssertionError(f"passing site fixture failed: {passing_findings}")
+        # Without them the real cases apply, and a page they name that is not in the site is a finding.
+        strict_findings = run_site_checks(
+            root, passing / "site", passing / "report.json", csp_content, {"home.html"},
+        )
+        if [check for check, _ in strict_findings] != ["site-search"] or "is not in the site" not in strict_findings[0][1]:
+            raise AssertionError(f"a page missing from the real search cases was accepted: {strict_findings}")
+        case_manifest = fixture_root / "site-cases.tsv"
+        manifest_lines = case_manifest.read_text(encoding="utf-8").splitlines()
+        if not manifest_lines or manifest_lines[0] != "case\texpected check":
+            raise AssertionError("selftest/site-cases.tsv has an unexpected header")
+        registered_cases = [tuple(line.split("\t")) for line in manifest_lines[1:] if line]
+        if any(len(case) != 2 for case in registered_cases):
+            raise AssertionError("selftest/site-cases.tsv has a malformed row")
+        for case_name, expected in registered_cases:
+            case = base / f"site-fail-{case_name}"
+            shutil.copytree(fixture_root / f"site-fail-{case_name}", case)
+            findings = fixture_checks(
+                root, case / "site", case / "report.json", csp_content, {"home.html"}, include_search=True,
+            )
+            actual = {check for check, _ in findings}
+            if actual != {expected}:
+                raise AssertionError(f"{case_name}: expected only {expected}, got {findings}")
+        origin_case = base / "site-fail-origin-components"
+        shutil.copytree(fixture_root / "site-pass", origin_case)
+        origin_page = origin_case / "site/home.html"
+        origin_page.write_text(
+            origin_page.read_text(encoding="utf-8").replace(
+                "</body>", '<img srcset="local.png 1x, https://cdn.example.org/image.png 2x"><svg><image href="https://cdn.example.org/vector.svg"/></svg></body>'
+            ),
+            encoding="utf-8",
+        )
+        origin_findings = fixture_checks(root, origin_case / "site", origin_case / "report.json", csp_content, {"home.html"})
+        if {check for check, _ in origin_findings} != {"site-origin-html"}:
+            raise AssertionError(f"srcset and SVG origin checks failed: {origin_findings}")
+        inline_origin = base / "site-fail-inline-origin"
+        shutil.copytree(fixture_root / "site-pass", inline_origin)
+        inline_page = inline_origin / "site/home.html"
+        inline_page.write_text(
+            inline_page.read_text(encoding="utf-8").replace(
+                "</head>",
+                '<style>@font-face{src:url(https://fonts.example.org/font.woff2)}</style>'
+                '<meta http-equiv="refresh" content="0; url=https://tracker.example.org/x"></head>',
+            ).replace(
+                "</body>",
+                '<div style="background:url(https://tracker.example.org/pixel)"></div>'
+                '<svg><image xlink:href="https://tracker.example.org/vector.svg"/></svg></body>',
+            ),
+            encoding="utf-8",
+        )
+        inline_findings = fixture_checks(root, inline_origin / "site", inline_origin / "report.json", csp_content, {"home.html"})
+        if {check for check, _ in inline_findings} != {"site-origin-html"}:
+            raise AssertionError(f"inline origin checks failed: {inline_findings}")
+        dns_case = base / "site-fail-dns-prefetch"
+        shutil.copytree(fixture_root / "site-pass", dns_case)
+        dns_page = dns_case / "site/home.html"
+        dns_page.write_text(dns_page.read_text(encoding="utf-8").replace(' content="off">', ' content="on">', 1), encoding="utf-8")
+        dns_findings = fixture_checks(root, dns_case / "site", dns_case / "report.json", csp_content, {"home.html"})
+        if {check for check, _ in dns_findings} != {"site-dns-prefetch"}:
+            raise AssertionError(f"DNS-prefetch check failed: {dns_findings}")
+        link_case = base / "site-fail-space-link"
+        shutil.copytree(fixture_root / "site-pass", link_case)
+        link_page = link_case / "site/home.html"
+        link_page.write_text(
+            link_page.read_text(encoding="utf-8").replace("</body>", '<a href=" https://evil.example.org/">outside</a></body>'),
+            encoding="utf-8",
+        )
+        link_findings = fixture_checks(root, link_case / "site", link_case / "report.json", csp_content, {"home.html"})
+        if {check for check, _ in link_findings} != {"site-links"}:
+            raise AssertionError(f"space-prefixed external link was accepted: {link_findings}")
+
+        lock = base / "lock"
+        with lock.open("a+b") as first, lock.open("a+b") as second:
+            if not acquire_lock(first, 0.01):
+                raise AssertionError("first self-test lock was not acquired")
+            if acquire_lock(second, 0.05):
+                raise AssertionError("second self-test lock ignored the held lock")
+            fcntl.flock(first, fcntl.LOCK_UN)
+
+        held = base / "held-lock"
+        held.mkdir()
+        with (held / LOCK_NAME).open("a+b") as holder:
+            fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            started = time.monotonic()
+            refused = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()), "--lock-wait", "0"],
+                env={**os.environ, "TMPDIR": str(held)}, capture_output=True, text=True, timeout=60, check=False,
+            )
+            if refused.returncode != 1 or LOCK_NAME not in refused.stderr or time.monotonic() - started > 30:
+                raise AssertionError(f"a held lock did not fail the build at once: {refused}")
+
+        child_pid_file = base / "builder-child.pid"
+        stub = base / "slow-builder.py"
+        stub.write_text(
+            "#!/usr/bin/env python3\n"
+            "import pathlib\nimport subprocess\nimport sys\nimport time\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+            f"pathlib.Path({str(child_pid_file)!r}).write_text(str(child.pid), encoding='utf-8')\n"
+            "time.sleep(30)\n",
+            encoding="utf-8",
+        )
+        stub.chmod(0o755)
+        fake_root = base / "fake-root"
+        (fake_root / "docs").mkdir(parents=True)
+        scratch = base / "timeout-scratch"
+        scratch.mkdir()
+        sentinel = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(5)"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        try:
+            started = time.monotonic()
+            expected_error = io.StringIO()
+            with redirect_stderr(expected_error):
+                status, _, _ = run_builder(fake_root, scratch, str(stub), timeout=0.1)
+            if status != 1 or time.monotonic() - started > 5:
+                raise AssertionError("builder timeout was not bounded")
+            if not child_pid_file.is_file():
+                raise AssertionError("builder child did not start before the timeout")
+            child_pid = int(child_pid_file.read_text(encoding="utf-8"))
+            time.sleep(0.05)
+            stat = Path(f"/proc/{child_pid}/stat")
+            if stat.is_file() and stat.read_text(encoding="utf-8").split()[2] != "Z":
+                raise AssertionError("builder timeout left a child process running")
+            if sentinel.poll() is not None:
+                raise AssertionError("builder timeout touched a process outside its process group")
+        finally:
+            sentinel.terminate()
+            sentinel.wait(timeout=5)
+
+        failing = base / "failing-builder.py"
+        failing.write_text("#!/usr/bin/env python3\nraise SystemExit(7)\n", encoding="utf-8")
+        failing.chmod(0o755)
+        owned_temp = base / "owned-temp"
+        owned_temp.mkdir()
+        environment = os.environ.copy()
+        environment["TMPDIR"] = str(owned_temp)
+        completed = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), "--builder", str(failing)],
+            cwd=root,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if completed.returncode != 1 or list(owned_temp.glob("xini-docs-*")):
+            raise AssertionError("failed build left its exact scratch directory behind")
+    print("build-site: self-test passed")
+    return 0
+
+
+def parse_args(arguments: list[str]) -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, help="directory that receives site, report.json, and build.log")
+    parser.add_argument("--keep", action="store_true", help="keep the exact scratch directory and print its path")
+    parser.add_argument(
+        "--lock-wait", type=float, default=LOCK_TIMEOUT_SECONDS, metavar="SECONDS",
+        help="seconds to wait for another documentation build (default %(default)g); 0 fails at once",
+    )
+    parser.add_argument("--builder", default="writerside", help=argparse.SUPPRESS)
+    parser.add_argument("--self-test", action="store_true", help="run deterministic tests without Writerside")
+    return parser.parse_args(arguments)
+
+
+def main(arguments: list[str]) -> int:
+    """Run the isolated documentation build or its self-test."""
+    options = parse_args(arguments)
+    if options.self_test:
+        return self_test()
+    root = repository_root()
+    lock_path = Path(tempfile.gettempdir()) / LOCK_NAME
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def interrupt(_signum: int, _frame: object) -> None:
+        raise BuildInterrupted()
+
+    previous_term = signal.signal(signal.SIGTERM, interrupt)
+    previous_int = signal.signal(signal.SIGINT, interrupt)
+    try:
+        with lock_path.open("a+b") as lock_file:
+            if not acquire_lock(lock_file, max(0.0, options.lock_wait)):
+                return fail(f"another documentation build holds the lock {lock_path}")
+            scratch = Path(tempfile.mkdtemp(prefix="xini-docs-"))
+            try:
+                status, output, log = run_builder(root, scratch, options.builder)
+                if status != 0:
+                    return status
+                try:
+                    site, report = assemble_site(root, output, scratch)
+                    if options.out is not None:
+                        destination = options.out.resolve()
+                        prepare_destination(destination)
+                        shutil.move(str(site), str(destination / "site"))
+                        shutil.copy2(report, destination / "report.json")
+                        shutil.copy2(log, destination / "build.log")
+                except (OSError, UnicodeError, ValueError, zipfile.BadZipFile) as error:
+                    return fail(str(error), log)
+                return 0
+            except BuildInterrupted:
+                return fail("documentation build was interrupted")
+            finally:
+                if options.keep:
+                    print(f"build-site: kept scratch directory {scratch}")
+                else:
+                    shutil.rmtree(scratch)
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+    finally:
+        signal.signal(signal.SIGTERM, previous_term)
+        signal.signal(signal.SIGINT, previous_int)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

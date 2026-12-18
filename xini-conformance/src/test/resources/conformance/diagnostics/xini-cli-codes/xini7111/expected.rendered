@@ -1,0 +1,2 @@
+exit 2
+error[XINI7111]: option `--profile` does not accept `fancy`; expected `ini-1`, `windows` or `configparser`

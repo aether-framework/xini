@@ -1,0 +1,1138 @@
+===
+row-01
+:error
+===
+#xini 1
+#include 'base.xini'
+[s]
+k = 1
+---
+FILE@0..38
+  HEADER@0..29
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    INCLUDE_DIRECTIVE@8..29
+      KW_INCLUDE@8..16 "#include"
+      WHITESPACE@16..17 " "
+      RAW_STRING@17..28 "'base.xini'"
+      NEWLINE@28..29 "\n"
+  SECTION@29..38
+    SECTION_HEADER@29..33
+      L_BRACKET@29..30 "["
+      SECTION_PATH@30..31
+        SECTION_TEXT@30..31 "s"
+      R_BRACKET@31..32 "]"
+      NEWLINE@32..33 "\n"
+    ENTRY@33..38
+      KEY_PATH@33..35
+        KEY_TEXT@33..34 "k"
+        WHITESPACE@34..35 " "
+      EQUALS@35..36 "="
+      WHITESPACE@36..37 " "
+      PLAIN_VALUE@37..38
+        BARE_VALUE@37..38 "1"
+  EOF@38..38 ""
+===
+row-02
+:error
+===
+#xini 1
+  #include 'base.xini'
+[s]
+k = 1
+---
+FILE@0..40
+  HEADER@0..31
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    INCLUDE_DIRECTIVE@8..31
+      WHITESPACE@8..10 "  "
+      KW_INCLUDE@10..18 "#include"
+      WHITESPACE@18..19 " "
+      RAW_STRING@19..30 "'base.xini'"
+      NEWLINE@30..31 "\n"
+  SECTION@31..40
+    SECTION_HEADER@31..35
+      L_BRACKET@31..32 "["
+      SECTION_PATH@32..33
+        SECTION_TEXT@32..33 "s"
+      R_BRACKET@33..34 "]"
+      NEWLINE@34..35 "\n"
+    ENTRY@35..40
+      KEY_PATH@35..37
+        KEY_TEXT@35..36 "k"
+        WHITESPACE@36..37 " "
+      EQUALS@37..38 "="
+      WHITESPACE@38..39 " "
+      PLAIN_VALUE@39..40
+        BARE_VALUE@39..40 "1"
+  EOF@40..40 ""
+===
+row-04
+:ok
+===
+#xini 1
+;include 'base.xini'
+[s]
+k = 1
+---
+FILE@0..38
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..38
+    SECTION_HEADER@8..33
+      SEMI_COMMENT@8..28 ";include 'base.xini'"
+      NEWLINE@28..29 "\n"
+      L_BRACKET@29..30 "["
+      SECTION_PATH@30..31
+        SECTION_TEXT@30..31 "s"
+      R_BRACKET@31..32 "]"
+      NEWLINE@32..33 "\n"
+    ENTRY@33..38
+      KEY_PATH@33..35
+        KEY_TEXT@33..34 "k"
+        WHITESPACE@34..35 " "
+      EQUALS@35..36 "="
+      WHITESPACE@36..37 " "
+      PLAIN_VALUE@37..38
+        BARE_VALUE@37..38 "1"
+  EOF@38..38 ""
+===
+row-05
+:ok
+===
+#xini 1
+#includes 'base.xini'
+[s]
+k = 1
+---
+FILE@0..39
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..39
+    SECTION_HEADER@8..34
+      HASH_COMMENT@8..29 "#includes 'base.xini'"
+      NEWLINE@29..30 "\n"
+      L_BRACKET@30..31 "["
+      SECTION_PATH@31..32
+        SECTION_TEXT@31..32 "s"
+      R_BRACKET@32..33 "]"
+      NEWLINE@33..34 "\n"
+    ENTRY@34..39
+      KEY_PATH@34..36
+        KEY_TEXT@34..35 "k"
+        WHITESPACE@35..36 " "
+      EQUALS@36..37 "="
+      WHITESPACE@37..38 " "
+      PLAIN_VALUE@38..39
+        BARE_VALUE@38..39 "1"
+  EOF@39..39 ""
+warning[XINI0230]@8..17: this line is a comment; did you mean the directive `#include`?
+===
+row-06
+:ok
+===
+#xini 1
+#INCLUDE 'base.xini'
+[s]
+k = 1
+---
+FILE@0..38
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..38
+    SECTION_HEADER@8..33
+      HASH_COMMENT@8..28 "#INCLUDE 'base.xini'"
+      NEWLINE@28..29 "\n"
+      L_BRACKET@29..30 "["
+      SECTION_PATH@30..31
+        SECTION_TEXT@30..31 "s"
+      R_BRACKET@31..32 "]"
+      NEWLINE@32..33 "\n"
+    ENTRY@33..38
+      KEY_PATH@33..35
+        KEY_TEXT@33..34 "k"
+        WHITESPACE@34..35 " "
+      EQUALS@35..36 "="
+      WHITESPACE@36..37 " "
+      PLAIN_VALUE@37..38
+        BARE_VALUE@37..38 "1"
+  EOF@38..38 ""
+warning[XINI0230]@8..16: this line is a comment; did you mean the directive `#include`?
+===
+row-07
+:ok
+===
+#xini 1
+#inlcude 'base.xini'
+[s]
+k = 1
+---
+FILE@0..38
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..38
+    SECTION_HEADER@8..33
+      HASH_COMMENT@8..28 "#inlcude 'base.xini'"
+      NEWLINE@28..29 "\n"
+      L_BRACKET@29..30 "["
+      SECTION_PATH@30..31
+        SECTION_TEXT@30..31 "s"
+      R_BRACKET@31..32 "]"
+      NEWLINE@32..33 "\n"
+    ENTRY@33..38
+      KEY_PATH@33..35
+        KEY_TEXT@33..34 "k"
+        WHITESPACE@34..35 " "
+      EQUALS@35..36 "="
+      WHITESPACE@36..37 " "
+      PLAIN_VALUE@37..38
+        BARE_VALUE@37..38 "1"
+  EOF@38..38 ""
+warning[XINI0230]@8..16: this line is a comment; did you mean the directive `#include`?
+===
+row-08
+:ok
+===
+#xini 1
+#include'base.xini'
+[s]
+k = 1
+---
+FILE@0..37
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..37
+    SECTION_HEADER@8..32
+      HASH_COMMENT@8..27 "#include'base.xini'"
+      NEWLINE@27..28 "\n"
+      L_BRACKET@28..29 "["
+      SECTION_PATH@29..30
+        SECTION_TEXT@29..30 "s"
+      R_BRACKET@30..31 "]"
+      NEWLINE@31..32 "\n"
+    ENTRY@32..37
+      KEY_PATH@32..34
+        KEY_TEXT@32..33 "k"
+        WHITESPACE@33..34 " "
+      EQUALS@34..35 "="
+      WHITESPACE@35..36 " "
+      PLAIN_VALUE@36..37
+        BARE_VALUE@36..37 "1"
+  EOF@37..37 ""
+warning[XINI0230]@8..16: this line is a comment; did you mean the directive `#include`?
+===
+row-09
+:ok
+===
+#xini 1
+#include? 'local.xini'
+[s]
+k = 1
+---
+FILE@0..40
+  HEADER@0..31
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    INCLUDE_DIRECTIVE@8..31
+      KW_INCLUDE_OPTIONAL@8..17 "#include?"
+      WHITESPACE@17..18 " "
+      RAW_STRING@18..30 "'local.xini'"
+      NEWLINE@30..31 "\n"
+  SECTION@31..40
+    SECTION_HEADER@31..35
+      L_BRACKET@31..32 "["
+      SECTION_PATH@32..33
+        SECTION_TEXT@32..33 "s"
+      R_BRACKET@33..34 "]"
+      NEWLINE@34..35 "\n"
+    ENTRY@35..40
+      KEY_PATH@35..37
+        KEY_TEXT@35..36 "k"
+        WHITESPACE@36..37 " "
+      EQUALS@37..38 "="
+      WHITESPACE@38..39 " "
+      PLAIN_VALUE@39..40
+        BARE_VALUE@39..40 "1"
+  EOF@40..40 ""
+===
+row-10
+:error
+===
+#xini 1
+#include ? 'local.xini'
+[s]
+k = 1
+---
+FILE@0..41
+  HEADER@0..32
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    INCLUDE_DIRECTIVE@8..32
+      KW_INCLUDE@8..16 "#include"
+      WHITESPACE@16..17 " "
+      ERROR@17..32
+        DIRECTIVE_ARGUMENT@17..18 "?"
+        WHITESPACE@18..19 " "
+        RAW_STRING@19..31 "'local.xini'"
+        NEWLINE@31..32 "\n"
+  SECTION@32..41
+    SECTION_HEADER@32..36
+      L_BRACKET@32..33 "["
+      SECTION_PATH@33..34
+        SECTION_TEXT@33..34 "s"
+      R_BRACKET@34..35 "]"
+      NEWLINE@35..36 "\n"
+    ENTRY@36..41
+      KEY_PATH@36..38
+        KEY_TEXT@36..37 "k"
+        WHITESPACE@37..38 " "
+      EQUALS@38..39 "="
+      WHITESPACE@39..40 " "
+      PLAIN_VALUE@40..41
+        BARE_VALUE@40..41 "1"
+  EOF@41..41 ""
+error[XINI0220]@17..18: malformed `#include` directive: expected a quoted path
+===
+row-11
+:ok
+===
+#xini 1
+#include = yes
+[s]
+k = 1
+---
+FILE@0..32
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..32
+    SECTION_HEADER@8..27
+      HASH_COMMENT@8..22 "#include = yes"
+      NEWLINE@22..23 "\n"
+      L_BRACKET@23..24 "["
+      SECTION_PATH@24..25
+        SECTION_TEXT@24..25 "s"
+      R_BRACKET@25..26 "]"
+      NEWLINE@26..27 "\n"
+    ENTRY@27..32
+      KEY_PATH@27..29
+        KEY_TEXT@27..28 "k"
+        WHITESPACE@28..29 " "
+      EQUALS@29..30 "="
+      WHITESPACE@30..31 " "
+      PLAIN_VALUE@31..32
+        BARE_VALUE@31..32 "1"
+  EOF@32..32 ""
+===
+row-12
+:ok
+===
+#xini 1
+#include: yes
+[s]
+k = 1
+---
+FILE@0..31
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..31
+    SECTION_HEADER@8..26
+      HASH_COMMENT@8..21 "#include: yes"
+      NEWLINE@21..22 "\n"
+      L_BRACKET@22..23 "["
+      SECTION_PATH@23..24
+        SECTION_TEXT@23..24 "s"
+      R_BRACKET@24..25 "]"
+      NEWLINE@25..26 "\n"
+    ENTRY@26..31
+      KEY_PATH@26..28
+        KEY_TEXT@26..27 "k"
+        WHITESPACE@27..28 " "
+      EQUALS@28..29 "="
+      WHITESPACE@29..30 " "
+      PLAIN_VALUE@30..31
+        BARE_VALUE@30..31 "1"
+  EOF@31..31 ""
+===
+row-13
+:error
+===
+#xini 1
+#include the certificate here
+[s]
+k = 1
+---
+FILE@0..47
+  HEADER@0..38
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    INCLUDE_DIRECTIVE@8..38
+      KW_INCLUDE@8..16 "#include"
+      WHITESPACE@16..17 " "
+      ERROR@17..38
+        DIRECTIVE_ARGUMENT@17..20 "the"
+        WHITESPACE@20..21 " "
+        DIRECTIVE_ARGUMENT@21..32 "certificate"
+        WHITESPACE@32..33 " "
+        DIRECTIVE_ARGUMENT@33..37 "here"
+        NEWLINE@37..38 "\n"
+  SECTION@38..47
+    SECTION_HEADER@38..42
+      L_BRACKET@38..39 "["
+      SECTION_PATH@39..40
+        SECTION_TEXT@39..40 "s"
+      R_BRACKET@40..41 "]"
+      NEWLINE@41..42 "\n"
+    ENTRY@42..47
+      KEY_PATH@42..44
+        KEY_TEXT@42..43 "k"
+        WHITESPACE@43..44 " "
+      EQUALS@44..45 "="
+      WHITESPACE@45..46 " "
+      PLAIN_VALUE@46..47
+        BARE_VALUE@46..47 "1"
+  EOF@47..47 ""
+error[XINI0220]@17..20: malformed `#include` directive: expected a quoted path
+===
+row-14
+:error
+===
+#xini 1
+#if you change this, restart
+[s]
+k = 1
+---
+FILE@0..46
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  ROOT_SECTION@8..46
+    CONDITIONAL_GROUP@8..46
+      IF_BRANCH@8..46
+        IF_DIRECTIVE@8..37
+          KW_IF@8..11 "#if"
+          WHITESPACE@11..12 " "
+          CONDITION@12..37
+            SYMBOL_REF@12..16
+              IDENT@12..15 "you"
+              WHITESPACE@15..16 " "
+            ERROR@16..37
+              IDENT@16..22 "change"
+              WHITESPACE@22..23 " "
+              IDENT@23..27 "this"
+              COMMA@27..28 ","
+              WHITESPACE@28..29 " "
+              IDENT@29..36 "restart"
+              NEWLINE@36..37 "\n"
+        SECTION@37..46
+          SECTION_HEADER@37..41
+            L_BRACKET@37..38 "["
+            SECTION_PATH@38..39
+              SECTION_TEXT@38..39 "s"
+            R_BRACKET@39..40 "]"
+            NEWLINE@40..41 "\n"
+          ENTRY@41..46
+            KEY_PATH@41..43
+              KEY_TEXT@41..42 "k"
+              WHITESPACE@42..43 " "
+            EQUALS@43..44 "="
+            WHITESPACE@44..45 " "
+            PLAIN_VALUE@45..46
+              BARE_VALUE@45..46 "1"
+  EOF@46..46 ""
+error[XINI1712]@8..11: `#if` is not closed by `#endif`
+error[XINI1720]@16..22: invalid condition: expected an operator or the end of the line, found identifier
+===
+row-15
+:ok
+===
+#xini 1
+#if=1
+[s]
+k = 1
+---
+FILE@0..23
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..23
+    SECTION_HEADER@8..18
+      HASH_COMMENT@8..13 "#if=1"
+      NEWLINE@13..14 "\n"
+      L_BRACKET@14..15 "["
+      SECTION_PATH@15..16
+        SECTION_TEXT@15..16 "s"
+      R_BRACKET@16..17 "]"
+      NEWLINE@17..18 "\n"
+    ENTRY@18..23
+      KEY_PATH@18..20
+        KEY_TEXT@18..19 "k"
+        WHITESPACE@19..20 " "
+      EQUALS@20..21 "="
+      WHITESPACE@21..22 " "
+      PLAIN_VALUE@22..23
+        BARE_VALUE@22..23 "1"
+  EOF@23..23 ""
+===
+row-16
+:ok
+===
+#xini 1
+#define DEBUG true
+#if(DEBUG)
+#endif
+---
+FILE@0..44
+  HEADER@0..44
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    DEFINE_DIRECTIVE@8..27
+      KW_DEFINE@8..15 "#define"
+      WHITESPACE@15..16 " "
+      DIRECTIVE_ARGUMENT@16..21 "DEBUG"
+      WHITESPACE@21..22 " "
+      DIRECTIVE_ARGUMENT@22..26 "true"
+      NEWLINE@26..27 "\n"
+    CONDITIONAL_GROUP@27..44
+      IF_BRANCH@27..38
+        IF_DIRECTIVE@27..38
+          KW_IF@27..30 "#if"
+          CONDITION@30..38
+            PAREN_EXPR@30..38
+              L_PAREN@30..31 "("
+              SYMBOL_REF@31..36
+                IDENT@31..36 "DEBUG"
+              R_PAREN@36..37 ")"
+              NEWLINE@37..38 "\n"
+      ENDIF_DIRECTIVE@38..44
+        KW_ENDIF@38..44 "#endif"
+  EOF@44..44 ""
+===
+row-17
+:ok
+===
+#xini 1
+#if!DEBUG
+[s]
+k = 1
+---
+FILE@0..27
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..27
+    SECTION_HEADER@8..22
+      HASH_COMMENT@8..17 "#if!DEBUG"
+      NEWLINE@17..18 "\n"
+      L_BRACKET@18..19 "["
+      SECTION_PATH@19..20
+        SECTION_TEXT@19..20 "s"
+      R_BRACKET@20..21 "]"
+      NEWLINE@21..22 "\n"
+    ENTRY@22..27
+      KEY_PATH@22..24
+        KEY_TEXT@22..23 "k"
+        WHITESPACE@23..24 " "
+      EQUALS@24..25 "="
+      WHITESPACE@25..26 " "
+      PLAIN_VALUE@26..27
+        BARE_VALUE@26..27 "1"
+  EOF@27..27 ""
+warning[XINI0230]@8..11: this line is a comment; did you mean the directive `#if`?
+===
+row-18
+:ok
+===
+#xini 1
+# if this is set, restart
+[s]
+k = 1
+---
+FILE@0..43
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..43
+    SECTION_HEADER@8..38
+      HASH_COMMENT@8..33 "# if this is set, restart"
+      NEWLINE@33..34 "\n"
+      L_BRACKET@34..35 "["
+      SECTION_PATH@35..36
+        SECTION_TEXT@35..36 "s"
+      R_BRACKET@36..37 "]"
+      NEWLINE@37..38 "\n"
+    ENTRY@38..43
+      KEY_PATH@38..40
+        KEY_TEXT@38..39 "k"
+        WHITESPACE@39..40 " "
+      EQUALS@40..41 "="
+      WHITESPACE@41..42 " "
+      PLAIN_VALUE@42..43
+        BARE_VALUE@42..43 "1"
+  EOF@43..43 ""
+===
+row-19
+:ok
+===
+#xini 1
+#elseif DEBUG
+[s]
+k = 1
+---
+FILE@0..31
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..31
+    SECTION_HEADER@8..26
+      HASH_COMMENT@8..21 "#elseif DEBUG"
+      NEWLINE@21..22 "\n"
+      L_BRACKET@22..23 "["
+      SECTION_PATH@23..24
+        SECTION_TEXT@23..24 "s"
+      R_BRACKET@24..25 "]"
+      NEWLINE@25..26 "\n"
+    ENTRY@26..31
+      KEY_PATH@26..28
+        KEY_TEXT@26..27 "k"
+        WHITESPACE@27..28 " "
+      EQUALS@28..29 "="
+      WHITESPACE@29..30 " "
+      PLAIN_VALUE@30..31
+        BARE_VALUE@30..31 "1"
+  EOF@31..31 ""
+warning[XINI0230]@8..15: this line is a comment; did you mean the directive `#elif`?
+===
+row-20
+:ok
+===
+#xini 1
+#endif;
+[s]
+k = 1
+---
+FILE@0..25
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..25
+    SECTION_HEADER@8..20
+      HASH_COMMENT@8..15 "#endif;"
+      NEWLINE@15..16 "\n"
+      L_BRACKET@16..17 "["
+      SECTION_PATH@17..18
+        SECTION_TEXT@17..18 "s"
+      R_BRACKET@18..19 "]"
+      NEWLINE@19..20 "\n"
+    ENTRY@20..25
+      KEY_PATH@20..22
+        KEY_TEXT@20..21 "k"
+        WHITESPACE@21..22 " "
+      EQUALS@22..23 "="
+      WHITESPACE@23..24 " "
+      PLAIN_VALUE@24..25
+        BARE_VALUE@24..25 "1"
+  EOF@25..25 ""
+warning[XINI0230]@8..14: this line is a comment; did you mean the directive `#endif`?
+===
+row-21
+:ok
+===
+#xini 1
+#ifdef DEBUG
+#endif ; server block
+---
+FILE@0..42
+  HEADER@0..42
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    CONDITIONAL_GROUP@8..42
+      IF_BRANCH@8..21
+        IF_DIRECTIVE@8..21
+          KW_IFDEF@8..14 "#ifdef"
+          WHITESPACE@14..15 " "
+          DIRECTIVE_ARGUMENT@15..20 "DEBUG"
+          NEWLINE@20..21 "\n"
+      ENDIF_DIRECTIVE@21..42
+        KW_ENDIF@21..27 "#endif"
+        WHITESPACE@27..28 " "
+        SEMI_COMMENT@28..42 "; server block"
+  EOF@42..42 ""
+===
+row-22
+:error
+===
+#xini 1
+#ifdef DEBUG
+#else use the default
+#endif
+---
+FILE@0..49
+  HEADER@0..49
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    CONDITIONAL_GROUP@8..49
+      IF_BRANCH@8..21
+        IF_DIRECTIVE@8..21
+          KW_IFDEF@8..14 "#ifdef"
+          WHITESPACE@14..15 " "
+          DIRECTIVE_ARGUMENT@15..20 "DEBUG"
+          NEWLINE@20..21 "\n"
+      ELSE_BRANCH@21..43
+        ELSE_DIRECTIVE@21..43
+          KW_ELSE@21..26 "#else"
+          WHITESPACE@26..27 " "
+          ERROR@27..43
+            DIRECTIVE_ARGUMENT@27..30 "use"
+            WHITESPACE@30..31 " "
+            DIRECTIVE_ARGUMENT@31..34 "the"
+            WHITESPACE@34..35 " "
+            DIRECTIVE_ARGUMENT@35..42 "default"
+            NEWLINE@42..43 "\n"
+      ENDIF_DIRECTIVE@43..49
+        KW_ENDIF@43..49 "#endif"
+  EOF@49..49 ""
+error[XINI0220]@27..30: malformed `#else` directive: `#else` takes no argument
+===
+row-23
+:ok
+===
+#xini 1
+#TODO tidy up
+[s]
+k = 1
+---
+FILE@0..31
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..31
+    SECTION_HEADER@8..26
+      HASH_COMMENT@8..21 "#TODO tidy up"
+      NEWLINE@21..22 "\n"
+      L_BRACKET@22..23 "["
+      SECTION_PATH@23..24
+        SECTION_TEXT@23..24 "s"
+      R_BRACKET@24..25 "]"
+      NEWLINE@25..26 "\n"
+    ENTRY@26..31
+      KEY_PATH@26..28
+        KEY_TEXT@26..27 "k"
+        WHITESPACE@27..28 " "
+      EQUALS@28..29 "="
+      WHITESPACE@29..30 " "
+      PLAIN_VALUE@30..31
+        BARE_VALUE@30..31 "1"
+  EOF@31..31 ""
+===
+row-24
+:ok
+===
+#xini 1
+#port = 8080
+[s]
+k = 1
+---
+FILE@0..30
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..30
+    SECTION_HEADER@8..25
+      HASH_COMMENT@8..20 "#port = 8080"
+      NEWLINE@20..21 "\n"
+      L_BRACKET@21..22 "["
+      SECTION_PATH@22..23
+        SECTION_TEXT@22..23 "s"
+      R_BRACKET@23..24 "]"
+      NEWLINE@24..25 "\n"
+    ENTRY@25..30
+      KEY_PATH@25..27
+        KEY_TEXT@25..26 "k"
+        WHITESPACE@26..27 " "
+      EQUALS@27..28 "="
+      WHITESPACE@28..29 " "
+      PLAIN_VALUE@29..30
+        BARE_VALUE@29..30 "1"
+  EOF@30..30 ""
+===
+row-25
+:error
+===
+#xini 1
+#define the port
+[s]
+k = 1
+---
+FILE@0..34
+  HEADER@0..25
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    DEFINE_DIRECTIVE@8..25
+      KW_DEFINE@8..15 "#define"
+      WHITESPACE@15..16 " "
+      DIRECTIVE_ARGUMENT@16..19 "the"
+      WHITESPACE@19..20 " "
+      DIRECTIVE_ARGUMENT@20..24 "port"
+      NEWLINE@24..25 "\n"
+  SECTION@25..34
+    SECTION_HEADER@25..29
+      L_BRACKET@25..26 "["
+      SECTION_PATH@26..27
+        SECTION_TEXT@26..27 "s"
+      R_BRACKET@27..28 "]"
+      NEWLINE@28..29 "\n"
+    ENTRY@29..34
+      KEY_PATH@29..31
+        KEY_TEXT@29..30 "k"
+        WHITESPACE@30..31 " "
+      EQUALS@31..32 "="
+      WHITESPACE@32..33 " "
+      PLAIN_VALUE@33..34
+        BARE_VALUE@33..34 "1"
+  EOF@34..34 ""
+===
+row-26
+:error
+===
+#xini 1
+#error handling below
+[s]
+k = 1
+---
+FILE@0..39
+  HEADER@0..30
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    ERROR_DIRECTIVE@8..30
+      KW_ERROR@8..14 "#error"
+      WHITESPACE@14..15 " "
+      ERROR@15..30
+        DIRECTIVE_ARGUMENT@15..23 "handling"
+        WHITESPACE@23..24 " "
+        DIRECTIVE_ARGUMENT@24..29 "below"
+        NEWLINE@29..30 "\n"
+  SECTION@30..39
+    SECTION_HEADER@30..34
+      L_BRACKET@30..31 "["
+      SECTION_PATH@31..32
+        SECTION_TEXT@31..32 "s"
+      R_BRACKET@32..33 "]"
+      NEWLINE@33..34 "\n"
+    ENTRY@34..39
+      KEY_PATH@34..36
+        KEY_TEXT@34..35 "k"
+        WHITESPACE@35..36 " "
+      EQUALS@36..37 "="
+      WHITESPACE@37..38 " "
+      PLAIN_VALUE@38..39
+        BARE_VALUE@38..39 "1"
+  EOF@39..39 ""
+error[XINI0220]@15..23: malformed `#error` directive: expected a quoted message
+===
+row-27
+:error
+===
+#xini 1
+#pragma once
+[s]
+k = 1
+---
+FILE@0..30
+  HEADER@0..21
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    RESERVED_DIRECTIVE@8..21
+      KW_PRAGMA@8..15 "#pragma"
+      WHITESPACE@15..16 " "
+      ERROR@16..21
+        DIRECTIVE_ARGUMENT@16..20 "once"
+        NEWLINE@20..21 "\n"
+  SECTION@21..30
+    SECTION_HEADER@21..25
+      L_BRACKET@21..22 "["
+      SECTION_PATH@22..23
+        SECTION_TEXT@22..23 "s"
+      R_BRACKET@23..24 "]"
+      NEWLINE@24..25 "\n"
+    ENTRY@25..30
+      KEY_PATH@25..27
+        KEY_TEXT@25..26 "k"
+        WHITESPACE@26..27 " "
+      EQUALS@27..28 "="
+      WHITESPACE@28..29 " "
+      PLAIN_VALUE@29..30
+        BARE_VALUE@29..30 "1"
+  EOF@30..30 ""
+error[XINI0221]@8..15: `#pragma` is reserved and has no function in language version 1
+===
+row-28
+:error
+===
+#xini 1
+#elifdef DEBUG
+[s]
+k = 1
+---
+FILE@0..32
+  HEADER@0..23
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    RESERVED_DIRECTIVE@8..23
+      KW_ELIFDEF@8..16 "#elifdef"
+      WHITESPACE@16..17 " "
+      ERROR@17..23
+        DIRECTIVE_ARGUMENT@17..22 "DEBUG"
+        NEWLINE@22..23 "\n"
+  SECTION@23..32
+    SECTION_HEADER@23..27
+      L_BRACKET@23..24 "["
+      SECTION_PATH@24..25
+        SECTION_TEXT@24..25 "s"
+      R_BRACKET@25..26 "]"
+      NEWLINE@26..27 "\n"
+    ENTRY@27..32
+      KEY_PATH@27..29
+        KEY_TEXT@27..28 "k"
+        WHITESPACE@28..29 " "
+      EQUALS@29..30 "="
+      WHITESPACE@30..31 " "
+      PLAIN_VALUE@31..32
+        BARE_VALUE@31..32 "1"
+  EOF@32..32 ""
+error[XINI0221]@8..16: `#elifdef` is reserved and has no function in language version 1
+===
+row-29
+:ok
+===
+#xini 1
+#!/usr/bin/env xini
+[s]
+k = 1
+---
+FILE@0..37
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..37
+    SECTION_HEADER@8..32
+      HASH_COMMENT@8..27 "#!/usr/bin/env xini"
+      NEWLINE@27..28 "\n"
+      L_BRACKET@28..29 "["
+      SECTION_PATH@29..30
+        SECTION_TEXT@29..30 "s"
+      R_BRACKET@30..31 "]"
+      NEWLINE@31..32 "\n"
+    ENTRY@32..37
+      KEY_PATH@32..34
+        KEY_TEXT@32..33 "k"
+        WHITESPACE@33..34 " "
+      EQUALS@34..35 "="
+      WHITESPACE@35..36 " "
+      PLAIN_VALUE@36..37
+        BARE_VALUE@36..37 "1"
+  EOF@37..37 ""
+===
+row-30
+:ok
+===
+#xini 1
+#
+[s]
+k = 1
+---
+FILE@0..19
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  SECTION@8..19
+    SECTION_HEADER@8..14
+      HASH_COMMENT@8..9 "#"
+      NEWLINE@9..10 "\n"
+      L_BRACKET@10..11 "["
+      SECTION_PATH@11..12
+        SECTION_TEXT@11..12 "s"
+      R_BRACKET@12..13 "]"
+      NEWLINE@13..14 "\n"
+    ENTRY@14..19
+      KEY_PATH@14..16
+        KEY_TEXT@14..15 "k"
+        WHITESPACE@15..16 " "
+      EQUALS@16..17 "="
+      WHITESPACE@17..18 " "
+      PLAIN_VALUE@18..19
+        BARE_VALUE@18..19 "1"
+  EOF@19..19 ""
+===
+row-31
+:ok
+===
+#xini 1
+port = 80 #if DEBUG
+[s]
+k = 1
+---
+FILE@0..37
+  HEADER@0..8
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+  ROOT_SECTION@8..28
+    ENTRY@8..28
+      KEY_PATH@8..13
+        KEY_TEXT@8..12 "port"
+        WHITESPACE@12..13 " "
+      EQUALS@13..14 "="
+      WHITESPACE@14..15 " "
+      PLAIN_VALUE@15..28
+        BARE_VALUE@15..17 "80"
+        WHITESPACE@17..18 " "
+        HASH_COMMENT@18..27 "#if DEBUG"
+        NEWLINE@27..28 "\n"
+  SECTION@28..37
+    SECTION_HEADER@28..32
+      L_BRACKET@28..29 "["
+      SECTION_PATH@29..30
+        SECTION_TEXT@29..30 "s"
+      R_BRACKET@30..31 "]"
+      NEWLINE@31..32 "\n"
+    ENTRY@32..37
+      KEY_PATH@32..34
+        KEY_TEXT@32..33 "k"
+        WHITESPACE@33..34 " "
+      EQUALS@34..35 "="
+      WHITESPACE@35..36 " "
+      PLAIN_VALUE@36..37
+        BARE_VALUE@36..37 "1"
+  EOF@37..37 ""
+===
+row-33
+:error
+===
+#xini 1
+# one
+# two
+# three
+# four
+# five
+#xini 1
+---
+FILE@0..49
+  HEADER@0..49
+    XINI_DIRECTIVE@0..8
+      KW_XINI@0..5 "#xini"
+      WHITESPACE@5..6 " "
+      DIRECTIVE_ARGUMENT@6..7 "1"
+      NEWLINE@7..8 "\n"
+    XINI_DIRECTIVE@8..49
+      HASH_COMMENT@8..13 "# one"
+      NEWLINE@13..14 "\n"
+      HASH_COMMENT@14..19 "# two"
+      NEWLINE@19..20 "\n"
+      HASH_COMMENT@20..27 "# three"
+      NEWLINE@27..28 "\n"
+      HASH_COMMENT@28..34 "# four"
+      NEWLINE@34..35 "\n"
+      HASH_COMMENT@35..41 "# five"
+      NEWLINE@41..42 "\n"
+      KW_XINI@42..47 "#xini"
+      WHITESPACE@47..48 " "
+      DIRECTIVE_ARGUMENT@48..49 "1"
+  EOF@49..49 ""
+error[XINI0003]@42..47: `#xini` must be on the first line of the file, or on the second after a `#!` line

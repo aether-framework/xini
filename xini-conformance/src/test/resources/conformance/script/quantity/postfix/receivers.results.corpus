@@ -1,0 +1,83 @@
+===
+post-receiver-matrix-int-base-contained
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+i8 = ${ let n: i8 = 3; n.hp }
+i16 = ${ let n: i16 = 3; n.hp }
+int = ${ let n: int = 3; n.hp }
+u8 = ${ let n: u8 = 3; n.hp }
+u16 = ${ let n: u16 = 3; n.hp }
+---
+a.i8 = Health 3hp
+a.i16 = Health 3hp
+a.int = Health 3hp
+a.u8 = Health 3hp
+a.u16 = Health 3hp
+===
+post-receiver-matrix-long-base-contained
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+i8 = ${ let n: i8 = 3; n.sec }
+i16 = ${ let n: i16 = 3; n.sec }
+int = ${ let n: int = 3; n.sec }
+long = ${ let n: long = 3; n.sec }
+u8 = ${ let n: u8 = 3; n.sec }
+u16 = ${ let n: u16 = 3; n.sec }
+u32 = ${ let n: u32 = 3; n.sec }
+---
+a.i8 = Ticks 3sec
+a.i16 = Ticks 3sec
+a.int = Ticks 3sec
+a.long = Ticks 3sec
+a.u8 = Ticks 3sec
+a.u16 = Ticks 3sec
+a.u32 = Ticks 3sec
+===
+post-receiver-matrix-unsigned-base
+:ok
+===
+#xini 1
+#scripts allow
+unit Px: u16 { px = 1 }
+[a]
+u8 = ${ let n: u8 = 3; n.px }
+u16 = ${ let n: u16 = 3; n.px }
+---
+a.u8 = Px 3px
+a.u16 = Px 3px
+===
+post-literal-adapts
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 3_000_000_000.t }
+s = ${ 3_000_000_000.ms }
+---
+a.r = Ticks 2500000minute
+a.s = duration 50000min
+===
+post-suffixed-literal-contained
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 30L.t }
+---
+a.r = Ticks 30t

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="check-a-configuration-against-a-schema" title="Check a configuration against a schema">
+    <link-summary>Declare the keys your application reads and get every mistake of a file in one load at start-up.</link-summary>
+    <p>Get every mistake of a configuration file in one load, before your application reads a value. Declare the keys
+        your application expects as a schema and install it on the <tooltip term="loader">loader</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency and a file to check, as in
+            <a href="load-a-configuration.topic">Load a configuration</a>. The following file of a game server holds
+            three mistakes.</p>
+        <code-block lang="ini" src="samples/schema-app-faulty.xini"/>
+        <p>The port is out of range, <code>prot</code> is a misspelled key, and <code>verbose</code> is no log level
+            the application knows.</p>
+    </chapter>
+    <p>The procedure finds all three mistakes in one load.</p>
+    <procedure title="Check the file at start-up" id="check-at-start-up">
+        <step>
+            <p>Declare one <a href="%api%/de/splatgames/aether/xini/schema/XiniKey.html"><code>XiniKey</code></a>
+                constant for each setting, with its type, its default and its checks. Collect the keys in a
+                <a href="%api%/de/splatgames/aether/xini/schema/XiniSchema.html"><code>XiniSchema</code></a>.</p>
+            <code-block lang="java" src="regions/scenarioSchemaTypes.java"/>
+        </step>
+        <step>
+            <p>Install the schema on the loader, make unknown keys errors, and load the file with
+                <code>tryLoad</code>. Here <code>file</code> is the <code>Path</code> of the file. Report every
+                diagnostic of a failed result.</p>
+            <code-block lang="java" src="regions/scenarioSchema.java"/>
+        </step>
+        <step>
+            <p>Run the code on the file. The report holds <code>XINI5062 4:8</code>, <code>XINI5063 5:1</code> and
+                <code>XINI5061 8:9</code>, one entry per mistake, in the order of the file.</p>
+        </step>
+    </procedure>
+    <p>A load with a schema error publishes no configuration, so your application never starts with half-checked
+        values. The schema is checked only when the file has no language error, such as a syntax error, so its codes
+        appear once those are fixed. Like every load, the report stops at the error limit of the loader.</p>
+    <p>The corrected file follows. Run the code on it: the result has no errors, so the report is empty and the
+        loader returns the configuration.</p>
+    <code-block lang="ini" src="samples/schema-app-fixed.xini"/>
+    <p>The port is in range, <code>prot</code> is gone, and the level names the constant <code>INFO</code>.</p>
+    <p>After the load, <code>config.get(PORT)</code> returns the port as an <code>int</code>; the typed getters are
+        described in <a href="read-typed-values.topic">Read typed values</a>. A write through
+        <code>config.set(PORT, 70000)</code> fails the same check with <code>XINI5062</code> and keeps the old
+        value. <a href="change-and-save-a-configuration.topic">Change and save a configuration</a> shows how to
+        write and save values.</p>
+    <chapter title="Read the report" id="read-the-report">
+        <p>Each schema code names one kind of mistake. The line and column point at the value or the key that
+            caused it.</p>
+        <table>
+            <tr>
+                <td>Code</td>
+                <td>Mistake</td>
+                <td>Example in the file</td>
+            </tr>
+            <tr>
+                <td><a href="java-api-diagnostics.topic#XINI5060"><code>XINI5060</code></a></td>
+                <td>A required key is missing</td>
+                <td>None</td>
+            </tr>
+            <tr>
+                <td><a href="java-api-diagnostics.topic#XINI5061"><code>XINI5061</code></a></td>
+                <td>The value cannot be read as the declared type, such as text that names no constant of the enum</td>
+                <td><code>level = "verbose"</code></td>
+            </tr>
+            <tr>
+                <td><a href="java-api-diagnostics.topic#XINI5062"><code>XINI5062</code></a></td>
+                <td>The value fails a check of the key</td>
+                <td><code>port = 70000</code></td>
+            </tr>
+            <tr>
+                <td><a href="java-api-diagnostics.topic#XINI5063"><code>XINI5063</code></a></td>
+                <td>The schema does not declare the key</td>
+                <td><code>prot = 8080</code></td>
+            </tr>
+        </table>
+        <p>The quotes around <code>"verbose"</code> are not the mistake: the corrected file holds
+            <code>"INFO"</code> in quotes too. Declared types, required keys and checks are checked whenever the
+            schema runs. Unknown keys depend on <code>unknownKeys</code>: <code>ALLOW</code>, the default, accepts
+            them, <code>WARN</code> reports a warning and still loads, and <code>ERROR</code> fails the load.</p>
+    </chapter>
+    <chapter title="XINI5060: a required key is missing" id="required-key-missing">
+        <p>A key is required when it has neither a default nor <code>optional()</code>. A file without that key fails
+            to load with <code>XINI5060</code>, even when the rest of the file is correct.</p>
+        <p>Give the key a default with <code>withDefault</code> when your application has a sensible value. Call
+            <code>optional()</code> when the application can run without it, and read the key with
+            <code>config.find(KEY)</code>, which returns <code>null</code> when the key is absent. Then load again
+            and check that the report is empty.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+        <category ref="reference">
+            <a href="java-api-diagnostics.topic">Java API diagnostics</a>
+        </category>
+    </seealso>
+</topic>

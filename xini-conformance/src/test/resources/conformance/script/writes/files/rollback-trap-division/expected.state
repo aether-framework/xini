@@ -1,0 +1,5 @@
+call a.w(0) ! XINI3002 [a.w]
+call a.w(2) = int 10
+  a.x = int 10
+  a.y = int 10
+  unsaved a.x a.y

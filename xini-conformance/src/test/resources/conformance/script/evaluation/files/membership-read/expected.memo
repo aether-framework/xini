@@ -1,0 +1,12 @@
+evaluations total=0
+read a.z
+a.z = int 6
+evaluations a.y=1 a.z=1
+hits
+replace input.xini <- changed.xini
+evaluations a.y=1 a.z=1
+hits
+read a.z
+a.z = int 8
+evaluations a.y=2 a.z=2
+hits

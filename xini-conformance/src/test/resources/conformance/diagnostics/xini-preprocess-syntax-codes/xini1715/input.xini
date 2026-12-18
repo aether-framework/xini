@@ -1,0 +1,6 @@
+#xini 1
+[a]
+#if false
+[b]
+#endif
+k = 1

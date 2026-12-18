@@ -1,0 +1,4 @@
+#xini 1
+#module app.base
+#scripts allow
+script { pub struct Env { name: string } pub const LIMIT: int = 5; pub fn twice(x: int) -> int = x * 2; }

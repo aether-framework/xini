@@ -1,0 +1,5 @@
+#xini 1
+#scripts text
+#include 'base.xini'
+[a]
+override v: int = ${ 2 }

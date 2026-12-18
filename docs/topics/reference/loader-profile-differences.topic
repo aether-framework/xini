@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="loader-profile-differences" title="Loader profile differences">
+    <link-summary>Look up how the profiles ini-1, windows and configparser read the same INI line differently.</link-summary>
+    <p>The tables list the <tooltip term="loader">loader</tooltip> profiles and every input that they read differently. Each row names the input, the
+        result under each profile and the <tooltip term="conformance case">conformance case</tooltip> that
+        proves it.</p>
+    <chapter title="Profiles" id="profiles">
+        <p>The host chooses the profile. Each profile has an id for the command line and a constant of
+            <a href="%api%/de/splatgames/aether/xini/syntax/profile/XiniProfile.html"><code>XiniProfile</code></a>
+            for Java.</p>
+        <table>
+            <tr>
+                <td>Id</td>
+                <td>Java constant</td>
+                <td>Reads a file as</td>
+                <td>Default</td>
+            </tr>
+            <tr id="ini-1">
+                <td><code>ini-1</code></td>
+                <td><code>INI_1</code></td>
+                <td>The frozen reference profile of XINI</td>
+                <td>Yes</td>
+            </tr>
+            <tr id="windows">
+                <td><code>windows</code></td>
+                <td><code>WINDOWS</code></td>
+                <td>The profile functions of Windows, such as <code>GetPrivateProfileString</code></td>
+                <td>No</td>
+            </tr>
+            <tr id="configparser">
+                <td><code>configparser</code></td>
+                <td><code>CONFIGPARSER</code></td>
+                <td>The Python module <code>configparser</code> without interpolation</td>
+                <td>No</td>
+            </tr>
+        </table>
+        <p>A profile applies only to a file at the INI <tooltip term="language level">language level</tooltip>. By
+            default a <path>.xini</path> file, or a file with the <code>#xini 1</code> line, is XINI, and every
+            profile reads it the same way. A host that requires the marker gets the error
+            <a href="language-levels.topic" anchor="marker-required"><code>XINI0006</code></a> for a file without it.
+            The chapter <a href="language-levels.topic" anchor="level-selection">Level selection</a> lists which
+            file is read at which level.</p>
+        <p><code>ini-1</code> maps a file to section, key, occurrence and value text, and it runs and includes
+            nothing. Each table row states one result per input and names the conformance case of it.</p>
+        <p>A file cannot choose its own profile. In Java the loader option
+            <code>profile(XiniProfile)</code> sets it.
+            On the command line only <code>migrate</code> takes a profile, through
+            <a href="command-line-options.topic" anchor="migrate-profile"><code>--profile</code></a>.</p>
+    </chapter>
+    <chapter title="Inputs read differently" id="differences">
+        <p>Each input stands inside a section <code>[s]</code> unless the row says otherwise. The cases are files under
+            <code>profile-matrix</code> in the conformance suite, with one expectation per profile.</p>
+        <table>
+            <tr>
+                <td>Input</td>
+                <td><code>ini-1</code></td>
+                <td><code>windows</code></td>
+                <td><code>configparser</code></td>
+                <td>Case</td>
+            </tr>
+            <tr id="hash-line">
+                <td><code>#debug = 1</code></td>
+                <td>Comment</td>
+                <td>Key <code>#debug</code> with the value <code>1</code></td>
+                <td>Comment</td>
+                <td><code>comments/hash</code></td>
+            </tr>
+            <tr id="colon-delimiter">
+                <td><code>host: example.org</code></td>
+                <td>Key <code>host: example.org</code> without a value, warning
+                    <a href="syntax-diagnostics.topic" anchor="XINI0022"><code>XINI0022</code></a></td>
+                <td>Key <code>host: example.org</code> without a value</td>
+                <td>Key <code>host</code> with the value <code>example.org</code></td>
+                <td><code>delimiter/colon</code></td>
+            </tr>
+            <tr id="indented-line">
+                <td><code>list = a</code>, then the indented line <code>b</code></td>
+                <td>Key <code>list</code> with <code>a</code> and key <code>b</code> without a value,
+                    <code>XINI0022</code></td>
+                <td>Key <code>list</code> with <code>a</code> and key <code>b</code> without a value</td>
+                <td>Key <code>list</code> with the two lines <code>a</code> and <code>b</code></td>
+                <td><code>continuation/indented</code></td>
+            </tr>
+            <tr id="key-without-delimiter">
+                <td><code>flag</code></td>
+                <td>Key without a value, <code>XINI0022</code></td>
+                <td>Key without a value</td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI0023"><code>XINI0023</code></a></td>
+                <td><code>keyless/flag</code></td>
+            </tr>
+            <tr id="double-quotes">
+                <td><code>title = "x"</code></td>
+                <td>Value <code>x</code></td>
+                <td>Value <code>x</code></td>
+                <td>Value <code>"x"</code>, quotes included</td>
+                <td><code>quoting/double</code></td>
+            </tr>
+            <tr id="repeated-key">
+                <td><code>a = 1</code>, then <code>a = 2</code></td>
+                <td>Both kept, warning
+                    <a href="value-and-type-diagnostics.topic" anchor="XINI1202"><code>XINI1202</code></a>;
+                    <code>a</code> reads <code>2</code></td>
+                <td>Both kept, <code>XINI1202</code>; <code>a</code> reads <code>1</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI1216"><code>XINI1216</code></a></td>
+                <td><code>duplicate-key/same</code></td>
+            </tr>
+            <tr id="key-case">
+                <td><code>Port = 1</code>, then <code>port = 2</code></td>
+                <td>Two keys</td>
+                <td>One key <code>Port</code> written twice, <code>XINI1202</code></td>
+                <td>Error <code>XINI1216</code></td>
+                <td><code>names/key-case</code></td>
+            </tr>
+            <tr id="repeated-section">
+                <td><code>[s]</code> twice</td>
+                <td>One section with the keys of both</td>
+                <td>Only the first counts, warning
+                    <a href="syntax-diagnostics.topic" anchor="XINI1221"><code>XINI1221</code></a></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI1215"><code>XINI1215</code></a></td>
+                <td><code>duplicate-section/same</code></td>
+            </tr>
+            <tr id="section-case">
+                <td><code>[S]</code>, then <code>[s]</code></td>
+                <td>Two sections</td>
+                <td>Only <code>[S]</code> counts, <code>XINI1221</code></td>
+                <td>Two sections</td>
+                <td><code>names/section-case</code></td>
+            </tr>
+            <tr id="entry-before-section">
+                <td><code>a = 1</code> before the first section</td>
+                <td>Key <code>a</code> outside any section</td>
+                <td>Ignored, warning
+                    <a href="syntax-diagnostics.topic" anchor="XINI1222"><code>XINI1222</code></a></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI1217"><code>XINI1217</code></a></td>
+                <td><code>root-entry/entry</code></td>
+            </tr>
+            <tr id="default-section">
+                <td><code>[DEFAULT]</code></td>
+                <td>Ordinary section</td>
+                <td>Ordinary section</td>
+                <td>Ordinary section, warning
+                    <a href="syntax-diagnostics.topic" anchor="XINI1219"><code>XINI1219</code></a></td>
+                <td><code>default-section/default</code></td>
+            </tr>
+            <tr id="end-of-file-character">
+                <td>U+001A after the last value</td>
+                <td>Ignored, warning
+                    <a href="syntax-diagnostics.topic" anchor="XINI0012"><code>XINI0012</code></a></td>
+                <td>Ignored</td>
+                <td>Ignored, <code>XINI0012</code></td>
+                <td><code>end-of-file-character/after-value</code></td>
+            </tr>
+            <tr id="no-break-space">
+                <td>U+00A0 around a value</td>
+                <td>Part of the value</td>
+                <td>Part of the value</td>
+                <td>Removed</td>
+                <td><code>blanks/no-break-space</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Rules of the windows profile" id="windows-rules">
+        <p>These inputs have cases under <code>profile-windows</code> only, and the suite holds no <code>ini-1</code>
+            expectation for them. The last two rows are places where the profile reads a file differently from
+            Windows itself.</p>
+        <table>
+            <tr>
+                <td>Input</td>
+                <td>Result</td>
+                <td>Case</td>
+            </tr>
+            <tr id="windows-text-after-header">
+                <td><code>[t] ; note</code></td>
+                <td>Section <code>t</code>, the rest ignored with the warning
+                    <a href="syntax-diagnostics.topic" anchor="XINI1220"><code>XINI1220</code></a></td>
+                <td><code>ok/section-header/text-after</code></td>
+            </tr>
+            <tr id="windows-empty-section">
+                <td><code>[]</code></td>
+                <td>Holds keys outside any section, warning
+                    <a href="syntax-diagnostics.topic" anchor="XINI1218"><code>XINI1218</code></a></td>
+                <td><code>ok/section-header/empty-name</code></td>
+            </tr>
+            <tr id="windows-value-later">
+                <td><code>flag</code>, then <code>flag = 1</code></td>
+                <td><code>flag</code> reads <code>1</code>, the first occurrence with a value; warning
+                    <a href="value-and-type-diagnostics.topic" anchor="XINI1202"><code>XINI1202</code></a></td>
+                <td><code>ok/keyless/with-value-later</code></td>
+            </tr>
+            <tr id="windows-unclosed-header">
+                <td><code>[a</code> without <code>]</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI0020"><code>XINI0020</code></a>;
+                    Windows opens a section</td>
+                <td><code>err/section-header/unclosed</code></td>
+            </tr>
+            <tr id="windows-empty-key">
+                <td><code>= x</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI0024"><code>XINI0024</code></a>;
+                    Windows stores the entry</td>
+                <td><code>err/empty-key/empty</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Rules of the configparser profile" id="configparser-rules">
+        <p>These inputs have cases under <code>profile-configparser</code> only, and the suite holds no
+            <code>ini-1</code> expectation for them. Each row matches what Python reads
+            with <code>interpolation=None</code>.</p>
+        <table>
+            <tr>
+                <td>Input</td>
+                <td>Result</td>
+                <td>Case</td>
+            </tr>
+            <tr id="configparser-first-delimiter">
+                <td><code>a:b=c</code></td>
+                <td>Key <code>a</code> with the value <code>b=c</code>; the first delimiter counts</td>
+                <td><code>ok/delimiter/first-wins</code></td>
+            </tr>
+            <tr id="configparser-empty-value">
+                <td><code>a =</code> or <code>b:</code></td>
+                <td>Empty text</td>
+                <td><code>ok/empty-values/empty</code></td>
+            </tr>
+            <tr id="configparser-key-case">
+                <td><code>B=3</code> in <code>[s]</code></td>
+                <td>Key <code>b</code>; keys become lower case, section names keep their case</td>
+                <td><code>ok/names/case</code></td>
+            </tr>
+            <tr id="configparser-percent">
+                <td><code>q = %(p)s</code></td>
+                <td>The text <code>%(p)s</code>; nothing is interpolated</td>
+                <td><code>ok/quoting/percent-is-text</code></td>
+            </tr>
+            <tr id="configparser-text-after-header">
+                <td><code>[s] ; note</code></td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI0021"><code>XINI0021</code></a></td>
+                <td><code>err/section-header/text-after</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+            <a href="stability-levels.topic">Stability levels and reserved syntax</a>
+        </category>
+        <category ref="tasks">
+            <a href="migrate-from-ini.topic">Migrate an INI file to XINI</a>
+        </category>
+    </seealso>
+</topic>

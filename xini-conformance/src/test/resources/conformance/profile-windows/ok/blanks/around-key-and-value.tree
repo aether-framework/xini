@@ -1,0 +1,48 @@
+FILE@0..36
+  SECTION@0..36
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..12
+      WHITESPACE@4..5 "\u{0001}"
+      KEY_TEXT@5..6 "a"
+      WHITESPACE@6..7 "\u{0001}"
+      EQUALS@7..8 "="
+      WHITESPACE@8..9 "\u{0001}"
+      PLAIN_VALUE@9..12
+        BARE_VALUE@9..10 "1"
+        WHITESPACE@10..11 "\u{0001}"
+        NEWLINE@11..12 "\n"
+    ENTRY@12..20
+      WHITESPACE@12..13 "\t"
+      KEY_TEXT@13..14 "b"
+      WHITESPACE@14..15 "\t"
+      EQUALS@15..16 "="
+      WHITESPACE@16..17 "\t"
+      PLAIN_VALUE@17..20
+        BARE_VALUE@17..18 "1"
+        WHITESPACE@18..19 "\t"
+        NEWLINE@19..20 "\n"
+    ENTRY@20..28
+      WHITESPACE@20..21 "\u{001C}"
+      KEY_TEXT@21..22 "c"
+      WHITESPACE@22..23 "\u{001C}"
+      EQUALS@23..24 "="
+      WHITESPACE@24..25 "\u{001C}"
+      PLAIN_VALUE@25..28
+        BARE_VALUE@25..26 "1"
+        WHITESPACE@26..27 "\u{001C}"
+        NEWLINE@27..28 "\n"
+    ENTRY@28..36
+      WHITESPACE@28..29 "\u{001F}"
+      KEY_TEXT@29..30 "d"
+      WHITESPACE@30..31 "\u{001F}"
+      EQUALS@31..32 "="
+      WHITESPACE@32..33 "\u{001F}"
+      PLAIN_VALUE@33..36
+        BARE_VALUE@33..34 "1"
+        WHITESPACE@34..35 "\u{001F}"
+        NEWLINE@35..36 "\n"
+  EOF@36..36 ""

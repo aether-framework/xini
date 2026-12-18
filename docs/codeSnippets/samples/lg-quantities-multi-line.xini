@@ -1,0 +1,8 @@
+#xini 1
+unit T: long {
+    a = 1,      ; base
+    # whole line
+
+    b = 20a,
+}
+v: T = 1b

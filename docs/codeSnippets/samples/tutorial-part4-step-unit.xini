@@ -1,0 +1,1 @@
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }

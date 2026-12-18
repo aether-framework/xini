@@ -1,0 +1,70 @@
+===
+float-wrapping-add
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ 1.5 +% 1.0 }
+---
+error XINI2307 4:8
+===
+float-wrapping-mul
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let x: float = 1.0; x *% 2.0 }
+---
+error XINI2307 4:28
+===
+double-saturating-add
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ 1.5 +| 1.0 }
+---
+error XINI2307 4:8
+===
+double-shift
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ 1.0 << 1 }
+---
+error XINI2307 4:8
+===
+double-bitwise-and
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ 1.0 & 1.0 }
+---
+error XINI2307 4:8
+===
+unsigned-negation
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let x: u8 = 1; -x }
+---
+error XINI2314 4:23
+===
+u64-negation
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let x: u64 = 1; -x }
+---
+error XINI2314 4:24

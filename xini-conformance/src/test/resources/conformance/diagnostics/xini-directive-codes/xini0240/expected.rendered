@@ -1,0 +1,5 @@
+error[XINI0240]: unknown script mode `all`; expected `deny`, `text` or `allow`
+ --> mem:/input.xini:2:10
+  |
+2 | #scripts all
+  |          ^^^

@@ -1,0 +1,9 @@
+#xini 1
+[bad]
+#if   A
+p: = 1
+#endif
+[good]
+#if   B
+q = 2
+#endif

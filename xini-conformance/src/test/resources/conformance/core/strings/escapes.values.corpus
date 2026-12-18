@@ -1,0 +1,145 @@
+===
+escape-01
+:ok
+===
+#xini 1
+v = "\b"
+---
+v = string fixed string - | \u{0008}
+===
+escape-02
+:ok
+===
+#xini 1
+v = "\t"
+---
+v = string fixed string - | \u{0009}
+===
+escape-03
+:ok
+===
+#xini 1
+v = "\n"
+---
+v = string fixed string - | \u{000A}
+===
+escape-04
+:ok
+===
+#xini 1
+v = "\f"
+---
+v = string fixed string - | \u{000C}
+===
+escape-05
+:ok
+===
+#xini 1
+v = "\r"
+---
+v = string fixed string - | \u{000D}
+===
+escape-06
+:ok
+===
+#xini 1
+v = "\s"
+---
+v = string fixed string - | \u{0020}
+===
+escape-07
+:ok
+===
+#xini 1
+v = "\0"
+---
+v = string fixed string - | \u{0000}
+===
+escape-08
+:ok
+===
+#xini 1
+v = "\""
+---
+v = string fixed string - | "
+===
+escape-09
+:ok
+===
+#xini 1
+v = "\'"
+---
+v = string fixed string - | '
+===
+escape-10
+:ok
+===
+#xini 1
+v = "\\"
+---
+v = string fixed string - | \\
+===
+escape-11
+:ok
+===
+#xini 1
+v = "ä"
+---
+v = string fixed string - | \u{00E4}
+===
+escape-12
+:ok
+===
+#xini 1
+v = "\u{1F600}"
+---
+v = string fixed string - | \u{1F600}
+===
+escape-13
+:ok
+===
+#xini 1
+v = "\u{0}"
+---
+v = string fixed string - | \u{0000}
+===
+escape-14
+:ok
+===
+#xini 1
+v = "\u{00000A}"
+---
+v = string fixed string - | \u{000A}
+===
+escape-15
+:ok
+===
+#xini 1
+v = "😀"
+---
+v = string fixed string - | \u{1F600}
+===
+escape-16
+:ok
+===
+#xini 1
+v = "\u00E4"
+---
+v = string fixed string - | \u{00E4}
+===
+escape-17
+:ok
+===
+#xini 1
+v = "\uD83D\uDE00"
+---
+v = string fixed string - | \u{1F600}
+===
+suspicious-path-escape
+:ok
+===
+#xini 1
+t = "C:\new\table"
+---
+t = string fixed string - | C:\u{000A}ew\u{0009}able
+warning XINI1030 2:8

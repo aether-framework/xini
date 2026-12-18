@@ -1,0 +1,16 @@
+error[XINI2504]: `computed` is a script in low.xini, where scripts do not run; this read can never succeed
+ --> mem:/input.xini:4:13
+  |
+4 | b: int = ${ root.computed }
+  |             ^^^^^^^^^^^^^ this read needs the script to run
+  |
+  | = note: the header requests `deny`
+
+warning[XINI2015]: this file contains 1 script forms that will not run: the header requests `deny`
+ --> mem:/low.xini:4:1
+  |
+4 | computed: int = ${ 1 }
+  | ^^^^^^^^ first script form
+  |
+  | = help: request execution with `#scripts allow` in the header; the host must grant it
+  | = note: in file included from mem:/input.xini:2:10

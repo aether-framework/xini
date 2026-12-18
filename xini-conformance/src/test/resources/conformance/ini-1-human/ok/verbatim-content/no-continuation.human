@@ -1,0 +1,13 @@
+warning[XINI0022]: key b has no `=`; it is stored without a value
+ --> mem:/input.ini:2:5
+  |
+2 |     b
+  |     ^
+
+warning[XINI0022]: key y has no `=`; it is stored without a value
+ --> mem:/input.ini:5:3
+  |
+5 |   y
+  |   ^
+
+warning: 2 warnings emitted

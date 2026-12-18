@@ -1,0 +1,10 @@
+===
+empty-deprecation-on-function
+:error
+===
+#xini 1
+deprecated("") fn f() = 1
+---
+file complete=true
+error XINI1305 2:12
+warning XINI2015 2:1

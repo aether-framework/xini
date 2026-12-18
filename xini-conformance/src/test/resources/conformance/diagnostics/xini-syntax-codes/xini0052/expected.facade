@@ -1,0 +1,2 @@
+error XINI0052 mem:/input.xini:2:1-2:4
+  help: remove the line or write the comment as `# [...]`

@@ -1,0 +1,233 @@
+===
+temporals-001
+:ok
+===
+#xini 1
+v001 = 2026-10-06
+v002 = 0000-01-01
+v003 = 9999-12-31
+---
+v001 = temporal fixed date 2026-10-06 | 2026-10-06
+v002 = temporal fixed date 0000-01-01 | 0000-01-01
+v003 = temporal fixed date 9999-12-31 | 9999-12-31
+===
+temporals-002
+:ok
+===
+#xini 1
+v004 = 2024-02-29
+v005 = 2000-02-29
+v006 = 12:30
+---
+v004 = temporal fixed date 2024-02-29 | 2024-02-29
+v005 = temporal fixed date 2000-02-29 | 2000-02-29
+v006 = temporal fixed time 12:30 | 12:30
+===
+temporals-003
+:ok
+===
+#xini 1
+v007 = 00:00
+v008 = 12:30:00
+v009 = 12:30:15
+---
+v007 = temporal fixed time 00:00 | 00:00
+v008 = temporal fixed time 12:30 | 12:30:00
+v009 = temporal fixed time 12:30:15 | 12:30:15
+===
+temporals-004
+:ok
+===
+#xini 1
+v010 = 12:30:15.250
+v011 = 12:30:15.5
+v012 = 23:59:59.999999999
+---
+v010 = temporal fixed time 12:30:15.250 | 12:30:15.250
+v011 = temporal fixed time 12:30:15.500 | 12:30:15.5
+v012 = temporal fixed time 23:59:59.999999999 | 23:59:59.999999999
+===
+temporals-005
+:ok
+===
+#xini 1
+v013 = 2026-10-06T12:30
+v014 = 2026-10-06T12:30:00
+v015 = 2026-10-06T12:30:00Z
+---
+v013 = temporal fixed datetime 2026-10-06T12:30 | 2026-10-06T12:30
+v014 = temporal fixed datetime 2026-10-06T12:30 | 2026-10-06T12:30:00
+v015 = temporal fixed offsetdatetime 2026-10-06T12:30Z | 2026-10-06T12:30:00Z
+===
+temporals-006
+:ok
+===
+#xini 1
+v016 = 2026-10-06T12:30+02:00
+v017 = 2026-10-06T12:30:15.123456789-05:30
+v018 = 2026-10-06T12:30+18:00
+---
+v016 = temporal fixed offsetdatetime 2026-10-06T12:30+02:00 | 2026-10-06T12:30+02:00
+v017 = temporal fixed offsetdatetime 2026-10-06T12:30:15.123456789-05:30 | 2026-10-06T12:30:15.123456789-05:30
+v018 = temporal fixed offsetdatetime 2026-10-06T12:30+18:00 | 2026-10-06T12:30+18:00
+===
+temporals-007
+:ok
+===
+#xini 1
+v019 = 2026-10-06T12:30-18:00
+v020 = 2026-10-06T12:30-00:00
+v021 = 2026-13-45
+---
+v019 = temporal fixed offsetdatetime 2026-10-06T12:30-18:00 | 2026-10-06T12:30-18:00
+v020 = temporal fixed offsetdatetime 2026-10-06T12:30Z | 2026-10-06T12:30-00:00
+v021 = text fixed string - | 2026-13-45
+warning XINI1026 4:8
+===
+temporals-008
+:ok
+===
+#xini 1
+v022 = 2026-02-29
+v023 = 1900-02-29
+v024 = 2026-00-10
+---
+v022 = text fixed string - | 2026-02-29
+v023 = text fixed string - | 1900-02-29
+v024 = text fixed string - | 2026-00-10
+warning XINI1026 2:8
+warning XINI1026 3:8
+warning XINI1026 4:8
+===
+temporals-009
+:ok
+===
+#xini 1
+v025 = 2026-04-31
+v026 = 2026-10-00
+v027 = 24:00
+---
+v025 = text fixed string - | 2026-04-31
+v026 = text fixed string - | 2026-10-00
+v027 = text fixed string - | 24:00
+warning XINI1026 2:8
+warning XINI1026 3:8
+warning XINI1026 4:8
+===
+temporals-010
+:ok
+===
+#xini 1
+v028 = 12:60
+v029 = 23:59:60
+v030 = 99:99
+---
+v028 = text fixed string - | 12:60
+v029 = text fixed string - | 23:59:60
+v030 = text fixed string - | 99:99
+warning XINI1026 2:8
+warning XINI1026 3:8
+warning XINI1026 4:8
+===
+temporals-011
+:ok
+===
+#xini 1
+v031 = 2026-13-01T12:30
+v032 = 2026-10-06T24:00
+v033 = 2026-10-06T12:30+18:01
+---
+v031 = text fixed string - | 2026-13-01T12:30
+v032 = text fixed string - | 2026-10-06T24:00
+v033 = text fixed string - | 2026-10-06T12:30+18:01
+warning XINI1026 2:8
+warning XINI1026 3:8
+warning XINI1026 4:8
+===
+temporals-012
+:ok
+===
+#xini 1
+v034 = 2026-10-06T12:30+19:00
+v035 = 2026-10-06T12:30+02:60
+v036 = 2026-10-06t12:30
+---
+v034 = text fixed string - | 2026-10-06T12:30+19:00
+v035 = text fixed string - | 2026-10-06T12:30+02:60
+v036 = text fixed string - | 2026-10-06t12:30
+warning XINI1026 2:8
+warning XINI1026 3:8
+warning XINI1024 4:8
+===
+temporals-013
+:ok
+===
+#xini 1
+v037 = 2026-10-06T12:30z
+v038 = 2026-10-06 12:30
+v039 = 16:9
+---
+v037 = text fixed string - | 2026-10-06T12:30z
+v038 = text fixed string - | 2026-10-06 12:30
+v039 = text fixed string - | 16:9
+warning XINI1024 2:8
+===
+temporals-014
+:ok
+===
+#xini 1
+v040 = 1:30
+v041 = 12:30:15.
+v042 = 12:30:15.1234567890
+---
+v040 = text fixed string - | 1:30
+v041 = text fixed string - | 12:30:15.
+v042 = text fixed string - | 12:30:15.1234567890
+===
+temporals-015
+:ok
+===
+#xini 1
+v043 = 2026-10-6
+v044 = 26-10-06
+v045 = 2026/10/06
+---
+v043 = text fixed string - | 2026-10-6
+v044 = text fixed string - | 26-10-06
+v045 = text fixed string - | 2026/10/06
+===
+temporals-016
+:ok
+===
+#xini 1
+v046 = 12:30Z
+v047 = 2026-10-06T
+v048 = 2026-10-06T12
+---
+v046 = text fixed string - | 12:30Z
+v047 = text fixed string - | 2026-10-06T
+v048 = text fixed string - | 2026-10-06T12
+===
+temporals-017
+:ok
+===
+#xini 1
+v049 = 2026-10-06T12:30+02
+v050 = 2026-10-06T12:30+0200
+v051 = 2026-10-06Z
+---
+v049 = text fixed string - | 2026-10-06T12:30+02
+v050 = text fixed string - | 2026-10-06T12:30+0200
+v051 = text fixed string - | 2026-10-06Z
+===
+temporals-018
+:ok
+===
+#xini 1
+v052 = +2026-10-06
+v053 = 12:30:15,5
+v054 = 2026-13-45t12:30
+---
+v052 = text fixed string - | +2026-10-06
+v053 = text fixed string - | 12:30:15,5
+v054 = text fixed string - | 2026-13-45t12:30

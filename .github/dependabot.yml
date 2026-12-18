@@ -1,0 +1,73 @@
+version: 2
+updates:
+  # Maven dependencies and plugins
+  - package-ecosystem: "maven"
+    directory: "/"
+    target-branch: "develop"
+    # A version is proposed two weeks after its release, when a broken or compromised one is usually gone.
+    cooldown:
+      default-days: 14
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "java"
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    groups:
+      errorprone:
+        patterns:
+          - "com.google.errorprone:*"
+          - "de.splatgames.aether.styleguard.labs:*"
+        update-types:
+          - "minor"
+          - "patch"
+      testing:
+        patterns:
+          - "org.junit*"
+          - "org.assertj:*"
+          - "com.code-intelligence:*"
+        update-types:
+          - "minor"
+          - "patch"
+      maven-plugins:
+        patterns:
+          - "org.apache.maven.plugins:*"
+          - "com.puppycrawl.tools:*"
+        update-types:
+          - "minor"
+          - "patch"
+      build-plugins:
+        patterns:
+          - "org.sonatype.central:*"
+          - "org.owasp:*"
+          - "org.cyclonedx:*"
+          - "org.jacoco:*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "develop"
+    # A version is proposed two weeks after its release, when a broken or compromised one is usually gone.
+    cooldown:
+      default-days: 14
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "ci"
+      include: "scope"

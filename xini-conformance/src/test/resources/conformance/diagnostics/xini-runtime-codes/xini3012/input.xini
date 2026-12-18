@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { fn f(n: int) -> int = f(n + 1); }
+v: int = ${ f(0) }

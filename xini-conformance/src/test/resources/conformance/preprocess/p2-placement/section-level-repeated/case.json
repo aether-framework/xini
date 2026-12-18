@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "root": "input.xini", "host": {"symbols": {"TLS": true}}, "snapshots": ["graph", "diagnostics", "merged"]}

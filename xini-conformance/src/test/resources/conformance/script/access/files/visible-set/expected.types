@@ -1,0 +1,6 @@
+only = int data declared
+shared = string data
+up = int computed declared runs
+base_only = int data declared
+down = int computed declared runs
+value = string computed runs

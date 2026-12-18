@@ -1,0 +1,6 @@
+error[XINI1013]: key `a` occurs twice in this map
+ --> mem:/input.xini:2:14
+  |
+2 | m = { a = 1, a = 2 }
+  |       -      ^
+  |       first defined here

@@ -1,0 +1,240 @@
+===
+from-i8
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_float = ${ let x: i8 = -128; x.rounding_to<float>() }
+min_to_double = ${ let x: i8 = -128; x.rounding_to<double>() }
+max_to_float = ${ let x: i8 = 127; x.rounding_to<float>() }
+max_to_double = ${ let x: i8 = 127; x.rounding_to<double>() }
+hundred_to_float = ${ let x: i8 = 100; x.rounding_to<float>() }
+hundred_to_double = ${ let x: i8 = 100; x.rounding_to<double>() }
+---
+a.min_to_float = float -128.0
+a.min_to_double = double -128.0
+a.max_to_float = float 127.0
+a.max_to_double = double 127.0
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-i16
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_float = ${ let x: i16 = -32768; x.rounding_to<float>() }
+min_to_double = ${ let x: i16 = -32768; x.rounding_to<double>() }
+max_to_float = ${ let x: i16 = 32767; x.rounding_to<float>() }
+max_to_double = ${ let x: i16 = 32767; x.rounding_to<double>() }
+hundred_to_float = ${ let x: i16 = 100; x.rounding_to<float>() }
+hundred_to_double = ${ let x: i16 = 100; x.rounding_to<double>() }
+---
+a.min_to_float = float -32768.0
+a.min_to_double = double -32768.0
+a.max_to_float = float 32767.0
+a.max_to_double = double 32767.0
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-int
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_float = ${ let x: int = -2147483648; x.rounding_to<float>() }
+min_to_double = ${ let x: int = -2147483648; x.rounding_to<double>() }
+max_to_float = ${ let x: int = 2147483647; x.rounding_to<float>() }
+max_to_double = ${ let x: int = 2147483647; x.rounding_to<double>() }
+hundred_to_float = ${ let x: int = 100; x.rounding_to<float>() }
+hundred_to_double = ${ let x: int = 100; x.rounding_to<double>() }
+---
+a.min_to_float = float -2.1474836E9
+a.min_to_double = double -2.147483648E9
+a.max_to_float = float 2.1474836E9
+a.max_to_double = double 2.147483647E9
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-long
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_float = ${ let x: long = -9223372036854775808; x.rounding_to<float>() }
+min_to_double = ${ let x: long = -9223372036854775808; x.rounding_to<double>() }
+max_to_float = ${ let x: long = 9223372036854775807; x.rounding_to<float>() }
+max_to_double = ${ let x: long = 9223372036854775807; x.rounding_to<double>() }
+hundred_to_float = ${ let x: long = 100; x.rounding_to<float>() }
+hundred_to_double = ${ let x: long = 100; x.rounding_to<double>() }
+---
+a.min_to_float = float -9.223372E18
+a.min_to_double = double -9.223372036854776E18
+a.max_to_float = float 9.223372E18
+a.max_to_double = double 9.223372036854776E18
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-u8
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_float = ${ let x: u8 = 0; x.rounding_to<float>() }
+min_to_double = ${ let x: u8 = 0; x.rounding_to<double>() }
+max_to_float = ${ let x: u8 = 255; x.rounding_to<float>() }
+max_to_double = ${ let x: u8 = 255; x.rounding_to<double>() }
+hundred_to_float = ${ let x: u8 = 100; x.rounding_to<float>() }
+hundred_to_double = ${ let x: u8 = 100; x.rounding_to<double>() }
+---
+a.min_to_float = float 0.0
+a.min_to_double = double 0.0
+a.max_to_float = float 255.0
+a.max_to_double = double 255.0
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-u16
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_float = ${ let x: u16 = 0; x.rounding_to<float>() }
+min_to_double = ${ let x: u16 = 0; x.rounding_to<double>() }
+max_to_float = ${ let x: u16 = 65535; x.rounding_to<float>() }
+max_to_double = ${ let x: u16 = 65535; x.rounding_to<double>() }
+hundred_to_float = ${ let x: u16 = 100; x.rounding_to<float>() }
+hundred_to_double = ${ let x: u16 = 100; x.rounding_to<double>() }
+---
+a.min_to_float = float 0.0
+a.min_to_double = double 0.0
+a.max_to_float = float 65535.0
+a.max_to_double = double 65535.0
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-u32
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_float = ${ let x: u32 = 0; x.rounding_to<float>() }
+min_to_double = ${ let x: u32 = 0; x.rounding_to<double>() }
+max_to_float = ${ let x: u32 = 4294967295; x.rounding_to<float>() }
+max_to_double = ${ let x: u32 = 4294967295; x.rounding_to<double>() }
+hundred_to_float = ${ let x: u32 = 100; x.rounding_to<float>() }
+hundred_to_double = ${ let x: u32 = 100; x.rounding_to<double>() }
+---
+a.min_to_float = float 0.0
+a.min_to_double = double 0.0
+a.max_to_float = float 4.2949673E9
+a.max_to_double = double 4.294967295E9
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-u64
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_float = ${ let x: u64 = 0; x.rounding_to<float>() }
+min_to_double = ${ let x: u64 = 0; x.rounding_to<double>() }
+max_to_float = ${ let x: u64 = 18446744073709551615; x.rounding_to<float>() }
+max_to_double = ${ let x: u64 = 18446744073709551615; x.rounding_to<double>() }
+hundred_to_float = ${ let x: u64 = 100; x.rounding_to<float>() }
+hundred_to_double = ${ let x: u64 = 100; x.rounding_to<double>() }
+---
+a.min_to_float = float 0.0
+a.min_to_double = double 0.0
+a.max_to_float = float 1.8446744E19
+a.max_to_double = double 1.8446744073709552E19
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-float
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+half_to_float = ${ let x: float = 2.5; x.rounding_to<float>() }
+half_to_double = ${ let x: float = 2.5; x.rounding_to<double>() }
+minus_half_to_float = ${ let x: float = -2.5; x.rounding_to<float>() }
+minus_half_to_double = ${ let x: float = -2.5; x.rounding_to<double>() }
+three_to_float = ${ let x: float = 3.0; x.rounding_to<float>() }
+three_to_double = ${ let x: float = 3.0; x.rounding_to<double>() }
+nan_to_float = ${ let x: float = NaN; x.rounding_to<float>() }
+nan_to_double = ${ let x: float = NaN; x.rounding_to<double>() }
+inf_to_float = ${ let x: float = Infinity; x.rounding_to<float>() }
+inf_to_double = ${ let x: float = Infinity; x.rounding_to<double>() }
+minus_inf_to_float = ${ let x: float = -Infinity; x.rounding_to<float>() }
+minus_inf_to_double = ${ let x: float = -Infinity; x.rounding_to<double>() }
+max_to_float = ${ let x: float = 3.4028235e38; x.rounding_to<float>() }
+max_to_double = ${ let x: float = 3.4028235e38; x.rounding_to<double>() }
+minus_zero_to_float = ${ let x: float = -0.0; x.rounding_to<float>() }
+minus_zero_to_double = ${ let x: float = -0.0; x.rounding_to<double>() }
+---
+a.half_to_float = float 2.5
+a.half_to_double = double 2.5
+a.minus_half_to_float = float -2.5
+a.minus_half_to_double = double -2.5
+a.three_to_float = float 3.0
+a.three_to_double = double 3.0
+a.nan_to_float = float NaN
+a.nan_to_double = double NaN
+a.inf_to_float = float Infinity
+a.inf_to_double = double Infinity
+a.minus_inf_to_float = float -Infinity
+a.minus_inf_to_double = double -Infinity
+a.max_to_float = float 3.4028235E38
+a.max_to_double = double 3.4028234663852886E38
+a.minus_zero_to_float = float -0.0
+a.minus_zero_to_double = double -0.0
+===
+from-double
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+half_to_float = ${ let x: double = 2.5; x.rounding_to<float>() }
+half_to_double = ${ let x: double = 2.5; x.rounding_to<double>() }
+minus_half_to_float = ${ let x: double = -2.5; x.rounding_to<float>() }
+minus_half_to_double = ${ let x: double = -2.5; x.rounding_to<double>() }
+three_to_float = ${ let x: double = 3.0; x.rounding_to<float>() }
+three_to_double = ${ let x: double = 3.0; x.rounding_to<double>() }
+nan_to_float = ${ let x: double = NaN; x.rounding_to<float>() }
+nan_to_double = ${ let x: double = NaN; x.rounding_to<double>() }
+inf_to_float = ${ let x: double = Infinity; x.rounding_to<float>() }
+inf_to_double = ${ let x: double = Infinity; x.rounding_to<double>() }
+huge_to_float = ${ let x: double = 1e300; x.rounding_to<float>() }
+huge_to_double = ${ let x: double = 1e300; x.rounding_to<double>() }
+tenth_to_float = ${ let x: double = 0.1; x.rounding_to<float>() }
+tenth_to_double = ${ let x: double = 0.1; x.rounding_to<double>() }
+minus_zero_to_float = ${ let x: double = -0.0; x.rounding_to<float>() }
+minus_zero_to_double = ${ let x: double = -0.0; x.rounding_to<double>() }
+---
+a.half_to_float = float 2.5
+a.half_to_double = double 2.5
+a.minus_half_to_float = float -2.5
+a.minus_half_to_double = double -2.5
+a.three_to_float = float 3.0
+a.three_to_double = double 3.0
+a.nan_to_float = float NaN
+a.nan_to_double = double NaN
+a.inf_to_float = float Infinity
+a.inf_to_double = double Infinity
+a.huge_to_float = float Infinity
+a.huge_to_double = double 1.0E300
+a.tenth_to_float = float 0.1
+a.tenth_to_double = double 0.1
+a.minus_zero_to_float = float -0.0
+a.minus_zero_to_double = double -0.0

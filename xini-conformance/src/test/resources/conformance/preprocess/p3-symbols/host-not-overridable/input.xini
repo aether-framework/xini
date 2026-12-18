@@ -1,0 +1,6 @@
+#xini 1
+#define PROFILE "dev"
+#undef DEBUG
+#define os.family "x"
+#undef java.version
+#define MAX_WORKERS 1

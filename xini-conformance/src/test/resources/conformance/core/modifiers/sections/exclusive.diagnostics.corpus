@@ -1,0 +1,22 @@
+===
+open-final
+:error
+===
+#xini 1
+open [s]
+final [s]
+k = 1
+---
+error XINI1303 3:1
+warning XINI1203 3:8
+===
+final-open
+:error
+===
+#xini 1
+final [s]
+open [s]
+k = 1
+---
+error XINI1303 3:1
+warning XINI1203 3:7

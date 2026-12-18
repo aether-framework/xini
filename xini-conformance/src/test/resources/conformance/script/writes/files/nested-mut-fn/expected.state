@@ -1,0 +1,4 @@
+call a.outer(4) = none
+  a.x = int 4
+  a.y = int 5
+  unsaved a.x a.y

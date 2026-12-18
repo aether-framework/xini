@@ -1,0 +1,95 @@
+error[XINI1407]: includes nested deeper than 16
+ --> mem:/l16.xini:2:10
+  |
+2 | #include 'l17.xini'
+  |          ^^^^^^^^^^
+  |
+  | = help: raise the limit with `LoadLimits.withMaxIncludeDepth(int)`
+  | = note: mem:/l01.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'l01.xini'
+  |          ----------
+  | = note: mem:/l02.xini is included from here
+ ::: mem:/l01.xini:2:10
+  |
+2 | #include 'l02.xini'
+  |          ----------
+  | = note: mem:/l03.xini is included from here
+ ::: mem:/l02.xini:2:10
+  |
+2 | #include 'l03.xini'
+  |          ----------
+  | = note: mem:/l04.xini is included from here
+ ::: mem:/l03.xini:2:10
+  |
+2 | #include 'l04.xini'
+  |          ----------
+  | = note: mem:/l05.xini is included from here
+ ::: mem:/l04.xini:2:10
+  |
+2 | #include 'l05.xini'
+  |          ----------
+  | = note: mem:/l06.xini is included from here
+ ::: mem:/l05.xini:2:10
+  |
+2 | #include 'l06.xini'
+  |          ----------
+  | = note: mem:/l07.xini is included from here
+ ::: mem:/l06.xini:2:10
+  |
+2 | #include 'l07.xini'
+  |          ----------
+  | = note: mem:/l08.xini is included from here
+ ::: mem:/l07.xini:2:10
+  |
+2 | #include 'l08.xini'
+  |          ----------
+  | = note: mem:/l09.xini is included from here
+ ::: mem:/l08.xini:2:10
+  |
+2 | #include 'l09.xini'
+  |          ----------
+  | = note: mem:/l10.xini is included from here
+ ::: mem:/l09.xini:2:10
+  |
+2 | #include 'l10.xini'
+  |          ----------
+  | = note: mem:/l11.xini is included from here
+ ::: mem:/l10.xini:2:10
+  |
+2 | #include 'l11.xini'
+  |          ----------
+  | = note: mem:/l12.xini is included from here
+ ::: mem:/l11.xini:2:10
+  |
+2 | #include 'l12.xini'
+  |          ----------
+  | = note: mem:/l13.xini is included from here
+ ::: mem:/l12.xini:2:10
+  |
+2 | #include 'l13.xini'
+  |          ----------
+  | = note: mem:/l14.xini is included from here
+ ::: mem:/l13.xini:2:10
+  |
+2 | #include 'l14.xini'
+  |          ----------
+  | = note: mem:/l15.xini is included from here
+ ::: mem:/l14.xini:2:10
+  |
+2 | #include 'l15.xini'
+  |          ----------
+  | = note: mem:/l16.xini is included from here
+ ::: mem:/l15.xini:2:10
+  |
+2 | #include 'l16.xini'
+  |          ----------
+  | = note: framework code: AN0403
+  | = note: in file included from mem:/l15.xini:2:10
+  | = note: in file included from mem:/l14.xini:2:10
+  | = note: in file included from mem:/l13.xini:2:10
+  | = note: ... 10 more include levels ...
+  | = note: in file included from mem:/l02.xini:2:10
+  | = note: in file included from mem:/l01.xini:2:10
+  | = note: in file included from mem:/input.xini:2:10

@@ -1,0 +1,9 @@
+error[XINI3004]: index 5 out of range for length 2
+ --> mem:/input.xini:3:13
+  |
+3 | v: int = ${ [1, 2][5] }
+  |             ^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

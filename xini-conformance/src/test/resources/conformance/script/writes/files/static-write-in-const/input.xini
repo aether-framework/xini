@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script {
+  const C: int = { root.a.k = 2; 1 };
+}
+[a]
+k: int = 1

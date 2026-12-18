@@ -1,0 +1,7 @@
+error[XINI1201]: key `a` is defined twice in this file
+ --> mem:/input.xini:3:1
+  |
+2 | a = 1
+  | - first defined here
+3 | a = 2
+  | ^

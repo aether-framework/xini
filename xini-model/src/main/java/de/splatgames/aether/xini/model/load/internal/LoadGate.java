@@ -1,0 +1,299 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.model.load.internal;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.load.LoadProblem;
+import de.splatgames.aether.nodes.source.load.LoadResult;
+import de.splatgames.aether.nodes.source.resource.ResourceLookup;
+import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.nodes.source.resource.ResourceSnapshot;
+import de.splatgames.aether.xini.model.load.LoadLimits;
+import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.model.source.FileRead;
+import de.splatgames.aether.xini.model.source.XiniFileImage;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Blocking;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+
+/**
+ * Gates graph loads before parsing so file-count and total-byte limits bound retained input.
+ *
+ * <p>One instance belongs to one graph execution and is confined to its resolving thread. It memoizes every answer by
+ * canonical resource identity. Once one file crosses the total-byte limit, every later new file is refused without a
+ * read, making the outcome independent of later file sizes.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Internal
+public final class LoadGate implements ResourceResolver {
+
+    /**
+     * Load snapshot shared by the complete graph.
+     */
+    @NotNull
+    private final ResourceSnapshot resources;
+    /**
+     * Finite graph limits.
+     */
+    @NotNull
+    private final LoadLimits limits;
+    /**
+     * Optional query inputs replacing file content after resolution.
+     */
+    @NotNull
+    private final Function<ResourceId, @Nullable XiniFileImage> seeded;
+    /**
+     * Memoized gate answers.
+     */
+    @NotNull
+    private final Map<ResourceId, LoadResult> answers = new HashMap<>();
+    /**
+     * Images admitted for parsing.
+     */
+    @NotNull
+    private final Map<ResourceId, XiniFileImage> images = new HashMap<>();
+    /**
+     * Budget refusals by target identity.
+     */
+    @NotNull
+    private final Map<ResourceId, Refusal> refusals = new HashMap<>();
+    /**
+     * Underlying read failures by target identity.
+     */
+    @NotNull
+    private final Map<ResourceId, FileRead.Failed> failures = new HashMap<>();
+    /**
+     * Number of admitted files, including the root.
+     */
+    private int files = 1;
+    /**
+     * Raw bytes admitted so far.
+     */
+    private long total;
+    /**
+     * Whether a file has crossed the total-byte limit.
+     */
+    private boolean tripped;
+
+    /**
+     * Creates a fresh gate for one graph execution.
+     *
+     * @param resources one load's resource snapshot
+     * @param limits finite load limits
+     * @param rootBytes raw bytes of the already admitted root
+     * @param seeded query input lookup for resolved identities
+     * @throws NullPointerException if a reference argument is {@code null}
+     * @throws IllegalArgumentException if {@code rootBytes} is negative
+     */
+    public LoadGate(@NotNull final ResourceSnapshot resources, @NotNull final LoadLimits limits,
+                    final long rootBytes,
+                    @NotNull final Function<ResourceId, @Nullable XiniFileImage> seeded) {
+        this.resources = Objects.requireNonNull(resources, "resources");
+        this.limits = Objects.requireNonNull(limits, "limits");
+        this.seeded = Objects.requireNonNull(seeded, "seeded");
+        if (rootBytes < 0) {
+            throw new IllegalArgumentException("rootBytes must not be negative: " + rootBytes);
+        }
+        this.total = rootBytes;
+    }
+
+    /**
+     * Delegates resolution unchanged to the load snapshot.
+     *
+     * @param request language-level request
+     * @param base containing resource, or {@code null}
+     * @return memoized lookup result
+     * @throws NullPointerException if {@code request} is {@code null}
+     */
+    @NotNull
+    @Blocking
+    @Override
+    public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
+        return this.resources.resolve(request, base);
+    }
+
+    /**
+     * Loads or refuses one canonical target and memoizes the exact answer instance.
+     *
+     * @param resource target identity
+     * @param cancellation cooperative cancellation token
+     * @return admitted text or a loading problem
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Blocking
+    @Override
+    public LoadResult load(@NotNull final ResourceId resource, @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(resource, "resource");
+        Objects.requireNonNull(cancellation, "cancellation");
+        cancellation.checkCancelled();
+        final LoadResult previous = this.answers.get(resource);
+        if (previous != null) {
+            return previous;
+        }
+        if (this.files == this.limits.maxFiles()) {
+            return this.refuse(resource, Refusal.FILES, this.limits.maxFiles());
+        }
+        if (this.tripped) {
+            return this.refuse(resource, Refusal.TOTAL, this.limits.maxTotalBytes());
+        }
+
+        final XiniFileImage seed = this.seeded.apply(resource);
+        final LoadResult result;
+        final XiniFileImage image;
+        if (seed != null) {
+            if (!seed.resource().equals(resource)) {
+                return this.failImage(resource, seed, LoadProblem.Kind.IO,
+                        "seeded file identity does not match the requested file", -1);
+            }
+            if (seed.size() > this.limits.maxFileBytes()
+                    || seed.text().length() > this.limits.maxFileBytes()) {
+                return this.failImage(resource, seed, LoadProblem.Kind.TOO_LARGE,
+                        "more than " + this.limits.maxFileBytes() + " bytes", this.limits.maxFileBytes());
+            }
+            image = seed;
+            result = new LoadResult.Loaded(seed.text(), seed.charset(), false);
+        } else {
+            result = this.resources.load(resource, cancellation);
+            final FileRead read = XiniResolvers.read(this.resources, resource, cancellation);
+            if (read instanceof final FileRead.Failed failed) {
+                this.failures.put(resource, failed);
+                this.answers.put(resource, result);
+                return result;
+            }
+            image = ((FileRead.Loaded) read).image();
+            if (image.size() > this.limits.maxFileBytes()) {
+                return this.failImage(resource, image, LoadProblem.Kind.TOO_LARGE,
+                        "more than " + this.limits.maxFileBytes() + " bytes", this.limits.maxFileBytes());
+            }
+        }
+
+        if (image.size() > this.limits.maxTotalBytes() - this.total) {
+            this.tripped = true;
+            return this.refuse(resource, Refusal.TOTAL, this.limits.maxTotalBytes());
+        }
+        this.files++;
+        this.total += image.size();
+        this.images.put(resource, image);
+        this.answers.put(resource, result);
+        return result;
+    }
+
+    /**
+     * Returns an image admitted for parsing without starting a read.
+     *
+     * @param resource canonical target identity
+     * @return admitted image, or {@code null}
+     * @throws NullPointerException if {@code resource} is {@code null}
+     */
+    @Nullable
+    public XiniFileImage image(@NotNull final ResourceId resource) {
+        return this.images.get(Objects.requireNonNull(resource, "resource"));
+    }
+
+    /**
+     * Returns the budget that refused a target.
+     *
+     * @param resource canonical target identity
+     * @return refusal kind, or {@code null}
+     * @throws NullPointerException if {@code resource} is {@code null}
+     */
+    @Nullable
+    public Refusal refusal(@NotNull final ResourceId resource) {
+        return this.refusals.get(Objects.requireNonNull(resource, "resource"));
+    }
+
+    /**
+     * Returns the underlying read failure of a target.
+     *
+     * @param resource canonical target identity
+     * @return read failure, or {@code null}
+     * @throws NullPointerException if {@code resource} is {@code null}
+     */
+    @Nullable
+    public FileRead.Failed failure(@NotNull final ResourceId resource) {
+        return this.failures.get(Objects.requireNonNull(resource, "resource"));
+    }
+
+    /**
+     * Creates and stores one budget refusal.
+     *
+     * @param resource refused target
+     * @param refusal refusal classification
+     * @param limit configured limiting value
+     * @return stored failed load result
+     */
+    @NotNull
+    private LoadResult refuse(@NotNull final ResourceId resource, @NotNull final Refusal refusal,
+                              final long limit) {
+        final LoadProblem problem = new LoadProblem(resource.canonical(), LoadProblem.Kind.TOO_LARGE, limit,
+                "load budget");
+        final LoadResult result = new LoadResult.Failed(problem, null);
+        this.refusals.put(resource, refusal);
+        this.answers.put(resource, result);
+        return result;
+    }
+
+    /**
+     * Creates and stores a failure caused by an image that the gate cannot admit.
+     *
+     * @param resource requested target
+     * @param image decoded or seeded image
+     * @param kind loading-problem kind
+     * @param detail stable failure detail
+     * @param byteOffset applicable offset or limit
+     * @return stored failed load result
+     */
+    @NotNull
+    private LoadResult failImage(@NotNull final ResourceId resource, @NotNull final XiniFileImage image,
+                                 @NotNull final LoadProblem.Kind kind, @NotNull final String detail,
+                                 final long byteOffset) {
+        final LoadProblem problem = new LoadProblem(resource.canonical(), kind, byteOffset, detail);
+        final LoadResult result = new LoadResult.Failed(problem, null);
+        this.failures.put(resource, new FileRead.Failed(resource, problem, image.charset()));
+        this.answers.put(resource, result);
+        return result;
+    }
+
+    /**
+     * Identifies which graph-wide budget refused a target.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    @ApiStatus.Internal
+    public enum Refusal {
+        /**
+         * The target would exceed the distinct-file limit.
+         */
+        FILES,
+        /**
+         * The target would exceed the total-byte limit.
+         */
+        TOTAL
+    }
+}

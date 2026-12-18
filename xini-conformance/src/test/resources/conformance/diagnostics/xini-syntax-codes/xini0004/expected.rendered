@@ -1,0 +1,5 @@
+warning[XINI0004]: `#xini` on line 1 is a comment; the marker is only recognised on the first line, or on the second after a `#!` line
+ --> mem:/settings.ini:1:2
+  |
+1 |  #xini 1
+  |  ^^^^^^^

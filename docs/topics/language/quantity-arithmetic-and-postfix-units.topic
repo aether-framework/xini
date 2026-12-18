@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="quantity-arithmetic-and-postfix-units" title="Quantity arithmetic and postfix units">
+    <link-summary>Look up what a script can compute with quantities such as 40t, which type the result has, and which mistake reports which code.</link-summary>
+    <show-structure for="chapter" depth="2"/>
+    <p>Each entry is one rule for a <tooltip term="quantity type">quantity type</tooltip> in scripts, the code a
+        mistake reports, and the <tooltip term="conformance case">conformance case</tooltip> that proves it. Ids start in
+        <code>script/quantity/</code>; a column head names the directory or file of its cells, and
+        <code>#</code> marks a case.</p>
+    <chapter title="Arithmetic" id="arithmetic">
+        <p>The names in the cases have the following types.</p>
+        <table>
+            <tr><td>Names</td><td>Type</td><td>Base type</td></tr>
+            <tr><td><code>a</code>, <code>b</code>, <code>m</code></td><td><code>Ticks</code></td><td><code>long</code></td></tr>
+            <tr><td><code>p</code>, <code>q</code></td><td><code>Px</code></td><td><code>u16</code></td></tr>
+            <tr><td><code>n</code>, <code>i</code>, <code>k</code></td><td><code>long</code>, <code>int</code>, <code>u16</code></td><td>Not applicable</td></tr>
+        </table>
+        <p>The following table lists the operations that give a result. A scalar factor or divisor must have the
+            base type.</p>
+        <table>
+            <tr><td>Expression</td><td>Result</td><td>Case in <code>types/arithmetic.types</code></td></tr>
+            <tr><td><code>a + b</code>, <code>a - b</code>, <code>-a</code>, <code>a % b</code></td><td><code>Ticks</code></td><td><code>#arith-table-1</code>, <code>#arith-table-2</code>, <code>#arith-table-5</code>, <code>#arith-table-21</code></td></tr>
+            <tr><td><code>a * n</code>, <code>n * a</code>, <code>a * 3</code>, <code>a / n</code>, <code>p * k</code></td><td>The quantity type</td><td><code>#arith-table-9</code>, <code>#arith-table-10</code>, <code>#arith-table-11</code>, <code>#arith-table-16</code>, <code>#arith-table-13</code></td></tr>
+            <tr id="quotient"><td><code>a / b</code>, <code>p / q</code></td><td>The base type: <code>long</code>, <code>u16</code></td><td><code>#arith-table-19</code>, <code>#arith-table-20</code></td></tr>
+            <tr><td><code>a +% b</code>, <code>a -| b</code>, <code>a *% n</code>, <code>n *| a</code></td><td>The quantity type</td><td><code>#arith-table-23</code> to <code>#arith-table-35</code></td></tr>
+            <tr><td><code>a == b</code>, <code>a &lt; b</code>, <code>p &gt;= q</code></td><td><code>boolean</code></td><td><code>#arith-table-36</code> to <code>#arith-table-41</code></td></tr>
+            <tr><td><code>m += b</code>, <code>m -= 3sec</code>, <code>m *= n</code>, <code>m /= 2</code>, <code>m %= b</code></td><td>Accepted on a <code>let mut m: Ticks</code></td><td><code>#arith-table-77</code></td></tr>
+        </table>
+        <p>The following table lists the operations that are errors.</p>
+        <table>
+            <tr><td>You wrote</td><td>Code</td><td>Case in <code>types/arithmetic.diagnostics</code></td></tr>
+            <tr id="mix"><td><code>a + 5</code>, <code>a + 2s</code>, <code>a + p</code>, <code>a % n</code></td><td><a href="script-diagnostics.topic" anchor="XINI2302"><code>XINI2302</code></a></td><td><code>#arith-table-42</code>, <code>#arith-table-45</code>, <code>#arith-table-44</code>, <code>#arith-table-48</code></td></tr>
+            <tr><td><code>a * i</code> with <code>i: int</code>, <code>a * 1.5</code>, <code>p * n</code></td><td><code>XINI2302</code>; the scalar is not the base type</td><td><code>#arith-table-49</code>, <code>#arith-table-50</code>, <code>#arith-table-51</code></td></tr>
+            <tr id="undefined"><td><code>a * b</code>, <code>n / a</code>, <code>a &amp; b</code>, <code>a &lt;&lt; n</code>, <code>p | q</code></td><td><a href="script-diagnostics.topic" anchor="XINI2307"><code>XINI2307</code></a></td><td><code>#arith-table-52</code>, <code>#arith-table-53</code>, <code>#arith-table-54</code>, <code>#arith-table-69</code>, <code>#arith-table-71</code></td></tr>
+            <tr id="negation"><td><code>-p</code>, <code>-(5px)</code> on the unsigned base <code>u16</code></td><td><a href="script-diagnostics.topic" anchor="XINI2314"><code>XINI2314</code></a></td><td><code>#arith-table-7</code>, <code>#arith-table-8</code></td></tr>
+            <tr><td><code>m *= b</code>, <code>m /= b</code>, <code>m += 5</code> on a <code>let mut m: Ticks</code></td><td><code>XINI2307</code>, <a href="script-diagnostics.topic" anchor="XINI2301"><code>XINI2301</code></a>, <code>XINI2302</code></td><td><code>#arith-table-78</code></td></tr>
+        </table>
+        <p>Durations and sizes follow the same rules. <code>2 * 30s</code> and <code>-30s</code> are durations, and
+            <code>1KB - 2KB</code> is a size (<code>arithmetic.types#arith-table-64</code> to <code>#arith-table-66</code>). The literal <code>-1KB</code> is <a href="script-diagnostics.topic" anchor="XINI2303"><code>XINI2303</code></a>, because a size has no
+            sign (<code>arithmetic.diagnostics#arith-table-68</code>).</p>
+    </chapter>
+    <chapter title="Unit literals in scripts" id="unit-literals">
+        <p>A <tooltip term="unit literal">unit literal</tooltip> such as <code>40t</code> takes its type from the
+            expected type or the other operand. Otherwise it takes the one type in scope that declares its units.
+            Two types in the following case declare
+            <code>sec</code>:</p>
+        <code-block lang="ini" src="samples/lg-script-quantities-literal-other-operand.xini"/>
+        <include from="lib.topic" element-id="types-legend"/>
+        <code-block lang="plain text" src="samples/lg-script-quantities-literal-other-operand-expected.txt"/>
+        <p>In each line, the other operand decides whether <code>sec</code> means 20 ticks or 24 frames. The following
+            table lists the other rules.</p>
+        <table>
+            <tr><td>Literal</td><td>Result</td><td>Case in <code>types/</code></td></tr>
+            <tr><td><code>a: Ticks = ${ 3sec }</code>, <code>b: Frames = ${ 3sec }</code></td><td>The declared type of each key</td><td><code>literals.types#literal-expected</code></td></tr>
+            <tr><td><code>1minute30sec</code>, <code>3sec + 1minute</code></td><td><code>Ticks</code>, the one type with both units</td><td><code>literals.types#literal-unique-pair</code></td></tr>
+            <tr><td><code>2.5heart</code>, <code>-1minute30sec</code></td><td>Accepted; the count of base units is whole</td><td><code>literals.types#literal-fraction</code></td></tr>
+            <tr id="ambiguous"><td><code>let x = 3sec;</code>, <code>3sec &lt; 4sec</code></td><td><a href="script-diagnostics.topic" anchor="XINI2212"><code>XINI2212</code></a>; nothing decides the type</td><td><code>literals.diagnostics#literal-ambiguous</code>, <code>#literal-ambiguous-1</code></td></tr>
+            <tr id="unit-not-in-scope"><td><code>30secs</code>, <code>2hours</code>, <code>1minute5hp</code>, or <code>1sec</code> with no quantity type</td><td><a href="script-diagnostics.topic" anchor="XINI2211"><code>XINI2211</code></a></td><td><code>literals.diagnostics#literal-unknown-1</code>, <code>#literal-unknown-4</code>, <code>#literal-unknown-mixed</code>, <code>#literal-no-quantity-type-1</code></td></tr>
+            <tr><td><code>let h: Health = 40t;</code>, <code>let t: Ticks = 30s;</code></td><td><code>XINI2301</code></td><td><code>literals.diagnostics#literal-mismatch</code></td></tr>
+            <tr id="malformed-literal"><td><code>0.5hp</code>, <code>30sec1minute</code>, <code>1.5minute30sec</code></td><td><a href="script-diagnostics.topic" anchor="XINI2324"><code>XINI2324</code></a></td><td><code>literals.diagnostics#literal-not-whole</code>, <code>#literal-order</code>, <code>#literal-fraction-not-last</code></td></tr>
+            <tr><td><code>128q</code> for <code>unit Q: i8</code>, <code>-5px</code> for <code>Px</code></td><td><code>XINI2303</code></td><td><code>literals.diagnostics#literal-range-10</code>, <code>#literal-negative-unsigned</code></td></tr>
+            <tr><td><code>40t_x</code>, <code>1h30</code>, <code>1e3s</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2010"><code>XINI2010</code></a></td><td><code>script/quantity/lexing/malformed.diagnostics#identifier-behind-unit</code>, <code>#trailing-amount</code>, <code>#exponent-unit</code></td></tr>
+        </table>
+        <p>Declaring a quantity type and writing unit literals as values is part of
+            <a href="quantity-types-and-unit-literals.topic">Quantity types and unit literals</a>.</p>
+    </chapter>
+    <chapter title="Postfix units" id="postfix-units">
+        <p>The postfix form <code>e.u</code> counts the integer <code>e</code> in the unit <code>u</code>, so
+            <code>n.sec</code> equals <code>n * 1sec</code>. A unit of <code>duration</code> or <code>size</code> is
+            looked up first, then the expected type, the other operand and the types in scope.</p>
+        <code-block lang="ini" src="samples/lg-script-quantities-postfix-variable.xini"/>
+        <p>Both receivers widen to the base type <code>long</code>, and both results are <code>Ticks</code>:</p>
+        <code-block lang="plain text" src="samples/lg-script-quantities-postfix-variable-expected.txt"/>
+        <p>A receiver that is no integer, or that the base type cannot hold, is an error:</p>
+        <code-block lang="ini" src="samples/lg-script-quantities-postfix-decimal-receiver.xini"/>
+        <p>Each diagnostics line gives the severity, the code and the line and column.</p>
+        <code-block lang="plain text" src="samples/lg-script-quantities-postfix-decimal-receiver-expected.txt"/>
+        <p>Error <a href="script-diagnostics.topic" anchor="XINI2323"><code>XINI2323</code></a> points at the receiver <code>x</code>. The following table lists the other postfix
+            rules.</p>
+        <table>
+            <tr><td>Expression</td><td>Result</td><td>Case in <code>types/</code></td></tr>
+            <tr><td><code>30.sec</code>, <code>3_000_000_000.t</code></td><td><code>Ticks</code>; a literal receiver takes the base type</td><td><code>postfix.types#postfix-integer-literal</code></td></tr>
+            <tr><td><code>30.s</code>, <code>n.MiB</code></td><td><code>duration</code>, <code>size</code></td><td><code>postfix.types#postfix-built-in-units</code></td></tr>
+            <tr><td><code>n.px</code> with <code>n: long</code> and <code>Px</code> over <code>u16</code></td><td><code>XINI2323</code></td><td><code>postfix.diagnostics#postfix-receiver-too-wide</code></td></tr>
+            <tr id="postfix-unknown"><td><code>5.secs</code>, or <code>30.sec</code> with no type that declares <code>sec</code></td><td><a href="script-diagnostics.topic" anchor="XINI2209"><code>XINI2209</code></a></td><td><code>postfix.diagnostics#postfix-unknown-unit</code>, <code>script/quantity/lexing/number-dots.diagnostics#postfix-unit-shape</code></td></tr>
+            <tr><td><code>30.sec</code> after <code>use app.game::Ticks;</code></td><td><code>Ticks</code> of the other file</td><td><code>files/use-allow</code>, <code>files/use-renamed</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Members" id="members">
+        <p>A quantity type has constants, constructors and a few methods. Its value converts to a number only
+            through <code>count()</code>.</p>
+        <table>
+            <tr><td>Member</td><td>Result</td><td>Case in <code>types/</code></td></tr>
+            <tr><td><code>Ticks::ZERO</code>, <code>Ticks::MIN</code>, <code>Px::MAX</code></td><td>The quantity type</td><td><code>members.types#constants</code></td></tr>
+            <tr><td><code>Ticks::sec(3)</code></td><td><code>Ticks</code>; the same as <code>3sec</code></td><td><code>members.types#constants</code></td></tr>
+            <tr><td><code>b.count()</code>, <code>p.count()</code></td><td>The base type: <code>long</code>, <code>u16</code></td><td><code>members.types#count</code></td></tr>
+            <tr><td><code>min(a, b)</code>, <code>max</code>, <code>clamp</code>, <code>[a, b].sorted()</code></td><td>The quantity type</td><td><code>members.types#ordering-builtins-1</code> to <code>#ordering-builtins-4</code></td></tr>
+            <tr><td><code>a.to_string()</code>, <code>"\{a}"</code></td><td><code>string</code></td><td><code>members.types#ordering-builtins-5</code>, <code>#ordering-builtins-6</code></td></tr>
+            <tr id="no-conversion"><td><code>(40t).to&lt;long&gt;()</code>, <code>p.try_to&lt;int&gt;()</code></td><td><a href="script-diagnostics.topic" anchor="XINI2321"><code>XINI2321</code></a>; use <code>count()</code></td><td><code>members.diagnostics#to-conversion</code>, <code>#to-conversion-1</code></td></tr>
+            <tr><td><code>a.count(1)</code></td><td><a href="script-diagnostics.topic" anchor="XINI2305"><code>XINI2305</code></a></td><td><code>members.diagnostics#count-1</code></td></tr>
+            <tr><td><code>Ticks::FOO</code>, <code>Ticks::hp(1)</code></td><td><code>XINI2209</code>, <code>XINI2211</code></td><td><code>members.diagnostics#constants-1</code>, <code>#constants-2</code></td></tr>
+        </table>
+        <p>A <code>match</code> on a quantity without a <code>_</code> arm is <a href="script-diagnostics.topic" anchor="XINI2401"><code>XINI2401</code></a>
+            (<code>members.diagnostics#match-catch-all</code>). A range pattern is <a href="script-diagnostics.topic" anchor="XINI2405"><code>XINI2405</code></a> (<code>#match-range</code>).</p>
+        <p>An <code>impl</code> block for a quantity type is <a href="script-diagnostics.topic" anchor="XINI2208"><code>XINI2208</code></a> (<code>#impl-quantity</code>).</p>
+    </chapter>
+    <chapter title="Quantity types across files" id="across-files">
+        <p>A quantity type belongs to the file that declares it. Two types with the same name are two types. The
+            included file <path>base.xini</path> declares a public <code>Ticks</code>:</p>
+        <code-block lang="ini" src="samples/lg-script-quantities-two-files-base.xini"/>
+        <p>The root file <path>input.xini</path> declares its own <code>Ticks</code> and imports the other as
+            <code>BT</code>:</p>
+        <code-block lang="ini" src="samples/lg-script-quantities-two-files.xini"/>
+        <p>Each diagnostics line gives the severity, the code and the site.</p>
+        <code-block lang="plain text" src="samples/lg-script-quantities-two-files-diagnostics.txt"/>
+        <p><code>XINI2302</code> stands at <code>a + bt</code> of line 9 and at <code>a == bt</code> of line 10, and
+            <code>XINI2301</code> at the argument <code>bt</code> of line 11. The following table lists the other rules, each a
+            directory of <code>types/files</code>.</p>
+        <table>
+            <tr><td>Situation</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>use app.base::Ticks;</code> or a key typed <code>app.base::Beats</code></td><td>The type of the other file</td><td><code>import</code>, <code>literal-expected-5</code></td></tr>
+            <tr id="not-public"><td><code>use</code> of a type without <code>pub</code></td><td><a href="script-diagnostics.topic" anchor="XINI2204"><code>XINI2204</code></a></td><td><code>private-use</code></td></tr>
+            <tr><td>A key typed with a type without <code>pub</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1132"><code>XINI1132</code></a></td><td><code>private-qualified</code></td></tr>
+            <tr><td><code>use</code> of a module that no include reaches</td><td><a href="script-diagnostics.topic" anchor="XINI2513"><code>XINI2513</code></a></td><td><code>module-not-visible</code></td></tr>
+            <tr><td>An imported and an own type both declare the unit</td><td><code>XINI2212</code></td><td><code>ambiguous-unit</code></td></tr>
+            <tr><td><code>override wait = ${ 80t }</code> for a lower <code>wait: Ticks</code></td><td>The lower type; no <code>use</code> needed</td><td><code>override-without-use</code></td></tr>
+            <tr><td>A type of a file whose scripts do not run</td><td>Usable</td><td><code>use-deny</code>, <code>use-text</code></td></tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="script-syntax.topic"/>
+            <a href="script-types.topic"/>
+            <a href="script-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

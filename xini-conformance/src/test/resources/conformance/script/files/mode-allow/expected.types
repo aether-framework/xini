@@ -1,0 +1,3 @@
+app.port = int data declared
+app.sum = int computed runs
+app.bad = int computed declared runs

@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+[server]
+cores: int = 8
+workers: int = ${ clamp(self.cores * 2, 2, 64) }
+scheme: string = "https"
+host: string = "example.org"
+url: string = ${ let s = self.scheme; "\{s}://\{self.host}/" }
+banner = ${
+    let n = self.workers;
+    if n > 16 { "large" } else { "small" }
+}

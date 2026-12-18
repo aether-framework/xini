@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ self."a\q" }

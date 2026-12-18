@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+#include 'low.xini'
+[mid]
+v: int = ${ 2 }

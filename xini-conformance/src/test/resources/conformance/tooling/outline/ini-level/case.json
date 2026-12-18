@@ -1,0 +1,8 @@
+{
+  "level": "ini",
+  "expect": "ok",
+  "snapshots": [
+    "folding",
+    "outline"
+  ]
+}

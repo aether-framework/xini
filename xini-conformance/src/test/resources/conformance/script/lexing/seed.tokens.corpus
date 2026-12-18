@@ -1,0 +1,76 @@
+===
+inline-expression
+:ok
+===
+#xini 1
+#scripts allow
+sum = ${ 1 + 2 }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "sum"
+WHITESPACE 3:4 "\u{0020}"
+EQUALS 3:5 "="
+WHITESPACE 3:6 "\u{0020}"
+SCRIPT_OPEN 3:7 "${"
+WHITESPACE 3:9 "\u{0020}"
+INT_LITERAL 3:10 "1"
+WHITESPACE 3:11 "\u{0020}"
+PLUS 3:12 "+"
+WHITESPACE 3:13 "\u{0020}"
+INT_LITERAL 3:14 "2"
+WHITESPACE 3:15 "\u{0020}"
+SCRIPT_CLOSE 3:16 "}"
+EOF 3:17 ""
+===
+script-block
+:ok
+===
+#xini 1
+#scripts allow
+script { fn twice(x: int) -> int { x * 2 } }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KW_SCRIPT 3:1 "script"
+WHITESPACE 3:7 "\u{0020}"
+L_BRACE 3:8 "{"
+WHITESPACE 3:9 "\u{0020}"
+FN 3:10 "fn"
+WHITESPACE 3:12 "\u{0020}"
+IDENT 3:13 "twice"
+L_PAREN 3:18 "("
+IDENT 3:19 "x"
+COLON 3:20 ":"
+WHITESPACE 3:21 "\u{0020}"
+IDENT 3:22 "int"
+R_PAREN 3:25 ")"
+WHITESPACE 3:26 "\u{0020}"
+ARROW 3:27 "->"
+WHITESPACE 3:29 "\u{0020}"
+IDENT 3:30 "int"
+WHITESPACE 3:33 "\u{0020}"
+L_BRACE 3:34 "{"
+WHITESPACE 3:35 "\u{0020}"
+IDENT 3:36 "x"
+WHITESPACE 3:37 "\u{0020}"
+STAR 3:38 "*"
+WHITESPACE 3:39 "\u{0020}"
+INT_LITERAL 3:40 "2"
+WHITESPACE 3:41 "\u{0020}"
+R_BRACE 3:42 "}"
+WHITESPACE 3:43 "\u{0020}"
+R_BRACE 3:44 "}"
+EOF 3:45 ""

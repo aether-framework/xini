@@ -1,0 +1,4 @@
+call a.w() = int 21
+  a.x = int 7
+  a.double = int 14
+  unsaved a.x

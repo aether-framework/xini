@@ -1,0 +1,9 @@
+#xini 1
+#define P "a"
+#define P "a"
+#define Q 1
+#define Q 2
+#undef Q
+#define Q 3
+#undef NOPE
+k = ${Q}

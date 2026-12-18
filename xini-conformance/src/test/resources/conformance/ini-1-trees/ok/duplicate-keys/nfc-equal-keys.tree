@@ -1,0 +1,19 @@
+FILE@0..20
+  ROOT_SECTION@0..20
+    ENTRY@0..9
+      KEY_TEXT@0..4 "café"
+      WHITESPACE@4..5 " "
+      EQUALS@5..6 "="
+      WHITESPACE@6..7 " "
+      PLAIN_VALUE@7..9
+        BARE_VALUE@7..8 "1"
+        NEWLINE@8..9 "\n"
+    ENTRY@9..20
+      KEY_TEXT@9..14 "café"
+      WHITESPACE@14..15 " "
+      EQUALS@15..16 "="
+      WHITESPACE@16..17 " "
+      PLAIN_VALUE@17..20
+        BARE_VALUE@17..19 "é"
+        NEWLINE@19..20 "\n"
+  EOF@20..20 ""

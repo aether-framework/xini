@@ -1,0 +1,7 @@
+error[XINI1501]: module names in the namespace `xini` are reserved
+ --> mem:/input.xini:2:9
+  |
+2 | #module xini.core
+  |         ^^^^^^^^^
+  |
+  | = help: choose a first part other than `xini`

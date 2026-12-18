@@ -1,0 +1,4 @@
+a = integer fixed u16 300 | 300
+d = boolean fixed boolean true | true
+e = text fixed string - | 300
+f = float fixed double 300.0 | 300

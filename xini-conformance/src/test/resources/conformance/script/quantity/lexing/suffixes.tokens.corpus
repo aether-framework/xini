@@ -1,0 +1,416 @@
+===
+number-long
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 42L }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+INT_LITERAL 3:8 "42L"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""
+===
+number-float
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1.5F }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+FLOAT_LITERAL 3:8 "1.5F"
+WHITESPACE 3:12 "\u{0020}"
+SCRIPT_CLOSE 3:13 "}"
+EOF 3:14 ""
+===
+number-double
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 30d }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+FLOAT_LITERAL 3:8 "30d"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""
+===
+duration
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 30s }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+DURATION_LITERAL 3:8 "30s"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""
+===
+duration-compound
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1h30min }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+DURATION_LITERAL 3:8 "1h30min"
+WHITESPACE 3:15 "\u{0020}"
+SCRIPT_CLOSE 3:16 "}"
+EOF 3:17 ""
+===
+size
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 512MiB }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+SIZE_LITERAL 3:8 "512MiB"
+WHITESPACE 3:14 "\u{0020}"
+SCRIPT_CLOSE 3:15 "}"
+EOF 3:16 ""
+===
+size-zero
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 0B }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+SIZE_LITERAL 3:8 "0B"
+WHITESPACE 3:10 "\u{0020}"
+SCRIPT_CLOSE 3:11 "}"
+EOF 3:12 ""
+===
+unit-literal
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 40t }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "40t"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""
+===
+unit-literal-compound
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1minute30sec }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "1minute30sec"
+WHITESPACE 3:20 "\u{0020}"
+SCRIPT_CLOSE 3:21 "}"
+EOF 3:22 ""
+===
+unit-literal-fraction
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 2.5heart }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "2.5heart"
+WHITESPACE 3:16 "\u{0020}"
+SCRIPT_CLOSE 3:17 "}"
+EOF 3:18 ""
+===
+unit-literal-capital-s
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 30S }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "30S"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""
+===
+unit-literal-m
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 5m }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "5m"
+WHITESPACE 3:10 "\u{0020}"
+SCRIPT_CLOSE 3:11 "}"
+EOF 3:12 ""
+===
+unit-literal-em
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 2em }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "2em"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""
+===
+unit-literal-lx
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 3Lx }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "3Lx"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""
+===
+unit-literal-ft
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 4ft }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "4ft"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""
+===
+unit-literal-reserved-word
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 5in }
+---
+KW_XINI 1:1 "#xini"
+WHITESPACE 1:6 "\u{0020}"
+DIRECTIVE_ARGUMENT 1:7 "1"
+NEWLINE 1:8 "\u{000A}"
+KW_SCRIPTS 2:1 "#scripts"
+WHITESPACE 2:9 "\u{0020}"
+DIRECTIVE_ARGUMENT 2:10 "allow"
+NEWLINE 2:15 "\u{000A}"
+KEY_TEXT 3:1 "x"
+WHITESPACE 3:2 "\u{0020}"
+EQUALS 3:3 "="
+WHITESPACE 3:4 "\u{0020}"
+SCRIPT_OPEN 3:5 "${"
+WHITESPACE 3:7 "\u{0020}"
+UNIT_LITERAL 3:8 "5in"
+WHITESPACE 3:11 "\u{0020}"
+SCRIPT_CLOSE 3:12 "}"
+EOF 3:13 ""

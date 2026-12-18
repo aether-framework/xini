@@ -1,0 +1,2 @@
+delay = text fixed string - | 40t
+"unit Px { px" = text fixed string - | 1 }

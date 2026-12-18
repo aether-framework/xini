@@ -1,0 +1,60 @@
+FILE@0..66
+  SECTION@0..19
+    SECTION_HEADER@0..13
+      WHITESPACE@0..2 "  "
+      L_BRACKET@2..3 "["
+      SECTION_TEXT@3..11 "indented"
+      R_BRACKET@11..12 "]"
+      NEWLINE@12..13 "\n"
+    ENTRY@13..19
+      KEY_TEXT@13..14 "k"
+      WHITESPACE@14..15 " "
+      EQUALS@15..16 "="
+      WHITESPACE@16..17 " "
+      PLAIN_VALUE@17..19
+        BARE_VALUE@17..18 "1"
+        NEWLINE@18..19 "\n"
+  SECTION@19..39
+    SECTION_HEADER@19..33
+      L_BRACKET@19..20 "["
+      SECTION_TEXT@20..28 "trailing"
+      R_BRACKET@28..29 "]"
+      WHITESPACE@29..32 "  \t"
+      NEWLINE@32..33 "\n"
+    ENTRY@33..39
+      KEY_TEXT@33..34 "k"
+      WHITESPACE@34..35 " "
+      EQUALS@35..36 "="
+      WHITESPACE@36..37 " "
+      PLAIN_VALUE@37..39
+        BARE_VALUE@37..38 "2"
+        NEWLINE@38..39 "\n"
+  SECTION@39..56
+    SECTION_HEADER@39..50
+      L_BRACKET@39..40 "["
+      SECTION_TEXT@40..48 "[double]"
+      R_BRACKET@48..49 "]"
+      NEWLINE@49..50 "\n"
+    ENTRY@50..56
+      KEY_TEXT@50..51 "k"
+      WHITESPACE@51..52 " "
+      EQUALS@52..53 "="
+      WHITESPACE@53..54 " "
+      PLAIN_VALUE@54..56
+        BARE_VALUE@54..55 "3"
+        NEWLINE@55..56 "\n"
+  SECTION@56..66
+    SECTION_HEADER@56..60
+      L_BRACKET@56..57 "["
+      SECTION_TEXT@57..58 "]"
+      R_BRACKET@58..59 "]"
+      NEWLINE@59..60 "\n"
+    ENTRY@60..66
+      KEY_TEXT@60..61 "k"
+      WHITESPACE@61..62 " "
+      EQUALS@62..63 "="
+      WHITESPACE@63..64 " "
+      PLAIN_VALUE@64..66
+        BARE_VALUE@64..65 "4"
+        NEWLINE@65..66 "\n"
+  EOF@66..66 ""

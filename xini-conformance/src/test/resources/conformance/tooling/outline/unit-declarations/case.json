@@ -1,0 +1,8 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "snapshots": [
+    "folding",
+    "outline"
+  ]
+}

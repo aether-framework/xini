@@ -1,0 +1,80 @@
+===
+lint-reserved-unit-allow
+:ok
+===
+#xini 1
+#scripts allow
+unit Len: long { mm = 1, in = 25mm }
+[a]
+r = 1
+---
+warning XINI2813 3:26
+===
+lint-reserved-unit-deny
+:ok
+===
+#xini 1
+#scripts deny
+unit Len: long { mm = 1, in = 25mm }
+[a]
+r = 1
+---
+warning XINI2813 3:26
+===
+lint-reserved-unit-text
+:ok
+===
+#xini 1
+#scripts text
+unit Len: long { mm = 1, in = 25mm }
+[a]
+r = 1
+---
+warning XINI2813 3:26
+===
+lint-reserved-unit-no-scripts
+:ok
+===
+#xini 1
+unit Len: long { mm = 1, in = 25mm }
+[a]
+r = 1
+---
+warning XINI2813 2:26
+===
+lint-reserved-unit-literal
+:ok
+===
+#xini 1
+#scripts allow
+unit Len: long { mm = 1, in = 25mm }
+[a]
+r = ${ 5in }
+s = ${ let n: long = 2; n * 1in }
+---
+warning XINI2813 3:26
+===
+lint-reserved-unit-usable
+:ok
+===
+#xini 1
+#scripts allow
+unit Len: long { mm = 1, in = 25mm }
+[a]
+r = ${ 5in }
+s = ${ let n: long = 2; n * 1in }
+---
+warning XINI2813 3:26
+===
+unit-in-script-block
+:error
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+script { unit Len: long { mm = 1 } }
+[a]
+r = 1
+---
+error XINI2117 5:10

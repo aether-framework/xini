@@ -1,0 +1,96 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.store.export;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Lays a prepared {@link ExportDocument} out as text.
+ *
+ * <p>The sink is the open seam of the export: {@link #json()} and {@link #flatXini()} are the two sinks of the
+ * library, and a host may implement the interface to write another format from the same prepared document. A sink
+ * receives the result of every policy decision. It never sees a snapshot, a supplier or an unmasked secret that the
+ * options did not release.
+ *
+ * <h2>Contract of every sink</h2>
+ * <ul>
+ *   <li>The output is deterministic: the same document yields the same text.</li>
+ *   <li>Line endings are {@code \n}, and the text ends with exactly one line feed.</li>
+ *   <li>The sink refuses with {@code XINI4105} before the text exceeds {@code document.options().maxLength()} and
+ *       never returns a part of a text.</li>
+ *   <li>It polls the cancellation at least every 1,024 entries and every 1,024 values of a composite.</li>
+ *   <li>It renders no value in a diagnostic, and it never reveals a value that the document holds as masked.</li>
+ * </ul>
+ *
+ * <p>The library sinks are immutable and thread-safe; a host implementation states its own thread safety.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see XiniExporter
+ */
+@ApiStatus.Experimental
+public interface ExportSink {
+
+    /**
+     * Writes a document.
+     *
+     * @param document the prepared document
+     * @param cancellation the cancellation token
+     * @return the text, or the diagnostics that refused it
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @ApiStatus.OverrideOnly
+    ExportResult write(@NotNull final ExportDocument document, @NotNull final Cancellation cancellation);
+
+    /**
+     * Returns the JSON sink.
+     *
+     * <p>Sections become objects and keys become members, in document order. A key that is also a section is an
+     * object whose first member is {@code "$value"}; a path segment that starts with {@code $} is written with one more
+     * {@code $}, so that {@code "$value"} stays unambiguous. Integers are written with all digits, a quantity as its
+     * count in base units, a duration and a period as ISO-8601 strings, a size as its byte count, a date or time as
+     * ISO-8601, and NaN and the infinities as the strings {@code "NaN"}, {@code "Infinity"} and
+     * {@code "-Infinity"}. A value of a script-declared structured type cannot be written and is refused with
+     * {@code XINI4103}.
+     *
+     * @return the JSON sink
+     */
+    @NotNull
+    static ExportSink json() {
+        return JsonSink.INSTANCE;
+    }
+
+    /**
+     * Returns the flattened-XINI sink.
+     *
+     * <p>The text is a XINI file that loads to the same paths, types and values without includes, symbols or
+     * conditionals: a {@code #xini 1} header, one {@code unit} declaration per quantity type in use, the keys that lie
+     * before the first section, then one block per section. Each key carries its modifiers, its type annotation and
+     * its value in the canonical spelling. A value that has no spelling in a file, such as a named type, is refused
+     * with {@code XINI4103}.
+     *
+     * @return the flattened-XINI sink
+     */
+    @NotNull
+    static ExportSink flatXini() {
+        return FlatXiniSink.INSTANCE;
+    }
+}

@@ -1,0 +1,880 @@
+===
+from-i8
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: i8 = -128; x.to<i8>() }
+min_to_i16 = ${ let x: i8 = -128; x.to<i16>() }
+min_to_int = ${ let x: i8 = -128; x.to<int>() }
+min_to_long = ${ let x: i8 = -128; x.to<long>() }
+min_to_u8 = ${ let x: i8 = -128; x.to<u8>() }
+min_to_u16 = ${ let x: i8 = -128; x.to<u16>() }
+min_to_u32 = ${ let x: i8 = -128; x.to<u32>() }
+min_to_u64 = ${ let x: i8 = -128; x.to<u64>() }
+min_to_float = ${ let x: i8 = -128; x.to<float>() }
+min_to_double = ${ let x: i8 = -128; x.to<double>() }
+max_to_i8 = ${ let x: i8 = 127; x.to<i8>() }
+max_to_i16 = ${ let x: i8 = 127; x.to<i16>() }
+max_to_int = ${ let x: i8 = 127; x.to<int>() }
+max_to_long = ${ let x: i8 = 127; x.to<long>() }
+max_to_u8 = ${ let x: i8 = 127; x.to<u8>() }
+max_to_u16 = ${ let x: i8 = 127; x.to<u16>() }
+max_to_u32 = ${ let x: i8 = 127; x.to<u32>() }
+max_to_u64 = ${ let x: i8 = 127; x.to<u64>() }
+max_to_float = ${ let x: i8 = 127; x.to<float>() }
+max_to_double = ${ let x: i8 = 127; x.to<double>() }
+hundred_to_i8 = ${ let x: i8 = 100; x.to<i8>() }
+hundred_to_i16 = ${ let x: i8 = 100; x.to<i16>() }
+hundred_to_int = ${ let x: i8 = 100; x.to<int>() }
+hundred_to_long = ${ let x: i8 = 100; x.to<long>() }
+hundred_to_u8 = ${ let x: i8 = 100; x.to<u8>() }
+hundred_to_u16 = ${ let x: i8 = 100; x.to<u16>() }
+hundred_to_u32 = ${ let x: i8 = 100; x.to<u32>() }
+hundred_to_u64 = ${ let x: i8 = 100; x.to<u64>() }
+hundred_to_float = ${ let x: i8 = 100; x.to<float>() }
+hundred_to_double = ${ let x: i8 = 100; x.to<double>() }
+---
+a.min_to_i8 = i8 -128
+a.min_to_i16 = i16 -128
+a.min_to_int = int -128
+a.min_to_long = long -128
+a.min_to_u8 ! XINI3006 [a.min_to_u8]
+a.min_to_u16 ! XINI3006 [a.min_to_u16]
+a.min_to_u32 ! XINI3006 [a.min_to_u32]
+a.min_to_u64 ! XINI3006 [a.min_to_u64]
+a.min_to_float = float -128.0
+a.min_to_double = double -128.0
+a.max_to_i8 = i8 127
+a.max_to_i16 = i16 127
+a.max_to_int = int 127
+a.max_to_long = long 127
+a.max_to_u8 = u8 127
+a.max_to_u16 = u16 127
+a.max_to_u32 = u32 127
+a.max_to_u64 = u64 127
+a.max_to_float = float 127.0
+a.max_to_double = double 127.0
+a.hundred_to_i8 = i8 100
+a.hundred_to_i16 = i16 100
+a.hundred_to_int = int 100
+a.hundred_to_long = long 100
+a.hundred_to_u8 = u8 100
+a.hundred_to_u16 = u16 100
+a.hundred_to_u32 = u32 100
+a.hundred_to_u64 = u64 100
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-i16
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: i16 = -32768; x.to<i8>() }
+min_to_i16 = ${ let x: i16 = -32768; x.to<i16>() }
+min_to_int = ${ let x: i16 = -32768; x.to<int>() }
+min_to_long = ${ let x: i16 = -32768; x.to<long>() }
+min_to_u8 = ${ let x: i16 = -32768; x.to<u8>() }
+min_to_u16 = ${ let x: i16 = -32768; x.to<u16>() }
+min_to_u32 = ${ let x: i16 = -32768; x.to<u32>() }
+min_to_u64 = ${ let x: i16 = -32768; x.to<u64>() }
+min_to_float = ${ let x: i16 = -32768; x.to<float>() }
+min_to_double = ${ let x: i16 = -32768; x.to<double>() }
+max_to_i8 = ${ let x: i16 = 32767; x.to<i8>() }
+max_to_i16 = ${ let x: i16 = 32767; x.to<i16>() }
+max_to_int = ${ let x: i16 = 32767; x.to<int>() }
+max_to_long = ${ let x: i16 = 32767; x.to<long>() }
+max_to_u8 = ${ let x: i16 = 32767; x.to<u8>() }
+max_to_u16 = ${ let x: i16 = 32767; x.to<u16>() }
+max_to_u32 = ${ let x: i16 = 32767; x.to<u32>() }
+max_to_u64 = ${ let x: i16 = 32767; x.to<u64>() }
+max_to_float = ${ let x: i16 = 32767; x.to<float>() }
+max_to_double = ${ let x: i16 = 32767; x.to<double>() }
+hundred_to_i8 = ${ let x: i16 = 100; x.to<i8>() }
+hundred_to_i16 = ${ let x: i16 = 100; x.to<i16>() }
+hundred_to_int = ${ let x: i16 = 100; x.to<int>() }
+hundred_to_long = ${ let x: i16 = 100; x.to<long>() }
+hundred_to_u8 = ${ let x: i16 = 100; x.to<u8>() }
+hundred_to_u16 = ${ let x: i16 = 100; x.to<u16>() }
+hundred_to_u32 = ${ let x: i16 = 100; x.to<u32>() }
+hundred_to_u64 = ${ let x: i16 = 100; x.to<u64>() }
+hundred_to_float = ${ let x: i16 = 100; x.to<float>() }
+hundred_to_double = ${ let x: i16 = 100; x.to<double>() }
+---
+a.min_to_i8 ! XINI3006 [a.min_to_i8]
+a.min_to_i16 = i16 -32768
+a.min_to_int = int -32768
+a.min_to_long = long -32768
+a.min_to_u8 ! XINI3006 [a.min_to_u8]
+a.min_to_u16 ! XINI3006 [a.min_to_u16]
+a.min_to_u32 ! XINI3006 [a.min_to_u32]
+a.min_to_u64 ! XINI3006 [a.min_to_u64]
+a.min_to_float = float -32768.0
+a.min_to_double = double -32768.0
+a.max_to_i8 ! XINI3006 [a.max_to_i8]
+a.max_to_i16 = i16 32767
+a.max_to_int = int 32767
+a.max_to_long = long 32767
+a.max_to_u8 ! XINI3006 [a.max_to_u8]
+a.max_to_u16 = u16 32767
+a.max_to_u32 = u32 32767
+a.max_to_u64 = u64 32767
+a.max_to_float = float 32767.0
+a.max_to_double = double 32767.0
+a.hundred_to_i8 = i8 100
+a.hundred_to_i16 = i16 100
+a.hundred_to_int = int 100
+a.hundred_to_long = long 100
+a.hundred_to_u8 = u8 100
+a.hundred_to_u16 = u16 100
+a.hundred_to_u32 = u32 100
+a.hundred_to_u64 = u64 100
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-int
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: int = -2147483648; x.to<i8>() }
+min_to_i16 = ${ let x: int = -2147483648; x.to<i16>() }
+min_to_int = ${ let x: int = -2147483648; x.to<int>() }
+min_to_long = ${ let x: int = -2147483648; x.to<long>() }
+min_to_u8 = ${ let x: int = -2147483648; x.to<u8>() }
+min_to_u16 = ${ let x: int = -2147483648; x.to<u16>() }
+min_to_u32 = ${ let x: int = -2147483648; x.to<u32>() }
+min_to_u64 = ${ let x: int = -2147483648; x.to<u64>() }
+min_to_float = ${ let x: int = -2147483648; x.to<float>() }
+min_to_double = ${ let x: int = -2147483648; x.to<double>() }
+max_to_i8 = ${ let x: int = 2147483647; x.to<i8>() }
+max_to_i16 = ${ let x: int = 2147483647; x.to<i16>() }
+max_to_int = ${ let x: int = 2147483647; x.to<int>() }
+max_to_long = ${ let x: int = 2147483647; x.to<long>() }
+max_to_u8 = ${ let x: int = 2147483647; x.to<u8>() }
+max_to_u16 = ${ let x: int = 2147483647; x.to<u16>() }
+max_to_u32 = ${ let x: int = 2147483647; x.to<u32>() }
+max_to_u64 = ${ let x: int = 2147483647; x.to<u64>() }
+max_to_float = ${ let x: int = 2147483647; x.to<float>() }
+max_to_double = ${ let x: int = 2147483647; x.to<double>() }
+hundred_to_i8 = ${ let x: int = 100; x.to<i8>() }
+hundred_to_i16 = ${ let x: int = 100; x.to<i16>() }
+hundred_to_int = ${ let x: int = 100; x.to<int>() }
+hundred_to_long = ${ let x: int = 100; x.to<long>() }
+hundred_to_u8 = ${ let x: int = 100; x.to<u8>() }
+hundred_to_u16 = ${ let x: int = 100; x.to<u16>() }
+hundred_to_u32 = ${ let x: int = 100; x.to<u32>() }
+hundred_to_u64 = ${ let x: int = 100; x.to<u64>() }
+hundred_to_float = ${ let x: int = 100; x.to<float>() }
+hundred_to_double = ${ let x: int = 100; x.to<double>() }
+---
+a.min_to_i8 ! XINI3006 [a.min_to_i8]
+a.min_to_i16 ! XINI3006 [a.min_to_i16]
+a.min_to_int = int -2147483648
+a.min_to_long = long -2147483648
+a.min_to_u8 ! XINI3006 [a.min_to_u8]
+a.min_to_u16 ! XINI3006 [a.min_to_u16]
+a.min_to_u32 ! XINI3006 [a.min_to_u32]
+a.min_to_u64 ! XINI3006 [a.min_to_u64]
+a.min_to_float = float -2.1474836E9
+a.min_to_double = double -2.147483648E9
+a.max_to_i8 ! XINI3006 [a.max_to_i8]
+a.max_to_i16 ! XINI3006 [a.max_to_i16]
+a.max_to_int = int 2147483647
+a.max_to_long = long 2147483647
+a.max_to_u8 ! XINI3006 [a.max_to_u8]
+a.max_to_u16 ! XINI3006 [a.max_to_u16]
+a.max_to_u32 = u32 2147483647
+a.max_to_u64 = u64 2147483647
+a.max_to_float ! XINI3006 [a.max_to_float]
+a.max_to_double = double 2.147483647E9
+a.hundred_to_i8 = i8 100
+a.hundred_to_i16 = i16 100
+a.hundred_to_int = int 100
+a.hundred_to_long = long 100
+a.hundred_to_u8 = u8 100
+a.hundred_to_u16 = u16 100
+a.hundred_to_u32 = u32 100
+a.hundred_to_u64 = u64 100
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-long
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: long = -9223372036854775808; x.to<i8>() }
+min_to_i16 = ${ let x: long = -9223372036854775808; x.to<i16>() }
+min_to_int = ${ let x: long = -9223372036854775808; x.to<int>() }
+min_to_long = ${ let x: long = -9223372036854775808; x.to<long>() }
+min_to_u8 = ${ let x: long = -9223372036854775808; x.to<u8>() }
+min_to_u16 = ${ let x: long = -9223372036854775808; x.to<u16>() }
+min_to_u32 = ${ let x: long = -9223372036854775808; x.to<u32>() }
+min_to_u64 = ${ let x: long = -9223372036854775808; x.to<u64>() }
+min_to_float = ${ let x: long = -9223372036854775808; x.to<float>() }
+min_to_double = ${ let x: long = -9223372036854775808; x.to<double>() }
+max_to_i8 = ${ let x: long = 9223372036854775807; x.to<i8>() }
+max_to_i16 = ${ let x: long = 9223372036854775807; x.to<i16>() }
+max_to_int = ${ let x: long = 9223372036854775807; x.to<int>() }
+max_to_long = ${ let x: long = 9223372036854775807; x.to<long>() }
+max_to_u8 = ${ let x: long = 9223372036854775807; x.to<u8>() }
+max_to_u16 = ${ let x: long = 9223372036854775807; x.to<u16>() }
+max_to_u32 = ${ let x: long = 9223372036854775807; x.to<u32>() }
+max_to_u64 = ${ let x: long = 9223372036854775807; x.to<u64>() }
+max_to_float = ${ let x: long = 9223372036854775807; x.to<float>() }
+max_to_double = ${ let x: long = 9223372036854775807; x.to<double>() }
+hundred_to_i8 = ${ let x: long = 100; x.to<i8>() }
+hundred_to_i16 = ${ let x: long = 100; x.to<i16>() }
+hundred_to_int = ${ let x: long = 100; x.to<int>() }
+hundred_to_long = ${ let x: long = 100; x.to<long>() }
+hundred_to_u8 = ${ let x: long = 100; x.to<u8>() }
+hundred_to_u16 = ${ let x: long = 100; x.to<u16>() }
+hundred_to_u32 = ${ let x: long = 100; x.to<u32>() }
+hundred_to_u64 = ${ let x: long = 100; x.to<u64>() }
+hundred_to_float = ${ let x: long = 100; x.to<float>() }
+hundred_to_double = ${ let x: long = 100; x.to<double>() }
+---
+a.min_to_i8 ! XINI3006 [a.min_to_i8]
+a.min_to_i16 ! XINI3006 [a.min_to_i16]
+a.min_to_int ! XINI3006 [a.min_to_int]
+a.min_to_long = long -9223372036854775808
+a.min_to_u8 ! XINI3006 [a.min_to_u8]
+a.min_to_u16 ! XINI3006 [a.min_to_u16]
+a.min_to_u32 ! XINI3006 [a.min_to_u32]
+a.min_to_u64 ! XINI3006 [a.min_to_u64]
+a.min_to_float = float -9.223372E18
+a.min_to_double = double -9.223372036854776E18
+a.max_to_i8 ! XINI3006 [a.max_to_i8]
+a.max_to_i16 ! XINI3006 [a.max_to_i16]
+a.max_to_int ! XINI3006 [a.max_to_int]
+a.max_to_long = long 9223372036854775807
+a.max_to_u8 ! XINI3006 [a.max_to_u8]
+a.max_to_u16 ! XINI3006 [a.max_to_u16]
+a.max_to_u32 ! XINI3006 [a.max_to_u32]
+a.max_to_u64 = u64 9223372036854775807
+a.max_to_float ! XINI3006 [a.max_to_float]
+a.max_to_double ! XINI3006 [a.max_to_double]
+a.hundred_to_i8 = i8 100
+a.hundred_to_i16 = i16 100
+a.hundred_to_int = int 100
+a.hundred_to_long = long 100
+a.hundred_to_u8 = u8 100
+a.hundred_to_u16 = u16 100
+a.hundred_to_u32 = u32 100
+a.hundred_to_u64 = u64 100
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-u8
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: u8 = 0; x.to<i8>() }
+min_to_i16 = ${ let x: u8 = 0; x.to<i16>() }
+min_to_int = ${ let x: u8 = 0; x.to<int>() }
+min_to_long = ${ let x: u8 = 0; x.to<long>() }
+min_to_u8 = ${ let x: u8 = 0; x.to<u8>() }
+min_to_u16 = ${ let x: u8 = 0; x.to<u16>() }
+min_to_u32 = ${ let x: u8 = 0; x.to<u32>() }
+min_to_u64 = ${ let x: u8 = 0; x.to<u64>() }
+min_to_float = ${ let x: u8 = 0; x.to<float>() }
+min_to_double = ${ let x: u8 = 0; x.to<double>() }
+max_to_i8 = ${ let x: u8 = 255; x.to<i8>() }
+max_to_i16 = ${ let x: u8 = 255; x.to<i16>() }
+max_to_int = ${ let x: u8 = 255; x.to<int>() }
+max_to_long = ${ let x: u8 = 255; x.to<long>() }
+max_to_u8 = ${ let x: u8 = 255; x.to<u8>() }
+max_to_u16 = ${ let x: u8 = 255; x.to<u16>() }
+max_to_u32 = ${ let x: u8 = 255; x.to<u32>() }
+max_to_u64 = ${ let x: u8 = 255; x.to<u64>() }
+max_to_float = ${ let x: u8 = 255; x.to<float>() }
+max_to_double = ${ let x: u8 = 255; x.to<double>() }
+hundred_to_i8 = ${ let x: u8 = 100; x.to<i8>() }
+hundred_to_i16 = ${ let x: u8 = 100; x.to<i16>() }
+hundred_to_int = ${ let x: u8 = 100; x.to<int>() }
+hundred_to_long = ${ let x: u8 = 100; x.to<long>() }
+hundred_to_u8 = ${ let x: u8 = 100; x.to<u8>() }
+hundred_to_u16 = ${ let x: u8 = 100; x.to<u16>() }
+hundred_to_u32 = ${ let x: u8 = 100; x.to<u32>() }
+hundred_to_u64 = ${ let x: u8 = 100; x.to<u64>() }
+hundred_to_float = ${ let x: u8 = 100; x.to<float>() }
+hundred_to_double = ${ let x: u8 = 100; x.to<double>() }
+---
+a.min_to_i8 = i8 0
+a.min_to_i16 = i16 0
+a.min_to_int = int 0
+a.min_to_long = long 0
+a.min_to_u8 = u8 0
+a.min_to_u16 = u16 0
+a.min_to_u32 = u32 0
+a.min_to_u64 = u64 0
+a.min_to_float = float 0.0
+a.min_to_double = double 0.0
+a.max_to_i8 ! XINI3006 [a.max_to_i8]
+a.max_to_i16 = i16 255
+a.max_to_int = int 255
+a.max_to_long = long 255
+a.max_to_u8 = u8 255
+a.max_to_u16 = u16 255
+a.max_to_u32 = u32 255
+a.max_to_u64 = u64 255
+a.max_to_float = float 255.0
+a.max_to_double = double 255.0
+a.hundred_to_i8 = i8 100
+a.hundred_to_i16 = i16 100
+a.hundred_to_int = int 100
+a.hundred_to_long = long 100
+a.hundred_to_u8 = u8 100
+a.hundred_to_u16 = u16 100
+a.hundred_to_u32 = u32 100
+a.hundred_to_u64 = u64 100
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-u16
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: u16 = 0; x.to<i8>() }
+min_to_i16 = ${ let x: u16 = 0; x.to<i16>() }
+min_to_int = ${ let x: u16 = 0; x.to<int>() }
+min_to_long = ${ let x: u16 = 0; x.to<long>() }
+min_to_u8 = ${ let x: u16 = 0; x.to<u8>() }
+min_to_u16 = ${ let x: u16 = 0; x.to<u16>() }
+min_to_u32 = ${ let x: u16 = 0; x.to<u32>() }
+min_to_u64 = ${ let x: u16 = 0; x.to<u64>() }
+min_to_float = ${ let x: u16 = 0; x.to<float>() }
+min_to_double = ${ let x: u16 = 0; x.to<double>() }
+max_to_i8 = ${ let x: u16 = 65535; x.to<i8>() }
+max_to_i16 = ${ let x: u16 = 65535; x.to<i16>() }
+max_to_int = ${ let x: u16 = 65535; x.to<int>() }
+max_to_long = ${ let x: u16 = 65535; x.to<long>() }
+max_to_u8 = ${ let x: u16 = 65535; x.to<u8>() }
+max_to_u16 = ${ let x: u16 = 65535; x.to<u16>() }
+max_to_u32 = ${ let x: u16 = 65535; x.to<u32>() }
+max_to_u64 = ${ let x: u16 = 65535; x.to<u64>() }
+max_to_float = ${ let x: u16 = 65535; x.to<float>() }
+max_to_double = ${ let x: u16 = 65535; x.to<double>() }
+hundred_to_i8 = ${ let x: u16 = 100; x.to<i8>() }
+hundred_to_i16 = ${ let x: u16 = 100; x.to<i16>() }
+hundred_to_int = ${ let x: u16 = 100; x.to<int>() }
+hundred_to_long = ${ let x: u16 = 100; x.to<long>() }
+hundred_to_u8 = ${ let x: u16 = 100; x.to<u8>() }
+hundred_to_u16 = ${ let x: u16 = 100; x.to<u16>() }
+hundred_to_u32 = ${ let x: u16 = 100; x.to<u32>() }
+hundred_to_u64 = ${ let x: u16 = 100; x.to<u64>() }
+hundred_to_float = ${ let x: u16 = 100; x.to<float>() }
+hundred_to_double = ${ let x: u16 = 100; x.to<double>() }
+---
+a.min_to_i8 = i8 0
+a.min_to_i16 = i16 0
+a.min_to_int = int 0
+a.min_to_long = long 0
+a.min_to_u8 = u8 0
+a.min_to_u16 = u16 0
+a.min_to_u32 = u32 0
+a.min_to_u64 = u64 0
+a.min_to_float = float 0.0
+a.min_to_double = double 0.0
+a.max_to_i8 ! XINI3006 [a.max_to_i8]
+a.max_to_i16 ! XINI3006 [a.max_to_i16]
+a.max_to_int = int 65535
+a.max_to_long = long 65535
+a.max_to_u8 ! XINI3006 [a.max_to_u8]
+a.max_to_u16 = u16 65535
+a.max_to_u32 = u32 65535
+a.max_to_u64 = u64 65535
+a.max_to_float = float 65535.0
+a.max_to_double = double 65535.0
+a.hundred_to_i8 = i8 100
+a.hundred_to_i16 = i16 100
+a.hundred_to_int = int 100
+a.hundred_to_long = long 100
+a.hundred_to_u8 = u8 100
+a.hundred_to_u16 = u16 100
+a.hundred_to_u32 = u32 100
+a.hundred_to_u64 = u64 100
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-u32
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: u32 = 0; x.to<i8>() }
+min_to_i16 = ${ let x: u32 = 0; x.to<i16>() }
+min_to_int = ${ let x: u32 = 0; x.to<int>() }
+min_to_long = ${ let x: u32 = 0; x.to<long>() }
+min_to_u8 = ${ let x: u32 = 0; x.to<u8>() }
+min_to_u16 = ${ let x: u32 = 0; x.to<u16>() }
+min_to_u32 = ${ let x: u32 = 0; x.to<u32>() }
+min_to_u64 = ${ let x: u32 = 0; x.to<u64>() }
+min_to_float = ${ let x: u32 = 0; x.to<float>() }
+min_to_double = ${ let x: u32 = 0; x.to<double>() }
+max_to_i8 = ${ let x: u32 = 4294967295; x.to<i8>() }
+max_to_i16 = ${ let x: u32 = 4294967295; x.to<i16>() }
+max_to_int = ${ let x: u32 = 4294967295; x.to<int>() }
+max_to_long = ${ let x: u32 = 4294967295; x.to<long>() }
+max_to_u8 = ${ let x: u32 = 4294967295; x.to<u8>() }
+max_to_u16 = ${ let x: u32 = 4294967295; x.to<u16>() }
+max_to_u32 = ${ let x: u32 = 4294967295; x.to<u32>() }
+max_to_u64 = ${ let x: u32 = 4294967295; x.to<u64>() }
+max_to_float = ${ let x: u32 = 4294967295; x.to<float>() }
+max_to_double = ${ let x: u32 = 4294967295; x.to<double>() }
+hundred_to_i8 = ${ let x: u32 = 100; x.to<i8>() }
+hundred_to_i16 = ${ let x: u32 = 100; x.to<i16>() }
+hundred_to_int = ${ let x: u32 = 100; x.to<int>() }
+hundred_to_long = ${ let x: u32 = 100; x.to<long>() }
+hundred_to_u8 = ${ let x: u32 = 100; x.to<u8>() }
+hundred_to_u16 = ${ let x: u32 = 100; x.to<u16>() }
+hundred_to_u32 = ${ let x: u32 = 100; x.to<u32>() }
+hundred_to_u64 = ${ let x: u32 = 100; x.to<u64>() }
+hundred_to_float = ${ let x: u32 = 100; x.to<float>() }
+hundred_to_double = ${ let x: u32 = 100; x.to<double>() }
+---
+a.min_to_i8 = i8 0
+a.min_to_i16 = i16 0
+a.min_to_int = int 0
+a.min_to_long = long 0
+a.min_to_u8 = u8 0
+a.min_to_u16 = u16 0
+a.min_to_u32 = u32 0
+a.min_to_u64 = u64 0
+a.min_to_float = float 0.0
+a.min_to_double = double 0.0
+a.max_to_i8 ! XINI3006 [a.max_to_i8]
+a.max_to_i16 ! XINI3006 [a.max_to_i16]
+a.max_to_int ! XINI3006 [a.max_to_int]
+a.max_to_long = long 4294967295
+a.max_to_u8 ! XINI3006 [a.max_to_u8]
+a.max_to_u16 ! XINI3006 [a.max_to_u16]
+a.max_to_u32 = u32 4294967295
+a.max_to_u64 = u64 4294967295
+a.max_to_float ! XINI3006 [a.max_to_float]
+a.max_to_double = double 4.294967295E9
+a.hundred_to_i8 = i8 100
+a.hundred_to_i16 = i16 100
+a.hundred_to_int = int 100
+a.hundred_to_long = long 100
+a.hundred_to_u8 = u8 100
+a.hundred_to_u16 = u16 100
+a.hundred_to_u32 = u32 100
+a.hundred_to_u64 = u64 100
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-u64
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: u64 = 0; x.to<i8>() }
+min_to_i16 = ${ let x: u64 = 0; x.to<i16>() }
+min_to_int = ${ let x: u64 = 0; x.to<int>() }
+min_to_long = ${ let x: u64 = 0; x.to<long>() }
+min_to_u8 = ${ let x: u64 = 0; x.to<u8>() }
+min_to_u16 = ${ let x: u64 = 0; x.to<u16>() }
+min_to_u32 = ${ let x: u64 = 0; x.to<u32>() }
+min_to_u64 = ${ let x: u64 = 0; x.to<u64>() }
+min_to_float = ${ let x: u64 = 0; x.to<float>() }
+min_to_double = ${ let x: u64 = 0; x.to<double>() }
+max_to_i8 = ${ let x: u64 = 18446744073709551615; x.to<i8>() }
+max_to_i16 = ${ let x: u64 = 18446744073709551615; x.to<i16>() }
+max_to_int = ${ let x: u64 = 18446744073709551615; x.to<int>() }
+max_to_long = ${ let x: u64 = 18446744073709551615; x.to<long>() }
+max_to_u8 = ${ let x: u64 = 18446744073709551615; x.to<u8>() }
+max_to_u16 = ${ let x: u64 = 18446744073709551615; x.to<u16>() }
+max_to_u32 = ${ let x: u64 = 18446744073709551615; x.to<u32>() }
+max_to_u64 = ${ let x: u64 = 18446744073709551615; x.to<u64>() }
+max_to_float = ${ let x: u64 = 18446744073709551615; x.to<float>() }
+max_to_double = ${ let x: u64 = 18446744073709551615; x.to<double>() }
+hundred_to_i8 = ${ let x: u64 = 100; x.to<i8>() }
+hundred_to_i16 = ${ let x: u64 = 100; x.to<i16>() }
+hundred_to_int = ${ let x: u64 = 100; x.to<int>() }
+hundred_to_long = ${ let x: u64 = 100; x.to<long>() }
+hundred_to_u8 = ${ let x: u64 = 100; x.to<u8>() }
+hundred_to_u16 = ${ let x: u64 = 100; x.to<u16>() }
+hundred_to_u32 = ${ let x: u64 = 100; x.to<u32>() }
+hundred_to_u64 = ${ let x: u64 = 100; x.to<u64>() }
+hundred_to_float = ${ let x: u64 = 100; x.to<float>() }
+hundred_to_double = ${ let x: u64 = 100; x.to<double>() }
+---
+a.min_to_i8 = i8 0
+a.min_to_i16 = i16 0
+a.min_to_int = int 0
+a.min_to_long = long 0
+a.min_to_u8 = u8 0
+a.min_to_u16 = u16 0
+a.min_to_u32 = u32 0
+a.min_to_u64 = u64 0
+a.min_to_float = float 0.0
+a.min_to_double = double 0.0
+a.max_to_i8 ! XINI3006 [a.max_to_i8]
+a.max_to_i16 ! XINI3006 [a.max_to_i16]
+a.max_to_int ! XINI3006 [a.max_to_int]
+a.max_to_long ! XINI3006 [a.max_to_long]
+a.max_to_u8 ! XINI3006 [a.max_to_u8]
+a.max_to_u16 ! XINI3006 [a.max_to_u16]
+a.max_to_u32 ! XINI3006 [a.max_to_u32]
+a.max_to_u64 = u64 18446744073709551615
+a.max_to_float ! XINI3006 [a.max_to_float]
+a.max_to_double ! XINI3006 [a.max_to_double]
+a.hundred_to_i8 = i8 100
+a.hundred_to_i16 = i16 100
+a.hundred_to_int = int 100
+a.hundred_to_long = long 100
+a.hundred_to_u8 = u8 100
+a.hundred_to_u16 = u16 100
+a.hundred_to_u32 = u32 100
+a.hundred_to_u64 = u64 100
+a.hundred_to_float = float 100.0
+a.hundred_to_double = double 100.0
+===
+from-float
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+half_to_i8 = ${ let x: float = 2.5; x.to<i8>() }
+half_to_i16 = ${ let x: float = 2.5; x.to<i16>() }
+half_to_int = ${ let x: float = 2.5; x.to<int>() }
+half_to_long = ${ let x: float = 2.5; x.to<long>() }
+half_to_u8 = ${ let x: float = 2.5; x.to<u8>() }
+half_to_u16 = ${ let x: float = 2.5; x.to<u16>() }
+half_to_u32 = ${ let x: float = 2.5; x.to<u32>() }
+half_to_u64 = ${ let x: float = 2.5; x.to<u64>() }
+half_to_float = ${ let x: float = 2.5; x.to<float>() }
+half_to_double = ${ let x: float = 2.5; x.to<double>() }
+minus_half_to_i8 = ${ let x: float = -2.5; x.to<i8>() }
+minus_half_to_i16 = ${ let x: float = -2.5; x.to<i16>() }
+minus_half_to_int = ${ let x: float = -2.5; x.to<int>() }
+minus_half_to_long = ${ let x: float = -2.5; x.to<long>() }
+minus_half_to_u8 = ${ let x: float = -2.5; x.to<u8>() }
+minus_half_to_u16 = ${ let x: float = -2.5; x.to<u16>() }
+minus_half_to_u32 = ${ let x: float = -2.5; x.to<u32>() }
+minus_half_to_u64 = ${ let x: float = -2.5; x.to<u64>() }
+minus_half_to_float = ${ let x: float = -2.5; x.to<float>() }
+minus_half_to_double = ${ let x: float = -2.5; x.to<double>() }
+three_to_i8 = ${ let x: float = 3.0; x.to<i8>() }
+three_to_i16 = ${ let x: float = 3.0; x.to<i16>() }
+three_to_int = ${ let x: float = 3.0; x.to<int>() }
+three_to_long = ${ let x: float = 3.0; x.to<long>() }
+three_to_u8 = ${ let x: float = 3.0; x.to<u8>() }
+three_to_u16 = ${ let x: float = 3.0; x.to<u16>() }
+three_to_u32 = ${ let x: float = 3.0; x.to<u32>() }
+three_to_u64 = ${ let x: float = 3.0; x.to<u64>() }
+three_to_float = ${ let x: float = 3.0; x.to<float>() }
+three_to_double = ${ let x: float = 3.0; x.to<double>() }
+nan_to_i8 = ${ let x: float = NaN; x.to<i8>() }
+nan_to_i16 = ${ let x: float = NaN; x.to<i16>() }
+nan_to_int = ${ let x: float = NaN; x.to<int>() }
+nan_to_long = ${ let x: float = NaN; x.to<long>() }
+nan_to_u8 = ${ let x: float = NaN; x.to<u8>() }
+nan_to_u16 = ${ let x: float = NaN; x.to<u16>() }
+nan_to_u32 = ${ let x: float = NaN; x.to<u32>() }
+nan_to_u64 = ${ let x: float = NaN; x.to<u64>() }
+nan_to_float = ${ let x: float = NaN; x.to<float>() }
+nan_to_double = ${ let x: float = NaN; x.to<double>() }
+inf_to_i8 = ${ let x: float = Infinity; x.to<i8>() }
+inf_to_i16 = ${ let x: float = Infinity; x.to<i16>() }
+inf_to_int = ${ let x: float = Infinity; x.to<int>() }
+inf_to_long = ${ let x: float = Infinity; x.to<long>() }
+inf_to_u8 = ${ let x: float = Infinity; x.to<u8>() }
+inf_to_u16 = ${ let x: float = Infinity; x.to<u16>() }
+inf_to_u32 = ${ let x: float = Infinity; x.to<u32>() }
+inf_to_u64 = ${ let x: float = Infinity; x.to<u64>() }
+inf_to_float = ${ let x: float = Infinity; x.to<float>() }
+inf_to_double = ${ let x: float = Infinity; x.to<double>() }
+minus_inf_to_i8 = ${ let x: float = -Infinity; x.to<i8>() }
+minus_inf_to_i16 = ${ let x: float = -Infinity; x.to<i16>() }
+minus_inf_to_int = ${ let x: float = -Infinity; x.to<int>() }
+minus_inf_to_long = ${ let x: float = -Infinity; x.to<long>() }
+minus_inf_to_u8 = ${ let x: float = -Infinity; x.to<u8>() }
+minus_inf_to_u16 = ${ let x: float = -Infinity; x.to<u16>() }
+minus_inf_to_u32 = ${ let x: float = -Infinity; x.to<u32>() }
+minus_inf_to_u64 = ${ let x: float = -Infinity; x.to<u64>() }
+minus_inf_to_float = ${ let x: float = -Infinity; x.to<float>() }
+minus_inf_to_double = ${ let x: float = -Infinity; x.to<double>() }
+max_to_i8 = ${ let x: float = 3.4028235e38; x.to<i8>() }
+max_to_i16 = ${ let x: float = 3.4028235e38; x.to<i16>() }
+max_to_int = ${ let x: float = 3.4028235e38; x.to<int>() }
+max_to_long = ${ let x: float = 3.4028235e38; x.to<long>() }
+max_to_u8 = ${ let x: float = 3.4028235e38; x.to<u8>() }
+max_to_u16 = ${ let x: float = 3.4028235e38; x.to<u16>() }
+max_to_u32 = ${ let x: float = 3.4028235e38; x.to<u32>() }
+max_to_u64 = ${ let x: float = 3.4028235e38; x.to<u64>() }
+max_to_float = ${ let x: float = 3.4028235e38; x.to<float>() }
+max_to_double = ${ let x: float = 3.4028235e38; x.to<double>() }
+minus_zero_to_i8 = ${ let x: float = -0.0; x.to<i8>() }
+minus_zero_to_i16 = ${ let x: float = -0.0; x.to<i16>() }
+minus_zero_to_int = ${ let x: float = -0.0; x.to<int>() }
+minus_zero_to_long = ${ let x: float = -0.0; x.to<long>() }
+minus_zero_to_u8 = ${ let x: float = -0.0; x.to<u8>() }
+minus_zero_to_u16 = ${ let x: float = -0.0; x.to<u16>() }
+minus_zero_to_u32 = ${ let x: float = -0.0; x.to<u32>() }
+minus_zero_to_u64 = ${ let x: float = -0.0; x.to<u64>() }
+minus_zero_to_float = ${ let x: float = -0.0; x.to<float>() }
+minus_zero_to_double = ${ let x: float = -0.0; x.to<double>() }
+---
+a.half_to_i8 ! XINI3006 [a.half_to_i8]
+a.half_to_i16 ! XINI3006 [a.half_to_i16]
+a.half_to_int ! XINI3006 [a.half_to_int]
+a.half_to_long ! XINI3006 [a.half_to_long]
+a.half_to_u8 ! XINI3006 [a.half_to_u8]
+a.half_to_u16 ! XINI3006 [a.half_to_u16]
+a.half_to_u32 ! XINI3006 [a.half_to_u32]
+a.half_to_u64 ! XINI3006 [a.half_to_u64]
+a.half_to_float = float 2.5
+a.half_to_double = double 2.5
+a.minus_half_to_i8 ! XINI3006 [a.minus_half_to_i8]
+a.minus_half_to_i16 ! XINI3006 [a.minus_half_to_i16]
+a.minus_half_to_int ! XINI3006 [a.minus_half_to_int]
+a.minus_half_to_long ! XINI3006 [a.minus_half_to_long]
+a.minus_half_to_u8 ! XINI3006 [a.minus_half_to_u8]
+a.minus_half_to_u16 ! XINI3006 [a.minus_half_to_u16]
+a.minus_half_to_u32 ! XINI3006 [a.minus_half_to_u32]
+a.minus_half_to_u64 ! XINI3006 [a.minus_half_to_u64]
+a.minus_half_to_float = float -2.5
+a.minus_half_to_double = double -2.5
+a.three_to_i8 = i8 3
+a.three_to_i16 = i16 3
+a.three_to_int = int 3
+a.three_to_long = long 3
+a.three_to_u8 = u8 3
+a.three_to_u16 = u16 3
+a.three_to_u32 = u32 3
+a.three_to_u64 = u64 3
+a.three_to_float = float 3.0
+a.three_to_double = double 3.0
+a.nan_to_i8 ! XINI3006 [a.nan_to_i8]
+a.nan_to_i16 ! XINI3006 [a.nan_to_i16]
+a.nan_to_int ! XINI3006 [a.nan_to_int]
+a.nan_to_long ! XINI3006 [a.nan_to_long]
+a.nan_to_u8 ! XINI3006 [a.nan_to_u8]
+a.nan_to_u16 ! XINI3006 [a.nan_to_u16]
+a.nan_to_u32 ! XINI3006 [a.nan_to_u32]
+a.nan_to_u64 ! XINI3006 [a.nan_to_u64]
+a.nan_to_float = float NaN
+a.nan_to_double = double NaN
+a.inf_to_i8 ! XINI3006 [a.inf_to_i8]
+a.inf_to_i16 ! XINI3006 [a.inf_to_i16]
+a.inf_to_int ! XINI3006 [a.inf_to_int]
+a.inf_to_long ! XINI3006 [a.inf_to_long]
+a.inf_to_u8 ! XINI3006 [a.inf_to_u8]
+a.inf_to_u16 ! XINI3006 [a.inf_to_u16]
+a.inf_to_u32 ! XINI3006 [a.inf_to_u32]
+a.inf_to_u64 ! XINI3006 [a.inf_to_u64]
+a.inf_to_float = float Infinity
+a.inf_to_double = double Infinity
+a.minus_inf_to_i8 ! XINI3006 [a.minus_inf_to_i8]
+a.minus_inf_to_i16 ! XINI3006 [a.minus_inf_to_i16]
+a.minus_inf_to_int ! XINI3006 [a.minus_inf_to_int]
+a.minus_inf_to_long ! XINI3006 [a.minus_inf_to_long]
+a.minus_inf_to_u8 ! XINI3006 [a.minus_inf_to_u8]
+a.minus_inf_to_u16 ! XINI3006 [a.minus_inf_to_u16]
+a.minus_inf_to_u32 ! XINI3006 [a.minus_inf_to_u32]
+a.minus_inf_to_u64 ! XINI3006 [a.minus_inf_to_u64]
+a.minus_inf_to_float = float -Infinity
+a.minus_inf_to_double = double -Infinity
+a.max_to_i8 ! XINI3006 [a.max_to_i8]
+a.max_to_i16 ! XINI3006 [a.max_to_i16]
+a.max_to_int ! XINI3006 [a.max_to_int]
+a.max_to_long ! XINI3006 [a.max_to_long]
+a.max_to_u8 ! XINI3006 [a.max_to_u8]
+a.max_to_u16 ! XINI3006 [a.max_to_u16]
+a.max_to_u32 ! XINI3006 [a.max_to_u32]
+a.max_to_u64 ! XINI3006 [a.max_to_u64]
+a.max_to_float = float 3.4028235E38
+a.max_to_double = double 3.4028234663852886E38
+a.minus_zero_to_i8 = i8 0
+a.minus_zero_to_i16 = i16 0
+a.minus_zero_to_int = int 0
+a.minus_zero_to_long = long 0
+a.minus_zero_to_u8 = u8 0
+a.minus_zero_to_u16 = u16 0
+a.minus_zero_to_u32 = u32 0
+a.minus_zero_to_u64 = u64 0
+a.minus_zero_to_float = float -0.0
+a.minus_zero_to_double = double -0.0
+===
+from-double
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+half_to_i8 = ${ let x: double = 2.5; x.to<i8>() }
+half_to_i16 = ${ let x: double = 2.5; x.to<i16>() }
+half_to_int = ${ let x: double = 2.5; x.to<int>() }
+half_to_long = ${ let x: double = 2.5; x.to<long>() }
+half_to_u8 = ${ let x: double = 2.5; x.to<u8>() }
+half_to_u16 = ${ let x: double = 2.5; x.to<u16>() }
+half_to_u32 = ${ let x: double = 2.5; x.to<u32>() }
+half_to_u64 = ${ let x: double = 2.5; x.to<u64>() }
+half_to_float = ${ let x: double = 2.5; x.to<float>() }
+half_to_double = ${ let x: double = 2.5; x.to<double>() }
+minus_half_to_i8 = ${ let x: double = -2.5; x.to<i8>() }
+minus_half_to_i16 = ${ let x: double = -2.5; x.to<i16>() }
+minus_half_to_int = ${ let x: double = -2.5; x.to<int>() }
+minus_half_to_long = ${ let x: double = -2.5; x.to<long>() }
+minus_half_to_u8 = ${ let x: double = -2.5; x.to<u8>() }
+minus_half_to_u16 = ${ let x: double = -2.5; x.to<u16>() }
+minus_half_to_u32 = ${ let x: double = -2.5; x.to<u32>() }
+minus_half_to_u64 = ${ let x: double = -2.5; x.to<u64>() }
+minus_half_to_float = ${ let x: double = -2.5; x.to<float>() }
+minus_half_to_double = ${ let x: double = -2.5; x.to<double>() }
+three_to_i8 = ${ let x: double = 3.0; x.to<i8>() }
+three_to_i16 = ${ let x: double = 3.0; x.to<i16>() }
+three_to_int = ${ let x: double = 3.0; x.to<int>() }
+three_to_long = ${ let x: double = 3.0; x.to<long>() }
+three_to_u8 = ${ let x: double = 3.0; x.to<u8>() }
+three_to_u16 = ${ let x: double = 3.0; x.to<u16>() }
+three_to_u32 = ${ let x: double = 3.0; x.to<u32>() }
+three_to_u64 = ${ let x: double = 3.0; x.to<u64>() }
+three_to_float = ${ let x: double = 3.0; x.to<float>() }
+three_to_double = ${ let x: double = 3.0; x.to<double>() }
+nan_to_i8 = ${ let x: double = NaN; x.to<i8>() }
+nan_to_i16 = ${ let x: double = NaN; x.to<i16>() }
+nan_to_int = ${ let x: double = NaN; x.to<int>() }
+nan_to_long = ${ let x: double = NaN; x.to<long>() }
+nan_to_u8 = ${ let x: double = NaN; x.to<u8>() }
+nan_to_u16 = ${ let x: double = NaN; x.to<u16>() }
+nan_to_u32 = ${ let x: double = NaN; x.to<u32>() }
+nan_to_u64 = ${ let x: double = NaN; x.to<u64>() }
+nan_to_float = ${ let x: double = NaN; x.to<float>() }
+nan_to_double = ${ let x: double = NaN; x.to<double>() }
+inf_to_i8 = ${ let x: double = Infinity; x.to<i8>() }
+inf_to_i16 = ${ let x: double = Infinity; x.to<i16>() }
+inf_to_int = ${ let x: double = Infinity; x.to<int>() }
+inf_to_long = ${ let x: double = Infinity; x.to<long>() }
+inf_to_u8 = ${ let x: double = Infinity; x.to<u8>() }
+inf_to_u16 = ${ let x: double = Infinity; x.to<u16>() }
+inf_to_u32 = ${ let x: double = Infinity; x.to<u32>() }
+inf_to_u64 = ${ let x: double = Infinity; x.to<u64>() }
+inf_to_float = ${ let x: double = Infinity; x.to<float>() }
+inf_to_double = ${ let x: double = Infinity; x.to<double>() }
+huge_to_i8 = ${ let x: double = 1e300; x.to<i8>() }
+huge_to_i16 = ${ let x: double = 1e300; x.to<i16>() }
+huge_to_int = ${ let x: double = 1e300; x.to<int>() }
+huge_to_long = ${ let x: double = 1e300; x.to<long>() }
+huge_to_u8 = ${ let x: double = 1e300; x.to<u8>() }
+huge_to_u16 = ${ let x: double = 1e300; x.to<u16>() }
+huge_to_u32 = ${ let x: double = 1e300; x.to<u32>() }
+huge_to_u64 = ${ let x: double = 1e300; x.to<u64>() }
+huge_to_float = ${ let x: double = 1e300; x.to<float>() }
+huge_to_double = ${ let x: double = 1e300; x.to<double>() }
+tenth_to_i8 = ${ let x: double = 0.1; x.to<i8>() }
+tenth_to_i16 = ${ let x: double = 0.1; x.to<i16>() }
+tenth_to_int = ${ let x: double = 0.1; x.to<int>() }
+tenth_to_long = ${ let x: double = 0.1; x.to<long>() }
+tenth_to_u8 = ${ let x: double = 0.1; x.to<u8>() }
+tenth_to_u16 = ${ let x: double = 0.1; x.to<u16>() }
+tenth_to_u32 = ${ let x: double = 0.1; x.to<u32>() }
+tenth_to_u64 = ${ let x: double = 0.1; x.to<u64>() }
+tenth_to_float = ${ let x: double = 0.1; x.to<float>() }
+tenth_to_double = ${ let x: double = 0.1; x.to<double>() }
+minus_zero_to_i8 = ${ let x: double = -0.0; x.to<i8>() }
+minus_zero_to_i16 = ${ let x: double = -0.0; x.to<i16>() }
+minus_zero_to_int = ${ let x: double = -0.0; x.to<int>() }
+minus_zero_to_long = ${ let x: double = -0.0; x.to<long>() }
+minus_zero_to_u8 = ${ let x: double = -0.0; x.to<u8>() }
+minus_zero_to_u16 = ${ let x: double = -0.0; x.to<u16>() }
+minus_zero_to_u32 = ${ let x: double = -0.0; x.to<u32>() }
+minus_zero_to_u64 = ${ let x: double = -0.0; x.to<u64>() }
+minus_zero_to_float = ${ let x: double = -0.0; x.to<float>() }
+minus_zero_to_double = ${ let x: double = -0.0; x.to<double>() }
+---
+a.half_to_i8 ! XINI3006 [a.half_to_i8]
+a.half_to_i16 ! XINI3006 [a.half_to_i16]
+a.half_to_int ! XINI3006 [a.half_to_int]
+a.half_to_long ! XINI3006 [a.half_to_long]
+a.half_to_u8 ! XINI3006 [a.half_to_u8]
+a.half_to_u16 ! XINI3006 [a.half_to_u16]
+a.half_to_u32 ! XINI3006 [a.half_to_u32]
+a.half_to_u64 ! XINI3006 [a.half_to_u64]
+a.half_to_float = float 2.5
+a.half_to_double = double 2.5
+a.minus_half_to_i8 ! XINI3006 [a.minus_half_to_i8]
+a.minus_half_to_i16 ! XINI3006 [a.minus_half_to_i16]
+a.minus_half_to_int ! XINI3006 [a.minus_half_to_int]
+a.minus_half_to_long ! XINI3006 [a.minus_half_to_long]
+a.minus_half_to_u8 ! XINI3006 [a.minus_half_to_u8]
+a.minus_half_to_u16 ! XINI3006 [a.minus_half_to_u16]
+a.minus_half_to_u32 ! XINI3006 [a.minus_half_to_u32]
+a.minus_half_to_u64 ! XINI3006 [a.minus_half_to_u64]
+a.minus_half_to_float = float -2.5
+a.minus_half_to_double = double -2.5
+a.three_to_i8 = i8 3
+a.three_to_i16 = i16 3
+a.three_to_int = int 3
+a.three_to_long = long 3
+a.three_to_u8 = u8 3
+a.three_to_u16 = u16 3
+a.three_to_u32 = u32 3
+a.three_to_u64 = u64 3
+a.three_to_float = float 3.0
+a.three_to_double = double 3.0
+a.nan_to_i8 ! XINI3006 [a.nan_to_i8]
+a.nan_to_i16 ! XINI3006 [a.nan_to_i16]
+a.nan_to_int ! XINI3006 [a.nan_to_int]
+a.nan_to_long ! XINI3006 [a.nan_to_long]
+a.nan_to_u8 ! XINI3006 [a.nan_to_u8]
+a.nan_to_u16 ! XINI3006 [a.nan_to_u16]
+a.nan_to_u32 ! XINI3006 [a.nan_to_u32]
+a.nan_to_u64 ! XINI3006 [a.nan_to_u64]
+a.nan_to_float = float NaN
+a.nan_to_double = double NaN
+a.inf_to_i8 ! XINI3006 [a.inf_to_i8]
+a.inf_to_i16 ! XINI3006 [a.inf_to_i16]
+a.inf_to_int ! XINI3006 [a.inf_to_int]
+a.inf_to_long ! XINI3006 [a.inf_to_long]
+a.inf_to_u8 ! XINI3006 [a.inf_to_u8]
+a.inf_to_u16 ! XINI3006 [a.inf_to_u16]
+a.inf_to_u32 ! XINI3006 [a.inf_to_u32]
+a.inf_to_u64 ! XINI3006 [a.inf_to_u64]
+a.inf_to_float = float Infinity
+a.inf_to_double = double Infinity
+a.huge_to_i8 ! XINI3006 [a.huge_to_i8]
+a.huge_to_i16 ! XINI3006 [a.huge_to_i16]
+a.huge_to_int ! XINI3006 [a.huge_to_int]
+a.huge_to_long ! XINI3006 [a.huge_to_long]
+a.huge_to_u8 ! XINI3006 [a.huge_to_u8]
+a.huge_to_u16 ! XINI3006 [a.huge_to_u16]
+a.huge_to_u32 ! XINI3006 [a.huge_to_u32]
+a.huge_to_u64 ! XINI3006 [a.huge_to_u64]
+a.huge_to_float ! XINI3006 [a.huge_to_float]
+a.huge_to_double = double 1.0E300
+a.tenth_to_i8 ! XINI3006 [a.tenth_to_i8]
+a.tenth_to_i16 ! XINI3006 [a.tenth_to_i16]
+a.tenth_to_int ! XINI3006 [a.tenth_to_int]
+a.tenth_to_long ! XINI3006 [a.tenth_to_long]
+a.tenth_to_u8 ! XINI3006 [a.tenth_to_u8]
+a.tenth_to_u16 ! XINI3006 [a.tenth_to_u16]
+a.tenth_to_u32 ! XINI3006 [a.tenth_to_u32]
+a.tenth_to_u64 ! XINI3006 [a.tenth_to_u64]
+a.tenth_to_float ! XINI3006 [a.tenth_to_float]
+a.tenth_to_double = double 0.1
+a.minus_zero_to_i8 = i8 0
+a.minus_zero_to_i16 = i16 0
+a.minus_zero_to_int = int 0
+a.minus_zero_to_long = long 0
+a.minus_zero_to_u8 = u8 0
+a.minus_zero_to_u16 = u16 0
+a.minus_zero_to_u32 = u32 0
+a.minus_zero_to_u64 = u64 0
+a.minus_zero_to_float = float -0.0
+a.minus_zero_to_double = double -0.0

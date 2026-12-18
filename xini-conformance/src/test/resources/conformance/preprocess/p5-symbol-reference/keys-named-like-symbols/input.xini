@@ -1,0 +1,4 @@
+#xini 1
+#define M 7
+[M]
+M = ${M}

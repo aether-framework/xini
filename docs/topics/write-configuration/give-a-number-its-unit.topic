@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="give-a-number-its-unit" title="Give a number its unit">
+    <link-summary>Declare your own units, such as game ticks, and have every value with a unit checked and counted.</link-summary>
+    <p>Write <code>60t</code> or <code>10minute</code> in a XINI file, and the
+        <tooltip term="loader">loader</tooltip> checks the <tooltip term="unit">unit</tooltip> and reads a
+        <tooltip term="quantity">quantity</tooltip>.</p>
+    <p>The following file of the game server harbor declares the unit type <code>Ticks</code> and uses it on three
+        keys.</p>
+    <code-block lang="ini" src="samples/howto-units-gameplay.xini"/>
+    <p>Notice three things in the file:</p>
+    <list>
+        <li><code>respawn</code> reads as 60 ticks, and <code>payday</code> as 12000 ticks.</li>
+        <li>One <code>sec</code> is 20 ticks, so <code>10minute</code> is 10 times 60 times 20 ticks.</li>
+        <li><code>delay</code> has no type, so its value stays the text <code>40t</code>, not a count.</li>
+    </list>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start the file with the line <code>#xini 1</code>, because a plain INI file has no
+            <tooltip term="header">header</tooltip> and no types. A file named <path>.xini</path> can omit it, with a warning. Keep the command-line jar at hand to check the
+            file.</p>
+        <include from="lib.topic" element-id="cli-jar-source"/>
+    </chapter>
+    <chapter title="Declare the unit and use it" id="declare-and-use">
+        <p>A <tooltip term="quantity type">quantity type</tooltip> is a kind of measure that your file declares.
+            Each of its units has a factor to one base unit.</p>
+        <procedure title="Give the keys of a file a unit" id="give-keys-a-unit">
+            <step>
+                <p>After the header, write <code>unit</code>, the type name and the integer type that holds the
+                    count, such as <code>unit Ticks: long</code>. Without <code>: long</code> the count is a
+                    <code>long</code> too.</p>
+            </step>
+            <step>
+                <p>Inside the braces, give the base unit the factor 1, as in <code>t = 1</code>. Exactly one unit has the
+                    factor 1.</p>
+            </step>
+            <step>
+                <p>Add the larger units, each as a count of a unit you already named, such as
+                    <code>sec = 20t</code> and <code>minute = 60sec</code>.</p>
+            </step>
+            <step>
+                <p>Declare each key with the type, as in <code>respawn: Ticks = 60t</code>. Write the number and the
+                    unit without a blank between them.</p>
+            </step>
+            <step>
+                <p>Check the directory of the file.</p>
+                <code-block lang="shell" src="commands/check.sh"/>
+                <p>Replace <code>XINI_CLI_JAR</code> with the file name of the command-line jar. Exit status 0
+                    means that every unit is known and every value fits. The sample file also holds the untyped
+                    key of the next chapter.</p>
+            </step>
+        </procedure>
+        <p>A value can combine units, largest first, such as <code>1minute30sec</code>. The loader stores every
+            value as a count of base units, so <code>1minute30sec</code> is 1800 ticks.</p>
+    </chapter>
+    <chapter title="Keep a unit value off an untyped key" id="untyped-key">
+        <p>A key without a type never holds a count. The line <code>delay = 40t</code> loads, and its value is the text
+            <code>40t</code>. The file loads with the warning
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1032"><code>XINI1032</code></a>. The check
+            prints the following and ends with exit status 0.</p>
+        <code-block lang="plain text" src="samples/howto-units-warning.txt"/>
+        <p>Write
+            <code>delay: Ticks = 40t</code> to make it a count, or quote the value when you mean the text.</p>
+    </chapter>
+    <chapter title="Fix a unit the type does not know" id="unknown-unit">
+        <p>Unit names are case-sensitive, and each quantity type has its own units. The value <code>60T</code> on a
+            <code>Ticks</code> key fails with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1129"><code>XINI1129</code></a>, the unit is not
+            a unit of the type. Write a unit of the declared type in its exact case.</p>
+        <p>Other values on a key of a quantity type fail with <code>XINI1102</code>, a type mismatch. A bare number
+            such as <code>60</code> fails, and so does a quoted <code>"60t"</code>. A blank inside
+            <code>60 t</code> and a duration such as <code>30s</code> fail as well.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="declare-the-type-of-a-key.topic">Declare the type of a key</a>
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
+            <a href="mark-a-value-as-secret.topic">Mark a value as secret</a>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+#define LIMIT 5
+unit Ticks { t = 1, sec = 20t }
+[a]
+data = 1
+sym = ${LIMIT}
+tick: Ticks = 2sec

@@ -1,0 +1,1 @@
+{"level": "ini", "expect": "ok", "snapshots": ["saved"], "edits": [{"set": "k", "string": "new"}]}

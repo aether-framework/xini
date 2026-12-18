@@ -1,0 +1,8 @@
+warning[XINI1221]: section `s` is repeated; only the first one counts
+ --> mem:/input.ini:3:2
+  |
+1 | [s]
+  |  - first defined here
+2 | a = 1
+3 | [s]
+  |  ^

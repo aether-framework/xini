@@ -1,0 +1,43 @@
+source	kind	type	value	findings
+512MiB	size	size	536870912	-
+10MB	size	size	10000000	-
+1.5KiB	size	size	1536	-
+0B	size	size	0	-
+1B	size	size	1	-
+1KB	size	size	1000	-
+1KiB	size	size	1024	-
+1MB	size	size	1000000	-
+1MiB	size	size	1048576	-
+1GB	size	size	1000000000	-
+1GiB	size	size	1073741824	-
+1TB	size	size	1000000000000	-
+1TiB	size	size	1099511627776	-
+1PB	size	size	1000000000000000	-
+1PiB	size	size	1125899906842624	-
+1.0B	size	size	1	-
+0.001KB	size	size	1	-
+1_024KiB	size	size	1048576	-
+8191PiB	size	size	9222246136947933184	-
+9223PB	size	size	9223000000000000000	-
+9223372036854775807B	size	size	9223372036854775807	-
+8192PiB	text	-	-	NUMBER_OUT_OF_RANGE(a size)
+9224PB	text	-	-	NUMBER_OUT_OF_RANGE(a size)
+9223372036854775808B	text	-	-	NUMBER_OUT_OF_RANGE(a size)
+0.5B	text	-	-	FRACTIONAL_BASE_UNIT(bytes)
+1.5B	text	-	-	FRACTIONAL_BASE_UNIT(bytes)
+0.0001KB	text	-	-	FRACTIONAL_BASE_UNIT(bytes)
+10mb	text	-	-	NEAR_LITERAL(a size|10MB)
+10Mb	text	-	-	NEAR_LITERAL(a size|10MB)
+10kb	text	-	-	NEAR_LITERAL(a size|10KB)
+10mib	text	-	-	NEAR_LITERAL(a size|10MiB)
+1KIB	text	-	-	NEAR_LITERAL(a size|1KiB)
+1b	text	-	-	NEAR_LITERAL(a size|1B)
+-1KB	text	-	-	-
++1KB	text	-	-	-
+1KB1B	text	-	-	-
+10M	text	-	-	-
+10K	text	-	-	-
+10 MB	text	-	-	-
+1EB	text	-	-	-
+-10mb	text	-	-	-
+1KB	text	-	-	-

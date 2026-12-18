@@ -1,0 +1,64 @@
+===
+list-01
+:ok
+===
+#xini 1
+hosts = ["a", "b"]
+---
+hosts = list fixed List<string> ["a", "b"] | ["a", "b"]
+===
+list-02
+:ok
+===
+#xini 1
+ports = [80, 443, 8080]
+---
+ports = list fixed List<int> [80, 443, 8080] | [80, 443, 8080]
+===
+list-03
+:ok
+===
+#xini 1
+ports = [80, 443, 8080L]
+---
+ports = list fixed List<long> [80, 443, 8080] | [80, 443, 8080L]
+===
+list-04
+:ok
+===
+#xini 1
+mix = [1, 2.5]
+---
+mix = list fixed List<double> [1.0, 2.5] | [1, 2.5]
+===
+list-05
+:ok
+===
+#xini 1
+waits = [1s, 500ms,]
+---
+waits = list fixed List<duration> [PT1S, PT0.5S] | [1s, 500ms,]
+===
+list-06
+:ok
+===
+#xini 1
+grid = [[1, 2], [3, 4]]
+---
+grid = list fixed List<List<int>> [[1, 2], [3, 4]] | [[1, 2], [3, 4]]
+===
+list-07
+:ok
+===
+#xini 1
+none = []
+---
+none = list fixed List<string> [] | []
+===
+list-14
+:ok
+===
+#xini 1
+empty-adapts = [[], [1]]
+---
+empty-adapts = list fixed List<List<int>> [[], [1]] | [[], [1]]

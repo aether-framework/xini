@@ -1,0 +1,5 @@
+error[XINI2306]: `string` is not callable
+ --> mem:/input.xini:3:9
+  |
+3 | v = ${ ("f" + "")() }
+  |         ^^^^^^^^

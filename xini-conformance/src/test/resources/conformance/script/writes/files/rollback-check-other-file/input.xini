@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+#include 'base.xini'
+[a]
+mut fn w(n: int) {
+  self.x = n;
+}

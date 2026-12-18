@@ -1,0 +1,1 @@
+pub impl X { } pub use a::B; pub extern fn f();

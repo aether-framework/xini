@@ -1,0 +1,5 @@
+error[XINI2208]: expected a struct or enum of this file, found quantity type `Ticks`
+ --> mem:/input.xini:5:10
+  |
+5 |     impl Ticks {
+  |          ^^^^^

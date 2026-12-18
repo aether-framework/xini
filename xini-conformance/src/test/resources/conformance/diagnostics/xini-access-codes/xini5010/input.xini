@@ -1,0 +1,5 @@
+#xini 1
+[a]
+k1: int = "s"
+k2: int = "s"
+k3: int = "s"

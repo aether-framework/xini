@@ -1,0 +1,11 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+script {
+    use app.game::Ticks as GT;
+}
+wait2: GT = ${ 30.sec }
+ok = ${ let d: GT = 30.sec; d }

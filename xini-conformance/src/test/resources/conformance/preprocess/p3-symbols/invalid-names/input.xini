@@ -1,0 +1,11 @@
+#xini 1
+#define 1X
+#define true 1
+#define defined 1
+#define a..b 1
+#define é 1
+#define a.
+#define _ok.x_1 1
+#undef 2Y
+#ifdef "Q"
+#endif

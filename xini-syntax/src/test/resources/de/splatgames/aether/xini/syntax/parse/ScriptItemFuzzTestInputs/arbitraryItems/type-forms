@@ -1,0 +1,1 @@
+Map<string, fn((int, string)) -> Result<(), string>>

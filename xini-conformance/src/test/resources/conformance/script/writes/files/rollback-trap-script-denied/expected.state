@@ -1,0 +1,1 @@
+call a.w(0) ! XINI3019 [a.w]

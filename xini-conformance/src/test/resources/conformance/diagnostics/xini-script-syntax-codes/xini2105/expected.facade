@@ -1,0 +1,2 @@
+error XINI2105 mem:/input.xini:4:5-4:10
+  help: write a different name, or a quoted segment for a key

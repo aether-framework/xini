@@ -1,0 +1,5 @@
+warning[XINI1020]: `99999999999999999999` is out of range for an integer and is read as text
+ --> mem:/input.xini:2:8
+  |
+2 | huge = 99999999999999999999
+  |        ^^^^^^^^^^^^^^^^^^^^

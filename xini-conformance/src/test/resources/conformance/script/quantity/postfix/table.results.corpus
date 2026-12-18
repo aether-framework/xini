@@ -1,0 +1,130 @@
+===
+post-table-sec
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ 30.sec }
+---
+a.r = Ticks 30sec
+===
+post-table-widened
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ self.rounds.minute }
+---
+a.r = Ticks 2minute
+===
+post-table-builtin-min
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ self.rounds.min }
+---
+a.r = duration 2min
+===
+post-table-path-wins
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ self.rounds.min }
+[a.rounds]
+min = 5
+---
+a.r = int 5
+===
+post-table-parens-end-path
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ (self.rounds).min }
+[a.rounds]
+min = 5
+---
+a.r = duration 2min
+===
+post-table-steps
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+steps: int = 250
+r = ${ self.steps.ms }
+---
+a.r = duration 250ms
+===
+post-table-mib
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: long = 64; n.MiB }
+---
+a.r = size 64MiB
+===
+post-table-parens-sum
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ (self.rounds + 5).sec }
+---
+a.r = Ticks 7sec
+===
+post-table-overflow
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r: Health = ${ let m: Health = Health::MAX; m.count().heart }
+---
+a.r ! XINI3001 [a.r]
+===
+post-table-negative-size
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ (-1).KB }
+---
+a.r ! XINI3001 [a.r]

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-includes" title="Split the configuration into files">
+    <link-summary>Move the database and gameplay settings into their own files and load all three as one configuration.</link-summary>
+    <p>Split the configuration of <code>harbor</code> into three files that load as one. Part 5 of seven moves the
+        database and the gameplay settings out of <path>server.xini</path>, which keeps the server settings, two
+        includes and one local override. The following file is the result.</p>
+    <code-block lang="ini" src="samples/tutorial-part5-server-xini.xini"/>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the program and the single <path>config/server.xini</path> of
+            <a href="tutorial-units.topic">Add units to numbers</a>. It holds the <code>Ticks</code>
+            <tooltip term="unit">unit</tooltip> and the sections of parts 2 to 4.</p>
+    </chapter>
+    <chapter title="Move the settings" id="move-the-settings">
+        <p>Each moved group gets a file of its own. The server file then includes both.</p>
+        <procedure title="Move settings into included files" id="move">
+            <step>
+                <p>Create <path>config/database.xini</path> and move the <code>[database]</code> section into it, with the shared pool size of <code>8</code>.</p>
+                <code-block lang="ini" src="samples/tutorial-part5-database-xini.xini"/>
+            </step>
+            <step>
+                <p>Create <path>config/gameplay.xini</path> and move the <code>unit Ticks</code> line and the <code>[gameplay]</code> section into it.</p>
+                <code-block lang="ini" src="samples/tutorial-part5-gameplay-xini.xini"/>
+            </step>
+            <step>
+                <p>Delete the moved lines from <path>server.xini</path>, and include both files after the first comment. Includes belong to the <tooltip term="header">header</tooltip>, before the first section.</p>
+                <code-block lang="ini" src="samples/tutorial-part5-step-includes.xini"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Read and override" id="read-and-override">
+        <p>The method reads one value from each file. A key in the including file wins over the same key in an included file.</p>
+        <procedure title="Read the files and override a key" id="read-override">
+            <step>
+                <p>Add the method. Its <tooltip term="loader">loader</tooltip> has <path>config/</path> as its root, so no include can leave that directory.</p>
+                <code-block lang="java" src="regions/tutorialPart5.java"/>
+            </step>
+            <step>
+                <p>Print its result from <code>main</code>, and run the program. The line shows a value from each file, with the pool size <code>8</code> of <path>database.xini</path>.</p>
+                <code-block lang="java" src="regions/tutorialRun5.java"/>
+            </step>
+            <step>
+                <p>Override the pool size for this machine at the end of <path>server.xini</path>, and run the program again. The pool is <code>16</code>.</p>
+                <code-block lang="ini" src="samples/tutorial-part5-step-override.xini"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="What you see" id="what-you-see">
+        <p>The program prints one line after the lines of part 4, with the override in place.</p>
+        <code-block lang="plain text" src="samples/tutorial-part5-output.txt"/>
+        <p>The keys the server file does not repeat, such as <code>database.url</code>, still come from the
+            included file. Every getter reads its <tooltip term="path">path</tooltip> as before, whichever file
+            holds the key.</p>
+    </chapter>
+    <chapter title="Watch out for a missing file" id="missing-file">
+        <p>An <code>#include</code> whose file does not exist stops the load with <a href="header-and-include-diagnostics.topic#XINI1403"><code>XINI1403</code></a>. For a file that only some machines have, write <code>#include?</code>.</p>
+        <p>The optional include skips an absent file without a diagnostic. An include outside the root, or after
+            the first section, fails as well; their codes are on
+            <a href="header-and-include-diagnostics.topic">Header and include diagnostics</a>.</p>
+    </chapter>
+    <chapter title="Complete code of part 5" id="complete-code">
+        <p>The complete code lets you start again from here if a step went wrong. The following blocks hold the three files.</p>
+        <code-block lang="ini" src="samples/tutorial-part5-server-xini.xini" collapsible="true"
+                    collapsed-title="config/server.xini"/>
+        <p>The following block holds <code>config/database.xini</code>.</p>
+        <code-block lang="ini" src="samples/tutorial-part5-database-xini.xini" collapsible="true"
+                    collapsed-title="config/database.xini"/>
+        <p>The following block holds <code>config/gameplay.xini</code>.</p>
+        <code-block lang="ini" src="samples/tutorial-part5-gameplay-xini.xini" collapsible="true"
+                    collapsed-title="config/gameplay.xini"/>
+        <p>The following block holds the method of this part, which joins the class <code>HarborTutorial</code>.</p>
+        <code-block lang="java" src="regions/tutorialPart5.java" collapsible="true"
+                    collapsed-title="HarborTutorial.part5"/>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>You have a <path>config/</path> directory of three files that loads as one configuration. The server file overrides the pool for this machine, and the loader keeps every include inside the directory.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-bind-records.topic">Bind the configuration to records</a>
+        </category>
+        <category ref="tasks">
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

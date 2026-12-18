@@ -1,0 +1,7 @@
+error[XINI0040]: `mem:/input.xini` exceeds the limit of 6 load steps
+ --> mem:/input.xini:5:1
+  |
+5 | n = 3
+  | ^
+  |
+  | = help: raise the limit with `LoadLimits.withMaxLoadSteps(long)`

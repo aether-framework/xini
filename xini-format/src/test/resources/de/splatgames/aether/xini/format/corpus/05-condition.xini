@@ -1,0 +1,6 @@
+#xini 1
+#if A&&defined(B) # condition
+x=1
+#else
+x=2
+#endif

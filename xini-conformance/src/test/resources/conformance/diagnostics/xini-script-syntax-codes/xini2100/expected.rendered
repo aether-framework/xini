@@ -1,0 +1,5 @@
+error[XINI2100]: expected `;` or the end of the block, found `..`
+ --> mem:/input.xini:3:9
+  |
+3 | x = ${ 1..5 }
+  |         ^^

@@ -1,0 +1,7 @@
+error[XINI1310]: required key `s` has no value
+ --> mem:/input.xini:2:1
+  |
+2 | required [s]
+  | ^^^^^^^^
+  |
+  | = note: load root is mem:/input.xini

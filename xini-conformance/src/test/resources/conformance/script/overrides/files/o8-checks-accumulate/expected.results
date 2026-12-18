@@ -1,0 +1,3 @@
+check a.base_ok pass
+check a.input_ok pass
+check a.input_small fail XINI3022

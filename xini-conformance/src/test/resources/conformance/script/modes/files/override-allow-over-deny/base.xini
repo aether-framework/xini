@@ -1,0 +1,5 @@
+#xini 1
+#scripts deny
+[a]
+open v: int = ${ 1 }
+w: int = ${ 10 }

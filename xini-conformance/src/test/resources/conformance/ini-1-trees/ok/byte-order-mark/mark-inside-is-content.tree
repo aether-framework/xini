@@ -1,0 +1,19 @@
+FILE@0..13
+  ROOT_SECTION@0..13
+    ENTRY@0..6
+      KEY_TEXT@0..1 "k"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..6
+        BARE_VALUE@4..5 "v"
+        NEWLINE@5..6 "\n"
+    ENTRY@6..13
+      KEY_TEXT@6..8 "\u{FEFF}a"
+      WHITESPACE@8..9 " "
+      EQUALS@9..10 "="
+      WHITESPACE@10..11 " "
+      PLAIN_VALUE@11..13
+        BARE_VALUE@11..12 "1"
+        NEWLINE@12..13 "\n"
+  EOF@13..13 ""

@@ -1,0 +1,5 @@
+error[XINI1701]: symbols in the namespace `xini.` cannot be defined in a file
+ --> mem:/input.xini:2:9
+  |
+2 | #define xini.foo 1
+  |         ^^^^^^^^

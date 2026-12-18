@@ -1,0 +1,15 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "ok",
+  "root": "input.xini",
+  "snapshots": [
+    "rendered",
+    "facade"
+  ],
+  "host": {
+    "limits": {
+      "totalBytes": 54
+    }
+  }
+}

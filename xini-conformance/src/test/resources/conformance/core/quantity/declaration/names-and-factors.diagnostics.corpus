@@ -1,0 +1,391 @@
+===
+base-shapes
+:error
+===
+#xini 1
+unit A: List<int> { a = 1 }
+unit B: Map<string, int> { a = 1 }
+unit C: int? { a = 1 }
+unit D { a = 1 }
+unit E: D { a = 1 }
+unit F: nope { a = 1 }
+---
+error XINI1121 2:9
+error XINI1121 3:9
+error XINI1121 4:9
+error XINI1121 6:9
+error XINI1121 7:9
+===
+unit-case-twice
+:error
+===
+#xini 1
+unit T { t = 1, T = 2 }
+---
+error XINI1125 2:17
+===
+unit-size-and-case
+:error
+===
+#xini 1
+unit Mem { b = 1, kb = 1000b, KB = 1024b }
+---
+error XINI1124 2:31
+error XINI1125 2:31
+===
+factor-over-u64
+:error
+===
+#xini 1
+unit T: u64 { t = 1, a = 18446744073709551616 }
+---
+error XINI1128 2:26
+===
+two-bases
+:error
+===
+#xini 1
+unit T { t = 1, u = 1 }
+---
+error XINI1127 2:17
+===
+symbol-name
+:error
+===
+#xini 1
+#define MAX 64
+unit MAX { x = 1 }
+---
+error XINI1726 3:6
+===
+factor-forms
+:error
+===
+#xini 1
+unit A { t = 1, a = 2a }
+unit B { t = 1, a = 2q }
+unit C { t = 1, a = -2 }
+unit D { t = 1, a = 0x10 }
+unit E { t = 1, a = 5L }
+unit F { t = 1, a = 1.5 }
+---
+error XINI1128 2:21
+error XINI1128 3:21
+error XINI1128 4:21
+error XINI1128 5:21
+error XINI1128 6:21
+error XINI1128 7:21
+===
+base-rejected
+:error
+===
+#xini 1
+unit A: bigint { a = 1 }
+unit B: float { a = 1 }
+unit C: f32 { a = 1 }
+unit D: double { a = 1 }
+unit E: f64 { a = 1 }
+unit F: decimal { a = 1 }
+unit G: string { a = 1 }
+unit H: bool { a = 1 }
+unit I: boolean { a = 1 }
+unit J: char { a = 1 }
+unit K: duration { a = 1 }
+unit L: period { a = 1 }
+unit M: size { a = 1 }
+unit N: date { a = 1 }
+unit O: time { a = 1 }
+unit P: datetime { a = 1 }
+unit Q: offsetdatetime { a = 1 }
+unit R: path { a = 1 }
+unit S: uri { a = 1 }
+---
+error XINI1121 2:9
+error XINI1121 3:9
+error XINI1121 4:9
+error XINI1121 5:9
+error XINI1121 6:9
+error XINI1121 7:9
+error XINI1121 8:9
+error XINI1121 9:9
+error XINI1121 10:9
+error XINI1121 11:9
+error XINI1121 12:9
+error XINI1121 13:9
+error XINI1121 14:9
+error XINI1121 15:9
+error XINI1121 16:9
+error XINI1121 17:9
+error XINI1121 18:9
+error XINI1121 19:9
+error XINI1121 20:9
+===
+names-built-in
+:error
+===
+#xini 1
+unit bigint { x = 1 }
+unit float { x = 1 }
+unit f32 { x = 1 }
+unit double { x = 1 }
+unit f64 { x = 1 }
+unit decimal { x = 1 }
+unit string { x = 1 }
+unit bool { x = 1 }
+unit boolean { x = 1 }
+unit char { x = 1 }
+unit duration { x = 1 }
+unit period { x = 1 }
+unit size { x = 1 }
+unit date { x = 1 }
+unit time { x = 1 }
+unit datetime { x = 1 }
+unit offsetdatetime { x = 1 }
+unit path { x = 1 }
+unit uri { x = 1 }
+unit i8 { x = 1 }
+unit i16 { x = 1 }
+unit i32 { x = 1 }
+unit i64 { x = 1 }
+unit u8 { x = 1 }
+unit u16 { x = 1 }
+unit u32 { x = 1 }
+unit u64 { x = 1 }
+unit int { x = 1 }
+unit long { x = 1 }
+unit List { x = 1 }
+unit Map { x = 1 }
+---
+error XINI1122 2:6
+error XINI1122 3:6
+error XINI1122 4:6
+error XINI1122 5:6
+error XINI1122 6:6
+error XINI1122 7:6
+error XINI1122 8:6
+error XINI1122 9:6
+error XINI1122 10:6
+error XINI1122 11:6
+error XINI1122 12:6
+error XINI1122 13:6
+error XINI1122 14:6
+error XINI1122 15:6
+error XINI1122 16:6
+error XINI1122 17:6
+error XINI1122 18:6
+error XINI1122 19:6
+error XINI1122 20:6
+error XINI1122 21:6
+error XINI1122 22:6
+error XINI1122 23:6
+error XINI1122 24:6
+error XINI1122 25:6
+error XINI1122 26:6
+error XINI1122 27:6
+error XINI1122 28:6
+error XINI1122 29:6
+error XINI1122 30:6
+error XINI1122 31:6
+error XINI1122 32:6
+===
+names-prelude
+:error
+===
+#xini 1
+unit never { x = 1 }
+unit Result { x = 1 }
+unit Section { x = 1 }
+unit Value { x = 1 }
+---
+error XINI1122 2:6
+error XINI1122 3:6
+error XINI1122 4:6
+error XINI1122 5:6
+===
+names-reserved
+:error
+===
+#xini 1
+unit let { x = 1 }
+unit mut { x = 1 }
+unit fn { x = 1 }
+unit struct { x = 1 }
+unit enum { x = 1 }
+unit impl { x = 1 }
+unit const { x = 1 }
+unit type { x = 1 }
+unit use { x = 1 }
+unit extern { x = 1 }
+unit pub { x = 1 }
+unit as { x = 1 }
+unit self { x = 1 }
+unit super { x = 1 }
+unit root { x = 1 }
+unit if { x = 1 }
+unit else { x = 1 }
+unit match { x = 1 }
+unit loop { x = 1 }
+unit while { x = 1 }
+unit for { x = 1 }
+unit in { x = 1 }
+unit break { x = 1 }
+unit continue { x = 1 }
+unit return { x = 1 }
+unit true { x = 1 }
+unit false { x = 1 }
+---
+error XINI1122 2:6
+error XINI1122 3:6
+error XINI1122 4:6
+error XINI1122 5:6
+error XINI1122 6:6
+error XINI1122 7:6
+error XINI1122 8:6
+error XINI1122 9:6
+error XINI1122 10:6
+error XINI1122 11:6
+error XINI1122 12:6
+error XINI1122 13:6
+error XINI1122 14:6
+error XINI1122 15:6
+error XINI1122 16:6
+error XINI1122 17:6
+error XINI1122 18:6
+error XINI1122 19:6
+error XINI1122 20:6
+error XINI1122 21:6
+error XINI1122 22:6
+error XINI1122 23:6
+error XINI1122 24:6
+error XINI1122 25:6
+error XINI1122 26:6
+error XINI1122 27:6
+error XINI1122 28:6
+===
+names-later
+:error
+===
+#xini 1
+unit trait { x = 1 }
+unit where { x = 1 }
+unit dyn { x = 1 }
+unit mod { x = 1 }
+unit static { x = 1 }
+unit async { x = 1 }
+unit await { x = 1 }
+unit yield { x = 1 }
+unit macro { x = 1 }
+unit try { x = 1 }
+unit catch { x = 1 }
+unit throw { x = 1 }
+unit hook { x = 1 }
+unit on { x = 1 }
+unit action { x = 1 }
+unit priv { x = 1 }
+unit crate { x = 1 }
+---
+error XINI1122 2:6
+error XINI1122 3:6
+error XINI1122 4:6
+error XINI1122 5:6
+error XINI1122 6:6
+error XINI1122 7:6
+error XINI1122 8:6
+error XINI1122 9:6
+error XINI1122 10:6
+error XINI1122 11:6
+error XINI1122 12:6
+error XINI1122 13:6
+error XINI1122 14:6
+error XINI1122 15:6
+error XINI1122 16:6
+error XINI1122 17:6
+error XINI1122 18:6
+===
+names-guide
+:error
+===
+#xini 1
+unit null { x = 1 }
+unit nil { x = 1 }
+unit var { x = 1 }
+unit val { x = 1 }
+unit new { x = 1 }
+unit class { x = 1 }
+unit interface { x = 1 }
+unit void { x = 1 }
+unit ref { x = 1 }
+unit move { x = 1 }
+unit unsafe { x = 1 }
+unit byte { x = 1 }
+unit short { x = 1 }
+---
+error XINI1122 2:6
+error XINI1122 3:6
+error XINI1122 4:6
+error XINI1122 5:6
+error XINI1122 6:6
+error XINI1122 7:6
+error XINI1122 8:6
+error XINI1122 9:6
+error XINI1122 10:6
+error XINI1122 11:6
+error XINI1122 12:6
+error XINI1122 13:6
+error XINI1122 14:6
+===
+unit-names-banned
+:error
+===
+#xini 1
+unit TA { a = 1, h = 2 }
+unit TB { a = 1, min = 2 }
+unit TC { a = 1, s = 2 }
+unit TD { a = 1, ms = 2 }
+unit TE { a = 1, us = 2 }
+unit TF { a = 1, ns = 2 }
+unit TG { a = 1, B = 2 }
+unit TH { a = 1, KB = 2 }
+unit TI { a = 1, MB = 2 }
+unit TJ { a = 1, GB = 2 }
+unit TK { a = 1, TB = 2 }
+unit TL { a = 1, PB = 2 }
+unit TM { a = 1, KiB = 2 }
+unit TN { a = 1, MiB = 2 }
+unit TO { a = 1, GiB = 2 }
+unit TP { a = 1, TiB = 2 }
+unit TQ { a = 1, PiB = 2 }
+unit TR { a = 1, L = 2 }
+unit TS { a = 1, l = 2 }
+unit TT { a = 1, F = 2 }
+unit TU { a = 1, f = 2 }
+unit TV { a = 1, D = 2 }
+unit TW { a = 1, d = 2 }
+unit TX { a = 1, e = 2 }
+unit TY { a = 1, E = 2 }
+---
+error XINI1124 2:18
+error XINI1124 3:18
+error XINI1124 4:18
+error XINI1124 5:18
+error XINI1124 6:18
+error XINI1124 7:18
+error XINI1124 8:18
+error XINI1124 9:18
+error XINI1124 10:18
+error XINI1124 11:18
+error XINI1124 12:18
+error XINI1124 13:18
+error XINI1124 14:18
+error XINI1124 15:18
+error XINI1124 16:18
+error XINI1124 17:18
+error XINI1124 18:18
+error XINI1124 19:18
+error XINI1124 20:18
+error XINI1124 21:18
+error XINI1124 22:18
+error XINI1124 23:18
+error XINI1124 24:18
+error XINI1124 25:18
+error XINI1124 26:18

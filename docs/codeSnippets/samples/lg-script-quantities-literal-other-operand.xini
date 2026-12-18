@@ -1,0 +1,13 @@
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+s = ${ let a = 5t; a + 3sec }
+l = ${ let a = 5t; 3sec - a }
+g = ${ let a = 5t; a - (3sec) }
+m = ${ let a = 5t; a + -1sec }
+c = ${ let a = 5t; a == 3sec }
+e = ${ let f: Frames = 2fr; f + 1sec }

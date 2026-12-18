@@ -1,0 +1,4 @@
+error[XINI5004]: computed key `sum` cannot be read: scripts are not allowed for its file
+  |
+  | = note: read by getInt("sum")
+  | = note: defined at mem:/input.xini:3:1

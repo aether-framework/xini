@@ -1,0 +1,11 @@
+#xini 1
+[r]
+#preview   one
+#if   A
+x = 1
+#endif
+[s]
+#unsafe   two
+#if   B
+y = 2
+#endif

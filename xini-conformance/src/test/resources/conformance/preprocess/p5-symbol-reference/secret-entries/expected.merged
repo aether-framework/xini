@@ -1,0 +1,4 @@
+s.a	***	mem:/input.xini:4:8	[secret]	1
+s.b	***	mem:/input.xini:5:8	[secret]	1
+s.d	***	mem:/input.xini:6:8	[secret]	1
+s.plain	${}	mem:/input.xini:7:1	[]	1

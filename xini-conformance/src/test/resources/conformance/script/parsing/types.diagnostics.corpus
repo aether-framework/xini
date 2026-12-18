@@ -1,0 +1,69 @@
+===
+list-map-result
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct T { a: List<int>, b: Map<string, List<u8>>, c: Result<int, string> }
+}
+
+---
+===
+unit-grouping-tuple
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct T { a: (), b: (int), c: (int, string,) }
+}
+
+---
+===
+function-types
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct T { a: fn(int, int,) -> int, b: fn(), c: fn() -> int?, d: (fn() -> int)? }
+}
+
+---
+===
+never-and-optional
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> never { loop { } }
+    struct T { a: int?, b: List<int>? }
+}
+
+---
+===
+module-qualified-type
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct T { a: app.base::Port }
+}
+
+---
+error XINI2513 4:19
+===
+one-element-tuple-type
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct T { a: (int,) }
+}
+
+---
+error XINI2100 4:24

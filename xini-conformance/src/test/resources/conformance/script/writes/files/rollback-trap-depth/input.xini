@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+script { fn down(n: int) -> int = down(n + 1) + 1; }
+[a]
+x: int = 1
+mut fn w(n: int) {
+  self.x = 5;
+  let d = down(n);
+  self.x = d;
+}

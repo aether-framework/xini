@@ -1,0 +1,5 @@
+#xini 1
+pattern = '''
+    ^\d{3}-\d{4}$ \
+    C:\new\table
+    '''

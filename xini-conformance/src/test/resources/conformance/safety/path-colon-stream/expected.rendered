@@ -1,0 +1,7 @@
+error[XINI1401]: invalid include path: ":" is allowed only in a drive prefix such as 'C:\'; include paths are file paths, not URLs
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'a.xini:s'
+  |          ^^^^^^^^^^
+
+error: aborting due to 1 previous error

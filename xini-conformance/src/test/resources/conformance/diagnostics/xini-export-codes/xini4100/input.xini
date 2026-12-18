@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+n: int = 5
+sum: int = ${ 1 + 2 }
+secret token: string = "HUSH"

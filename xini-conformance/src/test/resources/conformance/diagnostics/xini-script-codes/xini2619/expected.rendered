@@ -1,0 +1,5 @@
+error[XINI2619]: capability `clock` is not declared; add `extern clock;`
+ --> mem:/input.xini:3:8
+  |
+3 | v = ${ clock::unix_millis() }
+  |        ^^^^^^^^^^^^^^^^^^

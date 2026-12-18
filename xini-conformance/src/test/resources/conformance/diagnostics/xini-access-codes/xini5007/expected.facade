@@ -1,0 +1,2 @@
+error XINI5007 mem:/input.xini:2:8-2:20
+  help: constants: `NANOSECONDS`, `MICROSECONDS`, `MILLISECONDS`, `SECONDS`, `MINUTES`, `HOURS`, `DAYS`

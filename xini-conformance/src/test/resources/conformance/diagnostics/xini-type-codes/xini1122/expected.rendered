@@ -1,0 +1,5 @@
+error[XINI1122]: `int` cannot name a quantity type: it is a built-in type
+ --> mem:/input.xini:2:6
+  |
+2 | unit int { x = 1 }
+  |      ^^^

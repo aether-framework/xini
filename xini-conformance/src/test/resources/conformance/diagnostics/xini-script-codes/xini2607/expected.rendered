@@ -1,0 +1,2 @@
+mem:/input.xini:4:15: warning[XINI2610]: write without the capability
+mem:/input.xini:4:21: error[XINI2607]: secret function that writes an open key

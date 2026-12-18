@@ -1,0 +1,709 @@
+===
+value-01
+:ok
+===
+#xini 1
+x = yes
+---
+x boolean mismatch | Boolean true
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "yes" | String "yes"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-02
+:ok
+===
+#xini 1
+x = 1
+---
+x boolean mismatch | Boolean true
+x i8 Integer 1 | Integer 1
+x i16 Integer 1 | Integer 1
+x int Integer 1 | Integer 1
+x long Long 1 | Long 1
+x u8 Integer 1 | Integer 1
+x u16 Integer 1 | Integer 1
+x u32 Long 1 | Long 1
+x u64 BigInteger 1 | BigInteger 1
+x bigint BigInteger 1 | BigInteger 1
+x float Float 1.0 | Float 1.0
+x double Double 1.0 | Double 1.0
+x decimal BigDecimal 1 | BigDecimal 1
+x char mismatch | String "1"
+x string String "1" | String "1"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-03
+:ok
+===
+#xini 1
+x = "8080"
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unrepresentable
+x i16 mismatch | Integer 8080
+x int mismatch | Integer 8080
+x long mismatch | Long 8080
+x u8 mismatch | unrepresentable
+x u16 mismatch | Integer 8080
+x u32 mismatch | Long 8080
+x u64 mismatch | BigInteger 8080
+x bigint mismatch | BigInteger 8080
+x float mismatch | Float 8080.0
+x double mismatch | Double 8080.0
+x decimal mismatch | BigDecimal 8080
+x char mismatch | unparsable
+x string String "8080" | String "8080"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-04
+:ok
+===
+#xini 1
+x = 007
+---
+x boolean mismatch | unparsable
+x i8 mismatch | Integer 7
+x i16 mismatch | Integer 7
+x int mismatch | Integer 7
+x long mismatch | Long 7
+x u8 mismatch | Integer 7
+x u16 mismatch | Integer 7
+x u32 mismatch | Long 7
+x u64 mismatch | BigInteger 7
+x bigint mismatch | BigInteger 7
+x float mismatch | Float 7.0
+x double mismatch | Double 7.0
+x decimal mismatch | BigDecimal 7
+x char mismatch | unparsable
+x string String "007" | String "007"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-05
+:ok
+===
+#xini 1
+x = +5
+---
+x boolean mismatch | unparsable
+x i8 Integer 5 | Integer 5
+x i16 Integer 5 | Integer 5
+x int Integer 5 | Integer 5
+x long Long 5 | Long 5
+x u8 Integer 5 | Integer 5
+x u16 Integer 5 | Integer 5
+x u32 Long 5 | Long 5
+x u64 BigInteger 5 | BigInteger 5
+x bigint BigInteger 5 | BigInteger 5
+x float Float 5.0 | Float 5.0
+x double Double 5.0 | Double 5.0
+x decimal BigDecimal 5 | BigDecimal 5
+x char mismatch | unparsable
+x string String "+5" | String "+5"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-06
+:ok
+===
+#xini 1
+x = .5
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String ".5" | String ".5"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-07
+:ok
+===
+#xini 1
+x = On
+---
+x boolean mismatch | Boolean true
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "On" | String "On"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-08
+:ok
+===
+#xini 1
+x = maybe
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "maybe" | String "maybe"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-09
+:ok
+===
+#xini 1
+x = 30S
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "30S" | String "30S"
+x duration mismatch | Duration PT30S
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+warning XINI1024 2:5
+===
+value-10
+:ok
+===
+#xini 1
+x = 30
+---
+x boolean mismatch | unparsable
+x i8 Integer 30 | Integer 30
+x i16 Integer 30 | Integer 30
+x int Integer 30 | Integer 30
+x long Long 30 | Long 30
+x u8 Integer 30 | Integer 30
+x u16 Integer 30 | Integer 30
+x u32 Long 30 | Long 30
+x u64 BigInteger 30 | BigInteger 30
+x bigint BigInteger 30 | BigInteger 30
+x float Float 30.0 | Float 30.0
+x double Double 30.0 | Double 30.0
+x decimal BigDecimal 30 | BigDecimal 30
+x char mismatch | unparsable
+x string String "30" | String "30"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-11
+:ok
+===
+#xini 1
+x = 1024
+---
+x boolean mismatch | unparsable
+x i8 unrepresentable | unrepresentable
+x i16 Integer 1024 | Integer 1024
+x int Integer 1024 | Integer 1024
+x long Long 1024 | Long 1024
+x u8 unrepresentable | unrepresentable
+x u16 Integer 1024 | Integer 1024
+x u32 Long 1024 | Long 1024
+x u64 BigInteger 1024 | BigInteger 1024
+x bigint BigInteger 1024 | BigInteger 1024
+x float Float 1024.0 | Float 1024.0
+x double Double 1024.0 | Double 1024.0
+x decimal BigDecimal 1024 | BigDecimal 1024
+x char mismatch | unparsable
+x string String "1024" | String "1024"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-12
+:ok
+===
+#xini 1
+x = +007
+---
+x boolean mismatch | unparsable
+x i8 mismatch | Integer 7
+x i16 mismatch | Integer 7
+x int mismatch | Integer 7
+x long mismatch | Long 7
+x u8 mismatch | Integer 7
+x u16 mismatch | Integer 7
+x u32 mismatch | Long 7
+x u64 mismatch | BigInteger 7
+x bigint mismatch | BigInteger 7
+x float mismatch | Float 7.0
+x double mismatch | Double 7.0
+x decimal mismatch | BigDecimal 7
+x char mismatch | unparsable
+x string String "+007" | String "+007"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-13
+:ok
+===
+#xini 1
+x = -017
+---
+x boolean mismatch | unparsable
+x i8 mismatch | Integer -17
+x i16 mismatch | Integer -17
+x int mismatch | Integer -17
+x long mismatch | Long -17
+x u8 mismatch | unrepresentable
+x u16 mismatch | unrepresentable
+x u32 mismatch | unrepresentable
+x u64 mismatch | unrepresentable
+x bigint mismatch | BigInteger -17
+x float mismatch | Float -17.0
+x double mismatch | Double -17.0
+x decimal mismatch | BigDecimal -17
+x char mismatch | unparsable
+x string String "-017" | String "-017"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-14
+:ok
+===
+#xini 1
+x = 5MIN
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "5MIN" | String "5MIN"
+x duration mismatch | Duration PT5M
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+warning XINI1024 2:5
+===
+value-15
+:ok
+===
+#xini 1
+x = 10mb
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "10mb" | String "10mb"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | Long 10000000
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+warning XINI1024 2:5
+===
+value-16
+:ok
+===
+#xini 1
+x = 4kib
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "4kib" | String "4kib"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | Long 4096
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+warning XINI1024 2:5
+===
+value-17
+:ok
+===
+#xini 1
+x = PT30S
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "PT30S" | String "PT30S"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-18
+:ok
+===
+#xini 1
+x = 0
+---
+x boolean mismatch | Boolean false
+x i8 Integer 0 | Integer 0
+x i16 Integer 0 | Integer 0
+x int Integer 0 | Integer 0
+x long Long 0 | Long 0
+x u8 Integer 0 | Integer 0
+x u16 Integer 0 | Integer 0
+x u32 Long 0 | Long 0
+x u64 BigInteger 0 | BigInteger 0
+x bigint BigInteger 0 | BigInteger 0
+x float Float 0.0 | Float 0.0
+x double Double 0.0 | Double 0.0
+x decimal BigDecimal 0 | BigDecimal 0
+x char mismatch | String "0"
+x string String "0" | String "0"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-19
+:ok
+===
+#xini 1
+x = OFF
+---
+x boolean mismatch | Boolean false
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "OFF" | String "OFF"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-20
+:ok
+===
+#xini 1
+x = "  42  "
+---
+x boolean mismatch | unparsable
+x i8 mismatch | Integer 42
+x i16 mismatch | Integer 42
+x int mismatch | Integer 42
+x long mismatch | Long 42
+x u8 mismatch | Integer 42
+x u16 mismatch | Integer 42
+x u32 mismatch | Long 42
+x u64 mismatch | BigInteger 42
+x bigint mismatch | BigInteger 42
+x float mismatch | Float 42.0
+x double mismatch | Double 42.0
+x decimal mismatch | BigDecimal 42
+x char mismatch | unparsable
+x string String "\u{0020} 42 \u{0020}" | String "\u{0020} 42 \u{0020}"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-21
+:ok
+===
+#xini 1
+x = "true"
+---
+x boolean mismatch | Boolean true
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "true" | String "true"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-22
+:ok
+===
+#xini 1
+x = p1y
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "p1y" | String "p1y"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+warning XINI1024 2:5

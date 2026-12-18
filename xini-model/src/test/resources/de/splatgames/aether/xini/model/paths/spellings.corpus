@@ -1,0 +1,118 @@
+===
+header-two-segments
+:ok
+===
+[server.http]
+port = 8080
+---
+server.http.port = 8080
+section server
+section server.http
+warning XINI0005 1:1
+===
+key-two-segments
+:ok
+===
+[server]
+http.port = 8080
+---
+server.http.port = 8080
+section server
+section server.http
+warning XINI0005 1:1
+===
+mixed
+:ok
+===
+server.http.port = 8080
+---
+server.http.port = 8080
+section server
+section server.http
+warning XINI0005 1:1
+===
+blanks-around-dots
+:ok
+===
+[ server . http ]
+port = 8080
+---
+server.http.port = 8080
+section server
+section server.http
+warning XINI0005 1:1
+===
+quoted-dot
+:ok
+===
+["www.example.org"]
+"max.connections" = 5
+---
+"www.example.org"."max.connections" = 5
+section "www.example.org"
+warning XINI0005 1:1
+===
+mixed-bare-and-quoted-segments
+:ok
+===
+[a."b.c"]
+k = 1
+---
+a."b.c".k = 1
+section a
+section a."b.c"
+warning XINI0005 1:1
+===
+raw-segment
+:ok
+===
+['*.md']
+"indent size" = 2
+---
+"*.md"."indent size" = 2
+section "*.md"
+warning XINI0005 1:1
+===
+digit-segments
+:ok
+===
+[1.2]
+1 = one
+---
+1.2.1 = one
+section 1
+section 1.2
+warning XINI0005 1:1
+===
+free-order
+:ok
+===
+[a.b]
+x = 1
+[a]
+y = 2
+---
+a.b.x = 1
+a.y = 2
+section a
+section a.b
+warning XINI0005 1:1
+===
+empty-section
+:ok
+===
+[empty]
+---
+section empty
+warning XINI0005 1:1
+===
+value-and-prefix
+:ok
+===
+level = INFO
+level.sql = DEBUG
+---
+level = INFO
+level.sql = DEBUG
+section level
+warning XINI0005 1:1

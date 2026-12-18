@@ -1,0 +1,14 @@
+#xini 1
+#if java.version >= 21
+#define VT
+#endif
+#if false
+#define NO
+#undef VT
+#endif
+#ifdef VT
+x = 1
+#endif
+#ifdef NO
+y = 1
+#endif

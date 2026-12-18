@@ -1,0 +1,85 @@
+===
+value-at-end
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 +
+---
+error XINI2001 3:5
+===
+value-before-section
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 +
+[next]
+k = 2
+---
+error XINI2001 3:5
+error XINI2302 3:8
+error XINI2201 4:2
+error XINI2100 5:1
+===
+item-block-missing-brace
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int { 1 }
+
+---
+error XINI2001 3:1
+===
+function-body
+:error
+===
+#xini 1
+#scripts allow
+fn f() -> int {
+    1
+
+---
+error XINI2001 3:1
+===
+interpolation
+:error
+===
+#xini 1
+#scripts allow
+x = ${ "a\{ 1 }
+---
+error XINI2001 3:5
+===
+string-literal
+:error
+===
+#xini 1
+#scripts allow
+x = ${ "abc }
+---
+error XINI2001 3:5
+error XINI2009 3:8
+===
+block-comment
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 /* }
+---
+error XINI2001 3:5
+error XINI2009 3:10
+===
+line-body-parenthesis
+:error
+===
+#xini 1
+#scripts allow
+fn f() -> int = (1
+
+---
+error XINI2001 3:1
+error XINI2100 3:17

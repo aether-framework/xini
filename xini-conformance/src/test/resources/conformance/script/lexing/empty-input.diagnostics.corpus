@@ -1,0 +1,23 @@
+===
+empty-file
+:ok
+===
+
+---
+warning XINI0005 1:1
+===
+byte-order-mark-only
+:ok
+===
+﻿
+---
+warning XINI0005 1:1
+===
+blank-lines-only
+:ok
+===
+
+
+
+---
+warning XINI0005 1:1

@@ -1,0 +1,5 @@
+#xini 1
+#module app.top
+#include 'child.xini'
+#scripts allow
+script { pub const TOP: int = 1; }

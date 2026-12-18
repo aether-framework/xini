@@ -1,0 +1,8 @@
+error[XINI0040]: `mem:/input.xini` exceeds the limit of 1 nested lexer modes
+ --> mem:/input.xini:1:1
+  |
+1 | #xini 1
+  | ^^^^^
+  |
+  | = note: framework code: AN0107
+  | = help: raise the limit with `SyntaxLimits.withMaxModeDepth(int)` or split the file

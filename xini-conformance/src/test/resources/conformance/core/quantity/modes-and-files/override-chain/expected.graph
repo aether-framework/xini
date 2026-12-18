@@ -1,0 +1,5 @@
+file mem:/base.xini xini
+file mem:/mid.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:2:10 include mid.xini entered -> mem:/mid.xini
+edge mem:/mid.xini:2:10 include base.xini entered -> mem:/base.xini

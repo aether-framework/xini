@@ -1,0 +1,7 @@
+error[XINI1131]: a unit declaration must stand before the first section
+ --> mem:/input.xini:3:1
+  |
+2 | [s]
+  | --- the first section starts here
+3 | unit T { t = 1 }
+  | ^^^^

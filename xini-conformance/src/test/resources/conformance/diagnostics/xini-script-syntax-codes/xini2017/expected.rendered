@@ -1,0 +1,5 @@
+error[XINI2017]: unexpected character `$` in a script
+ --> mem:/input.xini:3:10
+  |
+3 | x = ${ 1 $ }
+  |          ^

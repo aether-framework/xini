@@ -1,0 +1,72 @@
+===
+word-01
+:ok
+===
+#xini 1
+volatile = 1
+---
+volatile = int 1
+===
+word-02
+:ok
+===
+#xini 1
+int = 2
+---
+int = int 2
+===
+word-03
+:ok
+===
+#xini 1
+fn = 3
+---
+fn = int 3
+===
+word-04
+:ok
+===
+#xini 1
+mut = 4
+---
+mut = int 4
+===
+word-05
+:ok
+===
+#xini 1
+unit = 5
+---
+unit = int 5
+===
+word-06
+:ok
+===
+#xini 1
+pub = 6
+---
+pub = int 6
+===
+word-07
+:ok
+===
+#xini 1
+check: bool = true
+---
+check : boolean = boolean true
+===
+word-08
+:ok
+===
+#xini 1
+script.timeout = 30s
+---
+script.timeout = duration 30s
+===
+word-09
+:ok
+===
+#xini 1
+unit.default = 20
+---
+unit.default = int 20

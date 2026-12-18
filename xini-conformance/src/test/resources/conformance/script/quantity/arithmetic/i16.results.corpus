@@ -1,0 +1,310 @@
+===
+i16-add
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QI16 = 30c; let y: QI16 = 12c; x + y }
+max_plus_zero = ${ let x: QI16 = QI16::MAX; let y: QI16 = QI16::ZERO; x + y }
+max_plus_one = ${ let x: QI16 = QI16::MAX; let y: QI16 = 1c; x + y }
+min_plus_minus_one = ${ let x: QI16 = QI16::MIN; let y: QI16 = -1c; x + y }
+mixed_signs = ${ let x: QI16 = -30c; let y: QI16 = 12c; x + y }
+---
+a.normal = QI16 42c
+a.max_plus_zero = QI16 32767c
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_minus_one ! XINI3001 [a.min_plus_minus_one]
+a.mixed_signs = QI16 -18c
+===
+i16-sub
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QI16 = 30c; let y: QI16 = 12c; x - y }
+min_minus_zero = ${ let x: QI16 = QI16::MIN; let y: QI16 = QI16::ZERO; x - y }
+min_minus_one = ${ let x: QI16 = QI16::MIN; let y: QI16 = 1c; x - y }
+max_minus_max = ${ let x: QI16 = QI16::MAX; let y: QI16 = QI16::MAX; x - y }
+max_minus_minus_one = ${ let x: QI16 = QI16::MAX; let y: QI16 = -1c; x - y }
+---
+a.normal = QI16 18c
+a.min_minus_zero = QI16 -32768c
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = QI16 0c
+a.max_minus_minus_one ! XINI3001 [a.max_minus_minus_one]
+===
+i16-neg
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QI16 = 24c; -x }
+negative = ${ let x: QI16 = -24c; -x }
+max = ${ let x: QI16 = QI16::MAX; -x }
+min = ${ let x: QI16 = QI16::MIN; -x }
+literal_min = ${ let x: QI16 = -32768c; x }
+---
+a.normal = QI16 -2dz
+a.negative = QI16 2dz
+a.max = QI16 -32767c
+a.min ! XINI3001 [a.min]
+a.literal_min = QI16 -32768c
+===
+i16-mul
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QI16 = 10c; let k: i16 = 3; x * k }
+scalar_left = ${ let x: QI16 = 10c; let k: i16 = 3; k * x }
+max_times_one = ${ let x: QI16 = QI16::MAX; let k: i16 = 1; x * k }
+max_times_two = ${ let x: QI16 = QI16::MAX; let k: i16 = 2; x * k }
+max_times_zero = ${ let x: QI16 = QI16::MAX; let k: i16 = 0; k * x }
+min_times_minus_one = ${ let x: QI16 = QI16::MIN; let k: i16 = -1; x * k }
+negative_factor = ${ let x: QI16 = 12c; let k: i16 = -2; k * x }
+literal_adapts = ${ let x: QI16 = 12c; x * 3 }
+literal_left = ${ let x: QI16 = 12c; 2 * x }
+---
+a.normal = QI16 30c
+a.scalar_left = QI16 30c
+a.max_times_one = QI16 32767c
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = QI16 0c
+a.min_times_minus_one ! XINI3001 [a.min_times_minus_one]
+a.negative_factor = QI16 -2dz
+a.literal_adapts = QI16 3dz
+a.literal_left = QI16 2dz
+===
+i16-div
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QI16 = 25c; let k: i16 = 4; x / k }
+exact = ${ let x: QI16 = 24c; let k: i16 = 12; x / k }
+by_zero = ${ let x: QI16 = 25c; let k: i16 = 0; x / k }
+max_by_one = ${ let x: QI16 = QI16::MAX; let k: i16 = 1; x / k }
+negative_truncates = ${ let x: QI16 = -25c; let k: i16 = 4; x / k }
+negative_divisor = ${ let x: QI16 = 25c; let k: i16 = -4; x / k }
+min_by_minus_one = ${ let x: QI16 = QI16::MIN; let k: i16 = -1; x / k }
+---
+a.normal = QI16 6c
+a.exact = QI16 2c
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_one = QI16 32767c
+a.negative_truncates = QI16 -6c
+a.negative_divisor = QI16 -6c
+a.min_by_minus_one ! XINI3001 [a.min_by_minus_one]
+===
+i16-div-quantity
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QI16 = 25c; let y: QI16 = 4c; x / y }
+exact = ${ let x: QI16 = 24c; let y: QI16 = 12c; x / y }
+by_zero = ${ let x: QI16 = 25c; let y: QI16 = QI16::ZERO; x / y }
+max_by_max = ${ let x: QI16 = QI16::MAX; let y: QI16 = QI16::MAX; x / y }
+negative_truncates = ${ let x: QI16 = -25c; let y: QI16 = 4c; x / y }
+min_by_minus_unit = ${ let x: QI16 = QI16::MIN; let y: QI16 = -1c; x / y }
+---
+a.normal = i16 6
+a.exact = i16 2
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = i16 1
+a.negative_truncates = i16 -6
+a.min_by_minus_unit ! XINI3001 [a.min_by_minus_unit]
+===
+i16-rem
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QI16 = 25c; let y: QI16 = 4c; x % y }
+exact = ${ let x: QI16 = 24c; let y: QI16 = 12c; x % y }
+by_zero = ${ let x: QI16 = 25c; let y: QI16 = QI16::ZERO; x % y }
+max_by_max = ${ let x: QI16 = QI16::MAX; let y: QI16 = QI16::MAX; x % y }
+negative_dividend = ${ let x: QI16 = -25c; let y: QI16 = 4c; x % y }
+negative_divisor = ${ let x: QI16 = 25c; let y: QI16 = -4c; x % y }
+min_by_minus_unit = ${ let x: QI16 = QI16::MIN; let y: QI16 = -1c; x % y }
+---
+a.normal = QI16 1c
+a.exact = QI16 0c
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = QI16 0c
+a.negative_dividend = QI16 -1c
+a.negative_divisor = QI16 1c
+a.min_by_minus_unit = QI16 0c
+===
+i16-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+add_max_one = ${ let x: QI16 = QI16::MAX; let y: QI16 = 1c; x +% y }
+sub_min_one = ${ let x: QI16 = QI16::MIN; let y: QI16 = 1c; x -% y }
+add_normal = ${ let x: QI16 = 30c; let y: QI16 = 12c; x +% y }
+mul_max_two = ${ let x: QI16 = QI16::MAX; let k: i16 = 2; x *% k }
+mul_normal = ${ let x: QI16 = 10c; let k: i16 = 3; x *% k }
+---
+a.add_max_one = QI16 -32768c
+a.sub_min_one = QI16 32767c
+a.add_normal = QI16 42c
+a.mul_max_two = QI16 -2c
+a.mul_normal = QI16 30c
+===
+i16-saturating
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+add_max_one = ${ let x: QI16 = QI16::MAX; let y: QI16 = 1c; x +| y }
+sub_min_one = ${ let x: QI16 = QI16::MIN; let y: QI16 = 1c; x -| y }
+add_normal = ${ let x: QI16 = 30c; let y: QI16 = 12c; x +| y }
+sub_normal = ${ let x: QI16 = 30c; let y: QI16 = 12c; x -| y }
+add_min_minus_one = ${ let x: QI16 = QI16::MIN; let y: QI16 = -1c; x +| y }
+mul_max_two = ${ let x: QI16 = QI16::MAX; let k: i16 = 2; x *| k }
+mul_normal = ${ let x: QI16 = 10c; let k: i16 = 3; x *| k }
+mul_max_minus_two = ${ let x: QI16 = QI16::MAX; let k: i16 = -2; x *| k }
+---
+a.add_max_one = QI16 32767c
+a.sub_min_one = QI16 -32768c
+a.add_normal = QI16 42c
+a.sub_normal = QI16 18c
+a.add_min_minus_one = QI16 -32768c
+a.mul_max_two = QI16 32767c
+a.mul_normal = QI16 30c
+a.mul_max_minus_two = QI16 -32768c
+===
+i16-compare
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+eq = ${ let x: QI16 = 24c; let y: QI16 = 24c; x == y }
+eq_units = ${ let x: QI16 = 2dz; let y: QI16 = 24c; x == y }
+ne = ${ let x: QI16 = 24c; let y: QI16 = 25c; x != y }
+lt = ${ let x: QI16 = 24c; let y: QI16 = 25c; x < y }
+lt_equal = ${ let x: QI16 = 24c; let y: QI16 = 24c; x < y }
+le = ${ let x: QI16 = 24c; let y: QI16 = 24c; x <= y }
+gt = ${ let x: QI16 = QI16::MAX; let y: QI16 = QI16::MIN; x > y }
+ge = ${ let x: QI16 = QI16::MIN; let y: QI16 = QI16::MAX; x >= y }
+---
+a.eq = boolean true
+a.eq_units = boolean true
+a.ne = boolean true
+a.lt = boolean true
+a.lt_equal = boolean false
+a.le = boolean true
+a.gt = boolean true
+a.ge = boolean false
+===
+i16-constants
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+zero = ${ QI16::ZERO }
+min = ${ QI16::MIN }
+max = ${ QI16::MAX }
+zero_count = ${ QI16::ZERO.count() }
+min_count = ${ QI16::MIN.count() }
+max_count = ${ QI16::MAX.count() }
+count = ${ let x: QI16 = 3dz; x.count() }
+---
+a.zero = QI16 0c
+a.min = QI16 -32768c
+a.max = QI16 32767c
+a.zero_count = i16 0
+a.min_count = i16 -32768
+a.max_count = i16 32767
+a.count = i16 36
+===
+i16-ordering
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+min_of = ${ let x: QI16 = 30c; let y: QI16 = 12c; min(x, y) }
+max_of = ${ let x: QI16 = 30c; let y: QI16 = 12c; max(x, y) }
+clamp_below = ${ clamp(5c, 12c, 30c) }
+clamp_inside = ${ clamp(24c, 12c, 30c) }
+clamp_above = ${ clamp(QI16::MAX, 12c, 30c) }
+sorted = ${ [30c, QI16::MAX, QI16::MIN, 12c].sorted() }
+---
+a.min_of = QI16 1dz
+a.max_of = QI16 30c
+a.clamp_below = QI16 1dz
+a.clamp_inside = QI16 2dz
+a.clamp_above = QI16 30c
+a.sorted = List<QI16> [-32768c, 1dz, 30c, 32767c]
+===
+i16-display
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+zero = ${ let x: QI16 = QI16::ZERO; x }
+base = ${ let x: QI16 = 5c; x }
+larger = ${ let x: QI16 = 24c; x }
+not_exact = ${ let x: QI16 = 13c; x }
+max = ${ let x: QI16 = QI16::MAX; x }
+min = ${ let x: QI16 = QI16::MIN; x }
+negative = ${ let x: QI16 = -24c; x }
+to_string = ${ let x: QI16 = 24c; x.to_string() }
+---
+a.zero = QI16 0c
+a.base = QI16 5c
+a.larger = QI16 2dz
+a.not_exact = QI16 13c
+a.max = QI16 32767c
+a.min = QI16 -32768c
+a.negative = QI16 -2dz
+a.to_string = string 2dz
+===
+i16-compound
+:ok
+===
+#xini 1
+#scripts allow
+unit QI16: i16 { c = 1, dz = 12c }
+[a]
+add = ${ let mut x: QI16 = 30c; x += 12c; x }
+sub = ${ let mut x: QI16 = 30c; x -= 12c; x }
+mul = ${ let mut x: QI16 = 30c; x *= 3; x }
+div = ${ let mut x: QI16 = 30c; x /= 4; x }
+rem = ${ let mut x: QI16 = 30c; x %= 12c; x }
+add_overflow = ${ let mut x: QI16 = QI16::MAX; x += 1c; x }
+---
+a.add = QI16 42c
+a.sub = QI16 18c
+a.mul = QI16 90c
+a.div = QI16 7c
+a.rem = QI16 6c
+a.add_overflow ! XINI3001 [a.add_overflow]

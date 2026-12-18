@@ -1,0 +1,5 @@
+error[XINI1011]: bare text `2u8` is not allowed in a list or map; quote it
+ --> mem:/input.xini:2:11
+  |
+2 | ids = [1, 2u8]
+  |           ^^^

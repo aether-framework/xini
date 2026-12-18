@@ -1,0 +1,1000 @@
+# Public and protected API of xini as compiled: one block per type, members indented. Generated, never edited.
+# A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+stable public final class de.splatgames.aether.xini.Xini
+    public static method audit(de.splatgames.aether.xini.load.XiniSource): de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental
+    public static method audit(java.nio.file.Path): de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental
+    public static method explain(java.lang.String): @Nullable java.lang.String
+    public static method load(de.splatgames.aether.xini.load.XiniSource): XiniConfig
+    public static method load(java.nio.file.Path): XiniConfig
+    public static method loader(): de.splatgames.aether.xini.load.XiniLoader$Builder
+    public static method parse(java.lang.String): XiniConfig
+    public static method tryLoad(de.splatgames.aether.xini.load.XiniSource): de.splatgames.aether.xini.load.XiniLoadResult
+    public static method tryLoad(java.nio.file.Path): de.splatgames.aether.xini.load.XiniLoadResult
+    public static method tryParse(java.lang.String): de.splatgames.aether.xini.load.XiniLoadResult
+    public static method version(): java.lang.String
+
+stable public interface de.splatgames.aether.xini.XiniConfig extends de.splatgames.aether.xini.live.XiniLiveSection @ApiStatus.NonExtendable
+    public method discardChanges(): void
+    public method document(): de.splatgames.aether.xini.model.load.XiniDocument @ApiStatus.Experimental
+    public method document(de.splatgames.aether.xini.model.XiniFile): de.splatgames.aether.xini.model.load.XiniDocument @ApiStatus.Experimental
+    public method edit(java.util.function.Consumer<? super de.splatgames.aether.xini.edit.XiniTransaction>): void
+    public method hasUnsavedChanges(): boolean
+    public method isStale(): boolean
+    public method loader(): de.splatgames.aether.xini.load.XiniLoader
+    public method onChange(de.splatgames.aether.xini.event.XiniChangeListener): de.splatgames.aether.xini.event.XiniSubscription
+    public method onChange(java.lang.String, de.splatgames.aether.xini.event.XiniChangeListener): de.splatgames.aether.xini.event.XiniSubscription
+    public method previewSave(): de.splatgames.aether.xini.edit.XiniSaveResult
+    public method reload(): void
+    public method reload(de.splatgames.aether.xini.live.ReloadOptions): void
+    public method save(): void
+    public method save(de.splatgames.aether.xini.store.XiniSaveOptions): void
+    public method saveDocument(de.splatgames.aether.xini.model.load.XiniDocument): void @ApiStatus.Experimental
+    public method saveTo(java.nio.file.Path): void
+    public method snapshot(): de.splatgames.aether.xini.live.XiniSnapshot
+    public method tryEdit(java.util.function.Consumer<? super de.splatgames.aether.xini.edit.XiniTransaction>): de.splatgames.aether.xini.edit.XiniEditResult
+    public method tryReload(): de.splatgames.aether.xini.live.XiniReloadResult
+    public method tryReload(de.splatgames.aether.xini.live.ReloadOptions): de.splatgames.aether.xini.live.XiniReloadResult
+    public method trySave(): de.splatgames.aether.xini.edit.XiniSaveResult
+    public method trySave(de.splatgames.aether.xini.store.XiniSaveOptions): de.splatgames.aether.xini.edit.XiniSaveResult
+    public method unsavedChanges(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+
+stable public interface de.splatgames.aether.xini.XiniDiagnostic @ApiStatus.NonExtendable
+    public method code(): java.lang.String
+    public method column(): int
+    public method endColumn(): int
+    public method endLine(): int
+    public method file(): @Nullable java.lang.String
+    public method help(): @Nullable java.lang.String
+    public method line(): int
+    public method message(): java.lang.String
+    public method render(): java.lang.String
+    public method resource(): @Nullable java.lang.String
+    public method severity(): XiniDiagnostic$Severity
+    public method sourceLine(): @Nullable java.lang.String
+
+stable public enum de.splatgames.aether.xini.XiniDiagnostic$Severity
+    constant ERROR
+    constant WARNING
+    constant NOTE
+    constant BUG
+    public static method valueOf(java.lang.String): XiniDiagnostic$Severity
+    public static method values(): XiniDiagnostic$Severity[]
+
+stable public interface de.splatgames.aether.xini.XiniSection @ApiStatus.NonExtendable
+    public method bind<T extends java.lang.Record>(java.lang.Class<T>): T
+    public method bind<T extends java.lang.Record>(java.lang.Class<T>, de.splatgames.aether.xini.bind.BindOptions): T
+    public method bind<T extends java.lang.Record>(java.lang.Class<T>, java.lang.invoke.MethodHandles$Lookup): T
+    public method bind<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>): T
+    public method entries(): java.util.List<de.splatgames.aether.xini.read.XiniEntry>
+    public method entry(java.lang.String): de.splatgames.aether.xini.read.XiniEntry
+    public method exists(): boolean
+    public method find<T>(de.splatgames.aether.xini.model.path.XiniPath, java.lang.Class<T>): @Nullable T
+    public method find<T>(de.splatgames.aether.xini.schema.XiniKey<T>): @Nullable T
+    public method find<T>(java.lang.String, de.splatgames.aether.xini.bind.XiniCodec<T>): @Nullable T
+    public method find<T>(java.lang.String, java.lang.Class<T>): @Nullable T
+    public method findBigInt(java.lang.String): @Nullable java.math.BigInteger
+    public method findBoolean(java.lang.String): @Nullable java.lang.Boolean
+    public method findDate(java.lang.String): @Nullable java.time.LocalDate
+    public method findDateTime(java.lang.String): @Nullable java.time.LocalDateTime
+    public method findDecimal(java.lang.String): @Nullable java.math.BigDecimal
+    public method findDouble(java.lang.String): @Nullable java.lang.Double
+    public method findDuration(java.lang.String): @Nullable java.time.Duration
+    public method findEntry(java.lang.String): @Nullable de.splatgames.aether.xini.read.XiniEntry
+    public method findEnum<E extends java.lang.Enum<E>>(java.lang.String, java.lang.Class<E>): @Nullable E
+    public method findFloat(java.lang.String): @Nullable java.lang.Float
+    public method findInt(java.lang.String): @Nullable java.lang.Integer
+    public method findList<T>(java.lang.String, java.lang.Class<T>): @Nullable java.util.List<T>
+    public method findLong(java.lang.String): @Nullable java.lang.Long
+    public method findMap<V>(java.lang.String, java.lang.Class<V>): @Nullable java.util.Map<java.lang.String, V>
+    public method findOffsetDateTime(java.lang.String): @Nullable java.time.OffsetDateTime
+    public method findQuantity(java.lang.String): @Nullable de.splatgames.aether.xini.model.value.XiniQuantity
+    public method findScriptText(java.lang.String): @Nullable de.splatgames.aether.xini.model.value.ScriptText
+    public method findSize(java.lang.String): @Nullable java.lang.Long
+    public method findString(java.lang.String): @Nullable java.lang.String
+    public method findTime(java.lang.String): @Nullable java.time.LocalTime
+    public method findValue(java.lang.String): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+    public method function(java.lang.String): de.splatgames.aether.xini.call.XiniFunction @ApiStatus.Experimental
+    public method get<T>(de.splatgames.aether.xini.model.path.XiniPath, java.lang.Class<T>): T
+    public method get<T>(de.splatgames.aether.xini.model.path.XiniPath, java.lang.Class<T>, T): T
+    public method get<T>(de.splatgames.aether.xini.schema.XiniKey<T>): T
+    public method get<T>(de.splatgames.aether.xini.schema.XiniKey<T>, T): T
+    public method get<T>(java.lang.String, de.splatgames.aether.xini.bind.XiniCodec<T>): T
+    public method get<T>(java.lang.String, de.splatgames.aether.xini.bind.XiniCodec<T>, T): T
+    public method get<T>(java.lang.String, java.lang.Class<T>): T
+    public method get<T>(java.lang.String, java.lang.Class<T>, T): T
+    public method getBigInt(java.lang.String): java.math.BigInteger
+    public method getBigInt(java.lang.String, java.math.BigInteger): java.math.BigInteger
+    public method getBoolean(java.lang.String): boolean
+    public method getBoolean(java.lang.String, boolean): boolean
+    public method getDate(java.lang.String): java.time.LocalDate
+    public method getDate(java.lang.String, java.time.LocalDate): java.time.LocalDate
+    public method getDateTime(java.lang.String): java.time.LocalDateTime
+    public method getDateTime(java.lang.String, java.time.LocalDateTime): java.time.LocalDateTime
+    public method getDecimal(java.lang.String): java.math.BigDecimal
+    public method getDecimal(java.lang.String, java.math.BigDecimal): java.math.BigDecimal
+    public method getDouble(java.lang.String): double
+    public method getDouble(java.lang.String, double): double
+    public method getDuration(java.lang.String): java.time.Duration
+    public method getDuration(java.lang.String, java.time.Duration): java.time.Duration
+    public method getEnum<E extends java.lang.Enum<E>>(java.lang.String, java.lang.Class<E>): E
+    public method getEnum<E extends java.lang.Enum<E>>(java.lang.String, java.lang.Class<E>, E): E
+    public method getFloat(java.lang.String): float
+    public method getFloat(java.lang.String, float): float
+    public method getInt(java.lang.String): int
+    public method getInt(java.lang.String, int): int
+    public method getList<T>(java.lang.String, java.lang.Class<T>): java.util.List<T>
+    public method getList<T>(java.lang.String, java.lang.Class<T>, java.util.List<? extends T>): java.util.List<T>
+    public method getLong(java.lang.String): long
+    public method getLong(java.lang.String, long): long
+    public method getMap<V>(java.lang.String, java.lang.Class<V>): java.util.Map<java.lang.String, V>
+    public method getMap<V>(java.lang.String, java.lang.Class<V>, java.util.Map<java.lang.String, ? extends V>): java.util.Map<java.lang.String, V>
+    public method getOffsetDateTime(java.lang.String): java.time.OffsetDateTime
+    public method getOffsetDateTime(java.lang.String, java.time.OffsetDateTime): java.time.OffsetDateTime
+    public method getQuantity(java.lang.String): de.splatgames.aether.xini.model.value.XiniQuantity
+    public method getQuantity(java.lang.String, de.splatgames.aether.xini.model.value.XiniQuantity): de.splatgames.aether.xini.model.value.XiniQuantity
+    public method getScriptText(java.lang.String): de.splatgames.aether.xini.model.value.ScriptText
+    public method getSize(java.lang.String): long
+    public method getSize(java.lang.String, long): long
+    public method getString(java.lang.String): java.lang.String
+    public method getString(java.lang.String, java.lang.String): java.lang.String
+    public method getTime(java.lang.String): java.time.LocalTime
+    public method getTime(java.lang.String, java.time.LocalTime): java.time.LocalTime
+    public method getValue(java.lang.String): de.splatgames.aether.xini.model.value.XiniValue
+    public method getValue(java.lang.String, de.splatgames.aether.xini.model.value.XiniValue): de.splatgames.aether.xini.model.value.XiniValue
+    public method has(java.lang.String): boolean
+    public method hasKey(java.lang.String): boolean
+    public method hasSection(java.lang.String): boolean
+    public method isComputed(java.lang.String): boolean
+    public method isEmpty(): boolean
+    public method isModified(java.lang.String): boolean
+    public method isReadOnly(java.lang.String): boolean
+    public method isVolatile(java.lang.String): boolean
+    public method keys(): java.util.List<java.lang.String>
+    public method lenient(): de.splatgames.aether.xini.read.XiniLenient
+    public method map<T>(de.splatgames.aether.xini.bind.XiniMapper<T>): T
+    public method name(): java.lang.String
+    public method ownEntries(): java.util.List<de.splatgames.aether.xini.read.XiniEntry>
+    public method ownKeys(): java.util.List<java.lang.String>
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method requireSection(java.lang.String): XiniSection
+    public method section(de.splatgames.aether.xini.model.path.XiniPath): XiniSection
+    public method section(java.lang.String): XiniSection
+    public method sections(): java.util.List<? extends XiniSection>
+    public method toMap(): java.util.Map<java.lang.String, java.lang.Object>
+    public method toTree(): java.util.Map<java.lang.String, java.lang.Object>
+    public method tryBind<T extends java.lang.Record>(java.lang.Class<T>): de.splatgames.aether.xini.read.XiniResult<T>
+    public method tryBind<T extends java.lang.Record>(java.lang.Class<T>, de.splatgames.aether.xini.bind.BindOptions): de.splatgames.aether.xini.read.XiniResult<T>
+    public method tryGet<T>(java.lang.String, java.lang.Class<T>): de.splatgames.aether.xini.read.XiniResult<T>
+    public method tryMap<T>(de.splatgames.aether.xini.bind.XiniMapper<T>): de.splatgames.aether.xini.read.XiniResult<T>
+
+experimental public interface de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental @ApiStatus.NonExtendable
+    public method analysisDiagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public method capabilities(): java.util.List<java.lang.String>
+    public method containsScripts(): boolean
+    public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public method files(): java.util.List<de.splatgames.aether.xini.model.XiniFile>
+    public method hostFunctions(): java.util.List<XiniAudit$ExternDeclaration>
+    public method includes(): java.util.List<XiniAudit$IncludeEdge>
+    public method isComplete(): boolean
+    public method overrides(): java.util.List<XiniAudit$OverrideEdge>
+    public method render(): java.lang.String
+    public method scripts(): java.util.List<XiniAudit$ScriptItem>
+    public method secrets(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method symbolReferences(): java.util.List<XiniAudit$SymbolReference>
+    public method symbols(): java.util.List<XiniAudit$SymbolRead>
+
+experimental public record de.splatgames.aether.xini.audit.XiniAudit$ExternDeclaration @ApiStatus.Experimental
+    component file
+    component name
+    component line
+    component column
+    component signature
+    component isVolatile
+    component bound
+    component used
+    public constructor(de.splatgames.aether.xini.model.XiniFile, java.lang.String, int, int, @Nullable de.splatgames.aether.xini.script.type.HostSignature, boolean, boolean, boolean)
+    public method bound(): boolean
+    public method column(): int
+    public final method equals(java.lang.Object): boolean
+    public method file(): de.splatgames.aether.xini.model.XiniFile
+    public final method hashCode(): int
+    public method isVolatile(): boolean
+    public method line(): int
+    public method name(): java.lang.String
+    public method signature(): @Nullable de.splatgames.aether.xini.script.type.HostSignature
+    public method toString(): java.lang.String
+    public method used(): boolean
+
+experimental public record de.splatgames.aether.xini.audit.XiniAudit$IncludeEdge @ApiStatus.Experimental
+    component includer
+    component line
+    component column
+    component written
+    component request
+    component optional
+    component outcome
+    component code
+    component target
+    component resolved
+    public constructor(de.splatgames.aether.xini.model.XiniFile, int, int, java.lang.String, java.lang.String, boolean, XiniAudit$Outcome, @Nullable java.lang.String, @Nullable de.splatgames.aether.xini.model.XiniFile, @Nullable java.lang.String)
+    public method code(): @Nullable java.lang.String
+    public method column(): int
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method includer(): de.splatgames.aether.xini.model.XiniFile
+    public method line(): int
+    public method optional(): boolean
+    public method outcome(): XiniAudit$Outcome
+    public method request(): java.lang.String
+    public method resolved(): @Nullable java.lang.String
+    public method target(): @Nullable de.splatgames.aether.xini.model.XiniFile
+    public method toString(): java.lang.String
+    public method written(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.audit.XiniAudit$Kind
+    constant COMPUTED
+    constant FUNCTION
+    constant MUT_FUNCTION
+    constant CHECK
+    constant ITEM_FUNCTION
+    constant METHOD
+    constant SCRIPT_BLOCK
+    public static method valueOf(java.lang.String): XiniAudit$Kind
+    public static method values(): XiniAudit$Kind[]
+
+experimental public enum de.splatgames.aether.xini.audit.XiniAudit$Outcome
+    constant ENTERED
+    constant SHARED
+    constant MISSING_OPTIONAL
+    constant MISSING
+    constant DENIED
+    constant CYCLE
+    constant FAILED
+    public static method valueOf(java.lang.String): XiniAudit$Outcome
+    public static method values(): XiniAudit$Outcome[]
+
+experimental public record de.splatgames.aether.xini.audit.XiniAudit$OverrideEdge @ApiStatus.Experimental
+    component path
+    component overridden
+    component overriddenLine
+    component overriding
+    component line
+    component column
+    component mode
+    component script
+    component permitted
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.XiniFile, int, de.splatgames.aether.xini.model.XiniFile, int, int, de.splatgames.aether.xini.model.header.ScriptMode, boolean, boolean)
+    public method column(): int
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method line(): int
+    public method mode(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method overridden(): de.splatgames.aether.xini.model.XiniFile
+    public method overriddenLine(): int
+    public method overriding(): de.splatgames.aether.xini.model.XiniFile
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method permitted(): boolean
+    public method script(): boolean
+    public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.audit.XiniAudit$ScriptItem @ApiStatus.Experimental
+    component file
+    component kind
+    component path
+    component owner
+    component name
+    component line
+    component column
+    component mode
+    component analysed
+    component secret
+    component hostFunctions
+    component capabilities
+    component writes
+    component symbols
+    component usesHost
+    component readsSecret
+    component readsDynamically
+    component isVolatile
+    component writesOpen
+    public constructor(de.splatgames.aether.xini.model.XiniFile, XiniAudit$Kind, @Nullable de.splatgames.aether.xini.model.path.XiniPath, @Nullable java.lang.String, @Nullable java.lang.String, int, int, de.splatgames.aether.xini.model.header.ScriptMode, boolean, boolean, java.util.List<java.lang.String>, java.util.List<java.lang.String>, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, java.util.List<java.lang.String>, boolean, boolean, boolean, boolean, boolean)
+    public method analysed(): boolean
+    public method capabilities(): java.util.List<java.lang.String>
+    public method column(): int
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.xini.model.XiniFile
+    public method hashCode(): int
+    public method hostFunctions(): java.util.List<java.lang.String>
+    public method isVolatile(): boolean
+    public method kind(): XiniAudit$Kind
+    public method line(): int
+    public method mode(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method name(): @Nullable java.lang.String
+    public method owner(): @Nullable java.lang.String
+    public method path(): @Nullable de.splatgames.aether.xini.model.path.XiniPath
+    public method readsDynamically(): boolean
+    public method readsSecret(): boolean
+    public method secret(): boolean
+    public method symbols(): java.util.List<java.lang.String>
+    public method toString(): java.lang.String
+    public method usesHost(): boolean
+    public method writes(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method writesOpen(): boolean
+
+experimental public record de.splatgames.aether.xini.audit.XiniAudit$SymbolRead @ApiStatus.Experimental
+    component file
+    component name
+    component origin
+    component defined
+    component value
+    component masked
+    component condition
+    component reference
+    component script
+    public constructor(de.splatgames.aether.xini.model.XiniFile, java.lang.String, de.splatgames.aether.xini.model.condition.XiniSymbols$Origin, boolean, @Nullable java.lang.Object, boolean, boolean, boolean, boolean)
+    public method condition(): boolean
+    public method defined(): boolean
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.xini.model.XiniFile
+    public method hashCode(): int
+    public method masked(): boolean
+    public method name(): java.lang.String
+    public method origin(): de.splatgames.aether.xini.model.condition.XiniSymbols$Origin
+    public method reference(): boolean
+    public method script(): boolean
+    public method toString(): java.lang.String
+    public method value(): @Nullable java.lang.Object
+
+experimental public record de.splatgames.aether.xini.audit.XiniAudit$SymbolReference @ApiStatus.Experimental
+    component file
+    component path
+    component symbol
+    component line
+    component column
+    public constructor(de.splatgames.aether.xini.model.XiniFile, de.splatgames.aether.xini.model.path.XiniPath, java.lang.String, int, int)
+    public method column(): int
+    public final method equals(java.lang.Object): boolean
+    public method file(): de.splatgames.aether.xini.model.XiniFile
+    public final method hashCode(): int
+    public method line(): int
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method symbol(): java.lang.String
+    public method toString(): java.lang.String
+
+stable public final class de.splatgames.aether.xini.bind.BindOptions
+    public method codec<T>(java.lang.Class<T>): @Nullable XiniCodec<T>
+    public static method defaults(): BindOptions
+    public method equals(@Nullable java.lang.Object): boolean
+    public method exactNames(): BindOptions
+    public method hashCode(): int
+    public method ignoreUnknownKeys(): BindOptions
+    public method ignoresUnknownKeys(): boolean
+    public method isStrict(): boolean
+    public method lookup(): java.lang.invoke.MethodHandles$Lookup
+    public method relaxedNames(): boolean
+    public method strict(): BindOptions
+    public method toString(): java.lang.String
+    public method withCodec<T>(java.lang.Class<T>, XiniCodec<T>): BindOptions
+    public method withLookup(java.lang.invoke.MethodHandles$Lookup): BindOptions
+    public method withQuantity<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>): BindOptions
+
+stable public interface de.splatgames.aether.xini.bind.XiniCodec<T>
+    public method decode(XiniNode): T
+    public method encode(T, XiniNodeWriter): void
+    public default method map<R>(java.util.function.Function<? super T, ? extends R>, java.util.function.Function<? super R, ? extends T>): XiniCodec<R>
+    public static method of<T>(XiniMapper<T>, java.util.function.BiConsumer<? super T, ? super XiniNodeWriter>): XiniCodec<T>
+    public static method readOnly<T>(XiniMapper<T>): XiniCodec<T>
+
+stable public final class de.splatgames.aether.xini.bind.XiniCodecs
+    public static final field BIGINT: XiniCodec<java.math.BigInteger>
+    public static final field BOOLEAN: XiniCodec<java.lang.Boolean>
+    public static final field DATE: XiniCodec<java.time.LocalDate>
+    public static final field DATETIME: XiniCodec<java.time.LocalDateTime>
+    public static final field DECIMAL: XiniCodec<java.math.BigDecimal>
+    public static final field DOUBLE: XiniCodec<java.lang.Double>
+    public static final field DURATION: XiniCodec<java.time.Duration>
+    public static final field FLOAT: XiniCodec<java.lang.Float>
+    public static final field INSTANT: XiniCodec<java.time.Instant>
+    public static final field INT: XiniCodec<java.lang.Integer>
+    public static final field LONG: XiniCodec<java.lang.Long>
+    public static final field OFFSET_DATETIME: XiniCodec<java.time.OffsetDateTime>
+    public static final field PATH: XiniCodec<java.nio.file.Path>
+    public static final field SIZE: XiniCodec<java.lang.Long>
+    public static final field STRING: XiniCodec<java.lang.String>
+    public static final field TIME: XiniCodec<java.time.LocalTime>
+    public static final field URI: XiniCodec<java.net.URI>
+    public static final field UUID: XiniCodec<java.util.UUID>
+    public static method enumOf<E extends java.lang.Enum<E>>(java.lang.Class<E>): XiniCodec<E>
+    public static method listOf<T>(XiniCodec<T>): XiniCodec<java.util.List<T>>
+    public static method mapOf<T>(XiniCodec<T>): XiniCodec<java.util.Map<java.lang.String, T>>
+    public static method quantity(java.lang.String): XiniCodec<de.splatgames.aether.xini.model.value.XiniQuantity>
+    public static method quantityOf<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>): XiniCodec<T>
+    public static method quantityOf<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>, java.lang.invoke.MethodHandles$Lookup): XiniCodec<T>
+    public static method recordOf<T extends java.lang.Record>(java.lang.Class<T>): XiniCodec<T>
+    public static method recordOf<T extends java.lang.Record>(java.lang.Class<T>, java.lang.invoke.MethodHandles$Lookup): XiniCodec<T>
+
+stable public final class de.splatgames.aether.xini.bind.XiniDecodeException extends java.lang.RuntimeException
+    public constructor(java.lang.String)
+    public constructor(java.lang.String, @Nullable java.lang.Throwable)
+    public method reason(): java.lang.String
+
+stable public interface de.splatgames.aether.xini.bind.XiniMapper<T> @ApiStatus.OverrideOnly
+    public method map(de.splatgames.aether.xini.XiniSection): T
+
+stable public interface de.splatgames.aether.xini.bind.XiniNode @ApiStatus.NonExtendable
+    public method isValue(): boolean
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method revealedValue(): de.splatgames.aether.xini.model.value.XiniValue
+    public method section(): de.splatgames.aether.xini.XiniSection
+    public method value(): de.splatgames.aether.xini.model.value.XiniValue
+
+stable public interface de.splatgames.aether.xini.bind.XiniNodeWriter @ApiStatus.NonExtendable
+    public method set(java.lang.String, java.lang.Object): XiniNodeWriter
+    public method set<T>(java.lang.String, T, XiniCodec<T>): XiniNodeWriter
+    public method value(java.lang.Object): void
+
+experimental public final class de.splatgames.aether.xini.call.XiniCallResult @ApiStatus.Experimental
+    public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public method errorOrNull(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+    public method failure(): @Nullable de.splatgames.aether.xini.runtime.ScriptFailure
+    public static method failure(de.splatgames.aether.xini.exception.XiniException, de.splatgames.aether.xini.runtime.ScriptStats): XiniCallResult @ApiStatus.Internal
+    public method hasErrors(): boolean
+    public method hasValue(): boolean
+    public method orThrow(): void
+    public method render(): java.lang.String
+    public method stats(): de.splatgames.aether.xini.runtime.ScriptStats
+    public static method success(@Nullable de.splatgames.aether.xini.model.value.XiniValue, de.splatgames.aether.xini.runtime.ScriptStats, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>): XiniCallResult @ApiStatus.Internal
+    public method toString(): java.lang.String
+    public method valueOrNull(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+    public method valueOrThrow(): de.splatgames.aether.xini.model.value.XiniValue
+    public method writtenPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+
+experimental public interface de.splatgames.aether.xini.call.XiniFunction @ApiStatus.Experimental @ApiStatus.NonExtendable
+    public method call<T>(java.lang.Class<T>, java.lang.Object...): T
+    public method call(java.lang.Object...): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+    public method isWriting(): boolean
+    public method parameterTypes(): java.util.List<de.splatgames.aether.xini.model.type.XiniType>
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method resultType(): de.splatgames.aether.xini.script.type.FunctionResultType
+    public method tryCall(java.lang.Object...): XiniCallResult
+
+stable public enum de.splatgames.aether.xini.diagnostic.XiniAccessCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant KEY_MISSING
+    constant TYPE_MISMATCH
+    constant NOT_REPRESENTABLE
+    constant NOT_LENIENT
+    constant SCRIPT_DENIED
+    constant NOT_A_FUNCTION
+    constant CALL_ARGUMENTS
+    constant ENUM_CONSTANT_UNKNOWN
+    constant NOT_COMPUTED
+    constant WRITE_NOT_ALLOWED
+    constant REPORT_LIMIT_REACHED
+    constant INTERNAL_ERROR
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniAccessCodes
+    public static method values(): XiniAccessCodes[]
+
+stable public enum de.splatgames.aether.xini.diagnostic.XiniBindCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant NOT_BINDABLE
+    constant COMPONENT_MISSING
+    constant COMPONENT_AMBIGUOUS
+    constant UNKNOWN_KEY
+    constant COMPONENT_UNSUPPORTED
+    constant CODEC_REJECTED
+    constant QUANTITY_RECORD_TOO_NARROW
+    constant TOO_DEEP
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniBindCodes
+    public static method values(): XiniBindCodes[]
+
+stable public final class de.splatgames.aether.xini.diagnostic.XiniCodeCatalog
+    public static method codes(): java.util.List<de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode>
+    public static method registry(): de.splatgames.aether.nodes.diagnostic.code.CodeRegistry
+
+stable public enum de.splatgames.aether.xini.diagnostic.XiniCommitCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant CHECK_FAILED
+    constant STATIC_READER
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniCommitCodes
+    public static method values(): XiniCommitCodes[]
+
+stable public enum de.splatgames.aether.xini.diagnostic.XiniReloadCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant PREVIOUS_KEPT
+    constant UNSAVED_DROPPED
+    constant CHANGE_DROPPED
+    constant KEEPS_CHANGING
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniReloadCodes
+    public static method values(): XiniReloadCodes[]
+
+stable public enum de.splatgames.aether.xini.diagnostic.XiniSchemaCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant KEY_MISSING
+    constant WRONG_TYPE
+    constant CONSTRAINT_VIOLATED
+    constant UNKNOWN_KEY
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniSchemaCodes
+    public static method values(): XiniSchemaCodes[]
+
+stable public final class de.splatgames.aether.xini.edit.XiniEditResult
+    public method changed(): boolean
+    public method changedPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method codes(): java.util.List<java.lang.String>
+    public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public method failedChecks(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public static method failure(de.splatgames.aether.xini.exception.XiniException): XiniEditResult @ApiStatus.Internal
+    public method hasErrors(): boolean
+    public method orThrow(): void
+    public method render(): java.lang.String
+    public method render(de.splatgames.aether.xini.read.XiniRender): java.lang.String
+    public method toString(): java.lang.String
+
+stable public final class de.splatgames.aether.xini.edit.XiniSaveResult
+    public method changed(): boolean
+    public method codes(): java.util.List<java.lang.String>
+    public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public method droppedChanges(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method failure(): @Nullable de.splatgames.aether.xini.exception.XiniSaveException @ApiStatus.Internal
+    public static method failure(de.splatgames.aether.xini.exception.XiniSaveException, java.util.List<XiniSaveResult$FileOutcome>): XiniSaveResult @ApiStatus.Internal
+    public method files(): java.util.List<XiniSaveResult$FileOutcome>
+    public method hasErrors(): boolean
+    public method orThrow(): void
+    public method render(): java.lang.String
+    public method render(de.splatgames.aether.xini.read.XiniRender): java.lang.String
+    public method toString(): java.lang.String
+    public method writtenFiles(): java.util.List<java.nio.file.Path>
+
+stable public static final class de.splatgames.aether.xini.edit.XiniSaveResult$Edit
+    public constructor(int, int, int, java.lang.String) @ApiStatus.Internal
+    public method length(): int
+    public method line(): int
+    public method offset(): int
+    public method replacement(): java.lang.String
+    public method toString(): java.lang.String
+
+stable public static final class de.splatgames.aether.xini.edit.XiniSaveResult$FileOutcome
+    public constructor(de.splatgames.aether.xini.model.XiniFile, XiniSaveResult$Status, java.util.List<XiniSaveResult$Edit>, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, java.lang.String, @Nullable java.lang.String) @ApiStatus.Internal
+    public method afterHash(): @Nullable java.lang.String
+    public method beforeHash(): java.lang.String
+    public method edits(): java.util.List<XiniSaveResult$Edit>
+    public method file(): de.splatgames.aether.xini.model.XiniFile
+    public method paths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method status(): XiniSaveResult$Status
+    public method toString(): java.lang.String
+
+stable public enum de.splatgames.aether.xini.edit.XiniSaveResult$Status
+    constant WRITTEN
+    constant WRITTEN_IN_PLACE
+    constant UNCHANGED
+    constant CONFLICT
+    constant FAILED
+    constant NOT_ATTEMPTED
+    public static method valueOf(java.lang.String): XiniSaveResult$Status
+    public static method values(): XiniSaveResult$Status[]
+
+stable public interface de.splatgames.aether.xini.edit.XiniTransaction extends de.splatgames.aether.xini.live.XiniLiveSection @ApiStatus.NonExtendable
+    public method into(de.splatgames.aether.xini.model.XiniFile): XiniTransaction
+    public method rollback(): void
+
+stable public interface de.splatgames.aether.xini.event.XiniChange @ApiStatus.NonExtendable
+    public method affects(java.lang.String): boolean
+    public method cause(): XiniChange$Cause
+    public method changedPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method current(): de.splatgames.aether.xini.live.XiniSnapshot
+    public method previous(): de.splatgames.aether.xini.live.XiniSnapshot
+
+stable public enum de.splatgames.aether.xini.event.XiniChange$Cause
+    constant SET
+    constant EDIT
+    constant RESET
+    constant RELOAD
+    constant SCRIPT
+    constant EXTERNAL
+    public static method valueOf(java.lang.String): XiniChange$Cause
+    public static method values(): XiniChange$Cause[]
+
+stable public interface de.splatgames.aether.xini.event.XiniChangeListener @ApiStatus.OverrideOnly
+    public method changed(XiniChange): void
+
+stable public interface de.splatgames.aether.xini.event.XiniSubscription extends java.lang.AutoCloseable @ApiStatus.NonExtendable
+    public method close(): void
+
+stable public abstract class de.splatgames.aether.xini.exception.XiniAccessException extends XiniException
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+
+stable public final class de.splatgames.aether.xini.exception.XiniBindException extends XiniException
+    public method target(): @Nullable java.lang.Class<?>
+
+stable public final class de.splatgames.aether.xini.exception.XiniCheckFailedException extends XiniWriteException
+    public method failedChecks(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+
+stable public abstract class de.splatgames.aether.xini.exception.XiniException extends java.lang.RuntimeException
+    public final method code(): java.lang.String
+    public final method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public final method humanBlocks(): boolean @ApiStatus.Internal
+    public final method render(): java.lang.String
+    public final method render(de.splatgames.aether.xini.read.XiniRender): java.lang.String
+    public final method summary(): java.lang.String
+
+stable public final class de.splatgames.aether.xini.exception.XiniExportException extends XiniException
+
+stable public final class de.splatgames.aether.xini.exception.XiniLoadException extends XiniException
+    public method copy(): XiniLoadException @ApiStatus.Internal
+    public method result(): de.splatgames.aether.xini.load.XiniLoadResult
+
+stable public final class de.splatgames.aether.xini.exception.XiniMissingKeyException extends XiniAccessException
+    public method suggestion(): @Nullable java.lang.String
+
+stable public final class de.splatgames.aether.xini.exception.XiniReadOnlyException extends XiniWriteException
+
+stable public final class de.splatgames.aether.xini.exception.XiniSaveConflictException extends XiniSaveException
+    public method currentHash(): @Nullable java.lang.String
+    public method file(): de.splatgames.aether.xini.model.XiniFile
+    public method loadedHash(): java.lang.String
+
+stable public class de.splatgames.aether.xini.exception.XiniSaveException extends XiniException
+    public method result(): de.splatgames.aether.xini.edit.XiniSaveResult
+
+stable public final class de.splatgames.aether.xini.exception.XiniScriptDeniedException extends XiniScriptException
+    public method effectiveMode(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method reason(): XiniScriptDeniedException$Reason
+
+stable public enum de.splatgames.aether.xini.exception.XiniScriptDeniedException$Reason
+    constant HEADER_SILENT
+    constant HEADER_REQUESTS_DENY
+    constant HEADER_REQUESTS_TEXT
+    constant HOST_GRANTS_DENY
+    constant HOST_GRANTS_TEXT
+    constant WRITE_NOT_GRANTED
+    constant IMMUTABLE_SNAPSHOT
+    public static method valueOf(java.lang.String): XiniScriptDeniedException$Reason
+    public static method values(): XiniScriptDeniedException$Reason[]
+
+stable public abstract class de.splatgames.aether.xini.exception.XiniScriptException extends XiniAccessException
+
+stable public final class de.splatgames.aether.xini.exception.XiniScriptFailedException extends XiniScriptException
+    public method failure(): @Nullable de.splatgames.aether.xini.runtime.ScriptFailure @ApiStatus.Experimental
+
+stable public final class de.splatgames.aether.xini.exception.XiniTypeException extends XiniAccessException
+    public method expected(): java.lang.String
+    public method found(): java.lang.String
+
+stable public class de.splatgames.aether.xini.exception.XiniWriteException extends XiniException
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method reason(): @Nullable de.splatgames.aether.xini.store.XiniWritability
+
+experimental public final class de.splatgames.aether.xini.host.XiniHost @ApiStatus.Experimental
+    public static method diagnostics(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>): de.splatgames.aether.nodes.diagnostic.DiagnosticList
+    public static method render(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>, de.splatgames.aether.nodes.diagnostic.render.DiagnosticRenderer): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.host.XiniHostOptions @ApiStatus.Experimental
+    public method cancellation(): de.splatgames.aether.nodes.control.Cancellation
+    public method cancellation(de.splatgames.aether.nodes.control.Cancellation): XiniHostOptions
+    public method live(java.util.function.Function<java.util.List<de.splatgames.aether.xini.model.type.QuantityTypes>, java.util.Map<de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue>>, java.util.Collection<de.splatgames.aether.xini.model.path.XiniPath>): XiniHostOptions
+    public method liveRemovals(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method liveValues(): @Nullable java.util.function.Function<java.util.List<de.splatgames.aether.xini.model.type.QuantityTypes>, java.util.Map<de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue>>
+    public static method none(): XiniHostOptions
+    public method resolver(de.splatgames.aether.nodes.source.resource.ResourceResolver): XiniHostOptions
+    public method resolvers(): java.util.List<de.splatgames.aether.nodes.source.resource.ResourceResolver>
+    public method settings(): java.util.SequencedMap<java.lang.String, java.lang.String>
+    public method settings(java.util.Map<java.lang.String, java.lang.String>): XiniHostOptions
+    public method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.host.XiniHostSource implements de.splatgames.aether.xini.load.XiniSource @ApiStatus.Experimental
+    public method name(): java.lang.String
+    public static method of(de.splatgames.aether.nodes.source.resource.ResourceResolver, java.lang.String): XiniHostSource
+    public method request(): java.lang.String
+    public method resolver(): de.splatgames.aether.nodes.source.resource.ResourceResolver
+    public method toString(): java.lang.String
+
+stable public final class de.splatgames.aether.xini.live.ReloadOptions
+    public static method defaults(): ReloadOptions
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method keepPending(): ReloadOptions
+    public method keepVolatile(): ReloadOptions
+    public method keepsPending(): boolean @ApiStatus.Internal
+    public method keepsVolatile(): boolean @ApiStatus.Internal
+    public method toString(): java.lang.String
+
+stable public interface de.splatgames.aether.xini.live.XiniLiveSection extends de.splatgames.aether.xini.XiniSection @ApiStatus.NonExtendable
+    public method remove(java.lang.String): void
+    public method replaceScript(java.lang.String, java.lang.Object): void
+    public method reset(java.lang.String): void
+    public method section(de.splatgames.aether.xini.model.path.XiniPath): XiniLiveSection
+    public method section(java.lang.String): XiniLiveSection
+    public method sections(): java.util.List<? extends XiniLiveSection>
+    public method set(de.splatgames.aether.xini.model.path.XiniPath, java.lang.Object): void
+    public method set<T>(de.splatgames.aether.xini.schema.XiniKey<T>, T): void
+    public method set(java.lang.String, double): void
+    public method set(java.lang.String, float): void
+    public method set(java.lang.String, int): void
+    public method set(java.lang.String, long): void
+    public method set(java.lang.String, java.lang.Object): void
+    public method set(java.lang.String, java.lang.String): void
+    public method set(java.lang.String, boolean): void
+    public method trySet(java.lang.String, java.lang.Object): de.splatgames.aether.xini.edit.XiniEditResult
+    public method writability(java.lang.String): de.splatgames.aether.xini.store.XiniWritability
+
+stable public final class de.splatgames.aether.xini.live.XiniReloadResult
+    public method changed(): boolean
+    public method changedPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method codes(): java.util.List<java.lang.String>
+    public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public method discardedChanges(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method droppedChanges(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public static method failure(de.splatgames.aether.xini.exception.XiniLoadException): XiniReloadResult @ApiStatus.Internal
+    public method hasErrors(): boolean
+    public method orThrow(): void
+    public method render(): java.lang.String
+    public method render(de.splatgames.aether.xini.read.XiniRender): java.lang.String
+    public method toString(): java.lang.String
+
+stable public interface de.splatgames.aether.xini.live.XiniSnapshot extends de.splatgames.aether.xini.XiniSection @ApiStatus.NonExtendable
+    public method export(de.splatgames.aether.xini.store.export.XiniExport): java.lang.String
+    public method files(): java.util.List<de.splatgames.aether.xini.model.XiniFile>
+    public method findQuantityType(java.lang.String): @Nullable de.splatgames.aether.xini.model.type.XiniType
+    public method findQuantityType(java.lang.String, java.lang.String): @Nullable de.splatgames.aether.xini.model.type.XiniType
+    public method quantityTypes(): java.util.List<de.splatgames.aether.xini.model.type.XiniType>
+    public method renderWarnings(): java.lang.String
+    public method revision(): long
+    public method warnings(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+
+stable public final class de.splatgames.aether.xini.load.XiniLimits
+    public static final field MAX_ERRORS_CEILING: int = 100000
+    public static method defaults(): XiniLimits
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method load(): de.splatgames.aether.xini.model.load.LoadLimits
+    public method maxErrors(): int
+    public method maxFileBytes(): int
+    public method maxFiles(): int
+    public method maxIncludeDepth(): int
+    public method maxKeys(): int
+    public method maxPathDepth(): int
+    public method maxScriptAllocation(): long
+    public method maxScriptCallDepth(): int
+    public method maxScriptSteps(): long
+    public method maxTotalBytes(): long
+    public method script(): de.splatgames.aether.xini.runtime.ScriptLimits
+    public method scriptDeadline(): java.time.Duration
+    public static method strict(): XiniLimits
+    public method syntax(): de.splatgames.aether.xini.syntax.SyntaxLimits
+    public method toString(): java.lang.String
+    public method withLoad(de.splatgames.aether.xini.model.load.LoadLimits): XiniLimits
+    public method withMaxErrors(int): XiniLimits
+    public method withMaxFileBytes(int): XiniLimits
+    public method withMaxFiles(int): XiniLimits
+    public method withMaxIncludeDepth(int): XiniLimits
+    public method withMaxKeys(int): XiniLimits
+    public method withMaxPathDepth(int): XiniLimits
+    public method withMaxScriptAllocation(long): XiniLimits
+    public method withMaxScriptCallDepth(int): XiniLimits
+    public method withMaxScriptSteps(long): XiniLimits
+    public method withMaxTotalBytes(long): XiniLimits
+    public method withScript(de.splatgames.aether.xini.runtime.ScriptLimits): XiniLimits
+    public method withScriptDeadline(java.time.Duration): XiniLimits
+    public method withSyntax(de.splatgames.aether.xini.syntax.SyntaxLimits): XiniLimits
+
+stable public final class de.splatgames.aether.xini.load.XiniLoadResult
+    public method codes(): java.util.List<java.lang.String>
+    public method config(): de.splatgames.aether.xini.XiniConfig
+    public method configOrNull(): @Nullable de.splatgames.aether.xini.XiniConfig
+    public method configOrThrow(): de.splatgames.aether.xini.XiniConfig
+    public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public static method failed(de.splatgames.aether.xini.exception.XiniLoadException): XiniLoadResult @ApiStatus.Internal
+    public method hasErrors(): boolean
+    public method render(): java.lang.String
+    public method render(de.splatgames.aether.xini.read.XiniRender): java.lang.String
+    public method toString(): java.lang.String
+
+stable public interface de.splatgames.aether.xini.load.XiniLoader @ApiStatus.NonExtendable
+    public method audit(XiniSource): de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental
+    public method audit(java.nio.file.Path): de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental
+    public method load(XiniSource): de.splatgames.aether.xini.XiniConfig
+    public method load(java.nio.file.Path): de.splatgames.aether.xini.XiniConfig
+    public method toBuilder(): XiniLoader$Builder
+    public method tryLoad(XiniSource): XiniLoadResult
+    public method tryLoad(java.nio.file.Path): XiniLoadResult
+
+stable public interface de.splatgames.aether.xini.load.XiniLoader$Builder @ApiStatus.NonExtendable
+    public method allowRoot(java.nio.file.Path): XiniLoader$Builder
+    public method audit(XiniSource): de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental
+    public method audit(java.nio.file.Path): de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental
+    public method build(): XiniLoader
+    public method charset(java.nio.charset.Charset): XiniLoader$Builder
+    public method define(java.lang.String): XiniLoader$Builder
+    public method define(java.lang.String, long): XiniLoader$Builder
+    public method define(java.lang.String, java.lang.String): XiniLoader$Builder
+    public method define(java.lang.String, boolean): XiniLoader$Builder
+    public method defineFromEnvironment(java.lang.String...): XiniLoader$Builder
+    public method defines(java.util.Map<java.lang.String, ?>): XiniLoader$Builder
+    public method executor(de.splatgames.aether.xini.runtime.eval.ScriptExecutorFactory): XiniLoader$Builder @ApiStatus.Experimental
+    public method files(XiniMemoryFiles): XiniLoader$Builder
+    public method host(de.splatgames.aether.xini.host.XiniHostOptions): XiniLoader$Builder @ApiStatus.Experimental
+    public method iniSectionSeparator(char): XiniLoader$Builder
+    public method lenientOverrides(boolean): XiniLoader$Builder
+    public method level(de.splatgames.aether.xini.syntax.XiniLevel): XiniLoader$Builder
+    public method limits(XiniLimits): XiniLoader$Builder
+    public method listenerExecutor(java.util.concurrent.Executor): XiniLoader$Builder
+    public method load(XiniSource): de.splatgames.aether.xini.XiniConfig
+    public method load(java.nio.file.Path): de.splatgames.aether.xini.XiniConfig
+    public method overridableSymbols(java.lang.String...): XiniLoader$Builder
+    public method profile(de.splatgames.aether.xini.syntax.profile.XiniProfile): XiniLoader$Builder
+    public method quantity<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>): XiniLoader$Builder
+    public method quantity<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>, java.lang.invoke.MethodHandles$Lookup): XiniLoader$Builder
+    public method requireVersionMarker(boolean): XiniLoader$Builder
+    public method resources(java.lang.Class<?>): XiniLoader$Builder
+    public method resources(java.lang.ClassLoader, java.lang.String): XiniLoader$Builder
+    public method root(java.nio.file.Path): XiniLoader$Builder
+    public method saveOptions(de.splatgames.aether.xini.store.XiniSaveOptions): XiniLoader$Builder
+    public method schema(de.splatgames.aether.xini.schema.XiniSchema): XiniLoader$Builder
+    public method scripts(de.splatgames.aether.xini.model.header.ScriptMode): XiniLoader$Builder
+    public method scripts(de.splatgames.aether.xini.runtime.host.ScriptPolicy): XiniLoader$Builder @ApiStatus.Experimental
+    public method scriptsBelow(java.nio.file.Path, de.splatgames.aether.xini.model.header.ScriptMode): XiniLoader$Builder
+    public method scriptsForModule(java.lang.String, de.splatgames.aether.xini.model.header.ScriptMode): XiniLoader$Builder
+    public method tryLoad(XiniSource): XiniLoadResult
+    public method tryLoad(java.nio.file.Path): XiniLoadResult
+    public method unknownKeys(de.splatgames.aether.xini.schema.UnknownKeys): XiniLoader$Builder
+    public method writePolicy(de.splatgames.aether.xini.store.XiniWritePolicy): XiniLoader$Builder @ApiStatus.Experimental
+
+stable public final class de.splatgames.aether.xini.load.XiniMemoryFiles
+    public method bytes(java.lang.String): @Nullable byte[]
+    public static method create(): XiniMemoryFiles
+    public method delete(java.lang.String): void
+    public static method of(java.util.Map<java.lang.String, java.lang.String>): XiniMemoryFiles
+    public method put(java.lang.String, java.lang.String): XiniMemoryFiles
+    public method putBytes(java.lang.String, byte[]): XiniMemoryFiles
+    public method stored(java.lang.String): byte[] @ApiStatus.Internal
+    public method text(java.lang.String): @Nullable java.lang.String
+    public method toString(): java.lang.String
+    public method writable(java.lang.String, boolean): XiniMemoryFiles
+    public method writeCount(java.lang.String): int
+
+stable public interface de.splatgames.aether.xini.load.XiniSource @ApiStatus.NonExtendable
+    public static method bytes(java.lang.String, byte[]): XiniSource
+    public static method file(java.nio.file.Path): XiniSource
+    public static method memory(XiniMemoryFiles, java.lang.String): XiniSource
+    public method name(): java.lang.String
+    public static method resource(java.lang.Class<?>, java.lang.String): XiniSource
+    public static method resource(java.lang.ClassLoader, java.lang.String): XiniSource
+    public static method stream(java.lang.String, java.io.InputStream): XiniSource
+    public static method text(java.lang.String): XiniSource
+    public static method text(java.lang.String, java.lang.String): XiniSource
+
+stable public interface de.splatgames.aether.xini.read.XiniEntry @ApiStatus.NonExtendable
+    public method fileValue(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+    public method isComputed(): boolean
+    public method isModified(): boolean
+    public method key(): java.lang.String
+    public method origin(): de.splatgames.aether.xini.model.XiniOrigin
+    public method overridden(): java.util.List<de.splatgames.aether.xini.model.XiniOrigin>
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method type(): de.splatgames.aether.xini.model.type.XiniType
+    public method value(): de.splatgames.aether.xini.model.value.XiniValue
+
+stable public interface de.splatgames.aether.xini.read.XiniLenient @ApiStatus.NonExtendable
+    public method findBigInt(java.lang.String): @Nullable java.math.BigInteger
+    public method findBoolean(java.lang.String): @Nullable java.lang.Boolean
+    public method findDecimal(java.lang.String): @Nullable java.math.BigDecimal
+    public method findDouble(java.lang.String): @Nullable java.lang.Double
+    public method findDuration(java.lang.String): @Nullable java.time.Duration
+    public method findEnum<E extends java.lang.Enum<E>>(java.lang.String, java.lang.Class<E>): @Nullable E
+    public method findFloat(java.lang.String): @Nullable java.lang.Float
+    public method findInt(java.lang.String): @Nullable java.lang.Integer
+    public method findList<T>(java.lang.String, java.lang.Class<T>): @Nullable java.util.List<T>
+    public method findLong(java.lang.String): @Nullable java.lang.Long
+    public method findQuantity(java.lang.String, de.splatgames.aether.xini.model.type.XiniType): @Nullable de.splatgames.aether.xini.model.value.XiniQuantity
+    public method findSize(java.lang.String): @Nullable java.lang.Long
+    public method findString(java.lang.String): @Nullable java.lang.String
+    public method getBigInt(java.lang.String): java.math.BigInteger
+    public method getBigInt(java.lang.String, java.math.BigInteger): java.math.BigInteger
+    public method getBoolean(java.lang.String): boolean
+    public method getBoolean(java.lang.String, boolean): boolean
+    public method getDecimal(java.lang.String): java.math.BigDecimal
+    public method getDecimal(java.lang.String, java.math.BigDecimal): java.math.BigDecimal
+    public method getDouble(java.lang.String): double
+    public method getDouble(java.lang.String, double): double
+    public method getDuration(java.lang.String): java.time.Duration
+    public method getDuration(java.lang.String, java.time.Duration): java.time.Duration
+    public method getEnum<E extends java.lang.Enum<E>>(java.lang.String, java.lang.Class<E>): E
+    public method getEnum<E extends java.lang.Enum<E>>(java.lang.String, java.lang.Class<E>, E): E
+    public method getFloat(java.lang.String): float
+    public method getFloat(java.lang.String, float): float
+    public method getInt(java.lang.String): int
+    public method getInt(java.lang.String, int): int
+    public method getList<T>(java.lang.String, java.lang.Class<T>): java.util.List<T>
+    public method getList<T>(java.lang.String, java.lang.Class<T>, java.util.List<? extends T>): java.util.List<T>
+    public method getLong(java.lang.String): long
+    public method getLong(java.lang.String, long): long
+    public method getQuantity(java.lang.String, de.splatgames.aether.xini.model.type.XiniType): de.splatgames.aether.xini.model.value.XiniQuantity
+    public method getQuantity(java.lang.String, de.splatgames.aether.xini.model.type.XiniType, de.splatgames.aether.xini.model.value.XiniQuantity): de.splatgames.aether.xini.model.value.XiniQuantity
+    public method getSize(java.lang.String): long
+    public method getSize(java.lang.String, long): long
+    public method getString(java.lang.String): java.lang.String
+    public method getString(java.lang.String, java.lang.String): java.lang.String
+
+stable public final class de.splatgames.aether.xini.read.XiniRender
+    public static final field DEFAULT_MAX_DIAGNOSTICS: int = 10000 @ApiStatus.Internal
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method isTerminal(): boolean
+    public method maxDiagnostics(): int
+    public static method plain(): XiniRender
+    public static method terminal(): XiniRender
+    public method toString(): java.lang.String
+    public method withMaxDiagnostics(int): XiniRender
+
+stable public final class de.splatgames.aether.xini.read.XiniResult<T>
+    public method codes(): java.util.List<java.lang.String>
+    public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
+    public static method failure<T>(de.splatgames.aether.xini.exception.XiniException): XiniResult<T> @ApiStatus.Internal
+    public method hasErrors(): boolean
+    public method render(): java.lang.String
+    public method render(XiniRender): java.lang.String
+    public static method success<T>(T): XiniResult<T> @ApiStatus.Internal
+    public method toString(): java.lang.String
+    public method valueOrNull(): @Nullable T
+    public method valueOrThrow(): T
+
+stable public enum de.splatgames.aether.xini.schema.UnknownKeys
+    constant ALLOW
+    constant WARN
+    constant ERROR
+    public static method valueOf(java.lang.String): UnknownKeys
+    public static method values(): UnknownKeys[]
+
+stable public final class de.splatgames.aether.xini.schema.XiniKey<T>
+    public method check(java.util.function.Predicate<? super T>, java.lang.String): XiniKey<T>
+    public method codec(): de.splatgames.aether.xini.bind.XiniCodec<T>
+    public method defaultValue(): @Nullable T
+    public method describedAs(java.lang.String): XiniKey<T>
+    public method description(): @Nullable java.lang.String
+    public method isRequired(): boolean
+    public static method of<T>(java.lang.String, de.splatgames.aether.xini.bind.XiniCodec<T>): XiniKey<T>
+    public static method ofBigInt(java.lang.String): XiniKey<java.math.BigInteger>
+    public static method ofBoolean(java.lang.String): XiniKey<java.lang.Boolean>
+    public static method ofDate(java.lang.String): XiniKey<java.time.LocalDate>
+    public static method ofDateTime(java.lang.String): XiniKey<java.time.LocalDateTime>
+    public static method ofDecimal(java.lang.String): XiniKey<java.math.BigDecimal>
+    public static method ofDouble(java.lang.String): XiniKey<java.lang.Double>
+    public static method ofDuration(java.lang.String): XiniKey<java.time.Duration>
+    public static method ofEnum<E extends java.lang.Enum<E>>(java.lang.String, java.lang.Class<E>): XiniKey<E>
+    public static method ofFloat(java.lang.String): XiniKey<java.lang.Float>
+    public static method ofInt(java.lang.String): XiniKey<java.lang.Integer>
+    public static method ofList<T>(java.lang.String, de.splatgames.aether.xini.bind.XiniCodec<T>): XiniKey<java.util.List<T>>
+    public static method ofLong(java.lang.String): XiniKey<java.lang.Long>
+    public static method ofOffsetDateTime(java.lang.String): XiniKey<java.time.OffsetDateTime>
+    public static method ofQuantity(java.lang.String, java.lang.String): XiniKey<de.splatgames.aether.xini.model.value.XiniQuantity>
+    public static method ofSize(java.lang.String): XiniKey<java.lang.Long>
+    public static method ofString(java.lang.String): XiniKey<java.lang.String>
+    public static method ofTime(java.lang.String): XiniKey<java.time.LocalTime>
+    public method optional(): XiniKey<T>
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method toString(): java.lang.String
+    public method violation(T): @Nullable java.lang.String
+    public method withDefault(T): XiniKey<T>
+
+stable public final class de.splatgames.aether.xini.schema.XiniSchema
+    public method allowAnyBelow(java.lang.String): XiniSchema
+    public method and(XiniKey<?>...): XiniSchema
+    public method keys(): java.util.List<XiniKey<?>>
+    public method nest(java.lang.String, XiniSchema): XiniSchema
+    public static method of(XiniKey<?>...): XiniSchema
+    public method openPrefixes(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method toString(): java.lang.String
+    public method toTemplate(): java.lang.String
+    public method validate(de.splatgames.aether.xini.XiniSection): de.splatgames.aether.xini.read.XiniResult<de.splatgames.aether.xini.XiniSection>
+    public method validate(de.splatgames.aether.xini.XiniSection, UnknownKeys): de.splatgames.aether.xini.read.XiniResult<de.splatgames.aether.xini.XiniSection>

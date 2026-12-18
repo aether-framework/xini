@@ -1,0 +1,5 @@
+warning[XINI1312]: `k` is deprecated: own
+ --> mem:/input.xini:4:13
+  |
+4 | v: int = ${ self.k }
+  |             ^^^^^^ read here

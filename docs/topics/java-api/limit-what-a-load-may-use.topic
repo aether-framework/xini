@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="limit-what-a-load-may-use" title="Limit what a load may use">
+    <link-summary>Bound the size, the files, the keys and the script work of a load, and read the error a limit
+        reports.</link-summary>
+    <p>Bound how many files, bytes and keys a load reads and how much work its scripts do. Tighten the limits when a
+        configuration file comes from someone you do not trust.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency and a configuration that you load, as
+            <a href="load-a-configuration.topic">Load a configuration</a> shows. Every load has limits, even when
+            you set none: the defaults fit ordinary files and stop a file that grows without end.</p>
+    </chapter>
+    <p>The procedure starts from the strict preset and changes one limit of it.</p>
+    <procedure title="Set the limits of a loader" id="set-limits">
+        <step>
+            <p>Start from <code>XiniLimits.strict()</code> for files from outside, or from
+                <code>XiniLimits.defaults()</code> for your own files. The strict preset allows less of everything.</p>
+        </step>
+        <step>
+            <p>Change the limits that do not fit with the <code>with</code> methods, and pass the result to
+                <code>limits</code> of the <tooltip term="loader">loader</tooltip>.</p>
+            <code-block lang="java" src="regions/facadeLimits.java"/>
+        </step>
+        <step>
+            <p>Run the code. It returns <code>500:3</code>: the limit holds 500 keys, and the file with three keys
+                loaded.</p>
+        </step>
+    </procedure>
+    <p>Each <code>with</code> method returns another set and leaves the preset as it is. A value outside the range of a
+        limit throws <code>IllegalArgumentException</code> at once, before any load. The limits that
+        <a href="%api%/de/splatgames/aether/xini/load/XiniLimits.html"><code>XiniLimits</code></a> has no shortcut for are
+        set through <code>withSyntax</code>, <code>withLoad</code> and <code>withScript</code>. Files, bytes and keys have
+        <code>withMaxFiles</code>, <code>withMaxFileBytes</code>, <code>withMaxTotalBytes</code> and
+        <code>withMaxKeys</code>; <a href="limits-and-defaults.topic">Limits and defaults</a> lists every setter with
+        its range.</p>
+    <chapter title="Bound the work of scripts" id="script-limits">
+        <p>Scripts have budgets of their own: steps, call depth, allocation and a deadline. Each budget applies to one
+            read of a computed value, including the computed keys that read evaluates inline. A slow key does not use
+            up the budget of the next one. A script that exceeds its budget does not fail the load; the read of its
+            key fails instead.</p>
+        <code-block lang="java" src="regions/limitsScriptSteps.java"/>
+        <p>The script loops without end. The example returns
+            <a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3011"><code>XINI3011</code></a>, the step
+            limit, and the <tooltip term="path">path</tooltip> <code>spin</code>. Other keys of the configuration stay
+            readable. Scripts run only in a file you grant them to, as
+            <a href="grant-scripts-to-a-file.topic">Grant scripts to a file</a> shows.</p>
+        <p>These limits bound the work of a script, not the heap of your process. To bound memory and time from
+            outside, <a href="run-scripts-in-an-isolated-process.topic">run the scripts in an isolated process</a>.</p>
+    </chapter>
+    <chapter title="XINI0040: a file exceeds a limit" id="limit-exceeded">
+        <p>The most likely failure is a limit that is lower than a real file needs. <code>Xini.load</code> then throws
+            <code>XiniLoadException</code>; <code>tryLoad</code> returns the report instead. The report names the limit and the
+            number. A file with more keys than allowed reports
+            <a href="syntax-diagnostics.topic" anchor="XINI0040"><code>XINI0040</code></a>.</p>
+        <code-block lang="java" src="regions/limitsKeysExceeded.java"/>
+        <p>The example returns <code>[XINI0040]</code>, because the text has three keys and the limit is two. Includes,
+            files and bytes have codes of their own, such as
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1409"><code>XINI1409</code></a> for a file that
+            is too large. Raise the limit when the file is yours, or refuse the file when it is not, and load again.</p>
+        <p>A load reports at most 100 errors, the strict preset 10, and counts the rest with
+            <a href="java-api-diagnostics.topic" anchor="XINI5010"><code>XINI5010</code></a>; <code>withMaxErrors</code>
+            changes the number.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+        <category ref="reference">
+            <a href="script-security.topic">Script security</a>
+        </category>
+    </seealso>
+</topic>

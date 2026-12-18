@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+#include 'base.xini'
+[a]
+override secret v: int = ${ self.pin + 1 }

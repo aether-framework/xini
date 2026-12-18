@@ -1,0 +1,2 @@
+error XINI1715 mem:/input.xini:6:1-6:2
+  help: repeat the section header after `#endif`

@@ -1,0 +1,7 @@
+error[XINI5001]: `name` is of type `string`, the application reads it as `int`
+ --> mem:/input.xini:2:16
+  |
+2 | name: string = "demo"
+  |                ^^^^^^
+  |
+  | = note: read by getInt("name")

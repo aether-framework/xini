@@ -1,0 +1,22 @@
+warning[XINI1611]: mem:/b.xini overrides a definition of mem:/a.xini, which it does not include
+ --> mem:/b.xini:2:10
+  |
+2 | override value = 2
+  |          ^^^^^ explicit override here
+ ::: mem:/a.xini:2:1
+  |
+2 | value = 1
+  | ----- sibling definition here
+  |
+  | = note: mem:/b.xini is included from here
+ ::: mem:/input.xini:3:10
+  |
+3 | #include 'b.xini'
+  |          --------
+  | = note: mem:/a.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'a.xini'
+  |          --------
+  | = help: include the defining file from the overriding file
+  | = note: in file included from mem:/input.xini:3:10

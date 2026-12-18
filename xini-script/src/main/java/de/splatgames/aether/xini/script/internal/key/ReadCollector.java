@@ -1,0 +1,912 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.script.internal.key;
+
+import de.splatgames.aether.nodes.analysis.Resolution;
+import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.EditDistance;
+import de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.value.DecodedString;
+import de.splatgames.aether.xini.model.value.StringLiterals;
+import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.script.name.ConfigurationTarget;
+import de.splatgames.aether.xini.script.name.ReadSet;
+import de.splatgames.aether.xini.script.name.ReadSite;
+import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.WriteSite;
+import de.splatgames.aether.xini.script.name.XiniNamespace;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.BuiltinSignature;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
+import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.value.StringValueView;
+import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
+import de.splatgames.aether.xini.syntax.view.script.statement.AssignStmtView;
+import de.splatgames.aether.xini.syntax.view.script.expression.CallExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.IndexExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.MethodCallExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.ParenExprView;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Finds the paths of one script body that lead into the configuration and resolves them.
+ *
+ * <p>A path starts at {@code self}, {@code super}, {@code root} or at the name of a module. It names the longest prefix
+ * that is a key or a section; what follows a key is a field or a method of its value and belongs to the type checker.
+ *
+ * <p>The walk keeps its own stack, steps the budget for every node and reports each bad path once. The type checker
+ * asks for results by span, so it never resolves a path again.
+ *
+ * <p>A place that an assignment changes is recorded as written. Whether the body may write at all is a question for the
+ * type checker, which comes later. The walk therefore keeps silent about the path of a write that is not allowed, so
+ * that one write never gets two reports.
+ *
+ * <h2>Thread safety</h2>
+ * An instance serves one body on one thread.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Internal
+public final class ReadCollector {
+
+    /**
+     * Methods of a section, which a path does not consume as a segment.
+     */
+    public static final Set<String> SECTION_METHODS = BuiltinSignatures.standard().all().stream()
+            .filter(row -> row.receiver() == BuiltinSignature.Receiver.SECTION)
+            .map(BuiltinSignature::name).collect(Collectors.toUnmodifiableSet());
+    /**
+     * Most diagnostics reported for one body.
+     */
+    private static final int MAX_REPORTS = 4_096;
+    /**
+     * Most names ranked by distance for one suggestion.
+     */
+    private static final int MAX_RANKED_CANDIDATES = 256;
+    /**
+     * Most segments shown of one path, and most longer prefixes looked up in inactive branches.
+     */
+    private static final int MAX_SEGMENTS = 32;
+    /**
+     * Longest path shown, in UTF-16 units.
+     */
+    private static final int MAX_TEXT = 256;
+
+    /**
+     * File that contains the body.
+     */
+    @NotNull private final ResourceId file;
+    /**
+     * Section that {@code self} means, or {@code null} for the body of an item.
+     */
+    @Nullable private final XiniPath section;
+    /**
+     * Whether {@code self} is the receiver of a method.
+     */
+    private final boolean receiver;
+    /**
+     * Whether the body is the value of a constant, which reads no configuration.
+     */
+    private final boolean constant;
+    /**
+     * Known paths.
+     */
+    @NotNull private final KeyTable table;
+    /**
+     * Items and modules.
+     */
+    @NotNull private final ScriptScopes scopes;
+    /**
+     * Report sink.
+     */
+    @NotNull private final Diagnostics diagnostics;
+    /**
+     * Budget stepped for every node.
+     */
+    @NotNull private final Budget budget;
+    /**
+     * Nodes still to visit, the next one first.
+     */
+    @NotNull private final ArrayDeque<SyntaxNode> open = new ArrayDeque<>();
+    /**
+     * Resolved places by span.
+     */
+    @NotNull private final Map<Span, ConfigurationTarget> sites = new LinkedHashMap<>();
+    /**
+     * Spans of the paths that are bad.
+     */
+    @NotNull private final Set<Span> failed = new LinkedHashSet<>();
+    /**
+     * Assigned places by span.
+     */
+    @NotNull private final Map<Span, ConfigurationTarget> writes = new LinkedHashMap<>();
+    /**
+     * What the statement does with the path that is being resolved.
+     */
+    @NotNull private Use use = Use.READ;
+    /**
+     * Whether the type checker rejects the current write, so that its path is not reported.
+     */
+    private boolean quiet;
+    /**
+     * Number of reported diagnostics.
+     */
+    private int reports;
+
+    /**
+     * Stores the surroundings of a body.
+     *
+     * @param file file that contains the body
+     * @param section section that {@code self} means, or {@code null} for the body of an item
+     * @param receiver whether {@code self} is the receiver of a method
+     * @param constant whether the body is the value of a constant, in which every path is an error
+     * @param table known paths
+     * @param scopes items and modules
+     * @param diagnostics report sink
+     * @param budget budget stepped for every node
+     * @throws NullPointerException if an argument other than {@code section} is {@code null}
+     */
+    public ReadCollector(@NotNull final ResourceId file, @Nullable final XiniPath section, final boolean receiver,
+                  final boolean constant, @NotNull final KeyTable table, @NotNull final ScriptScopes scopes,
+                  @NotNull final Diagnostics diagnostics, @NotNull final Budget budget) {
+        this.file = Objects.requireNonNull(file, "file");
+        this.section = section;
+        this.receiver = receiver;
+        this.constant = constant;
+        this.table = Objects.requireNonNull(table, "table");
+        this.scopes = Objects.requireNonNull(scopes, "scopes");
+        this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
+        this.budget = Objects.requireNonNull(budget, "budget");
+    }
+
+    /**
+     * Resolves every path below the body of a script that writes nothing.
+     *
+     * @param body the syntax of the script
+     * @return the resolved and the bad paths
+     * @throws NullPointerException if {@code body} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public ReadSet collect(@NotNull final SyntaxNode body) {
+        return this.collect(body, false);
+    }
+
+    /**
+     * Resolves every path below a node.
+     *
+     * @param body the syntax of the script
+     * @param writer whether the body may write keys, outside its closures
+     * @return the resolved and the bad paths
+     * @throws NullPointerException if {@code body} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public ReadSet collect(@NotNull final SyntaxNode body, final boolean writer) {
+        this.open.push(Objects.requireNonNull(body, "body"));
+        while (!this.open.isEmpty()) {
+            final SyntaxNode node = this.open.pop();
+            this.budget.step();
+            switch (XiniKind.of(node.kind())) {
+                case FIELD_EXPR, METHOD_CALL_EXPR, CALL_EXPR, ANCHOR_EXPR, NAME_EXPR -> this.chain(node);
+                case ASSIGN_STMT -> this.assignment(new AssignStmtView(node), body, writer);
+                default -> this.later(node.children());
+            }
+        }
+        final List<ReadSite> result = new ArrayList<>(this.sites.size());
+        this.sites.forEach((span, target) -> result.add(new ReadSite(span, target)));
+        final List<WriteSite> written = new ArrayList<>(this.writes.size());
+        this.writes.forEach((span, target) -> written.add(new WriteSite(span, target)));
+        return ReadSet.of(result, written, List.copyOf(this.failed));
+    }
+
+    /**
+     * Queues nodes so that they are visited in source order.
+     *
+     * @param nodes the nodes
+     */
+    private void later(@NotNull final List<SyntaxNode> nodes) {
+        for (int index = nodes.size() - 1; index >= 0; index--) {
+            this.open.push(nodes.get(index));
+        }
+    }
+
+    /**
+     * Queues everything in a node except one child, which the caller follows.
+     *
+     * @param node the node
+     * @param followed the child to leave out, or {@code null}
+     */
+    private void laterExcept(@NotNull final SyntaxNode node, @Nullable final SyntaxNode followed) {
+        this.later(node.children().stream().filter(child -> !child.equals(followed)).toList());
+    }
+
+    /**
+     * Resolves an assigned place and visits its index expressions and the assigned value.
+     *
+     * <p>Names behind an index belong to the value of the key, so only those before it are resolved.
+     *
+     * @param statement the assignment
+     * @param body the syntax of the script
+     * @param writer whether the body may write keys, outside its closures
+     */
+    private void assignment(@NotNull final AssignStmtView statement, @NotNull final SyntaxNode body,
+                            final boolean writer) {
+        if (statement.value() != null) {
+            this.open.push(statement.value().syntax());
+        }
+        final List<Link> links = new ArrayList<>();
+        SyntaxNode place = statement.place() == null ? null : statement.place().syntax();
+        while (place != null) {
+            this.budget.step();
+            switch (XiniKind.of(place.kind())) {
+                case FIELD_EXPR -> {
+                    final FieldExprView field = new FieldExprView(place);
+                    links.add(link(field));
+                    final SyntaxNode next = field.receiver() == null ? null : field.receiver().syntax();
+                    this.laterExcept(place, next);
+                    place = next;
+                }
+                case INDEX_EXPR -> {
+                    links.clear();
+                    final IndexExprView element = new IndexExprView(place);
+                    final SyntaxNode next = element.receiver() == null ? null : element.receiver().syntax();
+                    this.laterExcept(place, next);
+                    place = next;
+                }
+                case PAREN_EXPR -> {
+                    final ParenExprView inner = new ParenExprView(place);
+                    place = inner.inner() == null ? null : inner.inner().syntax();
+                }
+                case ANCHOR_EXPR, NAME_EXPR -> {
+                    this.use = statement.isCompound() ? Use.UPDATE : Use.WRITE;
+                    this.quiet = !this.constant && (!writer || this.isInClosure(statement.syntax(), body));
+                    Collections.reverse(links);
+                    if (XiniKind.of(place.kind()) == XiniKind.ANCHOR_EXPR) {
+                        this.anchor(new AnchorExprView(place), links);
+                    } else {
+                        this.module(new NameExprView(place), links);
+                    }
+                    this.use = Use.READ;
+                    this.quiet = false;
+                    place = null;
+                }
+                default -> {
+                    this.open.push(place);
+                    place = null;
+                }
+            }
+        }
+    }
+
+    /**
+     * Reports whether a statement stands in a closure of the body.
+     *
+     * @param statement the statement
+     * @param body the syntax of the script
+     * @return {@code true} if a closure lies between them
+     */
+    private boolean isInClosure(@NotNull final SyntaxNode statement, @NotNull final SyntaxNode body) {
+        for (SyntaxNode node = statement; node != null && !node.equals(body); node = node.parent()) {
+            this.budget.step();
+            if (XiniKind.of(node.kind()) == XiniKind.CLOSURE_EXPR) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Follows a chain of fields and calls down to its base and resolves it when the base is an anchor or a module.
+     *
+     * @param top outermost node of the chain
+     */
+    private void chain(@NotNull final SyntaxNode top) {
+        final List<Link> links = new ArrayList<>();
+        SyntaxNode node = top;
+        while (node != null) {
+            this.budget.step();
+            switch (XiniKind.of(node.kind())) {
+                case FIELD_EXPR -> {
+                    final FieldExprView field = new FieldExprView(node);
+                    links.add(link(field));
+                    final SyntaxNode next = field.receiver() == null ? null : field.receiver().syntax();
+                    this.laterExcept(node, next);
+                    node = next;
+                }
+                case METHOD_CALL_EXPR -> {
+                    final MethodCallExprView call = new MethodCallExprView(node);
+                    links.clear();
+                    final SyntaxNode next = call.receiver() == null ? null : call.receiver().syntax();
+                    if (next != null && call.nameToken() != null) {
+                        final SyntaxToken name = call.nameToken();
+                        links.add(new Link(Span.of(node.span().unit(), node.range().start(), name.range().end()),
+                                name.span(), ScriptIdentifiers.normalize(name.text()), Form.METHOD));
+                    }
+                    this.laterExcept(node, next);
+                    node = next;
+                }
+                case CALL_EXPR -> {
+                    final CallExprView call = new CallExprView(node);
+                    links.clear();
+                    final SyntaxNode next = call.callee() == null ? null : call.callee().syntax();
+                    this.laterExcept(node, next);
+                    node = next;
+                }
+                case ANCHOR_EXPR -> {
+                    Collections.reverse(links);
+                    this.anchor(new AnchorExprView(node), links);
+                    return;
+                }
+                case NAME_EXPR -> {
+                    Collections.reverse(links);
+                    this.module(new NameExprView(node), links);
+                    return;
+                }
+                default -> {
+                    this.open.push(node);
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Describes the name behind a dot.
+     *
+     * @param field the field expression
+     * @return the link
+     */
+    @NotNull
+    private static Link link(@NotNull final FieldExprView field) {
+        final Span span = field.syntax().span();
+        final SyntaxToken token = field.nameToken();
+        final FieldExprView.Form form = field.form();
+        if (form == FieldExprView.Form.TEMPLATE && field.template() != null) {
+            return new Link(span, field.template().syntax().span(), null, Form.NOT_PLAIN);
+        }
+        if (token == null) {
+            return new Link(span, span, null, Form.MISSING);
+        }
+        if (XiniKind.of(token.kind()) == XiniKind.SUPER) {
+            return new Link(span, token.span(), token.text(), Form.SUPER);
+        }
+        if (form == FieldExprView.Form.TUPLE_INDEX) {
+            return new Link(span, token.span(), null, Form.INDEX);
+        }
+        if (form == FieldExprView.Form.QUOTED) {
+            final DecodedString decoded = StringLiterals.decode(XiniKind.of(token.kind()) == XiniKind.RAW_STRING
+                    ? StringValueView.Form.RAW_STRING : StringValueView.Form.STRING, token.text());
+            return decoded.isDecoded() ? new Link(span, token.span(),
+                    ScriptIdentifiers.normalize(Objects.requireNonNull(decoded.value(), "value")), Form.NAME)
+                    : new Link(span, token.span(), null, Form.NOT_PLAIN);
+        }
+        return new Link(span, token.span(), ScriptIdentifiers.normalize(token.text()), Form.NAME);
+    }
+
+    /**
+     * Resolves a path behind {@code self}, {@code super} or {@code root}.
+     *
+     * @param view the anchor
+     * @param links names behind the anchor in source order
+     */
+    private void anchor(@NotNull final AnchorExprView view, @NotNull final List<Link> links) {
+        final AnchorExprView.Anchor anchor = view.anchor();
+        final Span span = view.syntax().span();
+        if (anchor == null || (anchor == AnchorExprView.Anchor.SELF && this.receiver)) {
+            return;
+        }
+        final Span whole = links.isEmpty() ? span : links.getLast().span();
+        if (anchor == AnchorExprView.Anchor.ROOT) {
+            this.resolve(null, List.of(), span, links, whole);
+            return;
+        }
+        if (this.section == null) {
+            this.fail(whole);
+            this.report(span, "stands in an item, not in a section", null, XiniScriptCodes.NO_SECTION_HERE,
+                    Arg.code("anchor", anchor == AnchorExprView.Anchor.SELF ? "self" : "super"));
+            return;
+        }
+        if (anchor == AnchorExprView.Anchor.SELF) {
+            this.resolve(null, this.section.segments(), span, links, whole);
+            return;
+        }
+        int supers = 0;
+        while (supers < links.size() && links.get(supers).form() == Form.SUPER) {
+            supers++;
+        }
+        final int depth = this.section.length() - supers - 1;
+        if (depth < 0) {
+            this.fail(whole);
+            this.report(links.isEmpty() || supers == 0 ? span : links.get(supers - 1).span(),
+                    this.section.isRoot() ? "this script stands in the root section"
+                            : "this script stands in the section `" + shown(this.section.segments()) + "`", null,
+                    XiniScriptCodes.SUPER_ABOVE_ROOT);
+            return;
+        }
+        this.resolve(null, this.section.segments().subList(0, depth),
+                supers == 0 ? span : links.get(supers - 1).span(), links.subList(supers, links.size()), whole);
+    }
+
+    /**
+     * Resolves a path behind the name of a module, unless it names an item.
+     *
+     * <p>A qualifier that is a type, an unknown module or a host module is left to the type checker, which reports it.
+     *
+     * @param view the name before the first dot
+     * @param links names behind it in source order
+     */
+    private void module(@NotNull final NameExprView view, @NotNull final List<Link> links) {
+        final List<SyntaxToken> qualifier = view.qualifier();
+        final List<SyntaxToken> names = view.names();
+        if (!view.isQualified() || qualifier.isEmpty() || names.size() != 1) {
+            return;
+        }
+        final boolean root = XiniKind.of(names.getFirst().kind()) == XiniKind.ROOT;
+        final String name = ScriptIdentifiers.normalize(names.getFirst().text());
+        if (!root && qualifier.size() == 1
+                && this.isType(ScriptIdentifiers.normalize(qualifier.getFirst().text()))) {
+            return;
+        }
+        final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
+        if (ScriptModuleNames.isReserved(moduleText) || ModuleName.check(moduleText) != null) {
+            return;
+        }
+        final ModuleName module = ModuleName.of(moduleText);
+        final ResourceId target = this.scopes.module(this.file, module);
+        if (target == null) {
+            return;
+        }
+        final Span span = view.syntax().span();
+        final Span whole = links.isEmpty() ? span : links.getLast().span();
+        if (root) {
+            this.resolve(target, List.of(), span, links, whole);
+            return;
+        }
+        final List<Link> all = new ArrayList<>(links.size() + 1);
+        all.add(new Link(span, names.getFirst().span(), name, Form.NAME));
+        all.addAll(links);
+        final boolean present = this.table.find(this.file, target, List.of(name), 0).length() == 1;
+        final Resolution<XiniSymbol> value = this.scopes.resolveQualifiedWithoutSuggestions(this.file, module, name,
+                XiniNamespace.VALUE).resolution();
+        final Resolution<XiniSymbol> type = this.scopes.resolveQualifiedWithoutSuggestions(this.file, module, name,
+                XiniNamespace.TYPE).resolution();
+        if (value instanceof Resolution.Found<XiniSymbol> || type instanceof Resolution.Found<XiniSymbol>) {
+            if (present) {
+                this.fail(whole);
+                this.report(span, null, null, XiniScriptCodes.ITEM_AND_KEY,
+                        Arg.code("item", moduleText + "::" + name), Arg.code("key", moduleText + "::root." + name));
+            }
+            return;
+        }
+        final boolean item = value instanceof Resolution.Inaccessible<XiniSymbol>
+                || type instanceof Resolution.Inaccessible<XiniSymbol>;
+        if (present || (!item && (!links.isEmpty() || this.inactive(target, all, List.of(), 0) != null))) {
+            this.resolve(target, List.of(), null, all, whole);
+        }
+    }
+
+    /**
+     * Reports whether a name before {@code ::} is a type, which wins over a module.
+     *
+     * @param name normalised name
+     * @return {@code true} for a declared or built-in type
+     */
+    private boolean isType(@NotNull final String name) {
+        return CheckType.isBuiltInName(name)
+                || this.scopes.resolve(this.file, name, XiniNamespace.TYPE).resolution()
+                instanceof Resolution.Found<XiniSymbol>;
+    }
+
+    /**
+     * Resolves an absolute path.
+     *
+     * @param only file that has to define the path, or {@code null} for every visible file
+     * @param base segments that the anchor stands for
+     * @param anchor span of the anchor, or {@code null} when the first link is the anchor
+     * @param links names behind the anchor
+     * @param whole span of the whole path
+     */
+    private void resolve(@Nullable final ResourceId only, @NotNull final List<String> base,
+                         @Nullable final Span anchor, @NotNull final List<Link> links, @NotNull final Span whole) {
+        if (this.constant) {
+            this.fail(whole);
+            this.report(whole, null, null, XiniScriptCodes.NOT_CONSTANT, Arg.text("action", "read a key"));
+            return;
+        }
+        final List<String> segments = new ArrayList<>(base);
+        for (final Link link : links) {
+            if (link.name() == null) {
+                break;
+            }
+            segments.add(link.name());
+        }
+        final int named = segments.size() - base.size();
+        final KeyTable.Hit hit = this.table.find(this.file, only, segments, base.size());
+        final int matched = hit.length() - base.size();
+        if (hit.key()) {
+            final XiniPath path = XiniPath.of(segments.subList(0, hit.length()).toArray(String[]::new));
+            this.key(path, hit.local() ? this.file : only, links.get(matched - 1).span(), whole);
+            return;
+        }
+        final boolean method = named == links.size() && named > 0 && links.getLast().form() == Form.METHOD
+                && SECTION_METHODS.contains(links.getLast().name());
+        final int wanted = method ? named - 1 : named;
+        if (matched < wanted) {
+            this.missing(only, links, segments, hit, whole);
+            return;
+        }
+        if (wanted < links.size() && links.get(wanted).form() == Form.NOT_PLAIN) {
+            this.fail(whole);
+            this.report(links.get(wanted).label(), null, null, XiniScriptCodes.SEGMENT_NOT_PLAIN);
+            return;
+        }
+        if (wanted < links.size() && links.get(wanted).form() == Form.MISSING) {
+            this.fail(whole);
+            return;
+        }
+        final Span span = wanted == 0 ? anchor : links.get(wanted - 1).span();
+        if (span == null) {
+            this.fail(whole);
+            return;
+        }
+        final ConfigurationTarget section = new ConfigurationTarget.Section(XiniPath.of(
+                segments.subList(0, base.size() + wanted).toArray(String[]::new)));
+        (this.use == Use.READ ? this.sites : this.writes).putIfAbsent(span, section);
+    }
+
+    /**
+     * Records a key.
+     *
+     * @param path path of the key
+     * @param defining file that has to define it, or {@code null} for the winner of the load
+     * @param span span of the path up to the key
+     * @param whole span of the whole path
+     */
+    private void key(@NotNull final XiniPath path, @Nullable final ResourceId defining, @NotNull final Span span,
+                     @NotNull final Span whole) {
+        final KeyTable.Placed placed = this.table.definition(path, defining);
+        if (placed != null && placed.item().kind() == KeyTable.Kind.CHECK) {
+            this.fail(span);
+            this.fail(whole);
+            this.report(span, null, null, this.use == Use.READ ? XiniScriptCodes.NOT_A_VALUE
+                    : XiniScriptCodes.NOT_WRITABLE, Arg.code("path", shown(path.segments())),
+                    Arg.code("kind", "check"));
+            return;
+        }
+        if (placed != null && placed.item().local() && this.use != Use.READ) {
+            // a local key is no data key of the view the calls run against
+            this.fail(span);
+            this.fail(whole);
+            this.report(span, null, null, XiniScriptCodes.NOT_WRITABLE, Arg.code("path", shown(path.segments())),
+                    Arg.code("kind", "local key"));
+            return;
+        }
+        final ConfigurationTarget target = new ConfigurationTarget.Key(path, defining);
+        if (this.use != Use.WRITE) {
+            this.sites.putIfAbsent(span, target);
+        }
+        if (this.use != Use.READ) {
+            this.writes.putIfAbsent(span, target);
+        }
+    }
+
+    /**
+     * Reports a path that no visible file defines, at the first unknown segment.
+     *
+     * @param only file that has to define the path, or {@code null} for every visible file
+     * @param links names behind the anchor
+     * @param segments absolute path
+     * @param hit longest known prefix
+     * @param whole span of the whole path
+     */
+    private void missing(@Nullable final ResourceId only, @NotNull final List<Link> links,
+                         @NotNull final List<String> segments, @NotNull final KeyTable.Hit hit,
+                         @NotNull final Span whole) {
+        this.fail(whole);
+        if (this.table.isIncomplete(this.file)) {
+            return;
+        }
+        final int base = segments.size() - namedLinks(links);
+        final int unknown = hit.length() - base;
+        final XiniPath inactive = this.inactive(only, links, segments.subList(0, base), unknown);
+        String help = null;
+        if (inactive != null) {
+            help = "`" + shown(inactive.segments()) + "` stands in a branch that is not active";
+        } else {
+            final String near = this.suggestion(segments.get(hit.length()), hit.next());
+            if (near != null) {
+                final List<String> path = new ArrayList<>(segments.subList(0, hit.length()));
+                path.add(near);
+                help = "`" + shown(path) + "` exists";
+            }
+        }
+        this.report(links.get(unknown).span(), null, help, XiniScriptCodes.KEY_NOT_FOUND,
+                Arg.code("path", shown(segments.subList(0, hit.length() + 1))));
+    }
+
+    /**
+     * Counts the leading links with a readable name.
+     *
+     * @param links the links
+     * @return the number
+     */
+    private static int namedLinks(@NotNull final List<Link> links) {
+        int count = 0;
+        while (count < links.size() && links.get(count).name() != null) {
+            count++;
+        }
+        return count;
+    }
+
+    /**
+     * Finds the shortest prefix of a path that an inactive branch defines.
+     *
+     * @param only file that has to define the path, or {@code null} for every visible file
+     * @param links names behind the anchor
+     * @param base segments that the anchor stands for
+     * @param known number of links that are known to exist
+     * @return the inactive path, or {@code null}
+     */
+    @Nullable
+    private XiniPath inactive(@Nullable final ResourceId only, @NotNull final List<Link> links,
+                              @NotNull final List<String> base, final int known) {
+        final List<String> segments = new ArrayList<>(base);
+        for (int index = 0; index < links.size() && index < known + MAX_SEGMENTS; index++) {
+            final String name = links.get(index).name();
+            if (name == null || name.isEmpty() || segments.size() == XiniPath.MAX_LENGTH) {
+                return null;
+            }
+            segments.add(name);
+            if (index < known) {
+                continue;
+            }
+            final XiniPath path = path(segments);
+            if (path == null) {
+                return null;
+            }
+            if (this.table.isInactive(this.file, only, path)) {
+                return path;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Builds a path from names that a script wrote.
+     *
+     * @param segments the names
+     * @return the path, or {@code null} if a name cannot name a key
+     */
+    @Nullable
+    private static XiniPath path(@NotNull final List<String> segments) {
+        final StringBuilder source = new StringBuilder();
+        for (final String segment : segments) {
+            source.append(source.isEmpty() ? "" : ".").append(quoted(segment));
+        }
+        return XiniPath.tryParse(source.toString());
+    }
+
+    /**
+     * Finds a name that the author may have meant.
+     *
+     * @param name the unknown name
+     * @param candidates names that exist there
+     * @return the best one, or {@code null}
+     */
+    @Nullable
+    private String suggestion(@NotNull final String name, @NotNull final KeyTable.Names candidates) {
+        final String same = candidates.ignoringCase(name, this.budget);
+        if (same != null) {
+            return same;
+        }
+        return name.isEmpty() || name.length() > MAX_TEXT ? null
+                : EditDistance.bestMatch(name, candidates.first(MAX_RANKED_CANDIDATES, MAX_TEXT, this.budget));
+    }
+
+    /**
+     * Formats the start of a path.
+     *
+     * @param segments names of the path
+     * @return the dotted form, cut with an ellipsis when it is long
+     */
+    @NotNull
+    public static String shown(@NotNull final List<String> segments) {
+        final StringBuilder result = new StringBuilder();
+        for (int index = 0; index < segments.size(); index++) {
+            if (index == MAX_SEGMENTS || result.length() > MAX_TEXT) {
+                return result.append("...").toString();
+            }
+            result.append(index == 0 ? "" : ".").append(bounded(quoted(segments.get(index))));
+        }
+        return result.toString();
+    }
+
+    /**
+     * Cuts one name without splitting a character.
+     *
+     * @param text the name
+     * @return the name or its start
+     */
+    @NotNull
+    private static String bounded(@NotNull final String text) {
+        if (text.length() <= MAX_TEXT) {
+            return text;
+        }
+        final int end = Character.isHighSurrogate(text.charAt(MAX_TEXT - 1)) ? MAX_TEXT - 1 : MAX_TEXT;
+        return text.substring(0, end) + "...";
+    }
+
+    /**
+     * Writes a name the way a path spells it.
+     *
+     * @param name the name
+     * @return the name, in quotes unless it is an identifier
+     */
+    @NotNull
+    private static String quoted(@NotNull final String name) {
+        final boolean plain = !name.isEmpty() && name.codePoints().noneMatch(Character::isISOControl)
+                && name.codePoints().noneMatch(point -> point >= Character.MIN_SURROGATE
+                && point <= Character.MAX_SURROGATE);
+        return plain ? XiniPath.of(name).toString() : "\"" + name + "\"";
+    }
+
+    /**
+     * Marks a path as bad, so that the type checker says nothing more about it.
+     *
+     * @param span span of the whole path
+     */
+    private void fail(@NotNull final Span span) {
+        this.failed.add(span);
+    }
+
+    /**
+     * Reports one finding; after {@link #MAX_REPORTS} of them, one report about the limit follows.
+     *
+     * @param span primary span
+     * @param label text at the span, or {@code null}
+     * @param help help text, or {@code null}
+     * @param code the code
+     * @param arguments arguments of the message
+     */
+    private void report(@NotNull final Span span, @Nullable final String label, @Nullable final String help,
+                        @NotNull final XiniScriptCodes code, @NotNull final Arg... arguments) {
+        if (this.quiet || this.reports > MAX_REPORTS) {
+            return;
+        }
+        this.reports++;
+        if (this.reports > MAX_REPORTS) {
+            this.emit(XiniSyntaxCodes.LIMIT_EXCEEDED, span, null, null, Arg.code("file", "script"),
+                    Arg.number("max", MAX_REPORTS), Arg.text("unit", "configuration path errors"));
+            return;
+        }
+        this.emit(code, span, label, help, arguments);
+    }
+
+    /**
+     * Emits one diagnostic.
+     *
+     * @param code the code
+     * @param span primary span
+     * @param label text at the span, or {@code null}
+     * @param help help text, or {@code null}
+     * @param arguments arguments of the message
+     */
+    private void emit(@NotNull final CodeDeclaration code, @NotNull final Span span, @Nullable final String label,
+                      @Nullable final String help, @NotNull final Arg... arguments) {
+        final Diagnostic.Builder builder = Diagnostic.builder(code, code.message(arguments)).primary(span, label);
+        this.diagnostics.emit((help == null ? builder : builder.help(help)).build());
+    }
+
+    /**
+     * Names what a statement does with a path.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private enum Use {
+        /**
+         * The path is read.
+         */
+        READ,
+        /**
+         * The path is assigned.
+         */
+        WRITE,
+        /**
+         * The path is read and assigned, as {@code +=} does.
+         */
+        UPDATE
+    }
+
+    /**
+     * Classifies a link of a path.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private enum Form {
+        /**
+         * An identifier or a plain string.
+         */
+        NAME,
+        /**
+         * The name of a called method.
+         */
+        METHOD,
+        /**
+         * The word {@code super}.
+         */
+        SUPER,
+        /**
+         * The index of a tuple element.
+         */
+        INDEX,
+        /**
+         * A string with an interpolation or a bad escape.
+         */
+        NOT_PLAIN,
+        /**
+         * Nothing, which the parser reported.
+         */
+        MISSING
+    }
+
+    /**
+     * Describes one name of a path.
+     *
+     * @param span span from the start of the path to this name
+     * @param label span of the name alone
+     * @param name decoded and normalised name, or {@code null} if the link is no segment
+     * @param form what is written
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private record Link(@NotNull Span span, @NotNull Span label, @Nullable String name, @NotNull Form form) {
+    }
+}

@@ -1,0 +1,4 @@
+file mem:/b.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:2:10 include b.xini entered -> mem:/b.xini
+edge mem:/b.xini:2:10 include input.xini failed cycle -> mem:/input.xini

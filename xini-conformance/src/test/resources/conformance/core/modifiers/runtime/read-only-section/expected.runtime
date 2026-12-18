@@ -1,0 +1,7 @@
+set server.port XINI4000
+set client.port ok
+save changed
+memory server.port=1
+memory client.port=2
+reload server.port=1
+reload client.port=2

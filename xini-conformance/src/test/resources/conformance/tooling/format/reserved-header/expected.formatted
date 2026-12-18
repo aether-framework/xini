@@ -1,0 +1,9 @@
+#xini 1
+#feature   foo
+#preview  bar(x)
+#unsafe
+#define   X 1
+[a]
+#if X
+b = 1
+#endif

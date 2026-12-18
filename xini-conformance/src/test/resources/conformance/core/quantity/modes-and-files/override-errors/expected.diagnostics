@@ -1,0 +1,6 @@
+error XINI1129 mem:/input.xini:3:5
+error XINI1102 mem:/input.xini:4:5
+error XINI1105 mem:/input.xini:5:5
+error XINI1130 mem:/input.xini:6:5
+error XINI1104 mem:/input.xini:7:5
+error XINI1129 mem:/input.xini:8:10

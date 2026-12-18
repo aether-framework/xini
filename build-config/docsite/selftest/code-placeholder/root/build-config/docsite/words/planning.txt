@@ -1,0 +1,10 @@
+# Regular expressions for private planning vocabulary.
+ADR(?:-|\s+)\d+
+ai-docs
+dossier
+STAGES\.tsv
+PAGES\.tsv
+design document
+decision record
+research note
+stage [A-Z]

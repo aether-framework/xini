@@ -1,0 +1,16 @@
+===
+override
+:error
+===
+#xini 1
+a‮b = 1
+---
+error XINI1207 2:2
+===
+isolate
+:error
+===
+#xini 1
+a⁦b = 1
+---
+error XINI1207 2:2

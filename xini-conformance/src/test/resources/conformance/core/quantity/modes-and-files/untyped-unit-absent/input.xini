@@ -1,0 +1,4 @@
+#xini 1
+#include 'units.xini'
+delay = 40t
+stay = 1minute30sec

@@ -1,0 +1,13 @@
+#xini 1
+#define FAST
+#ifdef FAST
+#include 'fast.xini'
+#else
+#include 'slow.xini'
+#endif
+#if !defined(FAST)
+#include 'missing.xini'
+#endif
+#include 'base.xini'
+[app]
+k = 1

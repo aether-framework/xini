@@ -1,0 +1,5 @@
+error[XINI2112]: `return` outside of a function
+ --> mem:/input.xini:3:8
+  |
+3 | v = ${ return 1 }
+  |        ^^^^^^

@@ -1,0 +1,5 @@
+info[XINI4043]: the removed key `k` is still defined in an inactive branch
+ --> mem:/input.xini:3:1
+  |
+3 | k = 1
+  | ^ inactive definition remains here

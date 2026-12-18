@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+double: int = ${ self.x * 2 }
+fn d() -> int = self.double
+mut fn w(n: int) {
+  let before = self.double;
+  self.x = n;
+  let during = self.double;
+  self.x = 1 / (n - n) + before + during;
+}

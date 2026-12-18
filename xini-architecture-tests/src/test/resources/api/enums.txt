@@ -1,0 +1,19 @@
+# Stable enums: frozen constants are pinned in order; open enums are classified only. Written by hand.
+frozen de.splatgames.aether.xini.XiniDiagnostic$Severity = ERROR, WARNING, NOTE, BUG
+open de.splatgames.aether.xini.edit.XiniSaveResult$Status
+open de.splatgames.aether.xini.event.XiniChange$Cause
+open de.splatgames.aether.xini.exception.XiniScriptDeniedException$Reason
+frozen de.splatgames.aether.xini.model.header.ScriptMode = DENY, TEXT, ALLOW
+open de.splatgames.aether.xini.model.modifier.XiniModifier
+frozen de.splatgames.aether.xini.model.type.XiniValueKind = BOOLEAN, INTEGER, FLOAT, DECIMAL, TEXT, DURATION, PERIOD, SIZE, QUANTITY, TEMPORAL, LIST, MAP, STRUCT, TYPED, SCRIPT, SECRET
+frozen de.splatgames.aether.xini.schema.UnknownKeys = ALLOW, WARN, ERROR
+frozen de.splatgames.aether.xini.store.XiniSaveOptions$CommentRemoval = ATTACHED, SAME_LINE, NONE
+frozen de.splatgames.aether.xini.store.XiniSaveOptions$Conflict = FAIL, MERGE, OVERWRITE
+frozen de.splatgames.aether.xini.store.XiniWritability = WRITABLE, VOLATILE_ONLY, READ_ONLY, COMPUTED, SOURCE_IS_RESOURCE, SOURCE_NOT_WRITABLE, SOURCE_NOT_REPRODUCIBLE, REFUSED_BY_POLICY
+frozen de.splatgames.aether.xini.store.export.XiniExport$Computed = EVALUATE, SOURCE, OMIT
+open de.splatgames.aether.xini.store.export.XiniExport$Format
+frozen de.splatgames.aether.xini.store.export.XiniExport$Order = SOURCE, SORTED
+frozen de.splatgames.aether.xini.store.export.XiniExport$Secrets = REDACT, OMIT, REVEAL
+frozen de.splatgames.aether.xini.store.export.XiniExport$VolatileValues = FILE, CURRENT
+frozen de.splatgames.aether.xini.syntax.XiniLevel = INI, XINI
+frozen de.splatgames.aether.xini.syntax.profile.XiniProfile = INI_1, WINDOWS, CONFIGPARSER

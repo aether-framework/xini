@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+s: int = 40
+v: int = ${ 1 << self.s }

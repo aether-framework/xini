@@ -1,0 +1,5 @@
+#xini 1
+[app]
+#region open
+a = 1
+b = 2

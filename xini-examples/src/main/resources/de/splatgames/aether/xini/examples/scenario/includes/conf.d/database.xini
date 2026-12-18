@@ -1,0 +1,6 @@
+#xini 1
+#module app.database
+
+[database]
+url = "jdbc:postgresql://db/app"
+pool = 8

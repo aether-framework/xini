@@ -1,0 +1,147 @@
+===
+empty
+:ok
+===
+#xini 1
+v = '''
+'''
+---
+v = string fixed string - |
+===
+one-line
+:ok
+===
+#xini 1
+v = '''
+    a
+    '''
+---
+v = string fixed string - | a\u{000A}
+===
+indent
+:ok
+===
+#xini 1
+v = '''
+      a
+        b
+      '''
+---
+v = string fixed string - | a\u{000A}  b\u{000A}
+===
+blank-middle
+:ok
+===
+#xini 1
+v = '''
+      a
+        
+      b
+      '''
+---
+v = string fixed string - | a\u{000A}\u{000A}b\u{000A}
+===
+backslash-n
+:ok
+===
+#xini 1
+v = '''
+    a\n b
+    '''
+---
+v = string fixed string - | a\\n b\u{000A}
+===
+no-join
+:ok
+===
+#xini 1
+v = '''
+    a\
+    b
+    '''
+---
+v = string fixed string - | a\\\u{000A}b\u{000A}
+===
+dollars
+:ok
+===
+#xini 1
+v = '''
+    ${name}
+    '''
+---
+v = string fixed string - | ${name}\u{000A}
+===
+tab-indent
+:ok
+===
+#xini 1
+v = '''
+	alpha
+	  beta
+	'''
+---
+v = string fixed string - | alpha\u{000A}  beta\u{000A}
+===
+pattern-example
+:ok
+===
+#xini 1
+pattern = '''
+    ^\d{3}-\d{4}$ \
+    C:\new\table
+    '''
+---
+pattern = string fixed string - | ^\\d{3}-\\d{4}$ \\\u{000A}C:\\new\\table\u{000A}
+===
+raw-space-escape
+:ok
+===
+#xini 1
+v = '''
+    a\s
+    '''
+---
+v = string fixed string - | a\\s\u{000A}
+===
+raw-quotes
+:ok
+===
+#xini 1
+v = '''
+    a \""" b
+    '''
+---
+v = string fixed string - | a \\""" b\u{000A}
+===
+trailing-blanks
+:ok
+===
+#xini 1
+v = '''
+    a  
+    '''
+---
+v = string fixed string - | a\u{000A}
+===
+no-join-indented
+:ok
+===
+#xini 1
+v = '''
+    a \
+      b
+    '''
+---
+v = string fixed string - | a \\\u{000A}  b\u{000A}
+===
+blank-closing
+:ok
+===
+#xini 1
+v = '''
+    a
+    
+    '''
+---
+v = string fixed string - | a\u{000A}\u{000A}

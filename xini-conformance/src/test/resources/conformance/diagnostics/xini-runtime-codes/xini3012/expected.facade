@@ -1,0 +1,2 @@
+error XINI3012 -
+  help: the limit is set with `ScriptLimits.withMaxCallDepth`

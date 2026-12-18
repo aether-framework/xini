@@ -1,0 +1,9 @@
+#xini 1
+
+[server]
+host = "0.0.0.0"
+port = 8080
+timeout = 30s
+max_upload = 10MiB
+mode = FAST
+admins = ["ada", "grace"]

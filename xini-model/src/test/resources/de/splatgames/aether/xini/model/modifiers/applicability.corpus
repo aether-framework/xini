@@ -1,0 +1,10 @@
+===
+secret-check
+:error
+===
+#xini 1
+secret check ok = true
+---
+file complete=true
+error XINI1304 2:1
+warning XINI2015 2:1

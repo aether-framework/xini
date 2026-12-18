@@ -1,0 +1,10 @@
+#xini 1
+#if 1 < 2 < 3
+a = 1
+#endif
+#if true == true == true
+b = 1
+#endif
+#if 1 < 2 == true
+c = 1
+#endif

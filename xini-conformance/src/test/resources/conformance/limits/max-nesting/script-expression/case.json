@@ -1,0 +1,16 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "error",
+  "root": "input.xini",
+  "snapshots": [
+    "rendered",
+    "facade"
+  ],
+  "host": {
+    "ceiling": "allow",
+    "limits": {
+      "nesting": 4
+    }
+  }
+}

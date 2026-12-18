@@ -1,0 +1,12 @@
+FILE@0..13
+  ROOT_SECTION@0..13
+    ENTRY@0..13
+      BYTE_ORDER_MARK@0..1 "\u{FEFF}"
+      KEY_TEXT@1..5 "name"
+      WHITESPACE@5..6 " "
+      EQUALS@6..7 "="
+      WHITESPACE@7..8 " "
+      PLAIN_VALUE@8..13
+        BARE_VALUE@8..12 "demo"
+        NEWLINE@12..13 "\n"
+  EOF@13..13 ""

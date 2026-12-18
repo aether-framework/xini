@@ -1,0 +1,1 @@
+{"level": "ini", "expect": "error", "cli": ["migrate", "input.ini"], "snapshots": ["rendered"]}

@@ -1,0 +1,5 @@
+warning[XINI1706]: `#undef NOPE`: the symbol is not defined
+ --> mem:/input.xini:2:8
+  |
+2 | #undef NOPE
+  |        ^^^^

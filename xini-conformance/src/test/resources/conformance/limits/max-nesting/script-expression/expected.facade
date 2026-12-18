@@ -1,0 +1,2 @@
+error XINI2118 mem:/input.xini:4:16-4:17
+  help: raise it with `SyntaxLimits.withMaxNesting(int)`

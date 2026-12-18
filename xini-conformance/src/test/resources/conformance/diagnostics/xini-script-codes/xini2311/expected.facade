@@ -1,0 +1,2 @@
+error XINI2311 mem:/input.xini:3:21-3:22
+  help: declare it `let mut x`

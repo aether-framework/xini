@@ -1,0 +1,41 @@
+<!--
+  ~ Copyright (c) 2026 Splatgames.de Software and Contributors
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin>
+    <id>de.splatgames.aether.xini.intellij</id>
+    <name>XINI</name>
+    <vendor url="https://software.splatgames.de">Splatgames.de Software</vendor>
+    <description><![CDATA[
+        Language support for XINI, the extended INI configuration format, served by the XINI language server:
+        diagnostics, semantic highlighting that takes its colours from the Java colours of the colour scheme, with
+        colours of its own for GitHub Dark (Material) (adjustable under Settings | Editor | Color Scheme | XINI),
+        document structure, folding, hover, go to declaration, find usages, highlighting of the name under the caret
+        and formatting for <code>*.xini</code> files. The server does not provide completion, rename or code actions.
+        Other files, such as <code>*.ini</code>, are served when they are mapped to the XINI file type.
+    ]]></description>
+    <idea-version since-build="262"/>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lsp</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="XINI"
+                  implementationClass="de.splatgames.aether.xini.intellij.XiniFileType"
+                  fieldName="INSTANCE"
+                  extensions="xini"/>
+        <platform.lsp.integrationProvider
+                implementation="de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider"/>
+        <colorSettingsPage implementation="de.splatgames.aether.xini.intellij.XiniColorSettingsPage"/>
+        <additionalTextAttributes scheme="GitHub Dark (Material)" file="colorSchemes/XiniGitHubDarkMaterial.xml"/>
+    </extensions>
+</idea-plugin>

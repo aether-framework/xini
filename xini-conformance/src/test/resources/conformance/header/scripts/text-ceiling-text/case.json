@@ -1,0 +1,14 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "ok",
+  "root": "input.xini",
+  "snapshots": [
+    "graph",
+    "modes",
+    "diagnostics"
+  ],
+  "host": {
+    "ceiling": "text"
+  }
+}

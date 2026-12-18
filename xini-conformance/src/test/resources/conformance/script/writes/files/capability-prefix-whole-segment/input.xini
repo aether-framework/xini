@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[a]
+k: int = 1
+mut fn w() {
+  root.ab.k = 2;
+}
+[ab]
+k: int = 1

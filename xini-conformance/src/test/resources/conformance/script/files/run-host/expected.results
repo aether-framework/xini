@@ -1,0 +1,4 @@
+a.first = int 1
+a.pair = int 23
+call a.twice(21) = int 42
+call a.spin(1000) ! XINI3011 [a.spin]

@@ -1,0 +1,4 @@
+error XINI2504 mem:/input.xini:5:13
+error XINI2504 mem:/input.xini:6:13
+error XINI2504 mem:/input.xini:7:13
+warning XINI2015 mem:/low.xini:5:1

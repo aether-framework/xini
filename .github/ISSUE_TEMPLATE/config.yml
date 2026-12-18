@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 Documentation
+    url: https://docs.splatgames.de/user/aether/xini
+    about: Guides, the language reference and the explanation of every diagnostic code.
+  - name: 🔒 Report a security vulnerability
+    url: https://github.com/aether-framework/xini/security/advisories/new
+    about: Report privately. Never in a public issue.
+  - name: 🤝 Contributing
+    url: https://github.com/aether-framework/xini/blob/main/CONTRIBUTING.md
+    about: How to build the project, the rules the build enforces, and how a change gets in.

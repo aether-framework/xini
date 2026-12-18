@@ -1,0 +1,12 @@
+# Limit tests: <accessor of XiniLimits> = <fully qualified test class>, sorted by accessor, one class per limit.
+maxErrors = de.splatgames.aether.xini.MaxErrorsLimitTest
+maxFileBytes = de.splatgames.aether.xini.MaxFileBytesLimitTest
+maxFiles = de.splatgames.aether.xini.MaxFilesLimitTest
+maxIncludeDepth = de.splatgames.aether.xini.MaxIncludeDepthLimitTest
+maxKeys = de.splatgames.aether.xini.MaxKeysLimitTest
+maxPathDepth = de.splatgames.aether.xini.MaxPathDepthLimitTest
+maxScriptAllocation = de.splatgames.aether.xini.MaxScriptAllocationLimitTest
+maxScriptCallDepth = de.splatgames.aether.xini.MaxScriptCallDepthLimitTest
+maxScriptSteps = de.splatgames.aether.xini.MaxScriptStepsLimitTest
+maxTotalBytes = de.splatgames.aether.xini.MaxTotalBytesLimitTest
+scriptDeadline = de.splatgames.aether.xini.ScriptDeadlineLimitTest

@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 Splatgames.de Software and Contributors
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.splatgames.aether.xini</groupId>
+        <artifactId>xini-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <artifactId>xini-cli</artifactId>
+
+    <name>XINI Command Line</name>
+    <description>
+        Checks XINI and INI files and explains diagnostic codes from the command line.
+    </description>
+
+    <properties>
+        <aether.automatic.module.name>de.splatgames.aether.xini.cli</aether.automatic.module.name>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-syntax</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-model</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-script</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-store</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.xini</groupId>
+            <artifactId>xini-format</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-driver</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-testkit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.code-intelligence</groupId>
+            <artifactId>jazzer-junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The self-contained command-line jar: java -jar xini-cli-<version>-all.jar check config.xini -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>all</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <shadedArtifactAttached>true</shadedArtifactAttached>
+                            <shadedClassifierName>all</shadedClassifierName>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/versions/*/module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>de.splatgames.aether.xini.cli.XiniMain</mainClass>
+                                </transformer>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            </transformers>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                AllJarTest reads the all jar, which exists only after the package phase: the ordinary test run leaves
+                it out and an execution of its own runs it after packaging. A test run of an already built module,
+                as surefire:test with -Dtest, uses the plugin configuration and includes it.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-test</id>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/AllJarTest.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>all-jar</id>
+                        <phase>integration-test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/AllJarTest.java</include>
+                            </includes>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-all-jar</reportsDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

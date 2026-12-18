@@ -1,0 +1,5 @@
+error[XINI1100]: unknown type `b`
+ --> mem:/input.xini:2:3
+  |
+2 | a:b = 1
+  |   ^

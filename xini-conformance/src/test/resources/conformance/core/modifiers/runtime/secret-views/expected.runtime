@@ -1,0 +1,6 @@
+set name ok
+save changed
+view token toString=*** text=*** typed=HUSH
+memory name=b
+reload token=***
+reload name=b

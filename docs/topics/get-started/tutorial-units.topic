@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-units" title="Add units to numbers">
+    <link-summary>Declare the unit of the game, write respawn times in ticks, and read them as records.</link-summary>
+    <p>Write the game times of <code>harbor</code> in its own <tooltip term="unit">unit</tooltip>, ticks, and read
+        each from Java as a <tooltip term="quantity">quantity</tooltip> record. Part 4 of seven adds a unit
+        declaration, a <code>[gameplay]</code> section and a record. The following output is the line the program
+        adds.</p>
+    <code-block lang="plain text" src="samples/tutorial-part4-output.txt"/>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the program and the <path>config/server.xini</path> of
+            <a href="tutorial-sections.topic">Group the settings in sections</a>.</p>
+        <p>The server runs 20 ticks a second. A time in ticks is exact: 30 ticks are 1.5 seconds, a fraction that
+            whole seconds cannot hold.</p>
+    </chapter>
+    <chapter title="Declare the unit" id="declare-the-unit">
+        <p>The file declares the unit once. The keys then use it.</p>
+        <procedure title="Declare ticks and use them" id="declare">
+            <step>
+                <p>Declare the <tooltip term="quantity type">quantity type</tooltip> <code>Ticks</code> in the <tooltip term="header">header</tooltip>, after the comment line. Its base unit is <code>t</code>; <code>sec</code> is 20 ticks and <code>minute</code> is 60 seconds.</p>
+                <code-block lang="ini" src="samples/tutorial-part4-step-unit.xini"/>
+            </step>
+            <step>
+                <p>Add the section <code>[gameplay]</code> at the end of the file. A <tooltip term="unit literal">unit literal</tooltip> such as <code>60t</code> is checked against the units of the declared type. Run the program: the diagnostics line still prints <code>diagnostics []</code>.</p>
+                <code-block lang="ini" src="samples/tutorial-part4-step-gameplay.xini"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Read the ticks" id="read-the-ticks">
+        <p>A record with one <code>long</code> component holds a value of the type. The program links the unit name to the record class.</p>
+        <procedure title="Read ticks as records" id="read">
+            <step>
+                <p>Add the record. Its count is in the base unit.</p>
+                <code-block lang="java" src="regions/tutorialTicks.java"/>
+            </step>
+            <step>
+                <p>Register the record on the <tooltip term="loader">loader</tooltip> under the name of the unit, and read both keys as <code>Ticks</code>. Without the registration the read cannot find the class of the value.</p>
+                <code-block lang="java" src="regions/tutorialPart4.java"/>
+            </step>
+            <step>
+                <p>Print the result from <code>main</code>, and run the program. The line holds the two records.</p>
+                <code-block lang="java" src="regions/tutorialRun4.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Watch out for a unit on an untyped key" id="untyped-unit">
+        <p>A literal in a unit of your own quantity type, such as <code>t</code>, counts only on a key that declares the type. Built-in durations and sizes need no declaration. Written as <code>delay = 40t</code>, the value stays the text <code>40t</code>.</p>
+        <p>The load still succeeds, but it reports the warning
+            <a href="value-and-type-diagnostics.topic#XINI1032"><code>XINI1032</code></a>, a unit literal on an
+            untyped key. Write <code>delay: Ticks = 40t</code> to make it a count of ticks.</p>
+    </chapter>
+    <chapter title="Complete code of part 4" id="complete-code">
+        <p>The complete code lets you start again from here if a step went wrong. The following block holds <path>config/server.xini</path>.</p>
+        <code-block lang="ini" src="samples/tutorial-part4-server-xini.xini" collapsible="true"
+                    collapsed-title="config/server.xini"/>
+        <p>The following blocks hold the record and the method of this part, which join the class <code>HarborTutorial</code>.</p>
+        <code-block lang="java" src="regions/tutorialTicks.java" collapsible="true"
+                    collapsed-title="HarborTutorial.Ticks"/>
+        <p>The following block holds <code>HarborTutorial.part4</code>.</p>
+        <code-block lang="java" src="regions/tutorialPart4.java" collapsible="true"
+                    collapsed-title="HarborTutorial.part4"/>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>You have a unit of the game itself, declared once in the file, and two times written in it. Your program reads them as exact counts of ticks. Part 5 moves the unit and the section <code>[gameplay]</code> into a file of their own.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-includes.topic">Split the configuration into files</a>
+        </category>
+        <category ref="tasks">
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,13 @@
+warning[XINI0022]: key script has no `=`; it is stored without a value
+  --> mem:/input.ini:10:1
+   |
+10 | script {
+   | ^^^^^^^^
+
+warning[XINI0022]: key unit has no `=`; it is stored without a value
+  --> mem:/input.ini:11:1
+   |
+11 | unit X {
+   | ^^^^^^^^
+
+warning: 2 warnings emitted

@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[a]
+k: int = 1
+mut fn w() -> int {
+  self.k = 2;
+  1
+}
+fn f() -> int = self.w()

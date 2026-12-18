@@ -1,0 +1,5 @@
+#xini 1
+#module app.child
+#scripts allow
+script { use app.top::TOP; }
+v = ${ app.top::TOP }

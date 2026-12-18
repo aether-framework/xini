@@ -1,0 +1,15 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "snapshots": [
+    "folding",
+    "outline"
+  ],
+  "editor": {
+    "symbols": {
+      "release": {
+        "DEBUG": "false"
+      }
+    }
+  }
+}

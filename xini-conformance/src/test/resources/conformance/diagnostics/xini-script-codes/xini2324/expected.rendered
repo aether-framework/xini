@@ -1,0 +1,2 @@
+mem:/input.xini:5:16: error[XINI2324]: malformed unit literal
+mem:/input.xini:6:23: error[XINI2324]: malformed unit literal

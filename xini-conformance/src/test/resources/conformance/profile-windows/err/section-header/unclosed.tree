@@ -1,0 +1,8 @@
+FILE@0..3
+  SECTION@0..3
+    SECTION_HEADER@0..3
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "a"
+      NEWLINE@2..3 "\n"
+  EOF@3..3 ""
+error[XINI0020]@0..1: section header is not closed; missing `]`

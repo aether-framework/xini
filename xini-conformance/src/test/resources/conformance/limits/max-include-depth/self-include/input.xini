@@ -1,0 +1,4 @@
+#xini 1
+#include 'input.xini'
+[a]
+k = 1

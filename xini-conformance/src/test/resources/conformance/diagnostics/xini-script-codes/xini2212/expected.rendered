@@ -1,0 +1,9 @@
+error[XINI2212]: unit `sec` is declared by `Ticks` and `Frames`
+ --> mem:/input.xini:8:8
+  |
+8 | r = ${ 3sec < 4sec }
+  |        ^^^^
+  |
+  | = note: `Ticks` is declared in `input.xini`
+  | = note: `Frames` is declared in `input.xini`
+  | = help: write `Ticks::sec(...)`, `Frames::sec(...)` or annotate the type

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-lists-and-maps" title="Write lists and maps">
+    <link-summary>Write several values of one key as a list in brackets, and named values as a map in braces.</link-summary>
+    <p>Write a key that holds several values as a list in brackets, and a group of named values as a map in braces.
+        A program then reads a typed list or map instead of text that it has to split.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>A XINI file in <path>config</path>, such as <path>config/server.xini</path>, that starts with
+            <code>#xini 1</code></li>
+        <li>Java %java% or later and the command-line jar of XINI, for the check</li>
+    </list>
+    <include from="lib.topic" element-id="cli-jar-source"/>
+    <p>The following file is the starting point. It keeps the admins and ports of the game server harbor as
+        comma-separated text, as many INI files do. The two limits are keys of their own.</p>
+    <code-block lang="ini" src="samples/howto-lists-before.xini"/>
+    <p>The file loads without a diagnostic, but <code>server.admins</code> is the one string
+        <code>ada, grace</code>. The following steps turn it into lists and a map.</p>
+    <procedure title="Turn the comma-separated values into lists and a map" id="turn-values-into-lists">
+        <step>
+            <p>Put the values of <code>admins</code> in square brackets and each name in double quotes, as in
+                <code>admins = ["ada", "grace"]</code>.</p>
+        </step>
+        <step>
+            <p>Put the values of <code>ports</code> in square brackets. Numbers stay without quotes:
+                <code>ports = [8080, 8443]</code>.</p>
+        </step>
+        <step>
+            <p>Replace the two limit keys with one map in braces. Each element is a name, an equals sign and a value,
+                and commas separate the elements. The following file is the result.</p>
+            <code-block lang="ini" src="samples/howto-lists-server.xini"/>
+        </step>
+        <step>
+            <p>Check the directory with the command-line tool.</p>
+            <code-block lang="shell" src="commands/check.sh"/>
+            <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. The command prints nothing and
+                ends with exit status 0 when every list and map is valid.</p>
+        </step>
+        <step>
+            <p>Export the directory to JSON.</p>
+            <code-block lang="shell" src="commands/export-json.sh"/>
+            <p>The command writes <path>build/config-json/server.json</path>.</p>
+        </step>
+        <step>
+            <p>Open <path>server.json</path>. The admins and ports are arrays, and the two limits are one
+                object.</p>
+            <code-block lang="json" src="samples/howto-lists-export.json"/>
+        </step>
+    </procedure>
+    <p>A program reads <code>server.admins</code> as the list <code>ada</code>, <code>grace</code> and
+        <code>server.ports</code> as the numbers 8080 and 8443. <code>server.limits</code> is a map from
+        <code>chat_per_minute</code> to 30 and <code>uploads_per_hour</code> to 10.</p>
+    <chapter title="Fix bare names in a list" id="bare-names">
+        <p>The most common mistake is a list of names without quotes. In the following file the admins are written
+            as bare words.</p>
+        <code-block lang="ini" src="samples/howto-lists-wrong.xini"/>
+        <p>The load fails with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1011"><code>XINI1011</code></a>, once for each bare
+            word. The check prints the following report and ends with exit status 1.</p>
+        <code-block lang="plain text" src="samples/howto-lists-error.txt"/>
+        <p>Quote every text element, as in <code>["ada", "grace"]</code>, and run the check again. All elements of
+            one list or map must have the same type: <code>[8080, "8443"]</code> fails with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1012"><code>XINI1012</code></a>.</p>
+    </chapter>
+    <chapter title="Lists in an INI file" id="ini-files">
+        <p>Brackets and braces make a list or map only in a XINI file. In a <path>.ini</path> file without the line
+            <code>#xini 1</code>, <code>admins = ["ada", "grace"]</code> is the text <code>["ada", "grace"]</code>,
+            because every INI value is text. A <path>.xini</path> file without the line is still XINI, with the warning
+            <a href="language-levels.topic" anchor="no-marker"><code>XINI0005</code></a>.</p>
+        <p>How the element type of a list is chosen, nested lists and maps, and lists over several lines are
+            described under <a href="values-and-types.topic" anchor="lists-and-maps">Lists and maps</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="declare-the-type-of-a-key.topic">Declare the type of a key</a>
+            <a href="give-a-number-its-unit.topic">Give a number its unit</a>
+            <a href="read-typed-values.topic">Read typed values</a>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+        </category>
+    </seealso>
+</topic>

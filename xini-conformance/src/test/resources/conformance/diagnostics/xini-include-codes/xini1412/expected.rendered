@@ -1,0 +1,7 @@
+error[XINI1412]: the files of this load are larger than 53 bytes in total
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'b.xini'
+  |          ^^^^^^^^
+  |
+  | = help: raise the limit with `LoadLimits.withMaxTotalBytes(long)`

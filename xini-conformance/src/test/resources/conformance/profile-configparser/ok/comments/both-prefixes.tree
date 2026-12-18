@@ -1,0 +1,28 @@
+FILE@0..61
+  SECTION@0..61
+    SECTION_HEADER@0..11
+      HASH_COMMENT@0..6 "# zero"
+      NEWLINE@6..7 "\n"
+      L_BRACKET@7..8 "["
+      SECTION_TEXT@8..9 "s"
+      R_BRACKET@9..10 "]"
+      NEWLINE@10..11 "\n"
+    ENTRY@11..61
+      HASH_COMMENT@11..16 "# one"
+      NEWLINE@16..17 "\n"
+      SEMI_COMMENT@17..22 "; two"
+      NEWLINE@22..23 "\n"
+      WHITESPACE@23..25 "  "
+      HASH_COMMENT@25..32 "# three"
+      NEWLINE@32..33 "\n"
+      WHITESPACE@33..35 "  "
+      SEMI_COMMENT@35..41 "; four"
+      NEWLINE@41..42 "\n"
+      KEY_TEXT@42..43 "a"
+      WHITESPACE@43..44 " "
+      EQUALS@44..45 "="
+      WHITESPACE@45..46 " "
+      PLAIN_VALUE@46..61
+        BARE_VALUE@46..60 "1 ; five # six"
+        NEWLINE@60..61 "\n"
+  EOF@61..61 ""

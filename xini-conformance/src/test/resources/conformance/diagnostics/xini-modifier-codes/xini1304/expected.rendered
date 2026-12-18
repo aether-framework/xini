@@ -1,0 +1,13 @@
+error[XINI1304]: `open` cannot be applied to a script block
+ --> mem:/input.xini:2:1
+  |
+2 | open script { }
+  | ^^^^
+
+warning[XINI2015]: this file contains 1 script forms that will not run: the header has no valid `#scripts` directive
+ --> mem:/input.xini:2:1
+  |
+2 | open script { }
+  | ^^^^^^^^^^^^^^^ first script form
+  |
+  | = help: request execution with `#scripts allow` in the header; the host must grant it

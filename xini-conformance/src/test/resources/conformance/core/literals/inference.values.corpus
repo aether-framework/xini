@@ -1,0 +1,198 @@
+===
+inference-001
+:ok
+===
+#xini 1
+v001 = hello world
+v002 = 8080
+v003 = 30L
+---
+v001 = text fixed string - | hello world
+v002 = integer adaptable int 8080 | 8080
+v003 = integer fixed long 30 | 30L
+===
+inference-002
+:ok
+===
+#xini 1
+v004 = 0xFF_FF
+v005 = 0xFFFFFFFF
+v006 = 01234
+---
+v004 = integer adaptable int 65535 | 0xFF_FF
+v005 = integer adaptable long 4294967295 | 0xFFFFFFFF
+v006 = text fixed string - | 01234
+===
+inference-003
+:ok
+===
+#xini 1
+v007 = 0o755
+v008 = 0b1010_0101
+v009 = 255u8
+---
+v007 = integer adaptable int 493 | 0o755
+v008 = integer adaptable int 165 | 0b1010_0101
+v009 = text fixed string - | 255u8
+===
+inference-004
+:ok
+===
+#xini 1
+v010 = 3000000000
+v011 = 99999999999999999999
+v012 = +5
+---
+v010 = integer adaptable long 3000000000 | 3000000000
+v011 = text fixed string - | 99999999999999999999
+v012 = integer adaptable int 5 | +5
+warning XINI1020 3:8
+===
+inference-005
+:ok
+===
+#xini 1
+v013 = - 5
+v014 = 0X1F
+v015 = 1__000
+---
+v013 = text fixed string - | - 5
+v014 = text fixed string - | 0X1F
+v015 = text fixed string - | 1__000
+warning XINI1024 3:8
+===
+inference-006
+:ok
+===
+#xini 1
+v016 = 0.75
+v017 = 1.5F
+v018 = 1e3
+---
+v016 = float adaptable double 0.75 | 0.75
+v017 = float fixed float 1.5 | 1.5F
+v018 = float adaptable double 1000.0 | 1e3
+===
+inference-007
+:ok
+===
+#xini 1
+v019 = 1.10
+v020 = 1.2.3
+v021 = .5
+---
+v019 = float adaptable double 1.1 | 1.10
+v020 = text fixed string - | 1.2.3
+v021 = text fixed string - | .5
+===
+inference-008
+:ok
+===
+#xini 1
+v022 = 5.
+v023 = NaN
+v024 = -Infinity
+---
+v022 = text fixed string - | 5.
+v023 = float adaptable double NaN | NaN
+v024 = float adaptable double -Infinity | -Infinity
+===
+inference-009
+:ok
+===
+#xini 1
+v025 = 30d
+v026 = true
+v027 = True
+---
+v025 = float fixed double 30.0 | 30d
+v026 = boolean fixed boolean true | true
+v027 = text fixed string - | True
+warning XINI1023 2:8
+warning XINI1024 4:8
+===
+inference-010
+:ok
+===
+#xini 1
+v028 = yes
+v029 = 1
+v030 = NO
+---
+v028 = text fixed string - | yes
+v029 = integer adaptable int 1 | 1
+v030 = text fixed string - | NO
+===
+inference-011
+:ok
+===
+#xini 1
+v031 = null
+v032 =
+v033 = C:\Users\bob
+---
+v031 = text fixed string - | null
+v032 = text fixed string - |
+v033 = text fixed string - | C:\\Users\\bob
+===
+inference-012
+:ok
+===
+#xini 1
+v034 = 30s
+v035 = 1h30min
+v036 = 512MiB
+---
+v034 = duration fixed duration PT30S | 30s
+v035 = duration fixed duration PT1H30M | 1h30min
+v036 = size fixed size 536870912 | 512MiB
+===
+inference-013
+:ok
+===
+#xini 1
+v037 = 10mb
+v038 = 2026-10-06
+v039 = 12:30
+---
+v037 = text fixed string - | 10mb
+v038 = temporal fixed date 2026-10-06 | 2026-10-06
+v039 = temporal fixed time 12:30 | 12:30
+warning XINI1024 2:8
+===
+inference-014
+:ok
+===
+#xini 1
+v040 = 16:9
+v041 = 2026-10-06T12:30:00Z
+v042 = P1Y2M
+---
+v040 = text fixed string - | 16:9
+v041 = temporal fixed offsetdatetime 2026-10-06T12:30Z | 2026-10-06T12:30:00Z
+v042 = period fixed period P1Y2M | P1Y2M
+===
+inference-015
+:ok
+===
+#xini 1
+v043 = #ff0000
+v044 = http://host/#top
+v045 = 1e5
+---
+v043 = text fixed string - | #ff0000
+v044 = text fixed string - | http://host/#top
+v045 = float adaptable double 100000.0 | 1e5
+===
+inference-016
+:ok
+===
+#xini 1
+v046 = 2026-13-45
+v047 = 40t
+v048 = 1minute30sec
+---
+v046 = text fixed string - | 2026-13-45
+v047 = text fixed string - | 40t
+v048 = text fixed string - | 1minute30sec
+warning XINI1026 2:8

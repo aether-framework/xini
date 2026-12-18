@@ -1,0 +1,5 @@
+warning[XINI1206]: name `Å` is not in Unicode normal form NFC
+ --> mem:/input.xini:2:1
+  |
+2 | Å = 1
+  | ^

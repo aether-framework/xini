@@ -1,0 +1,5 @@
+error[XINI1130]: malformed unit literal `1sec1sec`: units must descend
+ --> mem:/input.xini:4:12
+  |
+4 | x: Ticks = 1sec1sec
+  |            ^^^^^^^^

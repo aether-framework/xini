@@ -1,0 +1,5 @@
+error[XINI2612]: host function `f`: declared `fn(string) -> long`, registered `fn(long) -> long`
+ --> mem:/input.xini:3:20
+  |
+3 | script { extern fn f(x: string) -> long; }
+  |                    ^

@@ -1,0 +1,51 @@
+===
+list
+:error
+===
+#xini 1
+x = [1,
+---
+error XINI1010 2:5
+===
+map
+:error
+===
+#xini 1
+x = {a = 1
+---
+error XINI1010 2:5
+===
+string
+:error
+===
+#xini 1
+x = "abc
+---
+error XINI1000 2:5
+===
+text-block
+:error
+===
+#xini 1
+x = """
+text
+---
+error XINI1003 2:5
+===
+raw-text-block
+:error
+===
+#xini 1
+x = '''
+text
+---
+error XINI1005 2:5
+===
+computed
+:error
+===
+#xini 1
+x = ${x
+---
+warning XINI2015 2:1
+error XINI2001 2:5

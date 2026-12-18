@@ -1,0 +1,8 @@
+error[XINI1215]: section `s` is defined twice (profile `configparser`)
+ --> mem:/input.ini:3:2
+  |
+1 | [s]
+  |  - first defined here
+2 | a=1
+3 | [s]
+  |  ^

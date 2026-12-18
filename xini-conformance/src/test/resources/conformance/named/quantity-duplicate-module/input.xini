@@ -1,0 +1,4 @@
+#xini 1
+#include 'a.xini'
+#include 'b.xini'
+x: app.base::Ticks = 1t

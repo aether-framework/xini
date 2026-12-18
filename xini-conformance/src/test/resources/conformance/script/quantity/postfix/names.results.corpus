@@ -1,0 +1,62 @@
+===
+unit-named-like-key
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+[a]
+t: int = 3
+r = ${ self.t.t }
+---
+a.r = Ticks 3t
+===
+unit-named-like-local
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let hp = 3; hp.hp }
+---
+a.r = Health 3hp
+===
+unit-word-as-local
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let unit = 3; unit.hp }
+---
+a.r = Health 3hp
+===
+unit-word-as-key
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+unit = 3
+r = ${ self.unit.hp }
+---
+a.r = Health 3hp
+===
+lint-reserved-unit-usable-results
+:ok
+===
+#xini 1
+#scripts allow
+unit Len: long { mm = 1, in = 25mm }
+[a]
+r = ${ 5in }
+s = ${ let n: long = 2; n * 1in }
+---
+a.r = Len 5in
+a.s = Len 2in

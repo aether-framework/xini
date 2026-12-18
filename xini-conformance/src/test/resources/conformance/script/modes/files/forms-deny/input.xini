@@ -1,0 +1,15 @@
+#xini 1
+#scripts deny
+#define LIMIT 5
+unit Ticks { t = 1, sec = 20t }
+script {
+  const K: int = 7;
+}
+[a]
+data = 1
+sym = ${LIMIT}
+tick: Ticks = 2sec
+v: int = ${ K + 1 }
+twice = ${ LIMIT * 2 }
+fn double(x: int) -> int = x * 2
+check positive = self.v > 0

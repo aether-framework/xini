@@ -1,0 +1,203 @@
+# Public and protected API of xini-isolation as compiled: one block per type, members indented. Generated, never edited.
+# A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+experimental public final class de.splatgames.aether.xini.isolation.IsolationSettings @ApiStatus.Experimental
+    public static final field MAX_QUEUED: int = 1000000
+    public static final field MAX_WORKERS: int = 1024
+    public static method defaults(): IsolationSettings
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method heapBytes(): long
+    public method maxFrameBytes(): int
+    public method maxQueued(): int
+    public method metaspaceBytes(): long
+    public method recycleAfterTasks(): int
+    public method startTimeout(): java.time.Duration
+    public method toString(): java.lang.String
+    public method wallTime(): java.time.Duration
+    public method withHeapBytes(long): IsolationSettings
+    public method withMaxFrameBytes(int): IsolationSettings
+    public method withMaxQueued(int): IsolationSettings
+    public method withMetaspaceBytes(long): IsolationSettings
+    public method withRecycleAfterTasks(int): IsolationSettings
+    public method withStartTimeout(java.time.Duration): IsolationSettings
+    public method withWallTime(java.time.Duration): IsolationSettings
+    public method withWorkerSpec(java.util.function.Consumer<? super de.splatgames.aether.nodes.process.isolation.worker.WorkerSpec$Builder>): IsolationSettings
+    public method withWorkers(int): IsolationSettings
+    public method workers(): int
+
+experimental public final class de.splatgames.aether.xini.isolation.XiniIsolation implements de.splatgames.aether.xini.runtime.eval.ScriptExecutorFactory, java.lang.AutoCloseable @ApiStatus.Experimental
+    public static method builder(): XiniIsolation$Builder
+    public method close(): void
+    public method create(de.splatgames.aether.xini.runtime.eval.ExecutorSetup): de.splatgames.aether.xini.runtime.ScriptExecutor
+    public method policy(): de.splatgames.aether.xini.runtime.host.ScriptPolicy
+    public method toString(): java.lang.String
+
+experimental public static final class de.splatgames.aether.xini.isolation.XiniIsolation$Builder
+    public method build(): XiniIsolation
+    public method evaluateAllAfterLoad(boolean): XiniIsolation$Builder
+    public method settings(IsolationSettings): XiniIsolation$Builder
+    public method task(java.lang.Class<? extends XiniWorkerTask>): XiniIsolation$Builder
+
+experimental public class de.splatgames.aether.xini.isolation.XiniWorkerTask implements de.splatgames.aether.nodes.process.isolation.task.IsolatedTask<de.splatgames.aether.xini.isolation.wire.WorkerRequest, de.splatgames.aether.xini.isolation.wire.WorkerResponse> @ApiStatus.Experimental
+    public constructor()
+    protected constructor(de.splatgames.aether.xini.runtime.host.ScriptPolicy)
+    public final method inputCodec(): de.splatgames.aether.nodes.json.codec.JsonCodec<de.splatgames.aether.xini.isolation.wire.WorkerRequest>
+    public final method outputCodec(): de.splatgames.aether.nodes.json.codec.JsonCodec<de.splatgames.aether.xini.isolation.wire.WorkerResponse>
+    public final method policy(): de.splatgames.aether.xini.runtime.host.ScriptPolicy
+    public method run(de.splatgames.aether.xini.isolation.wire.WorkerRequest, de.splatgames.aether.nodes.process.isolation.task.TaskContext): de.splatgames.aether.xini.isolation.wire.WorkerResponse
+
+stable public enum de.splatgames.aether.xini.isolation.diagnostic.XiniIsolationCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant MALFORMED_MESSAGE
+    constant VERSION_MISMATCH
+    constant VALUE_NOT_TRANSFERABLE
+    constant WORKER_NOT_STARTED
+    constant WORKER_ENDED
+    constant WORKER_LIMIT
+    constant ANSWER_REJECTED
+    constant STATE_NOT_SHIPPABLE
+    constant MODES_NOT_APPLICABLE
+    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniIsolationCodes
+    public static method values(): XiniIsolationCodes[]
+
+experimental public final class de.splatgames.aether.xini.isolation.wire.QuantityCatalog
+    public method declaringFile(de.splatgames.aether.xini.model.type.XiniType): @Nullable de.splatgames.aether.nodes.source.ResourceId
+    public static method empty(): QuantityCatalog
+    public method equals(@Nullable java.lang.Object): boolean
+    public method files(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
+    public method find(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable de.splatgames.aether.xini.model.type.XiniType
+    public method hashCode(): int
+    public static method of(java.util.List<de.splatgames.aether.xini.model.type.QuantityTypes>): QuantityCatalog
+    public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.isolation.wire.WireExtra @ApiStatus.Experimental
+    component key
+    component outcome
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, WireOutcome)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method key(): de.splatgames.aether.xini.model.path.XiniPath
+    public method outcome(): WireOutcome
+    public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.isolation.wire.WireFailure @ApiStatus.Experimental
+    component code
+    component kind
+    component diagnostic
+    component keyChain
+    component error
+    component redacted
+    public constructor(java.lang.String, de.splatgames.aether.xini.runtime.ScriptFailure$Kind, int, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, @Nullable WireValue, boolean)
+    public method code(): java.lang.String
+    public method diagnostic(): int
+    public final method equals(@Nullable java.lang.Object): boolean
+    public method error(): @Nullable WireValue
+    public final method hashCode(): int
+    public method keyChain(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method kind(): de.splatgames.aether.xini.runtime.ScriptFailure$Kind
+    public method redacted(): boolean
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.isolation.wire.WireFile @ApiStatus.Experimental
+    component key
+    component resource
+    component mode
+    public constructor(java.lang.String, de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ScriptMode)
+    public final method equals(@Nullable java.lang.Object): boolean
+    public final method hashCode(): int
+    public method key(): java.lang.String
+    public method mode(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method resource(): de.splatgames.aether.nodes.source.ResourceId
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.isolation.wire.WireOutcome @ApiStatus.Experimental
+    public method equals(@Nullable java.lang.Object): boolean
+    public method failure(): @Nullable WireFailure
+    public method hashCode(): int
+    public method isSecret(): boolean
+    public method isVolatile(): boolean
+    public method kind(): WireOutcome$Kind
+    public static method of(de.splatgames.aether.xini.runtime.ScriptOutcome, QuantityCatalog, int): WireOutcome
+    public method reads(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method stats(): de.splatgames.aether.xini.runtime.ScriptStats
+    public method toScriptOutcome(QuantityCatalog, java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>): de.splatgames.aether.xini.runtime.ScriptOutcome
+    public method toString(): java.lang.String
+    public method value(): @Nullable WireValue
+    public method writes(): java.util.List<WireWrite>
+
+experimental public enum de.splatgames.aether.xini.isolation.wire.WireOutcome$Kind @ApiStatus.Experimental
+    constant VALUE
+    constant NOTHING
+    constant RETURNED_ERROR
+    constant TRAPPED
+    public static method valueOf(java.lang.String): WireOutcome$Kind
+    public static method values(): WireOutcome$Kind[]
+
+experimental public final class de.splatgames.aether.xini.isolation.wire.WireValue @ApiStatus.Experimental
+    public static method encode(de.splatgames.aether.xini.model.value.XiniValue, QuantityCatalog): WireValue
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method isSecret(): boolean
+    public method nodeCount(): int
+    public method resolve(QuantityCatalog): de.splatgames.aether.xini.model.value.XiniValue
+    public method resolve(QuantityCatalog, de.splatgames.aether.nodes.control.Cancellation): de.splatgames.aether.xini.model.value.XiniValue
+    public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.isolation.wire.WireWrite @ApiStatus.Experimental
+    component path
+    component value
+    component secret
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, @Nullable WireValue, boolean)
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method secret(): boolean
+    public method toString(): java.lang.String
+    public method value(): @Nullable WireValue
+
+experimental public final class de.splatgames.aether.xini.isolation.wire.WorkerRequest @ApiStatus.Experimental
+    public method arguments(): java.util.List<WireValue>
+    public method changes(): java.util.SequencedMap<de.splatgames.aether.xini.model.path.XiniPath, WireValue>
+    public method equals(@Nullable java.lang.Object): boolean
+    public method files(): java.util.List<WireFile>
+    public method hashCode(): int
+    public method kind(): de.splatgames.aether.xini.runtime.ExecutionRequest$Kind
+    public method limits(): de.splatgames.aether.xini.runtime.ScriptLimits
+    public static method of(de.splatgames.aether.xini.runtime.ExecutionRequest, java.util.List<WireFile>, QuantityCatalog): WorkerRequest
+    public method overlay(): java.util.SequencedMap<de.splatgames.aether.xini.model.path.XiniPath, WireValue>
+    public method removed(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method resolveChanges(QuantityCatalog, de.splatgames.aether.nodes.control.Cancellation): java.util.SequencedMap<de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue>
+    public method settings(): java.util.SequencedMap<java.lang.String, java.lang.String>
+    public method targets(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method toExecutionRequest(QuantityCatalog, de.splatgames.aether.nodes.control.Cancellation): de.splatgames.aether.xini.runtime.ExecutionRequest
+    public method toString(): java.lang.String
+    public method withChanges(java.util.Map<de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue>, QuantityCatalog): WorkerRequest
+    public method withRemoved(java.util.Collection<de.splatgames.aether.xini.model.path.XiniPath>): WorkerRequest
+    public method withSettings(java.util.Map<java.lang.String, java.lang.String>): WorkerRequest
+
+experimental public final class de.splatgames.aether.xini.isolation.wire.WorkerResponse @ApiStatus.Experimental
+    public method answers(WorkerRequest): boolean
+    public method equals(@Nullable java.lang.Object): boolean
+    public method extras(): java.util.List<WireExtra>
+    public method hashCode(): int
+    public static method of(java.util.List<WireOutcome>): WorkerResponse
+    public static method of(java.util.List<WireOutcome>, java.util.List<WireExtra>): WorkerResponse
+    public method outcomes(): java.util.List<WireOutcome>
+    public method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.isolation.wire.XiniWire @ApiStatus.Experimental
+    public static final field MAX_FILES: int = 65536
+    public static final field MAX_LEXEME_CHARS: int = 65536
+    public static final field MAX_NUMBER_CHARS: int = 4097
+    public static final field MAX_SETTINGS: int = 65536
+    public static final field MAX_VALUE_NODES: int = 4194304
+    public static final field MAX_VALUE_TYPES: int = 65536
+    public static final field REQUEST: de.splatgames.aether.nodes.json.codec.JsonCodec<WorkerRequest>
+    public static final field RESPONSE: de.splatgames.aether.nodes.json.codec.JsonCodec<WorkerResponse>
+    public static final field VALUE: de.splatgames.aether.nodes.json.codec.JsonCodec<WireValue>
+    public static final field VERSION: int = 1
+    public static method diagnostic(de.splatgames.aether.nodes.json.codec.JsonDecodeException): de.splatgames.aether.nodes.diagnostic.Diagnostic

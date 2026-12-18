@@ -1,0 +1,3 @@
+[gameplay]
+respawn: Ticks = 60t
+payday:  Ticks = 10minute

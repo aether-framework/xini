@@ -1,0 +1,4 @@
+#xini 1
+#if true
+#include 'gone.xini'
+#endif

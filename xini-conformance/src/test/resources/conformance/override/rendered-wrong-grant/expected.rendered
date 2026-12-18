@@ -1,0 +1,17 @@
+error[XINI1603]: app.staging may not override k
+ --> mem:/input.xini:5:10
+  |
+5 | override k = ${ 2 }
+  |          ^ override from the file named "app.staging"
+ ::: mem:/base.xini:4:1
+  |
+4 | open(app.prod) k = ${ 1 }
+  | -------------- only "app.prod" is permitted here
+  |
+  | = note: mem:/base.xini is included from here
+ ::: mem:/input.xini:4:10
+  |
+4 | #include 'base.xini'
+  |          -----------
+
+error: aborting due to 1 previous error

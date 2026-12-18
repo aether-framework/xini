@@ -1,0 +1,3 @@
+exit 1
+input.ini:1:1: error[XINI0020]: section header is not closed; missing `]`
+error[XINI7151]: `input.ini` does not load at INI level under profile `ini-1`; nothing was written

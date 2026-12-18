@@ -1,0 +1,201 @@
+===
+char-one-scalar
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { let c: char = "x"; c }
+}
+---
+===
+char-astral-escape
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { let c: char = "\u{1F600}"; c }
+}
+---
+===
+char-two-scalars
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { let c: char = "xy"; c }
+}
+---
+error XINI2322 4:36
+===
+char-empty
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { let c: char = ""; c }
+}
+---
+error XINI2322 4:36
+===
+char-raw-string
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { let c: char = 'x'; c }
+}
+---
+error XINI2301 4:36
+===
+char-without-expected
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> string { let c = "x"; c }
+}
+---
+===
+char-min-arguments
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { let c: char = "q"; min(c, "a") }
+}
+---
+===
+char-min-expected
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { let d: char = min("a", "b"); d }
+}
+---
+===
+char-match-range
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int { let c: char = "k"; match c { "a" ..= "z" => 1, _ => 0 } }
+}
+---
+===
+char-from-chars
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { "x".chars()[0] }
+}
+---
+===
+char-from-literal-receiver
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { 65.to<char>() }
+}
+---
+error XINI2321 4:25
+===
+char-from-u32
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> char { let n: u32 = 65; n.to<char>() }
+}
+---
+===
+string-plus-int
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> string { "a" + 1 }
+}
+---
+error XINI2307 4:24
+===
+string-plus-string
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> string { "a" + "b" }
+}
+---
+===
+unknown-escape
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> string { "\q" }
+}
+---
+error XINI1001 4:25
+===
+lone-surrogate
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> string { "\uD800" }
+}
+---
+error XINI1001 4:25
+===
+escape-beyond-unicode
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> string { "\u{110000}" }
+}
+---
+error XINI1001 4:25
+===
+suspicious-escape
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> string { "C:\temp" }
+}
+---
+warning XINI1030 4:27
+===
+unterminated-string
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> string { "abc }
+}
+---
+error XINI2001 3:1
+error XINI2009 4:24

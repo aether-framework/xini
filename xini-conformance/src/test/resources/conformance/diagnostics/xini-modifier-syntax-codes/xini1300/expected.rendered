@@ -1,0 +1,5 @@
+error[XINI1300]: unknown modifier `a`
+ --> mem:/input.xini:2:1
+  |
+2 | a b = 1
+  | ^

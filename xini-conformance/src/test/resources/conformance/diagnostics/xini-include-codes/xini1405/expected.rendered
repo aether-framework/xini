@@ -1,0 +1,9 @@
+exit 1
+error[XINI1405]: file conf.xini cannot be read: is a directory
+ --> input.xini:2:10
+  |
+2 | #include 'conf.xini'
+  |          ^^^^^^^^^^^
+
+error: aborting due to 1 previous error
+for more information about this error, try `xini --explain XINI1405`

@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "root": "input.xini", "host": {"ceiling": "allow", "sequence": ["read a.y", {"replace": {"input.xini": "same.xini"}}, "read a.y"]}, "snapshots": ["diagnostics", "memo"]}

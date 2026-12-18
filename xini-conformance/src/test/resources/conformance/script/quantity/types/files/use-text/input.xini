@@ -1,0 +1,11 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+script {
+    use app.txt::Px;
+}
+d = ${ 3px }
+e = ${ Px::MAX }

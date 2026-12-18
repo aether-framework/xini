@@ -1,0 +1,5 @@
+error[XINI2008]: interpolation `\{` needs a script context; use an interpolating string inside `${ "..." }`
+ --> mem:/input.xini:2:6
+  |
+2 | x = "\{a}"
+  |      ^^

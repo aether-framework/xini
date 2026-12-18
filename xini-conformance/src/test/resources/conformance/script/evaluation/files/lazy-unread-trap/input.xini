@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+[a]
+ok: int = ${ 1 }
+bad: int = ${ let d = 0; 1 / d }

@@ -1,0 +1,3 @@
+t.p = u16 computed declared runs
+t.q = int computed runs
+t.r = double computed declared runs

@@ -1,0 +1,13 @@
+warning[XINI2610]: `w` needs the write capability, which is not granted; calls will be denied
+ --> mem:/input.xini:4:8
+  |
+4 | mut fn w() { let f = || { self.k = 2; }; f(); }
+  |        ^
+  |
+  | = help: grant writes with `ScriptPolicy.allowWrites`, or below a prefix of `w` with `allowWritesBelow`
+
+error[XINI2609]: a closure cannot write keys or call a `mut fn`
+ --> mem:/input.xini:4:27
+  |
+4 | mut fn w() { let f = || { self.k = 2; }; f(); }
+  |                           ^^^^^^

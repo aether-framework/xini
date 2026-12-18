@@ -1,0 +1,32 @@
+===
+infinite-loop
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v: int = ${ loop { } }
+---
+a.v ! XINI3011 [a.v]
+===
+mutual-recursion-without-end
+:ok
+===
+#xini 1
+#scripts allow
+script { fn a(n: int) -> int = b(n) + 1; fn b(n: int) -> int = a(n) + 1; }
+[a]
+v: int = ${ a(0) }
+---
+a.v ! XINI3012 [a.v]
+===
+deep-recursion-ends-at-depth
+:ok
+===
+#xini 1
+#scripts allow
+script { fn down(n: int) -> int = if n > 100000 { 0 } else { down(n + 1) + 1 }; }
+[a]
+v: int = ${ down(0) }
+---
+a.v ! XINI3012 [a.v]

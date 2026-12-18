@@ -1,0 +1,12 @@
+#xini 1
+#module m
+#scripts allow
+both: int = 1
+limit: string = "x"
+script {
+    pub const both: int = 2;
+    pub const limit: int = 3;
+    pub const LONE: int = 4;
+}
+[http]
+port: int = 80

@@ -1,0 +1,5 @@
+error[XINI1006]: `$"` is reserved; write a template as `${ "..." }`
+ --> mem:/input.xini:2:5
+  |
+2 | x = $"a ${b}"
+  |     ^^

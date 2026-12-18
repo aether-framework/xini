@@ -1,0 +1,2 @@
+exit 3
+error[XINI7108]: cannot read `absent.ini`: the file does not exist

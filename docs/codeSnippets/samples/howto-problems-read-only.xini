@@ -1,0 +1,4 @@
+#xini 1
+
+[server]
+read-only max_players: int = 64

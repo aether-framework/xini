@@ -1,0 +1,3 @@
+# harbor - settings of the game server
+host = "0.0.0.0"
+motd = "Welcome aboard"

@@ -1,0 +1,5 @@
+#xini 1
+#module low
+#scripts text
+data: int = 1
+computed: int = ${ 1 }

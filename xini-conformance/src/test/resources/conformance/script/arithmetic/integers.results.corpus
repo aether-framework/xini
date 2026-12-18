@@ -1,0 +1,1496 @@
+===
+i8-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i8 = 5; let y: i8 = 3; x + y }
+max_plus_zero = ${ let x: i8 = 127; let y: i8 = 0; x + y }
+max_plus_one = ${ let x: i8 = 127; let y: i8 = 1; x + y }
+min_plus_zero = ${ let x: i8 = -128; let y: i8 = 0; x + y }
+min_plus_minus_one = ${ let x: i8 = -128; let y: i8 = -1; x + y }
+mixed_signs = ${ let x: i8 = -7; let y: i8 = 3; x + y }
+---
+a.normal = i8 8
+a.max_plus_zero = i8 127
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_zero = i8 -128
+a.min_plus_minus_one ! XINI3001 [a.min_plus_minus_one]
+a.mixed_signs = i8 -4
+===
+i8-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i8 = 5; let y: i8 = 3; x - y }
+min_minus_zero = ${ let x: i8 = -128; let y: i8 = 0; x - y }
+min_minus_one = ${ let x: i8 = -128; let y: i8 = 1; x - y }
+max_minus_max = ${ let x: i8 = 127; let y: i8 = 127; x - y }
+max_minus_minus_one = ${ let x: i8 = 127; let y: i8 = -1; x - y }
+---
+a.normal = i8 2
+a.min_minus_zero = i8 -128
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = i8 0
+a.max_minus_minus_one ! XINI3001 [a.max_minus_minus_one]
+===
+i8-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i8 = 5; let y: i8 = 3; x * y }
+max_times_one = ${ let x: i8 = 127; let y: i8 = 1; x * y }
+max_times_two = ${ let x: i8 = 127; let y: i8 = 2; x * y }
+max_times_zero = ${ let x: i8 = 127; let y: i8 = 0; x * y }
+min_times_two = ${ let x: i8 = -128; let y: i8 = 2; x * y }
+min_times_minus_one = ${ let x: i8 = -128; let y: i8 = -1; x * y }
+max_times_minus_one = ${ let x: i8 = 127; let y: i8 = -1; x * y }
+---
+a.normal = i8 15
+a.max_times_one = i8 127
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = i8 0
+a.min_times_two ! XINI3001 [a.min_times_two]
+a.min_times_minus_one ! XINI3001 [a.min_times_minus_one]
+a.max_times_minus_one = i8 -127
+===
+i8-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: i8 = 5; let y: i8 = 3; x +% y }
+add_max_plus_one = ${ let x: i8 = 127; let y: i8 = 1; x +% y }
+sub_min_minus_one = ${ let x: i8 = -128; let y: i8 = 1; x -% y }
+mul_max_times_two = ${ let x: i8 = 127; let y: i8 = 2; x *% y }
+mul_normal = ${ let x: i8 = 5; let y: i8 = 3; x *% y }
+add_min_plus_minus_one = ${ let x: i8 = -128; let y: i8 = -1; x +% y }
+sub_max_minus_minus_one = ${ let x: i8 = 127; let y: i8 = -1; x -% y }
+mul_min_times_minus_one = ${ let x: i8 = -128; let y: i8 = -1; x *% y }
+---
+a.add_normal = i8 8
+a.add_max_plus_one = i8 -128
+a.sub_min_minus_one = i8 127
+a.mul_max_times_two = i8 -2
+a.mul_normal = i8 15
+a.add_min_plus_minus_one = i8 127
+a.sub_max_minus_minus_one = i8 -128
+a.mul_min_times_minus_one = i8 -128
+===
+i8-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: i8 = 5; let y: i8 = 3; x +| y }
+add_max_plus_one = ${ let x: i8 = 127; let y: i8 = 1; x +| y }
+sub_min_minus_one = ${ let x: i8 = -128; let y: i8 = 1; x -| y }
+mul_max_times_two = ${ let x: i8 = 127; let y: i8 = 2; x *| y }
+sub_normal = ${ let x: i8 = 5; let y: i8 = 3; x -| y }
+add_min_plus_minus_one = ${ let x: i8 = -128; let y: i8 = -1; x +| y }
+sub_max_minus_minus_one = ${ let x: i8 = 127; let y: i8 = -1; x -| y }
+mul_min_times_two = ${ let x: i8 = -128; let y: i8 = 2; x *| y }
+mul_min_times_minus_one = ${ let x: i8 = -128; let y: i8 = -1; x *| y }
+---
+a.add_normal = i8 8
+a.add_max_plus_one = i8 127
+a.sub_min_minus_one = i8 -128
+a.mul_max_times_two = i8 127
+a.sub_normal = i8 2
+a.add_min_plus_minus_one = i8 -128
+a.sub_max_minus_minus_one = i8 127
+a.mul_min_times_two = i8 -128
+a.mul_min_times_minus_one = i8 127
+===
+i8-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i8 = 7; let y: i8 = 2; x / y }
+by_zero = ${ let x: i8 = 7; let y: i8 = 0; x / y }
+zero_by_zero = ${ let x: i8 = 0; let y: i8 = 0; x / y }
+max_by_max = ${ let x: i8 = 127; let y: i8 = 127; x / y }
+max_by_one = ${ let x: i8 = 127; let y: i8 = 1; x / y }
+negative_truncates = ${ let x: i8 = -7; let y: i8 = 2; x / y }
+min_by_one = ${ let x: i8 = -128; let y: i8 = 1; x / y }
+min_by_minus_one = ${ let x: i8 = -128; let y: i8 = -1; x / y }
+---
+a.normal = i8 3
+a.by_zero ! XINI3002 [a.by_zero]
+a.zero_by_zero ! XINI3002 [a.zero_by_zero]
+a.max_by_max = i8 1
+a.max_by_one = i8 127
+a.negative_truncates = i8 -3
+a.min_by_one = i8 -128
+a.min_by_minus_one ! XINI3001 [a.min_by_minus_one]
+===
+i8-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i8 = 7; let y: i8 = 3; x % y }
+by_zero = ${ let x: i8 = 7; let y: i8 = 0; x % y }
+max_by_two = ${ let x: i8 = 127; let y: i8 = 2; x % y }
+negative_dividend = ${ let x: i8 = -7; let y: i8 = 3; x % y }
+negative_divisor = ${ let x: i8 = 7; let y: i8 = -3; x % y }
+min_by_minus_one = ${ let x: i8 = -128; let y: i8 = -1; x % y }
+---
+a.normal = i8 1
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_two = i8 1
+a.negative_dividend = i8 -1
+a.negative_divisor = i8 1
+a.min_by_minus_one = i8 0
+===
+i8-shl
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: i8 = 1; let c: int = 0; x << c }
+count_width_minus_one = ${ let x: i8 = 1; let c: int = 7; x << c }
+count_width = ${ let x: i8 = 1; let c: int = 8; x << c }
+count_negative = ${ let x: i8 = 1; let c: int = -1; x << c }
+bits_lost = ${ let x: i8 = 127; let c: int = 1; x << c }
+count_u8 = ${ let x: i8 = 3; let c: u8 = 2; x << c }
+count_long = ${ let x: i8 = 3; let c: long = 2; x << c }
+---
+a.count_zero = i8 1
+a.count_width_minus_one = i8 -128
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.bits_lost = i8 -2
+a.count_u8 = i8 12
+a.count_long = i8 12
+===
+i8-shr
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: i8 = 127; let c: int = 0; x >> c }
+max_width_minus_one = ${ let x: i8 = 127; let c: int = 7; x >> c }
+min_width_minus_one = ${ let x: i8 = -128; let c: int = 7; x >> c }
+count_width = ${ let x: i8 = 127; let c: int = 8; x >> c }
+count_negative = ${ let x: i8 = 127; let c: int = -1; x >> c }
+count_u64 = ${ let x: i8 = 12; let c: u64 = 2; x >> c }
+negative_is_arithmetic = ${ let x: i8 = -8; let c: int = 1; x >> c }
+---
+a.count_zero = i8 127
+a.max_width_minus_one = i8 0
+a.min_width_minus_one = i8 -1
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.count_u64 = i8 3
+a.negative_is_arithmetic = i8 -4
+===
+i8-neg
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i8 = 5; -x }
+max = ${ let x: i8 = 127; -x }
+min = ${ let x: i8 = -128; -x }
+zero = ${ let x: i8 = 0; -x }
+---
+a.normal = i8 -5
+a.max = i8 -127
+a.min ! XINI3001 [a.min]
+a.zero = i8 0
+===
+i16-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i16 = 5; let y: i16 = 3; x + y }
+max_plus_zero = ${ let x: i16 = 32767; let y: i16 = 0; x + y }
+max_plus_one = ${ let x: i16 = 32767; let y: i16 = 1; x + y }
+min_plus_zero = ${ let x: i16 = -32768; let y: i16 = 0; x + y }
+min_plus_minus_one = ${ let x: i16 = -32768; let y: i16 = -1; x + y }
+mixed_signs = ${ let x: i16 = -7; let y: i16 = 3; x + y }
+---
+a.normal = i16 8
+a.max_plus_zero = i16 32767
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_zero = i16 -32768
+a.min_plus_minus_one ! XINI3001 [a.min_plus_minus_one]
+a.mixed_signs = i16 -4
+===
+i16-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i16 = 5; let y: i16 = 3; x - y }
+min_minus_zero = ${ let x: i16 = -32768; let y: i16 = 0; x - y }
+min_minus_one = ${ let x: i16 = -32768; let y: i16 = 1; x - y }
+max_minus_max = ${ let x: i16 = 32767; let y: i16 = 32767; x - y }
+max_minus_minus_one = ${ let x: i16 = 32767; let y: i16 = -1; x - y }
+---
+a.normal = i16 2
+a.min_minus_zero = i16 -32768
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = i16 0
+a.max_minus_minus_one ! XINI3001 [a.max_minus_minus_one]
+===
+i16-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i16 = 5; let y: i16 = 3; x * y }
+max_times_one = ${ let x: i16 = 32767; let y: i16 = 1; x * y }
+max_times_two = ${ let x: i16 = 32767; let y: i16 = 2; x * y }
+max_times_zero = ${ let x: i16 = 32767; let y: i16 = 0; x * y }
+min_times_two = ${ let x: i16 = -32768; let y: i16 = 2; x * y }
+min_times_minus_one = ${ let x: i16 = -32768; let y: i16 = -1; x * y }
+max_times_minus_one = ${ let x: i16 = 32767; let y: i16 = -1; x * y }
+---
+a.normal = i16 15
+a.max_times_one = i16 32767
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = i16 0
+a.min_times_two ! XINI3001 [a.min_times_two]
+a.min_times_minus_one ! XINI3001 [a.min_times_minus_one]
+a.max_times_minus_one = i16 -32767
+===
+i16-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: i16 = 5; let y: i16 = 3; x +% y }
+add_max_plus_one = ${ let x: i16 = 32767; let y: i16 = 1; x +% y }
+sub_min_minus_one = ${ let x: i16 = -32768; let y: i16 = 1; x -% y }
+mul_max_times_two = ${ let x: i16 = 32767; let y: i16 = 2; x *% y }
+mul_normal = ${ let x: i16 = 5; let y: i16 = 3; x *% y }
+add_min_plus_minus_one = ${ let x: i16 = -32768; let y: i16 = -1; x +% y }
+sub_max_minus_minus_one = ${ let x: i16 = 32767; let y: i16 = -1; x -% y }
+mul_min_times_minus_one = ${ let x: i16 = -32768; let y: i16 = -1; x *% y }
+---
+a.add_normal = i16 8
+a.add_max_plus_one = i16 -32768
+a.sub_min_minus_one = i16 32767
+a.mul_max_times_two = i16 -2
+a.mul_normal = i16 15
+a.add_min_plus_minus_one = i16 32767
+a.sub_max_minus_minus_one = i16 -32768
+a.mul_min_times_minus_one = i16 -32768
+===
+i16-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: i16 = 5; let y: i16 = 3; x +| y }
+add_max_plus_one = ${ let x: i16 = 32767; let y: i16 = 1; x +| y }
+sub_min_minus_one = ${ let x: i16 = -32768; let y: i16 = 1; x -| y }
+mul_max_times_two = ${ let x: i16 = 32767; let y: i16 = 2; x *| y }
+sub_normal = ${ let x: i16 = 5; let y: i16 = 3; x -| y }
+add_min_plus_minus_one = ${ let x: i16 = -32768; let y: i16 = -1; x +| y }
+sub_max_minus_minus_one = ${ let x: i16 = 32767; let y: i16 = -1; x -| y }
+mul_min_times_two = ${ let x: i16 = -32768; let y: i16 = 2; x *| y }
+mul_min_times_minus_one = ${ let x: i16 = -32768; let y: i16 = -1; x *| y }
+---
+a.add_normal = i16 8
+a.add_max_plus_one = i16 32767
+a.sub_min_minus_one = i16 -32768
+a.mul_max_times_two = i16 32767
+a.sub_normal = i16 2
+a.add_min_plus_minus_one = i16 -32768
+a.sub_max_minus_minus_one = i16 32767
+a.mul_min_times_two = i16 -32768
+a.mul_min_times_minus_one = i16 32767
+===
+i16-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i16 = 7; let y: i16 = 2; x / y }
+by_zero = ${ let x: i16 = 7; let y: i16 = 0; x / y }
+zero_by_zero = ${ let x: i16 = 0; let y: i16 = 0; x / y }
+max_by_max = ${ let x: i16 = 32767; let y: i16 = 32767; x / y }
+max_by_one = ${ let x: i16 = 32767; let y: i16 = 1; x / y }
+negative_truncates = ${ let x: i16 = -7; let y: i16 = 2; x / y }
+min_by_one = ${ let x: i16 = -32768; let y: i16 = 1; x / y }
+min_by_minus_one = ${ let x: i16 = -32768; let y: i16 = -1; x / y }
+---
+a.normal = i16 3
+a.by_zero ! XINI3002 [a.by_zero]
+a.zero_by_zero ! XINI3002 [a.zero_by_zero]
+a.max_by_max = i16 1
+a.max_by_one = i16 32767
+a.negative_truncates = i16 -3
+a.min_by_one = i16 -32768
+a.min_by_minus_one ! XINI3001 [a.min_by_minus_one]
+===
+i16-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i16 = 7; let y: i16 = 3; x % y }
+by_zero = ${ let x: i16 = 7; let y: i16 = 0; x % y }
+max_by_two = ${ let x: i16 = 32767; let y: i16 = 2; x % y }
+negative_dividend = ${ let x: i16 = -7; let y: i16 = 3; x % y }
+negative_divisor = ${ let x: i16 = 7; let y: i16 = -3; x % y }
+min_by_minus_one = ${ let x: i16 = -32768; let y: i16 = -1; x % y }
+---
+a.normal = i16 1
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_two = i16 1
+a.negative_dividend = i16 -1
+a.negative_divisor = i16 1
+a.min_by_minus_one = i16 0
+===
+i16-shl
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: i16 = 1; let c: int = 0; x << c }
+count_width_minus_one = ${ let x: i16 = 1; let c: int = 15; x << c }
+count_width = ${ let x: i16 = 1; let c: int = 16; x << c }
+count_negative = ${ let x: i16 = 1; let c: int = -1; x << c }
+bits_lost = ${ let x: i16 = 32767; let c: int = 1; x << c }
+count_u8 = ${ let x: i16 = 3; let c: u8 = 2; x << c }
+count_long = ${ let x: i16 = 3; let c: long = 2; x << c }
+---
+a.count_zero = i16 1
+a.count_width_minus_one = i16 -32768
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.bits_lost = i16 -2
+a.count_u8 = i16 12
+a.count_long = i16 12
+===
+i16-shr
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: i16 = 32767; let c: int = 0; x >> c }
+max_width_minus_one = ${ let x: i16 = 32767; let c: int = 15; x >> c }
+min_width_minus_one = ${ let x: i16 = -32768; let c: int = 15; x >> c }
+count_width = ${ let x: i16 = 32767; let c: int = 16; x >> c }
+count_negative = ${ let x: i16 = 32767; let c: int = -1; x >> c }
+count_u64 = ${ let x: i16 = 12; let c: u64 = 2; x >> c }
+negative_is_arithmetic = ${ let x: i16 = -8; let c: int = 1; x >> c }
+---
+a.count_zero = i16 32767
+a.max_width_minus_one = i16 0
+a.min_width_minus_one = i16 -1
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.count_u64 = i16 3
+a.negative_is_arithmetic = i16 -4
+===
+i16-neg
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: i16 = 5; -x }
+max = ${ let x: i16 = 32767; -x }
+min = ${ let x: i16 = -32768; -x }
+zero = ${ let x: i16 = 0; -x }
+---
+a.normal = i16 -5
+a.max = i16 -32767
+a.min ! XINI3001 [a.min]
+a.zero = i16 0
+===
+int-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: int = 5; let y: int = 3; x + y }
+max_plus_zero = ${ let x: int = 2147483647; let y: int = 0; x + y }
+max_plus_one = ${ let x: int = 2147483647; let y: int = 1; x + y }
+min_plus_zero = ${ let x: int = -2147483648; let y: int = 0; x + y }
+min_plus_minus_one = ${ let x: int = -2147483648; let y: int = -1; x + y }
+mixed_signs = ${ let x: int = -7; let y: int = 3; x + y }
+---
+a.normal = int 8
+a.max_plus_zero = int 2147483647
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_zero = int -2147483648
+a.min_plus_minus_one ! XINI3001 [a.min_plus_minus_one]
+a.mixed_signs = int -4
+===
+int-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: int = 5; let y: int = 3; x - y }
+min_minus_zero = ${ let x: int = -2147483648; let y: int = 0; x - y }
+min_minus_one = ${ let x: int = -2147483648; let y: int = 1; x - y }
+max_minus_max = ${ let x: int = 2147483647; let y: int = 2147483647; x - y }
+max_minus_minus_one = ${ let x: int = 2147483647; let y: int = -1; x - y }
+---
+a.normal = int 2
+a.min_minus_zero = int -2147483648
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = int 0
+a.max_minus_minus_one ! XINI3001 [a.max_minus_minus_one]
+===
+int-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: int = 5; let y: int = 3; x * y }
+max_times_one = ${ let x: int = 2147483647; let y: int = 1; x * y }
+max_times_two = ${ let x: int = 2147483647; let y: int = 2; x * y }
+max_times_zero = ${ let x: int = 2147483647; let y: int = 0; x * y }
+min_times_two = ${ let x: int = -2147483648; let y: int = 2; x * y }
+min_times_minus_one = ${ let x: int = -2147483648; let y: int = -1; x * y }
+max_times_minus_one = ${ let x: int = 2147483647; let y: int = -1; x * y }
+---
+a.normal = int 15
+a.max_times_one = int 2147483647
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = int 0
+a.min_times_two ! XINI3001 [a.min_times_two]
+a.min_times_minus_one ! XINI3001 [a.min_times_minus_one]
+a.max_times_minus_one = int -2147483647
+===
+int-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: int = 5; let y: int = 3; x +% y }
+add_max_plus_one = ${ let x: int = 2147483647; let y: int = 1; x +% y }
+sub_min_minus_one = ${ let x: int = -2147483648; let y: int = 1; x -% y }
+mul_max_times_two = ${ let x: int = 2147483647; let y: int = 2; x *% y }
+mul_normal = ${ let x: int = 5; let y: int = 3; x *% y }
+add_min_plus_minus_one = ${ let x: int = -2147483648; let y: int = -1; x +% y }
+sub_max_minus_minus_one = ${ let x: int = 2147483647; let y: int = -1; x -% y }
+mul_min_times_minus_one = ${ let x: int = -2147483648; let y: int = -1; x *% y }
+---
+a.add_normal = int 8
+a.add_max_plus_one = int -2147483648
+a.sub_min_minus_one = int 2147483647
+a.mul_max_times_two = int -2
+a.mul_normal = int 15
+a.add_min_plus_minus_one = int 2147483647
+a.sub_max_minus_minus_one = int -2147483648
+a.mul_min_times_minus_one = int -2147483648
+===
+int-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: int = 5; let y: int = 3; x +| y }
+add_max_plus_one = ${ let x: int = 2147483647; let y: int = 1; x +| y }
+sub_min_minus_one = ${ let x: int = -2147483648; let y: int = 1; x -| y }
+mul_max_times_two = ${ let x: int = 2147483647; let y: int = 2; x *| y }
+sub_normal = ${ let x: int = 5; let y: int = 3; x -| y }
+add_min_plus_minus_one = ${ let x: int = -2147483648; let y: int = -1; x +| y }
+sub_max_minus_minus_one = ${ let x: int = 2147483647; let y: int = -1; x -| y }
+mul_min_times_two = ${ let x: int = -2147483648; let y: int = 2; x *| y }
+mul_min_times_minus_one = ${ let x: int = -2147483648; let y: int = -1; x *| y }
+---
+a.add_normal = int 8
+a.add_max_plus_one = int 2147483647
+a.sub_min_minus_one = int -2147483648
+a.mul_max_times_two = int 2147483647
+a.sub_normal = int 2
+a.add_min_plus_minus_one = int -2147483648
+a.sub_max_minus_minus_one = int 2147483647
+a.mul_min_times_two = int -2147483648
+a.mul_min_times_minus_one = int 2147483647
+===
+int-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: int = 7; let y: int = 2; x / y }
+by_zero = ${ let x: int = 7; let y: int = 0; x / y }
+zero_by_zero = ${ let x: int = 0; let y: int = 0; x / y }
+max_by_max = ${ let x: int = 2147483647; let y: int = 2147483647; x / y }
+max_by_one = ${ let x: int = 2147483647; let y: int = 1; x / y }
+negative_truncates = ${ let x: int = -7; let y: int = 2; x / y }
+min_by_one = ${ let x: int = -2147483648; let y: int = 1; x / y }
+min_by_minus_one = ${ let x: int = -2147483648; let y: int = -1; x / y }
+---
+a.normal = int 3
+a.by_zero ! XINI3002 [a.by_zero]
+a.zero_by_zero ! XINI3002 [a.zero_by_zero]
+a.max_by_max = int 1
+a.max_by_one = int 2147483647
+a.negative_truncates = int -3
+a.min_by_one = int -2147483648
+a.min_by_minus_one ! XINI3001 [a.min_by_minus_one]
+===
+int-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: int = 7; let y: int = 3; x % y }
+by_zero = ${ let x: int = 7; let y: int = 0; x % y }
+max_by_two = ${ let x: int = 2147483647; let y: int = 2; x % y }
+negative_dividend = ${ let x: int = -7; let y: int = 3; x % y }
+negative_divisor = ${ let x: int = 7; let y: int = -3; x % y }
+min_by_minus_one = ${ let x: int = -2147483648; let y: int = -1; x % y }
+---
+a.normal = int 1
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_two = int 1
+a.negative_dividend = int -1
+a.negative_divisor = int 1
+a.min_by_minus_one = int 0
+===
+int-shl
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: int = 1; let c: int = 0; x << c }
+count_width_minus_one = ${ let x: int = 1; let c: int = 31; x << c }
+count_width = ${ let x: int = 1; let c: int = 32; x << c }
+count_negative = ${ let x: int = 1; let c: int = -1; x << c }
+bits_lost = ${ let x: int = 2147483647; let c: int = 1; x << c }
+count_u8 = ${ let x: int = 3; let c: u8 = 2; x << c }
+count_long = ${ let x: int = 3; let c: long = 2; x << c }
+---
+a.count_zero = int 1
+a.count_width_minus_one = int -2147483648
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.bits_lost = int -2
+a.count_u8 = int 12
+a.count_long = int 12
+===
+int-shr
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: int = 2147483647; let c: int = 0; x >> c }
+max_width_minus_one = ${ let x: int = 2147483647; let c: int = 31; x >> c }
+min_width_minus_one = ${ let x: int = -2147483648; let c: int = 31; x >> c }
+count_width = ${ let x: int = 2147483647; let c: int = 32; x >> c }
+count_negative = ${ let x: int = 2147483647; let c: int = -1; x >> c }
+count_u64 = ${ let x: int = 12; let c: u64 = 2; x >> c }
+negative_is_arithmetic = ${ let x: int = -8; let c: int = 1; x >> c }
+---
+a.count_zero = int 2147483647
+a.max_width_minus_one = int 0
+a.min_width_minus_one = int -1
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.count_u64 = int 3
+a.negative_is_arithmetic = int -4
+===
+int-neg
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: int = 5; -x }
+max = ${ let x: int = 2147483647; -x }
+min = ${ let x: int = -2147483648; -x }
+zero = ${ let x: int = 0; -x }
+---
+a.normal = int -5
+a.max = int -2147483647
+a.min ! XINI3001 [a.min]
+a.zero = int 0
+===
+long-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: long = 5; let y: long = 3; x + y }
+max_plus_zero = ${ let x: long = 9223372036854775807; let y: long = 0; x + y }
+max_plus_one = ${ let x: long = 9223372036854775807; let y: long = 1; x + y }
+min_plus_zero = ${ let x: long = -9223372036854775808; let y: long = 0; x + y }
+min_plus_minus_one = ${ let x: long = -9223372036854775808; let y: long = -1; x + y }
+mixed_signs = ${ let x: long = -7; let y: long = 3; x + y }
+---
+a.normal = long 8
+a.max_plus_zero = long 9223372036854775807
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_zero = long -9223372036854775808
+a.min_plus_minus_one ! XINI3001 [a.min_plus_minus_one]
+a.mixed_signs = long -4
+===
+long-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: long = 5; let y: long = 3; x - y }
+min_minus_zero = ${ let x: long = -9223372036854775808; let y: long = 0; x - y }
+min_minus_one = ${ let x: long = -9223372036854775808; let y: long = 1; x - y }
+max_minus_max = ${ let x: long = 9223372036854775807; let y: long = 9223372036854775807; x - y }
+max_minus_minus_one = ${ let x: long = 9223372036854775807; let y: long = -1; x - y }
+---
+a.normal = long 2
+a.min_minus_zero = long -9223372036854775808
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = long 0
+a.max_minus_minus_one ! XINI3001 [a.max_minus_minus_one]
+===
+long-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: long = 5; let y: long = 3; x * y }
+max_times_one = ${ let x: long = 9223372036854775807; let y: long = 1; x * y }
+max_times_two = ${ let x: long = 9223372036854775807; let y: long = 2; x * y }
+max_times_zero = ${ let x: long = 9223372036854775807; let y: long = 0; x * y }
+min_times_two = ${ let x: long = -9223372036854775808; let y: long = 2; x * y }
+min_times_minus_one = ${ let x: long = -9223372036854775808; let y: long = -1; x * y }
+max_times_minus_one = ${ let x: long = 9223372036854775807; let y: long = -1; x * y }
+---
+a.normal = long 15
+a.max_times_one = long 9223372036854775807
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = long 0
+a.min_times_two ! XINI3001 [a.min_times_two]
+a.min_times_minus_one ! XINI3001 [a.min_times_minus_one]
+a.max_times_minus_one = long -9223372036854775807
+===
+long-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: long = 5; let y: long = 3; x +% y }
+add_max_plus_one = ${ let x: long = 9223372036854775807; let y: long = 1; x +% y }
+sub_min_minus_one = ${ let x: long = -9223372036854775808; let y: long = 1; x -% y }
+mul_max_times_two = ${ let x: long = 9223372036854775807; let y: long = 2; x *% y }
+mul_normal = ${ let x: long = 5; let y: long = 3; x *% y }
+add_min_plus_minus_one = ${ let x: long = -9223372036854775808; let y: long = -1; x +% y }
+sub_max_minus_minus_one = ${ let x: long = 9223372036854775807; let y: long = -1; x -% y }
+mul_min_times_minus_one = ${ let x: long = -9223372036854775808; let y: long = -1; x *% y }
+---
+a.add_normal = long 8
+a.add_max_plus_one = long -9223372036854775808
+a.sub_min_minus_one = long 9223372036854775807
+a.mul_max_times_two = long -2
+a.mul_normal = long 15
+a.add_min_plus_minus_one = long 9223372036854775807
+a.sub_max_minus_minus_one = long -9223372036854775808
+a.mul_min_times_minus_one = long -9223372036854775808
+===
+long-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: long = 5; let y: long = 3; x +| y }
+add_max_plus_one = ${ let x: long = 9223372036854775807; let y: long = 1; x +| y }
+sub_min_minus_one = ${ let x: long = -9223372036854775808; let y: long = 1; x -| y }
+mul_max_times_two = ${ let x: long = 9223372036854775807; let y: long = 2; x *| y }
+sub_normal = ${ let x: long = 5; let y: long = 3; x -| y }
+add_min_plus_minus_one = ${ let x: long = -9223372036854775808; let y: long = -1; x +| y }
+sub_max_minus_minus_one = ${ let x: long = 9223372036854775807; let y: long = -1; x -| y }
+mul_min_times_two = ${ let x: long = -9223372036854775808; let y: long = 2; x *| y }
+mul_min_times_minus_one = ${ let x: long = -9223372036854775808; let y: long = -1; x *| y }
+---
+a.add_normal = long 8
+a.add_max_plus_one = long 9223372036854775807
+a.sub_min_minus_one = long -9223372036854775808
+a.mul_max_times_two = long 9223372036854775807
+a.sub_normal = long 2
+a.add_min_plus_minus_one = long -9223372036854775808
+a.sub_max_minus_minus_one = long 9223372036854775807
+a.mul_min_times_two = long -9223372036854775808
+a.mul_min_times_minus_one = long 9223372036854775807
+===
+long-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: long = 7; let y: long = 2; x / y }
+by_zero = ${ let x: long = 7; let y: long = 0; x / y }
+zero_by_zero = ${ let x: long = 0; let y: long = 0; x / y }
+max_by_max = ${ let x: long = 9223372036854775807; let y: long = 9223372036854775807; x / y }
+max_by_one = ${ let x: long = 9223372036854775807; let y: long = 1; x / y }
+negative_truncates = ${ let x: long = -7; let y: long = 2; x / y }
+min_by_one = ${ let x: long = -9223372036854775808; let y: long = 1; x / y }
+min_by_minus_one = ${ let x: long = -9223372036854775808; let y: long = -1; x / y }
+---
+a.normal = long 3
+a.by_zero ! XINI3002 [a.by_zero]
+a.zero_by_zero ! XINI3002 [a.zero_by_zero]
+a.max_by_max = long 1
+a.max_by_one = long 9223372036854775807
+a.negative_truncates = long -3
+a.min_by_one = long -9223372036854775808
+a.min_by_minus_one ! XINI3001 [a.min_by_minus_one]
+===
+long-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: long = 7; let y: long = 3; x % y }
+by_zero = ${ let x: long = 7; let y: long = 0; x % y }
+max_by_two = ${ let x: long = 9223372036854775807; let y: long = 2; x % y }
+negative_dividend = ${ let x: long = -7; let y: long = 3; x % y }
+negative_divisor = ${ let x: long = 7; let y: long = -3; x % y }
+min_by_minus_one = ${ let x: long = -9223372036854775808; let y: long = -1; x % y }
+---
+a.normal = long 1
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_two = long 1
+a.negative_dividend = long -1
+a.negative_divisor = long 1
+a.min_by_minus_one = long 0
+===
+long-shl
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: long = 1; let c: int = 0; x << c }
+count_width_minus_one = ${ let x: long = 1; let c: int = 63; x << c }
+count_width = ${ let x: long = 1; let c: int = 64; x << c }
+count_negative = ${ let x: long = 1; let c: int = -1; x << c }
+bits_lost = ${ let x: long = 9223372036854775807; let c: int = 1; x << c }
+count_u8 = ${ let x: long = 3; let c: u8 = 2; x << c }
+count_long = ${ let x: long = 3; let c: long = 2; x << c }
+---
+a.count_zero = long 1
+a.count_width_minus_one = long -9223372036854775808
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.bits_lost = long -2
+a.count_u8 = long 12
+a.count_long = long 12
+===
+long-shr
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: long = 9223372036854775807; let c: int = 0; x >> c }
+max_width_minus_one = ${ let x: long = 9223372036854775807; let c: int = 63; x >> c }
+min_width_minus_one = ${ let x: long = -9223372036854775808; let c: int = 63; x >> c }
+count_width = ${ let x: long = 9223372036854775807; let c: int = 64; x >> c }
+count_negative = ${ let x: long = 9223372036854775807; let c: int = -1; x >> c }
+count_u64 = ${ let x: long = 12; let c: u64 = 2; x >> c }
+negative_is_arithmetic = ${ let x: long = -8; let c: int = 1; x >> c }
+---
+a.count_zero = long 9223372036854775807
+a.max_width_minus_one = long 0
+a.min_width_minus_one = long -1
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.count_u64 = long 3
+a.negative_is_arithmetic = long -4
+===
+long-neg
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: long = 5; -x }
+max = ${ let x: long = 9223372036854775807; -x }
+min = ${ let x: long = -9223372036854775808; -x }
+zero = ${ let x: long = 0; -x }
+---
+a.normal = long -5
+a.max = long -9223372036854775807
+a.min ! XINI3001 [a.min]
+a.zero = long 0
+===
+u8-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u8 = 5; let y: u8 = 3; x + y }
+max_plus_zero = ${ let x: u8 = 255; let y: u8 = 0; x + y }
+max_plus_one = ${ let x: u8 = 255; let y: u8 = 1; x + y }
+min_plus_zero = ${ let x: u8 = 0; let y: u8 = 0; x + y }
+---
+a.normal = u8 8
+a.max_plus_zero = u8 255
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_zero = u8 0
+===
+u8-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u8 = 5; let y: u8 = 3; x - y }
+min_minus_zero = ${ let x: u8 = 0; let y: u8 = 0; x - y }
+min_minus_one = ${ let x: u8 = 0; let y: u8 = 1; x - y }
+max_minus_max = ${ let x: u8 = 255; let y: u8 = 255; x - y }
+below_zero = ${ let x: u8 = 3; let y: u8 = 5; x - y }
+---
+a.normal = u8 2
+a.min_minus_zero = u8 0
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = u8 0
+a.below_zero ! XINI3001 [a.below_zero]
+===
+u8-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u8 = 5; let y: u8 = 3; x * y }
+max_times_one = ${ let x: u8 = 255; let y: u8 = 1; x * y }
+max_times_two = ${ let x: u8 = 255; let y: u8 = 2; x * y }
+max_times_zero = ${ let x: u8 = 255; let y: u8 = 0; x * y }
+---
+a.normal = u8 15
+a.max_times_one = u8 255
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = u8 0
+===
+u8-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: u8 = 5; let y: u8 = 3; x +% y }
+add_max_plus_one = ${ let x: u8 = 255; let y: u8 = 1; x +% y }
+sub_min_minus_one = ${ let x: u8 = 0; let y: u8 = 1; x -% y }
+mul_max_times_two = ${ let x: u8 = 255; let y: u8 = 2; x *% y }
+mul_normal = ${ let x: u8 = 5; let y: u8 = 3; x *% y }
+---
+a.add_normal = u8 8
+a.add_max_plus_one = u8 0
+a.sub_min_minus_one = u8 255
+a.mul_max_times_two = u8 254
+a.mul_normal = u8 15
+===
+u8-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: u8 = 5; let y: u8 = 3; x +| y }
+add_max_plus_one = ${ let x: u8 = 255; let y: u8 = 1; x +| y }
+sub_min_minus_one = ${ let x: u8 = 0; let y: u8 = 1; x -| y }
+mul_max_times_two = ${ let x: u8 = 255; let y: u8 = 2; x *| y }
+sub_normal = ${ let x: u8 = 5; let y: u8 = 3; x -| y }
+---
+a.add_normal = u8 8
+a.add_max_plus_one = u8 255
+a.sub_min_minus_one = u8 0
+a.mul_max_times_two = u8 255
+a.sub_normal = u8 2
+===
+u8-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u8 = 7; let y: u8 = 2; x / y }
+by_zero = ${ let x: u8 = 7; let y: u8 = 0; x / y }
+zero_by_zero = ${ let x: u8 = 0; let y: u8 = 0; x / y }
+max_by_max = ${ let x: u8 = 255; let y: u8 = 255; x / y }
+max_by_one = ${ let x: u8 = 255; let y: u8 = 1; x / y }
+---
+a.normal = u8 3
+a.by_zero ! XINI3002 [a.by_zero]
+a.zero_by_zero ! XINI3002 [a.zero_by_zero]
+a.max_by_max = u8 1
+a.max_by_one = u8 255
+===
+u8-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u8 = 7; let y: u8 = 3; x % y }
+by_zero = ${ let x: u8 = 7; let y: u8 = 0; x % y }
+max_by_two = ${ let x: u8 = 255; let y: u8 = 2; x % y }
+---
+a.normal = u8 1
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_two = u8 1
+===
+u8-shl
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: u8 = 1; let c: int = 0; x << c }
+count_width_minus_one = ${ let x: u8 = 1; let c: int = 7; x << c }
+count_width = ${ let x: u8 = 1; let c: int = 8; x << c }
+count_negative = ${ let x: u8 = 1; let c: int = -1; x << c }
+bits_lost = ${ let x: u8 = 255; let c: int = 1; x << c }
+count_u8 = ${ let x: u8 = 3; let c: u8 = 2; x << c }
+count_long = ${ let x: u8 = 3; let c: long = 2; x << c }
+---
+a.count_zero = u8 1
+a.count_width_minus_one = u8 128
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.bits_lost = u8 254
+a.count_u8 = u8 12
+a.count_long = u8 12
+===
+u8-shr
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: u8 = 255; let c: int = 0; x >> c }
+max_width_minus_one = ${ let x: u8 = 255; let c: int = 7; x >> c }
+min_width_minus_one = ${ let x: u8 = 0; let c: int = 7; x >> c }
+count_width = ${ let x: u8 = 255; let c: int = 8; x >> c }
+count_negative = ${ let x: u8 = 255; let c: int = -1; x >> c }
+count_u64 = ${ let x: u8 = 12; let c: u64 = 2; x >> c }
+---
+a.count_zero = u8 255
+a.max_width_minus_one = u8 1
+a.min_width_minus_one = u8 0
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.count_u64 = u8 3
+===
+u16-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u16 = 5; let y: u16 = 3; x + y }
+max_plus_zero = ${ let x: u16 = 65535; let y: u16 = 0; x + y }
+max_plus_one = ${ let x: u16 = 65535; let y: u16 = 1; x + y }
+min_plus_zero = ${ let x: u16 = 0; let y: u16 = 0; x + y }
+---
+a.normal = u16 8
+a.max_plus_zero = u16 65535
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_zero = u16 0
+===
+u16-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u16 = 5; let y: u16 = 3; x - y }
+min_minus_zero = ${ let x: u16 = 0; let y: u16 = 0; x - y }
+min_minus_one = ${ let x: u16 = 0; let y: u16 = 1; x - y }
+max_minus_max = ${ let x: u16 = 65535; let y: u16 = 65535; x - y }
+below_zero = ${ let x: u16 = 3; let y: u16 = 5; x - y }
+---
+a.normal = u16 2
+a.min_minus_zero = u16 0
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = u16 0
+a.below_zero ! XINI3001 [a.below_zero]
+===
+u16-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u16 = 5; let y: u16 = 3; x * y }
+max_times_one = ${ let x: u16 = 65535; let y: u16 = 1; x * y }
+max_times_two = ${ let x: u16 = 65535; let y: u16 = 2; x * y }
+max_times_zero = ${ let x: u16 = 65535; let y: u16 = 0; x * y }
+---
+a.normal = u16 15
+a.max_times_one = u16 65535
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = u16 0
+===
+u16-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: u16 = 5; let y: u16 = 3; x +% y }
+add_max_plus_one = ${ let x: u16 = 65535; let y: u16 = 1; x +% y }
+sub_min_minus_one = ${ let x: u16 = 0; let y: u16 = 1; x -% y }
+mul_max_times_two = ${ let x: u16 = 65535; let y: u16 = 2; x *% y }
+mul_normal = ${ let x: u16 = 5; let y: u16 = 3; x *% y }
+---
+a.add_normal = u16 8
+a.add_max_plus_one = u16 0
+a.sub_min_minus_one = u16 65535
+a.mul_max_times_two = u16 65534
+a.mul_normal = u16 15
+===
+u16-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: u16 = 5; let y: u16 = 3; x +| y }
+add_max_plus_one = ${ let x: u16 = 65535; let y: u16 = 1; x +| y }
+sub_min_minus_one = ${ let x: u16 = 0; let y: u16 = 1; x -| y }
+mul_max_times_two = ${ let x: u16 = 65535; let y: u16 = 2; x *| y }
+sub_normal = ${ let x: u16 = 5; let y: u16 = 3; x -| y }
+---
+a.add_normal = u16 8
+a.add_max_plus_one = u16 65535
+a.sub_min_minus_one = u16 0
+a.mul_max_times_two = u16 65535
+a.sub_normal = u16 2
+===
+u16-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u16 = 7; let y: u16 = 2; x / y }
+by_zero = ${ let x: u16 = 7; let y: u16 = 0; x / y }
+zero_by_zero = ${ let x: u16 = 0; let y: u16 = 0; x / y }
+max_by_max = ${ let x: u16 = 65535; let y: u16 = 65535; x / y }
+max_by_one = ${ let x: u16 = 65535; let y: u16 = 1; x / y }
+---
+a.normal = u16 3
+a.by_zero ! XINI3002 [a.by_zero]
+a.zero_by_zero ! XINI3002 [a.zero_by_zero]
+a.max_by_max = u16 1
+a.max_by_one = u16 65535
+===
+u16-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u16 = 7; let y: u16 = 3; x % y }
+by_zero = ${ let x: u16 = 7; let y: u16 = 0; x % y }
+max_by_two = ${ let x: u16 = 65535; let y: u16 = 2; x % y }
+---
+a.normal = u16 1
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_two = u16 1
+===
+u16-shl
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: u16 = 1; let c: int = 0; x << c }
+count_width_minus_one = ${ let x: u16 = 1; let c: int = 15; x << c }
+count_width = ${ let x: u16 = 1; let c: int = 16; x << c }
+count_negative = ${ let x: u16 = 1; let c: int = -1; x << c }
+bits_lost = ${ let x: u16 = 65535; let c: int = 1; x << c }
+count_u8 = ${ let x: u16 = 3; let c: u8 = 2; x << c }
+count_long = ${ let x: u16 = 3; let c: long = 2; x << c }
+---
+a.count_zero = u16 1
+a.count_width_minus_one = u16 32768
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.bits_lost = u16 65534
+a.count_u8 = u16 12
+a.count_long = u16 12
+===
+u16-shr
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: u16 = 65535; let c: int = 0; x >> c }
+max_width_minus_one = ${ let x: u16 = 65535; let c: int = 15; x >> c }
+min_width_minus_one = ${ let x: u16 = 0; let c: int = 15; x >> c }
+count_width = ${ let x: u16 = 65535; let c: int = 16; x >> c }
+count_negative = ${ let x: u16 = 65535; let c: int = -1; x >> c }
+count_u64 = ${ let x: u16 = 12; let c: u64 = 2; x >> c }
+---
+a.count_zero = u16 65535
+a.max_width_minus_one = u16 1
+a.min_width_minus_one = u16 0
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.count_u64 = u16 3
+===
+u32-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u32 = 5; let y: u32 = 3; x + y }
+max_plus_zero = ${ let x: u32 = 4294967295; let y: u32 = 0; x + y }
+max_plus_one = ${ let x: u32 = 4294967295; let y: u32 = 1; x + y }
+min_plus_zero = ${ let x: u32 = 0; let y: u32 = 0; x + y }
+---
+a.normal = u32 8
+a.max_plus_zero = u32 4294967295
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_zero = u32 0
+===
+u32-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u32 = 5; let y: u32 = 3; x - y }
+min_minus_zero = ${ let x: u32 = 0; let y: u32 = 0; x - y }
+min_minus_one = ${ let x: u32 = 0; let y: u32 = 1; x - y }
+max_minus_max = ${ let x: u32 = 4294967295; let y: u32 = 4294967295; x - y }
+below_zero = ${ let x: u32 = 3; let y: u32 = 5; x - y }
+---
+a.normal = u32 2
+a.min_minus_zero = u32 0
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = u32 0
+a.below_zero ! XINI3001 [a.below_zero]
+===
+u32-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u32 = 5; let y: u32 = 3; x * y }
+max_times_one = ${ let x: u32 = 4294967295; let y: u32 = 1; x * y }
+max_times_two = ${ let x: u32 = 4294967295; let y: u32 = 2; x * y }
+max_times_zero = ${ let x: u32 = 4294967295; let y: u32 = 0; x * y }
+---
+a.normal = u32 15
+a.max_times_one = u32 4294967295
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = u32 0
+===
+u32-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: u32 = 5; let y: u32 = 3; x +% y }
+add_max_plus_one = ${ let x: u32 = 4294967295; let y: u32 = 1; x +% y }
+sub_min_minus_one = ${ let x: u32 = 0; let y: u32 = 1; x -% y }
+mul_max_times_two = ${ let x: u32 = 4294967295; let y: u32 = 2; x *% y }
+mul_normal = ${ let x: u32 = 5; let y: u32 = 3; x *% y }
+---
+a.add_normal = u32 8
+a.add_max_plus_one = u32 0
+a.sub_min_minus_one = u32 4294967295
+a.mul_max_times_two = u32 4294967294
+a.mul_normal = u32 15
+===
+u32-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: u32 = 5; let y: u32 = 3; x +| y }
+add_max_plus_one = ${ let x: u32 = 4294967295; let y: u32 = 1; x +| y }
+sub_min_minus_one = ${ let x: u32 = 0; let y: u32 = 1; x -| y }
+mul_max_times_two = ${ let x: u32 = 4294967295; let y: u32 = 2; x *| y }
+sub_normal = ${ let x: u32 = 5; let y: u32 = 3; x -| y }
+---
+a.add_normal = u32 8
+a.add_max_plus_one = u32 4294967295
+a.sub_min_minus_one = u32 0
+a.mul_max_times_two = u32 4294967295
+a.sub_normal = u32 2
+===
+u32-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u32 = 7; let y: u32 = 2; x / y }
+by_zero = ${ let x: u32 = 7; let y: u32 = 0; x / y }
+zero_by_zero = ${ let x: u32 = 0; let y: u32 = 0; x / y }
+max_by_max = ${ let x: u32 = 4294967295; let y: u32 = 4294967295; x / y }
+max_by_one = ${ let x: u32 = 4294967295; let y: u32 = 1; x / y }
+---
+a.normal = u32 3
+a.by_zero ! XINI3002 [a.by_zero]
+a.zero_by_zero ! XINI3002 [a.zero_by_zero]
+a.max_by_max = u32 1
+a.max_by_one = u32 4294967295
+===
+u32-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u32 = 7; let y: u32 = 3; x % y }
+by_zero = ${ let x: u32 = 7; let y: u32 = 0; x % y }
+max_by_two = ${ let x: u32 = 4294967295; let y: u32 = 2; x % y }
+---
+a.normal = u32 1
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_two = u32 1
+===
+u32-shl
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: u32 = 1; let c: int = 0; x << c }
+count_width_minus_one = ${ let x: u32 = 1; let c: int = 31; x << c }
+count_width = ${ let x: u32 = 1; let c: int = 32; x << c }
+count_negative = ${ let x: u32 = 1; let c: int = -1; x << c }
+bits_lost = ${ let x: u32 = 4294967295; let c: int = 1; x << c }
+count_u8 = ${ let x: u32 = 3; let c: u8 = 2; x << c }
+count_long = ${ let x: u32 = 3; let c: long = 2; x << c }
+---
+a.count_zero = u32 1
+a.count_width_minus_one = u32 2147483648
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.bits_lost = u32 4294967294
+a.count_u8 = u32 12
+a.count_long = u32 12
+===
+u32-shr
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: u32 = 4294967295; let c: int = 0; x >> c }
+max_width_minus_one = ${ let x: u32 = 4294967295; let c: int = 31; x >> c }
+min_width_minus_one = ${ let x: u32 = 0; let c: int = 31; x >> c }
+count_width = ${ let x: u32 = 4294967295; let c: int = 32; x >> c }
+count_negative = ${ let x: u32 = 4294967295; let c: int = -1; x >> c }
+count_u64 = ${ let x: u32 = 12; let c: u64 = 2; x >> c }
+---
+a.count_zero = u32 4294967295
+a.max_width_minus_one = u32 1
+a.min_width_minus_one = u32 0
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.count_u64 = u32 3
+===
+u64-add
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u64 = 5; let y: u64 = 3; x + y }
+max_plus_zero = ${ let x: u64 = 18446744073709551615; let y: u64 = 0; x + y }
+max_plus_one = ${ let x: u64 = 18446744073709551615; let y: u64 = 1; x + y }
+min_plus_zero = ${ let x: u64 = 0; let y: u64 = 0; x + y }
+---
+a.normal = u64 8
+a.max_plus_zero = u64 18446744073709551615
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_zero = u64 0
+===
+u64-sub
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u64 = 5; let y: u64 = 3; x - y }
+min_minus_zero = ${ let x: u64 = 0; let y: u64 = 0; x - y }
+min_minus_one = ${ let x: u64 = 0; let y: u64 = 1; x - y }
+max_minus_max = ${ let x: u64 = 18446744073709551615; let y: u64 = 18446744073709551615; x - y }
+below_zero = ${ let x: u64 = 3; let y: u64 = 5; x - y }
+---
+a.normal = u64 2
+a.min_minus_zero = u64 0
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = u64 0
+a.below_zero ! XINI3001 [a.below_zero]
+===
+u64-mul
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u64 = 5; let y: u64 = 3; x * y }
+max_times_one = ${ let x: u64 = 18446744073709551615; let y: u64 = 1; x * y }
+max_times_two = ${ let x: u64 = 18446744073709551615; let y: u64 = 2; x * y }
+max_times_zero = ${ let x: u64 = 18446744073709551615; let y: u64 = 0; x * y }
+---
+a.normal = u64 15
+a.max_times_one = u64 18446744073709551615
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = u64 0
+===
+u64-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: u64 = 5; let y: u64 = 3; x +% y }
+add_max_plus_one = ${ let x: u64 = 18446744073709551615; let y: u64 = 1; x +% y }
+sub_min_minus_one = ${ let x: u64 = 0; let y: u64 = 1; x -% y }
+mul_max_times_two = ${ let x: u64 = 18446744073709551615; let y: u64 = 2; x *% y }
+mul_normal = ${ let x: u64 = 5; let y: u64 = 3; x *% y }
+---
+a.add_normal = u64 8
+a.add_max_plus_one = u64 0
+a.sub_min_minus_one = u64 18446744073709551615
+a.mul_max_times_two = u64 18446744073709551614
+a.mul_normal = u64 15
+===
+u64-saturating
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+add_normal = ${ let x: u64 = 5; let y: u64 = 3; x +| y }
+add_max_plus_one = ${ let x: u64 = 18446744073709551615; let y: u64 = 1; x +| y }
+sub_min_minus_one = ${ let x: u64 = 0; let y: u64 = 1; x -| y }
+mul_max_times_two = ${ let x: u64 = 18446744073709551615; let y: u64 = 2; x *| y }
+sub_normal = ${ let x: u64 = 5; let y: u64 = 3; x -| y }
+---
+a.add_normal = u64 8
+a.add_max_plus_one = u64 18446744073709551615
+a.sub_min_minus_one = u64 0
+a.mul_max_times_two = u64 18446744073709551615
+a.sub_normal = u64 2
+===
+u64-div
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u64 = 7; let y: u64 = 2; x / y }
+by_zero = ${ let x: u64 = 7; let y: u64 = 0; x / y }
+zero_by_zero = ${ let x: u64 = 0; let y: u64 = 0; x / y }
+max_by_max = ${ let x: u64 = 18446744073709551615; let y: u64 = 18446744073709551615; x / y }
+max_by_one = ${ let x: u64 = 18446744073709551615; let y: u64 = 1; x / y }
+---
+a.normal = u64 3
+a.by_zero ! XINI3002 [a.by_zero]
+a.zero_by_zero ! XINI3002 [a.zero_by_zero]
+a.max_by_max = u64 1
+a.max_by_one = u64 18446744073709551615
+===
+u64-rem
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+normal = ${ let x: u64 = 7; let y: u64 = 3; x % y }
+by_zero = ${ let x: u64 = 7; let y: u64 = 0; x % y }
+max_by_two = ${ let x: u64 = 18446744073709551615; let y: u64 = 2; x % y }
+---
+a.normal = u64 1
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_two = u64 1
+===
+u64-shl
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: u64 = 1; let c: int = 0; x << c }
+count_width_minus_one = ${ let x: u64 = 1; let c: int = 63; x << c }
+count_width = ${ let x: u64 = 1; let c: int = 64; x << c }
+count_negative = ${ let x: u64 = 1; let c: int = -1; x << c }
+bits_lost = ${ let x: u64 = 18446744073709551615; let c: int = 1; x << c }
+count_u8 = ${ let x: u64 = 3; let c: u8 = 2; x << c }
+count_long = ${ let x: u64 = 3; let c: long = 2; x << c }
+---
+a.count_zero = u64 1
+a.count_width_minus_one = u64 9223372036854775808
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.bits_lost = u64 18446744073709551614
+a.count_u8 = u64 12
+a.count_long = u64 12
+===
+u64-shr
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+count_zero = ${ let x: u64 = 18446744073709551615; let c: int = 0; x >> c }
+max_width_minus_one = ${ let x: u64 = 18446744073709551615; let c: int = 63; x >> c }
+min_width_minus_one = ${ let x: u64 = 0; let c: int = 63; x >> c }
+count_width = ${ let x: u64 = 18446744073709551615; let c: int = 64; x >> c }
+count_negative = ${ let x: u64 = 18446744073709551615; let c: int = -1; x >> c }
+count_u64 = ${ let x: u64 = 12; let c: u64 = 2; x >> c }
+---
+a.count_zero = u64 18446744073709551615
+a.max_width_minus_one = u64 1
+a.min_width_minus_one = u64 0
+a.count_width ! XINI3003 [a.count_width]
+a.count_negative ! XINI3003 [a.count_negative]
+a.count_u64 = u64 3

@@ -1,0 +1,4 @@
+a = boolean fixed boolean true | true
+b = string fixed string - | prod
+c = string fixed string - | eu-west
+d = integer adaptable int 64 | 64

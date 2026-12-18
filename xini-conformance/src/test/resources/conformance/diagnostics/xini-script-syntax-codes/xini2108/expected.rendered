@@ -1,0 +1,7 @@
+error[XINI2108]: user-defined generics are reserved for a later version
+ --> mem:/input.xini:3:14
+  |
+3 | script { fn f<T>() -> int = 1; }
+  |              ^
+  |
+  | = help: write the concrete type

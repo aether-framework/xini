@@ -1,0 +1,2 @@
+error XINI0010 -
+  help: pass the charset of the file to the loader, or save it as UTF-8

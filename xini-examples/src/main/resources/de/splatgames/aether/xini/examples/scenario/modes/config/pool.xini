@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+
+[pool]
+cpus = 4
+workers: int = ${ self.cpus * 2 }

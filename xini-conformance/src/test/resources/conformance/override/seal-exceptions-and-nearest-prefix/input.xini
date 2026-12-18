@@ -1,0 +1,7 @@
+#xini 1
+#include 'base.xini'
+sealed = 1
+[sealed]
+local private = 2
+[sealed.nested]
+port = 3

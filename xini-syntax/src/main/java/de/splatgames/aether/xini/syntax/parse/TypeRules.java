@@ -1,0 +1,231 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.syntax.parse;
+
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.parse.Marker;
+import de.splatgames.aether.nodes.parse.NestingScope;
+import de.splatgames.aether.nodes.parse.Parser;
+import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Objects;
+
+/**
+ * Parses type annotations and guarded recursive type references.
+ *
+ * <p>The grammar accepts qualified names, arbitrary non-empty generic argument lists and repeated optional markers.
+ * Meaning, arity and known names are checked above the syntax layer. Every recursive reference enters a parser nesting
+ * scope, and recovery retains malformed tokens in an error node.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+final class TypeRules extends ParserBase<XiniKind> {
+
+    /**
+     * Shared line state used for bounded reports and raw lookups.
+     */
+    @NotNull
+    private final LineContext line;
+
+    /**
+     * Whether malformed references currently belong to a unit-declaration head.
+     */
+    private boolean unitHead;
+
+    /**
+     * Whether the owning unit rule already reported the malformed head.
+     */
+    private boolean unitQuiet;
+
+    /**
+     * Creates type rules over the parser and line state of the containing grammar.
+     *
+     * @param parser parser to drive
+     * @param line shared line state
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    TypeRules(@NotNull final Parser parser, @NotNull final LineContext line) {
+        super(parser, XiniKind.KINDS);
+        this.line = Objects.requireNonNull(line, "line");
+    }
+
+    /**
+     * Parses a colon and its optional recovered type reference.
+     */
+    void annotation() {
+        final Marker annotation = this.open();
+        this.bump();
+        final boolean complete = this.reference();
+        if (this.line.onLine() && !this.rawAt(XiniKind.EQUALS)) {
+            if (complete && !this.line.flagged()) {
+                this.malformed("`=` or the end of the line");
+            }
+            final Marker error = this.open();
+            while (this.line.onLine() && !this.rawAt(XiniKind.EQUALS)) {
+                final int before = this.parser().position();
+                this.bump();
+                this.parser().requireAdvanced(before);
+            }
+            this.complete(error, XiniKind.ERROR);
+        } else if (!complete) {
+            this.complete(this.open(), XiniKind.ERROR);
+        }
+        this.complete(annotation, XiniKind.TYPE_ANNOTATION);
+    }
+
+    /**
+     * Parses a unit declaration's colon and base-type reference without consuming following head tokens.
+     *
+     * @param quiet whether an earlier head error suppresses a type diagnostic
+     * @return {@code true} when the complete syntactic reference was read
+     */
+    boolean baseType(final boolean quiet) {
+        final Marker annotation = this.open();
+        this.bump();
+        this.unitHead = true;
+        this.unitQuiet = quiet;
+        final boolean complete;
+        try {
+            complete = this.reference();
+        } finally {
+            this.unitHead = false;
+            this.unitQuiet = false;
+        }
+        if (!complete) {
+            this.complete(this.open(), XiniKind.ERROR);
+        }
+        this.complete(annotation, XiniKind.TYPE_ANNOTATION);
+        return complete;
+    }
+
+    /**
+     * Parses one recursively nested type reference without crossing its physical line.
+     *
+     * <p>The starter check precedes nesting recovery. Invalid delimiters therefore remain ordinary line recovery rather
+     * than becoming the framework's balanced overflow group, which could otherwise consume a later entry.
+     *
+     * @return {@code true} when the complete syntactic reference was read
+     */
+    private boolean reference() {
+        if (!this.line.onLine() || !this.rawAt(XiniKind.IDENT)) {
+            this.malformed("a type name");
+            return false;
+        }
+        try (final NestingScope scope = this.nest()) {
+            if (scope.overflowed()) {
+                return false;
+            }
+            final Marker reference = this.open();
+            final Marker qualifier = this.open();
+            this.bump();
+            boolean dotted = false;
+            while (this.line.onLine() && this.rawAt(XiniKind.DOT)) {
+                dotted = true;
+                this.bump();
+                if (!this.rawAt(XiniKind.IDENT)) {
+                    this.malformed("a name");
+                    qualifier.abandon();
+                    this.complete(reference, XiniKind.TYPE_REFERENCE);
+                    return false;
+                }
+                this.bump();
+            }
+            if (this.line.onLine() && this.rawAt(XiniKind.COLON_COLON)) {
+                this.bump();
+                this.complete(qualifier, XiniKind.TYPE_QUALIFIER);
+                if (!this.rawAt(XiniKind.IDENT)) {
+                    this.malformed("a type name");
+                    this.complete(reference, XiniKind.TYPE_REFERENCE);
+                    return false;
+                }
+                this.bump();
+            } else {
+                qualifier.abandon();
+                if (dotted) {
+                    this.malformed("`::`");
+                    this.complete(reference, XiniKind.TYPE_REFERENCE);
+                    return false;
+                }
+            }
+            if (this.line.onLine() && this.rawAt(XiniKind.LT)) {
+                final Marker arguments = this.open();
+                this.bump();
+                boolean argumentComplete = this.reference();
+                while (argumentComplete && this.line.onLine() && this.rawAt(XiniKind.COMMA)) {
+                    this.bump();
+                    argumentComplete = this.reference();
+                }
+                if (!argumentComplete) {
+                    if (this.line.onLine() && this.rawAt(XiniKind.GT)) {
+                        final Marker error = this.open();
+                        this.bump();
+                        this.complete(error, XiniKind.ERROR);
+                    }
+                    this.complete(arguments, XiniKind.TYPE_ARGUMENTS);
+                    this.complete(reference, XiniKind.TYPE_REFERENCE);
+                    return false;
+                }
+                if (this.line.onLine() && this.rawAt(XiniKind.GT)) {
+                    this.bump();
+                } else {
+                    this.malformed("`,` or `>`");
+                    this.complete(arguments, XiniKind.TYPE_ARGUMENTS);
+                    this.complete(reference, XiniKind.TYPE_REFERENCE);
+                    return false;
+                }
+                this.complete(arguments, XiniKind.TYPE_ARGUMENTS);
+            }
+            while (this.line.onLine() && this.rawAt(XiniKind.QUESTION)) {
+                this.bump();
+            }
+            this.complete(reference, XiniKind.TYPE_REFERENCE);
+            return true;
+        }
+    }
+
+    /**
+     * Reports malformed type syntax at the current token or line insertion point.
+     *
+     * @param expected expected syntactic form
+     */
+    private void malformed(@NotNull final String expected) {
+        if ((this.line.onLine() && this.line.flagged()) || this.unitQuiet) {
+            return;
+        }
+        final XiniTypeSyntaxCodes code = this.unitHead ? XiniTypeSyntaxCodes.MALFORMED_UNIT_DECLARATION
+                : XiniTypeSyntaxCodes.MALFORMED_TYPE;
+        this.line.report(code, code.message(Arg.text("expected", expected)),
+                this.line.onLine() ? this.line.span(this.line.index()) : this.parser().insertionSpan());
+    }
+
+    /**
+     * Reports whether the current raw token has one declaration kind.
+     *
+     * <p>Raw lookup avoids charging each enclosing generic level for the same malformed token. A consuming operation
+     * resets parser fuel, but recovery may return through many nested references without consuming that token.
+     *
+     * @param kind declaration kind to match
+     * @return {@code true} when the current raw token has {@code kind}
+     */
+    private boolean rawAt(@NotNull final XiniKind kind) {
+        return this.line.kindAt(this.line.index()) == kind;
+    }
+}

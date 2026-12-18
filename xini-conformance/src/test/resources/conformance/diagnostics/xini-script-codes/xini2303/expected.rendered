@@ -1,0 +1,5 @@
+error[XINI2303]: literal `-1` does not fit `u8`
+ --> mem:/input.xini:4:12
+  |
+4 | y: u8 = ${ -1 }
+  |            ^^

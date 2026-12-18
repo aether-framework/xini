@@ -1,0 +1,7 @@
+#xini 1
+#define PORT 8080
+[s]
+port: u16 = ${PORT}
+tls: int = ${ PORT + 363 }
+x = ${UNDEFINED}
+y = ${ PORT /* c */ }

@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "root": "input.xini", "host": {"symbols": {"HOSTVAL": 300, "HOSTSTR": "HOSTHUSH"}}, "snapshots": ["graph", "diagnostics", "rendered"]}

@@ -1,0 +1,71 @@
+===
+width-suffixes
+:error
+===
+255u8
+5i64
+1.5f32
+42u8
+1i64
+5u16
+7usize
+2f64
+---
+255u8 | text string "255u8" | INT_LITERAL error XINI2010
+5i64 | text string "5i64" | INT_LITERAL error XINI2010
+1.5f32 | text string "1.5f32" | FLOAT_LITERAL error XINI2010
+42u8 | text string "42u8" | INT_LITERAL error XINI2010
+1i64 | text string "1i64" | INT_LITERAL error XINI2010
+5u16 | text string "5u16" | INT_LITERAL error XINI2010
+7usize | text string "7usize" | UNIT_LITERAL error XINI2211
+2f64 | text string "2f64" | INT_LITERAL error XINI2010
+===
+leading-zero
+:error
+===
+017
+00
+01.5
+---
+017 | text string "017" | INT_LITERAL error XINI2010
+00 | text string "00" | INT_LITERAL error XINI2010
+01.5 | text string "01.5" | FLOAT_LITERAL error XINI2010
+===
+underscores
+:error
+===
+1__0
+1_
+0x_1
+1_.5
+1._5
+1e_5
+1_L
+---
+1__0 | text string "1__0" | INT_LITERAL error XINI2010
+1_ | text string "1_" | INT_LITERAL error XINI2010
+0x_1 | text string "0x_1" | INT_LITERAL error XINI2010
+1_.5 | text string "1_.5" | FLOAT_LITERAL error XINI2010
+1._5 | text string "1._5" | INT_LITERAL DOT IDENT error XINI2209
+1e_5 | text string "1e_5" | INT_LITERAL error XINI2010
+1_L | text string "1_L" | INT_LITERAL error XINI2010
+===
+malformed-numbers
+:error
+===
+1e
+1.5FF
+1.5L
+0x
+---
+1e | text string "1e" | UNIT_LITERAL error XINI2211
+1.5FF | text string "1.5FF" | UNIT_LITERAL error XINI2211
+1.5L | text string "1.5L" | FLOAT_LITERAL error XINI2010
+0x | text string "0x" | UNIT_LITERAL error XINI2211
+===
+underflow
+:error
+===
+1e-324
+---
+1e-324 | text string "1e-324" XINI1020 | FLOAT_LITERAL error XINI2303

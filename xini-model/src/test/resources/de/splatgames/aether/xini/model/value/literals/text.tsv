@@ -1,0 +1,29 @@
+source	kind	type	value	findings
+<empty>	text	-	-	-
+hello world	text	-	-	-
+yes	text	-	-	-
+no	text	-	-	-
+on	text	-	-	-
+off	text	-	-	-
+null	text	-	-	-
+truefoo	text	-	-	-
+true\u0020	text	-	-	-
+fal\u017Fe	text	-	-	-
+C:\\Users\\bob	text	-	-	-
+#ff0000	text	-	-	-
+http://host/#top	text	-	-	-
+a${b}	text	-	-	-
+;	text	-	-	-
+;note	text	-	-	-
+NO	text	-	-	-
+\uD800	text	-	-	-
+a\uDC00b	text	-	-	-
+\u0000	text	-	-	-
+True	text	-	-	NEAR_LITERAL(a boolean|true)
+TRUE	text	-	-	NEAR_LITERAL(a boolean|true)
+tRuE	text	-	-	NEAR_LITERAL(a boolean|true)
+False	text	-	-	NEAR_LITERAL(a boolean|false)
+FALSE	text	-	-	NEAR_LITERAL(a boolean|false)
+;\u0020note	text	-	-	COMMENT_LIKE_VALUE(|;)
+#\u0020note	text	-	-	COMMENT_LIKE_VALUE(|#)
+#\tx	text	-	-	COMMENT_LIKE_VALUE(|#)

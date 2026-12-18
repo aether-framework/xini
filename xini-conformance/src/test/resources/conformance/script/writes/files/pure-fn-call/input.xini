@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+fn f(n: int) -> int = self.x + n

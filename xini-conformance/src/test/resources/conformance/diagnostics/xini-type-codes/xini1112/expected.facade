@@ -1,0 +1,2 @@
+error XINI1112 mem:/input.xini:6:14-6:20
+  help: expected one of `Fast`, `Slow`

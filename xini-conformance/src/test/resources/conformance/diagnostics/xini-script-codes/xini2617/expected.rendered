@@ -1,0 +1,5 @@
+error[XINI2617]: `@volatile` applies to `extern fn` only
+ --> mem:/input.xini:3:10
+  |
+3 | script { @volatile fn f() -> int = 1; }
+  |          ^^^^^^^^^

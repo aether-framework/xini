@@ -1,0 +1,7 @@
+error[XINI5002]: `big` does not fit `int`
+ --> mem:/input.xini:2:13
+  |
+2 | big: long = 5000000000
+  |             ^^^^^^^^^^
+  |
+  | = note: read by getInt("big")

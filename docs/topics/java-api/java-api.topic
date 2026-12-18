@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="java-api" title="Java API guide">
+    <link-summary>Load, read, check, bind, save and reload configuration from a Java application, and run its scripts safely.</link-summary>
+    <section-starting-page>
+        <title>Java API guide</title>
+        <description>Load, read, check, bind, save and reload configuration from a Java application, and load untrusted files safely.</description>
+        <spotlight>
+            <a href="load-a-configuration.topic" type="start"
+               summary="Start here: load a file, text or in-memory files, and get the load errors as data.">Load a configuration</a>
+            <a href="how-a-configuration-is-loaded.topic" type="learn"
+               summary="See how a loader turns files into a live configuration and an unchangeable snapshot.">How a configuration is loaded</a>
+        </spotlight>
+        <primary>
+            <title>Read configuration</title>
+            <a href="read-typed-values.topic" type="library"
+               summary="Read a key as an int, a duration, an enum, a list or a map, with or without a fallback.">Read typed values</a>
+            <a href="read-quantities-as-records.topic" type="idea"
+               summary="Read a value such as 3sec as your own record or as a count, and write it back.">Read quantities as records</a>
+            <a href="work-with-sections.topic" type="tools"
+               summary="Read the keys of one section with short paths, and walk its sub-sections.">Work with sections</a>
+        </primary>
+        <secondary>
+            <title>Check, bind, change and reload</title>
+            <a href="check-a-configuration-against-a-schema.topic" type="search"
+               summary="Declare the keys your application reads, and get every mistake of a file at start-up.">Check a configuration against a schema</a>
+            <a href="bind-a-configuration-to-records.topic" type="development"
+               summary="Fill a record of your application, nested records included, from one section.">Bind a configuration to records</a>
+            <a href="change-and-save-a-configuration.topic" type="documents"
+               summary="Change values at run time and write them back without losing comments or layout.">Change and save a configuration</a>
+            <a href="reload-a-configuration.topic" type="tools"
+               summary="Notice that a file changed on disk, read it again, and react to the changed keys.">Reload a configuration and follow changes</a>
+        </secondary>
+        <misc>
+            <cards>
+                <title>Load untrusted files safely</title>
+                <a href="grant-scripts-to-a-file.topic" type="account"
+                   summary="Let the computed values of a file run, for every file or only for trusted ones.">Grant scripts to a file</a>
+                <a href="limit-what-a-load-may-use.topic" type="settings"
+                   summary="Bound the size, files, keys and script work of a load, and read the error a limit reports.">Limit what a load may use</a>
+                <a href="run-scripts-in-an-isolated-process.topic" type="cross-platform"
+                   summary="Compute scripts in separate worker processes with their own memory and time limits.">Run scripts in an isolated process</a>
+            </cards>
+            <links>
+                <group>
+                    <title>Related sections</title>
+                    <a href="write-configuration.topic">User guide</a>
+                    <a href="reference.topic">Reference</a>
+                    <a href="java-api-diagnostics.topic">Java API diagnostics</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

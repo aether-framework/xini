@@ -1,0 +1,5 @@
+#xini 1
+# this machine accepts connections from itself only
+
+[server]
+host = "127.0.0.1"

@@ -1,0 +1,686 @@
+===
+arith-table-1
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a + b }
+---
+t.r = Ticks computed runs
+===
+arith-table-2
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a - b }
+---
+t.r = Ticks computed runs
+===
+arith-table-3
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p + q }
+---
+t.r = Px computed runs
+===
+arith-table-4
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p - q }
+---
+t.r = Px computed runs
+===
+arith-table-5
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -a }
+---
+t.r = Ticks computed runs
+===
+arith-table-6
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -(40t) }
+---
+t.r = Ticks computed runs
+===
+arith-table-9
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a * n }
+---
+t.r = Ticks computed runs
+===
+arith-table-10
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; n * a }
+---
+t.r = Ticks computed runs
+===
+arith-table-11
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a * 3 }
+---
+t.r = Ticks computed runs
+===
+arith-table-12
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 3 * a }
+---
+t.r = Ticks computed runs
+===
+arith-table-13
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p * k }
+---
+t.r = Px computed runs
+===
+arith-table-14
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; k * p }
+---
+t.r = Px computed runs
+===
+arith-table-15
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p * 3 }
+---
+t.r = Px computed runs
+===
+arith-table-16
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a / n }
+---
+t.r = Ticks computed runs
+===
+arith-table-17
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a / 3 }
+---
+t.r = Ticks computed runs
+===
+arith-table-18
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p / k }
+---
+t.r = Px computed runs
+===
+arith-table-19
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a / b }
+---
+t.r = long computed runs
+===
+arith-table-20
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p / q }
+---
+t.r = u16 computed runs
+===
+arith-table-21
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a % b }
+---
+t.r = Ticks computed runs
+===
+arith-table-22
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p % q }
+---
+t.r = Px computed runs
+===
+arith-table-23
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a +% b }
+---
+t.r = Ticks computed runs
+===
+arith-table-24
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a -% b }
+---
+t.r = Ticks computed runs
+===
+arith-table-25
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a *% n }
+---
+t.r = Ticks computed runs
+===
+arith-table-26
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p +% q }
+---
+t.r = Px computed runs
+===
+arith-table-27
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p -% q }
+---
+t.r = Px computed runs
+===
+arith-table-28
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p *% k }
+---
+t.r = Px computed runs
+===
+arith-table-29
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a +| b }
+---
+t.r = Ticks computed runs
+===
+arith-table-30
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a -| b }
+---
+t.r = Ticks computed runs
+===
+arith-table-31
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a *| n }
+---
+t.r = Ticks computed runs
+===
+arith-table-32
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; n *| a }
+---
+t.r = Ticks computed runs
+===
+arith-table-33
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p +| q }
+---
+t.r = Px computed runs
+===
+arith-table-34
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p -| q }
+---
+t.r = Px computed runs
+===
+arith-table-35
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; k *| p }
+---
+t.r = Px computed runs
+===
+arith-table-36
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a == b }
+---
+t.r = boolean computed runs
+===
+arith-table-37
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a != b }
+---
+t.r = boolean computed runs
+===
+arith-table-38
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a < b }
+---
+t.r = boolean computed runs
+===
+arith-table-39
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a <= b }
+---
+t.r = boolean computed runs
+===
+arith-table-40
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a > b }
+---
+t.r = boolean computed runs
+===
+arith-table-41
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p >= q }
+---
+t.r = boolean computed runs
+===
+arith-table-56
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 1minute / 7 }
+---
+t.r = Ticks computed runs
+===
+arith-table-57
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 1minute / 1sec }
+---
+t.r = long computed runs
+===
+arith-table-58
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 90sec % 1minute }
+---
+t.r = Ticks computed runs
+===
+arith-table-59
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; (1minute30sec).count() }
+---
+t.r = long computed runs
+===
+arith-table-63
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 30s % 7s }
+---
+t.r = duration computed runs
+===
+arith-table-64
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 2 * 30s }
+---
+t.r = duration computed runs
+===
+arith-table-65
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -30s }
+---
+t.r = duration computed runs
+===
+arith-table-66
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 1KB - 2KB }
+---
+t.r = size computed runs
+===
+arith-table-76
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 2KB -| 1KB }
+---
+t.r = size computed runs
+===
+arith-table-77
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let mut m: Ticks = 40t; m += b; m -= 3sec; m *= n; m /= 2; m %= b; let mut w: Px = 1px; w += 2px; m }
+---
+t.r = Ticks computed runs

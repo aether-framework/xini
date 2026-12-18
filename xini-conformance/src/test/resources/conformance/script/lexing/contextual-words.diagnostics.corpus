@@ -1,0 +1,90 @@
+===
+reserved-word-keys
+:ok
+===
+#xini 1
+#scripts allow
+let = 1
+match = 2
+type = 3
+unit = 4
+---
+===
+reserved-word-quoted-read
+:ok
+===
+#xini 1
+#scripts allow
+match = 2
+x = ${ self."match" }
+---
+===
+reserved-word-after-dot
+:error
+===
+#xini 1
+#scripts allow
+match = 2
+x = ${ self.match }
+---
+error XINI2100 4:13
+===
+unit-as-local
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let unit = 1; unit }
+---
+===
+entry-words-as-sections
+:ok
+===
+#xini 1
+#scripts allow
+[fn]
+a = 1
+[check]
+b = 2
+[mut]
+c = 3
+---
+===
+later-reserved-word
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let trait = 1; trait }
+---
+error XINI2105 3:12
+error XINI2105 3:23
+===
+guiding-word
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 + null }
+---
+error XINI2106 3:12
+error XINI2201 3:12
+===
+guiding-word-declared
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let var = 1; var }
+---
+error XINI2106 3:12
+error XINI2106 3:21
+===
+guiding-word-symbol-shape
+:error
+===
+#xini 1
+#scripts allow
+x = ${ null }
+---
+error XINI2201 3:8

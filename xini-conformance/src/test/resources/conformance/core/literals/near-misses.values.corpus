@@ -1,0 +1,176 @@
+===
+near-01
+:ok
+===
+#xini 1
+v = 255u8
+---
+v = text fixed string - | 255u8
+===
+near-02
+:ok
+===
+#xini 1
+v = 5i64
+---
+v = text fixed string - | 5i64
+===
+near-03
+:ok
+===
+#xini 1
+v = 1.5f32
+---
+v = text fixed string - | 1.5f32
+===
+near-04
+:ok
+===
+#xini 1
+v = 5f32
+---
+v = text fixed string - | 5f32
+===
+near-05
+:ok
+===
+#xini 1
+v = 1min1h
+---
+v = text fixed string - | 1min1h
+===
+near-06
+:ok
+===
+#xini 1
+v = 30 s
+---
+v = text fixed string - | 30 s
+===
+near-07
+:ok
+===
+#xini 1
+v = 30S
+---
+v = text fixed string - | 30S
+warning XINI1024 2:5
+===
+near-08
+:ok
+===
+#xini 1
+v = 30sec
+---
+v = text fixed string - | 30sec
+===
+near-09
+:ok
+===
+#xini 1
+v = 5m
+---
+v = text fixed string - | 5m
+===
+near-10
+:ok
+===
+#xini 1
+v = 2026-10-06 12:30
+---
+v = text fixed string - | 2026-10-06 12:30
+===
+near-11
+:ok
+===
+#xini 1
+v = 16:9
+---
+v = text fixed string - | 16:9
+===
+near-12
+:ok
+===
+#xini 1
+v = 1:30
+---
+v = text fixed string - | 1:30
+===
+near-13
+:ok
+===
+#xini 1
+v = .5
+---
+v = text fixed string - | .5
+===
+near-14
+:ok
+===
+#xini 1
+v = 5.
+---
+v = text fixed string - | 5.
+===
+near-15
+:ok
+===
+#xini 1
+v = 0X1F
+---
+v = text fixed string - | 0X1F
+warning XINI1024 2:5
+===
+near-16
+:ok
+===
+#xini 1
+v = 0B101
+---
+v = text fixed string - | 0B101
+warning XINI1024 2:5
+===
+near-17
+:ok
+===
+#xini 1
+v = 0O17
+---
+v = text fixed string - | 0O17
+warning XINI1024 2:5
+===
+near-18
+:ok
+===
+#xini 1
+v = nan
+---
+v = text fixed string - | nan
+warning XINI1024 2:5
+===
+near-19
+:ok
+===
+#xini 1
+v = INFINITY
+---
+v = text fixed string - | INFINITY
+warning XINI1024 2:5
+===
+near-20
+:ok
+===
+#xini 1
+v = True
+---
+v = text fixed string - | True
+warning XINI1024 2:5
+===
+near-21
+:ok
+===
+#xini 1
+v = tRuE
+---
+v = text fixed string - | tRuE
+warning XINI1024 2:5

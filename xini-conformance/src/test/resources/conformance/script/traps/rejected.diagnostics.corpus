@@ -1,0 +1,21 @@
+===
+question-mark-without-result
+:error
+===
+#xini 1
+#scripts allow
+[a]
+fn f(s: string) -> int = s.parse<int>()?
+---
+error XINI2309 4:26
+===
+static-cycle
+:error
+===
+#xini 1
+#scripts allow
+[a]
+x: int = ${ self.y + 1 }
+y: int = ${ self.x + 1 }
+---
+error XINI2505 4:13

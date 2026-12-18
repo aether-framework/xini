@@ -1,0 +1,2 @@
+error XINI1723 mem:/input.xini:2:5-2:6
+  help: write `#if false`

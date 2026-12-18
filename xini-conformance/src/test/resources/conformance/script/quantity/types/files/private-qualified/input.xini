@@ -1,0 +1,9 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'game.xini'
+#include 'low.xini'
+#include 'txt.xini'
+r = ${ let x: app.low::Secret? = None; 0 }
+s = ${ let y: app.game::Hidden? = None; 0 }
+lives: app.game::Hidden = ${ 1hid }

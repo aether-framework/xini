@@ -1,0 +1,8 @@
+#xini 1
+
+unit Ticks: long { t = 1, sec = 20, minute = 1200 }
+
+delay: Ticks = 90sec
+l: List<Ticks> = [1sec, 2sec]
+o: Ticks? = 2sec
+z: Ticks = 0t

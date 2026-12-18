@@ -1,0 +1,1 @@
+tags = list fixed List<string> ["debug", "base"] | [\u{000A}#if DEBUG\u{000A}  "debug",\u{000A}#endif\u{000A}  "base" ]

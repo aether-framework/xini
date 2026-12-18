@@ -1,0 +1,32 @@
+===
+bare
+:error
+===
+#xini 1
+x = a‮b
+---
+error XINI0013 2:6
+===
+string
+:error
+===
+#xini 1
+x = "a‮b"
+---
+error XINI0013 2:7
+===
+comment
+:error
+===
+#xini 1
+; a‮b
+---
+error XINI0013 2:4
+===
+name
+:error
+===
+#xini 1
+a‮b = 1
+---
+error XINI1207 2:2

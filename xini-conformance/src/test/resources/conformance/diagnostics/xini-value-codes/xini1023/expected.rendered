@@ -1,0 +1,5 @@
+warning[XINI1023]: `30d` is the double 30.0, not a duration; there is no day unit
+ --> mem:/input.xini:2:8
+  |
+2 | keep = 30d
+  |        ^^^

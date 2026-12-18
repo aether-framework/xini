@@ -1,0 +1,3 @@
+warning XINI1415 mem:/input.xini:2:10-2:21
+  help: write '../x.xini'
+error XINI1404 mem:/input.xini:2:10-2:21

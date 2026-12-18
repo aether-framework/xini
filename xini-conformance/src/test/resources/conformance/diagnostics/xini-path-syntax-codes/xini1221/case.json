@@ -1,0 +1,10 @@
+{
+  "level": "ini",
+  "profile": "windows",
+  "expect": "ok",
+  "root": "input.ini",
+  "snapshots": [
+    "rendered",
+    "facade"
+  ]
+}

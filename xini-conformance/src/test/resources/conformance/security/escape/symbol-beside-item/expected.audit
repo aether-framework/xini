@@ -1,0 +1,4 @@
+audit complete=true contains-scripts=false
+file mem:/input.xini rank=0 level=xini module=- requested=allow written=true grant=allow effective=allow truncated=false
+  symbol "LIMIT" origin=file defined=true masked=false condition=false reference=true script=false
+  symbol-reference "v" symbol="LIMIT" 5:1

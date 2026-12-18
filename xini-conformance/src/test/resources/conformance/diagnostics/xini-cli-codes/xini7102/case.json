@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "cli": ["explain", "XINI0001", "XINI0002"], "snapshots": ["rendered"]}

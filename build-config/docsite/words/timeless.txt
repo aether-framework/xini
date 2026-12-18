@@ -1,0 +1,9 @@
+# Relative time words that make a page age.
+currently
+now
+new
+latest
+recently
+soon
+at the moment
+in a future release

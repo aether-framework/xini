@@ -1,0 +1,60 @@
+FILE@0..102
+  SECTION@0..102
+    SECTION_HEADER@0..8
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..6 "paths"
+      R_BRACKET@6..7 "]"
+      NEWLINE@7..8 "\n"
+    ENTRY@8..28
+      KEY_TEXT@8..12 "home"
+      WHITESPACE@12..13 " "
+      EQUALS@13..14 "="
+      WHITESPACE@14..15 " "
+      PLAIN_VALUE@15..28
+        BARE_VALUE@15..27 "${HOME}/data"
+        NEWLINE@27..28 "\n"
+    ENTRY@28..40
+      KEY_TEXT@28..35 "fn x(y)"
+      WHITESPACE@35..36 " "
+      EQUALS@36..37 "="
+      WHITESPACE@37..38 " "
+      PLAIN_VALUE@38..40
+        BARE_VALUE@38..39 "1"
+        NEWLINE@39..40 "\n"
+    ENTRY@40..52
+      KEY_TEXT@40..47 "check a"
+      WHITESPACE@47..48 " "
+      EQUALS@48..49 "="
+      WHITESPACE@49..50 " "
+      PLAIN_VALUE@50..52
+        BARE_VALUE@50..51 "1"
+        NEWLINE@51..52 "\n"
+    ENTRY@52..61
+      KEY_TEXT@52..60 "script {"
+      NEWLINE@60..61 "\n"
+    ENTRY@61..76
+      KEY_TEXT@61..71 "mut fn b()"
+      WHITESPACE@71..72 " "
+      EQUALS@72..73 "="
+      WHITESPACE@73..74 " "
+      PLAIN_VALUE@74..76
+        BARE_VALUE@74..75 "1"
+        NEWLINE@75..76 "\n"
+    ENTRY@76..87
+      KEY_TEXT@76..77 "v"
+      WHITESPACE@77..78 " "
+      EQUALS@78..79 "="
+      WHITESPACE@79..80 " "
+      PLAIN_VALUE@80..87
+        BARE_VALUE@80..86 "\"\\{x}\""
+        NEWLINE@86..87 "\n"
+    ENTRY@87..102
+      KEY_TEXT@87..88 "w"
+      WHITESPACE@88..89 " "
+      EQUALS@89..90 "="
+      WHITESPACE@90..91 " "
+      PLAIN_VALUE@91..102
+        BARE_VALUE@91..101 "${ 1 + 2 }"
+        NEWLINE@101..102 "\n"
+  EOF@102..102 ""
+warning[XINI0022]@52..60: key `script` has no `=`; it is stored without a value

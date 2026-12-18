@@ -1,0 +1,117 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp;
+
+import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.lsp.LanguageServer;
+import de.splatgames.aether.nodes.lsp.LspLauncher;
+import org.jetbrains.annotations.Blocking;
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Objects;
+
+/**
+ * Configures and launches the XINI Language Server Protocol process.
+ *
+ * <p>The server exposes the syntax features from {@link XiniLanguageFeatures} under a stable identity. Request
+ * deadlines, diagnostics debounce, transport limits and all other host settings retain their framework defaults. No
+ * tracing is enabled, so the server does not log configuration text.
+ *
+ * <h2>Embedding</h2>
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=xiniServerBuilder :
+ * return XiniServer.builder().build().features().languageId();
+ * }
+ * <!-- @formatter:on -->
+ *
+ * <p>Each builder is fresh and thread-confined. A built server can run only once; create another builder for another
+ * session.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see de.splatgames.aether.nodes.lsp.LanguageServer
+ * @see de.splatgames.aether.nodes.lsp.LspLauncher
+ */
+public final class XiniServer {
+
+    /**
+     * Identity advertised to Language Server Protocol clients.
+     */
+    public static final String SERVER_NAME = "xini-lsp";
+
+    /**
+     * Version advertised to Language Server Protocol clients.
+     */
+    public static final String SERVER_VERSION = "0.1.0";
+
+    /**
+     * Prevents construction of the server namespace.
+     *
+     * @throws AssertionError always
+     */
+    private XiniServer() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Starts a fresh server builder with the default XINI syntax registration.
+     *
+     * @return a new server builder
+     */
+    @NotNull
+    @Contract("-> new")
+    public static LanguageServer.Builder builder() {
+        return builder(XiniLanguageFeatures.create());
+    }
+
+    /**
+     * Starts a fresh server builder with a caller-supplied feature registration.
+     *
+     * <p>The supplied registration is retained by the built server. The server identity is always
+     * {@value #SERVER_NAME} version {@value #SERVER_VERSION}.
+     *
+     * @param features immutable language registration
+     * @return a new server builder
+     * @throws NullPointerException if {@code features} is {@code null}
+     */
+    @NotNull
+    @Contract("_ -> new")
+    public static LanguageServer.Builder builder(@NotNull final LanguageFeatures features) {
+        return LanguageServer.builder(Objects.requireNonNull(features, "features"))
+                .serverInfo(SERVER_NAME, SERVER_VERSION);
+    }
+
+    /**
+     * Launches one XINI language-server process.
+     *
+     * <p>With no arguments or with {@code --stdio}, the server uses standard input and protocol-only standard output.
+     * {@code --socket=PORT} connects to an editor listening on the optional {@code --host=HOST};
+     * {@code --clientProcessId=PID} watches an owning client. Each option may occur at most once. The process exits
+     * with status {@code 0} after orderly shutdown and exit, {@code 1} after another session or connection failure, or
+     * {@code 2} for invalid arguments.
+     *
+     * @param args launcher arguments
+     * @throws NullPointerException if {@code args} or an element is {@code null}
+     * @throws IllegalStateException if the standard streams are already claimed or the server has already run
+     */
+    @Blocking
+    public static void main(@NotNull final String @NotNull [] args) {
+        Objects.requireNonNull(args, "args");
+        System.exit(LspLauncher.launch(args, builder().build()));
+    }
+}

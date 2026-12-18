@@ -1,0 +1,5 @@
+#xini 1
+#if true
+k = 1
+#else false
+#endif true

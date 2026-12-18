@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+[a]
+open('trusted.xini') fn f(x: int) -> int = x

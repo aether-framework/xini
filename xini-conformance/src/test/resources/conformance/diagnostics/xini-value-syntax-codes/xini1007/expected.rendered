@@ -1,0 +1,5 @@
+error[XINI1007]: raw string is not closed; missing `'`
+ --> mem:/input.xini:2:5
+  |
+2 | v = 'abc
+  |     ^

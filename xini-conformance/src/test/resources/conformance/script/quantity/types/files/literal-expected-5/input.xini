@@ -1,0 +1,7 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'base.xini'
+unit Ticks: long { t = 1, sec = 20t }
+c: app.base::Beats = ${ 80beat }
+d = ${ let b: app.base::Beats = 80beat; b }

@@ -1,0 +1,1 @@
+call a.w() ! XINI3001 [a.w]

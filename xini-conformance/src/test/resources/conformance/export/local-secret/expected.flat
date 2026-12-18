@@ -1,0 +1,8 @@
+#xini 1
+
+secret plain = "***"
+
+[l]
+secret x = "***"
+n: int = 1
+sum: int = 3

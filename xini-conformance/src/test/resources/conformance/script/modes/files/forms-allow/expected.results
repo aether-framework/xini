@@ -1,0 +1,3 @@
+a.v = int 8
+a.twice = int 10
+check a.positive pass

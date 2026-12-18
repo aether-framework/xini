@@ -1,0 +1,9 @@
+error[XINI1702]: symbol `A` is already defined
+ --> mem:/input.xini:3:9
+  |
+2 | #define A 1
+  |         - first defined here
+3 | #define A 2
+  |         ^
+  |
+  | = help: write `#undef` first

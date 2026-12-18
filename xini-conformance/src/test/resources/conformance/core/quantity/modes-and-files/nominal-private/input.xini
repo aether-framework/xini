@@ -1,0 +1,4 @@
+#xini 1
+#include 'base.xini'
+unit Ticks { t = 1, sec = 20t, minute = 60sec }
+wait: Ticks = 2sec

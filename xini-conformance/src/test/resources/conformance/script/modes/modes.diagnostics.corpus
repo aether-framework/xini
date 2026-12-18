@@ -1,0 +1,99 @@
+===
+deny-one-warning
+:ok
+===
+#xini 1
+#scripts deny
+a = ${ 1 }
+b = ${ 2 }
+fn f() -> int = 1
+---
+warning XINI2015 3:1
+===
+deny-symbol-not-counted
+:ok
+===
+#xini 1
+#scripts deny
+#define N 1
+a = ${N}
+---
+===
+text-unit-not-counted
+:ok
+===
+#xini 1
+#scripts text
+unit Ticks { t = 1, sec = 20t }
+k: Ticks = 3t
+---
+===
+deny-symbol-arithmetic-is-a-script
+:ok
+===
+#xini 1
+#scripts deny
+#define N 2
+v = ${ N * 2 }
+---
+warning XINI2015 4:1
+===
+deny-parse-error-not-reported
+:ok
+===
+#xini 1
+#scripts deny
+a = ${ 1 + }
+---
+warning XINI2015 3:1
+===
+text-parse-error-not-reported
+:ok
+===
+#xini 1
+#scripts text
+a = ${ 1 + }
+---
+warning XINI2015 3:1
+===
+allow-parse-error-reported
+:error
+===
+#xini 1
+#scripts allow
+a = ${ 1 + }
+---
+error XINI2100 3:11
+===
+deny-symbol-beside-item
+:ok
+===
+#xini 1
+#scripts deny
+#define LIMIT 3
+script { const LIMIT: int = 4; }
+v = ${ LIMIT }
+---
+warning XINI2015 4:1
+===
+text-symbol-beside-item
+:ok
+===
+#xini 1
+#scripts text
+#define LIMIT 3
+script { const LIMIT: int = 4; }
+v = ${ LIMIT }
+---
+warning XINI2015 4:1
+===
+allow-symbol-beside-item
+:error
+===
+#xini 1
+#scripts allow
+#define LIMIT 3
+script { const LIMIT: int = 4; }
+v = ${ LIMIT }
+---
+error XINI1726 4:16

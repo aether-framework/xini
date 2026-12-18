@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+script {
+  @volatile
+  extern fn tick() -> int;
+  extern fn stable() -> int;
+}
+[a]
+v: int = ${ host::tick() }
+s: int = ${ host::stable() }

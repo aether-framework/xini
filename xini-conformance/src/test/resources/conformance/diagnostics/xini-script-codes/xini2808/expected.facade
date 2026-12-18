@@ -1,0 +1,2 @@
+warning XINI2808 mem:/input.xini:3:1-3:6
+  help: remove `final`

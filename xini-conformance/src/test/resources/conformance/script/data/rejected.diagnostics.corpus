@@ -1,0 +1,110 @@
+===
+float-map-key
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ [1.5: "x"].len() }
+---
+error XINI2315 4:9
+===
+empty-literals-without-type
+:error
+===
+#xini 1
+#scripts allow
+[a]
+list = ${ let xs = []; 0 }
+map = ${ let m = [:]; 0 }
+none = ${ let p = None; 0 }
+---
+error XINI2304 4:15
+warning XINI2801 4:15
+error XINI2304 5:14
+warning XINI2801 5:14
+error XINI2304 6:15
+warning XINI2801 6:15
+===
+no-implicit-lifting
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let p: int? = 5; 0 }
+---
+warning XINI2801 4:12
+error XINI2301 4:22
+===
+element-types-unify-exactly
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ [1, "a"].len() }
+---
+error XINI2301 4:12
+===
+struct-fields
+:error
+===
+#xini 1
+#scripts allow
+script { struct Endpoint { host: string, port: u16 } }
+[a]
+missing = ${ Endpoint { host: "a" }.host }
+twice = ${ Endpoint { host: "a", host: "b", port: 1 }.host }
+---
+error XINI2310 5:14
+error XINI2310 6:34
+===
+unqualified-variant-binds
+:ok
+===
+#xini 1
+#scripts allow
+script { enum Env { Dev, Prod } }
+[a]
+v = ${ match Env::Dev { Dev => 1, _ => 2 } }
+---
+warning XINI2801 5:25
+warning XINI2811 5:25
+warning XINI2402 5:35
+===
+recursive-struct
+:error
+===
+#xini 1
+#scripts allow
+script { struct Node { next: Node } }
+[a]
+v = ${ 1 }
+---
+error XINI2319 3:17
+===
+nested-optional-spelling
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ let p: int?? = None; 0 }
+---
+warning XINI2801 4:12
+error XINI2320 4:15
+===
+not-key-storable
+:error
+===
+#xini 1
+#scripts allow
+[a]
+tuple = ${ (1, 2) }
+result = ${ let r: Result<int, string> = Ok(1); r }
+optional_in_list = ${ let xs: List<int?> = [None]; xs }
+---
+error XINI2308 4:12
+error XINI2308 5:49
+error XINI2308 6:52

@@ -1,0 +1,14 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "error",
+  "root": "app.xini",
+  "snapshots": [
+    "level",
+    "diagnostics",
+    "merged"
+  ],
+  "host": {
+    "markerRequired": true
+  }
+}

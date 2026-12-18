@@ -1,0 +1,86 @@
+FILE@0..140
+  ROOT_SECTION@0..140
+    ENTRY@0..15
+      KEY_TEXT@0..8 "discount"
+      WHITESPACE@8..9 " "
+      EQUALS@9..10 "="
+      WHITESPACE@10..11 " "
+      PLAIN_VALUE@11..15
+        BARE_VALUE@11..14 "50%"
+        NEWLINE@14..15 "\n"
+    ENTRY@15..28
+      KEY_TEXT@15..16 "p"
+      WHITESPACE@16..17 " "
+      EQUALS@17..18 "="
+      WHITESPACE@18..19 " "
+      PLAIN_VALUE@19..28
+        BARE_VALUE@19..27 "%(name)s"
+        NEWLINE@27..28 "\n"
+    ENTRY@28..48
+      KEY_TEXT@28..32 "home"
+      WHITESPACE@32..33 " "
+      EQUALS@33..34 "="
+      WHITESPACE@34..35 " "
+      PLAIN_VALUE@35..48
+        BARE_VALUE@35..47 "${HOME}/data"
+        NEWLINE@47..48 "\n"
+    ENTRY@48..60
+      KEY_TEXT@48..49 "c"
+      WHITESPACE@49..50 " "
+      EQUALS@50..51 "="
+      WHITESPACE@51..52 " "
+      PLAIN_VALUE@52..60
+        BARE_VALUE@52..59 "$(date)"
+        NEWLINE@59..60 "\n"
+    ENTRY@60..70
+      KEY_TEXT@60..61 "b"
+      WHITESPACE@61..62 " "
+      EQUALS@62..63 "="
+      WHITESPACE@63..64 " "
+      PLAIN_VALUE@64..70
+        BARE_VALUE@64..69 "`cmd`"
+        NEWLINE@69..70 "\n"
+    ENTRY@70..85
+      KEY_TEXT@70..71 "f"
+      WHITESPACE@71..72 " "
+      EQUALS@72..73 "="
+      WHITESPACE@73..74 " "
+      PLAIN_VALUE@74..85
+        BARE_VALUE@74..84 "{0} of {1}"
+        NEWLINE@84..85 "\n"
+    ENTRY@85..92
+      KEY_TEXT@85..86 "a"
+      WHITESPACE@86..87 " "
+      EQUALS@87..88 "="
+      PLAIN_VALUE@88..92
+        BARE_VALUE@88..91 "> b"
+        NEWLINE@91..92 "\n"
+    ENTRY@92..106
+      KEY_TEXT@92..96 "when"
+      WHITESPACE@96..97 " "
+      EQUALS@97..98 "="
+      WHITESPACE@98..99 " "
+      PLAIN_VALUE@99..106
+        BARE_VALUE@99..105 "@daily"
+        NEWLINE@105..106 "\n"
+    ENTRY@106..122
+      KEY_TEXT@106..110 "cell"
+      WHITESPACE@110..111 " "
+      EQUALS@111..112 "="
+      WHITESPACE@112..113 " "
+      PLAIN_VALUE@113..122
+        BARE_VALUE@113..121 "=SUM(A1)"
+        NEWLINE@121..122 "\n"
+    ENTRY@122..134
+      KEY_TEXT@122..129 "fn x(y)"
+      WHITESPACE@129..130 " "
+      EQUALS@130..131 "="
+      WHITESPACE@131..132 " "
+      PLAIN_VALUE@132..134
+        BARE_VALUE@132..133 "1"
+        NEWLINE@133..134 "\n"
+    ENTRY@134..140
+      KEY_TEXT@134..139 "fn(x)"
+      NEWLINE@139..140 "\n"
+  EOF@140..140 ""
+warning[XINI0022]@134..139: key `fn(x)` has no `=`; it is stored without a value

@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+[a]
+k: int = 1
+n: long = 5
+mut fn w() {
+  self.k = self.n;
+}

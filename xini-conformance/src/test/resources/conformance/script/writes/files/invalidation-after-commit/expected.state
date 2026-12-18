@@ -1,0 +1,4 @@
+call a.w(5) = none
+  a.x = int 5
+  a.double = int 10
+  unsaved a.x

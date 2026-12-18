@@ -1,0 +1,56 @@
+FILE@0..53
+  SECTION@0..53
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..12
+      KEY_TEXT@4..5 "a"
+      WHITESPACE@5..6 " "
+      EQUALS@6..7 "="
+      WHITESPACE@7..8 " "
+      PLAIN_VALUE@8..12
+        BARE_VALUE@8..11 "\"x\""
+        NEWLINE@11..12 "\n"
+    ENTRY@12..20
+      KEY_TEXT@12..13 "b"
+      WHITESPACE@13..14 " "
+      EQUALS@14..15 "="
+      WHITESPACE@15..16 " "
+      PLAIN_VALUE@16..20
+        BARE_VALUE@16..19 "'y'"
+        NEWLINE@19..20 "\n"
+    ENTRY@20..28
+      KEY_TEXT@20..21 "c"
+      WHITESPACE@21..22 " "
+      EQUALS@22..23 "="
+      WHITESPACE@23..24 " "
+      PLAIN_VALUE@24..28
+        BARE_VALUE@24..27 "\"z'"
+        NEWLINE@27..28 "\n"
+    ENTRY@28..34
+      KEY_TEXT@28..29 "d"
+      WHITESPACE@29..30 " "
+      EQUALS@30..31 "="
+      WHITESPACE@31..32 " "
+      PLAIN_VALUE@32..34
+        BARE_VALUE@32..33 "\""
+        NEWLINE@33..34 "\n"
+    ENTRY@34..41
+      KEY_TEXT@34..35 "e"
+      WHITESPACE@35..36 " "
+      EQUALS@36..37 "="
+      WHITESPACE@37..38 " "
+      PLAIN_VALUE@38..41
+        BARE_VALUE@38..40 "\"\""
+        NEWLINE@40..41 "\n"
+    ENTRY@41..53
+      KEY_TEXT@41..42 "f"
+      WHITESPACE@42..43 " "
+      EQUALS@43..44 "="
+      WHITESPACE@44..45 " "
+      PLAIN_VALUE@45..53
+        BARE_VALUE@45..52 "\"p\" \"q\""
+        NEWLINE@52..53 "\n"
+  EOF@53..53 ""

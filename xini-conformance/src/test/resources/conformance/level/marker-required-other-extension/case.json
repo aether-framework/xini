@@ -1,0 +1,13 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "ok",
+  "root": "app.conf",
+  "snapshots": [
+    "level",
+    "diagnostics"
+  ],
+  "host": {
+    "markerRequired": true
+  }
+}

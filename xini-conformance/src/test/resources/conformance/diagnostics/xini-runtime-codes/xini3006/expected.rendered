@@ -1,0 +1,9 @@
+error[XINI3006]: `300` cannot be converted to `u8`
+ --> mem:/input.xini:3:13
+  |
+3 | v: int = ${ 300.to<u8>().to<int>() }
+  |             ^^^^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

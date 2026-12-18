@@ -1,0 +1,27 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "access": [
+    {
+      "get": "string",
+      "path": "mode"
+    },
+    {
+      "get": "string",
+      "path": "name"
+    }
+  ],
+  "snapshots": [
+    "runtime"
+  ],
+  "edits": [
+    {
+      "set": "mode",
+      "string": "slow"
+    },
+    {
+      "set": "name",
+      "string": "b"
+    }
+  ]
+}

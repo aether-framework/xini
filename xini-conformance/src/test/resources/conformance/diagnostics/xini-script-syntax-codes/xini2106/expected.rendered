@@ -1,0 +1,15 @@
+error[XINI2106]: `var` is not part of XINI script (write `let` or `let mut`)
+ --> mem:/input.xini:3:12
+  |
+3 | x = ${ let var = 1; var }
+  |            ^^^
+  |
+  | = help: write `let` or `let mut`
+
+error[XINI2106]: `var` is not part of XINI script (write `let` or `let mut`)
+ --> mem:/input.xini:3:21
+  |
+3 | x = ${ let var = 1; var }
+  |                     ^^^
+  |
+  | = help: write `let` or `let mut`

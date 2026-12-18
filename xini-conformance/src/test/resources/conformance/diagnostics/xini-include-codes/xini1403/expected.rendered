@@ -1,0 +1,8 @@
+error[XINI1403]: included file b.xini does not exist
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'b.xini' ; c
+  |          ^^^^^^^^
+  |
+  | = help: write `#include?` when the file may be absent
+  | = note: framework code: AN0400

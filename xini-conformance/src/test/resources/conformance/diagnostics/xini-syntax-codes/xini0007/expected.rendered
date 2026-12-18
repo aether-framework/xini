@@ -1,0 +1,5 @@
+info[XINI0007]: the host forces INI level; the `#xini` marker is a comment
+ --> mem:/app.xini:1:1
+  |
+1 | #xini 1
+  | ^^^^^^^

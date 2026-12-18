@@ -1,0 +1,130 @@
+===
+huge-untyped
+:ok
+===
+huge = 99999999999999999999
+---
+huge = string 99999999999999999999
+warning XINI0005 1:1
+warning XINI1020 1:8
+===
+huge-long
+:error
+===
+count: long = 123456789012345678901234567890
+---
+count: long = string 123456789012345678901234567890
+warning XINI0005 1:1
+error XINI1104 1:15
+===
+huge-suffixed-int
+:error
+===
+x: int = 99999999999999999999L
+---
+x: int = string 99999999999999999999L
+warning XINI0005 1:1
+error XINI1102 1:10
+===
+huge-double-exact
+:ok
+===
+r: double = 100000000000000000000
+---
+r: double = double 100000000000000000000
+warning XINI0005 1:1
+===
+huge-double-inexact
+:error
+===
+r: double = 100000000000000000001
+---
+r: double = string 100000000000000000001
+warning XINI0005 1:1
+error XINI1105 1:13
+===
+huge-real-decimal
+:ok
+===
+r: decimal = 1e999
+---
+r: decimal = decimal 1e999
+warning XINI0005 1:1
+===
+radix-u8
+:ok
+===
+m: u8 = 0xFF
+---
+m: u8 = u8 0xFF
+warning XINI0005 1:1
+===
+radix-i8
+:error
+===
+m: i8 = 0xFF
+---
+m: i8 = int 0xFF
+warning XINI0005 1:1
+error XINI1104 1:9
+===
+fixed-float-as-double
+:error
+===
+x: double = 1.5F
+---
+x: double = float 1.5F
+warning XINI0005 1:1
+error XINI1102 1:13
+===
+nan-float
+:ok
+===
+x: float = NaN
+---
+x: float = float NaN
+warning XINI0005 1:1
+===
+float-underflow
+:error
+===
+r: float = 1e-50
+---
+r: float = double 1e-50
+warning XINI0005 1:1
+error XINI1104 1:12
+===
+near-literal-typed
+:error
+===
+b: bool = True
+---
+b: boolean = string True
+warning XINI0005 1:1
+error XINI1102 1:11
+===
+near-literal-untyped
+:ok
+===
+debug = True
+---
+debug = string True
+warning XINI0005 1:1
+warning XINI1024 1:9
+===
+string-true
+:ok
+===
+on: string = true
+---
+on: string = string true
+warning XINI0005 1:1
+===
+lowercase-long
+:ok
+===
+x: long = 1l
+---
+x: long = long 1l
+warning XINI0005 1:1
+warning XINI1022 1:11

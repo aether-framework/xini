@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+[a]
+n: int = 3
+check positive = self.n > 0

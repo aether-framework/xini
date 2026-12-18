@@ -1,0 +1,7 @@
+#xini 1
+
+[server]
+# Port the server listens on.
+port: int = 8080          # restart required
+read-only max_players: int = 100
+volatile motd = "Welcome"

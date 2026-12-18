@@ -1,0 +1,62 @@
+# codepoints	bare	nfc	normalized	note
+6D 79 5F 6B 65 79	yes	yes	6D 79 5F 6B 65 79	underscore
+6D 79 4B 65 79	yes	yes	6D 79 4B 65 79	camel case
+6D 79 2D 6B 65 79	yes	yes	6D 79 2D 6B 65 79	hyphen
+67 72 F6 DF 65	yes	yes	67 72 F6 DF 65	Unicode letters
+5F 74 6D 70	yes	yes	5F 74 6D 70	leading underscore
+32 66 61	yes	yes	32 66 61	leading ASCII digit
+78 31	yes	yes	78 31	digit continuation
+72 65 61 64 2D 6F 6E 6C 79	yes	yes	72 65 61 64 2D 6F 6E 6C 79	word with hyphen
+31	yes	yes	31	one ASCII digit
+39	yes	yes	39	one ASCII digit
+5F	yes	yes	5F	one underscore
+61 2D	yes	yes	61 2D	trailing hyphen
+2D 78	no	yes	2D 78	leading hyphen
+2D 2D	no	yes	2D 2D	only hyphens
+61 20 62	no	yes	61 20 62	ASCII blank
+61 2F 62	no	yes	61 2F 62	slash
+61 3A 62	no	yes	61 3A 62	colon
+2A 2E 6D 64	no	yes	2A 2E 6D 64	glob
+61 40 62	no	yes	61 40 62	at sign
+61 2B 62	no	yes	61 2B 62	plus
+663	no	yes	663	Arabic-Indic digit cannot start
+61 663	yes	yes	61 663	Arabic-Indic digit continues
+B7	no	yes	B7	middle dot cannot start
+61 B7 62	yes	yes	61 B7 62	middle dot continues
+345	no	yes	345	combining mark cannot start
+61 345	yes	yes	61 345	combining mark continues
+387	no	no	B7	Greek ano teleia cannot start
+61 387	yes	no	61 B7	Greek ano teleia continues
+DF	yes	yes	DF	Latin sharp s
+61 DF	yes	yes	61 DF	Latin sharp s continues
+37A	yes	yes	37A	Greek start
+61 37A	yes	yes	61 37A	Greek start continues
+2118	yes	yes	2118	script capital P
+61 2118	yes	yes	61 2118	script capital P continues
+212E	yes	yes	212E	estimated symbol
+61 212E	yes	yes	61 212E	estimated symbol continues
+10400	yes	yes	10400	astral start
+61 10400	yes	yes	61 10400	astral start continues
+200C	no	yes	200C	zero width non-joiner excluded
+61 200C	no	yes	61 200C	zero width non-joiner excluded
+200D	no	yes	200D	zero width joiner excluded
+61 200D	no	yes	61 200D	zero width joiner excluded
+AD	no	yes	AD	soft hyphen excluded
+61 AD	no	yes	61 AD	soft hyphen excluded
+FEFF	no	yes	FEFF	byte order mark excluded
+61 FEFF	no	yes	61 FEFF	byte order mark excluded
+202E	no	yes	202E	text-flow control
+61 202E	no	yes	61 202E	text-flow control
+2066	no	yes	2066	text-flow isolate
+61 2066	no	yes	61 2066	text-flow isolate
+A0	no	yes	A0	non-breaking space
+61 A0	no	yes	61 A0	non-breaking space
+1F600	no	yes	1F600	emoji
+61 1F600	no	yes	61 1F600	emoji excluded from continuation
+2E2F	no	yes	2E2F	vertical tilde excluded
+61 2E2F	no	yes	61 2E2F	vertical tilde excluded
+65 301	yes	no	E9	decomposed e acute
+212B	yes	no	C5	angstrom sign
+2126	yes	no	3A9	ohm sign
+FB01	yes	yes	FB01	NFC is not compatibility normalization
+2D	no	yes	2D	hyphen

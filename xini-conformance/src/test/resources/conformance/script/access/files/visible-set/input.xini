@@ -1,0 +1,6 @@
+#xini 1
+#include 'base.xini'
+#scripts allow
+only: int = 1
+shared = "text"
+up: int = ${ root.base_only }

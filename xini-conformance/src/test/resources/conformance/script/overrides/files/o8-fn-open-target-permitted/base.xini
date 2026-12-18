@@ -1,0 +1,5 @@
+#xini 1
+#module app.base
+#scripts allow
+[a]
+open(app.prod) fn f(x: int) -> int = x

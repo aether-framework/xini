@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script {
+    impl Ticks {
+        fn half(self) -> Ticks = self / 2;
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "level": "ini",
+  "profile": "configparser",
+  "expect": "ok",
+  "root": "input.ini",
+  "snapshots": [
+    "rendered",
+    "facade"
+  ]
+}

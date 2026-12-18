@@ -1,0 +1,9 @@
+error[XINI3003]: shift count 40 out of range for `int`
+ --> mem:/input.xini:4:13
+  |
+4 | v: int = ${ 1 << self.s }
+  |             ^^^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

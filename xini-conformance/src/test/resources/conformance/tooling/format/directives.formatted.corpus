@@ -1,0 +1,64 @@
+===
+condition-operators
+:ok
+===
+#xini 1
+[a]
+#if   X||Y
+b = 1
+#endif
+---
+#xini 1
+[a]
+#if X || Y
+b = 1
+#endif
+===
+trailing-comment
+:ok
+===
+#xini 1
+[a]
+#if X ;why
+b = 1
+#endif    ;done
+---
+#xini 1
+[a]
+#if X  ;why
+b = 1
+#endif  ;done
+===
+already-formatted
+:ok
+===
+#xini 1
+#include 'base.xini'
+#define X 1
+[a]
+b = 1
+---
+#xini 1
+#include 'base.xini'
+#define X 1
+[a]
+b = 1
+===
+negative-ifdef
+:ok
+===
+#xini 1
+[a]
+#ifndef   X
+b = 1
+#else   ;otherwise
+b = 2
+#endif
+---
+#xini 1
+[a]
+#ifndef X
+b = 1
+#else  ;otherwise
+b = 2
+#endif

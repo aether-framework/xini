@@ -1,0 +1,6 @@
+#xini 1
+#scripts deny
+#include 'base.xini'
+plain = 40t
+typed: app.base::Ticks = 40t
+over = 40t

@@ -1,0 +1,2 @@
+error XINI2118 mem:/input.xini:3:35-3:36
+  help: wrap the inner expression in parentheses

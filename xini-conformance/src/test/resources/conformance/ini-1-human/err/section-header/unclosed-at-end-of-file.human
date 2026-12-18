@@ -1,0 +1,7 @@
+error[XINI0020]: section header is not closed; missing `]`
+ --> mem:/input.ini:2:1
+  |
+2 | [a
+  | ^
+
+error: aborting due to 1 previous error

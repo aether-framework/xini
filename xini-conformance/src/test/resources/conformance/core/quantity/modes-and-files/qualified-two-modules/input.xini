@@ -1,0 +1,5 @@
+#xini 1
+#include 'a.xini'
+#include 'b.xini'
+x: app.a::T = 1sec
+y: app.b::T = 1sec

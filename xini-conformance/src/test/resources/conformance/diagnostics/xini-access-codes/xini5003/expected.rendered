@@ -1,0 +1,7 @@
+error[XINI5003]: `server.port` cannot be read leniently as `int`
+ --> mem:/input.ini:2:8
+  |
+2 | port = eighty
+  |        ^^^^^^
+  |
+  | = note: read by lenient().getInt("server.port")

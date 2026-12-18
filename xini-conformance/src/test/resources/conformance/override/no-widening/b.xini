@@ -1,0 +1,4 @@
+#xini 1
+#module app.b
+#include 'd.xini'
+open override value = ${ 2 }

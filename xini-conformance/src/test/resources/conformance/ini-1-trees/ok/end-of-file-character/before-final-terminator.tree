@@ -1,0 +1,11 @@
+FILE@0..7
+  ROOT_SECTION@0..7
+    ENTRY@0..7
+      KEY_TEXT@0..1 "a"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..7
+        BARE_VALUE@4..6 "x\u{001A}"
+        NEWLINE@6..7 "\n"
+  EOF@7..7 ""

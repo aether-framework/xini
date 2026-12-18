@@ -1,0 +1,5 @@
+warning[XINI1024]: `30S` is text, not a duration; did you mean `30s`?
+ --> mem:/input.xini:2:5
+  |
+2 | x = 30S
+  |     ^^^

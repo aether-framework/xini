@@ -1,0 +1,120 @@
+===
+fn-as-key
+:ok
+===
+#xini 1
+#scripts allow
+fn = 1
+---
+===
+check-as-typed-key
+:ok
+===
+#xini 1
+#scripts allow
+check: int = 3
+---
+===
+script-as-key
+:ok
+===
+#xini 1
+#scripts allow
+script = on
+---
+===
+mut-as-key
+:ok
+===
+#xini 1
+#scripts allow
+mut = 1
+---
+===
+script-as-section
+:ok
+===
+#xini 1
+#scripts allow
+[script]
+a = 1
+---
+===
+function-line-body
+:ok
+===
+#xini 1
+#scripts allow
+fn area(w: int, h: int) -> int = w * h
+---
+===
+validator
+:ok
+===
+#xini 1
+#scripts allow
+n = 3
+check positive = self.n > 0
+---
+===
+item-block
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn twice(x: int) -> int { x * 2 }
+}
+---
+===
+fn-without-parameter-list
+:error
+===
+#xini 1
+#scripts allow
+fn key = 1
+---
+error XINI1300 3:1
+===
+writing-function
+:ok
+===
+#xini 1
+#scripts allow
+mut fn bump(x: int) -> int = x + 1
+---
+warning XINI2610 3:8
+===
+check-comparison-is-a-key
+:error
+===
+#xini 1
+#scripts allow
+check x == 1
+---
+error XINI1300 3:1
+===
+fn-blank-before-parenthesis
+:ok
+===
+#xini 1
+#scripts allow
+fn f (x: int) -> int = x
+---
+===
+script-glued-brace
+:ok
+===
+#xini 1
+#scripts allow
+script{ fn one() -> int { 1 } }
+---
+===
+mut-without-fn
+:error
+===
+#xini 1
+#scripts allow
+mut x = 1
+---
+error XINI1300 3:1

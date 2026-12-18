@@ -1,0 +1,11 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "snapshots": [
+    "formatted",
+    "format"
+  ],
+  "format": {
+    "indentBranches": true
+  }
+}

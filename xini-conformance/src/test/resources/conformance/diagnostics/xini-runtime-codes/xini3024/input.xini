@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { const A: int = 1 / 0; }
+v: int = ${ A }

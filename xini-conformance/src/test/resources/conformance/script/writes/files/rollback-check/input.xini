@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+max: int = 10
+mut fn w(n: int) {
+  self.x = n;
+}
+check bounded = self.x <= self.max

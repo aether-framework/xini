@@ -1,0 +1,86 @@
+===
+hash
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 #
+}
+---
+error XINI2004 3:10
+===
+dollar
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 $ }
+---
+error XINI2017 3:10
+===
+backtick
+:error
+===
+#xini 1
+#scripts allow
+x = ${ `a` }
+---
+error XINI2017 3:8
+error XINI2100 3:9
+error XINI2017 3:10
+===
+backslash
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 \ 2 }
+---
+error XINI2017 3:10
+===
+tilde
+:error
+===
+#xini 1
+#scripts allow
+x = ${ ~1 }
+---
+error XINI2017 3:8
+error XINI2100 3:9
+===
+text-flow-in-string
+:error
+===
+#xini 1
+#scripts allow
+x = ${ "a‮b" }
+---
+error XINI2013 3:10
+===
+text-flow-in-comment
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 // ⁦
+}
+---
+error XINI2013 3:13
+===
+text-flow-stray
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 ‮ }
+---
+error XINI2017 3:10
+===
+text-flow-in-value-text
+:error
+===
+#xini 1
+#scripts allow
+x = a‮b
+---
+error XINI0013 3:6

@@ -1,0 +1,2 @@
+file mem:/input.xini xini root
+edge mem:/input.xini:2:11 include? local.xini skipped

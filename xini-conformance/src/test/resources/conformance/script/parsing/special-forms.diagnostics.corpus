@@ -1,0 +1,360 @@
+===
+chained-equality
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 == 2 == true }
+---
+error XINI2104 3:15
+===
+chained-less
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 < 2 < 3 }
+---
+error XINI2104 3:14
+===
+chained-mixed
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 < 2 == true }
+---
+error XINI2104 3:14
+===
+chained-grouped
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ (1 < 2) == true }
+---
+===
+struct-in-if-head
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ let p = P { x: 1 }; if P { x: 1 } == p { 1 } else { 0 } }
+---
+error XINI2103 6:31
+===
+struct-in-if-head-grouped
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ let p = P { x: 1 }; if (P { x: 1 }) == p { 1 } else { 0 } }
+---
+===
+struct-in-while-head
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ while P { x: 1 }.x > 1 { } 0 }
+---
+error XINI2103 6:14
+===
+struct-in-match-head
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ match P { x: 1 } { _ => 0 } }
+---
+error XINI2103 6:14
+===
+struct-in-for-head
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ for i in P { x: 1 }.x { } 0 }
+---
+warning XINI2801 6:12
+error XINI2103 6:17
+error XINI2307 6:17
+===
+name-then-block-in-head
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = true; if a { 1 } else { 0 } }
+---
+===
+generic-call
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let n = 5; n.to<long>() }
+---
+===
+field-less-than
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ let p = P { x: 1 }; p.x < 2 }
+---
+===
+field-less-than-greater-than
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ let p = P { x: 1 }; p.x < 2 && 3 > (1) }
+---
+===
+bitor
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1 | 2 }
+---
+===
+logical-or
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ true || false }
+---
+===
+closure-with-bitor-body
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = |a: int| a | 1; f(2) }
+---
+===
+closure-argument
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ [1, 2].map(|a| a * 2) }
+---
+===
+empty-closure-argument
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn call(f: fn() -> int) -> int { f() }
+}
+x = ${ call(|| 1) }
+---
+===
+generic-parameters
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f<T>(x: T) -> T { x }
+}
+
+---
+error XINI2108 4:9
+error XINI2202 4:16
+error XINI2202 4:22
+===
+where-clause
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f(x: int) -> int where x: int { x }
+}
+
+---
+error XINI2105 4:25
+===
+trait
+:error
+===
+#xini 1
+#scripts allow
+script {
+    trait T { }
+}
+
+---
+error XINI2105 4:5
+===
+impl-for
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+    impl P for Q { }
+}
+
+---
+error XINI2105 5:12
+===
+mut-self
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+    impl P {
+        fn f(mut self) -> int { 1 }
+    }
+}
+
+---
+error XINI2105 6:14
+===
+as-cast
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 1 as long }
+---
+error XINI2107 3:10
+===
+pub-impl
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+    pub impl P { }
+}
+
+---
+error XINI2100 5:5
+===
+item-in-statement-position
+:error
+===
+#xini 1
+#scripts allow
+x = ${ fn f() -> int { 1 } f() }
+---
+error XINI2115 3:8
+error XINI2201 3:28
+===
+semicolon-between-items
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int };
+    const N: int = 1;
+}
+
+---
+error XINI2100 4:24
+===
+unit-declaration-in-script
+:error
+===
+#xini 1
+#scripts allow
+script {
+    unit Ticks: long { t = 1 }
+}
+
+---
+error XINI2117 4:5
+===
+nested-parentheses
+:error
+===
+#xini 1
+#scripts allow
+x = ${ ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) }
+---
+error XINI2118 3:135
+===
+nested-closures
+:error
+===
+#xini 1
+#scripts allow
+x = ${ || || || || || || || || || 1 }
+---
+error XINI2118 3:35
+===
+eight-nested-closures
+:error
+===
+#xini 1
+#scripts allow
+x = ${ || || || || || || || || 1 }
+---
+error XINI2308 3:8
+===
+if-let-scrutinee-and
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f(a: bool, b: bool) -> int { if let true = a && b { 1 } else { 0 } }
+}
+---
+error XINI2105 4:53
+===
+if-let-scrutinee-or
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f(a: bool, b: bool) -> int { if let true = a || b { 1 } else { 0 } }
+}
+---
+error XINI2105 4:53
+===
+while-let-scrutinee-and
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f(a: bool, b: bool) -> int { while let true = a && b { } 0 }
+}
+---
+error XINI2105 4:56

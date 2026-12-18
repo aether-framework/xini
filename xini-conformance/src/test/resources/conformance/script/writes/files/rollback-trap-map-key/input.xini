@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+mut fn w(k: string) {
+  self.x = 5;
+  let m = ["a": 1];
+  self.x = m[k];
+}

@@ -1,0 +1,203 @@
+===
+a-empty
+:ok
+===
+#xini 1
+#define A
+---
+===
+b-true
+:ok
+===
+#xini 1
+#define B true
+---
+===
+c-false
+:ok
+===
+#xini 1
+#define C false
+---
+===
+d-int
+:ok
+===
+#xini 1
+#define D 42
+---
+===
+e-string
+:ok
+===
+#xini 1
+#define E "s"
+---
+===
+f-raw
+:ok
+===
+#xini 1
+#define F 'r'
+---
+===
+g-hex
+:ok
+===
+#xini 1
+#define G 0x1F
+---
+===
+h-negative
+:ok
+===
+#xini 1
+#define H -5
+---
+===
+i-underscores
+:ok
+===
+#xini 1
+#define I 1_000
+---
+===
+float
+:error
+===
+#xini 1
+#define A 1.5
+---
+error XINI1704 2:11
+===
+duration
+:error
+===
+#xini 1
+#define A 5s
+---
+error XINI1704 2:11
+===
+word
+:error
+===
+#xini 1
+#define A word
+---
+error XINI1704 2:11
+===
+many
+:error
+===
+#xini 1
+#define A A B C
+---
+error XINI1704 2:11
+===
+symbol
+:error
+===
+#xini 1
+#define A ${A}
+---
+error XINI1704 2:11
+===
+redefine
+:error
+===
+#xini 1
+#define A 1
+#define A 2
+---
+error XINI1702 3:9
+===
+redefine-identical
+:error
+===
+#xini 1
+#define A 1
+#define A 1
+---
+error XINI1702 3:9
+===
+reserved-os
+:error
+===
+#xini 1
+#define os.family 1
+---
+error XINI1701 2:9
+===
+reserved-xini
+:error
+===
+#xini 1
+#define xini.foo 1
+---
+error XINI1701 2:9
+===
+reserved-file
+:error
+===
+#xini 1
+#define file.name 1
+---
+error XINI1701 2:9
+===
+undef-reserved
+:error
+===
+#xini 1
+#undef os.name
+---
+error XINI1703 2:8
+===
+function-like
+:error
+===
+#xini 1
+#define F(x) x
+---
+error XINI1705 2:9
+===
+undef-unknown
+:ok
+===
+#xini 1
+#undef NOPE
+---
+warning XINI1706 2:8
+===
+leading-digit
+:error
+===
+#xini 1
+#define 1A 1
+---
+error XINI1700 2:9
+===
+hyphen
+:error
+===
+#xini 1
+#define a-b 1
+---
+error XINI1700 2:9
+===
+undef-redefine
+:ok
+===
+#xini 1
+#define A 1
+#undef A
+#define A 2
+---
+===
+conditional
+:ok
+===
+#xini 1
+#if true
+#define A 1
+#endif
+---

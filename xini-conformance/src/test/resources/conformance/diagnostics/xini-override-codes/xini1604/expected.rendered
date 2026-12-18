@@ -1,0 +1,15 @@
+error[XINI1604]: section `s` is final; `s.k` cannot be defined here
+ --> mem:/input.xini:6:1
+  |
+6 | k = ${ 2 }
+  | ^ definition refused here
+ ::: mem:/base.xini:4:1
+  |
+4 | final [s]
+  | ----- section sealed here
+  |
+  | = note: mem:/base.xini is included from here
+ ::: mem:/input.xini:4:10
+  |
+4 | #include 'base.xini'
+  |          -----------

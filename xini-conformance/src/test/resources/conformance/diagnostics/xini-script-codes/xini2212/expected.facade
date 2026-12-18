@@ -1,0 +1,2 @@
+error XINI2212 mem:/input.xini:8:8-8:12
+  help: write `Ticks::sec(...)`, `Frames::sec(...)` or annotate the type

@@ -1,0 +1,7 @@
+error[XINI3011]: step limit of 1000000 exceeded while evaluating `v`
+  |
+  | = help: the limit is set with `ScriptLimits.withMaxSteps`
+  | = note: the evaluator reports AN0650
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

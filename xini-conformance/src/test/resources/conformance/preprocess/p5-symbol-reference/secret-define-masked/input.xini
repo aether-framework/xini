@@ -1,0 +1,6 @@
+#xini 1
+#define BIG 300
+#define WORD "HUSH-2"
+[s]
+secret c: u8 = ${BIG}
+secret w: int = ${WORD}

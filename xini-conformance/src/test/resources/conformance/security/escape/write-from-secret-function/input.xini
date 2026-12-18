@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+k = 0
+secret mut fn w() { self.k = 1; }

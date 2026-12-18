@@ -1,0 +1,2 @@
+error XINI1412 mem:/input.xini:2:10-2:18
+  help: raise the limit with `LoadLimits.withMaxTotalBytes(long)`

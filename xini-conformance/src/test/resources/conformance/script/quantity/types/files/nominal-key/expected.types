@@ -1,0 +1,5 @@
+k = Ticks data declared
+o = Ticks? data declared
+l = List<Ticks> data declared
+m = Map<string, Ticks> data declared
+own = Ticks data declared

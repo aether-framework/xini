@@ -1,0 +1,16 @@
+===
+override
+:error
+===
+#xini 1
+override [s]
+---
+error XINI1601 2:1
+===
+required
+:error
+===
+#xini 1
+required [s]
+---
+error XINI1310 2:1

@@ -1,0 +1,880 @@
+===
+from-i8
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: i8 = -128; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_i16 = ${ let x: i8 = -128; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_int = ${ let x: i8 = -128; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_long = ${ let x: i8 = -128; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u8 = ${ let x: i8 = -128; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u16 = ${ let x: i8 = -128; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u32 = ${ let x: i8 = -128; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u64 = ${ let x: i8 = -128; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_float = ${ let x: i8 = -128; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_double = ${ let x: i8 = -128; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: i8 = 127; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: i8 = 127; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: i8 = 127; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: i8 = 127; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: i8 = 127; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: i8 = 127; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: i8 = 127; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: i8 = 127; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: i8 = 127; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: i8 = 127; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i8 = ${ let x: i8 = 100; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i16 = ${ let x: i8 = 100; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_int = ${ let x: i8 = 100; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_long = ${ let x: i8 = 100; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u8 = ${ let x: i8 = 100; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u16 = ${ let x: i8 = 100; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u32 = ${ let x: i8 = 100; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u64 = ${ let x: i8 = 100; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_float = ${ let x: i8 = 100; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_double = ${ let x: i8 = 100; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.min_to_i8 = string Some(-128)
+a.min_to_i16 = string Some(-128)
+a.min_to_int = string Some(-128)
+a.min_to_long = string Some(-128)
+a.min_to_u8 = string None
+a.min_to_u16 = string None
+a.min_to_u32 = string None
+a.min_to_u64 = string None
+a.min_to_float = string Some(-128.0)
+a.min_to_double = string Some(-128.0)
+a.max_to_i8 = string Some(127)
+a.max_to_i16 = string Some(127)
+a.max_to_int = string Some(127)
+a.max_to_long = string Some(127)
+a.max_to_u8 = string Some(127)
+a.max_to_u16 = string Some(127)
+a.max_to_u32 = string Some(127)
+a.max_to_u64 = string Some(127)
+a.max_to_float = string Some(127.0)
+a.max_to_double = string Some(127.0)
+a.hundred_to_i8 = string Some(100)
+a.hundred_to_i16 = string Some(100)
+a.hundred_to_int = string Some(100)
+a.hundred_to_long = string Some(100)
+a.hundred_to_u8 = string Some(100)
+a.hundred_to_u16 = string Some(100)
+a.hundred_to_u32 = string Some(100)
+a.hundred_to_u64 = string Some(100)
+a.hundred_to_float = string Some(100.0)
+a.hundred_to_double = string Some(100.0)
+===
+from-i16
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: i16 = -32768; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_i16 = ${ let x: i16 = -32768; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_int = ${ let x: i16 = -32768; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_long = ${ let x: i16 = -32768; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u8 = ${ let x: i16 = -32768; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u16 = ${ let x: i16 = -32768; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u32 = ${ let x: i16 = -32768; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u64 = ${ let x: i16 = -32768; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_float = ${ let x: i16 = -32768; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_double = ${ let x: i16 = -32768; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: i16 = 32767; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: i16 = 32767; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: i16 = 32767; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: i16 = 32767; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: i16 = 32767; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: i16 = 32767; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: i16 = 32767; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: i16 = 32767; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: i16 = 32767; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: i16 = 32767; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i8 = ${ let x: i16 = 100; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i16 = ${ let x: i16 = 100; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_int = ${ let x: i16 = 100; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_long = ${ let x: i16 = 100; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u8 = ${ let x: i16 = 100; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u16 = ${ let x: i16 = 100; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u32 = ${ let x: i16 = 100; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u64 = ${ let x: i16 = 100; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_float = ${ let x: i16 = 100; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_double = ${ let x: i16 = 100; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.min_to_i8 = string None
+a.min_to_i16 = string Some(-32768)
+a.min_to_int = string Some(-32768)
+a.min_to_long = string Some(-32768)
+a.min_to_u8 = string None
+a.min_to_u16 = string None
+a.min_to_u32 = string None
+a.min_to_u64 = string None
+a.min_to_float = string Some(-32768.0)
+a.min_to_double = string Some(-32768.0)
+a.max_to_i8 = string None
+a.max_to_i16 = string Some(32767)
+a.max_to_int = string Some(32767)
+a.max_to_long = string Some(32767)
+a.max_to_u8 = string None
+a.max_to_u16 = string Some(32767)
+a.max_to_u32 = string Some(32767)
+a.max_to_u64 = string Some(32767)
+a.max_to_float = string Some(32767.0)
+a.max_to_double = string Some(32767.0)
+a.hundred_to_i8 = string Some(100)
+a.hundred_to_i16 = string Some(100)
+a.hundred_to_int = string Some(100)
+a.hundred_to_long = string Some(100)
+a.hundred_to_u8 = string Some(100)
+a.hundred_to_u16 = string Some(100)
+a.hundred_to_u32 = string Some(100)
+a.hundred_to_u64 = string Some(100)
+a.hundred_to_float = string Some(100.0)
+a.hundred_to_double = string Some(100.0)
+===
+from-int
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: int = -2147483648; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_i16 = ${ let x: int = -2147483648; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_int = ${ let x: int = -2147483648; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_long = ${ let x: int = -2147483648; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u8 = ${ let x: int = -2147483648; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u16 = ${ let x: int = -2147483648; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u32 = ${ let x: int = -2147483648; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u64 = ${ let x: int = -2147483648; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_float = ${ let x: int = -2147483648; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_double = ${ let x: int = -2147483648; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: int = 2147483647; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: int = 2147483647; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: int = 2147483647; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: int = 2147483647; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: int = 2147483647; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: int = 2147483647; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: int = 2147483647; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: int = 2147483647; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: int = 2147483647; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: int = 2147483647; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i8 = ${ let x: int = 100; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i16 = ${ let x: int = 100; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_int = ${ let x: int = 100; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_long = ${ let x: int = 100; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u8 = ${ let x: int = 100; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u16 = ${ let x: int = 100; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u32 = ${ let x: int = 100; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u64 = ${ let x: int = 100; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_float = ${ let x: int = 100; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_double = ${ let x: int = 100; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.min_to_i8 = string None
+a.min_to_i16 = string None
+a.min_to_int = string Some(-2147483648)
+a.min_to_long = string Some(-2147483648)
+a.min_to_u8 = string None
+a.min_to_u16 = string None
+a.min_to_u32 = string None
+a.min_to_u64 = string None
+a.min_to_float = string Some(-2.1474836E9)
+a.min_to_double = string Some(-2.147483648E9)
+a.max_to_i8 = string None
+a.max_to_i16 = string None
+a.max_to_int = string Some(2147483647)
+a.max_to_long = string Some(2147483647)
+a.max_to_u8 = string None
+a.max_to_u16 = string None
+a.max_to_u32 = string Some(2147483647)
+a.max_to_u64 = string Some(2147483647)
+a.max_to_float = string None
+a.max_to_double = string Some(2.147483647E9)
+a.hundred_to_i8 = string Some(100)
+a.hundred_to_i16 = string Some(100)
+a.hundred_to_int = string Some(100)
+a.hundred_to_long = string Some(100)
+a.hundred_to_u8 = string Some(100)
+a.hundred_to_u16 = string Some(100)
+a.hundred_to_u32 = string Some(100)
+a.hundred_to_u64 = string Some(100)
+a.hundred_to_float = string Some(100.0)
+a.hundred_to_double = string Some(100.0)
+===
+from-long
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: long = -9223372036854775808; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_i16 = ${ let x: long = -9223372036854775808; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_int = ${ let x: long = -9223372036854775808; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_long = ${ let x: long = -9223372036854775808; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u8 = ${ let x: long = -9223372036854775808; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u16 = ${ let x: long = -9223372036854775808; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u32 = ${ let x: long = -9223372036854775808; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u64 = ${ let x: long = -9223372036854775808; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_float = ${ let x: long = -9223372036854775808; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_double = ${ let x: long = -9223372036854775808; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: long = 9223372036854775807; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: long = 9223372036854775807; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: long = 9223372036854775807; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: long = 9223372036854775807; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: long = 9223372036854775807; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: long = 9223372036854775807; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: long = 9223372036854775807; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: long = 9223372036854775807; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: long = 9223372036854775807; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: long = 9223372036854775807; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i8 = ${ let x: long = 100; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i16 = ${ let x: long = 100; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_int = ${ let x: long = 100; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_long = ${ let x: long = 100; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u8 = ${ let x: long = 100; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u16 = ${ let x: long = 100; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u32 = ${ let x: long = 100; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u64 = ${ let x: long = 100; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_float = ${ let x: long = 100; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_double = ${ let x: long = 100; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.min_to_i8 = string None
+a.min_to_i16 = string None
+a.min_to_int = string None
+a.min_to_long = string Some(-9223372036854775808)
+a.min_to_u8 = string None
+a.min_to_u16 = string None
+a.min_to_u32 = string None
+a.min_to_u64 = string None
+a.min_to_float = string Some(-9.223372E18)
+a.min_to_double = string Some(-9.223372036854776E18)
+a.max_to_i8 = string None
+a.max_to_i16 = string None
+a.max_to_int = string None
+a.max_to_long = string Some(9223372036854775807)
+a.max_to_u8 = string None
+a.max_to_u16 = string None
+a.max_to_u32 = string None
+a.max_to_u64 = string Some(9223372036854775807)
+a.max_to_float = string None
+a.max_to_double = string None
+a.hundred_to_i8 = string Some(100)
+a.hundred_to_i16 = string Some(100)
+a.hundred_to_int = string Some(100)
+a.hundred_to_long = string Some(100)
+a.hundred_to_u8 = string Some(100)
+a.hundred_to_u16 = string Some(100)
+a.hundred_to_u32 = string Some(100)
+a.hundred_to_u64 = string Some(100)
+a.hundred_to_float = string Some(100.0)
+a.hundred_to_double = string Some(100.0)
+===
+from-u8
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: u8 = 0; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_i16 = ${ let x: u8 = 0; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_int = ${ let x: u8 = 0; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_long = ${ let x: u8 = 0; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u8 = ${ let x: u8 = 0; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u16 = ${ let x: u8 = 0; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u32 = ${ let x: u8 = 0; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u64 = ${ let x: u8 = 0; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_float = ${ let x: u8 = 0; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_double = ${ let x: u8 = 0; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: u8 = 255; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: u8 = 255; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: u8 = 255; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: u8 = 255; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: u8 = 255; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: u8 = 255; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: u8 = 255; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: u8 = 255; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: u8 = 255; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: u8 = 255; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i8 = ${ let x: u8 = 100; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i16 = ${ let x: u8 = 100; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_int = ${ let x: u8 = 100; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_long = ${ let x: u8 = 100; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u8 = ${ let x: u8 = 100; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u16 = ${ let x: u8 = 100; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u32 = ${ let x: u8 = 100; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u64 = ${ let x: u8 = 100; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_float = ${ let x: u8 = 100; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_double = ${ let x: u8 = 100; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.min_to_i8 = string Some(0)
+a.min_to_i16 = string Some(0)
+a.min_to_int = string Some(0)
+a.min_to_long = string Some(0)
+a.min_to_u8 = string Some(0)
+a.min_to_u16 = string Some(0)
+a.min_to_u32 = string Some(0)
+a.min_to_u64 = string Some(0)
+a.min_to_float = string Some(0.0)
+a.min_to_double = string Some(0.0)
+a.max_to_i8 = string None
+a.max_to_i16 = string Some(255)
+a.max_to_int = string Some(255)
+a.max_to_long = string Some(255)
+a.max_to_u8 = string Some(255)
+a.max_to_u16 = string Some(255)
+a.max_to_u32 = string Some(255)
+a.max_to_u64 = string Some(255)
+a.max_to_float = string Some(255.0)
+a.max_to_double = string Some(255.0)
+a.hundred_to_i8 = string Some(100)
+a.hundred_to_i16 = string Some(100)
+a.hundred_to_int = string Some(100)
+a.hundred_to_long = string Some(100)
+a.hundred_to_u8 = string Some(100)
+a.hundred_to_u16 = string Some(100)
+a.hundred_to_u32 = string Some(100)
+a.hundred_to_u64 = string Some(100)
+a.hundred_to_float = string Some(100.0)
+a.hundred_to_double = string Some(100.0)
+===
+from-u16
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: u16 = 0; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_i16 = ${ let x: u16 = 0; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_int = ${ let x: u16 = 0; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_long = ${ let x: u16 = 0; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u8 = ${ let x: u16 = 0; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u16 = ${ let x: u16 = 0; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u32 = ${ let x: u16 = 0; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u64 = ${ let x: u16 = 0; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_float = ${ let x: u16 = 0; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_double = ${ let x: u16 = 0; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: u16 = 65535; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: u16 = 65535; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: u16 = 65535; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: u16 = 65535; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: u16 = 65535; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: u16 = 65535; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: u16 = 65535; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: u16 = 65535; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: u16 = 65535; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: u16 = 65535; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i8 = ${ let x: u16 = 100; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i16 = ${ let x: u16 = 100; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_int = ${ let x: u16 = 100; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_long = ${ let x: u16 = 100; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u8 = ${ let x: u16 = 100; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u16 = ${ let x: u16 = 100; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u32 = ${ let x: u16 = 100; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u64 = ${ let x: u16 = 100; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_float = ${ let x: u16 = 100; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_double = ${ let x: u16 = 100; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.min_to_i8 = string Some(0)
+a.min_to_i16 = string Some(0)
+a.min_to_int = string Some(0)
+a.min_to_long = string Some(0)
+a.min_to_u8 = string Some(0)
+a.min_to_u16 = string Some(0)
+a.min_to_u32 = string Some(0)
+a.min_to_u64 = string Some(0)
+a.min_to_float = string Some(0.0)
+a.min_to_double = string Some(0.0)
+a.max_to_i8 = string None
+a.max_to_i16 = string None
+a.max_to_int = string Some(65535)
+a.max_to_long = string Some(65535)
+a.max_to_u8 = string None
+a.max_to_u16 = string Some(65535)
+a.max_to_u32 = string Some(65535)
+a.max_to_u64 = string Some(65535)
+a.max_to_float = string Some(65535.0)
+a.max_to_double = string Some(65535.0)
+a.hundred_to_i8 = string Some(100)
+a.hundred_to_i16 = string Some(100)
+a.hundred_to_int = string Some(100)
+a.hundred_to_long = string Some(100)
+a.hundred_to_u8 = string Some(100)
+a.hundred_to_u16 = string Some(100)
+a.hundred_to_u32 = string Some(100)
+a.hundred_to_u64 = string Some(100)
+a.hundred_to_float = string Some(100.0)
+a.hundred_to_double = string Some(100.0)
+===
+from-u32
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: u32 = 0; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_i16 = ${ let x: u32 = 0; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_int = ${ let x: u32 = 0; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_long = ${ let x: u32 = 0; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u8 = ${ let x: u32 = 0; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u16 = ${ let x: u32 = 0; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u32 = ${ let x: u32 = 0; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u64 = ${ let x: u32 = 0; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_float = ${ let x: u32 = 0; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_double = ${ let x: u32 = 0; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: u32 = 4294967295; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: u32 = 4294967295; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: u32 = 4294967295; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: u32 = 4294967295; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: u32 = 4294967295; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: u32 = 4294967295; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: u32 = 4294967295; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: u32 = 4294967295; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: u32 = 4294967295; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: u32 = 4294967295; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i8 = ${ let x: u32 = 100; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i16 = ${ let x: u32 = 100; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_int = ${ let x: u32 = 100; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_long = ${ let x: u32 = 100; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u8 = ${ let x: u32 = 100; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u16 = ${ let x: u32 = 100; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u32 = ${ let x: u32 = 100; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u64 = ${ let x: u32 = 100; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_float = ${ let x: u32 = 100; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_double = ${ let x: u32 = 100; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.min_to_i8 = string Some(0)
+a.min_to_i16 = string Some(0)
+a.min_to_int = string Some(0)
+a.min_to_long = string Some(0)
+a.min_to_u8 = string Some(0)
+a.min_to_u16 = string Some(0)
+a.min_to_u32 = string Some(0)
+a.min_to_u64 = string Some(0)
+a.min_to_float = string Some(0.0)
+a.min_to_double = string Some(0.0)
+a.max_to_i8 = string None
+a.max_to_i16 = string None
+a.max_to_int = string None
+a.max_to_long = string Some(4294967295)
+a.max_to_u8 = string None
+a.max_to_u16 = string None
+a.max_to_u32 = string Some(4294967295)
+a.max_to_u64 = string Some(4294967295)
+a.max_to_float = string None
+a.max_to_double = string Some(4.294967295E9)
+a.hundred_to_i8 = string Some(100)
+a.hundred_to_i16 = string Some(100)
+a.hundred_to_int = string Some(100)
+a.hundred_to_long = string Some(100)
+a.hundred_to_u8 = string Some(100)
+a.hundred_to_u16 = string Some(100)
+a.hundred_to_u32 = string Some(100)
+a.hundred_to_u64 = string Some(100)
+a.hundred_to_float = string Some(100.0)
+a.hundred_to_double = string Some(100.0)
+===
+from-u64
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+min_to_i8 = ${ let x: u64 = 0; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_i16 = ${ let x: u64 = 0; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_int = ${ let x: u64 = 0; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_long = ${ let x: u64 = 0; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u8 = ${ let x: u64 = 0; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u16 = ${ let x: u64 = 0; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u32 = ${ let x: u64 = 0; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_u64 = ${ let x: u64 = 0; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_float = ${ let x: u64 = 0; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+min_to_double = ${ let x: u64 = 0; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: u64 = 18446744073709551615; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: u64 = 18446744073709551615; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: u64 = 18446744073709551615; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: u64 = 18446744073709551615; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: u64 = 18446744073709551615; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: u64 = 18446744073709551615; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: u64 = 18446744073709551615; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: u64 = 18446744073709551615; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: u64 = 18446744073709551615; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: u64 = 18446744073709551615; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i8 = ${ let x: u64 = 100; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_i16 = ${ let x: u64 = 100; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_int = ${ let x: u64 = 100; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_long = ${ let x: u64 = 100; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u8 = ${ let x: u64 = 100; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u16 = ${ let x: u64 = 100; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u32 = ${ let x: u64 = 100; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_u64 = ${ let x: u64 = 100; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_float = ${ let x: u64 = 100; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+hundred_to_double = ${ let x: u64 = 100; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.min_to_i8 = string Some(0)
+a.min_to_i16 = string Some(0)
+a.min_to_int = string Some(0)
+a.min_to_long = string Some(0)
+a.min_to_u8 = string Some(0)
+a.min_to_u16 = string Some(0)
+a.min_to_u32 = string Some(0)
+a.min_to_u64 = string Some(0)
+a.min_to_float = string Some(0.0)
+a.min_to_double = string Some(0.0)
+a.max_to_i8 = string None
+a.max_to_i16 = string None
+a.max_to_int = string None
+a.max_to_long = string None
+a.max_to_u8 = string None
+a.max_to_u16 = string None
+a.max_to_u32 = string None
+a.max_to_u64 = string Some(18446744073709551615)
+a.max_to_float = string None
+a.max_to_double = string None
+a.hundred_to_i8 = string Some(100)
+a.hundred_to_i16 = string Some(100)
+a.hundred_to_int = string Some(100)
+a.hundred_to_long = string Some(100)
+a.hundred_to_u8 = string Some(100)
+a.hundred_to_u16 = string Some(100)
+a.hundred_to_u32 = string Some(100)
+a.hundred_to_u64 = string Some(100)
+a.hundred_to_float = string Some(100.0)
+a.hundred_to_double = string Some(100.0)
+===
+from-float
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+half_to_i8 = ${ let x: float = 2.5; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_i16 = ${ let x: float = 2.5; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_int = ${ let x: float = 2.5; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_long = ${ let x: float = 2.5; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_u8 = ${ let x: float = 2.5; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_u16 = ${ let x: float = 2.5; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_u32 = ${ let x: float = 2.5; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_u64 = ${ let x: float = 2.5; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_float = ${ let x: float = 2.5; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_double = ${ let x: float = 2.5; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_i8 = ${ let x: float = -2.5; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_i16 = ${ let x: float = -2.5; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_int = ${ let x: float = -2.5; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_long = ${ let x: float = -2.5; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_u8 = ${ let x: float = -2.5; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_u16 = ${ let x: float = -2.5; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_u32 = ${ let x: float = -2.5; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_u64 = ${ let x: float = -2.5; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_float = ${ let x: float = -2.5; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_double = ${ let x: float = -2.5; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_i8 = ${ let x: float = 3.0; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_i16 = ${ let x: float = 3.0; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_int = ${ let x: float = 3.0; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_long = ${ let x: float = 3.0; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_u8 = ${ let x: float = 3.0; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_u16 = ${ let x: float = 3.0; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_u32 = ${ let x: float = 3.0; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_u64 = ${ let x: float = 3.0; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_float = ${ let x: float = 3.0; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_double = ${ let x: float = 3.0; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_i8 = ${ let x: float = NaN; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_i16 = ${ let x: float = NaN; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_int = ${ let x: float = NaN; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_long = ${ let x: float = NaN; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_u8 = ${ let x: float = NaN; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_u16 = ${ let x: float = NaN; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_u32 = ${ let x: float = NaN; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_u64 = ${ let x: float = NaN; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_float = ${ let x: float = NaN; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_double = ${ let x: float = NaN; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_i8 = ${ let x: float = Infinity; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_i16 = ${ let x: float = Infinity; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_int = ${ let x: float = Infinity; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_long = ${ let x: float = Infinity; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_u8 = ${ let x: float = Infinity; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_u16 = ${ let x: float = Infinity; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_u32 = ${ let x: float = Infinity; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_u64 = ${ let x: float = Infinity; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_float = ${ let x: float = Infinity; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_double = ${ let x: float = Infinity; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_i8 = ${ let x: float = -Infinity; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_i16 = ${ let x: float = -Infinity; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_int = ${ let x: float = -Infinity; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_long = ${ let x: float = -Infinity; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_u8 = ${ let x: float = -Infinity; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_u16 = ${ let x: float = -Infinity; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_u32 = ${ let x: float = -Infinity; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_u64 = ${ let x: float = -Infinity; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_float = ${ let x: float = -Infinity; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_inf_to_double = ${ let x: float = -Infinity; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i8 = ${ let x: float = 3.4028235e38; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_i16 = ${ let x: float = 3.4028235e38; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_int = ${ let x: float = 3.4028235e38; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_long = ${ let x: float = 3.4028235e38; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u8 = ${ let x: float = 3.4028235e38; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u16 = ${ let x: float = 3.4028235e38; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u32 = ${ let x: float = 3.4028235e38; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_u64 = ${ let x: float = 3.4028235e38; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_float = ${ let x: float = 3.4028235e38; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+max_to_double = ${ let x: float = 3.4028235e38; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_i8 = ${ let x: float = -0.0; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_i16 = ${ let x: float = -0.0; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_int = ${ let x: float = -0.0; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_long = ${ let x: float = -0.0; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_u8 = ${ let x: float = -0.0; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_u16 = ${ let x: float = -0.0; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_u32 = ${ let x: float = -0.0; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_u64 = ${ let x: float = -0.0; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_float = ${ let x: float = -0.0; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_double = ${ let x: float = -0.0; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.half_to_i8 = string None
+a.half_to_i16 = string None
+a.half_to_int = string None
+a.half_to_long = string None
+a.half_to_u8 = string None
+a.half_to_u16 = string None
+a.half_to_u32 = string None
+a.half_to_u64 = string None
+a.half_to_float = string Some(2.5)
+a.half_to_double = string Some(2.5)
+a.minus_half_to_i8 = string None
+a.minus_half_to_i16 = string None
+a.minus_half_to_int = string None
+a.minus_half_to_long = string None
+a.minus_half_to_u8 = string None
+a.minus_half_to_u16 = string None
+a.minus_half_to_u32 = string None
+a.minus_half_to_u64 = string None
+a.minus_half_to_float = string Some(-2.5)
+a.minus_half_to_double = string Some(-2.5)
+a.three_to_i8 = string Some(3)
+a.three_to_i16 = string Some(3)
+a.three_to_int = string Some(3)
+a.three_to_long = string Some(3)
+a.three_to_u8 = string Some(3)
+a.three_to_u16 = string Some(3)
+a.three_to_u32 = string Some(3)
+a.three_to_u64 = string Some(3)
+a.three_to_float = string Some(3.0)
+a.three_to_double = string Some(3.0)
+a.nan_to_i8 = string None
+a.nan_to_i16 = string None
+a.nan_to_int = string None
+a.nan_to_long = string None
+a.nan_to_u8 = string None
+a.nan_to_u16 = string None
+a.nan_to_u32 = string None
+a.nan_to_u64 = string None
+a.nan_to_float = string Some(NaN)
+a.nan_to_double = string Some(NaN)
+a.inf_to_i8 = string None
+a.inf_to_i16 = string None
+a.inf_to_int = string None
+a.inf_to_long = string None
+a.inf_to_u8 = string None
+a.inf_to_u16 = string None
+a.inf_to_u32 = string None
+a.inf_to_u64 = string None
+a.inf_to_float = string Some(Infinity)
+a.inf_to_double = string Some(Infinity)
+a.minus_inf_to_i8 = string None
+a.minus_inf_to_i16 = string None
+a.minus_inf_to_int = string None
+a.minus_inf_to_long = string None
+a.minus_inf_to_u8 = string None
+a.minus_inf_to_u16 = string None
+a.minus_inf_to_u32 = string None
+a.minus_inf_to_u64 = string None
+a.minus_inf_to_float = string Some(-Infinity)
+a.minus_inf_to_double = string Some(-Infinity)
+a.max_to_i8 = string None
+a.max_to_i16 = string None
+a.max_to_int = string None
+a.max_to_long = string None
+a.max_to_u8 = string None
+a.max_to_u16 = string None
+a.max_to_u32 = string None
+a.max_to_u64 = string None
+a.max_to_float = string Some(3.4028235E38)
+a.max_to_double = string Some(3.4028234663852886E38)
+a.minus_zero_to_i8 = string Some(0)
+a.minus_zero_to_i16 = string Some(0)
+a.minus_zero_to_int = string Some(0)
+a.minus_zero_to_long = string Some(0)
+a.minus_zero_to_u8 = string Some(0)
+a.minus_zero_to_u16 = string Some(0)
+a.minus_zero_to_u32 = string Some(0)
+a.minus_zero_to_u64 = string Some(0)
+a.minus_zero_to_float = string Some(-0.0)
+a.minus_zero_to_double = string Some(-0.0)
+===
+from-double
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+half_to_i8 = ${ let x: double = 2.5; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_i16 = ${ let x: double = 2.5; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_int = ${ let x: double = 2.5; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_long = ${ let x: double = 2.5; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_u8 = ${ let x: double = 2.5; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_u16 = ${ let x: double = 2.5; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_u32 = ${ let x: double = 2.5; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_u64 = ${ let x: double = 2.5; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_float = ${ let x: double = 2.5; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+half_to_double = ${ let x: double = 2.5; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_i8 = ${ let x: double = -2.5; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_i16 = ${ let x: double = -2.5; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_int = ${ let x: double = -2.5; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_long = ${ let x: double = -2.5; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_u8 = ${ let x: double = -2.5; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_u16 = ${ let x: double = -2.5; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_u32 = ${ let x: double = -2.5; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_u64 = ${ let x: double = -2.5; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_float = ${ let x: double = -2.5; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_half_to_double = ${ let x: double = -2.5; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_i8 = ${ let x: double = 3.0; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_i16 = ${ let x: double = 3.0; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_int = ${ let x: double = 3.0; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_long = ${ let x: double = 3.0; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_u8 = ${ let x: double = 3.0; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_u16 = ${ let x: double = 3.0; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_u32 = ${ let x: double = 3.0; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_u64 = ${ let x: double = 3.0; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_float = ${ let x: double = 3.0; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+three_to_double = ${ let x: double = 3.0; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_i8 = ${ let x: double = NaN; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_i16 = ${ let x: double = NaN; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_int = ${ let x: double = NaN; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_long = ${ let x: double = NaN; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_u8 = ${ let x: double = NaN; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_u16 = ${ let x: double = NaN; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_u32 = ${ let x: double = NaN; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_u64 = ${ let x: double = NaN; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_float = ${ let x: double = NaN; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+nan_to_double = ${ let x: double = NaN; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_i8 = ${ let x: double = Infinity; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_i16 = ${ let x: double = Infinity; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_int = ${ let x: double = Infinity; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_long = ${ let x: double = Infinity; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_u8 = ${ let x: double = Infinity; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_u16 = ${ let x: double = Infinity; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_u32 = ${ let x: double = Infinity; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_u64 = ${ let x: double = Infinity; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_float = ${ let x: double = Infinity; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+inf_to_double = ${ let x: double = Infinity; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_i8 = ${ let x: double = 1e300; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_i16 = ${ let x: double = 1e300; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_int = ${ let x: double = 1e300; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_long = ${ let x: double = 1e300; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_u8 = ${ let x: double = 1e300; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_u16 = ${ let x: double = 1e300; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_u32 = ${ let x: double = 1e300; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_u64 = ${ let x: double = 1e300; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_float = ${ let x: double = 1e300; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+huge_to_double = ${ let x: double = 1e300; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_i8 = ${ let x: double = 0.1; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_i16 = ${ let x: double = 0.1; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_int = ${ let x: double = 0.1; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_long = ${ let x: double = 0.1; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_u8 = ${ let x: double = 0.1; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_u16 = ${ let x: double = 0.1; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_u32 = ${ let x: double = 0.1; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_u64 = ${ let x: double = 0.1; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_float = ${ let x: double = 0.1; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+tenth_to_double = ${ let x: double = 0.1; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_i8 = ${ let x: double = -0.0; match x.try_to<i8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_i16 = ${ let x: double = -0.0; match x.try_to<i16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_int = ${ let x: double = -0.0; match x.try_to<int>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_long = ${ let x: double = -0.0; match x.try_to<long>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_u8 = ${ let x: double = -0.0; match x.try_to<u8>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_u16 = ${ let x: double = -0.0; match x.try_to<u16>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_u32 = ${ let x: double = -0.0; match x.try_to<u32>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_u64 = ${ let x: double = -0.0; match x.try_to<u64>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_float = ${ let x: double = -0.0; match x.try_to<float>() { Some(v) => "Some(\{v})", None => "None" } }
+minus_zero_to_double = ${ let x: double = -0.0; match x.try_to<double>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.half_to_i8 = string None
+a.half_to_i16 = string None
+a.half_to_int = string None
+a.half_to_long = string None
+a.half_to_u8 = string None
+a.half_to_u16 = string None
+a.half_to_u32 = string None
+a.half_to_u64 = string None
+a.half_to_float = string Some(2.5)
+a.half_to_double = string Some(2.5)
+a.minus_half_to_i8 = string None
+a.minus_half_to_i16 = string None
+a.minus_half_to_int = string None
+a.minus_half_to_long = string None
+a.minus_half_to_u8 = string None
+a.minus_half_to_u16 = string None
+a.minus_half_to_u32 = string None
+a.minus_half_to_u64 = string None
+a.minus_half_to_float = string Some(-2.5)
+a.minus_half_to_double = string Some(-2.5)
+a.three_to_i8 = string Some(3)
+a.three_to_i16 = string Some(3)
+a.three_to_int = string Some(3)
+a.three_to_long = string Some(3)
+a.three_to_u8 = string Some(3)
+a.three_to_u16 = string Some(3)
+a.three_to_u32 = string Some(3)
+a.three_to_u64 = string Some(3)
+a.three_to_float = string Some(3.0)
+a.three_to_double = string Some(3.0)
+a.nan_to_i8 = string None
+a.nan_to_i16 = string None
+a.nan_to_int = string None
+a.nan_to_long = string None
+a.nan_to_u8 = string None
+a.nan_to_u16 = string None
+a.nan_to_u32 = string None
+a.nan_to_u64 = string None
+a.nan_to_float = string Some(NaN)
+a.nan_to_double = string Some(NaN)
+a.inf_to_i8 = string None
+a.inf_to_i16 = string None
+a.inf_to_int = string None
+a.inf_to_long = string None
+a.inf_to_u8 = string None
+a.inf_to_u16 = string None
+a.inf_to_u32 = string None
+a.inf_to_u64 = string None
+a.inf_to_float = string Some(Infinity)
+a.inf_to_double = string Some(Infinity)
+a.huge_to_i8 = string None
+a.huge_to_i16 = string None
+a.huge_to_int = string None
+a.huge_to_long = string None
+a.huge_to_u8 = string None
+a.huge_to_u16 = string None
+a.huge_to_u32 = string None
+a.huge_to_u64 = string None
+a.huge_to_float = string None
+a.huge_to_double = string Some(1.0E300)
+a.tenth_to_i8 = string None
+a.tenth_to_i16 = string None
+a.tenth_to_int = string None
+a.tenth_to_long = string None
+a.tenth_to_u8 = string None
+a.tenth_to_u16 = string None
+a.tenth_to_u32 = string None
+a.tenth_to_u64 = string None
+a.tenth_to_float = string None
+a.tenth_to_double = string Some(0.1)
+a.minus_zero_to_i8 = string Some(0)
+a.minus_zero_to_i16 = string Some(0)
+a.minus_zero_to_int = string Some(0)
+a.minus_zero_to_long = string Some(0)
+a.minus_zero_to_u8 = string Some(0)
+a.minus_zero_to_u16 = string Some(0)
+a.minus_zero_to_u32 = string Some(0)
+a.minus_zero_to_u64 = string Some(0)
+a.minus_zero_to_float = string Some(-0.0)
+a.minus_zero_to_double = string Some(-0.0)

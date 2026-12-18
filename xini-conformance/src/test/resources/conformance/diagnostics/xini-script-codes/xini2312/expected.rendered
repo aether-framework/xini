@@ -1,0 +1,13 @@
+warning[XINI2801]: unused variable `f`
+ --> mem:/input.xini:3:29
+  |
+3 | v = ${ { let mut x = 1; let f = || { x = 2; }; x } }
+  |                             ^
+
+error[XINI2312]: cannot assign to captured variable `x` in a closure
+ --> mem:/input.xini:3:38
+  |
+3 | v = ${ { let mut x = 1; let f = || { x = 2; }; x } }
+  |                                      ^
+  |
+  | = help: return the new value from the closure and assign it outside

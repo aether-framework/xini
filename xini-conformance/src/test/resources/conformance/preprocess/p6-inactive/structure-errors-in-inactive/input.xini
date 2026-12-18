@@ -1,0 +1,7 @@
+#xini 1
+#if false
+#if true
+#else
+#else
+#endif
+#endif

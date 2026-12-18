@@ -1,0 +1,4 @@
+[app]
+#if   A
+a = 1
+#endif

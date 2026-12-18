@@ -1,0 +1,8 @@
+#xini 1
+
+n: int = 5
+sum: int = 3
+double: int = 10
+
+[db]
+host: string = "h"

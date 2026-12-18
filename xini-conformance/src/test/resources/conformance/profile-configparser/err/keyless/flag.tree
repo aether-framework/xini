@@ -1,0 +1,12 @@
+FILE@0..9
+  SECTION@0..9
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ERROR@4..9
+      KEY_TEXT@4..8 "flag"
+      NEWLINE@8..9 "\n"
+  EOF@9..9 ""
+error[XINI0023]@4..8: expected `=` or `:` after key `flag`

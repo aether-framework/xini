@@ -1,0 +1,40 @@
+===
+map-01
+:ok
+===
+#xini 1
+weights = { cpu = 2, io = 1 }
+---
+weights = map fixed Map<string, int> {"cpu" = 2, "io" = 1} | { cpu = 2, io = 1 }
+===
+map-02
+:ok
+===
+#xini 1
+labels = { "app.name" = "demo", tier = "web" }
+---
+labels = map fixed Map<string, string> {"app.name" = "demo", "tier" = "web"} | { "app.name" = "demo", tier = "web" }
+===
+map-07
+:ok
+===
+#xini 1
+empty = {}
+---
+empty = map fixed Map<string, string> {} | {}
+===
+map-09
+:ok
+===
+#xini 1
+case = { a = 1, A = 2 }
+---
+case = map fixed Map<string, int> {"a" = 1, "A" = 2} | { a = 1, A = 2 }
+===
+map-10
+:ok
+===
+#xini 1
+unicode = { "é" = 1, "é" = 2 }
+---
+unicode = map fixed Map<string, int> {"\u{00E9}" = 1, "e\u{0301}" = 2} | { "\u{00E9}" = 1, "e\u{0301}" = 2 }

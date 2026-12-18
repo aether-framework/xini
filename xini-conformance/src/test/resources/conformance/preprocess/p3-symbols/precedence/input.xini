@@ -1,0 +1,6 @@
+#xini 1
+#define MODE "file"
+#if MODE == "file" && PROFILE == "prod" && os.family == "custom" && os.name == "Linux"
+k = ${MODE}
+f = ${os.family}
+#endif

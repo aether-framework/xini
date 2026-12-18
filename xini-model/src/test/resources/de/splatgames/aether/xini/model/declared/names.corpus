@@ -1,0 +1,72 @@
+===
+every-name
+:ok
+===
+a: bool = true
+b: boolean = false
+c: i8 = -128
+d: i16 = 1
+e: i32 = 1
+f: int = 1
+g: i64 = 1
+h: long = 1
+i: u8 = 255
+j: u16 = 1
+k: u32 = 4294967295
+l: u64 = 18446744073709551615
+m: f32 = 1.5
+n: float = 1.5
+o: f64 = 1.5
+p: double = 1.5
+q: char = x
+r: string = x
+s: duration = 30s
+t: period = P1D
+u: size = 1KiB
+v: date = 2026-10-06
+w: time = 12:30
+x: datetime = 2026-10-06T12:30:00
+y: offsetdatetime = 2026-10-06T12:30:00Z
+z: bigint = 1
+aa: decimal = 1
+ab: path = a
+ac: uri = a
+---
+a: boolean = boolean true
+b: boolean = boolean false
+c: i8 = i8 -128
+d: i16 = i16 1
+e: int = int 1
+f: int = int 1
+g: long = long 1
+h: long = long 1
+i: u8 = u8 255
+j: u16 = u16 1
+k: u32 = u32 4294967295
+l: u64 = u64 18446744073709551615
+m: float = float 1.5
+n: float = float 1.5
+o: double = double 1.5
+p: double = double 1.5
+q: char = char x
+r: string = string x
+s: duration = duration 30s
+t: period = period P1D
+u: size = size 1KiB
+v: date = date 2026-10-06
+w: time = time 12:30
+x: datetime = datetime 2026-10-06T12:30:00
+y: offsetdatetime = offsetdatetime 2026-10-06T12:30:00Z
+z: bigint = bigint 1
+aa: decimal = decimal 1
+ab: path = path a
+ac: uri = uri a
+warning XINI0005 1:1
+===
+aliases-are-one-type
+:ok
+===
+a: List<i32> = [1]
+---
+a: List<int> = List<int> [1]
+warning XINI0005 1:1

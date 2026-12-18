@@ -1,0 +1,87 @@
+===
+marker
+:ok
+===
+#xini 1
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+===
+marker-minor-zero
+:ok
+===
+#xini 1.0
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+===
+no-marker
+:ok
+===
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+warning XINI0005 1:1
+===
+shebang-then-marker
+:ok
+===
+#!/usr/bin/env xini
+#xini 1
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+===
+unsupported-major
+:error
+===
+#xini 2
+x = 1
+---
+scripts none deny HEADER_SILENT
+error XINI0001 1:1
+===
+unsupported-minor
+:error
+===
+#xini 1.9
+x = 1
+---
+scripts none deny HEADER_SILENT
+error XINI0001 1:1
+===
+malformed-version
+:error
+===
+#xini 01
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+error XINI0002 1:1
+===
+marker-with-comment
+:error
+===
+#xini 1 ; note
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+error XINI0002 1:1
+===
+misplaced-marker
+:error
+===
+; note
+#xini 1
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+error XINI0003 2:1
+warning XINI0005 1:1

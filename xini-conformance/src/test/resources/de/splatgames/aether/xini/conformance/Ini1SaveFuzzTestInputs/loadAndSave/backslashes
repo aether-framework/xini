@@ -1,0 +1,7 @@
+a = line\nbreak
+t = \t
+u = \u0041
+q = \"
+dir = C:\temp\
+next = 1
+unc = \\server\share

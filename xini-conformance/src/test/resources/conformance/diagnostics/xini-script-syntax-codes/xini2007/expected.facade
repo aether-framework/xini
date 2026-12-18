@@ -1,0 +1,3 @@
+error XINI2007 mem:/input.xini:3:25-3:27
+error XINI2100 mem:/input.xini:3:28-3:29
+  help: inside `script { }` a line terminator is whitespace; end the item with `;`

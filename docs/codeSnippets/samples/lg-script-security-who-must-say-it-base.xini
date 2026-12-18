@@ -1,0 +1,6 @@
+#xini 1
+#module base
+#scripts allow
+[s]
+pw = "HUSH-pw"
+w = ${ self.pw }

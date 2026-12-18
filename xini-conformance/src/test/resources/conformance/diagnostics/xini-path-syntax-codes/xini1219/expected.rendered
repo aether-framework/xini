@@ -1,0 +1,5 @@
+warning[XINI1219]: section `DEFAULT` is an ordinary section here
+ --> mem:/input.ini:1:2
+  |
+1 | [DEFAULT]
+  |  ^^^^^^^

@@ -1,0 +1,66 @@
+===
+number-long
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 42L }
+---
+===
+number-float
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1.5F }
+---
+===
+number-double
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 30d }
+---
+warning XINI1023 3:8
+===
+duration
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 30s }
+---
+===
+duration-compound
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 1h30min }
+---
+===
+size
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 512MiB }
+---
+===
+size-zero
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 0B }
+---
+===
+unit-literal
+:error
+===
+#xini 1
+#scripts allow
+x = ${ 40t }
+---
+error XINI2211 3:8

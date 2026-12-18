@@ -1,0 +1,16 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "snapshots": [
+    "folding",
+    "outline"
+  ],
+  "editor": {
+    "symbols": {
+      "debug": {
+        "DEBUG": "true",
+        "PROFILE": "dev"
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+#xini 1
+
+top: string = "1"
+
+[s]
+k: string = "v"

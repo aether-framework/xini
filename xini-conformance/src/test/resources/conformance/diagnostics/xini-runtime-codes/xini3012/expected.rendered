@@ -1,0 +1,13 @@
+error[XINI3012]: call depth limit of 200 exceeded
+  |
+  | = help: the limit is set with `ScriptLimits.withMaxCallDepth`
+  | = note: the evaluator reports AN0651
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `f` at mem:/input.xini:3:32
+  | = note: in `f` at mem:/input.xini:3:32
+  | = note: in `f` at mem:/input.xini:3:32
+  | = note: ... 195 frames skipped ...
+  | = note: in `f` at mem:/input.xini:3:32
+  | = note: in `f` at mem:/input.xini:3:32
+  | = note: in `<main>` at mem:/input.xini:4:13

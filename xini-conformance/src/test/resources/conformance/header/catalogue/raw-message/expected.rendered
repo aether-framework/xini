@@ -1,0 +1,7 @@
+warning[XINI1731]: raw \n
+ --> mem:/input.xini:2:1
+  |
+2 | #warning 'raw \n'
+  | ^^^^^^^^^^^^^^^^^
+
+warning: 1 warning emitted

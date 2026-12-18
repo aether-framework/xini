@@ -1,0 +1,9 @@
+#xini 1
+#region network
+[http]
+port = 80
+[https]
+port = 443
+#endregion
+[other]
+x = 1

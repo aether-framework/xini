@@ -1,0 +1,8 @@
+1k = v
+[s]
+#debug = 1
+Port = 1
+port = 2
+[S]
+x = 1
+[t] ; note

@@ -1,0 +1,2 @@
+warning XINI2610 mem:/input.xini:3:8-3:12
+  help: grant writes with `ScriptPolicy.allowWrites`, or below a prefix of `bump` with `allowWritesBelow`

@@ -1,0 +1,4 @@
+r = int computed runs
+s = int computed runs
+lives = {error} computed declared runs
+wait = Ticks data declared

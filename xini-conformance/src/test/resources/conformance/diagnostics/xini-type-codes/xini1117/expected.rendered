@@ -1,0 +1,5 @@
+error[XINI1117]: `char` needs exactly one character, found 0
+ --> mem:/input.xini:2:11
+  |
+2 | c: char = ""
+  |           ^^

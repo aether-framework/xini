@@ -1,0 +1,7 @@
+#xini 1
+flag = true
+port = 8080
+quoted = "8080"
+timeout = 30s
+items = [1, 2]
+map = {a = 1, b = 2}

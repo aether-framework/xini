@@ -1,0 +1,75 @@
+===
+list-08
+:error
+===
+#xini 1
+tags = [alpha, beta]
+---
+error XINI1011 2:9
+error XINI1011 2:16
+===
+list-09
+:error
+===
+#xini 1
+bad = [1, "a"]
+---
+error XINI1012 2:11
+===
+list-10
+:error
+===
+#xini 1
+bad = [1L, 2.5F]
+---
+error XINI1012 2:12
+===
+list-11
+:error
+===
+#xini 1
+ids = [1, 2u8]
+---
+error XINI1011 2:11
+===
+list-12
+:error
+===
+#xini 1
+waves = [20t, 2sec]
+---
+error XINI1011 2:10
+error XINI1011 2:15
+===
+list-13
+:error
+===
+#xini 1
+pattern = [a-z]+
+---
+error XINI1011 2:12
+error XINI0026 2:16
+===
+list-15
+:error
+===
+#xini 1
+unsigned-conflict = [-1, 18446744073709551615]
+---
+error XINI1012 2:26
+===
+list-16
+:error
+===
+#xini 1
+exactness-conflict = [9007199254740993, 2.5]
+---
+error XINI1012 2:41
+===
+list-17
+:error
+===
+#xini 1
+float-conflict = [1e40, 1F]
+---
+error XINI1012 2:25

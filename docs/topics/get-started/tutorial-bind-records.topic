@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-bind-records" title="Bind the configuration to records">
+    <link-summary>Read the server section of the game server into Java records with one call instead of one getter per key.</link-summary>
+    <p>Read the whole <code>[server]</code> section of <code>harbor</code> into Java records with one call. Part 6
+        of seven adds two records and one method; the files stay as they were. The following output is the line the
+        program adds.</p>
+    <code-block lang="plain text" src="samples/tutorial-part6-output.txt"/>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the program and the three files of
+            <a href="tutorial-includes.topic">Split the configuration into files</a>. The files are unchanged
+            since part 5.</p>
+    </chapter>
+    <chapter title="Bind the section" id="bind-the-section">
+        <p>A record holds one component per key. The binding fills it from the section in one call.</p>
+        <procedure title="Bind the server section to records" id="bind-to-records">
+            <step>
+                <p>Add a record for <code>[server.tls]</code>, with one component per key.</p>
+                <code-block lang="java" src="regions/tutorialTls.java"/>
+            </step>
+            <step>
+                <p>Add a record for <code>[server]</code>. Its component <code>tls</code> has a record type, so the binding looks for the sub-section <code>[server.tls]</code> and binds it in the same call.</p>
+                <code-block lang="java" src="regions/tutorialServer.java"/>
+            </step>
+            <step>
+                <p>Add the method. It loads the file with the <tooltip term="loader">loader</tooltip> of part 5 and binds the section by its <tooltip term="path">path</tooltip>.</p>
+                <code-block lang="java" src="regions/tutorialPart6.java"/>
+            </step>
+            <step>
+                <p>Print the result from <code>main</code>, and run the program. The line is the whole record, with the nested record inside.</p>
+                <code-block lang="java" src="regions/tutorialRun6.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="What you see" id="what-you-see">
+        <p>The five getters of the earlier parts have become one call to <code>bind</code>. A wrong type still fails, because each component is read with the type the record declares.</p>
+        <code-block lang="plain text" src="samples/tutorial-part6-output.txt"/>
+    </chapter>
+    <chapter title="Watch out for key names" id="key-names">
+        <p>The key <code>max_players</code> binds the component <code>maxPlayers</code>. The binding tries the component name as written, then its snake-case and its kebab-case spelling.</p>
+        <p>A component that finds none of its spellings fails the bind with
+            <a href="java-api-diagnostics.topic#XINI5051"><code>XINI5051</code></a>, and <code>bind</code> throws
+            <code>XiniBindException</code>. Rename the component or the key. The page of the code lists the other
+            binding rules.</p>
+    </chapter>
+    <chapter title="Complete code of part 6" id="complete-code">
+        <p>The complete code lets you start again from here if a step went wrong. The files of <path>config/</path> are the files of part 5. The following blocks hold the records and the method, which join the class <code>HarborTutorial</code>.</p>
+        <code-block lang="java" src="regions/tutorialTls.java" collapsible="true"
+                    collapsed-title="HarborTutorial.Tls"/>
+        <p>The following block holds <code>HarborTutorial.Server</code>.</p>
+        <code-block lang="java" src="regions/tutorialServer.java" collapsible="true"
+                    collapsed-title="HarborTutorial.Server"/>
+        <p>The following block holds <code>HarborTutorial.part6</code>.</p>
+        <code-block lang="java" src="regions/tutorialPart6.java" collapsible="true"
+                    collapsed-title="HarborTutorial.part6"/>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>You have two records that hold the server settings and a method that fills them with one call. The sub-section <code>[server.tls]</code> becomes a nested record, and the files on disk did not change.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-change-and-save.topic">Change a value and save the file</a>
+        </category>
+        <category ref="tasks">
+            <a href="bind-a-configuration-to-records.topic">Bind a configuration to records</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

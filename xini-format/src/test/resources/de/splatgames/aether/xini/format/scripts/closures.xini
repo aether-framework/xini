@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+[list]
+value = ${ self.items.map(|v| v + 1).filter(|v: int| { v > 1 }) }
+negative = ${ - |x| x }

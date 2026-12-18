@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+#include 'base.xini'
+[a]
+check input_ok = self.n < 10
+check input_small = self.n < 2

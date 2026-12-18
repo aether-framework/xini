@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="use-the-command-line-tool" title="Check and convert files on the command line">
+    <link-summary>Check configuration files in a build, explain a diagnostic code and export values to JSON.</link-summary>
+    <p>Check XINI and INI files in a build, look up a diagnostic code and export values to JSON. Every command runs
+        from one jar and needs only Java.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>Java %java% or later on the <code>PATH</code></li>
+        <li>The command-line jar of XINI</li>
+        <li>A directory of configuration files, such as <path>config</path></li>
+    </list>
+    <include from="lib.topic" element-id="cli-jar-source"/>
+    <p>Every command ends with an exit status that a build script can test. Status 0 means success and 1 means
+        that a file has an error or the command refused its work. A higher status means a wrong command line, an
+        unreadable file or a defect of XINI. <code>xini --help</code> lists the options; <a href="command-line-options.topic">Command-line options</a> describes each of them.</p>
+    <p>The following steps check every <path>.xini</path> and <path>.ini</path> file in <path>config</path>.</p>
+    <procedure title="Check the files of a directory" id="check-a-directory">
+        <step>
+            <p>Confirm that the jar runs.</p>
+            <code-block lang="shell" src="commands/cli-version.sh"/>
+            <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. The command prints
+                <code>xini</code> and the version, such as <code>xini %version%</code>.</p>
+        </step>
+        <step>
+            <p>Check the directory.</p>
+            <code-block lang="shell" src="commands/check.sh"/>
+            <p>Replace <code>XINI_CLI_JAR</code> as before. Exit status 0 without output means that no file has a
+                problem. A problem prints an error block that starts with its code and message, such as
+                <code>error[XINI1000]: string is not closed; missing `"`</code>. The file, line and column follow,
+                and the run ends with exit status 1.</p>
+        </step>
+        <step>
+            <p>Fix each reported error, then run the check again until it ends with exit status 0.</p>
+        </step>
+    </procedure>
+    <chapter title="What the check does" id="what-check-does">
+        <p>Each file is loaded on its own, the way a Java application loads it, with the same diagnostics. Scripts
+            never run during a check, even in a file that asks for them, and no option grants them. A file that asks
+            for <code>allow</code> is still read and type-checked, so a type error in its scripts ends the check with
+            exit status 1. The check does not know the host functions of the application, so it reports no finding
+            about them.</p>
+        <p>An error ends the check with exit status 1. A warning alone ends it with 0, unless you add
+            <code>--werror</code>. Includes resolve in the working directory; set another directory with
+            <code>--root</code>.</p>
+        <p>For a report that another tool reads, add <code>--diagnostic-format json</code> or <code>sarif</code>. No
+            output format shows the value of a <code>secret</code> key.</p>
+    </chapter>
+    <chapter title="Explain a diagnostic code" id="explain-a-code">
+        <p>Every diagnostic carries a code. The following command prints what a code means and how to fix it.</p>
+        <code-block lang="shell" src="commands/explain.sh"/>
+        <p>Replace <code>XINI_CLI_JAR</code> as before. The output is a short text that starts with the line
+            <code># XINI4100</code> and explains the code. Any XINI or Aether Nodes code works, in any letter case.
+            The hint under a reported diagnostic, <code>xini --explain XINI4100</code>, does the same.</p>
+    </chapter>
+    <chapter title="Export values to JSON" id="export-to-json">
+        <p>An export writes the values of each file as JSON, or with <code>--format xini</code> as one flat XINI file.
+            The following file has two secret keys.</p>
+        <code-block lang="ini" src="samples/export-secret-input.xini"/>
+        <p>The value <code>QZJVWKQZJVWK</code> stands for a password. The following command exports every file in
+            <path>config</path> to <path>build/config-json</path>.</p>
+        <code-block lang="shell" src="commands/export-json.sh"/>
+        <p>Replace <code>XINI_CLI_JAR</code> as before. Each file becomes a JSON file with the same base name, such as
+            <path>app.json</path> for <path>app.xini</path>. The export of that file contains the following JSON.</p>
+        <code-block lang="json" src="samples/export-secret-json.json"/>
+        <p>Secret values are written as <code>***</code>. With <code>--secrets omit</code>, secret keys are left out;
+            no option writes their values.</p>
+        <p>A key whose value is a script fails its file with
+            <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>. Add
+            <code>--omit-computed</code> to leave such keys out. A file with errors is not written, and the other
+            files are still exported.</p>
+        <warning>
+            <p>An export removes the files that earlier exports wrote to the same directory and this one does not.
+                Give each export a directory of its own.</p>
+        </warning>
+    </chapter>
+    <p>To turn a plain INI file into a XINI file, use <code>xini migrate</code>; the migration page of the
+        configuration section describes it.</p>
+    <seealso>
+        <category ref="tasks">
+            <a href="format-xini-files.topic">Format XINI files</a>
+            <a href="connect-an-editor-to-the-language-server.topic">Connect an editor to the language server</a>
+            <a href="tooling.topic">Tooling</a>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 Splatgames.de Software and Contributors
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<!--
+    A small application whose build checks its configuration files. The plugin and XINI versions are user properties
+    of the nested build: it.nodes.version and it.xini.version.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example</groupId>
+    <artifactId>inventory-service</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <build>
+        <plugins>
+            <!-- @start region="mavenConfigCheck" -->
+            <plugin>
+                <groupId>de.splatgames.aether.nodes</groupId>
+                <artifactId>aether-nodes-maven-plugin</artifactId>
+                <version>${it.nodes.version}</version>
+                <executions>
+                    <execution>
+                        <id>check-configuration</id>
+                        <!-- The goal binds to generate-sources by default; a check belongs at the start. -->
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Configuration files live with the resources, not in src/main/xini. -->
+                            <sourceDirectories>
+                                <sourceDirectory>src/main/resources</sourceDirectory>
+                            </sourceDirectories>
+                            <!-- The check publishes nothing to compile. -->
+                            <outputKind>RESOURCES</outputKind>
+                        </configuration>
+                    </execution>
+                </executions>
+                <dependencies>
+                    <!-- The XINI check driver is a dependency of the plugin, not of the project. -->
+                    <dependency>
+                        <groupId>de.splatgames.aether.xini</groupId>
+                        <artifactId>xini-cli</artifactId>
+                        <version>${it.xini.version}</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+            <!-- @end -->
+        </plugins>
+    </build>
+</project>

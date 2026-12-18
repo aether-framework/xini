@@ -1,0 +1,447 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.navigation;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileRange;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.KeyRef;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.name.ConfigurationTarget;
+import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.FunctionSignature;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * One load of a provider call with the site indexes of the files it read.
+ *
+ * <p>Indexes are built lazily per file and kept with the model load, so a later request on unchanged files finds them
+ * again; a caller closes the load when its call ends. Every range this type hands out passes the secret
+ * view of its file: a target is either a name site of its file or the start of a whole file, so no response points
+ * into a masked range. Included files are never parsed by the host; their ranges are located through the model's own
+ * text, which {@link XiniEditorLoad#locate(Span)} enters into the host's source map.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+final class NavigationLoad implements AutoCloseable {
+
+    /**
+     * The feature context of the provider call.
+     */
+    private final FeatureContext context;
+
+    /**
+     * The model load.
+     */
+    private final XiniEditorLoad load;
+
+    /**
+     * The resource of the context's own document.
+     */
+    private final ResourceId document;
+
+    /**
+     * What was built for the files of the load so far.
+     */
+    private final Indexes indexes;
+
+    /**
+     * Creates a navigation load.
+     *
+     * @param context the feature context of the provider call
+     * @param load a loaded model load
+     * @param document the resource of the context's own document
+     */
+    private NavigationLoad(@NotNull final FeatureContext context, @NotNull final XiniEditorLoad load,
+                           @NotNull final ResourceId document) {
+        this.context = context;
+        this.load = load;
+        this.document = document;
+        this.indexes = load.kept(Indexes.class, Indexes::new);
+    }
+
+    /**
+     * Opens the load of the context's own document.
+     *
+     * @param context the feature context of the provider call
+     * @return the load, or {@code null} when the document does not resolve or the model did not read it
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    static NavigationLoad open(@NotNull final FeatureContext context) {
+        Objects.requireNonNull(context, "context");
+        context.cancellation().checkCancelled();
+        final XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path());
+        final ResourceId document = load.document();
+        if (!load.isLoaded() || document == null) {
+            load.close();
+            return null;
+        }
+        final XiniDocument read = load.graph().find(document);
+        if (read == null || read.text().length() != context.unit().length()) {
+            load.close();
+            return null;
+        }
+        return new NavigationLoad(context, load, document);
+    }
+
+    /**
+     * Opens the load of another root, which need not read the context's own document.
+     *
+     * <p>Only the files the load read are searched through it; its sites in the context's own document, when it reads
+     * it, are placed like those of any other file.
+     *
+     * @param context the feature context of the provider call
+     * @param root the root of the load
+     * @return the load, or {@code null} when a path does not resolve or the model did not read the root
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    static NavigationLoad openOther(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(root, "root");
+        context.cancellation().checkCancelled();
+        final XiniEditorLoad load = XiniEditorLoad.openShared(context, root);
+        final ResourceId document = load.document();
+        if (!load.isLoaded() || document == null) {
+            load.close();
+            return null;
+        }
+        return new NavigationLoad(context, load, document);
+    }
+
+    /**
+     * Returns the request cancellation.
+     *
+     * @return the context's cancellation
+     */
+    @NotNull
+    Cancellation cancellation() {
+        return this.context.cancellation();
+    }
+
+    /**
+     * Returns the model load.
+     *
+     * @return the load
+     */
+    @NotNull
+    XiniEditorLoad load() {
+        return this.load;
+    }
+
+    /**
+     * Returns the resource of the context's own document.
+     *
+     * @return the document's resource
+     */
+    @NotNull
+    ResourceId document() {
+        return this.document;
+    }
+
+    /**
+     * Returns the site index of a file, building it on first use.
+     *
+     * @param file a file of the load
+     * @return the file's index, empty when the load did not read it
+     */
+    @NotNull
+    SiteIndex index(@NotNull final ResourceId file) {
+        SiteIndex index = this.indexes.sites.get(file);
+        if (index == null) {
+            index = SiteIndex.of(this.load, file);
+            this.indexes.sites.put(file, index);
+        }
+        return index;
+    }
+
+    /**
+     * Returns the elements with a syntax error in the context's own document, finding them on first use.
+     *
+     * @param read the parsed document
+     * @return the broken elements
+     */
+    @NotNull
+    BrokenElements broken(@NotNull final XiniDocument read) {
+        BrokenElements broken = this.indexes.broken.get(this.document);
+        if (broken == null) {
+            broken = BrokenElements.of(this, read);
+            this.indexes.broken.put(this.document, broken);
+        }
+        return broken;
+    }
+
+    /**
+     * Ends the use of the load.
+     */
+    @Override
+    public void close() {
+        this.load.close();
+    }
+
+    /**
+     * Finds the site at a caret offset of the context's own document.
+     *
+     * @param offset UTF-16 offset in the document
+     * @return the site, or {@code null} when none is there
+     */
+    @Nullable
+    Site siteAt(final int offset) {
+        return this.index(this.document).at(offset);
+    }
+
+    /**
+     * Maps a site of the context's own document to its range in the host's text.
+     *
+     * @param site a site of the document
+     * @return the range, or {@code null} when the host cannot place it
+     */
+    @Nullable
+    TextRange ownRange(@NotNull final Site site) {
+        return this.ownRange(site.span());
+    }
+
+    /**
+     * Maps a span of the context's own document to its range in the host's text.
+     *
+     * @param span a model span of the document
+     * @return the range, or {@code null} when the host cannot place it
+     */
+    @Nullable
+    TextRange ownRange(@NotNull final Span span) {
+        final Span host = this.load.hostSpan(span);
+        if (host == null || !host.unit().equals(this.context.unit().id())) {
+            return null;
+        }
+        return TextRange.of(host.start(), host.end());
+    }
+
+    /**
+     * Locates a name in a file of the load.
+     *
+     * @param file the file that holds the name
+     * @param name the key span or section path span
+     * @return the host range, or {@code null} when the span is no name site of the file or cannot be placed
+     */
+    @Nullable
+    FileRange name(@NotNull final ResourceId file, @NotNull final Span name) {
+        return this.index(file).isName(name) ? this.load.locate(name) : null;
+    }
+
+    /**
+     * Locates the start of a file of the load.
+     *
+     * @param file a file of the load
+     * @return the empty host range at the file's start, or {@code null} when the load did not read the file
+     */
+    @Nullable
+    FileRange start(@NotNull final ResourceId file) {
+        final XiniDocument target = this.load.graph().find(file);
+        return target == null ? null : this.load.locate(Span.empty(target.unit().id(), 0));
+    }
+
+    /**
+     * Returns the occurrences of a key in the load, in ascending rank.
+     *
+     * @param path the key path
+     * @return the declaration chain's occurrences
+     */
+    @NotNull
+    @Unmodifiable
+    List<Declaration> occurrences(@NotNull final XiniPath path) {
+        return this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN, new KeyRef(this.load.key(), path))
+                .occurrences();
+    }
+
+    /**
+     * Returns the occurrences a declaration overrides, nearest first.
+     *
+     * @param declaration a declaration of the load
+     * @return the lower occurrences of its chain, empty when it is the lowest or not in the chain
+     */
+    @NotNull
+    List<Declaration> lower(@NotNull final Declaration declaration) {
+        final List<Declaration> occurrences = this.occurrences(declaration.path());
+        for (int index = 0; index < occurrences.size(); index++) {
+            final Declaration occurrence = occurrences.get(index);
+            if (occurrence.resource().equals(declaration.resource())
+                    && occurrence.ordinal() == declaration.ordinal()) {
+                return occurrences.subList(0, index).reversed();
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * Returns every section header of a path in the files of the load, in graph order.
+     *
+     * @param path the section path
+     * @return the section declarations
+     */
+    @NotNull
+    List<SectionDeclaration> sections(@NotNull final XiniPath path) {
+        final List<SectionDeclaration> found = new ArrayList<>();
+        for (final XiniDocument file : this.load.graph().documents()) {
+            this.cancellation().checkCancelled();
+            final ResourceId resource = file.unit().resource();
+            if (resource == null) {
+                continue;
+            }
+            for (final SectionDeclaration section : this.load.evaluator()
+                    .get(XiniModelQueries.FILE_ENTRIES, new FileKey(this.load.key(), resource)).sections()) {
+                if (section.path().equals(path)) {
+                    found.add(section);
+                }
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Returns the occurrences of the key a read names, the winner first and then from the top down.
+     *
+     * @param target the key the read names
+     * @return the declarations, empty when the key is not defined
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    List<Declaration> readTargets(@NotNull final ConfigurationTarget.Key target) {
+        final List<Declaration> found = new ArrayList<>();
+        for (final Declaration occurrence : this.occurrences(target.path())) {
+            if (target.definingFile() == null || target.definingFile().equals(occurrence.resource())) {
+                found.add(occurrence);
+            }
+        }
+        if (found.isEmpty()) {
+            return found;
+        }
+        final List<Declaration> ordered = new ArrayList<>(found.size());
+        ordered.add(found.getLast());
+        ordered.addAll(found.subList(0, found.size() - 1));
+        return ordered;
+    }
+
+    /**
+     * Finds the declaration of a script item among the items of its file.
+     *
+     * @param item the item
+     * @return the declaration, or {@code null} when the load did not read the item's file
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    ScriptItems.Declaration declaration(@NotNull final XiniSymbol.Item item) {
+        if (this.load.graph().find(item.file()) == null) {
+            return null;
+        }
+        final ScriptItems items = this.load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS,
+                new FileKey(this.load.key(), item.file()));
+        for (final ScriptItems.Declaration declaration : items.declarations()) {
+            if (declaration.symbol().equals(item)) {
+                return declaration;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Builds the hover of a script item: what it is, its signature when it is a function, and where it is declared.
+     *
+     * @param item the item
+     * @return the hover text, or {@code null} when the declaration is not found
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String itemHover(@NotNull final XiniSymbol.Item item) {
+        final ScriptItems.Declaration declaration = this.declaration(item);
+        final XiniDocument file = this.load.graph().find(item.file());
+        final String name = ScriptSites.nameOf(this.load, item);
+        if (declaration == null || file == null || name == null) {
+            return null;
+        }
+        final FunctionSignature signature = item.kind() == ItemKind.FN || item.kind() == ItemKind.EXTERN_FN
+                ? this.load.evaluator().get(XiniScriptQueries.TYPE_TABLE, this.load.key()).signature(item)
+                : null;
+        final int line = file.unit().text().lines().lineOf(declaration.nameSpan().start()) + 1;
+        return HoverText.item(item.kind().phrase(), name, signature, item.file(), line);
+    }
+
+    /**
+     * Returns the one-based line of a span's start in a file of the load.
+     *
+     * @param file the file
+     * @param span a span in the file's model unit
+     * @return the line, or {@code null} when the load did not read the file or the span lies elsewhere
+     */
+    @Nullable
+    Integer line(@NotNull final ResourceId file, @NotNull final Span span) {
+        final XiniDocument read = this.load.graph().find(file);
+        if (read == null || !span.unit().equals(read.unit().id()) || span.start() > read.text().length()) {
+            return null;
+        }
+        return read.unit().text().lines().lineOf(span.start()) + 1;
+    }
+
+    /**
+     * What is built per file and kept with the model load.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private static final class Indexes {
+
+        /**
+         * The site indexes by file.
+         */
+        private final Map<ResourceId, SiteIndex> sites = new HashMap<>();
+
+        /**
+         * The elements with a syntax error by file.
+         */
+        private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
+
+        /**
+         * Creates an empty set of indexes.
+         */
+        private Indexes() {
+        }
+    }
+}

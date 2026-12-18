@@ -1,0 +1,244 @@
+===
+name-01
+:ok
+===
+#xini 1
+my_key = 1
+---
+my_key = int 1
+===
+name-02
+:ok
+===
+#xini 1
+myKey = 1
+---
+myKey = int 1
+===
+name-03
+:ok
+===
+#xini 1
+my-key = 1
+---
+my-key = int 1
+===
+name-04
+:ok
+===
+#xini 1
+größe = 1
+---
+gr\u{00F6}\u{00DF}e = int 1
+===
+name-05
+:ok
+===
+#xini 1
+_tmp = 1
+---
+_tmp = int 1
+===
+name-06
+:ok
+===
+#xini 1
+2fa = 1
+---
+2fa = int 1
+===
+name-07
+:ok
+===
+#xini 1
+x1 = 1
+---
+x1 = int 1
+===
+name-08
+:ok
+===
+#xini 1
+read-only = 1
+---
+read-only = int 1
+===
+name-09
+:ok
+===
+#xini 1
+1 = 1
+---
+1 = int 1
+===
+name-10
+:ok
+===
+#xini 1
+9 = 1
+---
+9 = int 1
+===
+name-11
+:ok
+===
+#xini 1
+_ = 1
+---
+_ = int 1
+===
+name-12
+:ok
+===
+#xini 1
+a- = 1
+---
+a- = int 1
+===
+name-22
+:ok
+===
+#xini 1
+a٣ = 1
+---
+a\u{0663} = int 1
+===
+name-24
+:ok
+===
+#xini 1
+a·b = 1
+---
+a\u{00B7}b = int 1
+===
+name-26
+:ok
+===
+#xini 1
+aͅ = 1
+---
+a\u{0345} = int 1
+===
+name-28
+:ok
+===
+#xini 1
+a· = 1
+---
+a\u{00B7} = int 1
+warning XINI1206 2:1
+===
+name-29
+:ok
+===
+#xini 1
+ß = 1
+---
+\u{00DF} = int 1
+===
+name-30
+:ok
+===
+#xini 1
+aß = 1
+---
+a\u{00DF} = int 1
+===
+name-31
+:ok
+===
+#xini 1
+ͺ = 1
+---
+\u{037A} = int 1
+===
+name-32
+:ok
+===
+#xini 1
+aͺ = 1
+---
+a\u{037A} = int 1
+===
+name-33
+:ok
+===
+#xini 1
+℘ = 1
+---
+\u{2118} = int 1
+===
+name-34
+:ok
+===
+#xini 1
+a℘ = 1
+---
+a\u{2118} = int 1
+===
+name-35
+:ok
+===
+#xini 1
+℮ = 1
+---
+\u{212E} = int 1
+===
+name-36
+:ok
+===
+#xini 1
+a℮ = 1
+---
+a\u{212E} = int 1
+===
+name-37
+:ok
+===
+#xini 1
+𐐀 = 1
+---
+\u{10400} = int 1
+===
+name-38
+:ok
+===
+#xini 1
+a𐐀 = 1
+---
+a\u{10400} = int 1
+===
+name-57
+:ok
+===
+#xini 1
+é = 1
+---
+\u{00E9} = int 1
+warning XINI1206 2:1
+===
+name-58
+:ok
+===
+#xini 1
+Å = 1
+---
+\u{00C5} = int 1
+warning XINI1206 2:1
+===
+name-59
+:ok
+===
+#xini 1
+Ω = 1
+---
+\u{03A9} = int 1
+warning XINI1206 2:1
+===
+name-60
+:ok
+===
+#xini 1
+ﬁ = 1
+---
+\u{FB01} = int 1

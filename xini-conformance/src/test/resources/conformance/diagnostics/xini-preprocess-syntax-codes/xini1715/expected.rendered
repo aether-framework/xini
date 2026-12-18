@@ -1,0 +1,9 @@
+error[XINI1715]: entry after a conditional group that contains a section header; repeat the section header
+ --> mem:/input.xini:6:1
+  |
+5 | #endif
+  | ------ the section is undetermined after this group
+6 | k = 1
+  | ^
+  |
+  | = help: repeat the section header after `#endif`

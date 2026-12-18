@@ -1,0 +1,30 @@
+FILE@0..36
+  SECTION@0..18
+    SECTION_HEADER@0..9
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..7 "Server"
+      R_BRACKET@7..8 "]"
+      NEWLINE@8..9 "\n"
+    ENTRY@9..18
+      KEY_TEXT@9..13 "Host"
+      WHITESPACE@13..14 " "
+      EQUALS@14..15 "="
+      WHITESPACE@15..16 " "
+      PLAIN_VALUE@16..18
+        BARE_VALUE@16..17 "a"
+        NEWLINE@17..18 "\n"
+  SECTION@18..36
+    SECTION_HEADER@18..27
+      L_BRACKET@18..19 "["
+      SECTION_TEXT@19..25 "server"
+      R_BRACKET@25..26 "]"
+      NEWLINE@26..27 "\n"
+    ENTRY@27..36
+      KEY_TEXT@27..31 "Host"
+      WHITESPACE@31..32 " "
+      EQUALS@32..33 "="
+      WHITESPACE@33..34 " "
+      PLAIN_VALUE@34..36
+        BARE_VALUE@34..35 "b"
+        NEWLINE@35..36 "\n"
+  EOF@36..36 ""

@@ -1,0 +1,1 @@
+{"level": "ini", "profile": "windows", "expect": "ok", "snapshots": ["model", "diagnostics"]}

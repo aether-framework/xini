@@ -1,0 +1,579 @@
+# Public and protected API of xini-store as compiled: one block per type, members indented. Generated, never edited.
+# A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+experimental public final class de.splatgames.aether.xini.store.ChangeLog @ApiStatus.Experimental
+    public static final field MAX_SIZE: int = 65536
+    public method changes(): java.util.List<PendingChange>
+    public method changesFor(de.splatgames.aether.nodes.source.ResourceId): java.util.List<PendingChange>
+    public method contains(de.splatgames.aether.xini.model.path.XiniPath): boolean
+    public static method empty(): ChangeLog
+    public method equals(@Nullable java.lang.Object): boolean
+    public method files(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
+    public method find(de.splatgames.aether.xini.model.path.XiniPath): @Nullable PendingChange
+    public method hashCode(): int
+    public method isEmpty(): boolean
+    public method paths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method size(): int
+    public method toBuilder(): ChangeLog$Builder
+    public method toString(): java.lang.String
+    public method with(PendingChange): ChangeLog
+    public method withCommentPolicy(de.splatgames.aether.xini.store.plan.CommentPolicy): ChangeLog
+    public method without(de.splatgames.aether.xini.model.path.XiniPath): ChangeLog
+    public method withoutTargetsIn(java.util.Collection<de.splatgames.aether.nodes.source.ResourceId>): ChangeLog
+
+experimental public static final class de.splatgames.aether.xini.store.ChangeLog$Builder @ApiStatus.Experimental
+    public method build(): ChangeLog
+    public method find(de.splatgames.aether.xini.model.path.XiniPath): @Nullable PendingChange
+    public method record(PendingChange): ChangeLog$Builder
+    public method remove(de.splatgames.aether.xini.model.path.XiniPath): ChangeLog$Builder
+    public method size(): int
+
+experimental public final class de.splatgames.aether.xini.store.EditPlanner @ApiStatus.Experimental
+    public static method builder(de.splatgames.aether.nodes.pipeline.query.QueryEvaluator, de.splatgames.aether.xini.model.query.LoadKey): EditPlanner$Builder
+    public method files(): java.util.List<de.splatgames.aether.xini.model.source.XiniFileImage>
+    public method isSecret(de.splatgames.aether.xini.model.path.XiniPath): boolean
+    public method planRemove(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.store.plan.CommentPolicy, ChangeLog): PlanResult
+    public method planRemove(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.store.plan.CommentPolicy, ChangeLog, de.splatgames.aether.nodes.control.Cancellation): PlanResult
+    public method planReplaceScript(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue, ChangeLog): PlanResult
+    public method planReplaceScript(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue, ChangeLog, de.splatgames.aether.nodes.control.Cancellation): PlanResult
+    public method planSet(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue, ChangeLog): PlanResult
+    public method planSet(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue, ChangeLog, @Nullable de.splatgames.aether.xini.model.source.XiniFileImage, de.splatgames.aether.nodes.control.Cancellation): PlanResult
+    public method writability(de.splatgames.aether.xini.model.path.XiniPath): XiniWritability
+    public method writability(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.nodes.control.Cancellation): XiniWritability
+
+experimental public static final class de.splatgames.aether.xini.store.EditPlanner$Builder @ApiStatus.Experimental
+    public method build(): EditPlanner
+    public method fileStore(de.splatgames.aether.xini.store.io.XiniFileStore): EditPlanner$Builder
+    public method policy(XiniWritePolicy): EditPlanner$Builder
+    public method readOnly(java.util.Collection<de.splatgames.aether.nodes.source.ResourceId>): EditPlanner$Builder
+    public method scriptItems(java.util.Collection<de.splatgames.aether.xini.model.path.XiniPath>): EditPlanner$Builder
+
+experimental public final class de.splatgames.aether.xini.store.PendingChange @ApiStatus.Experimental
+    public method comments(): @Nullable de.splatgames.aether.xini.store.plan.CommentPolicy
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method isSecret(): boolean
+    public method kind(): XiniWriteRequest$Kind
+    public method notes(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method spelling(): @Nullable java.lang.String
+    public method targets(): java.util.List<de.splatgames.aether.xini.store.plan.WriteTarget>
+    public method toString(): java.lang.String
+    public method value(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+
+experimental public final class de.splatgames.aether.xini.store.PlanResult @ApiStatus.Experimental
+    public method applyTo(ChangeLog$Builder): ChangeLog$Builder
+    public method applyTo(ChangeLog): ChangeLog
+    public method change(): @Nullable PendingChange
+    public method diagnostics(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public method isRefused(): boolean
+    public method outcome(): PlanResult$Outcome
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method toString(): java.lang.String
+    public method writability(): XiniWritability
+
+experimental public enum de.splatgames.aether.xini.store.PlanResult$Outcome @ApiStatus.Experimental
+    constant PLANNED
+    constant REVERTED
+    constant UNCHANGED
+    constant VOLATILE
+    constant REFUSED
+    public static method valueOf(java.lang.String): PlanResult$Outcome
+    public static method values(): PlanResult$Outcome[]
+
+experimental public final class de.splatgames.aether.xini.store.SavePlan @ApiStatus.Experimental
+    public method diagnostics(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public method files(): java.util.List<SavePlan$FilePlan>
+    public method hasErrors(): boolean
+    public method isEmpty(): boolean
+    public method load(): de.splatgames.aether.xini.model.query.LoadKey
+    public method log(): ChangeLog
+    public method root(): SavePlan$FilePlan
+    public method toString(): java.lang.String
+
+experimental public static final class de.splatgames.aether.xini.store.SavePlan$Edit @ApiStatus.Experimental
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method isMasked(): boolean
+    public method length(): int
+    public method line(): int
+    public method offset(): int
+    public method replacement(): java.lang.String
+    public method toString(): java.lang.String
+
+experimental public static final class de.splatgames.aether.xini.store.SavePlan$FilePlan @ApiStatus.Experimental
+    public method after(): @Nullable de.splatgames.aether.xini.model.source.XiniFileImage
+    public method before(): de.splatgames.aether.xini.model.source.XiniFileImage
+    public method diagnostics(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public method edits(): java.util.List<SavePlan$Edit>
+    public method expected(): de.splatgames.aether.xini.store.io.FileFingerprint
+    public method isChanged(): boolean
+    public method isDirty(): boolean
+    public method path(): @Nullable java.nio.file.Path
+    public method paths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method planned(): @Nullable de.splatgames.aether.xini.store.io.FileFingerprint
+    public method resource(): de.splatgames.aether.nodes.source.ResourceId
+    public method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.store.SaveResult @ApiStatus.Experimental
+    public method changed(): boolean
+    public method diagnostics(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public method files(): java.util.List<SaveResult$FileResult>
+    public method isCancelled(): boolean
+    public method isSuccess(): boolean
+    public method toString(): java.lang.String
+    public method written(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
+
+experimental public static final class de.splatgames.aether.xini.store.SaveResult$FileResult @ApiStatus.Experimental
+    public method afterHash(): @Nullable java.lang.String
+    public method beforeHash(): java.lang.String
+    public method currentHash(): @Nullable java.lang.String
+    public method diagnostics(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public method edits(): java.util.List<SavePlan$Edit>
+    public method image(): @Nullable de.splatgames.aether.xini.model.source.XiniFileImage
+    public method paths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method resource(): de.splatgames.aether.nodes.source.ResourceId
+    public method status(): SaveResult$Status
+    public method target(): @Nullable java.nio.file.Path
+    public method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.store.SaveResult$Status @ApiStatus.Experimental
+    constant WRITTEN
+    constant WRITTEN_IN_PLACE
+    constant UNCHANGED
+    constant CONFLICT
+    constant FAILED
+    constant NOT_ATTEMPTED
+    public static method valueOf(java.lang.String): SaveResult$Status
+    public static method values(): SaveResult$Status[]
+
+stable public final class de.splatgames.aether.xini.store.XiniSaveOptions
+    public static final field DEFAULT_RETRIES: int = 4
+    public static final field MAX_RETRIES: int = 16
+    public method commentRemoval(): XiniSaveOptions$CommentRemoval
+    public method conflict(): XiniSaveOptions$Conflict
+    public static method defaults(): XiniSaveOptions
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method inPlaceFallback(): boolean
+    public method retries(): int
+    public method toString(): java.lang.String
+    public method withCommentRemoval(XiniSaveOptions$CommentRemoval): XiniSaveOptions
+    public method withConflict(XiniSaveOptions$Conflict): XiniSaveOptions
+    public method withInPlaceFallback(boolean): XiniSaveOptions
+    public method withRetries(int): XiniSaveOptions
+
+stable public enum de.splatgames.aether.xini.store.XiniSaveOptions$CommentRemoval
+    constant ATTACHED
+    constant SAME_LINE
+    constant NONE
+    public static method valueOf(java.lang.String): XiniSaveOptions$CommentRemoval
+    public static method values(): XiniSaveOptions$CommentRemoval[]
+
+stable public enum de.splatgames.aether.xini.store.XiniSaveOptions$Conflict
+    constant FAIL
+    constant MERGE
+    constant OVERWRITE
+    public static method valueOf(java.lang.String): XiniSaveOptions$Conflict
+    public static method values(): XiniSaveOptions$Conflict[]
+
+experimental public final class de.splatgames.aether.xini.store.XiniStore @ApiStatus.Experimental
+    public static method builder(): XiniStore$Builder
+    public static method disk(): XiniStore
+    public method fileStore(): de.splatgames.aether.xini.store.io.XiniFileStore
+    public method plan(de.splatgames.aether.nodes.pipeline.query.QueryEvaluator, de.splatgames.aether.xini.model.query.LoadKey, ChangeLog): SavePlan
+    public method plan(de.splatgames.aether.nodes.pipeline.query.QueryEvaluator, de.splatgames.aether.xini.model.query.LoadKey, ChangeLog, de.splatgames.aether.nodes.control.Cancellation): SavePlan
+    public method planDocument(de.splatgames.aether.nodes.pipeline.query.QueryEvaluator, de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.model.load.XiniDocument, de.splatgames.aether.nodes.control.Cancellation): SavePlan
+    public static method prospect(de.splatgames.aether.nodes.pipeline.query.QueryEvaluator, de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.model.load.LoadLimits, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.source.XiniFileImage>, de.splatgames.aether.nodes.control.Cancellation): de.splatgames.aether.nodes.pipeline.query.QueryEvaluator
+    public static method prospect(de.splatgames.aether.nodes.pipeline.query.QueryEvaluator, de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.model.load.LoadLimits, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.source.XiniFileImage>, de.splatgames.aether.nodes.control.Cancellation, java.util.function.Consumer<? super de.splatgames.aether.nodes.pipeline.query.QueryEvaluator$Builder>): de.splatgames.aether.nodes.pipeline.query.QueryEvaluator
+    public static method prospect(de.splatgames.aether.nodes.pipeline.query.QueryEvaluator, de.splatgames.aether.xini.model.query.LoadKey, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.source.XiniFileImage>, de.splatgames.aether.nodes.control.Cancellation): de.splatgames.aether.nodes.pipeline.query.QueryEvaluator
+    public method save(SavePlan, XiniSaveOptions): SaveResult
+    public method save(SavePlan, XiniSaveOptions, de.splatgames.aether.nodes.control.Cancellation): SaveResult
+    public method saveTo(SavePlan, java.nio.file.Path, XiniSaveOptions, de.splatgames.aether.nodes.control.Cancellation): SaveResult
+
+experimental public static final class de.splatgames.aether.xini.store.XiniStore$Builder @ApiStatus.Experimental
+    public method build(): XiniStore
+    public method fileStore(de.splatgames.aether.xini.store.io.XiniFileStore): XiniStore$Builder
+    public method paths(java.util.function.Function<? super de.splatgames.aether.nodes.source.ResourceId, ? extends java.nio.file.Path>): XiniStore$Builder
+
+stable public enum de.splatgames.aether.xini.store.XiniWritability
+    constant WRITABLE
+    constant VOLATILE_ONLY
+    constant READ_ONLY
+    constant COMPUTED
+    constant SOURCE_IS_RESOURCE
+    constant SOURCE_NOT_WRITABLE
+    constant SOURCE_NOT_REPRODUCIBLE
+    constant REFUSED_BY_POLICY
+    public method canSet(): boolean
+    public method isSourceVerdict(): boolean
+    public static method valueOf(java.lang.String): XiniWritability
+    public static method values(): XiniWritability[]
+
+experimental public final class de.splatgames.aether.xini.store.XiniWriteDecision @ApiStatus.Experimental
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
+    public method kind(): XiniWriteDecision$Kind
+    public static method proceed(): XiniWriteDecision
+    public method reason(): @Nullable java.lang.String
+    public static method refuse(java.lang.String): XiniWriteDecision
+    public method target(): @Nullable de.splatgames.aether.xini.model.source.XiniFileImage
+    public method toString(): java.lang.String
+    public static method writeTo(de.splatgames.aether.xini.model.source.XiniFileImage): XiniWriteDecision
+
+experimental public enum de.splatgames.aether.xini.store.XiniWriteDecision$Kind @ApiStatus.Experimental
+    constant PROCEED
+    constant WRITE_TO
+    constant REFUSE
+    public static method valueOf(java.lang.String): XiniWriteDecision$Kind
+    public static method values(): XiniWriteDecision$Kind[]
+
+experimental public interface de.splatgames.aether.xini.store.XiniWritePolicy @ApiStatus.Experimental @ApiStatus.OverrideOnly
+    public method decide(XiniWriteRequest): XiniWriteDecision
+    public static method definingFile(): XiniWritePolicy
+    public static method rootOnly(): XiniWritePolicy
+    public static method rootOverride(): XiniWritePolicy
+
+experimental public interface de.splatgames.aether.xini.store.XiniWriteRequest @ApiStatus.Experimental @ApiStatus.NonExtendable
+    public method defaultTarget(): @Nullable de.splatgames.aether.xini.model.source.XiniFileImage
+    public method definingFile(): @Nullable de.splatgames.aether.xini.model.source.XiniFileImage
+    public method definingFiles(): java.util.List<de.splatgames.aether.xini.model.source.XiniFileImage>
+    public method files(): java.util.List<de.splatgames.aether.xini.model.source.XiniFileImage>
+    public method kind(): XiniWriteRequest$Kind
+    public method modifiers(): java.util.Set<de.splatgames.aether.xini.model.modifier.XiniModifier>
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method writability(de.splatgames.aether.xini.model.source.XiniFileImage): XiniWritability
+
+experimental public enum de.splatgames.aether.xini.store.XiniWriteRequest$Kind @ApiStatus.Experimental
+    constant UPDATE
+    constant INSERT
+    constant REMOVE
+    constant REPLACE_SCRIPT
+    public static method valueOf(java.lang.String): XiniWriteRequest$Kind
+    public static method values(): XiniWriteRequest$Kind[]
+
+stable public enum de.splatgames.aether.xini.store.diagnostic.XiniExportCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant COMPUTED_NOT_EVALUABLE
+    constant COMPUTED_VALUE_MISSING
+    constant SCRIPT_SOURCE_UNAVAILABLE
+    constant VALUE_NOT_EXPORTABLE
+    constant SNAPSHOT_INCOMPLETE
+    constant EXPORT_TOO_LARGE
+    constant SCRIPT_ITEM_NOT_CARRIED
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniExportCodes
+    public static method values(): XiniExportCodes[]
+
+stable public enum de.splatgames.aether.xini.store.diagnostic.XiniSaveCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant FILE_CHANGED_ON_DISK
+    constant FILE_DELETED
+    constant REPLACE_REFUSED
+    constant NOT_ATOMIC
+    constant WRITE_FAILED
+    constant REPARSE_MISMATCH
+    constant VALUE_MISMATCH
+    constant WRITTEN_IN_PLACE
+    constant EDIT_IN_CONDITIONAL_BRANCH
+    constant SAVE_INCOMPLETE
+    constant EXTERNAL_CHANGE_OVERWRITTEN
+    constant STILL_DEFINED_IN_INACTIVE_BRANCH
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniSaveCodes
+    public static method values(): XiniSaveCodes[]
+
+stable public enum de.splatgames.aether.xini.store.diagnostic.XiniWriteCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant READ_ONLY
+    constant TYPE_MISMATCH
+    constant NOT_SETTABLE
+    constant NOT_WRITABLE
+    constant REFUSED_BY_POLICY
+    constant NOT_INI_TEXT
+    constant UNENCODABLE
+    constant REQUIRED
+    constant OUTSIDE_GRAPH
+    constant DEPRECATED_WRITTEN
+    constant QUANTITY_TYPE_UNNAMED
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniWriteCodes
+    public static method values(): XiniWriteCodes[]
+
+experimental public interface de.splatgames.aether.xini.store.document.XiniDocumentEditor @ApiStatus.Experimental @ApiStatus.NonExtendable
+    public method add(java.lang.String, java.lang.Object, de.splatgames.aether.xini.model.modifier.XiniModifier...): void
+    public method addModifier(java.lang.String, de.splatgames.aether.xini.model.modifier.XiniModifier): void
+    public method addSectionModifier(java.lang.String, de.splatgames.aether.xini.model.modifier.XiniModifier): void
+    public method atLine(int): XiniDocumentEditor
+    public static method edit(de.splatgames.aether.xini.model.load.XiniDocument, java.util.function.Consumer<? super XiniDocumentEditor>): de.splatgames.aether.xini.model.load.XiniDocument
+    public static method edit(de.splatgames.aether.xini.model.load.XiniDocument, java.util.function.Consumer<? super XiniDocumentEditor>, de.splatgames.aether.nodes.control.Cancellation): de.splatgames.aether.xini.model.load.XiniDocument
+    public method remove(java.lang.String, de.splatgames.aether.xini.store.plan.CommentPolicy): void
+    public method removeModifier(java.lang.String, de.splatgames.aether.xini.model.modifier.XiniModifier): void
+    public method removeSectionModifier(java.lang.String, de.splatgames.aether.xini.model.modifier.XiniModifier): void
+    public method setComment(java.lang.String, java.util.List<java.lang.String>): void
+    public method setLiteral(java.lang.String, java.lang.String): void
+    public method setValue(java.lang.String, java.lang.Object): void
+
+experimental public sealed interface de.splatgames.aether.xini.store.export.ExportContent permits ExportContent$Value, ExportContent$Redacted, ExportContent$Source @ApiStatus.Experimental
+
+experimental public record de.splatgames.aether.xini.store.export.ExportContent$Redacted implements ExportContent @ApiStatus.Experimental
+    public constructor()
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.store.export.ExportContent$Source implements ExportContent @ApiStatus.Experimental
+    component body
+    public constructor(java.lang.String)
+    public method body(): java.lang.String
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.store.export.ExportContent$Value implements ExportContent @ApiStatus.Experimental
+    component value
+    public constructor(de.splatgames.aether.xini.model.value.XiniValue)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method toString(): java.lang.String
+    public method value(): de.splatgames.aether.xini.model.value.XiniValue
+
+experimental public final class de.splatgames.aether.xini.store.export.ExportDocument @ApiStatus.Experimental
+    public method entries(): java.util.List<ExportEntry>
+    public method hasScript(): boolean
+    public method options(): XiniExport
+    public method quantityName(de.splatgames.aether.xini.model.type.XiniType): java.lang.String
+    public method quantityTypes(): java.util.List<de.splatgames.aether.xini.model.type.XiniType>
+    public method runsScript(): boolean
+    public method sections(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.store.export.ExportEntry @ApiStatus.Experimental
+    public method content(): ExportContent
+    public method modifiers(): de.splatgames.aether.xini.model.modifier.ModifierSet
+    public method origin(): de.splatgames.aether.xini.model.XiniOrigin
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method toString(): java.lang.String
+    public method type(): @Nullable de.splatgames.aether.xini.model.type.XiniType
+
+experimental public final class de.splatgames.aether.xini.store.export.ExportResult @ApiStatus.Experimental
+    public method diagnostics(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public method isWritten(): boolean
+    public static method refused(java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>): ExportResult
+    public method text(): java.lang.String
+    public method toString(): java.lang.String
+    public method utf8(): byte[]
+    public static method written(java.lang.String): ExportResult
+
+experimental public interface de.splatgames.aether.xini.store.export.ExportSink @ApiStatus.Experimental
+    public static method flatXini(): ExportSink
+    public static method json(): ExportSink
+    public method write(ExportDocument, de.splatgames.aether.nodes.control.Cancellation): ExportResult @ApiStatus.OverrideOnly
+
+experimental public interface de.splatgames.aether.xini.store.export.ExportValues @ApiStatus.Experimental @ApiStatus.OverrideOnly
+    public static final field NONE: ExportValues
+    public default method current(de.splatgames.aether.xini.model.entry.ResolvedEntry): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+    public default method evaluate(de.splatgames.aether.xini.model.entry.ResolvedEntry): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+    public default method scriptReferences(de.splatgames.aether.xini.model.entry.ResolvedEntry): java.util.List<de.splatgames.aether.xini.model.entry.ScriptReference>
+
+stable public final class de.splatgames.aether.xini.store.export.XiniExport
+    public static final field DEFAULT_MAX_LENGTH: int = 67108864
+    public method computed(): XiniExport$Computed
+    public method equals(@Nullable java.lang.Object): boolean
+    public static method flatXini(): XiniExport
+    public method format(): XiniExport$Format
+    public method hashCode(): int
+    public method indent(): int
+    public static method json(): XiniExport
+    public method maxLength(): int
+    public method order(): XiniExport$Order
+    public method origins(): boolean
+    public method secrets(): XiniExport$Secrets
+    public method toString(): java.lang.String
+    public method volatileValues(): XiniExport$VolatileValues
+    public method withComputed(XiniExport$Computed): XiniExport
+    public method withIndent(int): XiniExport
+    public method withMaxLength(int): XiniExport
+    public method withOrder(XiniExport$Order): XiniExport
+    public method withOrigins(boolean): XiniExport
+    public method withSecrets(XiniExport$Secrets): XiniExport
+    public method withVolatileValues(XiniExport$VolatileValues): XiniExport
+
+stable public enum de.splatgames.aether.xini.store.export.XiniExport$Computed
+    constant EVALUATE
+    constant SOURCE
+    constant OMIT
+    public static method valueOf(java.lang.String): XiniExport$Computed
+    public static method values(): XiniExport$Computed[]
+
+stable public enum de.splatgames.aether.xini.store.export.XiniExport$Format
+    constant JSON
+    constant FLAT_XINI
+    public static method valueOf(java.lang.String): XiniExport$Format
+    public static method values(): XiniExport$Format[]
+
+stable public enum de.splatgames.aether.xini.store.export.XiniExport$Order
+    constant SOURCE
+    constant SORTED
+    public static method valueOf(java.lang.String): XiniExport$Order
+    public static method values(): XiniExport$Order[]
+
+stable public enum de.splatgames.aether.xini.store.export.XiniExport$Secrets
+    constant REDACT
+    constant OMIT
+    constant REVEAL
+    public static method valueOf(java.lang.String): XiniExport$Secrets
+    public static method values(): XiniExport$Secrets[]
+
+stable public enum de.splatgames.aether.xini.store.export.XiniExport$VolatileValues
+    constant FILE
+    constant CURRENT
+    public static method valueOf(java.lang.String): XiniExport$VolatileValues
+    public static method values(): XiniExport$VolatileValues[]
+
+experimental public final class de.splatgames.aether.xini.store.export.XiniExporter @ApiStatus.Experimental
+    public static method export(de.splatgames.aether.xini.model.XiniResolvedSnapshot, ExportValues, XiniExport, de.splatgames.aether.nodes.control.Cancellation): ExportResult
+    public static method export(de.splatgames.aether.xini.model.XiniResolvedSnapshot, ExportValues, XiniExport, ExportSink, de.splatgames.aether.nodes.control.Cancellation): ExportResult
+
+experimental public final class de.splatgames.aether.xini.store.io.AtomicFileWriter
+    public static final field DEFAULT_RETRIES: int = 4
+    public static final field MAX_RETRIES: int = 16
+    public static method delayMillis(int): long
+    public method inPlaceFallback(): boolean
+    public static method of(XiniFileStore): AtomicFileWriter
+    public method retries(): int
+    public method store(): XiniFileStore
+    public method withCancellation(java.util.function.BooleanSupplier): AtomicFileWriter
+    public method withInPlaceFallback(boolean): AtomicFileWriter
+    public method withRetries(int): AtomicFileWriter
+    public method write(java.nio.file.Path, byte[]): WriteOutcome
+
+experimental public final class de.splatgames.aether.xini.store.io.ChangeProbe
+    public static final field DEFAULT_MAX_BYTES: long = 1048576
+    public method check(java.nio.file.Path, FileFingerprint): ChangeProbe$Result
+    public method maxBytes(): long
+    public static method of(XiniFileStore): ChangeProbe
+    public method withCancellation(java.util.function.BooleanSupplier): ChangeProbe
+    public method withMaxBytes(long): ChangeProbe
+
+experimental public static final class de.splatgames.aether.xini.store.io.ChangeProbe$Result
+    public method current(): @Nullable FileFingerprint
+    public method expected(): FileFingerprint
+    public method file(): java.nio.file.Path
+    public method isUnchanged(): boolean
+    public method reason(): @Nullable java.lang.String
+    public method state(): ChangeProbe$State
+    public method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.store.io.ChangeProbe$State
+    constant UNCHANGED
+    constant CHANGED
+    constant MISSING
+    constant UNREADABLE
+    constant ABORTED
+    public static method valueOf(java.lang.String): ChangeProbe$State
+    public static method values(): ChangeProbe$State[]
+
+experimental public record de.splatgames.aether.xini.store.io.FileFingerprint
+    component size
+    component sha256
+    public constructor(long, java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public static method of(byte[]): FileFingerprint
+    public method sha256(): java.lang.String
+    public method size(): long
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.store.io.WriteOutcome
+    public method attempts(): int
+    public method cause(): @Nullable java.io.IOException
+    public method failure(): @Nullable WriteOutcome$Failure
+    public method fingerprint(): @Nullable FileFingerprint
+    public method isWritten(): boolean
+    public method leftover(): @Nullable java.nio.file.Path
+    public method reason(): @Nullable java.lang.String
+    public method status(): WriteOutcome$Status
+    public method target(): java.nio.file.Path
+    public method targetUntouched(): boolean
+    public method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.store.io.WriteOutcome$Failure
+    constant NOT_WRITABLE
+    constant IO_ERROR
+    constant REPLACE_REFUSED
+    constant ATOMIC_MOVE_UNSUPPORTED
+    constant CANCELLED
+    public static method valueOf(java.lang.String): WriteOutcome$Failure
+    public static method values(): WriteOutcome$Failure[]
+
+experimental public enum de.splatgames.aether.xini.store.io.WriteOutcome$Status
+    constant WRITTEN
+    constant WRITTEN_IN_PLACE
+    constant FAILED
+    public static method valueOf(java.lang.String): WriteOutcome$Status
+    public static method values(): WriteOutcome$Status[]
+
+experimental public interface de.splatgames.aether.xini.store.io.XiniFileStore
+    public method copyPermissions(java.nio.file.Path, java.nio.file.Path): void throws java.io.IOException
+    public method createTemp(java.nio.file.Path): java.nio.file.Path throws java.io.IOException
+    public method delete(java.nio.file.Path): void throws java.io.IOException
+    public static method disk(): XiniFileStore
+    public method forceDirectory(java.nio.file.Path): void throws java.io.IOException
+    public method isWritable(java.nio.file.Path): boolean
+    public method newInputStream(java.nio.file.Path): java.io.InputStream throws java.io.IOException
+    public method realPath(java.nio.file.Path): java.nio.file.Path throws java.io.IOException
+    public method replace(java.nio.file.Path, java.nio.file.Path): void throws java.io.IOException
+    public method sleep(long): void throws java.lang.InterruptedException
+    public method write(java.nio.file.Path, byte[]): void throws java.io.IOException
+
+experimental public enum de.splatgames.aether.xini.store.plan.CommentPolicy @ApiStatus.Experimental
+    constant ATTACHED
+    constant SAME_LINE
+    constant NONE
+    public static method valueOf(java.lang.String): CommentPolicy
+    public static method values(): CommentPolicy[]
+
+experimental public final class de.splatgames.aether.xini.store.plan.InsertionPoint @ApiStatus.Experimental
+    public method after(): @Nullable de.splatgames.aether.nodes.syntax.anchor.AnchorId
+    public method blankLinesBefore(): int
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method hashCode(): int
+    public method header(): @Nullable java.lang.String
+    public method isConditional(): boolean
+    public method kind(): InsertionPoint$Kind
+    public method lineEnding(): java.lang.String
+    public static method of(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.path.XiniPath, InsertionPoint$Kind, @Nullable de.splatgames.aether.nodes.syntax.anchor.AnchorId, int, boolean, @Nullable java.lang.String, int, java.lang.String): InsertionPoint
+    public method offset(): int
+    public method section(): de.splatgames.aether.xini.model.path.XiniPath
+    public method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.store.plan.InsertionPoint$Kind @ApiStatus.Experimental
+    constant AFTER_ITEM
+    constant START_OF_BODY
+    constant NEW_SECTION
+    public static method valueOf(java.lang.String): InsertionPoint$Kind
+    public static method values(): InsertionPoint$Kind[]
+
+experimental public final class de.splatgames.aether.xini.store.plan.WriteTarget @ApiStatus.Experimental
+    public method anchor(): @Nullable de.splatgames.aether.nodes.syntax.anchor.AnchorId
+    public static method definition(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.nodes.syntax.anchor.AnchorId, int, boolean): WriteTarget
+    public method equals(@Nullable java.lang.Object): boolean
+    public method file(): de.splatgames.aether.nodes.source.ResourceId
+    public method hashCode(): int
+    public method insertion(): @Nullable InsertionPoint
+    public static method insertion(InsertionPoint): WriteTarget
+    public method isConditional(): boolean
+    public method kind(): WriteTarget$Kind
+    public method line(): int
+    public method toString(): java.lang.String
+
+experimental public enum de.splatgames.aether.xini.store.plan.WriteTarget$Kind @ApiStatus.Experimental
+    constant DEFINITION
+    constant INSERTION
+    public static method valueOf(java.lang.String): WriteTarget$Kind
+    public static method values(): WriteTarget$Kind[]

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+fn c(x: int) -> int = x
+    * 2

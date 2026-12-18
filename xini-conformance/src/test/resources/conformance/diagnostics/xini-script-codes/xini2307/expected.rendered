@@ -1,0 +1,7 @@
+error[XINI2307]: operator `+` is not defined for `int`
+ --> mem:/input.xini:4:24
+  |
+4 |     fn f() -> string { "a" + 1 }
+  |                        ^^^^^^^
+  |
+  | = help: join text by interpolation: `"...\{x}"`

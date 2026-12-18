@@ -1,0 +1,4 @@
+#!/usr/bin/env app
+#xini 1
+[a]
+k = 1

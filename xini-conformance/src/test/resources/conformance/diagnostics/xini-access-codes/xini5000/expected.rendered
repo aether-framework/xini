@@ -1,0 +1,4 @@
+error[XINI5000]: key `db.hots` does not exist
+  |
+  | = note: read by getString("db.hots")
+  | = help: a key with a similar name exists: `db.host` (mem:/input.xini:3:1)

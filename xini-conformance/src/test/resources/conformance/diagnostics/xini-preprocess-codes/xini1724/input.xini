@@ -1,0 +1,4 @@
+#xini 1
+#if 99999999999999999999 > 0
+mode = fast
+#endif

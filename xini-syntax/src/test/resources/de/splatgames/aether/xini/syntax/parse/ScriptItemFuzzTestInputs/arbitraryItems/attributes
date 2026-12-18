@@ -1,0 +1,1 @@
+@deprecated("x") @allow('y') fn g() = 1; @volatil extern fn f();

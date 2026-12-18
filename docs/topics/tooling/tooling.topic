@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tooling" title="Tooling">
+    <link-summary>Check, format and convert XINI files on the command line, and edit them with language support.</link-summary>
+    <section-starting-page>
+        <title>Tooling</title>
+        <description>Check, format and convert XINI files on the command line, and edit them with language support.</description>
+        <spotlight>
+            <a href="use-the-command-line-tool.topic" type="start"
+               summary="Start here: from a shell or CI script, check files, explain a code, export to JSON and migrate INI files.">Check and convert files on the command line</a>
+            <a href="edit-xini-in-vs-code.topic" type="development"
+               summary="Install the extension from its .vsix file, fix a server that does not start, and see errors, colors and navigation.">Edit XINI files in VS Code</a>
+        </spotlight>
+        <primary>
+            <title>Check and format</title>
+            <a href="format-xini-files.topic" type="tools"
+               summary="Rewrite files in one layout, and fail a build on a file that is not formatted.">Format XINI files</a>
+            <a href="use-xini-in-a-maven-build.topic" type="tools"
+               summary="Inside Maven, check every configuration file in each build, and fail the build on an error.">Use XINI in a Maven build</a>
+        </primary>
+        <secondary>
+            <title>Edit with language support</title>
+            <a href="edit-xini-in-intellij.topic" type="development"
+               summary="Install the plugin from its zip archive, run it in a container or remote host, and adjust the XINI colors.">Edit XINI files in IntelliJ IDEA</a>
+            <a href="connect-an-editor-to-the-language-server.topic" type="development"
+               summary="Start the language server from any editor with an LSP client, and see what it offers.">Connect an editor to the language server</a>
+        </secondary>
+        <secondary>
+            <title>Look up</title>
+            <a href="command-line-options.topic" type="search"
+               summary="Look up every command, option, default and exit status of the command line.">Command-line options</a>
+            <a href="tooling-diagnostics.topic" type="search"
+               summary="Look up the codes that the format, command-line and language server tools report.">Tooling diagnostics</a>
+        </secondary>
+    </section-starting-page>
+</topic>

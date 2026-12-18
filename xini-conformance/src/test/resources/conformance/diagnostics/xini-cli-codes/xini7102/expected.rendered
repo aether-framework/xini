@@ -1,0 +1,3 @@
+exit 2
+error[XINI7102]: `explain` takes one diagnostic code, found 2
+

@@ -1,0 +1,5 @@
+#xini 1
+#include 'b.xini'
+#include 'c.xini'
+[a]
+k = 1

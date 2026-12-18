@@ -1,0 +1,62 @@
+===
+booleans
+:ok
+===
+true
+false
+---
+true | boolean boolean true | TRUE boolean true
+false | boolean boolean false | FALSE boolean false
+===
+strings
+:ok
+===
+"x"
+"a b"
+""
+"a\tb"
+'raw'
+'C:\temp'
+"\u{1F600}"
+---
+"x" | string string "x" | STRING string "x"
+"a b" | string string "a b" | STRING string "a b"
+"" | string string "" | STRING string ""
+"a\tb" | string string "a\u{0009}b" | STRING string "a\u{0009}b"
+'raw' | string string "raw" | RAW_STRING string "raw"
+'C:\temp' | string string "C:\\temp" | RAW_STRING string "C:\\temp"
+"\u{1F600}" | string string "\u{1F600}" | STRING string "\u{1F600}"
+===
+durations
+:ok
+===
+30s
+250ms
+1h30min
+1h2min3s4ms5us6ns
+1.5h
+2562047h
+---
+30s | duration duration PT30S | DURATION_LITERAL duration PT30S
+250ms | duration duration PT0.25S | DURATION_LITERAL duration PT0.25S
+1h30min | duration duration PT1H30M | DURATION_LITERAL duration PT1H30M
+1h2min3s4ms5us6ns | duration duration PT1H2M3.004005006S | DURATION_LITERAL duration PT1H2M3.004005006S
+1.5h | duration duration PT1H30M | DURATION_LITERAL duration PT1H30M
+2562047h | duration duration PT2562047H | DURATION_LITERAL duration PT2562047H
+===
+sizes
+:ok
+===
+512MiB
+10MB
+1KB
+0B
+1.5KiB
+1GiB
+---
+512MiB | size size 536870912 | SIZE_LITERAL size 536870912
+10MB | size size 10000000 | SIZE_LITERAL size 10000000
+1KB | size size 1000 | SIZE_LITERAL size 1000
+0B | size size 0 | SIZE_LITERAL size 0
+1.5KiB | size size 1536 | SIZE_LITERAL size 1536
+1GiB | size size 1073741824 | SIZE_LITERAL size 1073741824

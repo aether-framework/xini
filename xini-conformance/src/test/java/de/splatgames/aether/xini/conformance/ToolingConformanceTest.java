@@ -1,0 +1,195 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.conformance;
+
+import de.splatgames.aether.nodes.testkit.junit.AetherDynamicTests;
+import de.splatgames.aether.nodes.testkit.corpus.CaseCheck;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.format.XiniFormatOptions;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.profile.XiniProfile;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicNode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.Timeout;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Runs the {@code tooling} group: inactive ranges under editor symbol sets, folding ranges and outline, and formatter
+ * output.
+ *
+ * <p>Directory cases run through {@link ToolingCaseSubject}. The {@code formatted} corpora below {@code tooling/format}
+ * map one input to its formatted text under the default options and run the formatting invariants on every input.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+final class ToolingConformanceTest {
+
+    /**
+     * Root of the tooling group.
+     */
+    @NotNull
+    private static final Path TOOLING = ConformanceLayout.resolved().resolve("tooling");
+
+    /**
+     * Committed lower bound of directory cases per subgroup, so an empty or moved directory cannot pass.
+     */
+    private static final Map<String, Long> MINIMUM_CASES = Map.of("inactive", 4L, "outline", 8L, "format", 19L);
+
+    /**
+     * Longest run of one dynamic test.
+     */
+    private static final Duration LIMIT = Duration.ofSeconds(30);
+
+    /**
+     * Cases whose committed expectation states the rule while the implementation still deviates, by
+     * {@code <subgroup>/<case>/<kind>}, with the deviation and the exact output it gives.
+     */
+    private static final Map<String, ToolingCaseSubject.Deviation> KNOWN_DEFECTS = Map.of();
+
+    @TestFactory
+    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @DisplayName("every inactive-range case greys exactly its expected ranges under each symbol set")
+    @NotNull
+    Stream<DynamicNode> inactive() {
+        return BoundedNodes.bound(cases("inactive"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @DisplayName("every outline case shows its expected folding ranges and outline")
+    @NotNull
+    Stream<DynamicNode> outline() {
+        return BoundedNodes.bound(cases("outline"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @DisplayName("every format case writes its expected bytes and keeps the formatting invariants")
+    @NotNull
+    Stream<DynamicNode> format() {
+        return BoundedNodes.bound(cases("format"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @DisplayName("every formatted corpus input formats to its expected text and keeps the formatting invariants")
+    @NotNull
+    Stream<DynamicNode> formattedCorpora() {
+        final CaseCheck invariants = (name, input) -> {
+            final List<String> violations = formatted(input).violations();
+            assertThat(violations).as("%s keeps the formatting invariants", name).isEmpty();
+        };
+        return BoundedNodes.bound(AetherDynamicTests.toDynamicNodes(CorpusGroups.of(TOOLING.resolve("format"),
+                Map.of("formatted", input -> formatted(input).result().text()),
+                ToolingConformanceTest::parseHasErrors,
+                List.of(invariants))), LIMIT);
+    }
+
+    @Test
+    @DisplayName("every tooling subgroup keeps its committed number of cases")
+    void caseCounts() throws IOException {
+        for (final Map.Entry<String, Long> minimum : MINIMUM_CASES.entrySet()) {
+            try (Stream<Path> files = Files.walk(TOOLING.resolve(minimum.getKey()))) {
+                assertThat(files.filter(file -> file.getFileName().toString().equals(ConformanceLayout.MANIFEST))
+                        .count()).as(minimum.getKey()).isGreaterThanOrEqualTo(minimum.getValue());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the secret scan collects a quoted value both as written and without its quotes")
+    void secretScanCollectsUnquotedContent() {
+        assertThat(ToolingCaseSubject.secretTexts("secret token = \"hunter22\"\nsecret pin = plain-text\n"))
+                .containsExactly("\"hunter22\"", "hunter22", "plain-text");
+    }
+
+    @Test
+    @DisplayName("every known defect names a case that snapshots the listed kind")
+    void knownDefectsNameCases() {
+        for (final String defect : KNOWN_DEFECTS.keySet()) {
+            final int kind = defect.lastIndexOf('/');
+            final Path directory = TOOLING.resolve(defect.substring(0, kind));
+            final String name = defect.substring(defect.indexOf('/') + 1, kind);
+            final CaseManifest manifest = CaseManifest.parse(CaseDirectories.readManifest(
+                    directory.resolve(ConformanceLayout.MANIFEST), name), name);
+            assertThat(manifest.snapshots()).as(defect).contains(defect.substring(kind + 1));
+        }
+    }
+
+    /**
+     * Builds the directory cases of one subgroup with the known defects of that subgroup.
+     *
+     * @param subgroup subgroup directory below {@code tooling}
+     * @return dynamic tests
+     */
+    @NotNull
+    private static Stream<DynamicNode> cases(@NotNull final String subgroup) {
+        final String prefix = subgroup + '/';
+        final Map<String, ToolingCaseSubject.Deviation> defects = new TreeMap<>();
+        for (final Map.Entry<String, ToolingCaseSubject.Deviation> defect : KNOWN_DEFECTS.entrySet()) {
+            if (defect.getKey().startsWith(prefix)) {
+                defects.put(defect.getKey().substring(prefix.length()), defect.getValue());
+            }
+        }
+        return AetherDynamicTests.toDynamicNodes(CaseDirectories.of(TOOLING.resolve(subgroup),
+                ToolingCaseSubject.create(defects)));
+    }
+
+    /**
+     * Tells whether the input itself parses with an error, as {@code input.xini} when it opens with the marker.
+     *
+     * @param input corpus input
+     * @return whether the parse of the input, before any formatting, reports an error
+     */
+    private static boolean parseHasErrors(@NotNull final String input) {
+        final boolean xini = input.startsWith("#xini");
+        return XiniLanguage.of(xini ? XiniLevel.XINI : XiniLevel.INI,
+                XiniFormatOptions.defaults().parseOptions().withProfile(XiniProfile.INI_1))
+                .parse(SourceUnit.standalone(SourceText.of(xini ? "input.xini" : "input.ini", input))).hasErrors();
+    }
+
+    /**
+     * Formats one corpus input with the default options, as {@code input.xini} when it opens with the marker.
+     *
+     * @param input corpus input
+     * @return the run
+     */
+    @NotNull
+    private static FormatRun formatted(@NotNull final String input) {
+        final String name = input.startsWith("#xini") ? "input.xini" : "input.ini";
+        return FormatRun.of(input.getBytes(StandardCharsets.UTF_8), name, XiniProfile.INI_1, null,
+                XiniFormatOptions.defaults());
+    }
+}

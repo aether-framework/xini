@@ -1,0 +1,9 @@
+#xini 1
+
+name: string = "app"
+port: int = 8080
+on: boolean = true
+
+[db]
+host: string = "h"
+pool: int = 4

@@ -1,0 +1,154 @@
+===
+value-trap-is-kept
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+y: int = ${ self.z + 1 }
+z: int = ${ let d = 0; 1 / d }
+---
+evaluations total=0
+read a.y
+a.y ! XINI3002 [a.y > a.z]
+evaluations a.y=1 a.z=1
+hits
+read a.z
+a.z ! XINI3002 [a.z]
+evaluations a.y=1 a.z=1
+hits a.z=1
+read a.y
+a.y ! XINI3002 [a.y > a.z]
+evaluations a.y=1 a.z=1
+hits a.y=1 a.z=1
+read a.z
+a.z ! XINI3002 [a.z]
+evaluations a.y=1 a.z=1
+hits a.y=1 a.z=2
+===
+limit-trap-is-evaluated-again
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+spin: int = ${ loop { } }
+---
+evaluations total=0
+read a.spin
+a.spin ! XINI3011 [a.spin]
+evaluations a.spin=1
+hits
+read a.spin
+a.spin ! XINI3011 [a.spin]
+evaluations a.spin=2
+hits
+===
+depth-trap-is-evaluated-again
+:ok
+===
+#xini 1
+#scripts allow
+script { fn down(n: int) -> int = down(n + 1) + 1; }
+[a]
+v: int = ${ down(0) }
+---
+evaluations total=0
+read a.v
+a.v ! XINI3012 [a.v]
+evaluations a.v=1
+hits
+read a.v
+a.v ! XINI3012 [a.v]
+evaluations a.v=2
+hits
+===
+transitive-hits
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+x: int = ${ 1 }
+y: int = ${ self.x + 1 }
+z: int = ${ self.y + self.x }
+---
+evaluations total=0
+read a.x
+a.x = int 1
+evaluations a.x=1
+hits
+read a.y
+a.y = int 2
+evaluations a.x=1 a.y=1
+hits a.x=1
+read a.z
+a.z = int 3
+evaluations a.x=1 a.y=1 a.z=1
+hits a.x=2 a.y=1
+read a.x
+a.x = int 1
+evaluations a.x=1 a.y=1 a.z=1
+hits a.x=3 a.y=1
+read a.y
+a.y = int 2
+evaluations a.x=1 a.y=1 a.z=1
+hits a.x=3 a.y=2
+read a.z
+a.z = int 3
+evaluations a.x=1 a.y=1 a.z=1
+hits a.x=3 a.y=2 a.z=1
+===
+dynamic-read-hits
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+x: int = ${ 5 }
+y: long = ${ match root.get("a.x") { Some(Value::Int(v)) => v * 2, _ => 0L } }
+---
+evaluations total=0
+read a.x
+a.x = int 5
+evaluations a.x=1
+hits
+read a.y
+a.y = long 10
+evaluations a.x=1 a.y=1
+hits a.x=1
+read a.x
+a.x = int 5
+evaluations a.x=1 a.y=1
+hits a.x=2
+read a.y
+a.y = long 10
+evaluations a.x=1 a.y=1
+hits a.x=2 a.y=1
+===
+dynamic-cycle-trap-is-kept
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+x = ${ match root.get("a.y") { Some(Value::Int(v)) => v, _ => 0L } }
+y: long = ${ match root.get("a.x") { Some(Value::Int(v)) => v + 1, _ => 0L } }
+---
+evaluations total=0
+read a.x
+a.x ! XINI3010 [a.x > a.y]
+evaluations a.x=1 a.y=1
+hits
+read a.y
+a.y ! XINI3010 [a.y]
+evaluations a.x=1 a.y=1
+hits a.y=1
+read a.x
+a.x ! XINI3010 [a.x > a.y]
+evaluations a.x=1 a.y=1
+hits a.x=1 a.y=1
+read a.y
+a.y ! XINI3010 [a.y]
+evaluations a.x=1 a.y=1
+hits a.x=1 a.y=2

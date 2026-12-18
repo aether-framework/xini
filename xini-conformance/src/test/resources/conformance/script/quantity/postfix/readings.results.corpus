@@ -1,0 +1,217 @@
+===
+post-method-parens
+:ok
+===
+#xini 1
+#scripts allow
+unit Odd: long { abs = 1, pow = 2abs }
+[a]
+r = ${ let n: int = -3; n.abs() }
+s = ${ let n: int = 2; n.pow(3) }
+---
+a.r = int 3
+a.s = int 8
+===
+post-method-name-as-unit
+:ok
+===
+#xini 1
+#scripts allow
+unit Odd: long { abs = 1, pow = 2abs }
+[a]
+r = ${ let n: int = 3; n.abs }
+s = ${ let n: int = 3; n.pow }
+---
+a.r = Odd 3abs
+a.s = Odd 3pow
+===
+post-path-wins
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ self.rounds.sec }
+[a.rounds]
+sec = 7
+---
+a.r = int 7
+===
+post-path-prefix-key
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ self.rounds.sec }
+rounds: int = 2
+rounds.sec: int = 9
+---
+a.r = int 9
+===
+post-parens-end-path
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ (self.rounds).sec }
+[a.rounds]
+sec = 7
+---
+a.r = Ticks 2sec
+===
+post-quoted-segment-present
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+rounds: int = 2
+r = ${ self.rounds."sec" }
+[a.rounds]
+sec = 7
+---
+a.r = int 7
+===
+post-dotted-symbol
+:ok
+===
+#xini 1
+#define rate.limit 5
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ rate.limit.sec }
+---
+a.r = Ticks 5sec
+===
+post-symbol
+:ok
+===
+#xini 1
+#define LIMIT 250
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ LIMIT.ms }
+---
+a.r = duration 250ms
+===
+post-symbol-adapts-long
+:ok
+===
+#xini 1
+#define LIMIT 3000000000
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ LIMIT.t }
+---
+a.r = Ticks 2500000minute
+===
+post-struct-field
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+script { struct Clock { sec: int } }
+[a]
+r = ${ let p = Clock { sec: 3 }; p.sec }
+---
+a.r = int 3
+===
+post-tuple-index
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let p = (3, 4); p.1 }
+s = ${ let p = (3, 4); p.1.sec }
+---
+a.r = int 4
+a.s = Ticks 4sec
+===
+post-local-coexists
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let sec = 4; let t = 2; sec.sec + t.t }
+---
+a.r = Ticks 82t
+===
+post-function-coexists
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ min(3, 4).min }
+---
+a.r = duration 3min
+===
+post-precedence
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+r = ${ let n: long = 5; -n.sec }
+s = ${ let a: int = 1; let b: int = 2; a.sec + b.sec }
+u = ${ let n: int = 2; n.sec * 3 }
+---
+a.r = Ticks -5sec
+a.s = Ticks 3sec
+a.u = Ticks 6sec
+===
+post-constant
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+script { const WARMUP: Ticks = 3.sec; }
+[a]
+r: Ticks = ${ WARMUP }
+---
+a.r = Ticks 3sec
+===
+post-secret-masked
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+[a]
+secret n: int = 7
+secret r = ${ self.n.sec }
+---
+a.r = ***

@@ -1,0 +1,18 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'base.xini'
+unit Ticks: long { t = 1 }
+script {
+    use app.base::Ticks as BT;
+    type Own = Ticks;
+    type Imported = BT;
+    type Qualified = app.base::Ticks;
+    fn f(a: BT) -> int {
+        let b: Ticks = a;
+        0
+    }
+    fn g(a: Imported) -> Qualified = a;
+}
+k: app.base::Ticks = 1t
+m: Ticks = 1t

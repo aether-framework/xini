@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+fn v() -> int = 2
+v: int = 1

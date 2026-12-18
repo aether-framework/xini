@@ -1,0 +1,3 @@
+audit complete=false contains-scripts=false
+file mem:/input.xini rank=0 level=xini module=- requested=deny written=false grant=allow effective=deny truncated=false
+include mem:/input.xini 2:1 "..\\..\\secret.xini" request="../../secret.xini" optional=false outcome=denied target=- failure=-

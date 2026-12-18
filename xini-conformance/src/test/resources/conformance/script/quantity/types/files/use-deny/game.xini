@@ -1,0 +1,6 @@
+#xini 1
+#module app.game
+#scripts allow
+pub unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Hidden { hid = 1 }
+open wait: Ticks = 40t

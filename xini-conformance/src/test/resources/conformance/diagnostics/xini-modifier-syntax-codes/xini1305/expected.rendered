@@ -1,0 +1,5 @@
+error[XINI1305]: malformed argument of `open`; expected a module name or a quoted file name
+ --> mem:/input.xini:2:6
+  |
+2 | open() k = 1
+  |      ^

@@ -1,0 +1,22 @@
+#xini 1
+#scripts allow
+[calc]
+value = ${
+ // leading
+ let a = 1; /* after */
+
+ a + 2 // trailing
+}
+call = ${ f(/* none */) }
+comma = ${ f(a, // comma
+ b) }
+opener = ${ { // opener
+ a
+} }
+operator = ${ a + // operator
+ b }
+block = ${
+ let b = 2; /* multi
+    line */
+ b
+}

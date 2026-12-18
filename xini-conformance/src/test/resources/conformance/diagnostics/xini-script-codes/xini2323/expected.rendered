@@ -1,0 +1,7 @@
+error[XINI2323]: a postfix unit needs an integer that `long` contains, found `duration`
+ --> mem:/input.xini:3:8
+  |
+3 | v = ${ 30s.ms }
+  |        ^^^
+  |
+  | = help: count it by a division, for example `(e / 1ms).ms`

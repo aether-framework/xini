@@ -1,0 +1,1 @@
+grace = quantity fixed Ticks 1800 | 1minute30sec

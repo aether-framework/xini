@@ -1,0 +1,3 @@
+error XINI1702 mem:/input.xini:3:9
+error XINI1702 mem:/input.xini:5:9
+warning XINI1706 mem:/input.xini:8:8

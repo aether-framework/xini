@@ -1,0 +1,17 @@
+{
+  "level": "xini",
+  "expect": "error",
+  "snapshots": [
+    "inactive"
+  ],
+  "editor": {
+    "symbols": {
+      "debug": {
+        "DEBUG": "true"
+      },
+      "release": {
+        "DEBUG": "false"
+      }
+    }
+  }
+}

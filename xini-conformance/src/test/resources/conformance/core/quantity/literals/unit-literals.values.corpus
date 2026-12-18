@@ -1,0 +1,109 @@
+===
+respawn
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+respawn: Ticks = 60t
+---
+respawn = quantity fixed Ticks 60 | 60t
+===
+payday
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+payday: Ticks = 10minute
+---
+payday = quantity fixed Ticks 12000 | 10minute
+===
+grace
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+grace: Ticks = 1minute30sec
+---
+grace = quantity fixed Ticks 1800 | 1minute30sec
+===
+shield
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+shield: Health = 2.5heart
+---
+shield = quantity fixed Health 5 | 2.5heart
+===
+debt
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+debt: Ticks = -1_000t
+---
+debt = quantity fixed Ticks -1000 | -1_000t
+===
+zero
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+none: Ticks = 0t
+---
+none = quantity fixed Ticks 0 | 0t
+===
+spare
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+spare: Ticks?
+---
+spare -
+===
+waves
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+waves: List<Ticks> = [20t, 2sec]
+---
+waves = list fixed List<Ticks> [20, 40] | [20t, 2sec]
+===
+costs
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+costs: Map<string, Health> = { hit = 1heart, fall = 3hp }
+---
+costs = map fixed Map<string, Health> {"hit" = 2, "fall" = 3} | { hit = 1heart, fall = 3hp }
+===
+nested-empty
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+grid: List<List<Ticks>> = [[1t], []]
+---
+grid = list fixed List<List<Ticks>> [[1], []] | [[1t], []]
+===
+grace-one-type
+:ok
+===
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+grace: Ticks = 1minute30sec
+---
+grace = quantity fixed Ticks 1800 | 1minute30sec

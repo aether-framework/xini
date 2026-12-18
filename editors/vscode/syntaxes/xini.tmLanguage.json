@@ -1,0 +1,194 @@
+{
+  "name": "XINI",
+  "scopeName": "source.xini",
+  "patterns": [
+    {
+      "comment": "The label directives take the rest of the line as their label.",
+      "begin": "^[ \\t]*(#(?:region|endregion))(?=[ \\t(]|$)(?![ \\t]*[=:])",
+      "end": "$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.directive.xini"
+        }
+      }
+    },
+    {
+      "comment": "A directive: a number sign and a reserved name at line start, ended by a blank, a parenthesis or the line end, not followed by = or :.",
+      "begin": "^[ \\t]*(#(?:xini|module|include\\?|include|scripts|define|undef|ifdef|ifndef|if|elif|else|endif|error|warning|region|endregion|elifdef|elifndef|open|pragma|once|require|schema|strict|feature|preview|unsafe))(?=[ \\t(]|$)(?![ \\t]*[=:])",
+      "end": "$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.directive.xini"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-comment"
+        },
+        {
+          "include": "#arg-double"
+        },
+        {
+          "include": "#arg-single"
+        },
+        {
+          "include": "#temporal"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "include": "#unit"
+        }
+      ]
+    },
+    {
+      "comment": "An attribute opener at line start is reserved for a later language version, like a reserved directive name.",
+      "match": "^[ \\t]*(#!?\\[.*)$",
+      "captures": {
+        "1": {
+          "name": "invalid.illegal.reserved-attribute.xini"
+        }
+      }
+    },
+    {
+      "comment": "Every other number-sign line is a comment.",
+      "match": "^[ \\t]*(#.*)$",
+      "captures": {
+        "1": {
+          "name": "comment.line.number-sign.xini"
+        }
+      }
+    },
+    {
+      "comment": "A semicolon comment line.",
+      "match": "^[ \\t]*(;.*)$",
+      "captures": {
+        "1": {
+          "name": "comment.line.semicolon.xini"
+        }
+      }
+    },
+    {
+      "comment": "A value that starts with a comment character is text: the comment rule needs a character before the blank.",
+      "match": "^[ \\t]*[^=;#\\n\"']*=[ \\t]*([;#](?:[^ \\t\\n]|[ \\t]+(?=[^ \\t;#\\n]))*)",
+      "captures": {
+        "1": {
+          "name": "string.unquoted.xini"
+        }
+      }
+    },
+    {
+      "include": "#inline-comment"
+    },
+    {
+      "comment": "A section header with optional modifiers; the name starts and ends with a non-blank and a comment may follow directly.",
+      "match": "^[ \\t]*(?:((?:read-only|volatile|secret|final|override|required|local|open(?:\\([^()\\n]*\\))?|deprecated\\([^()\\n]*\\))(?:[ \\t]+(?:read-only|volatile|secret|final|override|required|local|open(?:\\([^()\\n]*\\))?|deprecated\\([^()\\n]*\\)))*)[ \\t]+)?\\[[ \\t]*([^\\[\\];\\n \\t]+(?:[ \\t]+[^\\[\\];\\n \\t]+)*)[ \\t]*\\](?:[ \\t]*(?:(;.*)|(#.*)))?",
+      "captures": {
+        "1": {
+          "name": "storage.modifier.xini"
+        },
+        "2": {
+          "name": "entity.name.section.xini"
+        },
+        "3": {
+          "name": "comment.line.semicolon.xini"
+        },
+        "4": {
+          "name": "comment.line.number-sign.xini"
+        }
+      }
+    },
+    {
+      "comment": "The head of a unit declaration: optional pub, unit, a quantity name, then : or {.",
+      "match": "^[ \\t]*(?:(pub)[ \\t]+)?(unit)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)[ \\t]*(?=[:{])",
+      "captures": {
+        "1": {
+          "name": "storage.modifier.xini"
+        },
+        "2": {
+          "name": "keyword.other.unit.xini"
+        },
+        "3": {
+          "name": "entity.name.type.quantity.xini"
+        }
+      }
+    },
+    {
+      "comment": "A text block.",
+      "begin": "\"\"\"",
+      "end": "(?<!\\\\)\"\"\"",
+      "name": "string.quoted.triple.xini"
+    },
+    {
+      "comment": "A raw text block.",
+      "begin": "'''",
+      "end": "'''",
+      "name": "string.quoted.triple.xini"
+    },
+    {
+      "comment": "A double-quoted string: only where a value, a list item or a path segment starts.",
+      "match": "(?:^|[=,\\[{(.])[ \\t]*(\"(?!\"\")(?:[^\"\\\\\\n]|\\\\.)*\")",
+      "captures": {
+        "1": {
+          "name": "string.quoted.double.xini"
+        }
+      }
+    },
+    {
+      "comment": "A raw string: only where a value or a list item starts, so apostrophes in bare text stay text.",
+      "match": "(?:^|[=,\\[{(.])[ \\t]*('(?!'')[^'\\n]*')",
+      "captures": {
+        "1": {
+          "name": "string.quoted.single.xini"
+        }
+      }
+    },
+    {
+      "include": "#temporal"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#unit"
+    }
+  ],
+  "repository": {
+    "inline-comment": {
+      "comment": "A comment behind a value or an argument: needs a blank before it and a non-blank, non-delimiter character before the blank.",
+      "match": "(?<=[^ \\t=:\\n])[ \\t]+(?:(;.*)|(#.*))",
+      "captures": {
+        "1": {
+          "name": "comment.line.semicolon.xini"
+        },
+        "2": {
+          "name": "comment.line.number-sign.xini"
+        }
+      }
+    },
+    "arg-double": {
+      "match": "\"(?:[^\"\\\\\\n]|\\\\.)*\"",
+      "name": "string.quoted.double.xini"
+    },
+    "arg-single": {
+      "match": "'[^'\\n]*'",
+      "name": "string.quoted.single.xini"
+    },
+    "temporal": {
+      "comment": "A date, a date with a time and an optional offset, or a time.",
+      "match": "(?<![A-Za-z0-9_.:])(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?|[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\\.[0-9]+)?)?)(?![A-Za-z0-9_.:])",
+      "name": "constant.other.timestamp.xini"
+    },
+    "number": {
+      "comment": "A plain number: hexadecimal, octal, binary, decimal or floating point, with an optional type suffix.",
+      "match": "(?<![A-Za-z0-9_.])[+-]?(?:0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0[oO][0-7](?:_?[0-7])*|0[bB][01](?:_?[01])*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?[LlFfDd]?)(?![A-Za-z0-9_.])",
+      "name": "constant.numeric.xini"
+    },
+    "unit": {
+      "comment": "A quantity literal: amounts each followed by a unit name. An exponent form such as 1e5s is no quantity.",
+      "match": "(?<![A-Za-z0-9_.])[+-]?(?!0[xXbBoO])(?![0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?[eE][+-]?[0-9])[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?[A-Za-z]+(?:[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?[A-Za-z]+)*(?![A-Za-z0-9_.])",
+      "name": "constant.numeric.unit.xini"
+    }
+  }
+}

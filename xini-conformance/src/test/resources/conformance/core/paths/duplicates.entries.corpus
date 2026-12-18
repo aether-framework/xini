@@ -1,0 +1,73 @@
+===
+duplicates-same-key
+:error
+===
+#xini 1
+a = 1
+a = 2
+---
+a = int 2
+error XINI1201 3:1
+===
+duplicates-through-spelling
+:error
+===
+#xini 1
+[s]
+a.b = 1
+[s.a]
+b = 2
+---
+s.a.b = int 2
+section s
+section s.a
+error XINI1201 5:1
+===
+duplicates-reopened
+:error
+===
+#xini 1
+[s]
+x = 1
+[t]
+[s]
+x = 2
+---
+s.x = int 2
+section s
+section t
+section s
+warning XINI1203 5:2
+error XINI1201 6:1
+===
+duplicates-quoted-same-segment
+:error
+===
+#xini 1
+"port" = 1
+port = 2
+---
+port = int 2
+error XINI1201 3:1
+===
+duplicates-case-differs
+:ok
+===
+#xini 1
+Port = 1
+port = 2
+---
+Port = int 1
+port = int 2
+warning XINI1205 3:1
+===
+duplicates-declaration-then-value
+:error
+===
+#xini 1
+k: int
+k = 2
+---
+k : int = int 2
+error XINI1106 2:1
+error XINI1201 3:1

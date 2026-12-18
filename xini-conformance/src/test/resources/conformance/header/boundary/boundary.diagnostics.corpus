@@ -1,0 +1,41 @@
+===
+header-only
+:ok
+===
+#xini 1
+#define A 1
+; c
+
+# c
+---
+===
+inactive-content-ends-header
+:error
+===
+#xini 1
+#if false
+k = 1
+#endif
+#include 'a.xini'
+---
+error XINI0210 5:1
+===
+group-crosses-boundary
+:ok
+===
+#xini 1
+#if true
+k = 1
+#endif
+---
+===
+unparsable-ends-header
+:error
+===
+#xini 1
+??? x
+#define A 1
+---
+error XINI0029 2:1
+error XINI0023 2:5
+error XINI0210 3:1

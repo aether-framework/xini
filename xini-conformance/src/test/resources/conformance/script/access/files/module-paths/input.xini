@@ -1,0 +1,17 @@
+#xini 1
+#include 'base.xini'
+#scripts allow
+here: int = 1
+v1 = ${ m::http.port }
+v2 = ${ m::root.http.port }
+v3 = ${ m::root."http"."port" }
+v4 = ${ m::root.limit }
+v5 = ${ m::LONE }
+v6 = ${ m::root.both }
+v7 = ${ m::http }
+v8 = ${ m::root }
+v9 = ${ m::http.prot }
+v10 = ${ m::root.here }
+v11 = ${ m::both }
+v12 = ${ n::http.port }
+v13 = ${ n::root.http.port }

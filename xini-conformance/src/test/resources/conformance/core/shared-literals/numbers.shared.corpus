@@ -1,0 +1,147 @@
+===
+integers-default
+:ok
+===
+0
+42
+1_000
+8080
+2147483647
+2147483648
+3000000000
+9223372036854775807
+---
+0 | integer int 0 | INT_LITERAL int 0
+42 | integer int 42 | INT_LITERAL int 42
+1_000 | integer int 1000 | INT_LITERAL int 1000
+8080 | integer int 8080 | INT_LITERAL int 8080
+2147483647 | integer int 2147483647 | INT_LITERAL int 2147483647
+2147483648 | integer long 2147483648 | INT_LITERAL long 2147483648
+3000000000 | integer long 3000000000 | INT_LITERAL long 3000000000
+9223372036854775807 | integer long 9223372036854775807 | INT_LITERAL long 9223372036854775807
+===
+integers-negative
+:ok
+===
+-1
+-128
+-2147483648
+-2147483649
+-9223372036854775808
+---
+-1 | integer int -1 | MINUS INT_LITERAL int -1
+-128 | integer int -128 | MINUS INT_LITERAL int -128
+-2147483648 | integer int -2147483648 | MINUS INT_LITERAL int -2147483648
+-2147483649 | integer long -2147483649 | MINUS INT_LITERAL long -2147483649
+-9223372036854775808 | integer long -9223372036854775808 | MINUS INT_LITERAL long -9223372036854775808
+===
+integers-radix
+:ok
+===
+0xFF
+0x1F
+0o17
+0b1010
+0xFFFFFFFF
+0x7FFFFFFF
+0x80000000
+-0x80
+---
+0xFF | integer int 255 | INT_LITERAL int 255
+0x1F | integer int 31 | INT_LITERAL int 31
+0o17 | integer int 15 | INT_LITERAL int 15
+0b1010 | integer int 10 | INT_LITERAL int 10
+0xFFFFFFFF | integer long 4294967295 | INT_LITERAL long 4294967295
+0x7FFFFFFF | integer int 2147483647 | INT_LITERAL int 2147483647
+0x80000000 | integer long 2147483648 | INT_LITERAL long 2147483648
+-0x80 | integer int -128 | MINUS INT_LITERAL int -128
+===
+integers-suffixed
+:ok
+===
+5L
+0x1FL
+-1L
+9223372036854775807L
+---
+5L | integer long 5 | INT_LITERAL long 5
+0x1FL | integer long 31 | INT_LITERAL long 31
+-1L | integer long -1 | MINUS INT_LITERAL long -1
+9223372036854775807L | integer long 9223372036854775807 | INT_LITERAL long 9223372036854775807
+===
+integers-suffix-lints
+:ok
+===
+42l
+30d
+30D
+1_000d
+---
+42l | integer long 42 XINI1022 | INT_LITERAL long 42 XINI1022
+30d | float double 30.0 XINI1023 | FLOAT_LITERAL double 30.0 XINI1023
+30D | float double 30.0 XINI1023 | FLOAT_LITERAL double 30.0 XINI1023
+1_000d | float double 1000.0 XINI1023 | FLOAT_LITERAL double 1000.0 XINI1023
+===
+decimals-default
+:ok
+===
+1.5
+0.75
+0.0
+1e3
+1E3
+2.5e-3
+1.5e3
+1e+5
+-1.5
+---
+1.5 | float double 1.5 | FLOAT_LITERAL double 1.5
+0.75 | float double 0.75 | FLOAT_LITERAL double 0.75
+0.0 | float double 0.0 | FLOAT_LITERAL double 0.0
+1e3 | float double 1000.0 | FLOAT_LITERAL double 1000.0
+1E3 | float double 1000.0 | FLOAT_LITERAL double 1000.0
+2.5e-3 | float double 0.0025 | FLOAT_LITERAL double 0.0025
+1.5e3 | float double 1500.0 | FLOAT_LITERAL double 1500.0
+1e+5 | float double 100000.0 | FLOAT_LITERAL double 100000.0
+-1.5 | float double -1.5 | MINUS FLOAT_LITERAL double -1.5
+===
+decimals-boundaries
+:ok
+===
+1.7976931348623157e308
+4.9e-324
+---
+1.7976931348623157e308 | float double 1.7976931348623157E308 | FLOAT_LITERAL double 1.7976931348623157E308
+4.9e-324 | float double 4.9E-324 | FLOAT_LITERAL double 4.9E-324
+===
+decimals-suffixed
+:ok
+===
+1.5F
+2F
+1.5f
+0.1F
+1.5D
+1.5d
+-2F
+3.4028235e38F
+16777217F
+---
+1.5F | float float 1.5 | FLOAT_LITERAL float 1.5
+2F | float float 2.0 | FLOAT_LITERAL float 2.0
+1.5f | float float 1.5 | FLOAT_LITERAL float 1.5
+0.1F | float float 0.1 | FLOAT_LITERAL float 0.1
+1.5D | float double 1.5 | FLOAT_LITERAL double 1.5
+1.5d | float double 1.5 | FLOAT_LITERAL double 1.5
+-2F | float float -2.0 | MINUS FLOAT_LITERAL float -2.0
+3.4028235e38F | float float 3.4028235E38 | FLOAT_LITERAL float 3.4028235E38
+16777217F | float float 1.6777216E7 | FLOAT_LITERAL float 1.6777216E7
+===
+special-floats
+:ok
+===
+NaN
+Infinity
+---
+NaN | float double NaN | IDENT double NaN
+Infinity | float double Infinity | IDENT double Infinity

@@ -1,0 +1,29 @@
+FILE@0..28
+  SECTION@0..28
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..10
+      KEY_TEXT@4..5 "a"
+      WHITESPACE@5..6 " "
+      EQUALS@6..7 "="
+      WHITESPACE@7..8 " "
+      PLAIN_VALUE@8..10
+        BARE_VALUE@8..9 "1"
+        NEWLINE@9..10 "\n"
+    ERROR@10..15
+      KEY_TEXT@10..14 "flag"
+      NEWLINE@14..15 "\n"
+    ENTRY@15..28
+      WHITESPACE@15..17 "  "
+      KEY_TEXT@17..23 "deeper"
+      WHITESPACE@23..24 " "
+      EQUALS@24..25 "="
+      WHITESPACE@25..26 " "
+      PLAIN_VALUE@26..28
+        BARE_VALUE@26..27 "1"
+        NEWLINE@27..28 "\n"
+  EOF@28..28 ""
+error[XINI0023]@10..14: expected `=` or `:` after key `flag`

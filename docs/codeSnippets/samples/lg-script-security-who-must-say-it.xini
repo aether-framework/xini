@@ -1,0 +1,6 @@
+#xini 1
+#include 'base.xini'
+#scripts allow
+secret [s]
+v = ${ self.pw }
+check ok = self.pw != ""

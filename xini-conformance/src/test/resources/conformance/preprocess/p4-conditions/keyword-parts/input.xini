@@ -1,0 +1,4 @@
+#xini 1
+#if xini.impl == "0.1.0"
+e = 1
+#endif

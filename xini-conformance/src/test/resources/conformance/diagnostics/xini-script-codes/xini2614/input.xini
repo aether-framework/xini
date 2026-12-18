@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { extern env("A"); }
+v = ${ env::get("NOPE") }

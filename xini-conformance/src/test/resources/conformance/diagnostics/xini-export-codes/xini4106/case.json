@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "error", "host": {"ceiling": "allow"}, "export": {"computed": "source"}, "snapshots": ["rendered", "facade"]}

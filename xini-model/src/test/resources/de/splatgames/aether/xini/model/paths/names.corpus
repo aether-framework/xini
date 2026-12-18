@@ -1,0 +1,62 @@
+===
+decomposed-name
+:ok
+===
+é = 1
+---
+é = 1
+warning XINI0005 1:1
+warning XINI1206 1:1
+===
+escaped-decomposed
+:ok
+===
+"e\u{301}" = 1
+---
+é = 1
+warning XINI0005 1:1
+warning XINI1206 1:1
+===
+separators
+:ok
+===
+my_key = 1
+my-key = 2
+myKey = 3
+---
+my_key = 1
+my-key = 2
+myKey = 3
+warning XINI0005 1:1
+warning XINI1205 2:1
+warning XINI1205 3:1
+===
+bad-escape
+:error
+===
+"k\q" = 1
+---
+warning XINI0005 1:1
+error XINI1001 1:3
+===
+blank-key
+:error
+===
+indent size = 2
+---
+error XINI1300 1:1
+warning XINI0005 1:1
+===
+type-annotation-key-remainders
+:error
+===
+http://a.example = 1
+http://b.example = 2
+C:\dir = 1
+C:\other = 2
+---
+error XINI1101 1:6
+error XINI1101 2:6
+error XINI1101 3:3
+error XINI1101 4:3
+warning XINI0005 1:1

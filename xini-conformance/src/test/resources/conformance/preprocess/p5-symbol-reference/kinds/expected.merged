@@ -1,0 +1,5 @@
+r	eu-1	mem:/input.xini:6:1	[]	1
+w	r	mem:/input.xini:7:1	[]	1
+m	64	mem:/input.xini:8:1	[]	1
+b	true	mem:/input.xini:9:1	[]	1
+p	prod	mem:/input.xini:10:1	[]	1

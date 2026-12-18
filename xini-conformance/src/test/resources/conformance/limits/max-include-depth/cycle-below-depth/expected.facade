@@ -1,0 +1,2 @@
+error XINI1407 mem:/c.xini:2:10-2:18
+  help: raise the limit with `LoadLimits.withMaxIncludeDepth(int)`

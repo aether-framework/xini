@@ -1,0 +1,5 @@
+error[XINI1005]: raw text block is not closed; missing `'''`
+ --> mem:/input.xini:2:5
+  |
+2 | v = '''
+  |     ^^^

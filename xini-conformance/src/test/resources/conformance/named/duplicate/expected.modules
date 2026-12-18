@@ -1,0 +1,4 @@
+module app.base mem:/conf/base.xini 2:9 duplicated
+module app.base mem:/copy/base.xini 2:9 duplicated
+module app.main mem:/input.xini 2:9
+conflict duplicate app.base mem:/conf/base.xini mem:/copy/base.xini

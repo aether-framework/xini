@@ -1,0 +1,5 @@
+warning[XINI2813]: unit `fn` of `Fuel` is a reserved word in scripts and has no postfix form; scripts write `n * 1fn`
+ --> mem:/input.xini:2:19
+  |
+2 | unit Fuel: long { fn = 1 }
+  |                   ^^

@@ -1,0 +1,5 @@
+info[XINI4040]: the edit of `k` lies in a conditional branch and is effective only while its condition holds
+ --> mem:/input.xini:4:1
+  |
+4 | k = 1
+  | ^ active conditional definition

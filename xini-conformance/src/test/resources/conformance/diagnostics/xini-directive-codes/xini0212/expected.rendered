@@ -1,0 +1,15 @@
+info[XINI0241]: scripts of `mem:/input.xini` requested `text` and run as `deny`
+ --> mem:/input.xini:2:10
+  |
+2 | #scripts text
+  |          ^^^^ requested here
+  |
+  | = note: the host grants `deny` for this file
+
+error[XINI0212]: `#scripts` is given twice in this file
+ --> mem:/input.xini:3:1
+  |
+2 | #scripts text
+  | -------- first given here
+3 | #scripts allow
+  | ^^^^^^^^

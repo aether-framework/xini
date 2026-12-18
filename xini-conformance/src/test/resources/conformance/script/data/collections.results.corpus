@@ -1,0 +1,114 @@
+===
+lists
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+literal = ${ [80, 443] }
+widened = ${ [80, 443L] }
+index_first = ${ [10, 20, 30][0] }
+index_last = ${ [10, 20, 30][2] }
+index_out = ${ [10, 20, 30][3] }
+index_negative = ${ [10, 20, 30][-1] }
+get_present = ${ [10, 20, 30].get(1) ?? 0 }
+get_absent = ${ [10, 20, 30].get(5) ?? 0 }
+len = ${ [1, 2, 3].len() }
+empty = ${ let xs: List<int> = []; xs.len() }
+map_method = ${ [1, 2, 3].map(|x| x * 2) }
+filter_sum = ${ [1, 2, 3].filter(|x| x % 2 == 1).sum() }
+strings = ${ ["b", "a"] }
+---
+a.literal = List<int> [80, 443]
+a.widened = List<long> [80, 443]
+a.index_first = int 10
+a.index_last = int 30
+a.index_out ! XINI3004 [a.index_out]
+a.index_negative ! XINI3004 [a.index_negative]
+a.get_present = int 20
+a.get_absent = int 0
+a.len = int 3
+a.empty = int 0
+a.map_method = List<int> [2, 4, 6]
+a.filter_sum = int 4
+a.strings = List<string> ["b", "a"]
+===
+maps
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+literal = ${ ["http": 80, "https": 443] }
+order_kept = ${ ["z": 1, "a": 2, "m": 3] }
+index = ${ ["http": 80, "https": 443]["https"] }
+index_absent = ${ ["http": 80]["ftp"] }
+get_present = ${ ["http": 80].get("http") ?? 0 }
+get_absent = ${ ["http": 80].get("ftp") ?? 0 }
+iterate_order = ${ let mut s = ""; for (k, v) in ["z": 1, "a": 2] { s = s + k + "=" + v.to_string() + ";"; } s }
+int_keys = ${ let m: Map<int, string> = [2: "b", 1: "a"]; m[1] + m[2] }
+empty = ${ let m: Map<string, int> = [:]; m.len() }
+---
+a.literal = Map<string, int> {http = 80, https = 443}
+a.order_kept = Map<string, int> {z = 1, a = 2, m = 3}
+a.index = int 443
+a.index_absent ! XINI3005 [a.index_absent]
+a.get_present = int 80
+a.get_absent = int 0
+a.iterate_order = string z=1;a=2;
+a.int_keys = string ab
+a.empty = int 0
+===
+tuples
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+fields = ${ let p = (1, "x"); p.1 + p.0.to_string() }
+destructure = ${ let (a, b) = (3, 4); a * 10 + b }
+nested = ${ let t = ((1, 2), 3); t.0.1 + t.1 }
+equal = ${ (1, "x") == (1, "x") }
+unequal = ${ (1, "x") == (1, "y") }
+---
+a.fields = string x1
+a.destructure = int 34
+a.nested = int 5
+a.equal = boolean true
+a.unequal = boolean false
+===
+optionals
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+some = ${ let p: int? = Some(5); p ?? 80 }
+none = ${ let p: int? = None; p ?? 80 }
+key_some: int? = ${ Some(7) }
+key_none: int? = ${ None }
+nested = ${ let p: (int?)? = Some(None); match p { Some(Some(v)) => "v", Some(None) => "inner", None => "outer" } }
+equal = ${ Some(1) == Some(1) }
+none_equal = ${ let a: int? = None; let b: int? = None; a == b }
+---
+a.some = int 5
+a.none = int 80
+a.key_some = int 7
+a.key_none = none
+a.nested = string inner
+a.equal = boolean true
+a.none_equal = boolean true
+===
+results
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+ok = ${ let r: Result<int, string> = Ok(2); match r { Ok(v) => v, Err(e) => 0 } }
+err = ${ let r: Result<int, string> = Err("bad"); match r { Ok(v) => "ok", Err(e) => e } }
+equal = ${ let a: Result<int, string> = Ok(1); let b: Result<int, string> = Ok(1); a == b }
+---
+a.ok = int 2
+a.err = string bad
+a.equal = boolean true

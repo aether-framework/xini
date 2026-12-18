@@ -1,0 +1,7 @@
+error[XINI1401]: invalid include path: path climbs above the root
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'C:\..\x.xini'
+  |          ^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error

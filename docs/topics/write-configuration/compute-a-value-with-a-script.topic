@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compute-a-value-with-a-script" title="Compute a value with a script">
+    <link-summary>Compute a key from other keys with ${ }, ask for scripts, and load the result.</link-summary>
+    <p>Compute the player limit of a game server from its slots, so that one change updates both. The script runs
+        only when the file asks for scripts and the application that loads it grants them.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>A XINI file in <path>config</path>, such as <path>config/server.xini</path></li>
+        <li>Java %java% or later and the command-line jar of XINI, for the check</li>
+    </list>
+    <include from="lib.topic" element-id="cli-jar-source"/>
+    <p>The following file is the result. <code>max_players</code> is four times <code>slots</code>.</p>
+    <code-block lang="ini" src="samples/howto-scripts-server.xini"/>
+    <p>The following steps write the script, check the file and load it.</p>
+    <procedure title="Compute the player limit from the slots" id="compute-the-limit">
+        <step>
+            <p>Write <code>#scripts allow</code> on the line after <code>#xini 1</code>, before the first section.
+                The line asks for the <tooltip term="script mode">script mode</tooltip> <code>allow</code>.</p>
+        </step>
+        <step>
+            <p>Write the key with its type, and <code>${ self.slots * 4 }</code> as its whole value.
+                <code>self.slots</code> reads the key <code>slots</code> of the same section.</p>
+        </step>
+        <step>
+            <p>Run the check from the project directory.</p>
+            <code-block lang="shell" src="commands/check.sh"/>
+            <p><code>XINI_CLI_JAR</code> is the jar file name. The check runs no script. Then run <code>echo $?</code>: the
+                status is 0, because the report holds no error.</p>
+        </step>
+        <step>
+            <p>Read the report. The check holds no finding for this file. A load that does not grant the file its
+                scripts reports the info
+                <a href="header-and-include-diagnostics.topic" anchor="XINI0241"><code>XINI0241</code></a>.</p>
+        </step>
+        <step>
+            <p>Load the file in an application that grants scripts to it. The following code grants them to every
+                file of the load.</p>
+            <code-block lang="java" src="regions/grantScriptsAllow.java"/>
+            <p><code>server.max_players</code> reads <code>64</code>. How to grant scripts to trusted directories
+                only is part of <a href="grant-scripts-to-a-file.topic">Grant scripts to a file</a>.</p>
+        </step>
+    </procedure>
+    <p>The stricter of request and grant applies, as the
+        <a href="header-and-directives.topic" anchor="scripts-mode">script mode request</a> states.</p>
+    <chapter title="Know what the check cannot see" id="check-limits">
+        <p>The check reads and type-checks the scripts of a file that requests <code>allow</code>, without running
+            them. These are errors of the check, and the status is 1: an unclosed <code>${</code>, a nested
+            <code>${</code> and <code>${ 1 + }</code>. So is a <code>string</code> script in a key declared
+            <code>int</code> (<a href="script-diagnostics.topic" anchor="XINI2301"><code>XINI2301</code></a>).</p>
+        <p>What only a run shows stays out of the check: a division by zero and a <code>check</code> that fails. A host function that the application registers and grants is not
+            known to the check either, so it reports no finding about one. Load the file once in a test that grants
+            scripts. Then these errors show before release.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="script-syntax.topic" anchor="check">Script syntax, checks and every script form</a>
+            <a href="script-types.topic">Script types and inference</a>
+            <a href="script-security.topic">Script security</a>
+        </category>
+        <category ref="tasks">
+            <a href="declare-the-type-of-a-key.topic">Declare the type of a key</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,5 @@
+error[XINI1004]: the opening `"""` must be followed by a line break
+ --> mem:/input.xini:2:5
+  |
+2 | v = """abc"""
+  |     ^^^

@@ -1,0 +1,7 @@
+error[XINI1401]: invalid include path: include paths are literal; nothing is substituted
+ --> mem:/input.xini:2:10
+  |
+2 | #include '${ENV}.xini'
+  |          ^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error

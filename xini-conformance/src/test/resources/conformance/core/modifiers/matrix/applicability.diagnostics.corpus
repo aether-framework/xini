@@ -1,0 +1,394 @@
+===
+read-only-data
+:ok
+===
+#xini 1
+read-only k = 1
+---
+===
+read-only-computed
+:ok
+===
+#xini 1
+read-only k = ${ 1 }
+---
+warning XINI2015 2:11
+===
+read-only-fn
+:ok
+===
+#xini 1
+read-only fn f() -> int = 1
+---
+warning XINI2015 2:1
+===
+read-only-mut-fn
+:ok
+===
+#xini 1
+read-only mut fn g() { }
+---
+warning XINI2015 2:1
+===
+read-only-check
+:error
+===
+#xini 1
+read-only check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+read-only-script
+:error
+===
+#xini 1
+read-only script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+read-only-section
+:ok
+===
+#xini 1
+read-only [s]
+---
+===
+volatile-data
+:ok
+===
+#xini 1
+volatile k = 1
+---
+===
+volatile-computed
+:ok
+===
+#xini 1
+volatile k = ${ 1 }
+---
+warning XINI2015 2:10
+===
+volatile-fn
+:error
+===
+#xini 1
+volatile fn f() -> int = 1
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+volatile-mut-fn
+:error
+===
+#xini 1
+volatile mut fn g() { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+volatile-check
+:error
+===
+#xini 1
+volatile check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+volatile-script
+:error
+===
+#xini 1
+volatile script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+volatile-section
+:ok
+===
+#xini 1
+volatile [s]
+---
+===
+secret-data
+:ok
+===
+#xini 1
+secret k = 1
+---
+===
+secret-computed
+:ok
+===
+#xini 1
+secret k = ${ 1 }
+---
+warning XINI2015 2:8
+===
+secret-fn
+:ok
+===
+#xini 1
+secret fn f() -> int = 1
+---
+warning XINI2015 2:1
+===
+secret-mut-fn
+:ok
+===
+#xini 1
+secret mut fn g() { }
+---
+warning XINI2015 2:1
+===
+secret-check
+:error
+===
+#xini 1
+secret check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+secret-script
+:error
+===
+#xini 1
+secret script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+secret-section
+:ok
+===
+#xini 1
+secret [s]
+---
+===
+final-data
+:ok
+===
+#xini 1
+final k = 1
+---
+===
+final-computed
+:ok
+===
+#xini 1
+final k = ${ 1 }
+---
+warning XINI2015 2:7
+===
+final-fn
+:ok
+===
+#xini 1
+final fn f() -> int = 1
+---
+warning XINI2015 2:1
+===
+final-mut-fn
+:ok
+===
+#xini 1
+final mut fn g() { }
+---
+warning XINI2015 2:1
+===
+final-check
+:error
+===
+#xini 1
+final check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+final-script
+:error
+===
+#xini 1
+final script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+final-section
+:ok
+===
+#xini 1
+final [s]
+---
+===
+open-data
+:ok
+===
+#xini 1
+open k = 1
+---
+===
+open-computed
+:ok
+===
+#xini 1
+open k = ${ 1 }
+---
+warning XINI2015 2:6
+===
+open-fn
+:ok
+===
+#xini 1
+open fn f() -> int = 1
+---
+warning XINI2015 2:1
+===
+open-mut-fn
+:ok
+===
+#xini 1
+open mut fn g() { }
+---
+warning XINI2015 2:1
+===
+open-check
+:error
+===
+#xini 1
+open check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+open-script
+:error
+===
+#xini 1
+open script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+open-section
+:ok
+===
+#xini 1
+open [s]
+---
+===
+deprecated-data
+:ok
+===
+#xini 1
+deprecated("m") k = 1
+---
+===
+deprecated-computed
+:ok
+===
+#xini 1
+deprecated("m") k = ${ 1 }
+---
+warning XINI2015 2:17
+===
+deprecated-fn
+:ok
+===
+#xini 1
+deprecated("m") fn f() -> int = 1
+---
+warning XINI2015 2:1
+===
+deprecated-mut-fn
+:ok
+===
+#xini 1
+deprecated("m") mut fn g() { }
+---
+warning XINI2015 2:1
+===
+deprecated-check
+:error
+===
+#xini 1
+deprecated("m") check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+deprecated-script
+:error
+===
+#xini 1
+deprecated("m") script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+deprecated-section
+:ok
+===
+#xini 1
+deprecated("m") [s]
+---
+===
+local-data
+:ok
+===
+#xini 1
+local k = 1
+---
+===
+local-computed
+:ok
+===
+#xini 1
+local k = ${ 1 }
+---
+warning XINI2015 2:7
+===
+local-fn
+:ok
+===
+#xini 1
+local fn f() -> int = 1
+---
+warning XINI2015 2:1
+===
+local-mut-fn
+:ok
+===
+#xini 1
+local mut fn g() { }
+---
+warning XINI2015 2:1
+===
+local-check
+:error
+===
+#xini 1
+local check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+local-script
+:error
+===
+#xini 1
+local script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+local-section
+:ok
+===
+#xini 1
+local [s]
+---

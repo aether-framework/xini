@@ -1,0 +1,23 @@
+error[XINI0221]: the directive `#feature` is reserved for a later XINI version
+ --> mem:/input.xini:2:1
+  |
+2 | #feature experimental
+  | ^^^^^^^^
+  |
+  | = help: remove the line; this XINI version does not support it
+
+error[XINI0221]: the directive `#preview` is reserved for a later XINI version
+ --> mem:/input.xini:3:1
+  |
+3 | #preview x
+  | ^^^^^^^^
+  |
+  | = help: remove the line; this XINI version does not support it
+
+error[XINI0221]: the directive `#unsafe` is reserved for a later XINI version
+ --> mem:/input.xini:4:1
+  |
+4 | #unsafe y
+  | ^^^^^^^
+  |
+  | = help: remove the line; this XINI version does not support it

@@ -1,0 +1,7 @@
+error[XINI2118]: script nested deeper than 8
+ --> mem:/input.xini:3:35
+  |
+3 | x = ${ || || || || || || || || || 1 }
+  |                                   ^
+  |
+  | = help: wrap the inner expression in parentheses

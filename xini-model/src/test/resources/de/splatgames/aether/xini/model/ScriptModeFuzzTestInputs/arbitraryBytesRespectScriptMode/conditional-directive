@@ -1,0 +1,6 @@
+#xini 1
+#if DEBUG
+#scripts allow
+#endif
+x = ${ 1 }
+

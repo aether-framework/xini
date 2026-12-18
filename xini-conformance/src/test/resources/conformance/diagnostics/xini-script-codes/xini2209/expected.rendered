@@ -1,0 +1,5 @@
+error[XINI2209]: no field, method or unit `sec` on type `int`
+ --> mem:/input.xini:3:11
+  |
+3 | x = ${ 30.sec }
+  |           ^^^

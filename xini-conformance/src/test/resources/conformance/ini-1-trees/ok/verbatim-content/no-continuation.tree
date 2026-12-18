@@ -1,0 +1,38 @@
+FILE@0..37
+  ROOT_SECTION@0..37
+    ENTRY@0..9
+      KEY_TEXT@0..4 "list"
+      WHITESPACE@4..5 " "
+      EQUALS@5..6 "="
+      WHITESPACE@6..7 " "
+      PLAIN_VALUE@7..9
+        BARE_VALUE@7..8 "a"
+        NEWLINE@8..9 "\n"
+    ENTRY@9..15
+      WHITESPACE@9..13 "    "
+      KEY_TEXT@13..14 "b"
+      NEWLINE@14..15 "\n"
+    ENTRY@15..22
+      WHITESPACE@15..16 "\t"
+      KEY_TEXT@16..17 "c"
+      WHITESPACE@17..18 " "
+      EQUALS@18..19 "="
+      WHITESPACE@19..20 " "
+      PLAIN_VALUE@20..22
+        BARE_VALUE@20..21 "1"
+        NEWLINE@21..22 "\n"
+    ENTRY@22..33
+      KEY_TEXT@22..26 "long"
+      WHITESPACE@26..27 " "
+      EQUALS@27..28 "="
+      WHITESPACE@28..29 " "
+      PLAIN_VALUE@29..33
+        BARE_VALUE@29..32 "x \\"
+        NEWLINE@32..33 "\n"
+    ENTRY@33..37
+      WHITESPACE@33..35 "  "
+      KEY_TEXT@35..36 "y"
+      NEWLINE@36..37 "\n"
+  EOF@37..37 ""
+warning[XINI0022]@13..14: key `b` has no `=`; it is stored without a value
+warning[XINI0022]@35..36: key `y` has no `=`; it is stored without a value

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+k = ""
+secret mut fn a() { self.k = "HUSH"; }

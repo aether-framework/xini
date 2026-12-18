@@ -1,0 +1,11 @@
+FILE@0..10
+  ROOT_SECTION@0..10
+    ENTRY@0..5
+      KEY_TEXT@0..4 "flag"
+      NEWLINE@4..5 "\n"
+    ENTRY@5..10
+      KEY_TEXT@5..9 "flag"
+      NEWLINE@9..10 "\n"
+  EOF@10..10 ""
+warning[XINI0022]@0..4: key `flag` has no `=`; it is stored without a value
+warning[XINI0022]@5..9: key `flag` has no `=`; it is stored without a value

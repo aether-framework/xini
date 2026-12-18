@@ -1,0 +1,217 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.conformance;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.AnalysisHost;
+import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.FileLoader;
+import de.splatgames.aether.nodes.ide.IdeSettings;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.WorkspaceChange;
+import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
+import de.splatgames.aether.nodes.ide.structure.FoldingRange;
+import de.splatgames.aether.nodes.source.text.ColumnUnit;
+import de.splatgames.aether.nodes.source.text.LineColumn;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+
+/**
+ * Opens one document in the XINI editor analysis, as a language client would, and reads back what it shows.
+ *
+ * <p>The host loads no file from disk: an {@code #include} resolves nowhere, so only the open document decides what
+ * the editor shows. Symbol sets reach the analysis as the workspace settings {@code xini.symbols.<NAME>}, exactly as
+ * a client sends them. Only the published editor entry point and the framework's IDE layer are used; the providers
+ * behind them stay internal.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+final class EditorHost implements AutoCloseable {
+
+    /**
+     * Prefix of a workspace setting naming one editor symbol.
+     */
+    @NotNull
+    static final String SYMBOL_SETTING = "xini.symbols.";
+
+    /**
+     * Code of the hint that greys one inactive range.
+     */
+    @NotNull
+    static final String INACTIVE_CODE = "XINI7200";
+
+    /**
+     * Analysis host owning the document.
+     */
+    @NotNull
+    private final AnalysisHost host;
+
+    /**
+     * Path of the open document.
+     */
+    @NotNull
+    private final VfsPath path;
+
+    /**
+     * Opens a document under the given name.
+     *
+     * @param uri document address, whose extension decides the level as for a file on disk
+     * @param text document text
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    private EditorHost(@NotNull final String uri, @NotNull final String text) {
+        this.path = VfsPath.of(Objects.requireNonNull(uri, "uri"));
+        this.host = AnalysisHost.builder(XiniLanguageFeatures.create()).fileLoader(FileLoader.none()).build();
+        try {
+            this.host.apply(WorkspaceChange.builder()
+                    .setOverlay(this.path, Objects.requireNonNull(text, "text"), List.of())
+                    .build());
+        } catch (final RuntimeException | Error failure) {
+            this.host.close();
+            throw failure;
+        }
+    }
+
+    /**
+     * Opens a document under the given name.
+     *
+     * @param uri document address, whose extension decides the level as for a file on disk
+     * @param text document text
+     * @return open host, to be closed by the caller
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static EditorHost open(@NotNull final String uri, @NotNull final String text) {
+        return new EditorHost(uri, text);
+    }
+
+    /**
+     * Replaces the editor symbols with one set; an empty set configures nothing.
+     *
+     * @param symbols symbol names mapped to the setting values a client sends
+     * @throws NullPointerException if {@code symbols} or one of its names or values is {@code null}
+     */
+    void symbols(@NotNull final Map<String, String> symbols) {
+        final Map<String, String> settings = new TreeMap<>();
+        for (final Map.Entry<String, String> symbol : Objects.requireNonNull(symbols, "symbols").entrySet()) {
+            settings.put(SYMBOL_SETTING + symbol.getKey(), Objects.requireNonNull(symbol.getValue(), "value"));
+        }
+        this.host.apply(WorkspaceChange.builder().settings(IdeSettings.of(settings)).build());
+    }
+
+    /**
+     * Returns the folding ranges of the document.
+     *
+     * @return ranges in provider order
+     */
+    @NotNull
+    @Unmodifiable
+    List<FoldingRange> folding() {
+        return this.host.snapshot().folding(this.file(), Cancellation.NONE);
+    }
+
+    /**
+     * Returns the outline of the document.
+     *
+     * @return top-level symbols with their children
+     */
+    @NotNull
+    @Unmodifiable
+    List<DocumentSymbol> outline() {
+        return this.host.snapshot().symbols(this.file(), Cancellation.NONE);
+    }
+
+    /**
+     * Returns the inactive-range hints of the document, and no other diagnostic.
+     *
+     * @return hints with the code {@code XINI7200} in provider order
+     */
+    @NotNull
+    @Unmodifiable
+    List<FileDiagnostic> inactive() {
+        return this.host.snapshot().diagnostics(this.file(), Cancellation.NONE).stream()
+                .filter(diagnostic -> diagnostic.diagnostic().code() != null
+                        && INACTIVE_CODE.equals(Objects.requireNonNull(diagnostic.diagnostic().code()).id()))
+                .toList();
+    }
+
+    /**
+     * Converts a UTF-16 offset of the document into a one-based line and a one-based UTF-16 column.
+     *
+     * @param offset offset in {@code [0, text length]}
+     * @return {@code line:column}
+     * @throws IndexOutOfBoundsException if the offset lies outside the text
+     */
+    @NotNull
+    String position(final int offset) {
+        final LineColumn position = this.text().lines().lineColumn(offset, ColumnUnit.UTF16);
+        return (position.line() + 1) + ":" + (position.column() + 1);
+    }
+
+    /**
+     * Returns the one-based line of a UTF-16 offset of the document.
+     *
+     * @param offset offset in {@code [0, text length]}
+     * @return one-based line
+     * @throws IndexOutOfBoundsException if the offset lies outside the text
+     */
+    int line(final int offset) {
+        return this.text().lines().lineOf(offset) + 1;
+    }
+
+    /**
+     * Returns the text of the open document as the analysis sees it.
+     *
+     * @return document text
+     */
+    @NotNull
+    private SourceText text() {
+        return this.host.snapshot().text(this.file());
+    }
+
+    /**
+     * Returns the file id of the open document.
+     *
+     * @return file id
+     * @throws IllegalStateException if the document is not open
+     */
+    @NotNull
+    private FileId file() {
+        final FileId file = this.host.snapshot().fileId(this.path);
+        if (file == null) {
+            throw new IllegalStateException("the open document has no file id");
+        }
+        return file;
+    }
+
+    /**
+     * Closes the analysis host; a second call has no effect.
+     */
+    @Override
+    public void close() {
+        this.host.close();
+    }
+}

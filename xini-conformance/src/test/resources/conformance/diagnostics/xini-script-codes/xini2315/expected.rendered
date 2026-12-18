@@ -1,0 +1,11 @@
+warning[XINI2801]: unused variable `m`
+ --> mem:/input.xini:3:14
+  |
+3 | v = ${ { let m = [1.5: "x"]; 0 } }
+  |              ^
+
+error[XINI2315]: `double` cannot be a map key
+ --> mem:/input.xini:3:19
+  |
+3 | v = ${ { let m = [1.5: "x"]; 0 } }
+  |                   ^^^

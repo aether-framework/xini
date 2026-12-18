@@ -1,0 +1,6 @@
+filter = (a=b);(c=d)
+12:30 = lunch
+C:\path = x
+key=value
+read-only mode = 1
+port: int = 1

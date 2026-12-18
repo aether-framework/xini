@@ -1,0 +1,6 @@
+error[XINI1127]: units `t` and `u` of `T` have the same factor
+ --> mem:/input.xini:2:17
+  |
+2 | unit T { t = 1, u = 1 }
+  |          -      ^
+  |          same factor here

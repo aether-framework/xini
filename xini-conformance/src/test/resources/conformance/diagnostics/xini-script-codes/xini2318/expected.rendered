@@ -1,0 +1,5 @@
+error[XINI2318]: a check must be `boolean` or `Result<(), string>`, found `int`
+ --> mem:/input.xini:4:13
+  |
+4 | check big = self.n + 1
+  |             ^^^^^^^^^^

@@ -1,0 +1,7 @@
+paths.home = text fixed string - | ${HOME}/data
+paths."fn x(y)" = text fixed string - | 1
+paths."check a" = text fixed string - | 1
+paths."script {" -
+paths."mut fn b()" = text fixed string - | 1
+paths.v = string fixed string - | \\{x}
+paths.w = text fixed string - | ${ 1 + 2 }

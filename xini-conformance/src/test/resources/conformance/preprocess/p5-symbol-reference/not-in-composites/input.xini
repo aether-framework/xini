@@ -1,0 +1,4 @@
+#xini 1
+#define X 1
+l = [${X}, 2]
+m = { a = ${X} }

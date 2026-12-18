@@ -1,0 +1,5 @@
+error[XINI1105]: `16777217` cannot be represented exactly as `float`
+ --> mem:/input.xini:2:12
+  |
+2 | x: float = 16777217
+  |            ^^^^^^^^

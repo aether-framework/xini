@@ -1,0 +1,2 @@
+error XINI1409 -
+  help: raise the limit with `LoadLimits.withMaxFileBytes(int)`

@@ -1,0 +1,5 @@
+error[XINI0003]: `#xini` must be on the first line of the file, or on the second after a `#!` line
+ --> mem:/input.xini:2:1
+  |
+2 | #xini
+  | ^^^^^

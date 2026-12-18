@@ -1,0 +1,88 @@
+FILE@0..67
+  SECTION@0..67
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..10
+      KEY_TEXT@4..5 "ß"
+      WHITESPACE@5..6 " "
+      EQUALS@6..7 "="
+      WHITESPACE@7..8 " "
+      PLAIN_VALUE@8..10
+        BARE_VALUE@8..9 "1"
+        NEWLINE@9..10 "\n"
+    ENTRY@10..16
+      KEY_TEXT@10..11 "ẞ"
+      WHITESPACE@11..12 " "
+      EQUALS@12..13 "="
+      WHITESPACE@13..14 " "
+      PLAIN_VALUE@14..16
+        BARE_VALUE@14..15 "2"
+        NEWLINE@15..16 "\n"
+    ENTRY@16..22
+      KEY_TEXT@16..17 "ı"
+      WHITESPACE@17..18 " "
+      EQUALS@18..19 "="
+      WHITESPACE@19..20 " "
+      PLAIN_VALUE@20..22
+        BARE_VALUE@20..21 "3"
+        NEWLINE@21..22 "\n"
+    ENTRY@22..28
+      KEY_TEXT@22..23 "I"
+      WHITESPACE@23..24 " "
+      EQUALS@24..25 "="
+      WHITESPACE@25..26 " "
+      PLAIN_VALUE@26..28
+        BARE_VALUE@26..27 "4"
+        NEWLINE@27..28 "\n"
+    ENTRY@28..34
+      KEY_TEXT@28..29 "σ"
+      WHITESPACE@29..30 " "
+      EQUALS@30..31 "="
+      WHITESPACE@31..32 " "
+      PLAIN_VALUE@32..34
+        BARE_VALUE@32..33 "5"
+        NEWLINE@33..34 "\n"
+    ENTRY@34..40
+      KEY_TEXT@34..35 "ς"
+      WHITESPACE@35..36 " "
+      EQUALS@36..37 "="
+      WHITESPACE@37..38 " "
+      PLAIN_VALUE@38..40
+        BARE_VALUE@38..39 "6"
+        NEWLINE@39..40 "\n"
+    ENTRY@40..46
+      KEY_TEXT@40..41 "ſ"
+      WHITESPACE@41..42 " "
+      EQUALS@42..43 "="
+      WHITESPACE@43..44 " "
+      PLAIN_VALUE@44..46
+        BARE_VALUE@44..45 "7"
+        NEWLINE@45..46 "\n"
+    ENTRY@46..52
+      KEY_TEXT@46..47 "s"
+      WHITESPACE@47..48 " "
+      EQUALS@48..49 "="
+      WHITESPACE@49..50 " "
+      PLAIN_VALUE@50..52
+        BARE_VALUE@50..51 "8"
+        NEWLINE@51..52 "\n"
+    ENTRY@52..59
+      KEY_TEXT@52..54 "𐐀"
+      WHITESPACE@54..55 " "
+      EQUALS@55..56 "="
+      WHITESPACE@56..57 " "
+      PLAIN_VALUE@57..59
+        BARE_VALUE@57..58 "9"
+        NEWLINE@58..59 "\n"
+    ENTRY@59..67
+      KEY_TEXT@59..61 "𐐨"
+      WHITESPACE@61..62 " "
+      EQUALS@62..63 "="
+      WHITESPACE@63..64 " "
+      PLAIN_VALUE@64..67
+        BARE_VALUE@64..66 "10"
+        NEWLINE@66..67 "\n"
+  EOF@67..67 ""

@@ -1,0 +1,145 @@
+===
+required-data
+:error
+===
+#xini 1
+required port: int
+---
+error XINI1310 2:10
+===
+required-section
+:error
+===
+#xini 1
+required [s]
+---
+error XINI1310 2:1
+===
+required-computed
+:error
+===
+#xini 1
+required k = ${ 1 }
+---
+error XINI1304 2:1
+warning XINI2015 2:10
+===
+required-fn
+:error
+===
+#xini 1
+required fn f() -> int = 1
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+required-mut-fn
+:error
+===
+#xini 1
+required mut fn g() { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+required-check
+:error
+===
+#xini 1
+required check c = true
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+required-script
+:error
+===
+#xini 1
+required script { }
+---
+error XINI1304 2:1
+warning XINI2015 2:1
+===
+read-only-required
+:error
+===
+#xini 1
+read-only required k: int
+---
+error XINI1310 2:20
+===
+volatile-required
+:error
+===
+#xini 1
+volatile required k: int
+---
+error XINI1310 2:19
+===
+secret-required
+:error
+===
+#xini 1
+secret required k: int
+---
+error XINI1310 2:17
+===
+final-required
+:error
+===
+#xini 1
+final required k: int
+---
+error XINI1316 2:7
+error XINI1310 2:16
+===
+open-required
+:error
+===
+#xini 1
+open required k: int
+---
+error XINI1310 2:15
+===
+deprecated-required
+:error
+===
+#xini 1
+deprecated("m") required k: int
+---
+error XINI1316 2:17
+error XINI1310 2:26
+===
+required-local
+:error
+===
+#xini 1
+required local k: int
+---
+error XINI1316 2:10
+===
+required-name-without-declaration
+:error
+===
+#xini 1
+required name
+---
+error XINI1310 2:10
+error XINI1319 2:10
+===
+required-declared-with-value
+:error
+===
+#xini 1
+required k: int = 1
+---
+error XINI1311 2:1
+===
+required-optional-declaration
+:error
+===
+#xini 1
+required k: int?
+---
+error XINI1310 2:10
+error XINI1316 2:13

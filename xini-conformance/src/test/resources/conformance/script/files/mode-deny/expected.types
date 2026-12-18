@@ -1,0 +1,3 @@
+app.port = int data declared
+app.sum = {error} computed
+app.bad = int computed declared

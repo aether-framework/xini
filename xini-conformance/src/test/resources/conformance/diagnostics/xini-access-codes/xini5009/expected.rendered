@@ -1,0 +1,1 @@
+error[XINI5009]: `bump` may not write keys: a snapshot cannot be changed

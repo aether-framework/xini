@@ -1,0 +1,7 @@
+error[XINI2107]: `as` casts are not supported; use `.to<`long`>()`
+ --> mem:/input.xini:3:10
+  |
+3 | x = ${ 1 as long }
+  |          ^^
+  |
+  | = help: convert with `.to<T>()`, `.try_to<T>()` or a `*_to` form

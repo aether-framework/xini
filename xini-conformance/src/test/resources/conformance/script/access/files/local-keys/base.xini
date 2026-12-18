@@ -1,0 +1,8 @@
+#xini 1
+#module base
+#scripts allow
+local hidden: int = 1
+#if false
+local inactive: int = 2
+#endif
+own: int = ${ self.hidden }

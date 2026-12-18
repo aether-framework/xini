@@ -1,0 +1,25 @@
+===
+case
+:ok
+===
+#xini 1
+Port = 1
+port = 2
+---
+Port = int 1
+port = int 2
+warning XINI1205 3:1
+===
+separators
+:ok
+===
+#xini 1
+my_key = 1
+myKey = 2
+my-key = 3
+---
+my_key = int 1
+myKey = int 2
+my-key = int 3
+warning XINI1205 3:1
+warning XINI1205 4:1

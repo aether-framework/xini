@@ -1,0 +1,19 @@
+#xini 1
+#scripts allow
+
+[server]
+retries: long = 3
+volatile attempts: long = 0
+
+mut fn record(n: long) -> long {
+    self.attempts = n;
+    n
+}
+
+mut fn tune(n: long) -> long {
+    self.retries = n;
+    self.attempts = n;
+    n
+}
+
+check few = self.attempts <= 10

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t }
+r = ${ let a: Ticks = 40t; match a { 0t => 1, 1sec => 2 } }

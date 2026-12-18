@@ -1,0 +1,7 @@
+error[XINI2118]: script nested deeper than 32
+ --> mem:/input.xini:4:44
+  |
+4 | k: int = ${ ((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))) }
+  |                                            ^
+  |
+  | = help: raise it with `SyntaxLimits.withMaxNesting(int)`

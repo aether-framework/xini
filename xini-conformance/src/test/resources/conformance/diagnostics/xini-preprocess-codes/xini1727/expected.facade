@@ -1,0 +1,4 @@
+warning XINI2015 mem:/input.xini:5:1-5:2
+  help: request execution with `#scripts allow` in the header; the host must grant it
+warning XINI1727 mem:/input.xini:5:7-5:16
+  help: define it with `#define NAME value`, have the host define it, or enable scripts with `#scripts allow`

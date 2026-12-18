@@ -1,0 +1,11 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+raw = eighty
+port: int = ${ self.raw.parse<int>()? }
+mut fn w() {
+  self.x = 5;
+  let p = self.port;
+  self.x = p;
+}

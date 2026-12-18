@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "root": "input.xini", "host": {"platform": {"os.name": "Windows 11", "os.arch": "amd64", "java.version": 21}}, "snapshots": ["graph", "diagnostics", "merged"]}

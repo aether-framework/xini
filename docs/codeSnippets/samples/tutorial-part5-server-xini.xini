@@ -1,0 +1,24 @@
+#xini 1
+# harbor - settings of the game server
+#include 'database.xini'
+#include 'gameplay.xini'
+
+[server]
+host = "0.0.0.0"
+port: int = 8080
+max_players: int = 64
+motd = "Welcome aboard"
+timeout = 30s
+max_upload = 10MiB
+
+[server.tls]
+enabled = true
+cert = 'certs/server.pem'
+
+[server.limits]
+chat_per_minute: int = 30
+idle_kick = 300s
+
+[database]
+# this machine needs more connections than the shared default
+pool = 16

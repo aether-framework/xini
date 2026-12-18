@@ -1,0 +1,13 @@
+error[XINI1102]: `a.k1` expects `int`, found string `s`
+ --> mem:/input.xini:3:11
+  |
+3 | k1: int = "s"
+  |           ^^^
+
+error[XINI1102]: `a.k2` expects `int`, found string `s`
+ --> mem:/input.xini:4:11
+  |
+4 | k2: int = "s"
+  |           ^^^
+
+info[XINI5010]: 1 further error not reported; a load reports at most 2

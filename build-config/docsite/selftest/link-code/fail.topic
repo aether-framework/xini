@@ -1,0 +1,2 @@
+<?xml version="1.0"?>
+<topic id="fail" title="Sample diagnostics"><link-summary>Find each sample entry.</link-summary><p>Read XINI1011 before the named entry.</p><chapter title="XINI1011: sample" id="XINI1011"><p>Read this sample entry.</p><p>Use this entry to inspect the result.</p></chapter><seealso><category ref="reference"><a href="https://one.example/">First entry</a><a href="https://two.example/">Second entry</a></category></seealso></topic>

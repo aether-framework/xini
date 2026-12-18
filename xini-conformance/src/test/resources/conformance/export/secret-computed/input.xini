@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+secret plain = "QZJVWKQZJVWK"
+secret k = ${ "QZJVWKQZJVWK" }
+n: int = 1
+sum: int = ${ 1 + 2 }

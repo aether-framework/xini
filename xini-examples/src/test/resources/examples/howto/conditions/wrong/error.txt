@@ -1,0 +1,10 @@
+error[XINI1721]: symbol `ENV` is not defined
+ --> config/server.xini:5:5
+  |
+5 | #if ENV == "production"
+  |     ^^^
+  |
+  | = help: test it with `defined(NAME)` or let the host define it
+
+error: aborting due to 1 previous error
+for more information about this error, try `xini --explain XINI1721`

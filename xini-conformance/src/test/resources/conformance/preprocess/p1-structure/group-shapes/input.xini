@@ -1,0 +1,36 @@
+#xini 1
+#define D
+#if true
+a = 1
+#endif
+#if false
+b = 1
+#else
+b = 2
+#endif
+#if false
+c = 1
+#elif false
+c = 2
+#elif true
+c = 3
+#else
+c = 4
+#endif
+#ifdef D
+d = 1
+#endif
+#ifndef D
+e = 1
+#else
+e = 2
+#endif
+#if true
+#if false
+f = 1
+#else
+f = 2
+#endif
+#endif
+#if false
+#endif

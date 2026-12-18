@@ -1,0 +1,17 @@
+warning[XINI1028]: `0.5B` is not a whole number of bytes and is read as text
+ --> mem:/input.xini:2:8
+  |
+2 | v025 = 0.5B
+  |        ^^^^
+
+warning[XINI1028]: `1.5B` is not a whole number of bytes and is read as text
+ --> mem:/input.xini:3:8
+  |
+3 | v026 = 1.5B
+  |        ^^^^
+
+warning[XINI1028]: `0.0001KB` is not a whole number of bytes and is read as text
+ --> mem:/input.xini:4:8
+  |
+4 | v027 = 0.0001KB
+  |        ^^^^^^^^

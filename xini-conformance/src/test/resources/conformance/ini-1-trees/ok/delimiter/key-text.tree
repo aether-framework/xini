@@ -1,0 +1,75 @@
+FILE@0..102
+  ROOT_SECTION@0..102
+    ENTRY@0..16
+      KEY_TEXT@0..11 "indent size"
+      WHITESPACE@11..12 " "
+      EQUALS@12..13 "="
+      WHITESPACE@13..14 " "
+      PLAIN_VALUE@14..16
+        BARE_VALUE@14..15 "2"
+        NEWLINE@15..16 "\n"
+    ENTRY@16..36
+      KEY_TEXT@16..31 "max-connections"
+      WHITESPACE@31..32 " "
+      EQUALS@32..33 "="
+      WHITESPACE@33..34 " "
+      PLAIN_VALUE@34..36
+        BARE_VALUE@34..35 "5"
+        NEWLINE@35..36 "\n"
+    ENTRY@36..46
+      KEY_TEXT@36..41 "a.b.c"
+      WHITESPACE@41..42 " "
+      EQUALS@42..43 "="
+      WHITESPACE@43..44 " "
+      PLAIN_VALUE@44..46
+        BARE_VALUE@44..45 "1"
+        NEWLINE@45..46 "\n"
+    ENTRY@46..59
+      KEY_TEXT@46..54 "\"quoted\""
+      WHITESPACE@54..55 " "
+      EQUALS@55..56 "="
+      WHITESPACE@56..57 " "
+      PLAIN_VALUE@57..59
+        BARE_VALUE@57..58 "1"
+        NEWLINE@58..59 "\n"
+    ENTRY@59..67
+      KEY_TEXT@59..62 "'k'"
+      WHITESPACE@62..63 " "
+      EQUALS@63..64 "="
+      WHITESPACE@64..65 " "
+      PLAIN_VALUE@65..67
+        BARE_VALUE@65..66 "2"
+        NEWLINE@66..67 "\n"
+    ENTRY@67..77
+      KEY_TEXT@67..72 "key]x"
+      WHITESPACE@72..73 " "
+      EQUALS@73..74 "="
+      WHITESPACE@74..75 " "
+      PLAIN_VALUE@75..77
+        BARE_VALUE@75..76 "3"
+        NEWLINE@76..77 "\n"
+    ENTRY@77..85
+      KEY_TEXT@77..80 "k[]"
+      WHITESPACE@80..81 " "
+      EQUALS@81..82 "="
+      WHITESPACE@82..83 " "
+      PLAIN_VALUE@83..85
+        BARE_VALUE@83..84 "4"
+        NEWLINE@84..85 "\n"
+    ENTRY@85..94
+      KEY_TEXT@85..89 "über"
+      WHITESPACE@89..90 " "
+      EQUALS@90..91 "="
+      WHITESPACE@91..92 " "
+      PLAIN_VALUE@92..94
+        BARE_VALUE@92..93 "5"
+        NEWLINE@93..94 "\n"
+    ENTRY@94..102
+      KEY_TEXT@94..96 "😀"
+      WHITESPACE@96..97 " "
+      EQUALS@97..98 "="
+      WHITESPACE@98..99 " "
+      PLAIN_VALUE@99..102
+        BARE_VALUE@99..101 "😀"
+        NEWLINE@101..102 "\n"
+  EOF@102..102 ""

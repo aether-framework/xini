@@ -1,0 +1,17 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "ok",
+  "root": "input.xini",
+  "snapshots": [
+    "diagnostics",
+    "results",
+    "counts"
+  ],
+  "host": {
+    "ceiling": "allow",
+    "limits": {
+      "depth": 2
+    }
+  }
+}

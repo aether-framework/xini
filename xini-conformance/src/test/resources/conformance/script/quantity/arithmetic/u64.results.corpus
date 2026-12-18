@@ -1,0 +1,263 @@
+===
+u64-add
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QU64 = 30c; let y: QU64 = 12c; x + y }
+max_plus_zero = ${ let x: QU64 = QU64::MAX; let y: QU64 = QU64::ZERO; x + y }
+max_plus_one = ${ let x: QU64 = QU64::MAX; let y: QU64 = 1c; x + y }
+---
+a.normal = QU64 42c
+a.max_plus_zero = QU64 18446744073709551615c
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+===
+u64-sub
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QU64 = 30c; let y: QU64 = 12c; x - y }
+min_minus_zero = ${ let x: QU64 = QU64::ZERO; let y: QU64 = QU64::ZERO; x - y }
+min_minus_one = ${ let x: QU64 = QU64::ZERO; let y: QU64 = 1c; x - y }
+max_minus_max = ${ let x: QU64 = QU64::MAX; let y: QU64 = QU64::MAX; x - y }
+below_zero = ${ let x: QU64 = 5c; let y: QU64 = 12c; x - y }
+---
+a.normal = QU64 18c
+a.min_minus_zero = QU64 0c
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = QU64 0c
+a.below_zero ! XINI3001 [a.below_zero]
+===
+u64-mul
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QU64 = 10c; let k: u64 = 3; x * k }
+scalar_left = ${ let x: QU64 = 10c; let k: u64 = 3; k * x }
+max_times_one = ${ let x: QU64 = QU64::MAX; let k: u64 = 1; x * k }
+max_times_two = ${ let x: QU64 = QU64::MAX; let k: u64 = 2; x * k }
+max_times_zero = ${ let x: QU64 = QU64::MAX; let k: u64 = 0; k * x }
+literal_adapts = ${ let x: QU64 = 12c; x * 3 }
+literal_left = ${ let x: QU64 = 12c; 2 * x }
+---
+a.normal = QU64 30c
+a.scalar_left = QU64 30c
+a.max_times_one = QU64 18446744073709551615c
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = QU64 0c
+a.literal_adapts = QU64 3dz
+a.literal_left = QU64 2dz
+===
+u64-div
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QU64 = 25c; let k: u64 = 4; x / k }
+exact = ${ let x: QU64 = 24c; let k: u64 = 12; x / k }
+by_zero = ${ let x: QU64 = 25c; let k: u64 = 0; x / k }
+max_by_one = ${ let x: QU64 = QU64::MAX; let k: u64 = 1; x / k }
+---
+a.normal = QU64 6c
+a.exact = QU64 2c
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_one = QU64 18446744073709551615c
+===
+u64-div-quantity
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QU64 = 25c; let y: QU64 = 4c; x / y }
+exact = ${ let x: QU64 = 24c; let y: QU64 = 12c; x / y }
+by_zero = ${ let x: QU64 = 25c; let y: QU64 = QU64::ZERO; x / y }
+max_by_max = ${ let x: QU64 = QU64::MAX; let y: QU64 = QU64::MAX; x / y }
+---
+a.normal = u64 6
+a.exact = u64 2
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = u64 1
+===
+u64-rem
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QU64 = 25c; let y: QU64 = 4c; x % y }
+exact = ${ let x: QU64 = 24c; let y: QU64 = 12c; x % y }
+by_zero = ${ let x: QU64 = 25c; let y: QU64 = QU64::ZERO; x % y }
+max_by_max = ${ let x: QU64 = QU64::MAX; let y: QU64 = QU64::MAX; x % y }
+---
+a.normal = QU64 1c
+a.exact = QU64 0c
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = QU64 0c
+===
+u64-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+add_max_one = ${ let x: QU64 = QU64::MAX; let y: QU64 = 1c; x +% y }
+sub_min_one = ${ let x: QU64 = QU64::ZERO; let y: QU64 = 1c; x -% y }
+add_normal = ${ let x: QU64 = 30c; let y: QU64 = 12c; x +% y }
+mul_max_two = ${ let x: QU64 = QU64::MAX; let k: u64 = 2; x *% k }
+mul_normal = ${ let x: QU64 = 10c; let k: u64 = 3; x *% k }
+---
+a.add_max_one = QU64 0c
+a.sub_min_one = QU64 18446744073709551615c
+a.add_normal = QU64 42c
+a.mul_max_two = QU64 18446744073709551614c
+a.mul_normal = QU64 30c
+===
+u64-saturating
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+add_max_one = ${ let x: QU64 = QU64::MAX; let y: QU64 = 1c; x +| y }
+sub_min_one = ${ let x: QU64 = QU64::ZERO; let y: QU64 = 1c; x -| y }
+add_normal = ${ let x: QU64 = 30c; let y: QU64 = 12c; x +| y }
+sub_normal = ${ let x: QU64 = 30c; let y: QU64 = 12c; x -| y }
+sub_below_zero = ${ let x: QU64 = 5c; let y: QU64 = 12c; x -| y }
+mul_max_two = ${ let x: QU64 = QU64::MAX; let k: u64 = 2; x *| k }
+mul_normal = ${ let x: QU64 = 10c; let k: u64 = 3; x *| k }
+---
+a.add_max_one = QU64 18446744073709551615c
+a.sub_min_one = QU64 0c
+a.add_normal = QU64 42c
+a.sub_normal = QU64 18c
+a.sub_below_zero = QU64 0c
+a.mul_max_two = QU64 18446744073709551615c
+a.mul_normal = QU64 30c
+===
+u64-compare
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+eq = ${ let x: QU64 = 24c; let y: QU64 = 24c; x == y }
+eq_units = ${ let x: QU64 = 2dz; let y: QU64 = 24c; x == y }
+ne = ${ let x: QU64 = 24c; let y: QU64 = 25c; x != y }
+lt = ${ let x: QU64 = 24c; let y: QU64 = 25c; x < y }
+lt_equal = ${ let x: QU64 = 24c; let y: QU64 = 24c; x < y }
+le = ${ let x: QU64 = 24c; let y: QU64 = 24c; x <= y }
+gt = ${ let x: QU64 = QU64::MAX; let y: QU64 = QU64::ZERO; x > y }
+ge = ${ let x: QU64 = QU64::ZERO; let y: QU64 = QU64::MAX; x >= y }
+---
+a.eq = boolean true
+a.eq_units = boolean true
+a.ne = boolean true
+a.lt = boolean true
+a.lt_equal = boolean false
+a.le = boolean true
+a.gt = boolean true
+a.ge = boolean false
+===
+u64-constants
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+zero = ${ QU64::ZERO }
+min = ${ QU64::MIN }
+max = ${ QU64::MAX }
+zero_count = ${ QU64::ZERO.count() }
+min_count = ${ QU64::MIN.count() }
+max_count = ${ QU64::MAX.count() }
+count = ${ let x: QU64 = 3dz; x.count() }
+---
+a.zero = QU64 0c
+a.min = QU64 0c
+a.max = QU64 18446744073709551615c
+a.zero_count = u64 0
+a.min_count = u64 0
+a.max_count = u64 18446744073709551615
+a.count = u64 36
+===
+u64-ordering
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+min_of = ${ let x: QU64 = 30c; let y: QU64 = 12c; min(x, y) }
+max_of = ${ let x: QU64 = 30c; let y: QU64 = 12c; max(x, y) }
+clamp_below = ${ clamp(5c, 12c, 30c) }
+clamp_inside = ${ clamp(24c, 12c, 30c) }
+clamp_above = ${ clamp(QU64::MAX, 12c, 30c) }
+sorted = ${ [30c, QU64::MAX, QU64::ZERO, 12c].sorted() }
+---
+a.min_of = QU64 1dz
+a.max_of = QU64 30c
+a.clamp_below = QU64 1dz
+a.clamp_inside = QU64 2dz
+a.clamp_above = QU64 30c
+a.sorted = List<QU64> [0c, 1dz, 30c, 18446744073709551615c]
+===
+u64-display
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+zero = ${ let x: QU64 = QU64::ZERO; x }
+base = ${ let x: QU64 = 5c; x }
+larger = ${ let x: QU64 = 24c; x }
+not_exact = ${ let x: QU64 = 13c; x }
+max = ${ let x: QU64 = QU64::MAX; x }
+min = ${ let x: QU64 = QU64::ZERO; x }
+to_string = ${ let x: QU64 = 24c; x.to_string() }
+---
+a.zero = QU64 0c
+a.base = QU64 5c
+a.larger = QU64 2dz
+a.not_exact = QU64 13c
+a.max = QU64 18446744073709551615c
+a.min = QU64 0c
+a.to_string = string 2dz
+===
+u64-compound
+:ok
+===
+#xini 1
+#scripts allow
+unit QU64: u64 { c = 1, dz = 12c }
+[a]
+add = ${ let mut x: QU64 = 30c; x += 12c; x }
+sub = ${ let mut x: QU64 = 30c; x -= 12c; x }
+mul = ${ let mut x: QU64 = 30c; x *= 3; x }
+div = ${ let mut x: QU64 = 30c; x /= 4; x }
+rem = ${ let mut x: QU64 = 30c; x %= 12c; x }
+add_overflow = ${ let mut x: QU64 = QU64::MAX; x += 1c; x }
+---
+a.add = QU64 42c
+a.sub = QU64 18c
+a.mul = QU64 90c
+a.div = QU64 7c
+a.rem = QU64 6c
+a.add_overflow ! XINI3001 [a.add_overflow]

@@ -1,0 +1,10 @@
+error[XINI3010]: `a` needs its own value: a -> b -> a
+ --> mem:/input.xini:3:20
+  |
+3 | a: long = ${ match root.get("b") { Some(Value::Int(v)) => v, _ => 0L } }
+  |                    ^^^^^^^^^^^^^
+  |
+  | = note: while evaluating a -> b
+  | = note: read by getString("a")
+  | = note: in `b`
+  | = note: in `<main>`

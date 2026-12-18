@@ -1,0 +1,7 @@
+#xini 1
+#module app.main
+#scripts allow
+unit Lives { life = 1 }
+script {
+    pub fn f() -> Lives = 1life;
+}

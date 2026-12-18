@@ -1,0 +1,22 @@
+===
+double-text-block
+:ok
+===
+#xini 1
+text = """
+#if DEBUG
+#include 'x.xini'
+"""
+---
+text = string #if DEBUG\u{000A}#include 'x.xini'\u{000A}
+===
+raw-text-block
+:ok
+===
+#xini 1
+text = '''
+#if DEBUG
+#include 'x.xini'
+'''
+---
+text = string #if DEBUG\u{000A}#include 'x.xini'\u{000A}

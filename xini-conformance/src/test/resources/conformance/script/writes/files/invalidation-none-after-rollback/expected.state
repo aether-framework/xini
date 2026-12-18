@@ -1,0 +1,2 @@
+call a.w(5) ! XINI3002 [a.w]
+call a.d() = int 2

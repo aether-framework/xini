@@ -1,0 +1,5 @@
+warning[XINI2812]: pub has no effect in a file without #module
+ --> mem:/input.xini:4:5
+  |
+4 |     pub fn f() -> int { 1 }
+  |     ^^^

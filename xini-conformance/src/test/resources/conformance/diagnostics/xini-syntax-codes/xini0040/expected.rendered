@@ -1,0 +1,8 @@
+error[XINI0040]: `mem:/input.xini` exceeds the limit of 128 nested brackets
+ --> mem:/input.xini:2:133
+  |
+2 | ...[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]...
+  |                                                ^^
+  |
+  | = note: framework code: AN0202
+  | = help: raise the limit with `SyntaxLimits.withMaxNesting(int)` or split the file

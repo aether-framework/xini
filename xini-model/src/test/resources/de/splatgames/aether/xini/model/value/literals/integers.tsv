@@ -1,0 +1,82 @@
+source	kind	type	value	findings
+0	integer	~int	0	-
+-0	integer	~int	0	-
++5	integer	~int	5	-
+8080	integer	~int	8080	-
+2147483647	integer	~int	2147483647	-
+2147483648	integer	~long	2147483648	-
+-2147483648	integer	~int	-2147483648	-
+-2147483649	integer	~long	-2147483649	-
+3000000000	integer	~long	3000000000	-
+9223372036854775807	integer	~long	9223372036854775807	-
+9223372036854775808	integer	~u64	9223372036854775808	-
+18446744073709551615	integer	~u64	18446744073709551615	-
+-9223372036854775808	integer	~long	-9223372036854775808	-
+18446744073709551616	text	-	-	NUMBER_OUT_OF_RANGE(an integer)
+-9223372036854775809	text	-	-	NUMBER_OUT_OF_RANGE(an integer)
+99999999999999999999	text	-	-	NUMBER_OUT_OF_RANGE(an integer)
+30L	integer	long	30	-
+30l	integer	long	30	LOWERCASE_LONG_SUFFIX
+0L	integer	long	0	-
+9223372036854775807L	integer	long	9223372036854775807	-
+-9223372036854775808L	integer	long	-9223372036854775808	-
+9223372036854775808L	text	-	-	NUMBER_OUT_OF_RANGE(a long)
+1_000	integer	~int	1000	-
+1_000_000L	integer	long	1000000	-
+0xFF_FF	integer	~int	65535	-
+0x1F	integer	~int	31	-
+0x10d	integer	~int	269	-
+0xFFFFFFFF	integer	~long	4294967295	-
+0x7FFFFFFF	integer	~int	2147483647	-
+0x80000000	integer	~long	2147483648	-
+-0x80	integer	~int	-128	-
+-0x80000000	integer	~int	-2147483648	-
+0xFFFFFFFFFFFFFFFF	integer	~u64	18446744073709551615	-
+-0x8000000000000000	integer	~long	-9223372036854775808	-
+0x10000000000000000	text	-	-	NUMBER_OUT_OF_RANGE(an integer)
+-0x8000000000000001	text	-	-	NUMBER_OUT_OF_RANGE(an integer)
+0xFFL	integer	long	255	-
+0xffl	integer	long	255	LOWERCASE_LONG_SUFFIX
+0xFFFFFFFFFFFFFFFFL	text	-	-	NUMBER_OUT_OF_RANGE(a long)
+0o755	integer	~int	493	-
+0o17	integer	~int	15	-
+0o1777777777777777777777	integer	~u64	18446744073709551615	-
+0o2000000000000000000000	text	-	-	NUMBER_OUT_OF_RANGE(an integer)
+0b1010_0101	integer	~int	165	-
+0b1L	integer	long	1	-
+0X1F	text	-	-	NEAR_LITERAL(an integer|0x1F)
+0O17	text	-	-	NEAR_LITERAL(an integer|0o17)
+0B101	text	-	-	NEAR_LITERAL(an integer|0b101)
+0b	text	-	-	NEAR_LITERAL(a size|0B)
+1__000	text	-	-	-
+_1	text	-	-	-
+1_	text	-	-	-
+1_L	text	-	-	-
+0_1	text	-	-	-
+017	text	-	-	-
+007	text	-	-	-
+00	text	-	-	-
+-017	text	-	-	-
+0x_FF	text	-	-	-
+0xFF_	text	-	-	-
+0x	text	-	-	-
+0xG	text	-	-	-
+0X	text	-	-	-
+0o8	text	-	-	-
+0b2	text	-	-	-
+- 5	text	-	-	-
++-5	text	-	-	-
+ 5	text	-	-	-
+5 	text	-	-	-
+５	text	-	-	-
+1,000	text	-	-	-
+8080x	text	-	-	-
+255u8	text	-	-	-
+5i64	text	-	-	-
+1.5f32	text	-	-	-
+1u	text	-	-	-
+5i32	text	-	-	-
+7u64	text	-	-	-
+1f64	text	-	-	-
+1i8	text	-	-	-
+1u16	text	-	-	-

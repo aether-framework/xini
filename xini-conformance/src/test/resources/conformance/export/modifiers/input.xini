@@ -1,0 +1,4 @@
+#xini 1
+volatile v = 1
+read-only r = 2
+deprecated("use r") d = 3

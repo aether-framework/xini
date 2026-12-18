@@ -1,0 +1,5 @@
+#xini 1
+#if false
+x: u8 = 300
+y: nosuchtype = 1
+#endif

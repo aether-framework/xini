@@ -1,0 +1,5 @@
+file mem:/conf/db.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:2:10 include conf/db.xini entered -> mem:/conf/db.xini
+edge mem:/input.xini:3:10 include conf/db.xini cached -> mem:/conf/db.xini
+edge mem:/input.xini:4:10 include conf/db.xini cached -> mem:/conf/db.xini

@@ -1,0 +1,543 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.script.check;
+
+import de.splatgames.aether.nodes.analysis.Resolution;
+import de.splatgames.aether.nodes.analysis.scope.Scope;
+import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.xini.model.condition.XiniSymbols;
+import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.model.type.XiniType;
+import de.splatgames.aether.xini.model.type.XiniUnit;
+import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.XiniNamespace;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.ExternDeclarations;
+import de.splatgames.aether.xini.script.type.TypeTable;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * Bundles everything a type checker needs to know about the file and the load around one body.
+ *
+ * <p>The environment is a session object: it holds the diagnostic sink and the budget that the checker writes to
+ * and charges, so it has no value semantics and no {@code equals}. {@code symbols} is the set of preprocessor symbols
+ * active in the file. The budget is the load's; its cancellation token is the one the checker polls.
+ *
+ * <h2>Thread safety</h2>
+ * The instance is not thread-safe. A checker and the environment it runs on belong to one thread.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see TypeChecker
+ */
+@ApiStatus.Experimental
+public final class CheckEnvironment {
+
+    /**
+     * File whose bodies are checked.
+     */
+    @NotNull private final ResourceId file;
+    /**
+     * Name resolution of the load.
+     */
+    @NotNull private final ScriptScopes scopes;
+    /**
+     * Declared types and signatures of the load.
+     */
+    @NotNull private final TypeTable types;
+    /**
+     * Preprocessor symbols active in the file.
+     */
+    @NotNull private final XiniSymbols symbols;
+    /**
+     * Annotation lowering seam.
+     */
+    @NotNull private final TypeAnnotations annotations;
+    /**
+     * Diagnostic sink.
+     */
+    @NotNull private final Diagnostics diagnostics;
+    /**
+     * Work and cancellation budget.
+     */
+    @NotNull private final Budget budget;
+    /**
+     * Resolved configuration paths of the body.
+     */
+    @NotNull private final ConfigurationFacts configuration;
+    /**
+     * Whether the body belongs to a secret key.
+     */
+    private final boolean masked;
+    /**
+     * Host functions and capabilities that the file declares.
+     */
+    @NotNull private final ExternDeclarations externs;
+    /**
+     * Quantity types in scope, computed on the first request and shared by every environment derived from this one,
+     * so that a file with many keys computes the list once; empty before the first request.
+     */
+    @NotNull private final AtomicReference<Scoped> quantities;
+
+    /**
+     * Stores the components.
+     *
+     * @param file file whose bodies are checked
+     * @param scopes name resolution of the load
+     * @param types declared types and signatures
+     * @param symbols preprocessor symbols active in the file
+     * @param annotations annotation lowering seam
+     * @param diagnostics diagnostic sink
+     * @param budget work and cancellation budget
+     * @param configuration resolved configuration paths of the body
+     * @param masked whether the body belongs to a secret key
+     * @param externs host functions and capabilities that the file declares
+     * @param quantities the cache of the quantity types in scope
+     */
+    private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
+                             @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
+                             @NotNull final TypeAnnotations annotations, @NotNull final Diagnostics diagnostics,
+                             @NotNull final Budget budget, @NotNull final ConfigurationFacts configuration,
+                             final boolean masked, @NotNull final ExternDeclarations externs,
+                             @NotNull final AtomicReference<Scoped> quantities) {
+        this.file = file;
+        this.scopes = scopes;
+        this.types = types;
+        this.symbols = symbols;
+        this.annotations = annotations;
+        this.diagnostics = diagnostics;
+        this.budget = budget;
+        this.configuration = configuration;
+        this.masked = masked;
+        this.externs = externs;
+        this.quantities = quantities;
+    }
+
+    /**
+     * Creates an environment.
+     *
+     * @param file file whose bodies are checked
+     * @param scopes name resolution of the load
+     * @param types declared types and signatures of the load
+     * @param symbols preprocessor symbols active in the file
+     * @param annotations seam that lowers type annotations
+     * @param diagnostics sink that receives every diagnostic of the checker
+     * @param budget budget charged once per node; it also carries the cancellation token
+     * @return a new environment
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public static CheckEnvironment of(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
+                                      @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
+                                      @NotNull final TypeAnnotations annotations,
+                                      @NotNull final Diagnostics diagnostics, @NotNull final Budget budget) {
+        return new CheckEnvironment(Objects.requireNonNull(file, "file"), Objects.requireNonNull(scopes, "scopes"),
+                Objects.requireNonNull(types, "types"), Objects.requireNonNull(symbols, "symbols"),
+                Objects.requireNonNull(annotations, "annotations"),
+                Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
+                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>());
+    }
+
+    /**
+     * Returns an environment with the same components and the given configuration.
+     *
+     * <p>An environment made by {@link #of} knows no configuration; a path in a body is unknown to it.
+     *
+     * @param configuration resolved paths and key facts of the body that will be checked
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code configuration} is {@code null}
+     */
+    @NotNull
+    public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
+                this.masked, this.externs, this.quantities);
+    }
+
+    /**
+     * Returns an environment with the same components and the given declarations of the host.
+     *
+     * <p>An environment made by {@link #of} knows no declaration: a call of the clock, of the random source or of the
+     * environment is reported there, and no host function counts as {@code @volatile}. What the host grants plays no
+     * part, because a missing grant is a finding of the load and not of a body:
+     *
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=checkWithExterns :
+     * final ExternDeclarations externs = evaluator.get(XiniScriptQueries.EXTERN_DECLARATIONS, key);
+     * final CheckEnvironment environment = CheckEnvironment.of(file, scopes, types, symbols,
+     *         annotation -> CheckType.ERROR, diagnostics, Budget.builder().build()).withExterns(externs);
+     * final HirFunction checked = TypeChecker.create(environment).checkFunction(function, declaration);
+     * return checked.body().type().name();
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param externs host functions and capabilities that the file declares
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code externs} is {@code null}
+     */
+    @NotNull
+    public CheckEnvironment withExterns(@NotNull final ExternDeclarations externs) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked,
+                Objects.requireNonNull(externs, "externs"), this.quantities);
+    }
+
+    /**
+     * Returns an environment for the body of a {@code secret} key.
+     *
+     * <p>A literal of such a body is a part of the secret. The checker reports the same mistakes with the same codes,
+     * but no diagnostic quotes a literal or a text that is derived from one. Names of keys, functions and types stay.
+     *
+     * @return a new environment that shares the sink and the budget with this one
+     */
+    @NotNull
+    public CheckEnvironment masked() {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, true, this.externs,
+                this.quantities);
+    }
+
+    /**
+     * Returns the file whose bodies are checked.
+     *
+     * @return the file identity
+     */
+    @NotNull
+    public ResourceId file() {
+        return this.file;
+    }
+
+    /**
+     * Returns the name resolution of the load.
+     *
+     * @return the scopes
+     */
+    @NotNull
+    public ScriptScopes scopes() {
+        return this.scopes;
+    }
+
+    /**
+     * Returns the declared types and signatures of the load.
+     *
+     * @return the type table
+     */
+    @NotNull
+    public TypeTable types() {
+        return this.types;
+    }
+
+    /**
+     * Returns the preprocessor symbols active in the file.
+     *
+     * @return the symbols
+     */
+    @NotNull
+    public XiniSymbols symbols() {
+        return this.symbols;
+    }
+
+    /**
+     * Returns the seam that lowers type annotations.
+     *
+     * @return the annotation seam
+     */
+    @NotNull
+    public TypeAnnotations annotations() {
+        return this.annotations;
+    }
+
+    /**
+     * Returns the diagnostic sink.
+     *
+     * @return the sink the checker reports to
+     */
+    @NotNull
+    public Diagnostics diagnostics() {
+        return this.diagnostics;
+    }
+
+    /**
+     * Returns the budget charged by the checker.
+     *
+     * @return the budget
+     */
+    @NotNull
+    public Budget budget() {
+        return this.budget;
+    }
+
+    /**
+     * Returns the resolved configuration paths of the body.
+     *
+     * @return the facts, {@link ConfigurationFacts#NONE} unless the caller supplied others
+     */
+    @NotNull
+    public ConfigurationFacts configuration() {
+        return this.configuration;
+    }
+
+    /**
+     * Returns the host functions and capabilities that the file declares.
+     *
+     * @return the declarations, {@link ExternDeclarations#EMPTY} unless the caller supplied others
+     */
+    @NotNull
+    public ExternDeclarations externs() {
+        return this.externs;
+    }
+
+    /**
+     * Returns the quantity types in scope of the file, which decide the type of a unit literal without an expectation.
+     *
+     * <p>The list holds the file's own unit declarations that are not poisoned, in file order, then the quantity types
+     * that the file imports with {@code use}, in import order and renamed ones included. A type imported twice is
+     * listed once, at its first place. A quantity type that the file names only qualified is not in scope, and neither
+     * is an imported one whose name an own declaration of the file shadows or another import takes. The list is
+     * computed on the first call and kept, also for the environments derived from this one.
+     *
+     * @return the nominal quantity atoms, unmodifiable
+     */
+    @NotNull
+    public @Unmodifiable List<CheckType> quantitiesInScope() {
+        return this.scoped().types();
+    }
+
+    /**
+     * Reports whether a quantity type in scope that has errors in its declaration still has a unit of a name.
+     *
+     * <p>Such a type is no candidate of a unit literal, because its type does not exist; but a literal that spells
+     * one of its resolved units is no unknown unit, since the declaration already reported what is wrong, so the
+     * checker stays silent about it.
+     *
+     * @param unit the unit name
+     * @return whether a poisoned declaration in scope resolved a unit with this name
+     */
+    boolean poisonedDeclares(@NotNull final String unit) {
+        return this.scoped().withheld().contains(unit);
+    }
+
+    /**
+     * Finds the import that would bring a quantity type with a unit name into scope.
+     *
+     * <p>The candidates are the public quantity types of the named files visible from this file, taken by module name
+     * and then by type name, without those already in scope. At most
+     * {@link ScriptScopes#MAX_SUGGESTION_CANDIDATES} exports are looked at.
+     *
+     * @param unit the unit name
+     * @return {@code module::Name} of the first such type, or {@code null} when there is none
+     */
+    @Nullable
+    String importableQuantity(@NotNull final String unit) {
+        final List<Map.Entry<ModuleName, ResourceId>> modules = new ArrayList<>(
+                this.scopes.visibleModules(this.file).entrySet());
+        modules.sort(Comparator.comparing(entry -> entry.getKey().toString()));
+        final List<CheckType> inScope = this.quantitiesInScope();
+        int looked = 0;
+        for (final Map.Entry<ModuleName, ResourceId> module : modules) {
+            if (module.getValue().equals(this.file)) {
+                continue;
+            }
+            final List<XiniSymbol.Item> items = new ArrayList<>();
+            for (final XiniSymbol symbol : this.scopes.exports(module.getValue())) {
+                if (looked++ >= ScriptScopes.MAX_SUGGESTION_CANDIDATES) {
+                    return null;
+                }
+                if (symbol instanceof final XiniSymbol.Item item && item.kind() == ItemKind.QUANTITY) {
+                    items.add(item);
+                }
+            }
+            items.sort(Comparator.comparing(item -> item.name().text()));
+            for (final XiniSymbol.Item item : items) {
+                final QuantityDeclaration declaration = this.types.quantity(item);
+                if (declaration == null || declaration.isPoisoned()) {
+                    continue;
+                }
+                final CheckType type = CheckType.quantity(declaration);
+                if (!inScope.contains(type) && declares(type, unit)) {
+                    return module.getKey() + "::" + item.name().text();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reports whether a quantity type declares a unit name.
+     *
+     * @param type the quantity atom
+     * @param unit the unit name
+     * @return whether one of its units has the name
+     */
+    private static boolean declares(@NotNull final CheckType type, @NotNull final String unit) {
+        final XiniType atom = type.atom();
+        if (atom == null) {
+            return false;
+        }
+        for (final XiniUnit declared : atom.units()) {
+            if (declared.name().equals(unit)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns how the file spells a quantity type that is in scope.
+     *
+     * @param type a quantity type of {@link #quantitiesInScope()}
+     * @return the local name, an alias included, or the display name of the type when the file does not name it
+     */
+    @NotNull
+    String spelling(@NotNull final CheckType type) {
+        return this.scoped().spellings().getOrDefault(type, type.name());
+    }
+
+    /**
+     * Returns the quantity types in scope, computing them on the first request.
+     *
+     * @return the types and their spellings
+     */
+    @NotNull
+    private Scoped scoped() {
+        Scoped result = this.quantities.get();
+        if (result == null) {
+            result = this.collectQuantities();
+            this.quantities.set(result);
+        }
+        return result;
+    }
+
+    /**
+     * The quantity types in scope and the local name of each.
+     *
+     * @param types the nominal quantity atoms in scope order, without repetition
+     * @param spellings the first local name of each type
+     * @param withheld the unit names of declarations with errors, which no literal reports as unknown
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private record Scoped(@NotNull List<CheckType> types, @NotNull Map<CheckType, String> spellings,
+                          @NotNull Set<String> withheld) {
+    }
+
+    /**
+     * Collects the quantity types in scope from the file scope and the import scope above it.
+     *
+     * @return the nominal quantity atoms in scope order, without repetition
+     */
+    @NotNull
+    private Scoped collectQuantities() {
+        final Scope<XiniSymbol> fileScope = this.scopes.fileScope(this.file);
+        if (fileScope == null) {
+            return new Scoped(List.of(), Map.of(), Set.of());
+        }
+        final Map<CheckType, String> found = new LinkedHashMap<>();
+        final Set<String> withheld = new TreeSet<>();
+        for (final XiniSymbol symbol : fileScope.declarations()) {
+            if (symbol instanceof final XiniSymbol.Item item) {
+                this.addQuantity(item, item.name().text(), found, withheld);
+            }
+        }
+        final Scope<XiniSymbol> importScope = fileScope.parent();
+        if (importScope != null) {
+            for (final XiniSymbol symbol : importScope.declarations()) {
+                if (symbol instanceof final XiniSymbol.Import binding && this.isNamed(binding)) {
+                    this.addQuantity(binding.target(), binding.name().text(), found, withheld);
+                }
+            }
+        }
+        return new Scoped(List.copyOf(found.keySet()), Map.copyOf(found), Set.copyOf(withheld));
+    }
+
+    /**
+     * Reports whether the file reaches an import by its local name.
+     *
+     * @param binding the import
+     * @return {@code false} when an own declaration or another import takes the name in the type namespace
+     */
+    private boolean isNamed(@NotNull final XiniSymbol.Import binding) {
+        return this.scopes.resolve(this.file, binding.name().text(), XiniNamespace.TYPE)
+                .resolution() instanceof final Resolution.Found<XiniSymbol> found && found.symbol().equals(binding);
+    }
+
+    /**
+     * Adds the quantity type of an item, if the item is a quantity item whose declaration is not poisoned.
+     *
+     * @param item the declared or imported item
+     * @param spelling the local name of the item
+     * @param found the quantity types collected so far, with their spellings
+     * @param withheld the unit names that poisoned declarations resolved, collected so far
+     */
+    private void addQuantity(@NotNull final XiniSymbol.Item item, @NotNull final String spelling,
+                             @NotNull final Map<CheckType, String> found, @NotNull final Set<String> withheld) {
+        if (item.kind() != ItemKind.QUANTITY) {
+            return;
+        }
+        final QuantityDeclaration declaration = this.types.quantity(item);
+        if (declaration == null) {
+            return;
+        }
+        if (declaration.isPoisoned()) {
+            for (final QuantityDeclaration.UnitSite site : declaration.units()) {
+                if (site.factor() != null) {
+                    withheld.add(site.name());
+                }
+            }
+        } else {
+            found.putIfAbsent(CheckType.quantity(declaration), spelling);
+        }
+    }
+
+    /**
+     * Reports whether the body belongs to a {@code secret} key.
+     *
+     * @return {@code true} if no diagnostic may quote a literal
+     */
+    public boolean isMasked() {
+        return this.masked;
+    }
+
+    /**
+     * Describes the environment by its file only.
+     *
+     * @return a short description that names no symbol value
+     */
+    @NotNull
+    @Override
+    public String toString() {
+        return "CheckEnvironment[file=" + this.file + "]";
+    }
+}

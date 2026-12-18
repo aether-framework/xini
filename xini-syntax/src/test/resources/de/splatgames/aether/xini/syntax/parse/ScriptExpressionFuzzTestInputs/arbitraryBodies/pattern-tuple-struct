@@ -1,0 +1,1 @@
+match x { Sink::Syslog(h, p) => 1 }

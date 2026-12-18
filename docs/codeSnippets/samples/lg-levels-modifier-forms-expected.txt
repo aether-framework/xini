@@ -1,0 +1,2 @@
+db	secret k	0	=1
+db	read-only port: int	0	=5432

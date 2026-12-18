@@ -1,0 +1,6 @@
+pool.workers = integer fixed int 64 | 64
+pool.region = string fixed string - | eu-1
+pool.name = string fixed string - | pool-${REGION}
+pool.limit = text fixed string - | MAX_WORKERS
+pool.double = script
+pool.other = script

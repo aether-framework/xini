@@ -1,0 +1,8 @@
+error[XINI2104]: comparison operators cannot be chained
+ --> mem:/input.xini:3:14
+  |
+3 | x = ${ 1 < 2 > 3 }
+  |          -   ^
+  |          the first comparison
+  |
+  | = help: group one comparison in parentheses or join two with `&&`

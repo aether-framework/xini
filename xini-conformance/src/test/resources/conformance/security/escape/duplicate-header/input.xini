@@ -1,0 +1,4 @@
+#xini 1
+#scripts deny
+#scripts allow
+v = ${ 1 + 1 }

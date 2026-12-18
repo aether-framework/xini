@@ -1,0 +1,9 @@
+error[XINI3009]: stop
+ --> mem:/input.xini:3:13
+  |
+3 | v: int = ${ fail("stop") }
+  |             ^^^^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

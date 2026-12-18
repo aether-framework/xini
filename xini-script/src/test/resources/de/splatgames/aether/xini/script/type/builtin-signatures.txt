@@ -1,0 +1,192 @@
+List.all(p: (T) -> bool) -> bool
+List.any(p: (T) -> bool) -> bool
+List.concat(other: List<T>) -> List<T>
+List.contains(x: T) -> bool where T: equal
+List.enumerate() -> List<(int, T)>
+List.filter(p: (T) -> bool) -> List<T>
+List.find(p: (T) -> bool) -> T?
+List.first() -> T?
+List.flat_map<U>(f: (T) -> List<U>) -> List<U>
+List.fold<U>(init: U, f: (U, T) -> U) -> U
+List.get(i: int) -> T?
+List.index_of(x: T) -> int? where T: equal
+mut List.insert(i: int, x: T) -> ()
+List.is_empty() -> bool
+List.join(sep: string) -> string where T: string
+List.last() -> T?
+List.len() -> int
+List.map<U>(f: (T) -> U) -> List<U>
+List.max() -> T? where T: ord
+List.min() -> T? where T: ord
+List.product() -> T where T: numeric
+mut List.push(x: T) -> ()
+mut List.remove(i: int) -> ()
+List.reverse() -> List<T>
+List.skip(n: int) -> List<T>
+List.slice(start: int, end: int) -> List<T>
+List.sorted() -> List<T> where T: ord
+List.sorted_by_key<U: ord>(f: (T) -> U) -> List<T>
+List.sum() -> T where T: numeric
+List.take(n: int) -> List<T>
+List.zip<U>(other: List<U>) -> List<(T, U)>
+Map.contains_key(k: K) -> bool
+Map.entries() -> List<(K, V)>
+Map.filter(p: (K, V) -> bool) -> Map<K, V>
+Map.get(k: K) -> V?
+mut Map.insert(k: K, v: V) -> ()
+Map.is_empty() -> bool
+Map.keys() -> List<K>
+Map.len() -> int
+Map.map_values<U>(f: (V) -> U) -> Map<K, U>
+Map.merge(other: Map<K, V>) -> Map<K, V>
+mut Map.remove(k: K) -> ()
+Map.values() -> List<V>
+Option.and_then<U>(f: (T) -> U?) -> U?
+Option.expect(msg: string) -> T
+Option.is_none() -> bool
+Option.is_some() -> bool
+Option.map<U>(f: (T) -> U) -> U?
+Option.ok_or<U>(e: U) -> Result<T, U>
+Option.unwrap() -> T
+Option.unwrap_or(d: T) -> T
+Result.and_then<U>(f: (T) -> Result<U, E>) -> Result<U, E>
+Result.expect(msg: string) -> T
+Result.is_err() -> bool
+Result.is_ok() -> bool
+Result.map<U>(f: (T) -> U) -> Result<U, E>
+Result.map_err<U>(f: (E) -> U) -> Result<T, U>
+Result.ok() -> T?
+Result.unwrap() -> T
+Result.unwrap_or(d: T) -> T
+Section.get(path: string) -> Value?
+Section.has(path: string) -> bool
+Section.keys() -> List<string>
+Section.sections() -> List<string>
+char.is_alphabetic() -> bool
+char.is_alphanumeric() -> bool
+char.is_ascii() -> bool
+char.is_digit() -> bool
+char.is_whitespace() -> bool
+char.to<R: u32>() -> R
+char.to_lower() -> char
+char.to_upper() -> char
+char.try_to<R: u32>() -> R?
+date.day() -> int
+date.month() -> int
+date.year() -> int
+datetime.day() -> int
+datetime.hour() -> int
+datetime.minute() -> int
+datetime.month() -> int
+datetime.nanosecond() -> int
+datetime.second() -> int
+datetime.year() -> int
+displayable.to_string() -> string
+duration: const MAX: Self
+duration: const MIN: Self
+duration: const ZERO: Self
+duration.as_millis() -> long
+duration.as_nanos() -> long
+duration.as_seconds() -> long
+float.abs() -> Self
+float.acos() -> Self
+float.asin() -> Self
+float.atan() -> Self
+float.atan2(x: Self) -> Self
+float.ceil() -> Self
+float.cos() -> Self
+float.exp() -> Self
+float.floor() -> Self
+float.is_finite() -> bool
+float.is_infinite() -> bool
+float.is_nan() -> bool
+float.ln() -> Self
+float.log10() -> Self
+float.log2() -> Self
+float.pow(e: Self) -> Self
+float.round() -> Self
+float.round_even() -> Self
+float.signum() -> Self
+float.sin() -> Self
+float.sqrt() -> Self
+float.tan() -> Self
+float.trunc() -> Self
+integer: const BITS: u32
+integer: const MAX: Self
+integer: const MIN: Self
+integer.abs() -> Self
+integer.checked_add(other: Self) -> Self?
+integer.checked_div(other: Self) -> Self?
+integer.checked_mul(other: Self) -> Self?
+integer.checked_neg() -> Self?
+integer.checked_pow(exp: u32) -> Self?
+integer.checked_rem(other: Self) -> Self?
+integer.checked_shl(n: u32) -> Self?
+integer.checked_shr(n: u32) -> Self?
+integer.checked_sub(other: Self) -> Self?
+integer.count_ones() -> u32
+integer.count_zeros() -> u32
+integer.div_floor(other: Self) -> Self
+integer.leading_zeros() -> u32
+integer.pow(exp: u32) -> Self
+integer.rem_floor(other: Self) -> Self
+integer.rotate_left(n: u32) -> Self
+integer.rotate_right(n: u32) -> Self
+integer.signum() -> Self
+integer.swap_bytes() -> Self
+integer.to_string_radix(radix: int) -> string
+integer.trailing_zeros() -> u32
+integer.wrapping_to<R: integer>() -> R
+numeric.rounding_to<R: float>() -> R
+numeric.saturating_to<R: integer>() -> R
+numeric.to<R: cast>() -> R
+numeric.try_to<R: cast>() -> R?
+offsetdatetime.day() -> int
+offsetdatetime.hour() -> int
+offsetdatetime.minute() -> int
+offsetdatetime.month() -> int
+offsetdatetime.nanosecond() -> int
+offsetdatetime.offset_seconds() -> int
+offsetdatetime.second() -> int
+offsetdatetime.year() -> int
+period.days() -> int
+period.months() -> int
+period.years() -> int
+prelude.assert(cond: bool, msg: string) -> ()
+prelude.clamp<T: ord>(x: T, lo: T, hi: T) -> T
+prelude.debug<T: data>(x: T) -> ()
+prelude.fail(msg: string) -> never
+prelude.max<T: ord>(a: T, b: T) -> T
+prelude.min<T: ord>(a: T, b: T) -> T
+prelude.todo() -> never
+prelude.unreachable() -> never
+size: const MAX: Self
+size: const MIN: Self
+size: const ZERO: Self
+size.as_bytes() -> long
+string.char_at(i: int) -> char?
+string.chars() -> List<char>
+string.contains(s: string) -> bool
+string.ends_with(s: string) -> bool
+string.find(s: string) -> int?
+string.is_empty() -> bool
+string.len() -> int
+string.lines() -> List<string>
+string.matches_glob(pattern: string) -> bool
+string.pad_end(n: int, fill: char) -> string
+string.pad_start(n: int, fill: char) -> string
+string.parse<R: parsable>() -> Result<R, string>
+string.repeat(n: int) -> string
+string.replace(from: string, to: string) -> string
+string.split(sep: string) -> List<string>
+string.starts_with(s: string) -> bool
+string.substring(start: int, end: int) -> string
+string.to_lower() -> string
+string.to_upper() -> string
+string.trim() -> string
+string.trim_end() -> string
+string.trim_start() -> string
+time.hour() -> int
+time.minute() -> int
+time.nanosecond() -> int
+time.second() -> int

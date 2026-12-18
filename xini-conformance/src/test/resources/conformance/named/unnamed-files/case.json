@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "root": "input.xini", "snapshots": ["graph", "modules", "diagnostics"]}

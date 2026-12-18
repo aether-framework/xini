@@ -1,0 +1,9 @@
+error[XINI3007]: unwrap on an absent value
+ --> mem:/input.xini:3:13
+  |
+3 | v: int = ${ [1].get(1).unwrap() }
+  |             ^^^^^^^^^^^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `<main>`

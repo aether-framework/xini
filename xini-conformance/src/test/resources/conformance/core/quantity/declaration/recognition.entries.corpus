@@ -1,0 +1,51 @@
+===
+unit-key
+:ok
+===
+#xini 1
+unit = px
+---
+unit = string px
+===
+pub-key
+:ok
+===
+#xini 1
+pub = 1
+---
+pub = int 1
+===
+unit-section
+:ok
+===
+#xini 1
+[unit]
+x = 1
+---
+unit.x = int 1
+section unit
+===
+unit-modifier
+:ok
+===
+#xini 1
+read-only unit = 3
+---
+unit {read-only} = int 3
+===
+type-and-key-coexist
+:ok
+===
+#xini 1
+unit Ticks { t = 1 }
+Ticks: Ticks = 5t
+---
+Ticks : Ticks = Ticks 5t
+===
+unit-key-typed-string
+:ok
+===
+#xini 1
+unit: string = px
+---
+unit : string = string px

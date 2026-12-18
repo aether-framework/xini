@@ -1,0 +1,3 @@
+warning XINI2801 mem:/input.xini:3:29-3:30
+error XINI2312 mem:/input.xini:3:38-3:39
+  help: return the new value from the closure and assign it outside

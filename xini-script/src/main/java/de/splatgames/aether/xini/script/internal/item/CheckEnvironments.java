@@ -1,0 +1,116 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.script.internal.item;
+
+import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.xini.model.condition.XiniSymbols;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.type.QuantityTypes;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.check.CheckEnvironment;
+import de.splatgames.aether.xini.script.internal.type.AnnotationLowering;
+import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.type.TypeTable;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Objects;
+
+/**
+ * Builds the environment a type checker needs for one file of a load.
+ *
+ * <p>The query-driven form demands the load's name scopes and type table and the file's active items and quantity
+ * types, so a query provider that checks bodies depends on exactly those results. The plain form takes the same
+ * values directly, for tests and tools that already hold them.
+ *
+ * <h2>Thread safety</h2>
+ * The class has no state; the environments it returns are confined to one thread.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Internal
+public final class CheckEnvironments {
+
+    /**
+     * Prevents construction of the static factory.
+     */
+    private CheckEnvironments() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Builds the environment of one file through a query context.
+     *
+     * @param context the active query context
+     * @param load the load
+     * @param file the file; it must be an analysed file of the load
+     * @param diagnostics the sink for the checker's diagnostics
+     * @param budget the budget charged by the checker
+     * @return the environment, with an annotation seam over the load's type table
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code file} is not an analysed file of the load
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static CheckEnvironment forFile(@NotNull final QueryContext context, @NotNull final LoadKey load,
+                                           @NotNull final ResourceId file, @NotNull final Diagnostics diagnostics,
+                                           @NotNull final Budget budget) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(load, "load");
+        Objects.requireNonNull(file, "file");
+        final ScriptScopes scopes = context.get(XiniScriptQueries.SCOPES, load);
+        if (scopes.fileScope(file) == null) {
+            throw new IllegalArgumentException("the file is not an analysed file of the load: " + file);
+        }
+        final TypeTable types = context.get(XiniScriptQueries.TYPE_TABLE, load);
+        final FileKey key = new FileKey(load, file);
+        final XiniSymbols symbols = context.get(XiniModelQueries.ACTIVE_ITEMS, key).symbols();
+        final QuantityTypes quantities = context.get(XiniModelQueries.QUANTITY_TYPES, key);
+        return of(file, scopes, types, symbols, quantities, diagnostics, budget)
+                .withExterns(context.get(XiniScriptQueries.EXTERN_DECLARATIONS, key));
+    }
+
+    /**
+     * Builds the environment of one file from values the caller already holds.
+     *
+     * @param file the file
+     * @param scopes name resolution of the load
+     * @param types the load's type table
+     * @param symbols preprocessor symbols active in the file
+     * @param quantities quantity types declared in the file
+     * @param diagnostics the sink for the checker's diagnostics
+     * @param budget the budget charged by the checker; its cancellation token is polled while lowering annotations
+     * @return the environment, with an annotation seam over {@code types}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public static CheckEnvironment of(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
+                                      @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
+                                      @NotNull final QuantityTypes quantities, @NotNull final Diagnostics diagnostics,
+                                      @NotNull final Budget budget) {
+        Objects.requireNonNull(budget, "budget");
+        return CheckEnvironment.of(file, scopes, types, symbols,
+                AnnotationLowering.of(file, scopes, quantities, types, diagnostics, budget.cancellation()),
+                diagnostics, budget);
+    }
+}

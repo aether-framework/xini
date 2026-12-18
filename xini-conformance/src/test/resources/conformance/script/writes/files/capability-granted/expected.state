@@ -1,0 +1,5 @@
+call a.w(5) = int 1
+  a.k = int 5
+  unsaved a.k
+call a.w(7) = int 5
+  a.k = int 7

@@ -1,0 +1,12 @@
+#xini 1
+#if true
+[a]
+x = 1
+[b]
+y = 1
+#else
+[c]
+z = 1
+#endif
+[d]
+w = 1

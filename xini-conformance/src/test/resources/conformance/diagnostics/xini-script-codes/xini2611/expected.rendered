@@ -1,0 +1,5 @@
+error[XINI2611]: no host function `now` is registered
+ --> mem:/input.xini:3:30
+  |
+3 | script { @volatile extern fn now() -> long; }
+  |                              ^^^

@@ -1,0 +1,5 @@
+error[XINI2319]: type `P` contains itself and has no finite value
+ --> mem:/input.xini:3:17
+  |
+3 | script { struct P { p: P } }
+  |                 ^

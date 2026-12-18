@@ -1,0 +1,113 @@
+# XINI for VS Code
+
+This extension gives `.xini` files the XINI language server: diagnostics, hover, go to definition, find references,
+highlighting of the name under the cursor, semantic highlighting (quantity units included), an outline, folding,
+document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
+the server has started, and wherever it cannot start. Version 0.1.0 is experimental and offers no completion, rename or
+code actions.
+
+The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.1.0.vsix`; it has
+no marketplace listing. The [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html)
+describes the installation. The rest of this page is about building the extension and how it works.
+
+## Requirements
+
+- VS Code 1.91 or newer
+- Java 25 or newer
+- Node.js 22 or newer with npm, for building the extension only
+
+## Build the server
+
+Run this command in the XINI project directory:
+
+```shell
+mvn -B -pl xini-lsp -am package -DskipTests
+```
+
+It creates the shaded server jar `xini-lsp/target/xini-lsp-<version>-all.jar`, for example
+`xini-lsp-0.1.0-all.jar`.
+
+## Build and try the extension
+
+Run these commands in `editors/vscode`:
+
+```shell
+npm ci
+npm test
+```
+
+Open `editors/vscode` as a folder in VS Code and press F5. The Extension Development Host opens `sample/` and starts the
+server from the development checkout.
+
+## Server lookup and settings
+
+The extension looks for Java in this order:
+
+1. `xini.server.javaHome`, interpreted as a Java installation directory
+2. `JAVA_HOME`
+3. `java` or `java.exe` on the `PATH`
+
+It looks for the server jar in this order:
+
+1. the absolute path in `xini.server.jar`
+2. the environment variable `XINI_SERVER_JAR`, an absolute path
+3. `out/server/xini-lsp-all.jar` inside the extension
+4. the one file named `xini-lsp-<version>-all.jar` in `xini-lsp/target/` of a development checkout; only an extension
+   started from a development checkout looks there, an installed extension never leaves its own folder
+
+An explicit setting or environment variable that names a missing file is reported instead of being ignored. Two or more
+matching jars in `xini-lsp/target/` are reported by name: remove the stale ones or set `xini.server.jar`. Location and
+configuration failures offer **Open Settings** and leave the language configuration and fallback grammar active. A
+connection failure is reported once by the **XINI Language Server** client. Reload the VS Code window after changing a
+server setting.
+
+`xini.trace.server` takes `off`, `messages`, or `verbose` and controls protocol tracing. A verbose trace contains the
+text of open files, secrets included; leave it `off` unless you are diagnosing the server. The extension itself never
+reads, logs, or echoes document values.
+
+## Fallback grammar limits
+
+The TextMate grammar colours line by line and knows text blocks. It cannot tell that a line starting with `[` inside an
+open multi-line list is no section header, and it colours such a line as one. The language server's semantic tokens
+override the grammar once the server runs.
+
+## Unit tokens
+
+The server marks the units of quantity types, such as `t` in `20t`, with the token type `unit`. The extension declares
+that type with the super type `enumMember`, so every theme colours units like enum members, and a theme or an
+`editor.semanticTokenColorCustomizations` rule for `unit` takes precedence.
+
+## Package for local installation
+
+Build the server first (see above). Then, in `editors/vscode`:
+
+```shell
+npm ci
+npm run bundle
+npm run package
+```
+
+`npm run bundle` copies the development-checkout jar to `out/server/xini-lsp-all.jar` and prints both paths; it stops
+with the lookup message when `xini-lsp/target/` holds no matching jar or more than one. `npm run package` writes
+`out/xini-0.1.0.vsix`. Install it with **Extensions: Install from VSIX...** or
+`code --install-extension out/xini-0.1.0.vsix`.
+
+The package command never publishes or signs the extension. It supplies the packaging tool's `--skip-license` option
+because this directory holds no copy of the license file, so packaging does not stop for interactive confirmation. The
+committed lock file fixes every direct and transitive npm package to a registry URL and SHA-512 integrity value. The
+committed `.npmrc` disables audit submission, funding and update notices, and every dependency install script.
+`@vscode/vsce-sign@2.1.1` declares the only install script in the locked dependency graph; `npm ci` does not run it.
+Because install scripts and their `pre`/`post` hooks are off, every npm script that needs compiled code runs `compile`
+itself.
+
+## Manual check in VS Code
+
+With the server jar built, press F5 and verify that `sample/app.xini` reports language **XINI**, shows one error on
+`0.5t`, colours units, shows the `server` and `world` sections in the outline, folds a section, hovers a key, and
+formats a badly spaced file. Set `xini.server.jar` to a relative path or `null` in settings JSON and reload to verify
+the startup notification while the fallback colours remain. Set `xini.trace.server` to `verbose` and verify messages
+appear in the **XINI Language Server** output channel. Close the window and verify the server stops cleanly.
+
+## License
+
+Apache License 2.0. See the project's `LICENSE` file.

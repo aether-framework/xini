@@ -1,0 +1,1 @@
+call a.outer(4) ! XINI3002 [a.outer]

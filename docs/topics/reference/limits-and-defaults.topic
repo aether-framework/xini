@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="limits-and-defaults" title="Limits and defaults">
+    <link-summary>Look up the default, the strict value, the accepted range and the error code of every limit of a load.</link-summary>
+    <p>Look up every limit of a load and of a script worker. Each row gives the default, the strict preset in
+        parentheses, the accepted range, the code of an exceeded limit, and its setter.</p>
+    <chapter title="Syntax limits" id="syntax-limits">
+        <p>Syntax limits apply to each file while it is read. Pass a changed <code>SyntaxLimits</code> to
+            <code>XiniLimits.withSyntax</code>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Limit</td>
+                <td>Default (strict)</td>
+                <td>Accepted range</td>
+                <td>Code when exceeded</td>
+                <td>Set with</td>
+            </tr>
+            <tr id="max-tokens">
+                <td>Tokens in one file</td>
+                <td>1,000,000 (100,000)</td>
+                <td>from 1 to 2,147,483,000</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0040"><code>XINI0040</code></a></td>
+                <td><a href="%api%/de/splatgames/aether/xini/syntax/SyntaxLimits.html"><code>SyntaxLimits.withMaxTokens</code></a></td>
+            </tr>
+            <tr id="max-mode-depth">
+                <td>Nested lexer modes</td>
+                <td>256 (32)</td>
+                <td>from 1 to 65,536</td>
+                <td><code>XINI0040</code></td>
+                <td><code>SyntaxLimits.withMaxModeDepth</code></td>
+            </tr>
+            <tr id="max-nesting">
+                <td>Nested brackets and expressions</td>
+                <td>128 (32)</td>
+                <td>from 1 to 512</td>
+                <td><code>XINI0040</code>; <a href="syntax-diagnostics.topic" anchor="XINI2118"><code>XINI2118</code></a> in a script</td>
+                <td><code>SyntaxLimits.withMaxNesting</code></td>
+            </tr>
+            <tr id="max-parser-fuel">
+                <td>Parser lookups without progress</td>
+                <td>1,000,000 (100,000)</td>
+                <td>from 16 to 2,147,483,647</td>
+                <td>None: the XINI parser never reaches this guard</td>
+                <td><code>SyntaxLimits.withMaxParserFuel</code></td>
+            </tr>
+            <tr id="max-repeated-errors">
+                <td>Errors at one position</td>
+                <td>50 (10)</td>
+                <td>from 2 to 10,000</td>
+                <td>None: the XINI parser never reaches this guard</td>
+                <td><code>SyntaxLimits.withMaxRepeatedErrors</code></td>
+            </tr>
+            <tr id="max-conditional-nesting">
+                <td>Nested conditional groups</td>
+                <td>64 (8)</td>
+                <td>from 1 to 512</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1713"><code>XINI1713</code></a></td>
+                <td><code>SyntaxLimits.withMaxConditionalNesting</code></td>
+            </tr>
+            <tr id="max-condition-nesting">
+                <td>Nested parts of one condition</td>
+                <td>64 (16)</td>
+                <td>from 1 to 512</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1725"><code>XINI1725</code></a></td>
+                <td><code>SyntaxLimits.withMaxConditionNesting</code></td>
+            </tr>
+            <tr id="max-path-depth">
+                <td>Names in one <tooltip term="path">path</tooltip></td>
+                <td>32 (8)</td>
+                <td>from 1 to 1,024</td>
+                <td><code>XINI0040</code></td>
+                <td><a href="%api%/de/splatgames/aether/xini/load/XiniLimits.html"><code>XiniLimits.withMaxPathDepth</code></a></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Load limits" id="load-limits">
+        <p>Load limits apply to one load with all its included files. Pass a changed <code>LoadLimits</code> to
+            <code>XiniLimits.withLoad</code>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Limit</td>
+                <td>Default (strict)</td>
+                <td>Accepted range</td>
+                <td>Code when exceeded</td>
+                <td>Set with</td>
+            </tr>
+            <tr id="max-include-depth">
+                <td>Nested includes; 0 forbids includes</td>
+                <td>16 (4)</td>
+                <td>from 0 to 1,024</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1407"><code>XINI1407</code></a></td>
+                <td><code>XiniLimits.withMaxIncludeDepth</code></td>
+            </tr>
+            <tr id="max-files">
+                <td>Files in one load</td>
+                <td>256 (32)</td>
+                <td>from 1 to 65,536</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1408"><code>XINI1408</code></a></td>
+                <td><code>XiniLimits.withMaxFiles</code></td>
+            </tr>
+            <tr id="max-file-bytes">
+                <td>Bytes of one file</td>
+                <td>1,048,576 (131,072)</td>
+                <td>from 1 to 2,147,483,639</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1409"><code>XINI1409</code></a></td>
+                <td><code>XiniLimits.withMaxFileBytes</code></td>
+            </tr>
+            <tr id="max-total-bytes">
+                <td>Bytes of all files of a load</td>
+                <td>16,777,216 (2,097,152)</td>
+                <td>from 1 to <code>Long.MAX_VALUE</code></td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1412"><code>XINI1412</code></a></td>
+                <td><code>XiniLimits.withMaxTotalBytes</code></td>
+            </tr>
+            <tr id="max-keys">
+                <td>Keys in one load</td>
+                <td>100,000 (10,000)</td>
+                <td>from 1 to 1,000,000</td>
+                <td><code>XINI0040</code></td>
+                <td><code>XiniLimits.withMaxKeys</code></td>
+            </tr>
+            <tr id="max-header-symbols">
+                <td>Symbols one file defines</td>
+                <td>1,024 (128)</td>
+                <td>from 1 to 65,536</td>
+                <td><code>XINI0040</code></td>
+                <td><a href="%api%/de/splatgames/aether/xini/model/load/LoadLimits.html"><code>LoadLimits.withMaxHeaderSymbols</code></a></td>
+            </tr>
+            <tr id="max-include-requests">
+                <td>Include lines read in one load</td>
+                <td>10,000 (1,000)</td>
+                <td>from 1 to 1,000,000</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1416"><code>XINI1416</code></a></td>
+                <td><code>LoadLimits.withMaxIncludeRequests</code></td>
+            </tr>
+            <tr id="max-load-steps">
+                <td>Work steps of reading the model</td>
+                <td>10,000,000 (1,000,000)</td>
+                <td>from 1 to <code>Long.MAX_VALUE</code></td>
+                <td><code>XINI0040</code></td>
+                <td><code>LoadLimits.withMaxLoadSteps</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Script limits" id="script-limits">
+        <p>Script limits apply to one read of a computed value, including the computed keys that read evaluates inline. Pass a changed
+            <code>ScriptLimits</code> to <code>XiniLimits.withScript</code>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Limit</td>
+                <td>Default (strict)</td>
+                <td>Accepted range</td>
+                <td>Code when exceeded</td>
+                <td>Set with</td>
+            </tr>
+            <tr id="max-steps">
+                <td>Steps of one evaluation</td>
+                <td>1,000,000 (100,000)</td>
+                <td>from 1 to <code>Long.MAX_VALUE</code></td>
+                <td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3011"><code>XINI3011</code></a></td>
+                <td><code>XiniLimits.withMaxScriptSteps</code></td>
+            </tr>
+            <tr id="max-call-depth">
+                <td>Active calls</td>
+                <td>200 (32)</td>
+                <td>from 1 to 100,000</td>
+                <td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3012"><code>XINI3012</code></a>; <code>XINI3017</code></td>
+                <td><code>XiniLimits.withMaxScriptCallDepth</code></td>
+            </tr>
+            <tr id="max-allocation">
+                <td>Allocation units</td>
+                <td>16,777,216 (1,048,576)</td>
+                <td>from 1 to <code>Long.MAX_VALUE</code></td>
+                <td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3013"><code>XINI3013</code></a></td>
+                <td><code>XiniLimits.withMaxScriptAllocation</code></td>
+            </tr>
+            <tr id="max-length">
+                <td>Length of a string or collection</td>
+                <td>1,048,576 (131,072)</td>
+                <td>from 1 to 2,147,483,639</td>
+                <td><code>XINI3013</code></td>
+                <td><a href="%api%/de/splatgames/aether/xini/runtime/ScriptLimits.html"><code>ScriptLimits.withMaxLength</code></a></td>
+            </tr>
+            <tr id="deadline">
+                <td>Time of one evaluation</td>
+                <td>5 seconds (1 second)</td>
+                <td>from 1 nanosecond to 1 hour</td>
+                <td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3015"><code>XINI3015</code></a>; <code>XINI3023</code> when a host function blocks past it</td>
+                <td><code>XiniLimits.withScriptDeadline</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Report and file access" id="report-limits">
+        <p>These two settings belong to <code>XiniLimits</code> itself. The symbolic-link setting has no setter of its own; the preset decides it.</p>
+        <table style="header-row">
+            <tr>
+                <td>Limit</td>
+                <td>Default (strict)</td>
+                <td>Accepted range</td>
+                <td>Code when exceeded</td>
+                <td>Set with</td>
+            </tr>
+            <tr id="max-errors">
+                <td>Errors in the report; the load still reads the whole file</td>
+                <td>100 (10)</td>
+                <td>from 1 to 100,000</td>
+                <td><a href="java-api-diagnostics.topic" anchor="XINI5010"><code>XINI5010</code></a>, as information</td>
+                <td><code>XiniLimits.withMaxErrors</code></td>
+            </tr>
+            <tr id="symbolic-links">
+                <td>Symbolic links inside a root</td>
+                <td>Followed (not followed)</td>
+                <td>A switch with no range</td>
+                <td>Not applicable</td>
+                <td>The preset</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Worker process settings" id="isolation-settings">
+        <primary-label ref="experimental"/>
+        <p>These settings apply to the worker processes of <code>XiniIsolation</code>. They have no strict preset.</p>
+        <table style="header-row">
+            <tr>
+                <td>Setting</td>
+                <td>Default</td>
+                <td>Accepted range</td>
+                <td>Code when exceeded</td>
+                <td>Set with</td>
+            </tr>
+            <tr id="workers">
+                <td>Worker processes</td>
+                <td>1</td>
+                <td>from 1 to 1,024</td>
+                <td>Not applicable</td>
+                <td><a href="%api%/de/splatgames/aether/xini/isolation/IsolationSettings.html"><code>IsolationSettings.withWorkers</code></a></td>
+            </tr>
+            <tr id="max-queued">
+                <td>Requests waiting for a worker</td>
+                <td>1,024</td>
+                <td>from 0 to 1,000,000</td>
+                <td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI6004"><code>XINI6004</code></a></td>
+                <td><code>IsolationSettings.withMaxQueued</code></td>
+            </tr>
+            <tr id="heap-bytes">
+                <td>Heap of a worker, in bytes</td>
+                <td>268,435,456</td>
+                <td>from 16,777,216 to <code>Long.MAX_VALUE</code></td>
+                <td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI6005"><code>XINI6005</code></a></td>
+                <td><code>IsolationSettings.withHeapBytes</code></td>
+            </tr>
+            <tr id="metaspace-bytes">
+                <td>Metaspace of a worker, in bytes</td>
+                <td>67,108,864</td>
+                <td>from 16,777,216 to <code>Long.MAX_VALUE</code></td>
+                <td><code>XINI6005</code></td>
+                <td><code>IsolationSettings.withMetaspaceBytes</code></td>
+            </tr>
+            <tr id="wall-time">
+                <td>Time of one request</td>
+                <td>10 seconds</td>
+                <td>from 1 nanosecond to about 292 years</td>
+                <td><code>XINI6005</code></td>
+                <td><code>IsolationSettings.withWallTime</code></td>
+            </tr>
+            <tr id="start-timeout">
+                <td>Time to start a worker</td>
+                <td>10 seconds</td>
+                <td>from 1 nanosecond to about 292 years</td>
+                <td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI6003"><code>XINI6003</code></a></td>
+                <td><code>IsolationSettings.withStartTimeout</code></td>
+            </tr>
+            <tr id="max-frame-bytes">
+                <td>Size of one message, in bytes</td>
+                <td>16,777,216</td>
+                <td>from 1,024 to 1,073,741,824</td>
+                <td><code>XINI6005</code></td>
+                <td><code>IsolationSettings.withMaxFrameBytes</code></td>
+            </tr>
+            <tr id="recycle-after-tasks">
+                <td>Requests before a worker is replaced</td>
+                <td>1,000</td>
+                <td>from 1 to 2,147,483,647</td>
+                <td>Not applicable</td>
+                <td><code>IsolationSettings.withRecycleAfterTasks</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="limit-what-a-load-may-use.topic">Limit what a load may use</a>
+            <a href="run-scripts-in-an-isolated-process.topic">Run scripts in an isolated process</a>
+        </category>
+    </seealso>
+</topic>

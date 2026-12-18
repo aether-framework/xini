@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script {
+  extern fn wait() -> int;
+}
+[a]
+v: int = ${ host::wait() }

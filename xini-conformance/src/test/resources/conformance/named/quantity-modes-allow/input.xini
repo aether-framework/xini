@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+#include 'base.xini'
+x: app.base::Ticks = 3sec
+respawn = 80t

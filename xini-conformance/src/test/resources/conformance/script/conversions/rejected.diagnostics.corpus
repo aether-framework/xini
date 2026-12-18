@@ -1,0 +1,60 @@
+===
+wrapping-from-double
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let x: double = 2.5; x.wrapping_to<int>() }
+---
+error XINI2321 4:31
+===
+wrapping-to-double
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let x: int = 2; x.wrapping_to<double>() }
+---
+error XINI2321 4:26
+===
+saturating-to-float
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let x: double = 2.5; x.saturating_to<float>() }
+---
+error XINI2321 4:31
+===
+rounding-to-int
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let x: long = 2; x.rounding_to<int>() }
+---
+error XINI2321 4:27
+===
+int-to-char
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let x: int = 65; x.to<char>() }
+---
+error XINI2321 4:27
+===
+char-to-int
+:error
+===
+#xini 1
+#scripts allow
+[a]
+k = ${ let c: char = "A"; c.to<int>() }
+---
+error XINI2321 4:29

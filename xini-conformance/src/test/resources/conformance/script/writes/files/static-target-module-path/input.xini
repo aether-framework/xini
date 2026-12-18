@@ -1,0 +1,8 @@
+#xini 1
+#include 'low.xini'
+#scripts allow
+[a]
+k: int = 1
+mut fn w() {
+  low::root.k = 2;
+}

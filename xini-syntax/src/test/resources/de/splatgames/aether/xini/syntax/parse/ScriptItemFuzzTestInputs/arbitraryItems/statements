@@ -1,0 +1,1 @@
+let mut a: int = 1; a += 2; a >>= 1; if a > 0 { a } else { 0 }

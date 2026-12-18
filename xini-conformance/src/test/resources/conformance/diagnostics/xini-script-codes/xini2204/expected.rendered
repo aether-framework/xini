@@ -1,0 +1,5 @@
+error[XINI2204]: `Lives` is private to `app.main`
+ --> mem:/input.xini:6:19
+  |
+6 |     pub fn f() -> Lives = 1life;
+  |                   ^^^^^ used in a `pub` signature

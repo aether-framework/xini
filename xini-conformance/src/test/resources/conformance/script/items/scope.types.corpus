@@ -1,0 +1,130 @@
+===
+use-before-declaration
+:ok
+===
+#xini 1
+#scripts allow
+v = ${ f(2) }
+script { fn f(x: int) -> int = g(x) * 2; fn g(x: int) -> int = x + LIMIT; const LIMIT: int = 10; }
+---
+v = int computed runs
+===
+blocks-share-one-scope
+:ok
+===
+#xini 1
+#scripts allow
+script { const A: int = B + 1; }
+v = ${ A + B }
+script { const B: int = 2; }
+---
+v = int computed runs
+===
+namespaces-type-and-value
+:ok
+===
+#xini 1
+#scripts allow
+script { struct P { x: int } fn P() -> int = 1; }
+v = ${ P { x: P() }.x }
+---
+v = int computed runs
+===
+type-alias
+:ok
+===
+#xini 1
+#scripts allow
+script { type Port = int; fn port(p: Port) -> Port = p; }
+v = ${ port(80) }
+---
+v = int computed runs
+===
+impl-method-and-associated
+:ok
+===
+#xini 1
+#scripts allow
+script { struct P { x: int } impl P { fn get(self) -> int = self.x; fn make(x: int) -> P = P { x: x }; } }
+v = ${ P::make(3).get() }
+w = ${ P { x: 4 } }
+---
+v = int computed runs
+w = P computed runs
+===
+enum-variants
+:ok
+===
+#xini 1
+#scripts allow
+script { enum Mode { Fast, Slow } fn name(m: Mode) -> string = match m { Mode::Fast => "fast", Mode::Slow => "slow" }; }
+v = ${ name(Mode::Slow) }
+---
+v = string computed runs
+===
+const-types
+:ok
+===
+#xini 1
+#scripts allow
+script { const S: string = "a"; const B: boolean = true; const D: double = 1.5; const L: long = 3000000000; }
+a = ${ S }
+b = ${ B }
+c = ${ D }
+d = ${ L }
+---
+a = string computed runs
+b = boolean computed runs
+c = double computed runs
+d = long computed runs
+===
+symbol-types
+:ok
+===
+#xini 1
+#scripts allow
+#define NAME "svc"
+#define COUNT 3
+#define ON true
+a = ${ NAME }
+b = ${ COUNT }
+d = ${ ON }
+e: long = ${ COUNT }
+---
+a = string data
+b = int data
+d = boolean data
+e = long data declared
+===
+symbol-shadowed-by-local
+:ok
+===
+#xini 1
+#scripts allow
+#define COUNT 3
+v = ${ let COUNT = "x"; COUNT }
+---
+v = string computed runs
+===
+dotted-built-in-symbols
+:ok
+===
+#xini 1
+#scripts allow
+a = ${ xini.version }
+b = ${ os.name }
+---
+a = int data
+b = string data
+===
+secret-beside-an-item
+:ok
+===
+#xini 1
+#scripts allow
+secret token = HUSH-i
+script { const LIMIT: int = 3; }
+v = ${ LIMIT }
+---
+token = string data secret
+v = int computed runs

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+volatile opt: int? = 5
+mut fn clear() { self.opt = None; }

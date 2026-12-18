@@ -1,0 +1,5 @@
+r = string fixed string - | eu-1
+w = string fixed string - | r
+m = integer adaptable int 64 | 64
+b = boolean fixed boolean true | true
+p = string fixed string - | prod

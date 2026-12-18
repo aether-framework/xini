@@ -1,0 +1,2 @@
+error XINI1311 mem:/input.xini:2:1-2:9
+  help: remove the value, or remove `required`

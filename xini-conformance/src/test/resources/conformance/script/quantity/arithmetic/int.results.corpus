@@ -1,0 +1,310 @@
+===
+int-add
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QInt = 30c; let y: QInt = 12c; x + y }
+max_plus_zero = ${ let x: QInt = QInt::MAX; let y: QInt = QInt::ZERO; x + y }
+max_plus_one = ${ let x: QInt = QInt::MAX; let y: QInt = 1c; x + y }
+min_plus_minus_one = ${ let x: QInt = QInt::MIN; let y: QInt = -1c; x + y }
+mixed_signs = ${ let x: QInt = -30c; let y: QInt = 12c; x + y }
+---
+a.normal = QInt 42c
+a.max_plus_zero = QInt 2147483647c
+a.max_plus_one ! XINI3001 [a.max_plus_one]
+a.min_plus_minus_one ! XINI3001 [a.min_plus_minus_one]
+a.mixed_signs = QInt -18c
+===
+int-sub
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QInt = 30c; let y: QInt = 12c; x - y }
+min_minus_zero = ${ let x: QInt = QInt::MIN; let y: QInt = QInt::ZERO; x - y }
+min_minus_one = ${ let x: QInt = QInt::MIN; let y: QInt = 1c; x - y }
+max_minus_max = ${ let x: QInt = QInt::MAX; let y: QInt = QInt::MAX; x - y }
+max_minus_minus_one = ${ let x: QInt = QInt::MAX; let y: QInt = -1c; x - y }
+---
+a.normal = QInt 18c
+a.min_minus_zero = QInt -2147483648c
+a.min_minus_one ! XINI3001 [a.min_minus_one]
+a.max_minus_max = QInt 0c
+a.max_minus_minus_one ! XINI3001 [a.max_minus_minus_one]
+===
+int-neg
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QInt = 24c; -x }
+negative = ${ let x: QInt = -24c; -x }
+max = ${ let x: QInt = QInt::MAX; -x }
+min = ${ let x: QInt = QInt::MIN; -x }
+literal_min = ${ let x: QInt = -2147483648c; x }
+---
+a.normal = QInt -2dz
+a.negative = QInt 2dz
+a.max = QInt -2147483647c
+a.min ! XINI3001 [a.min]
+a.literal_min = QInt -2147483648c
+===
+int-mul
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QInt = 10c; let k: int = 3; x * k }
+scalar_left = ${ let x: QInt = 10c; let k: int = 3; k * x }
+max_times_one = ${ let x: QInt = QInt::MAX; let k: int = 1; x * k }
+max_times_two = ${ let x: QInt = QInt::MAX; let k: int = 2; x * k }
+max_times_zero = ${ let x: QInt = QInt::MAX; let k: int = 0; k * x }
+min_times_minus_one = ${ let x: QInt = QInt::MIN; let k: int = -1; x * k }
+negative_factor = ${ let x: QInt = 12c; let k: int = -2; k * x }
+literal_adapts = ${ let x: QInt = 12c; x * 3 }
+literal_left = ${ let x: QInt = 12c; 2 * x }
+---
+a.normal = QInt 30c
+a.scalar_left = QInt 30c
+a.max_times_one = QInt 2147483647c
+a.max_times_two ! XINI3001 [a.max_times_two]
+a.max_times_zero = QInt 0c
+a.min_times_minus_one ! XINI3001 [a.min_times_minus_one]
+a.negative_factor = QInt -2dz
+a.literal_adapts = QInt 3dz
+a.literal_left = QInt 2dz
+===
+int-div
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QInt = 25c; let k: int = 4; x / k }
+exact = ${ let x: QInt = 24c; let k: int = 12; x / k }
+by_zero = ${ let x: QInt = 25c; let k: int = 0; x / k }
+max_by_one = ${ let x: QInt = QInt::MAX; let k: int = 1; x / k }
+negative_truncates = ${ let x: QInt = -25c; let k: int = 4; x / k }
+negative_divisor = ${ let x: QInt = 25c; let k: int = -4; x / k }
+min_by_minus_one = ${ let x: QInt = QInt::MIN; let k: int = -1; x / k }
+---
+a.normal = QInt 6c
+a.exact = QInt 2c
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_one = QInt 2147483647c
+a.negative_truncates = QInt -6c
+a.negative_divisor = QInt -6c
+a.min_by_minus_one ! XINI3001 [a.min_by_minus_one]
+===
+int-div-quantity
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QInt = 25c; let y: QInt = 4c; x / y }
+exact = ${ let x: QInt = 24c; let y: QInt = 12c; x / y }
+by_zero = ${ let x: QInt = 25c; let y: QInt = QInt::ZERO; x / y }
+max_by_max = ${ let x: QInt = QInt::MAX; let y: QInt = QInt::MAX; x / y }
+negative_truncates = ${ let x: QInt = -25c; let y: QInt = 4c; x / y }
+min_by_minus_unit = ${ let x: QInt = QInt::MIN; let y: QInt = -1c; x / y }
+---
+a.normal = int 6
+a.exact = int 2
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = int 1
+a.negative_truncates = int -6
+a.min_by_minus_unit ! XINI3001 [a.min_by_minus_unit]
+===
+int-rem
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+normal = ${ let x: QInt = 25c; let y: QInt = 4c; x % y }
+exact = ${ let x: QInt = 24c; let y: QInt = 12c; x % y }
+by_zero = ${ let x: QInt = 25c; let y: QInt = QInt::ZERO; x % y }
+max_by_max = ${ let x: QInt = QInt::MAX; let y: QInt = QInt::MAX; x % y }
+negative_dividend = ${ let x: QInt = -25c; let y: QInt = 4c; x % y }
+negative_divisor = ${ let x: QInt = 25c; let y: QInt = -4c; x % y }
+min_by_minus_unit = ${ let x: QInt = QInt::MIN; let y: QInt = -1c; x % y }
+---
+a.normal = QInt 1c
+a.exact = QInt 0c
+a.by_zero ! XINI3002 [a.by_zero]
+a.max_by_max = QInt 0c
+a.negative_dividend = QInt -1c
+a.negative_divisor = QInt 1c
+a.min_by_minus_unit = QInt 0c
+===
+int-wrapping
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+add_max_one = ${ let x: QInt = QInt::MAX; let y: QInt = 1c; x +% y }
+sub_min_one = ${ let x: QInt = QInt::MIN; let y: QInt = 1c; x -% y }
+add_normal = ${ let x: QInt = 30c; let y: QInt = 12c; x +% y }
+mul_max_two = ${ let x: QInt = QInt::MAX; let k: int = 2; x *% k }
+mul_normal = ${ let x: QInt = 10c; let k: int = 3; x *% k }
+---
+a.add_max_one = QInt -2147483648c
+a.sub_min_one = QInt 2147483647c
+a.add_normal = QInt 42c
+a.mul_max_two = QInt -2c
+a.mul_normal = QInt 30c
+===
+int-saturating
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+add_max_one = ${ let x: QInt = QInt::MAX; let y: QInt = 1c; x +| y }
+sub_min_one = ${ let x: QInt = QInt::MIN; let y: QInt = 1c; x -| y }
+add_normal = ${ let x: QInt = 30c; let y: QInt = 12c; x +| y }
+sub_normal = ${ let x: QInt = 30c; let y: QInt = 12c; x -| y }
+add_min_minus_one = ${ let x: QInt = QInt::MIN; let y: QInt = -1c; x +| y }
+mul_max_two = ${ let x: QInt = QInt::MAX; let k: int = 2; x *| k }
+mul_normal = ${ let x: QInt = 10c; let k: int = 3; x *| k }
+mul_max_minus_two = ${ let x: QInt = QInt::MAX; let k: int = -2; x *| k }
+---
+a.add_max_one = QInt 2147483647c
+a.sub_min_one = QInt -2147483648c
+a.add_normal = QInt 42c
+a.sub_normal = QInt 18c
+a.add_min_minus_one = QInt -2147483648c
+a.mul_max_two = QInt 2147483647c
+a.mul_normal = QInt 30c
+a.mul_max_minus_two = QInt -2147483648c
+===
+int-compare
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+eq = ${ let x: QInt = 24c; let y: QInt = 24c; x == y }
+eq_units = ${ let x: QInt = 2dz; let y: QInt = 24c; x == y }
+ne = ${ let x: QInt = 24c; let y: QInt = 25c; x != y }
+lt = ${ let x: QInt = 24c; let y: QInt = 25c; x < y }
+lt_equal = ${ let x: QInt = 24c; let y: QInt = 24c; x < y }
+le = ${ let x: QInt = 24c; let y: QInt = 24c; x <= y }
+gt = ${ let x: QInt = QInt::MAX; let y: QInt = QInt::MIN; x > y }
+ge = ${ let x: QInt = QInt::MIN; let y: QInt = QInt::MAX; x >= y }
+---
+a.eq = boolean true
+a.eq_units = boolean true
+a.ne = boolean true
+a.lt = boolean true
+a.lt_equal = boolean false
+a.le = boolean true
+a.gt = boolean true
+a.ge = boolean false
+===
+int-constants
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+zero = ${ QInt::ZERO }
+min = ${ QInt::MIN }
+max = ${ QInt::MAX }
+zero_count = ${ QInt::ZERO.count() }
+min_count = ${ QInt::MIN.count() }
+max_count = ${ QInt::MAX.count() }
+count = ${ let x: QInt = 3dz; x.count() }
+---
+a.zero = QInt 0c
+a.min = QInt -2147483648c
+a.max = QInt 2147483647c
+a.zero_count = int 0
+a.min_count = int -2147483648
+a.max_count = int 2147483647
+a.count = int 36
+===
+int-ordering
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+min_of = ${ let x: QInt = 30c; let y: QInt = 12c; min(x, y) }
+max_of = ${ let x: QInt = 30c; let y: QInt = 12c; max(x, y) }
+clamp_below = ${ clamp(5c, 12c, 30c) }
+clamp_inside = ${ clamp(24c, 12c, 30c) }
+clamp_above = ${ clamp(QInt::MAX, 12c, 30c) }
+sorted = ${ [30c, QInt::MAX, QInt::MIN, 12c].sorted() }
+---
+a.min_of = QInt 1dz
+a.max_of = QInt 30c
+a.clamp_below = QInt 1dz
+a.clamp_inside = QInt 2dz
+a.clamp_above = QInt 30c
+a.sorted = List<QInt> [-2147483648c, 1dz, 30c, 2147483647c]
+===
+int-display
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+zero = ${ let x: QInt = QInt::ZERO; x }
+base = ${ let x: QInt = 5c; x }
+larger = ${ let x: QInt = 24c; x }
+not_exact = ${ let x: QInt = 13c; x }
+max = ${ let x: QInt = QInt::MAX; x }
+min = ${ let x: QInt = QInt::MIN; x }
+negative = ${ let x: QInt = -24c; x }
+to_string = ${ let x: QInt = 24c; x.to_string() }
+---
+a.zero = QInt 0c
+a.base = QInt 5c
+a.larger = QInt 2dz
+a.not_exact = QInt 13c
+a.max = QInt 2147483647c
+a.min = QInt -2147483648c
+a.negative = QInt -2dz
+a.to_string = string 2dz
+===
+int-compound
+:ok
+===
+#xini 1
+#scripts allow
+unit QInt: int { c = 1, dz = 12c }
+[a]
+add = ${ let mut x: QInt = 30c; x += 12c; x }
+sub = ${ let mut x: QInt = 30c; x -= 12c; x }
+mul = ${ let mut x: QInt = 30c; x *= 3; x }
+div = ${ let mut x: QInt = 30c; x /= 4; x }
+rem = ${ let mut x: QInt = 30c; x %= 12c; x }
+add_overflow = ${ let mut x: QInt = QInt::MAX; x += 1c; x }
+---
+a.add = QInt 42c
+a.sub = QInt 18c
+a.mul = QInt 90c
+a.div = QInt 7c
+a.rem = QInt 6c
+a.add_overflow ! XINI3001 [a.add_overflow]

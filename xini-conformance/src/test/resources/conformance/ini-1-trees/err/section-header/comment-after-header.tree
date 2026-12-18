@@ -1,0 +1,12 @@
+FILE@0..11
+  SECTION@0..11
+    SECTION_HEADER@0..11
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "a"
+      R_BRACKET@2..3 "]"
+      WHITESPACE@3..4 " "
+      ERROR@4..11
+        STRAY_TEXT@4..10 "; note"
+        NEWLINE@10..11 "\n"
+  EOF@11..11 ""
+error[XINI0021]@4..10: unexpected text after the section header

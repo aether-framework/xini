@@ -1,0 +1,4 @@
+#xini 1
+#include 'd.xini'
+c-only = 2
+shared = 2

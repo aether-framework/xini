@@ -1,0 +1,5 @@
+warning[XINI0230]: this line is a comment; did you mean the directive `#include`?
+ --> mem:/input.xini:2:1
+  |
+2 | #inclde 'base.xini'
+  | ^^^^^^^

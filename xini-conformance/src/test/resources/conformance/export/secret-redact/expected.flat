@@ -1,0 +1,7 @@
+#xini 1
+
+secret token = "***"
+plain: string = "p"
+
+[db]
+secret pass = "***"

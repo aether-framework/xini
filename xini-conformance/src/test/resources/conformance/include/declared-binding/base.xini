@@ -1,0 +1,4 @@
+#xini 1
+[db]
+secret password: string = "dev"
+pool: int = 4

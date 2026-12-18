@@ -1,0 +1,30 @@
+# Acronym, optionally followed by its spelled-out form.
+API	application programming interface
+BOM	bill of materials
+CLI	command-line interface
+CSP	Content Security Policy
+HTML	Hypertext Markup Language
+I/O	input/output
+ID	identifier
+IDE	integrated development environment
+IDEA	the second word of the product name IntelliJ IDEA
+INI	initialization file
+JAR	Java archive
+JDK	Java Development Kit
+JSON	JavaScript Object Notation
+JSON-RPC	JavaScript Object Notation remote procedure call
+JVM	Java virtual machine
+LLVM	LLVM compiler infrastructure
+LSP	Language Server Protocol
+SMAP	source map
+TOML	Tom's Obvious Minimal Language
+TSV	tab-separated values
+UI	user interface
+URI	uniform resource identifier
+URL	uniform resource locator
+UTF	Unicode Transformation Format
+VS	Visual Studio, in the product name VS Code
+WASM	WebAssembly
+XINI	Extended INI
+XML	Extensible Markup Language
+YAML	YAML Ain't Markup Language

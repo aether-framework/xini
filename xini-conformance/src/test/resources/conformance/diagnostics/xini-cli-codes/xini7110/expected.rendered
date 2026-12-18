@@ -1,0 +1,2 @@
+exit 2
+error[XINI7110]: `input.ini` and `input.xini` both export to `input.json`

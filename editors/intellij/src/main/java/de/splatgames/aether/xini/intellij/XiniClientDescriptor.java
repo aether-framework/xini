@@ -1,0 +1,209 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.intellij;
+
+import com.intellij.execution.ExecutionException;
+import com.intellij.execution.configurations.GeneralCommandLine;
+import com.intellij.openapi.fileTypes.FileTypeRegistry;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.eel.EelDescriptor;
+import com.intellij.platform.eel.provider.EelProviderUtil;
+import com.intellij.platform.eel.provider.LocalEelDescriptor;
+import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor;
+import com.intellij.platform.lsp.api.customization.LspCustomization;
+import com.intellij.util.EnvironmentUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
+/**
+ * Describes the project-wide XINI language client and its server process.
+ *
+ * <p>A file is served when its extension is {@code xini} or when the user mapped its name to the XINI file type. The
+ * association is looked up by file name: {@code VirtualFile.getFileType()} may read file content to detect a type,
+ * which the platform's support query must not do. The default descriptor supplies standard-I/O communication, the
+ * language identifier {@code xini}, standard initialization and the platform's normal feature
+ * handling; the one customization colours the server's {@code unit} token type like an enum constant.
+ *
+ * <p>Instances carry the immutable project roots held by the platform descriptor, the extension-provided plugin
+ * directory and one stateless customization. They are safe for the platform's concurrent client queries.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see XiniLspIntegrationProvider
+ * @see ProjectWideLspClientDescriptor
+ */
+final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
+
+    /**
+     * Directory holding the installed plugin, provided by the extension framework when available.
+     */
+    @Nullable
+    private final Path pluginDirectory;
+
+    /**
+     * Customization returned on every call, so the platform sees one semantic-token support per client.
+     */
+    @NotNull
+    private final XiniLspCustomization customization = new XiniLspCustomization();
+
+    /**
+     * Creates a project-wide descriptor presented under the XINI display name.
+     *
+     * @param project project whose base directories become the language-server roots
+     * @param pluginDirectory directory holding the installed plugin, or {@code null} when it is unavailable
+     * @throws NullPointerException if {@code project} is {@code null}
+     */
+    XiniClientDescriptor(@NotNull final Project project, @Nullable final Path pluginDirectory) {
+        super(Objects.requireNonNull(project, "project"), XiniIdentity.DISPLAY_NAME);
+        this.pluginDirectory = pluginDirectory;
+    }
+
+    /**
+     * Tests whether the XINI language server handles a file, by its extension and its name-based file-type mapping.
+     *
+     * @param file file considered by the LSP client manager or opened in the editor
+     * @return {@code true} when the extension is {@code xini} in any ASCII case, or when the file name is mapped to the
+     *         XINI file type
+     * @throws NullPointerException if {@code file} is {@code null}
+     */
+    static boolean supports(@NotNull final VirtualFile file) {
+        Objects.requireNonNull(file, "file");
+        final boolean associated = FileTypeRegistry.getInstance().getFileTypeByFileName(file.getNameSequence())
+                == XiniFileType.INSTANCE;
+        return XiniFiles.supports(file.getExtension(), associated);
+    }
+
+    /**
+     * Tests whether the XINI language server handles a file.
+     *
+     * @param file file considered by the LSP client manager
+     * @return {@code true} when the file has the {@code xini} extension or a name mapped to the XINI file type
+     * @throws NullPointerException if {@code file} is {@code null}
+     */
+    @Override
+    public boolean isSupportedFile(@NotNull final VirtualFile file) {
+        return supports(file);
+    }
+
+    /**
+     * Returns the customization that adds the {@code unit} token type and colours it like an enum constant.
+     *
+     * @return the same {@code XiniLspCustomization} on every call
+     */
+    @Override
+    @NotNull
+    public LspCustomization getLspCustomization() {
+        return this.customization;
+    }
+
+    /**
+     * Returns the language identifier {@code xini} for every served file, including associated {@code .ini} files.
+     *
+     * @param file file served by the client
+     * @return {@code xini}
+     */
+    @Override
+    @NotNull
+    public String getLanguageId(@NotNull final VirtualFile file) {
+        return XiniIdentity.LANGUAGE_ID;
+    }
+
+    /**
+     * Creates the Java command that launches the bundled or explicitly configured server over standard I/O.
+     *
+     * <p>The platform starts the server in the project's environment. For a local project the IDE runtime supplies
+     * Java unless {@code XINI_JAVA_HOME} is non-blank, and the bundled jar {@code server/xini-lsp-all.jar} is used
+     * unless {@code XINI_SERVER_JAR} is non-blank; both variables are read from the IDE's environment. For a project
+     * in a dev container, a WSL distribution or on an SSH host, every path of the command is a path inside that
+     * environment: see {@link XiniServerLocation#remoteCommand(XiniTargetEnvironment, Path)}. The working directory
+     * of a non-local command is the project's base directory, which also tells the platform's process launcher which
+     * environment runs it. Invalid overrides and missing executables fail visibly and never fall back.
+     *
+     * @return a command line containing Java, {@code -jar}, the server jar and {@code --stdio}
+     * @throws ExecutionException if the selected Java executable or language-server jar is missing or invalid, or the
+     *                            project's environment cannot be queried
+     */
+    @Override
+    @NotNull
+    public GeneralCommandLine createCommandLine() throws ExecutionException {
+        final EelDescriptor environment = EelProviderUtil.getEelDescriptor(this.getProject());
+        if (environment instanceof LocalEelDescriptor) {
+            return this.createLocalCommandLine();
+        }
+        return this.createRemoteCommandLine(environment);
+    }
+
+    /**
+     * Creates the command for a project on the machine that runs the IDE.
+     *
+     * @return a command line of host paths
+     * @throws ExecutionException if the selected Java executable or language-server jar is missing or invalid
+     */
+    @NotNull
+    private GeneralCommandLine createLocalCommandLine() throws ExecutionException {
+        final String configuredHome = EnvironmentUtil.getValue(XiniIdentity.JAVA_HOME_VARIABLE);
+        final String configuredJar = EnvironmentUtil.getValue(XiniIdentity.SERVER_JAR_VARIABLE);
+        final String runtimeHome = System.getProperty("java.home");
+        final Path pluginDirectory = this.pluginDirectory;
+        final boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+        try {
+            final Path java = XiniServerLocation.javaExecutable(configuredHome, runtimeHome, windows);
+            final Path jar = XiniServerLocation.serverJar(configuredJar, pluginDirectory);
+            return new GeneralCommandLine(XiniServerLocation.command(java, jar));
+        } catch (final FileNotFoundException exception) {
+            throw new ExecutionException(exception.getMessage());
+        }
+    }
+
+    /**
+     * Creates the command for a project whose environment is not the machine that runs the IDE.
+     *
+     * @param environment descriptor of the project's environment
+     * @return a command line of paths inside that environment, working in the project's base directory
+     * @throws ExecutionException if Java or the jar cannot be found in the environment, an override there is invalid,
+     *                            or the environment cannot be queried or written
+     * @throws NullPointerException if {@code environment} is {@code null}
+     */
+    @NotNull
+    private GeneralCommandLine createRemoteCommandLine(@NotNull final EelDescriptor environment)
+            throws ExecutionException {
+        Objects.requireNonNull(environment, "environment");
+        try {
+            final List<String> command = XiniServerLocation.remoteCommand(new XiniEelEnvironment(environment),
+                    this.pluginDirectory);
+            final GeneralCommandLine commandLine = new GeneralCommandLine(command);
+            final String basePath = this.getProject().getBasePath();
+            if (basePath != null) {
+                commandLine.withWorkingDirectory(Path.of(basePath));
+            }
+            return commandLine;
+        } catch (final FileNotFoundException exception) {
+            throw new ExecutionException(exception.getMessage());
+        } catch (final IOException exception) {
+            throw new ExecutionException("The XINI language server cannot be prepared in the project environment "
+                    + environment.getName() + ": " + exception.getMessage(), exception);
+        }
+    }
+}

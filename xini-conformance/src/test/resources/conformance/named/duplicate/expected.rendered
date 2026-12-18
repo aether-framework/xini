@@ -1,0 +1,24 @@
+error[XINI1502]: two files are named app.base
+ --> mem:/copy/base.xini:2:9
+  |
+2 | #module app.base
+  |         ^^^^^^^^ second file with this name
+ ::: mem:/conf/base.xini:2:9
+  |
+2 | #module app.base
+  |         -------- first file with this name
+  |
+  | = note: mem:/copy/base.xini is included from here
+ ::: mem:/input.xini:4:10
+  |
+4 | #include 'copy/base.xini'
+  |          ----------------
+  | = note: mem:/conf/base.xini is included from here
+ ::: mem:/input.xini:3:10
+  |
+3 | #include 'conf/base.xini'
+  |          ----------------
+  | = help: a name must be unique in one load; remove one include or rename one file
+  | = note: in file included from mem:/input.xini:4:10
+
+error: aborting due to 1 previous error

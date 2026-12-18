@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+[a]
+n: int = 3
+check base_ok = self.n > 0

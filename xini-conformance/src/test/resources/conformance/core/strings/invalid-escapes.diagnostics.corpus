@@ -1,0 +1,199 @@
+===
+invalid-01
+:error
+===
+#xini 1
+v = "\q"
+---
+error XINI1001 2:6
+===
+invalid-02
+:error
+===
+#xini 1
+v = "\101"
+---
+error XINI1001 2:6
+===
+invalid-03
+:error
+===
+#xini 1
+v = "\x41"
+---
+error XINI1001 2:6
+===
+invalid-04
+:error
+===
+#xini 1
+v = "\U0041"
+---
+error XINI1001 2:6
+===
+invalid-05
+:error
+===
+#xini 1
+v = "\e"
+---
+error XINI1001 2:6
+===
+invalid-06
+:error
+===
+#xini 1
+v = "\a"
+---
+error XINI1001 2:6
+===
+invalid-07
+:error
+===
+#xini 1
+v = "\v"
+---
+error XINI1001 2:6
+===
+invalid-08
+:error
+===
+#xini 1
+v = "\$"
+---
+error XINI1001 2:6
+===
+invalid-09
+:error
+===
+#xini 1
+v = "\ "
+---
+error XINI1001 2:6
+===
+invalid-10
+:error
+===
+#xini 1
+v = "\u12"
+---
+error XINI1001 2:6
+===
+invalid-11
+:error
+===
+#xini 1
+v = "\u12G4"
+---
+error XINI1001 2:6
+===
+invalid-12
+:error
+===
+#xini 1
+v = "\u{}"
+---
+error XINI1001 2:6
+===
+invalid-13
+:error
+===
+#xini 1
+v = "\u{41"
+---
+error XINI1001 2:6
+===
+invalid-14
+:error
+===
+#xini 1
+v = "\u{1234567}"
+---
+error XINI1001 2:6
+===
+invalid-15
+:error
+===
+#xini 1
+v = "\u{ 41 }"
+---
+error XINI1001 2:6
+===
+invalid-16
+:error
+===
+#xini 1
+v = "\u{110000}"
+---
+error XINI1001 2:6
+===
+invalid-17
+:error
+===
+#xini 1
+v = "\uD83D"
+---
+error XINI1001 2:6
+===
+invalid-18
+:error
+===
+#xini 1
+v = "\u{D800}"
+---
+error XINI1001 2:6
+===
+invalid-19
+:error
+===
+#xini 1
+v = "\01"
+---
+error XINI1001 2:6
+===
+invalid-20
+:error
+===
+#xini 1
+v = "\{x}"
+---
+error XINI2008 2:6
+===
+low-surrogate
+:error
+===
+#xini 1
+v = "\uDE00x"
+---
+error XINI1001 2:6
+===
+eight-diagnostic-cap
+:error
+===
+#xini 1
+v = "\q\q\q\q\q\q\q\q\q\q"
+---
+error XINI1001 2:6
+error XINI1001 2:8
+error XINI1001 2:10
+error XINI1001 2:12
+error XINI1001 2:14
+error XINI1001 2:16
+error XINI1001 2:18
+error XINI1001 2:20
+===
+astral-key-column
+:error
+===
+#xini 1
+"😀" = "\q"
+---
+error XINI1001 2:8
+===
+interpolation-escape-reported-once
+:error
+===
+#xini 1
+v = "\{\{\{\{\{\{\{\{\{\{"
+---
+error XINI2008 2:6

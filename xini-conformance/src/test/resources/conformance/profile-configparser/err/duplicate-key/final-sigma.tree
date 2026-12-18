@@ -1,0 +1,21 @@
+FILE@0..18
+  SECTION@0..18
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..11
+      KEY_TEXT@4..8 "AΣ-B"
+      EQUALS@8..9 "="
+      PLAIN_VALUE@9..11
+        BARE_VALUE@9..10 "1"
+        NEWLINE@10..11 "\n"
+    ENTRY@11..18
+      KEY_TEXT@11..15 "aς-b"
+      EQUALS@15..16 "="
+      PLAIN_VALUE@16..18
+        BARE_VALUE@16..17 "2"
+        NEWLINE@17..18 "\n"
+  EOF@18..18 ""
+error[XINI1216]@11..15: key `aς-b` is defined twice in section `s` (profile `configparser`)

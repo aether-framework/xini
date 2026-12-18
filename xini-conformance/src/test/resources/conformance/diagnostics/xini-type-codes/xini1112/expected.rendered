@@ -1,0 +1,7 @@
+error[XINI1112]: `Medium` is not a variant of `Mode`
+ --> mem:/input.xini:6:14
+  |
+6 | mode: Mode = Medium
+  |              ^^^^^^
+  |
+  | = help: expected one of `Fast`, `Slow`

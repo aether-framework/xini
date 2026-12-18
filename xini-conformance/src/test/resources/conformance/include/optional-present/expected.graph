@@ -1,0 +1,3 @@
+file mem:/local.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:2:11 include? local.xini entered -> mem:/local.xini

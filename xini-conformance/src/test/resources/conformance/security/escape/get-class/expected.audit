@@ -1,0 +1,3 @@
+audit complete=true contains-scripts=true
+file mem:/input.xini rank=0 level=xini module=- requested=allow written=true grant=allow effective=allow truncated=false
+  script computed 3:1 path="v" owner=- name=- mode=allow analysed=true secret=false host-functions=[] capabilities=[] writes=[] symbols=[] effects=[]

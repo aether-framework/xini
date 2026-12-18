@@ -1,0 +1,5 @@
+error[XINI2613]: capability `clock` is not granted to this file
+ --> mem:/input.xini:4:12
+  |
+4 |     extern clock;
+  |            ^^^^^

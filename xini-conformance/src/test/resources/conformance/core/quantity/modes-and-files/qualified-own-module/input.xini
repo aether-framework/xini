@@ -1,0 +1,4 @@
+#xini 1
+#module app.me
+pub unit Ticks { t = 1, sec = 20t, minute = 60sec }
+x: app.me::Ticks = 1sec

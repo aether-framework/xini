@@ -1,0 +1,8 @@
+error[XINI0040]: `mem:/input.xini` exceeds the limit of 2 nested brackets
+ --> mem:/input.xini:3:7
+  |
+3 | k = [[[1]]]
+  |       ^^^
+  |
+  | = note: framework code: AN0202
+  | = help: raise the limit with `SyntaxLimits.withMaxNesting(int)` or split the file

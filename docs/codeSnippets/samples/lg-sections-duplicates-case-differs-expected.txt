@@ -1,0 +1,3 @@
+Port = int 1
+port = int 2
+warning XINI1205 3:1

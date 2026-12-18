@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { fn f() -> Result<int, string> = Err("no"); }
+v: int = ${ f()? }

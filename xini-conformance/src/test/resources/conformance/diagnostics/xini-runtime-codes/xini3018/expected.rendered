@@ -1,0 +1,10 @@
+error[XINI3018]: host function `host::f` failed: it threw java.lang.IllegalStateException
+ --> mem:/input.xini:4:14
+  |
+4 | v: long = ${ host::f() }
+  |              ^^^^^^^^^
+  |
+  | = note: while evaluating v
+  | = note: read by getString("v")
+  | = note: in `host::f`
+  | = note: in `<main>` at mem:/input.xini:4:14

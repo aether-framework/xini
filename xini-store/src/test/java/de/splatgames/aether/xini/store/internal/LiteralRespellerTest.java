@@ -1,0 +1,449 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.store.internal;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.xini.model.type.TypeResolver;
+import de.splatgames.aether.xini.model.type.XiniType;
+import de.splatgames.aether.xini.model.type.XiniUnit;
+import de.splatgames.aether.xini.model.value.XiniQuantity;
+import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.Period;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * Verifies style-preserving and canonical literal spelling.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+class LiteralRespellerTest {
+
+    /**
+     * Exercises more than forty exact one-line style outcomes.
+     */
+    @Test
+    void exactStyleTable() {
+        final List<StyleCase> cases = List.of(
+                kept("0x00ff", XiniValue.of(4_096), "0x1000"),
+                kept("0xFF", XiniValue.of(256), "0x100"),
+                kept("0b0011", XiniValue.of(5), "0b0101"),
+                kept("0o007", XiniValue.of(8), "0o10"),
+                kept("1_000_000", XiniValue.of(1_234), "1_234"),
+                kept("1_00_00", XiniValue.of(5), "5"),
+                kept("5l", XiniValue.of(6L), "6l"),
+                kept("3", XiniValue.of(3_000_000_000L), "3000000000"),
+                kept("3", XiniValue.of(5L), "5L"),
+                new StyleCase("3", XiniValue.of(5L), XiniType.LONG, "5", SpellingStyle.KEPT),
+                kept("1.5", XiniValue.of(0.1F), "0.1F"),
+                kept("1e3", XiniValue.of(1_500.0), "1.5e3"),
+                kept("1500.0", XiniValue.of(1.0e21), "1000000000000000000000.0"),
+                kept("1.0f", XiniValue.of(2.5F), "2.5f"),
+                kept("1.00d", XiniValue.of(2.5), "2.5d"),
+                kept("1.20m", new XiniValue.Decimal(new BigDecimal("2.50"), null), "2.50"),
+                kept("TRUE", XiniValue.of(false), "false"),
+                kept("10min", XiniValue.of(Duration.ofSeconds(660)), "11min"),
+                canonical("10min", XiniValue.of(Duration.ofSeconds(90)), "90s"),
+                canonical("1h30min", XiniValue.of(Duration.ofSeconds(100)), "100s"),
+                kept("2KiB", XiniValue.ofSize(4_096), "4KiB"),
+                kept("P1D", XiniValue.of(Period.ofDays(2)), "P2D"),
+                kept("2024-01-02", XiniValue.of(LocalDate.of(2025, 2, 3)), "2025-02-03"),
+                kept("10:00", XiniValue.of(LocalTime.of(11, 2)), "11:02"),
+                kept("abc", XiniValue.of("def"), "def"),
+                canonical("abc", XiniValue.of("42"), "\"42\""),
+                canonical("abc", XiniValue.of("true"), "\"true\""),
+                canonical("abc", XiniValue.of("10min"), "\"10min\""),
+                canonical("abc", XiniValue.of("a ; b"), "\"a ; b\""),
+                canonical("abc", XiniValue.of("a # b"), "\"a # b\""),
+                canonical("abc", XiniValue.of("[section]"), "\"[section]\""),
+                canonical("abc", XiniValue.of(" leading"), "\" leading\""),
+                canonical("abc", XiniValue.of(""), "\"\""),
+                kept("\"old\"", XiniValue.of("a\nb"), "\"a\\nb\""),
+                kept("'old'", XiniValue.of("plain"), "'plain'"),
+                canonical("'old'", XiniValue.of("can't"), "\"can't\""),
+                kept("[1,2]", ints(3, 4), "[3, 4]"),
+                kept("{a=1,b=2}", intMap(3, 4), "{a = 3, b = 4}"),
+                new StyleCase(null, XiniValue.of(7), null, "7", SpellingStyle.CANONICAL),
+                canonical("${x + 1}", XiniValue.of(8), "8"),
+                new StyleCase("plain", XiniValue.of("other"), null, "other", SpellingStyle.KEPT,
+                        XiniLanguage.ini()),
+                new StyleCase("\"old\"", XiniValue.of("new"), null, "\"new\"", SpellingStyle.KEPT,
+                        XiniLanguage.ini()),
+                new StyleCase("plain", XiniValue.of(" a "), null, "\" a \"", SpellingStyle.KEPT,
+                        XiniLanguage.ini()),
+                new StyleCase("plain", XiniValue.of(""), null, "", SpellingStyle.KEPT, XiniLanguage.ini()),
+                new StyleCase("\"old\"", XiniValue.of("\"q\""), null, "\"\"q\"\"", SpellingStyle.KEPT,
+                        XiniLanguage.ini()),
+                new StyleCase("plain", XiniValue.of("a ; b"), null, "a ; b", SpellingStyle.KEPT,
+                        XiniLanguage.ini()),
+                new StyleCase("1", XiniValue.of(2), null, "2", SpellingStyle.KEPT, XiniLanguage.ini()));
+        for (final StyleCase item : cases) {
+            final Spelling spelling = LiteralRespeller.respell(
+                    item.oldLiteral(), item.value(), item.language(), item.declaredType(), TypeResolver.NONE,
+                    Cancellation.NONE);
+            assertAll(item.expected(),
+                    () -> assertThat(spelling.text()).isEqualTo(item.expected()),
+                    () -> assertThat(spelling.style()).isEqualTo(item.style()),
+                    () -> assertThat(spelling.isRepresentable()).isTrue());
+        }
+        assertThat(cases).hasSizeGreaterThanOrEqualTo(40);
+    }
+
+    /**
+     * Writes INI text that resembles another literal kind as exact text.
+     */
+    @Test
+    void iniTextRemainsTextRegardlessOfItsShape() {
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell(null, XiniValue.of("5"), XiniLanguage.ini()))
+                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "5")),
+                () -> assertThat(LiteralRespeller.respell("abc", XiniValue.of("true"), XiniLanguage.ini()))
+                        .isEqualTo(new Spelling(SpellingStyle.KEPT, "true")),
+                () -> assertThat(LiteralRespeller.respell("abc", XiniValue.of("10min"), XiniLanguage.ini()))
+                        .isEqualTo(new Spelling(SpellingStyle.KEPT, "10min")));
+    }
+
+    /**
+     * Respells decimal elements inside XINI composites through their exact decimal magnitude.
+     */
+    @Test
+    void decimalElementsInCompositesAreRepresentable() {
+        final XiniValue decimal = new XiniValue.Decimal(new BigDecimal("1.5"), null);
+        final Map<String, XiniValue> map = new LinkedHashMap<>();
+        map.put("rate", decimal);
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell(null, XiniValue.of(List.of(decimal)), XiniLanguage.xini()))
+                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "[1.5]")),
+                () -> assertThat(LiteralRespeller.respell(null, XiniValue.of(map), XiniLanguage.xini()))
+                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "{rate = 1.5}")));
+    }
+
+    /**
+     * Preserves multiline collection layout while replacing comments inside the literal.
+     */
+    @Test
+    void multilineCompositeLayout() {
+        final String oldList = "[\n  1, # old\n  2,\n]";
+        final String oldMap = "{\n  a = 1,\n  b = 2,\n}";
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell(oldList, ints(3, 4), XiniLanguage.xini()).text())
+                        .isEqualTo("[\n  3,\n  4,\n]"),
+                () -> assertThat(LiteralRespeller.respell(oldMap, intMap(3, 4), XiniLanguage.xini()).text())
+                        .isEqualTo("{\n  a = 3,\n  b = 4,\n}"));
+    }
+
+    /**
+     * Uses a declared quantity type to validate old-unit and canonical-unit candidates.
+     */
+    @Test
+    void quantityUnits() {
+        final XiniType ticks = XiniType.quantity("Ticks", XiniType.LONG,
+                List.of(XiniUnit.of("t", 1), XiniUnit.of("sec", 20), XiniUnit.of("minute", 1_200)));
+        final XiniValue eighty = XiniValue.of(XiniQuantity.of(ticks, 80));
+        final XiniValue twoThousand = XiniValue.of(XiniQuantity.of(ticks, 2_000));
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("60t", eighty, XiniLanguage.xini(), ticks,
+                        TypeResolver.NONE, Cancellation.NONE)).isEqualTo(new Spelling(SpellingStyle.KEPT, "80t")),
+                () -> assertThat(LiteralRespeller.respell("1minute30sec", twoThousand, XiniLanguage.xini(), ticks,
+                        TypeResolver.NONE, Cancellation.NONE))
+                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "100sec")));
+        final XiniType wide = XiniType.quantity("Wide", XiniType.sized(64, false), List.of(XiniUnit.of("t", 1)));
+        assertAll(
+                () -> assertThat(inTicks("10minute", 13_200)).isEqualTo("11minute"),
+                () -> assertThat(inTicks("10minute", 1_210)).isEqualTo("1210t"),
+                () -> assertThat(inTicks("5sec", 0)).isEqualTo("0sec"),
+                () -> assertThat(inTicks("60t", -40)).isEqualTo("-40t"),
+                () -> assertThat(inTicks("60t", Long.MIN_VALUE)).isEqualTo("-9223372036854775808t"),
+                () -> assertThat(inTicks("2.5sec", 1_200)).isEqualTo("60sec"),
+                () -> assertThat(inTicks("2.5sec", 1_201)).isEqualTo("1201t"),
+                () -> assertThat(inTicks("1_000t", 2_000)).isEqualTo("2_000t"),
+                () -> assertThat(inTicks("10_00t", 2_000)).isEqualTo("2000t"),
+                () -> assertThat(inTicks("1000_000t", 2_000)).isEqualTo("2000t"),
+                () -> assertThat(inTicks("1_000t", 999)).isEqualTo("999t"),
+                () -> assertThat(inTicks("1_000t", -1_234_567)).isEqualTo("-1_234_567t"),
+                () -> assertThat(inTicks("1_000.5sec", 40_000)).isEqualTo("2_000sec"),
+                () -> assertThat(inTicks("1_000minute", 1_234_560)).isEqualTo("61_728sec"),
+                () -> assertThat(inTicks("1_000sec30t", 40_000)).isEqualTo("2000sec"),
+                () -> assertThat(inTicks("5hp", 80)).isEqualTo("4sec"),
+                () -> assertThat(inTicks("60", 80)).isEqualTo("4sec"),
+                () -> assertThat(inTicks("\"60t\"", 80)).isEqualTo("4sec"),
+                () -> assertThat(inTicks("soon", 80)).isEqualTo("4sec"),
+                () -> assertThat(LiteralRespeller.respell("5t", XiniValue.of(XiniQuantity.of(wide,
+                        new BigInteger("18446744073709551615"))), XiniLanguage.xini(), wide,
+                        TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("18446744073709551615t"));
+    }
+
+    /**
+     * Applies the same unit and grouping rules to the built-in unit types.
+     */
+    @Test
+    void groupedDurationsAndSizes() {
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("1_000ms", XiniValue.of(Duration.ofMillis(2_001)),
+                        XiniLanguage.xini())).isEqualTo(new Spelling(SpellingStyle.KEPT, "2_001ms")),
+                () -> assertThat(LiteralRespeller.respell("1.5h", XiniValue.of(Duration.ofHours(48)),
+                        XiniLanguage.xini()).text()).isEqualTo("48h"),
+                () -> assertThat(LiteralRespeller.respell("1_024KiB", XiniValue.ofSize(4_096_000),
+                        XiniLanguage.xini()).text()).isEqualTo("4_000KiB"));
+    }
+
+    /**
+     * Respells an old literal to a count of a type with 20 ticks a second and 1,200 a minute.
+     *
+     * @param old prior literal
+     * @param count requested count
+     * @return written literal
+     */
+    @NotNull
+    private static String inTicks(@NotNull final String old, final long count) {
+        final XiniType ticks = XiniType.quantity("Ticks", XiniType.LONG,
+                List.of(XiniUnit.of("t", 1), XiniUnit.of("sec", 20), XiniUnit.of("minute", 1_200)));
+        return LiteralRespeller.respell(old, XiniValue.of(XiniQuantity.of(ticks, count)), XiniLanguage.xini(), ticks,
+                TypeResolver.NONE, Cancellation.NONE).text();
+    }
+
+    /**
+     * Spells lists and maps of quantities, which only the declared type makes readable.
+     */
+    @Test
+    void respellsListOfQuantitiesUnderDeclaredType() {
+        final XiniType ticks = XiniType.quantity("Ticks", XiniType.LONG,
+                List.of(XiniUnit.of("t", 1), XiniUnit.of("sec", 20), XiniUnit.of("minute", 1_200)));
+        final XiniValue list = XiniValue.of(List.of(XiniValue.of(XiniQuantity.of(ticks, 20)),
+                XiniValue.of(XiniQuantity.of(ticks, 45))));
+        final XiniValue map = XiniValue.of(Map.of("a", XiniValue.of(XiniQuantity.of(ticks, 1_200))));
+        final TypeResolver resolver = name -> "Ticks".equals(name) ? ticks : null;
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell(null, list, XiniLanguage.xini(), XiniType.listOf(ticks),
+                        resolver, Cancellation.NONE).text()).isEqualTo("[1sec, 45t]"),
+                () -> assertThat(LiteralRespeller.respell(null, list, XiniLanguage.xini(),
+                        XiniType.listOf(ticks).optional(), TypeResolver.NONE, Cancellation.NONE).text())
+                        .isEqualTo("[1sec, 45t]"),
+                () -> assertThat(LiteralRespeller.respell(null, map, XiniLanguage.xini(), XiniType.mapOf(ticks),
+                        TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("{a = 1minute}"),
+                () -> assertThat(LiteralRespeller.respell(null, list, XiniLanguage.xini()).isRepresentable())
+                        .isFalse(),
+                () -> assertThat(LiteralRespeller.respell(null, list, XiniLanguage.xini(), null, resolver,
+                        Cancellation.NONE).isRepresentable()).isFalse());
+    }
+
+    /**
+     * Prints canonical values across every supported value family.
+     */
+    @Test
+    void canonicalForms() {
+        final Map<String, XiniValue> cases = new LinkedHashMap<>();
+        cases.put("true", XiniValue.of(true));
+        cases.put("255", XiniValue.of(255));
+        cases.put("5L", XiniValue.of(5L));
+        cases.put("1.5F", XiniValue.of(1.5F));
+        cases.put("1.5", XiniValue.of(1.5));
+        cases.put("2.50", new XiniValue.Decimal(new BigDecimal("2.50"), null));
+        cases.put("\"text\"", XiniValue.of("text"));
+        cases.put("90s", XiniValue.of(Duration.ofSeconds(90)));
+        cases.put("2KiB", XiniValue.ofSize(2_048));
+        cases.put("P2D", XiniValue.of(Period.ofDays(2)));
+        cases.put("2024-01-02", XiniValue.of(LocalDate.of(2024, 1, 2)));
+        cases.put("[1, 2]", ints(1, 2));
+        cases.put("{a = 1, b = 2}", intMap(1, 2));
+        for (final Map.Entry<String, XiniValue> item : cases.entrySet()) {
+            assertThat(LiteralRespeller.respell(null, item.getValue(), XiniLanguage.xini()))
+                    .as(item.getKey()).isEqualTo(new Spelling(SpellingStyle.CANONICAL, item.getKey()));
+        }
+    }
+
+    /**
+     * Refuses unsupported INI composites and multiline text.
+     */
+    @Test
+    void unrepresentableIniValues() {
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("x", XiniValue.of("a\nb"), XiniLanguage.ini()))
+                        .isEqualTo(new Spelling(SpellingStyle.UNREPRESENTABLE, null)),
+                () -> assertThat(LiteralRespeller.respell("1", ints(1, 2), XiniLanguage.ini()))
+                        .isEqualTo(new Spelling(SpellingStyle.UNREPRESENTABLE, null)));
+    }
+
+    /**
+     * Never exposes a secret marker through spelling or edit summaries and conflict messages.
+     */
+    @Test
+    void secretMarkerDoesNotLeak() {
+        final String marker = "K7mQ2pV9xR4s";
+        final XiniValue secret = XiniValue.secret(XiniValue.of(marker));
+        final Spelling spelling = LiteralRespeller.respell("\"old\"", secret, XiniLanguage.xini());
+        final SyntaxTreeFixture fixture = new SyntaxTreeFixture("#xini 1\nk = \"old\"\n");
+        final TreeEdits edits = TreeEdits.on(fixture.tree());
+        assertThat(edits.replaceValue(fixture.entry(), spelling.text())).isTrue();
+        final IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> edits.replaceValue(fixture.entry(), marker));
+        final String conflict = exception.getMessage();
+        final EditedText edited = edits.finish();
+        final List<String> descriptions = List.of(spelling.toString(), edited.changes().getFirst().toString(),
+                edited.toString(), edits.toString(), conflict);
+        for (final String description : descriptions) {
+            for (int index = 0; index <= marker.length() - 4; index++) {
+                assertThat(description).doesNotContain(marker.substring(index, index + 4));
+            }
+        }
+    }
+
+    /**
+     * Makes a homogeneous integer list.
+     *
+     * @param first first integer
+     * @param second second integer
+     * @return list value
+     */
+    @NotNull
+    private static XiniValue ints(final int first, final int second) {
+        return XiniValue.of(List.of(XiniValue.of(first), XiniValue.of(second)));
+    }
+
+    /**
+     * Makes an insertion-ordered integer map.
+     *
+     * @param first value of key {@code a}
+     * @param second value of key {@code b}
+     * @return map value
+     */
+    @NotNull
+    private static XiniValue intMap(final int first, final int second) {
+        final Map<String, XiniValue> values = new LinkedHashMap<>();
+        values.put("a", XiniValue.of(first));
+        values.put("b", XiniValue.of(second));
+        return XiniValue.of(values);
+    }
+
+    /**
+     * Makes a XINI style-table row expected to preserve style.
+     *
+     * @param oldLiteral old literal
+     * @param value replacement value
+     * @param expected expected source
+     * @return test row
+     */
+    @NotNull
+    private static StyleCase kept(@NotNull final String oldLiteral, @NotNull final XiniValue value,
+                                  @NotNull final String expected) {
+        return new StyleCase(oldLiteral, value, null, expected, SpellingStyle.KEPT);
+    }
+
+    /**
+     * Makes a XINI style-table row expected to use canonical style.
+     *
+     * @param oldLiteral old literal
+     * @param value replacement value
+     * @param expected expected source
+     * @return test row
+     */
+    @NotNull
+    private static StyleCase canonical(@NotNull final String oldLiteral, @NotNull final XiniValue value,
+                                       @NotNull final String expected) {
+        return new StyleCase(oldLiteral, value, null, expected, SpellingStyle.CANONICAL);
+    }
+
+    /**
+     * Holds one literal test row.
+     *
+     * @param oldLiteral old source, or {@code null}
+     * @param value desired value
+     * @param declaredType declared type, or {@code null}
+     * @param expected exact new source
+     * @param style expected style classification
+     * @param language parsing language
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private record StyleCase(@Nullable String oldLiteral, @NotNull XiniValue value,
+                             @Nullable XiniType declaredType, @NotNull String expected,
+                             @NotNull SpellingStyle style, @NotNull XiniLanguage language) {
+
+        /**
+         * Creates a XINI test row.
+         *
+         * @param oldLiteral old source, or {@code null}
+         * @param value desired value
+         * @param declaredType declared type, or {@code null}
+         * @param expected exact new source
+         * @param style expected style classification
+         */
+        private StyleCase(@Nullable final String oldLiteral, @NotNull final XiniValue value,
+                          @Nullable final XiniType declaredType, @NotNull final String expected,
+                          @NotNull final SpellingStyle style) {
+            this(oldLiteral, value, declaredType, expected, style, XiniLanguage.xini());
+        }
+    }
+
+    /**
+     * Keeps the tree and target entry for the redaction scenario.
+     *
+     * @param tree parsed tree
+     * @param entry target entry
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private record SyntaxTreeFixture(@NotNull de.splatgames.aether.nodes.syntax.SyntaxTree tree,
+                                     @NotNull de.splatgames.aether.nodes.syntax.SyntaxNode entry) {
+
+        /**
+         * Parses source and selects its first entry.
+         *
+         * @param text source text
+         */
+        private SyntaxTreeFixture(@NotNull final String text) {
+            this(EditSupport.parse("secret.xini", text));
+        }
+
+        /**
+         * Selects the first entry from a parsed tree.
+         *
+         * @param tree parsed tree
+         */
+        private SyntaxTreeFixture(@NotNull final de.splatgames.aether.nodes.syntax.SyntaxTree tree) {
+            this(tree, EditSupport.entry(tree, 0));
+        }
+
+        /**
+         * Returns source coordinates without rendering retained tree text.
+         *
+         * @return bounded fixture description
+         */
+        @NotNull
+        @Override
+        public String toString() {
+            return "SyntaxTreeFixture[length=" + this.tree.textLength() + ", entry="
+                    + this.entry.range().start() + ".." + this.entry.range().end() + ']';
+        }
+    }
+}

@@ -1,0 +1,7 @@
+warning[XINI0022]: key flag has no `=`; it is stored without a value
+ --> mem:/input.ini:5:1
+  |
+5 | flag # note
+  | ^^^^^^^^^^^
+
+warning: 1 warning emitted

@@ -1,0 +1,300 @@
+===
+constants
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+script {
+    type T = Ticks;
+}
+[t]
+z = ${ Ticks::ZERO }
+lo = ${ Ticks::MIN }
+hi = ${ Px::MAX }
+pl = ${ Px::MIN }
+al = ${ T::MAX }
+c = ${ Ticks::sec(3) }
+---
+t.z = Ticks computed runs
+t.lo = Ticks computed runs
+t.hi = Px computed runs
+t.pl = Px computed runs
+t.al = Ticks computed runs
+t.c = Ticks computed runs
+===
+count
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+c = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; b.count() }
+d = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p.count() }
+---
+t.c = long computed runs
+t.d = u16 computed runs
+===
+ordering-builtins-1
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; min(a, b) }
+---
+t.r = Ticks computed runs
+===
+ordering-builtins-2
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; max(p, q) }
+---
+t.r = Px computed runs
+===
+ordering-builtins-3
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; clamp(a, b, 3minute) }
+---
+t.r = Ticks computed runs
+===
+ordering-builtins-4
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; [a, b].sorted() }
+---
+t.r = List<Ticks> computed runs
+===
+ordering-builtins-5
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; a.to_string() }
+---
+t.r = string computed runs
+===
+ordering-builtins-6
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; "\{a} and \{p}" }
+---
+t.r = string computed runs
+===
+map-key
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let r: Map<Ticks, string> = [a: "x", 3minute: "y"]; r.len() }
+---
+t.r = int computed runs
+===
+match-catch-all-1
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; match a { 0t => 1, 1sec => 2, _ => 3 } }
+---
+t.r = int computed runs
+===
+computed-inferred
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+d = ${ 40t }
+e = ${ 2heart }
+---
+t.d = Ticks computed runs
+t.e = Health computed runs
+===
+computed-list
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+w: List<Ticks> = ${ [20t, 2sec] }
+---
+t.w = List<Ticks> computed declared runs
+===
+map-key-not-storable-1
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+[t]
+n = ${ let r: Map<Ticks, string> = [1t: "a"]; r.len() }
+---
+t.n = int computed runs
+===
+fn-result
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Frames: long { fr = 1, sec = 24fr }
+unit Health: int { hp = 1, heart = 2hp }
+unit Px: u16 { px = 1 }
+script {
+    fn respawn_after(deaths: long) -> Ticks { 20t * deaths }
+}
+[t]
+fn after(deaths: long) -> Ticks = 20t * deaths
+r = ${ respawn_after(3) }
+s = ${ self.after(3) }
+---
+t.r = Ticks computed runs
+t.s = Ticks computed runs
+===
+own-type-positions
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script {
+    struct S { t: Ticks }
+    enum E { A(Ticks) }
+    type TA = Ticks;
+    fn f(p: Ticks, s: S, q: TA) -> Ticks {
+        let a: Ticks = p;
+        let l: List<Ticks> = [p];
+        let m: Map<string, Ticks> = ["k": p];
+        let o: Ticks? = Some(p);
+        let r = "1t".parse<Ticks>();
+        let w = s.t;
+        let v = E::A(q);
+        q
+    }
+}
+[t]
+d: Ticks = 1t
+l: List<Ticks> = [1t, 2t]
+m: Map<string, Ticks> = { a = 1t }
+c: Ticks = ${ f(1t, S { t: 2t }, 3t) }
+x = ${ [1t].map(|v| v + 1t) }
+---
+t.d = Ticks data declared
+t.l = List<Ticks> data declared
+t.m = Map<string, Ticks> data declared
+t.c = Ticks computed declared runs
+t.x = List<Ticks> computed runs
+===
+clash-fn-allowed
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script {
+    fn Ticks() -> int = 1;
+}
+[t]
+r = ${ Ticks() }
+---
+t.r = int computed runs
+===
+clash-fn-allowed-1
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+script {
+    const Ticks: int = 1;
+}
+[t]
+r = ${ Ticks }
+s: Ticks = ${ 2t }
+---
+t.r = int computed runs
+t.s = Ticks computed declared runs
+===
+nominal-key
+:ok
+===
+#xini 1
+#scripts allow
+unit Ticks: long { t = 1 }
+[t]
+k: Ticks = 1t
+k2: Ticks? = 1t
+l: List<Ticks> = [1t]
+m: Map<string, Ticks> = { a = 1t }
+---
+t.k = Ticks data declared
+t.k2 = Ticks? data declared
+t.l = List<Ticks> data declared
+t.m = Map<string, Ticks> data declared

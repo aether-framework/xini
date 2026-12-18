@@ -1,0 +1,2 @@
+mode mem:/base.xini request=deny grant=deny effective=deny
+mode mem:/input.xini request=deny grant=deny effective=deny

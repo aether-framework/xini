@@ -1,0 +1,6 @@
+#xini 1
+#if false
+#if 1 ==
+x = 1
+#endif
+#endif

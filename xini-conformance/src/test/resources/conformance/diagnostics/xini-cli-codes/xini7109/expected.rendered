@@ -1,0 +1,2 @@
+exit 3
+error[XINI7109]: cannot write `out.xini`: the file is not writable

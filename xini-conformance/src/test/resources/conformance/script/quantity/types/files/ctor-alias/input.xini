@@ -1,0 +1,12 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'base.xini'
+script {
+    use app.base::Ticks;
+    use app.base::Beats as BT;
+}
+a: app.base::Ticks = ${ Ticks::sec(2) }
+b: app.base::Beats = ${ BT::beat(1) }
+c = ${ BT::sec(1) }
+d = ${ app.base::Ticks::t(1) }

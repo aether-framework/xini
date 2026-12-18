@@ -1,0 +1,7 @@
+error[XINI1401]: invalid include path: network (UNC) paths are not supported
+ --> mem:/input.xini:2:10
+  |
+2 | #include '\\server\share\x.xini'
+  |          ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error

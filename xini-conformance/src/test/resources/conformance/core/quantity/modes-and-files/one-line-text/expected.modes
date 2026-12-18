@@ -1,0 +1,2 @@
+mode mem:/base.xini request=text grant=text effective=text requested
+mode mem:/input.xini request=text grant=text effective=text requested

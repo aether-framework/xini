@@ -1,0 +1,29 @@
+#xini 1
+# harbor - settings of the game server
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+
+[server]
+host = "0.0.0.0"
+port: int = 8080
+max_players: int = 64
+motd = "Welcome aboard"
+timeout = 30s
+max_upload = 10MiB
+
+[server.tls]
+enabled = true
+cert = 'certs/server.pem'
+
+[server.limits]
+chat_per_minute: int = 30
+idle_kick = 300s
+
+[database]
+# where harbor keeps its players
+url = "jdbc:postgresql://db/harbor"
+pool = 8
+
+[gameplay]
+# the server runs 20 ticks a second
+respawn: Ticks = 60t
+payday:  Ticks = 10minute

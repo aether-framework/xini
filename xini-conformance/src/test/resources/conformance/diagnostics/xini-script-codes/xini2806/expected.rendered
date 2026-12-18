@@ -1,0 +1,5 @@
+warning[XINI2806]: `==` between floating-point values
+ --> mem:/input.xini:3:8
+  |
+3 | v = ${ 1.0 == 2.0 }
+  |        ^^^^^^^^^^

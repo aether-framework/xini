@@ -1,0 +1,11 @@
+{
+  "level": "ini",
+  "expect": "ok",
+  "snapshots": [
+    "formatted",
+    "format"
+  ],
+  "format": {
+    "iniLevel": "format"
+  }
+}

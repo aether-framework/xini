@@ -1,0 +1,4 @@
+#xini 1
+#module app.main
+#include 'conf/base.xini'
+#include 'copy/base.xini'

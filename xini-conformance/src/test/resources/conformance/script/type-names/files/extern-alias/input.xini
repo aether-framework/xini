@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script {
+    extern fn jitter(seed: i32, spread: i64) -> f64;
+}
+[t]
+a = ${ host::jitter(1, 2) }

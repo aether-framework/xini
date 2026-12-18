@@ -1,0 +1,6 @@
+	filter	0	=(a=b);(c=d)
+	12:30	0	=lunch
+	C:\\path	0	=x
+	key	0	=value
+	read-only mode	0	=1
+	port: int	0	=1

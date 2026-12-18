@@ -1,0 +1,10 @@
+error[XINI1403]: included file a/.. does not exist
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'a/..'
+  |          ^^^^^^
+  |
+  | = help: write `#include?` when the file may be absent
+  | = note: framework code: AN0400
+
+error: aborting due to 1 previous error

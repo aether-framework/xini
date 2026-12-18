@@ -1,0 +1,55 @@
+FILE@0..47
+  ROOT_SECTION@0..27
+    ENTRY@0..9
+      KEY_TEXT@0..4 "Port"
+      WHITESPACE@4..5 " "
+      EQUALS@5..6 "="
+      WHITESPACE@6..7 " "
+      PLAIN_VALUE@7..9
+        BARE_VALUE@7..8 "1"
+        NEWLINE@8..9 "\n"
+    ENTRY@9..18
+      KEY_TEXT@9..13 "port"
+      WHITESPACE@13..14 " "
+      EQUALS@14..15 "="
+      WHITESPACE@15..16 " "
+      PLAIN_VALUE@16..18
+        BARE_VALUE@16..17 "2"
+        NEWLINE@17..18 "\n"
+    ENTRY@18..27
+      KEY_TEXT@18..22 "PORT"
+      WHITESPACE@22..23 " "
+      EQUALS@23..24 "="
+      WHITESPACE@24..25 " "
+      PLAIN_VALUE@25..27
+        BARE_VALUE@25..26 "3"
+        NEWLINE@26..27 "\n"
+  SECTION@27..37
+    SECTION_HEADER@27..31
+      L_BRACKET@27..28 "["
+      SECTION_TEXT@28..29 "S"
+      R_BRACKET@29..30 "]"
+      NEWLINE@30..31 "\n"
+    ENTRY@31..37
+      KEY_TEXT@31..32 "k"
+      WHITESPACE@32..33 " "
+      EQUALS@33..34 "="
+      WHITESPACE@34..35 " "
+      PLAIN_VALUE@35..37
+        BARE_VALUE@35..36 "1"
+        NEWLINE@36..37 "\n"
+  SECTION@37..47
+    SECTION_HEADER@37..41
+      L_BRACKET@37..38 "["
+      SECTION_TEXT@38..39 "s"
+      R_BRACKET@39..40 "]"
+      NEWLINE@40..41 "\n"
+    ENTRY@41..47
+      KEY_TEXT@41..42 "k"
+      WHITESPACE@42..43 " "
+      EQUALS@43..44 "="
+      WHITESPACE@44..45 " "
+      PLAIN_VALUE@45..47
+        BARE_VALUE@45..46 "2"
+        NEWLINE@46..47 "\n"
+  EOF@47..47 ""

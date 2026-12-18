@@ -1,0 +1,5 @@
+error[XINI2405]: pattern of type `boolean` cannot match a value of type `int`
+ --> mem:/input.xini:3:12
+  |
+3 | x = ${ let true = 1; 0 }
+  |            ^^^^

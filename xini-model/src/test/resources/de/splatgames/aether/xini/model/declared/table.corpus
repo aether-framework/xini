@@ -1,0 +1,202 @@
+===
+int
+:ok
+===
+port: int = 8080
+---
+port: int = int 8080
+warning XINI0005 1:1
+===
+u16
+:ok
+===
+port: u16 = 8080
+---
+port: u16 = u16 8080
+warning XINI0005 1:1
+===
+u16-range
+:error
+===
+port: u16 = 70000
+---
+port: u16 = int 70000
+warning XINI0005 1:1
+error XINI1104 1:13
+===
+int-text
+:error
+===
+port: int = 80a
+---
+port: int = string 80a
+warning XINI0005 1:1
+error XINI1102 1:13
+===
+int-fixed-long
+:error
+===
+n: int = 5L
+---
+n: int = long 5L
+warning XINI0005 1:1
+error XINI1102 1:10
+===
+long
+:ok
+===
+n: long = 5
+---
+n: long = long 5
+warning XINI0005 1:1
+===
+int-decimal
+:error
+===
+n: int = 1.0
+---
+n: int = double 1.0
+warning XINI0005 1:1
+error XINI1102 1:10
+===
+float
+:ok
+===
+r: float = 0.1
+---
+r: float = float 0.1
+warning XINI0005 1:1
+===
+double-integer
+:ok
+===
+r: double = 3
+---
+r: double = double 3
+warning XINI0005 1:1
+===
+double-inexact
+:error
+===
+r: double = 9007199254740993
+---
+r: double = long 9007199254740993
+warning XINI0005 1:1
+error XINI1105 1:13
+===
+string-leading-zero
+:ok
+===
+id: string = 0042
+---
+id: string = string 0042
+warning XINI0005 1:1
+===
+string-number
+:ok
+===
+version: string = 1.10
+---
+version: string = string 1.10
+warning XINI0005 1:1
+===
+char
+:ok
+===
+sep: char = ","
+---
+sep: char = char ,
+warning XINI0005 1:1
+===
+char-two
+:error
+===
+sep: char = ab
+---
+sep: char = string ab
+warning XINI0005 1:1
+error XINI1117 1:13
+===
+decimal
+:ok
+===
+price: decimal = 19.90
+---
+price: decimal = decimal 19.90
+warning XINI0005 1:1
+===
+bigint
+:ok
+===
+serial: bigint = 123456789012345678901234567890
+---
+serial: bigint = bigint 123456789012345678901234567890
+warning XINI0005 1:1
+===
+path
+:ok
+===
+home: path = C:\Users\bob
+---
+home: path = path C:\Users\bob
+warning XINI0005 1:1
+===
+uri
+:ok
+===
+api: uri = https://example.org/v1
+---
+api: uri = uri https://example.org/v1
+warning XINI0005 1:1
+===
+enum-unresolved
+:error
+===
+env: Env = Prod
+---
+env = string Prod
+warning XINI0005 1:1
+error XINI1100 1:6
+===
+duration-integer
+:error
+===
+wait: duration = 30
+---
+wait: duration = int 30
+warning XINI0005 1:1
+error XINI1102 1:18
+===
+list-string
+:ok
+===
+hosts: List<string> = ["a", "b"]
+---
+hosts: List<string> = List<string> ["a", "b"]
+warning XINI0005 1:1
+===
+list-long
+:ok
+===
+ids: List<long> = [1, 2]
+---
+ids: List<long> = List<long> [1, 2]
+warning XINI0005 1:1
+===
+map-key
+:error
+===
+m: Map<int, string> = {}
+---
+m = Map<string, string> {}
+warning XINI0005 1:1
+error XINI1115 1:4
+===
+unknown-type
+:error
+===
+x: integer = 1
+---
+x = int 1
+warning XINI0005 1:1
+error XINI1100 1:4

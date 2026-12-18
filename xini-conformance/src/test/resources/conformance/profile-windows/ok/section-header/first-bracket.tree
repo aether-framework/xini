@@ -1,0 +1,34 @@
+FILE@0..27
+  SECTION@0..12
+    SECTION_HEADER@0..6
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "a"
+      R_BRACKET@2..3 "]"
+      STRAY_TEXT@3..5 "b]"
+      NEWLINE@5..6 "\n"
+    ENTRY@6..12
+      KEY_TEXT@6..7 "k"
+      WHITESPACE@7..8 " "
+      EQUALS@8..9 "="
+      WHITESPACE@9..10 " "
+      PLAIN_VALUE@10..12
+        BARE_VALUE@10..11 "1"
+        NEWLINE@11..12 "\n"
+  SECTION@12..27
+    SECTION_HEADER@12..21
+      L_BRACKET@12..13 "["
+      SECTION_TEXT@13..18 "*.[ch"
+      R_BRACKET@18..19 "]"
+      STRAY_TEXT@19..20 "]"
+      NEWLINE@20..21 "\n"
+    ENTRY@21..27
+      KEY_TEXT@21..22 "k"
+      WHITESPACE@22..23 " "
+      EQUALS@23..24 "="
+      WHITESPACE@24..25 " "
+      PLAIN_VALUE@25..27
+        BARE_VALUE@25..26 "2"
+        NEWLINE@26..27 "\n"
+  EOF@27..27 ""
+warning[XINI1220]@3..5: text after the section header is ignored
+warning[XINI1220]@19..20: text after the section header is ignored

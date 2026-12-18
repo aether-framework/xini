@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="connect-an-editor-to-the-language-server" title="Connect an editor to the language server">
+    <link-summary>Start the XINI language server from any editor with an LSP client, and see which features it offers.</link-summary>
+    <p>Give any editor with a Language Server Protocol (LSP) client diagnostics, colors, an outline and navigation for
+        XINI files. The editor starts the server as a Java process and talks to it over standard input and output.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>Java %java% or later, where the editor starts its processes</li>
+        <li>The server jar of XINI</li>
+        <li>An editor whose LSP client takes a start command for a file type</li>
+    </list>
+    <include from="lib.topic" element-id="lsp-jar-source"/>
+    <p>The following steps register the server in the settings of a generic LSP client.</p>
+    <procedure title="Register the server in an editor" id="register-the-server">
+        <step>
+            <p>Map files that end in <path>.xini</path> to the language <code>xini</code>. Add <path>.ini</path> as
+                well if the server should serve plain INI files.</p>
+        </step>
+        <step>
+            <p>Enter the following start command for the language <code>xini</code>.</p>
+            <code-block lang="shell" src="commands/lsp-start.sh"/>
+            <p><code>XINI_LSP_JAR</code> is the absolute file name of the server jar. Use the full file name of
+                <code>java</code> when the editor does not see your <code>PATH</code>.</p>
+        </step>
+        <step>
+            <p>Create <path>app.xini</path> with the following text, which has a string without its closing quote.
+                The editor marks the value with
+                <a href="syntax-diagnostics.topic" anchor="XINI1000"><code>XINI1000</code></a>.</p>
+            <code-block lang="ini" src="samples/lsp-unclosed-string.xini"/>
+        </step>
+    </procedure>
+    <p>If no mark appears, check the following in order:</p>
+    <list>
+        <li>The editor maps the file to the language <code>xini</code>.</li>
+        <li>The start command runs in a terminal and waits for input.</li>
+        <li>The log of the editor's LSP client names a missing <code>java</code> or a wrong jar path.</li>
+    </list>
+    <chapter title="What the server offers" id="features">
+        <p>The server reads each open file the way the Java library loads it, with the same checks. It never runs a
+            script. The table lists what the editor shows.</p>
+        <table>
+            <tr>
+                <td>Feature</td>
+                <td>What you see</td>
+            </tr>
+            <tr>
+                <td>Diagnostics</td>
+                <td>Errors and warnings of the file and its includes, with codes.</td>
+            </tr>
+            <tr>
+                <td>Semantic colors</td>
+                <td>Each kind of item in its own color: sections, keys, directives, modifiers, script items and each <tooltip term="unit">unit</tooltip>.</td>
+            </tr>
+            <tr>
+                <td>Outline and folding</td>
+                <td>Sections, keys and unit declarations as a tree; sections and blocks fold.</td>
+            </tr>
+            <tr>
+                <td>Hover</td>
+                <td>The type, value, modifiers and origin of a key; a <code>secret</code> key shows
+                    <code>***</code>.</td>
+            </tr>
+            <tr>
+                <td>Go to definition</td>
+                <td>From a key to the entry it overrides, and from an include that loaded to its file.</td>
+            </tr>
+            <tr>
+                <td>Find usages</td>
+                <td>Script reads and assignments of keys, reads of sections, uses of units and <tooltip term="quantity type">quantity types</tooltip>.</td>
+            </tr>
+            <tr>
+                <td>Highlight occurrences</td>
+                <td>Every use of the name at the caret, outside broken entries; <code>[a.b]</code> is one name.</td>
+            </tr>
+            <tr>
+                <td>Formatting</td>
+                <td>The whole file or a selection, with the editor's indentation settings.</td>
+            </tr>
+        </table>
+        <p>The diagnostics differ from a library load in four ways:</p>
+        <list>
+            <li>Undefined symbols (<code>XINI1721</code>) and host-grant findings (<code>XINI2610</code> to
+                <code>XINI2613</code>) are not shown.</li>
+            <li>When a file holds a <code>secret</code>, every message is a summary.</li>
+            <li>A branch not taken is greyed with <code>XINI7200</code>.</li>
+            <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
+        </list>
+        <p>Find usages also searches up to eight other open files that include this one, and lists declarations when
+            the editor asks for them. A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI
+            <tooltip term="language level">language level</tooltip>, unless <code>#xini</code>, the <tooltip term="header">header</tooltip>, is its first line or the line
+            after a shebang.</p>
+    </chapter>
+    <chapter title="What the server does not offer" id="not-in-this-version">
+        <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
+        <list>
+            <li>Completion, including unit names; planned for version 0.2</li>
+            <li>Usages and highlights of struct fields, methods, <code>#define</code> symbols and names in denied
+                scripts</li>
+            <li>Rename</li>
+            <li>Code actions and quick fixes</li>
+            <li>Inlay hints</li>
+            <li>Semantic color deltas; the server sends every color again</li>
+        </list>
+    </chapter>
+    <chapter title="Connect over a socket" id="connect-over-a-socket">
+        <p>Standard input and output is the default. For an editor that listens on a port, start the server with
+            <code>--socket=PORT</code>, and add <code>--host=HOST</code> for another machine.</p>
+        <p>The exit status is 0 after an orderly shutdown. It is 1 after a failed connection or a session that ends
+            without one, and 2 for wrong arguments.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="format-xini-files.topic">Format XINI files</a>
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
+            <a href="tooling.topic">Tooling</a>
+        </category>
+        <category ref="reference">
+            <a href="tooling-diagnostics.topic">Tooling diagnostics</a>
+        </category>
+    </seealso>
+</topic>

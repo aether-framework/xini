@@ -1,0 +1,338 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.navigation;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.SourceId;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.lsp.internal.SecretKeyMasking;
+import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.path.XiniPath;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Every site of one file, in offset order.
+ *
+ * <p>Only spans in the file's own model unit that end inside its text become sites, so an offset of the file always
+ * means the same position in a site. A span inside a masked range yields no site, a value span of a file whose values
+ * are all opaque neither, and a declaration whose key the parser recovered from a malformed secret entry yields none at
+ * all: its key could be the secret value.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+final class SiteIndex {
+
+    /**
+     * Sites added between two cancellation polls.
+     */
+    private static final int POLL_INTERVAL = 1_024;
+
+    /**
+     * Orders sites by start, then by end.
+     */
+    private static final Comparator<Site> ORDER = Comparator.<Site>comparingInt(site -> site.span().start())
+            .thenComparingInt(site -> site.span().end());
+
+    /**
+     * The index of a file the model did not read.
+     */
+    private static final SiteIndex EMPTY = new SiteIndex(List.of(), new SecretView(List.of(), true, false), null);
+
+    /**
+     * Sites in offset order.
+     */
+    private final List<Site> sites;
+
+    /**
+     * Spans of the key, section, item, quantity-type and unit name sites in their declarations.
+     */
+    private final Set<Span> names;
+
+    /**
+     * Masked ranges of the file.
+     */
+    private final SecretView secrets;
+
+    /**
+     * The parsed file, or {@code null} for an index built without one.
+     */
+    @Nullable
+    private final XiniDocument document;
+
+    /**
+     * Creates an index.
+     *
+     * @param sites sites in offset order
+     * @param secrets masked ranges of the file
+     * @param document the parsed file, or {@code null}
+     */
+    private SiteIndex(@NotNull final List<Site> sites, @NotNull final SecretView secrets,
+                      @Nullable final XiniDocument document) {
+        this.sites = sites;
+        final Set<Span> spans = new HashSet<>();
+        for (final Site site : sites) {
+            if (site instanceof Site.KeyName || site instanceof Site.SectionName || site instanceof Site.ItemName
+                    || site instanceof final Site.QuantityName quantity && quantity.isDeclaration()
+                    || site instanceof final Site.UnitName unit && unit.isDeclaration()) {
+                spans.add(site.span());
+            }
+        }
+        this.names = Set.copyOf(spans);
+        this.secrets = secrets;
+        this.document = document;
+    }
+
+    /**
+     * Builds the index of one file of a load.
+     *
+     * @param load the load of the provider call
+     * @param file a file the load read
+     * @return the file's index, empty when the load is empty or did not read the file
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static SiteIndex of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file) {
+        Objects.requireNonNull(load, "load");
+        Objects.requireNonNull(file, "file");
+        if (!load.isLoaded()) {
+            return EMPTY;
+        }
+        final XiniDocument document = load.graph().find(file);
+        if (document == null) {
+            return EMPTY;
+        }
+        final Cancellation cancellation = load.cancellation();
+        final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES, new FileKey(load.key(), file));
+        final SecretView secrets = SecretView.of(entries, document, cancellation);
+        final Set<Integer> ambiguous = SecretKeyMasking.ambiguousSecretKeys(document.syntax().root(), cancellation);
+        final SiteIndex built = build(file, document.unit().id(), document.text().length(), lines(entries),
+                entries.sections(), load.graph().edgesFrom(file), ambiguous, secrets, cancellation);
+        final List<Site> merged = new ArrayList<>(built.sites);
+        merged.addAll(ScriptSites.of(load, file, document, entries, secrets));
+        merged.addAll(QuantitySites.of(load, file, document, entries, secrets, ambiguous));
+        merged.sort(ORDER);
+        return new SiteIndex(List.copyOf(merged), secrets, document);
+    }
+
+    /**
+     * Builds an index from the model's entries of one file.
+     *
+     * @param file the file the entries belong to
+     * @param unit the file's model unit
+     * @param length the length of the file's text
+     * @param declarations visible declarations of the file
+     * @param sections section headers of the file
+     * @param edges include edges whose includer is the file
+     * @param ambiguous start offsets of key paths recovered from malformed secret entries
+     * @param secrets masked ranges of the file
+     * @param cancellation request cancellation
+     * @return the index, without a parsed file
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static SiteIndex build(@NotNull final ResourceId file, @NotNull final SourceId unit, final int length,
+                           @NotNull final List<Declaration> declarations,
+                           @NotNull final List<SectionDeclaration> sections, @NotNull final List<IncludeEdgeInfo> edges,
+                           @NotNull final Set<Integer> ambiguous, @NotNull final SecretView secrets,
+                           @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(unit, "unit");
+        Objects.requireNonNull(declarations, "declarations");
+        Objects.requireNonNull(sections, "sections");
+        Objects.requireNonNull(edges, "edges");
+        Objects.requireNonNull(ambiguous, "ambiguous");
+        Objects.requireNonNull(secrets, "secrets");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final List<Site> sites = new ArrayList<>();
+        int count = 0;
+        for (final Declaration declaration : declarations) {
+            if (++count % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            final Span key = declaration.keySpan();
+            if (!declaration.resource().equals(file) || !inFile(key, unit, length)
+                    || ambiguous.contains(key.start())) {
+                continue;
+            }
+            if (!secrets.opaque(key.start(), key.end())) {
+                sites.add(new Site.KeyName(declaration));
+            }
+            final Span value = declaration.valueSpan();
+            if (value != null && inFile(value, unit, length) && !secrets.valueOpaque(value.start(), value.end())) {
+                sites.add(new Site.KeyValue(declaration));
+            }
+        }
+        for (final SectionDeclaration section : sections) {
+            if (++count % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            final Span path = section.pathSpan();
+            if (section.resource().equals(file) && inFile(path, unit, length)
+                    && !secrets.opaque(path.start(), path.end())) {
+                sites.add(new Site.SectionName(section));
+            }
+        }
+        for (final IncludeEdgeInfo edge : edges) {
+            if (++count % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            final Span path = edge.directive();
+            if (edge.includer().equals(file) && inFile(path, unit, length)
+                    && !secrets.opaque(path.start(), path.end())) {
+                sites.add(new Site.IncludePath(edge, path));
+            }
+        }
+        sites.sort(ORDER);
+        return new SiteIndex(List.copyOf(sites), secrets, null);
+    }
+
+    /**
+     * Returns every site in offset order.
+     *
+     * @return immutable sites
+     */
+    @NotNull
+    @Unmodifiable
+    List<Site> all() {
+        return this.sites;
+    }
+
+    /**
+     * Reports whether a span is the span of a key, section, item, quantity-type or unit name in its declaration.
+     *
+     * @param span a model span
+     * @return whether a response may point at the span
+     */
+    boolean isName(@NotNull final Span span) {
+        return this.names.contains(span);
+    }
+
+    /**
+     * Returns the masked ranges of the file.
+     *
+     * @return the file's secret view
+     */
+    @NotNull
+    SecretView secrets() {
+        return this.secrets;
+    }
+
+    /**
+     * Returns the parsed file.
+     *
+     * @return the parsed file, or {@code null} for an empty index or one built without it
+     */
+    @Nullable
+    XiniDocument document() {
+        return this.document;
+    }
+
+    /**
+     * Finds the innermost site at a caret offset.
+     *
+     * <p>A site whose range contains the offset wins, the shortest first; otherwise a site that ends at the offset, so
+     * a caret right after a name still hits it.
+     *
+     * @param offset caret offset in the file
+     * @return the site, or {@code null} when none is at the offset
+     */
+    @Nullable
+    Site at(final int offset) {
+        Site inside = null;
+        Site touching = null;
+        for (final Site site : this.sites) {
+            final Span span = site.span();
+            if (span.start() > offset) {
+                break;
+            }
+            if (offset < span.end()) {
+                if (inside == null || span.length() < inside.span().length() && !callsKey(site, inside)
+                        || callsKey(inside, site)) {
+                    inside = site;
+                }
+            } else if (offset == span.end() && touching == null) {
+                touching = site;
+            }
+        }
+        return inside != null ? inside : touching;
+    }
+
+    /**
+     * Reports whether a call name is the end of a path to a function that is a key, such as {@code f} of
+     * {@code self.f(1)}: the key answers for it.
+     *
+     * @param call a site
+     * @param path a site around it
+     * @return whether the path names what the call calls
+     */
+    private static boolean callsKey(@NotNull final Site call, @NotNull final Site path) {
+        return call instanceof final Site.CallName name && name.key() == null && path instanceof Site.KeyRead
+                && path.nameSpan().equals(name.span());
+    }
+
+    /**
+     * Returns every active key line of a file, those included whose list or map with units has no value before the
+     * type of its path is known.
+     *
+     * @param entries the model's entries of the file
+     * @return the declarations
+     */
+    @NotNull
+    static List<Declaration> lines(@NotNull final FileEntries entries) {
+        final List<XiniPath> withheld = entries.withheldPaths();
+        if (withheld.isEmpty()) {
+            return entries.declarations();
+        }
+        final List<Declaration> lines = new ArrayList<>(entries.declarations());
+        for (final XiniPath path : withheld) {
+            lines.addAll(entries.findWithheld(path));
+        }
+        return lines;
+    }
+
+    /**
+     * Reports whether a span lies in the file's own unit and text.
+     *
+     * @param span a model span
+     * @param unit the file's model unit
+     * @param length the length of the file's text
+     * @return whether the span can be a site
+     */
+    private static boolean inFile(@NotNull final Span span, @NotNull final SourceId unit, final int length) {
+        return span.unit().equals(unit) && span.end() <= length;
+    }
+}

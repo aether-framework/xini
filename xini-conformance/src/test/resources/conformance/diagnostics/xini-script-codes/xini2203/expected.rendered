@@ -1,0 +1,7 @@
+error[XINI2203]: `string` is defined more than once
+ --> mem:/input.xini:3:17
+  |
+3 | script { struct string {} }
+  |                 ^^^^^^
+  |
+  | = note: `string` is a built-in type

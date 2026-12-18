@@ -1,0 +1,7 @@
+# Phrases exempt from a matching wording rule.
+simple name
+just-in-time
+new expression
+new array
+new instance
+VS Code

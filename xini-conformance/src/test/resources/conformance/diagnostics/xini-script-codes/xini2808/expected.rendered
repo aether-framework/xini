@@ -1,0 +1,7 @@
+warning[XINI2808]: `final` is redundant: script keys are closed by default
+ --> mem:/input.xini:3:1
+  |
+3 | final v: int = ${ 1 }
+  | ^^^^^
+  |
+  | = help: remove `final`

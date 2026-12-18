@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+v = ${
+#if true
+1
+}

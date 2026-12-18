@@ -1,0 +1,17 @@
+warning[XINI2012]: this line starts with an operator, but the expression ended on the previous line
+ --> mem:/input.xini:4:5
+  |
+4 |     - 2
+  |     ^
+
+error[XINI0029]: invalid character `-` in a name; quote the segment
+ --> mem:/input.xini:4:5
+  |
+4 |     - 2
+  |     ^
+
+error[XINI0023]: expected `=` or `:` after key `2`
+ --> mem:/input.xini:4:7
+  |
+4 |     - 2
+  |       ^

@@ -1,0 +1,5 @@
+error[XINI1700]: invalid symbol name `(X)`
+ --> mem:/input.xini:2:7
+  |
+2 | #undef(X)
+  |       ^^^

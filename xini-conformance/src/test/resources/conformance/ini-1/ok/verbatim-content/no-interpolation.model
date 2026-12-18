@@ -1,0 +1,11 @@
+	discount	0	=50%
+	p	0	=%(name)s
+	home	0	=${HOME}/data
+	c	0	=$(date)
+	b	0	=`cmd`
+	f	0	={0} of {1}
+	a	0	=> b
+	when	0	=@daily
+	cell	0	==SUM(A1)
+	fn x(y)	0	=1
+	fn(x)	0	-

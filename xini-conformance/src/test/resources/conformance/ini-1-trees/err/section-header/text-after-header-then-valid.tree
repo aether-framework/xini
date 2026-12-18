@@ -1,0 +1,35 @@
+FILE@0..22
+  ROOT_SECTION@0..6
+    ENTRY@0..6
+      KEY_TEXT@0..1 "k"
+      WHITESPACE@1..2 " "
+      EQUALS@2..3 "="
+      WHITESPACE@3..4 " "
+      PLAIN_VALUE@4..6
+        BARE_VALUE@4..5 "1"
+        NEWLINE@5..6 "\n"
+  SECTION@6..12
+    SECTION_HEADER@6..12
+      L_BRACKET@6..7 "["
+      SECTION_TEXT@7..8 "a"
+      R_BRACKET@8..9 "]"
+      WHITESPACE@9..10 " "
+      ERROR@10..12
+        STRAY_TEXT@10..11 "x"
+        NEWLINE@11..12 "\n"
+  SECTION@12..22
+    SECTION_HEADER@12..16
+      L_BRACKET@12..13 "["
+      SECTION_TEXT@13..14 "b"
+      R_BRACKET@14..15 "]"
+      NEWLINE@15..16 "\n"
+    ENTRY@16..22
+      KEY_TEXT@16..17 "k"
+      WHITESPACE@17..18 " "
+      EQUALS@18..19 "="
+      WHITESPACE@19..20 " "
+      PLAIN_VALUE@20..22
+        BARE_VALUE@20..21 "2"
+        NEWLINE@21..22 "\n"
+  EOF@22..22 ""
+error[XINI0021]@10..11: unexpected text after the section header

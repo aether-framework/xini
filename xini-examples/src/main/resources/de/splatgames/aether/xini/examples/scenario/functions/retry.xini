@@ -1,0 +1,11 @@
+#xini 1
+#scripts allow
+
+script {
+    extern fn jitter_ms(attempt: long) -> long;
+}
+
+[server]
+retries: long = 3
+fn timeout(retries: long) -> long = 500L * retries
+wait: long = ${ self.timeout(self.retries) + host::jitter_ms(self.retries) }

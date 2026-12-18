@@ -1,0 +1,10 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "ok",
+  "root": "run",
+  "snapshots": [
+    "level",
+    "diagnostics"
+  ]
+}

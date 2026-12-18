@@ -1,0 +1,5 @@
+error[XINI2601]: keys can only be written in a `mut fn`
+ --> mem:/input.xini:4:17
+  |
+4 | fn w() -> int { self.k = 2; 1 }
+  |                 ^^^^^^

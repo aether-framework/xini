@@ -1,0 +1,16 @@
+warning[XINI1415]: include path "..\x.xini" is not portable: it contains a backslash
+ --> mem:/input.xini:2:10
+  |
+2 | #include '..\x.xini'
+  |          ^^^^^^^^^^^
+  |
+  | = help: write '../x.xini'
+
+error[XINI1404]: include path ..\x.xini leaves the allowed roots
+ --> mem:/input.xini:2:10
+  |
+2 | #include '..\x.xini'
+  |          ^^^^^^^^^^^
+  |
+  | = note: path leaves the in-memory files
+  | = note: framework code: AN0401

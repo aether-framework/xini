@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="includes-and-named-files" title="Includes and named files">
+    <link-summary>The rules for #include, #include? and #module: path syntax, precedence, merge, safety limits and module names.</link-summary>
+    <p>An include adds the keys of another file as a lower layer, and <code>#module</code> names a file. Each row
+        gives what you write, the result and, in code font, the conformance case that shows it.</p>
+
+    <chapter title="Layers and precedence" id="precedence">
+        <p>Each included file is a <a href="overriding.topic" anchor="layer">layer</a>. The table settles which
+            layer wins a <tooltip term="path">path</tooltip>.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td></tr>
+            <tr><td>A key in the including file and in the included file</td><td>The including file wins (<code>include/rank-chain</code>).</td></tr>
+            <tr><td>A key in two included files</td><td>The later include wins (<code>include/rank-two</code>).</td></tr>
+            <tr><td>A key in the root and in any include</td><td>The root wins (<code>include/rank-two-root-wins</code>).</td></tr>
+            <tr><td>One file reached on two paths</td><td>It loads once and counts once (<code>include/diamond</code>, <code>include/rank-diamond-keys</code>).</td></tr>
+            <tr><td>A direct include of a file already loaded earlier</td><td>The layer stays low; warning <a href="header-and-include-diagnostics.topic" anchor="XINI1410"><code>XINI1410</code></a> (<code>include/rank-direct-transitive</code>).</td></tr>
+        </table>
+        <p>In the following case, the included <path>base.xini</path> serves as defaults.</p>
+        <code-block lang="ini" src="samples/lg-includes-rank-chain-base.xini"/>
+        <p>The root <path>input.xini</path> includes it and sets one key again.</p>
+        <code-block lang="ini" src="samples/lg-includes-rank-chain.xini"/>
+        <p>Each line of the merged view gives the path, the value, the winning site, the modifiers and the number of
+            layers that define the path.</p>
+        <code-block lang="plain text" src="samples/lg-includes-rank-chain-expected.txt"/>
+    </chapter>
+
+    <chapter title="Path syntax" id="path-syntax">
+        <p>The path is one quoted string in the <tooltip term="header">header</tooltip>. A relative path resolves against the directory of the file that contains the directive (<code>include/nested-directory</code>).</p>
+        <table>
+            <tr><td>You write</td><td>Result</td></tr>
+            <tr><td><code>#include 'a.xini'</code> or <code>"a.xini"</code></td><td>Loaded; double quotes take escapes (<code>include/quoting</code>).</td></tr>
+            <tr><td>An unknown escape in double quotes</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI1001"><code>XINI1001</code></a> (<code>include/bad-escape</code>).</td></tr>
+            <tr><td><code>&lt;a.xini&gt;</code>, a bare path or a text block</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0220"><code>XINI0220</code></a> (<code>include/angle-path</code>, <code>include/bare-path</code>, <code>include/text-block-path</code>).</td></tr>
+            <tr><td>Text after the path, such as <code>as x</code></td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1402"><code>XINI1402</code></a> (<code>include/reserved-option</code>).</td></tr>
+            <tr><td>A backslash as separator</td><td>Loaded with warning <a href="header-and-include-diagnostics.topic" anchor="XINI1415"><code>XINI1415</code></a>, a path that is not portable (<code>include/backslash-separator</code>, <code>include/mixed-separators</code>).</td></tr>
+            <tr><td>The same file twice, in any spelling</td><td>Loaded once; warning <a href="header-and-include-diagnostics.topic" anchor="XINI1411"><code>XINI1411</code></a> (<code>include/include-twice</code>, <code>include/spellings-load-once</code>).</td></tr>
+            <tr><td>A file that does not exist</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1403"><code>XINI1403</code></a> (<code>include/missing</code>).</td></tr>
+            <tr><td><code>Base.xini</code> for a file named <path>base.xini</path></td><td>Error <code>XINI1403</code> when the file system tells the two names apart (<code>include/case-differs</code>).</td></tr>
+            <tr><td><code>#include</code> after a section header</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0210"><code>XINI0210</code></a> (<code>include/body-directive</code>).</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Optional includes" id="optional-includes">
+        <p>Write <code>#include?</code> for a file that can be missing. An absent file is skipped without a diagnostic.</p>
+        <code-block lang="ini" src="samples/lg-includes-optional-absent.xini"/>
+        <p>The load graph lists each file and each include edge; the edge to the absent file is <code>skipped</code>.</p>
+        <code-block lang="plain text" src="samples/lg-includes-optional-absent-expected.txt"/>
+        <p>Absence is the only thing the question mark forgives. An invalid path, a path outside the roots, a cycle and an undecodable file stay errors, as <code>include/optional-forbidden-shape</code>, <code>include/optional-outside</code>, <code>include/optional-cycle</code> and <code>include/optional-undecodable</code> show. A present file loads as usual (<code>include/optional-present</code>).</p>
+    </chapter>
+
+    <chapter title="Merge of sections and keys" id="merge">
+        <p>Layers merge path by path. Sections with the same path in several files merge their keys, and a value from a higher layer replaces the whole lower value.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td></tr>
+            <tr><td>One section in several files</td><td>Keys merge; each key keeps its own winner (<code>include/merge-three-files</code>).</td></tr>
+            <tr><td><code>[x]</code> with <code>a.b</code> in one file, <code>[x.a]</code> with <code>b</code> in another</td><td>One path <code>x.a.b</code>; the higher layer wins (<code>include/merge-sections</code>).</td></tr>
+            <tr><td>A list in two layers</td><td>The higher list replaces the lower one; no append (<code>include/merge-sections</code>).</td></tr>
+            <tr><td><code>secret</code> on the lower layer</td><td>The winning value stays secret (<code>include/sticky-secret</code>).</td></tr>
+            <tr><td>A declared type on the lower layer</td><td>The higher value is checked; error <a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a> (<code>include/declared-binding</code>).</td></tr>
+            <tr><td>Two declared types for one path</td><td>Error <a href="value-and-type-diagnostics.topic" anchor="XINI1108"><code>XINI1108</code></a> (<code>include/declared-twice</code>).</td></tr>
+            <tr><td><code>volatile</code> over a <code>read-only</code> section of another file</td><td>Error <a href="value-and-type-diagnostics.topic" anchor="XINI1302"><code>XINI1302</code></a> (<code>include/volatile-read-only-union</code>).</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Including INI files" id="including-ini">
+        <p>A XINI file can include a plain <path>.ini</path> file, and its keys take part in precedence. The following <path>input.xini</path> loads defaults and an optional local INI file.</p>
+        <code-block lang="ini" src="samples/lg-includes-defaults-local.xini"/>
+        <p>The file <path>defaults.xini</path> sets two server keys.</p>
+        <code-block lang="ini" src="samples/lg-includes-defaults-local-defaults.xini"/>
+        <p>The file <path>local.ini</path> sets them again.</p>
+        <code-block lang="ini" src="samples/lg-includes-defaults-local-ini.ini"/>
+        <p>The later include wins both keys.</p>
+        <code-block lang="plain text" src="samples/lg-includes-defaults-local-expected.txt"/>
+        <p>An INI file is read at INI level, so its names keep their INI meaning. The following table lists where that differs from XINI.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td></tr>
+            <tr><td><code>#include</code> inside an INI file</td><td>Not followed; it is a comment there (<code>include/ini-leaf</code>).</td></tr>
+            <tr><td>INI key <code>http.port</code></td><td>One opaque name, another path than XINI <code>http.port</code>; warning <a href="value-and-type-diagnostics.topic" anchor="XINI1214"><code>XINI1214</code></a> at the XINI key (<code>include/ini-dotted-key</code>).</td></tr>
+            <tr><td>INI section <code>[server.http]</code> without a host separator</td><td>One opaque name <code>"server.http"</code>; warning <code>XINI1214</code> at the XINI key (<code>include/ini-dotted-two-paths</code>).</td></tr>
+            <tr><td>INI section <code>[server.http]</code> with the host separator <code>.</code></td><td>Meets the XINI path <code>server.http</code> (<code>include/ini-separator</code>, <code>include/ini-separator-type</code>).</td></tr>
+            <tr><td>INI <code>yes</code> over XINI <code>true</code></td><td>The text wins; warning <a href="value-and-type-diagnostics.topic" anchor="XINI1114"><code>XINI1114</code></a> (<code>include/kind-change</code>).</td></tr>
+            <tr><td>INI value under a XINI declared type</td><td>Checked against the type (<code>include/ini-declared</code>).</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="What a file sees" id="what-a-file-sees">
+        <p>Each file keeps its own header. Symbols, script modes and conditional branches do not cross an include edge.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td></tr>
+            <tr><td><code>#define</code> in an included file</td><td>Not visible in the including file (<code>include/symbols-not-upward</code>).</td></tr>
+            <tr><td><code>#include</code> in an inactive branch</td><td>Not loaded (<code>include/conditional-nested</code>).</td></tr>
+            <tr><td><code>#scripts</code> in an included file</td><td>Applies to that file only (<code>include/mode-per-file</code>).</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Safety limits" id="safety">
+        <p>Every include stays inside the roots the host grants, and the graph is bounded. A cycle is reported at the edge that closes it. The root <path>input.xini</path> includes <path>b.xini</path>.</p>
+        <code-block lang="ini" src="samples/lg-includes-cycle-two.xini"/>
+        <p>The file <path>b.xini</path> includes the root again.</p>
+        <code-block lang="ini" src="samples/lg-includes-cycle-two-b.xini"/>
+        <p>Each diagnostics line gives the severity, the code and the site, here line 2 of <path>b.xini</path>.</p>
+        <code-block lang="plain text" src="samples/lg-includes-cycle-two-expected.txt"/>
+        <p>The rest of a graph still resolves after a cycle (<code>safety/cycle-rest-resolves</code>). The following table lists the other limits; the depth limit is the default, which the host can change.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td></tr>
+            <tr><td>A cycle of any length</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1406"><code>XINI1406</code></a> (<code>safety/cycle-self</code>, <code>safety/cycle-two</code>, <code>safety/cycle-five</code>).</td></tr>
+            <tr><td>Includes nested 17 levels deep</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1407"><code>XINI1407</code></a>; 16 levels load (<code>safety/depth-16</code>, <code>safety/depth-17</code>).</td></tr>
+            <tr><td><code>../x.xini</code> out of the root</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1404"><code>XINI1404</code></a> (<code>safety/path-parent-outside</code>).</td></tr>
+            <tr><td>An absolute path such as <code>/etc/app/base.xini</code></td><td>Error <code>XINI1404</code> and warning <code>XINI1415</code> (<code>safety/absolute-denied</code>).</td></tr>
+            <tr><td><code>https://</code>, <code>file:</code>, <code>classpath:</code> or <code>mem:</code></td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1401"><code>XINI1401</code></a> (<code>safety/url-scheme</code>, <code>safety/path-file-url</code>, <code>safety/path-scheme-classpath</code>, <code>safety/path-scheme-mem</code>).</td></tr>
+            <tr><td><code>~/</code>, <code>${ENV}</code>, <code>*</code>, <code>{b}</code>, a device name or a network share path</td><td>Error <code>XINI1401</code> (<code>safety/path-tilde</code>, <code>safety/path-substitution</code>, <code>safety/path-glob-star</code>, <code>safety/path-glob-brace</code>, <code>safety/path-device-nul</code>, <code>safety/path-unc-slash</code>).</td></tr>
+            <tr><td>A path longer than 1,024 characters</td><td>Error <code>XINI1401</code> (<code>safety/path-length-1024</code>, <code>safety/path-length-1025</code>).</td></tr>
+            <tr><td>An included file that cannot be decoded</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0010"><code>XINI0010</code></a> (<code>safety/undecodable-include</code>).</td></tr>
+        </table>
+        <p>The host also bounds the number of files, the size of one file, the size of the load and the number of include requests. These limits report
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1408"><code>XINI1408</code></a>, <code>XINI1409</code>, <code>XINI1412</code> and <code>XINI1416</code>.</p>
+    </chapter>
+
+    <chapter title="Reserved include prefix" id="reserved-prefix">
+        <p>The prefix <code>xini:</code> is reserved for the XINI standard library planned for XINI 0.2. A path with this prefix is never looked up as a file.</p>
+        <code-block lang="ini" src="samples/lg-includes-reserved-scheme.xini"/>
+        <p>The load reports the reserved prefix at the path and tries no file.</p>
+        <code-block lang="plain text" src="samples/lg-includes-reserved-scheme-expected.txt"/>
+        <p>The following table lists every form.</p>
+        <table>
+            <tr><td>You write</td><td>Code</td><td>What to write</td></tr>
+            <tr><td><code>#include 'xini:std/net.xini'</code></td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1417"><code>XINI1417</code></a></td><td>A relative path to your own file (<code>include/reserved-scheme</code>).</td></tr>
+            <tr><td><code>#include 'XiNi:std/net.xini'</code></td><td><code>XINI1417</code></td><td>A relative path; the prefix matches in any case (<code>include/reserved-scheme-case</code>).</td></tr>
+            <tr><td><code>#include? 'xini:std/net.xini'</code></td><td><code>XINI1417</code></td><td>A relative path; the optional form is not skipped (<code>include/reserved-scheme-optional</code>).</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Named files" id="named-files">
+        <p>A <code>#module</code> directive in the header gives a XINI file a name that grants and <tooltip term="quantity type">quantity types</tooltip> refer to. The following file names itself <code>app.base</code>.</p>
+        <code-block lang="ini" src="samples/lg-includes-named-single.xini"/>
+        <p>The module listing gives the name, the file and the line and column of the name.</p>
+        <code-block lang="plain text" src="samples/lg-includes-named-single-expected.txt"/>
+        <p>A name has dot-separated parts, and each part starts with a letter from a to z, in either case, or an underscore. The following table lists the limits and the uniqueness rules.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td></tr>
+            <tr><td>Hyphen, leading digit, quotes, empty part, trailing dot or another letter, such as the Kelvin sign</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1500"><code>XINI1500</code></a> (<code>named/invalid-hyphen</code>, <code>named/invalid-leading-digit</code>, <code>named/invalid-quoted</code>, <code>named/empty-part</code>, <code>named/kelvin-sign</code>).</td></tr>
+            <tr><td>A leading underscore, as in <code>_a.b</code></td><td>Accepted (<code>named/leading-underscore</code>).</td></tr>
+            <tr><td>Many parts or a long name</td><td>Up to 16 parts and 255 characters (<code>named/parts-16</code>, <code>named/parts-17</code>, <code>named/length-255</code>, <code>named/length-256</code>).</td></tr>
+            <tr><td>First part <code>xini</code> in any case</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1501"><code>XINI1501</code></a>; <code>xinix</code> and <code>xini_core</code> are accepted (<code>named/reserved-namespace</code>, <code>named/reserved-namespace-upper</code>, <code>named/not-reserved-prefix</code>).</td></tr>
+            <tr><td>Two files with one name in a load</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1502"><code>XINI1502</code></a> (<code>named/duplicate</code>, <code>named/duplicate-root</code>, <code>named/duplicate-three</code>).</td></tr>
+            <tr><td>Two names that differ only in case</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1503"><code>XINI1503</code></a> (<code>named/case-only</code>).</td></tr>
+            <tr><td>One named file reached on two paths</td><td>Not a duplicate (<code>named/diamond-named</code>).</td></tr>
+        </table>
+        <p>A <code>#module</code> line follows the <a href="header-and-directives.topic" anchor="placement">header placement rules</a> (<code>named/body-module</code>, <code>named/conditional-module</code>). The following table lists three other forms of the line.</p>
+        <table>
+            <tr><td>You write</td><td>Result</td></tr>
+            <tr><td><code>#module = app</code></td><td>A comment; the file stays unnamed (<code>named/equals-is-comment</code>).</td></tr>
+            <tr><td><code>#module</code> in an <path>.ini</path> file</td><td>A comment; the file stays unnamed (<code>named/unnamed-files</code>).</td></tr>
+            <tr><td><code>#module</code> in a file without <code>#xini</code> marker</td><td>Named; warning <a href="syntax-diagnostics.topic" anchor="XINI0005"><code>XINI0005</code></a> (<code>named/markerless</code>).</td></tr>
+        </table>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="conditionals.topic"/>
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

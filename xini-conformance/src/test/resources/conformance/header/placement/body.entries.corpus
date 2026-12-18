@@ -1,0 +1,13 @@
+===
+body-define-does-not-run
+:error
+===
+#xini 1
+k = 1
+#define A 1
+#ifdef A
+x = 1
+#endif
+---
+k = int 1
+error XINI0210 3:1

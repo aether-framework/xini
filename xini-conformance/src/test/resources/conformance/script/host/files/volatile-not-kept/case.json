@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "root": "input.xini", "host": {"ceiling": "allow", "functions": [{"name": "tick", "params": [], "result": "int", "impl": "count"}, {"name": "stable", "params": [], "result": "int", "impl": "count"}], "sequence": ["read a.v", "read a.v", "read a.s", "read a.s"]}, "snapshots": ["diagnostics", "memo"]}

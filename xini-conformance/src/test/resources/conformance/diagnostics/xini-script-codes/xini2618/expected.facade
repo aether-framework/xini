@@ -1,0 +1,4 @@
+warning XINI2610 mem:/input.xini:4:8-4:9
+  help: grant writes with `ScriptPolicy.allowWrites`, or below a prefix of `m` with `allowWritesBelow`
+error XINI2618 mem:/input.xini:5:13-5:19
+  help: call it where the change belongs

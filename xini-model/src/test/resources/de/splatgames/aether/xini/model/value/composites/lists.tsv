@@ -1,0 +1,18 @@
+line	status	type	java	findings
+hosts = ["a", "b"]	VALUE	List<string>	[a, b]	-
+ports = [80, 443, 8080]	VALUE	List<int>	[80, 443, 8080]	-
+ports = [80, 443, 8080L]	VALUE	List<long>	[80, 443, 8080]	-
+mix = [1, 2.5]	VALUE	List<double>	[1.0, 2.5]	-
+waits = [1s, 500ms,]	VALUE	List<duration>	[PT1S, PT0.5S]	-
+grid = [[1, 2], [3, 4]]	VALUE	List<List<int>>	[[1, 2], [3, 4]]	-
+none = []	VALUE	List<string>	[]	-
+tags = [alpha, beta]	REJECTED	-	-	BARE_ELEMENT,BARE_ELEMENT
+bad = [1, "a"]	REJECTED	-	-	ELEMENT_TYPE_MISMATCH
+bad = [1L, 2.5F]	REJECTED	-	-	ELEMENT_TYPE_MISMATCH
+ids = [1, 2u8]	REJECTED	-	-	BARE_ELEMENT
+waves = [20t, 2sec]	REJECTED	-	-	UNIT_ELEMENT,UNIT_ELEMENT
+pattern = [a-z]+	REJECTED	-	-	BARE_ELEMENT
+empty-adapts = [[], [1]]	VALUE	List<List<int>>	[[], [1]]	-
+unsigned-conflict = [-1, 18446744073709551615]	REJECTED	-	-	ELEMENT_TYPE_MISMATCH
+exactness-conflict = [9007199254740993, 2.5]	REJECTED	-	-	ELEMENT_TYPE_MISMATCH
+float-conflict = [1e40, 1F]	REJECTED	-	-	ELEMENT_TYPE_MISMATCH

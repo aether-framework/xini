@@ -1,0 +1,13 @@
+#xini 1
+#if defined(X) && X > 1
+a = 1
+#endif
+#if true || X
+b = 1
+#endif
+#if false && X
+c = 1
+#endif
+#if defined(X) || true
+d = 1
+#endif

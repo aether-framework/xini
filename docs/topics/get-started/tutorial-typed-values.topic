@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-typed-values" title="Give the settings their types">
+    <link-summary>Turn the INI file of a game server into XINI with typed numbers, a duration and a size, and print them from the program.</link-summary>
+    <p>Turn the settings of <code>harbor</code> into a XINI file with typed numbers, a duration and a size. Part 2 of
+        seven adds a <tooltip term="header">header</tooltip> and two declarations. The following output is what the
+        program prints after the lines of part 1.</p>
+    <code-block lang="plain text" src="samples/tutorial-part2-output.txt"/>
+    <p><code>PT30S</code> is the text form of a Java <code>Duration</code> of 30 seconds, and <code>10485760</code>
+        is a number of bytes.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>This part starts from the program and the file of
+            <a href="tutorial-load-an-ini-file.topic">Load the INI file of an application</a>. You need the class
+            <code>HarborTutorial</code> and <path>config/server.ini</path>.</p>
+    </chapter>
+    <chapter title="Turn the file into XINI" id="turn-into-xini">
+        <p>The file becomes XINI in four steps. After the last one the program shows that it still loads.</p>
+        <procedure title="Turn the INI file into XINI" id="to-xini">
+            <step>
+                <p>Copy <path>config/server.ini</path> to <path>config/server.xini</path>. Keep the INI file, because part 1 still reads it.</p>
+            </step>
+            <step>
+                <p>Write the header line as the first line of <path>server.xini</path>. It switches the file from plain INI to XINI.</p>
+                <code-block lang="ini" src="samples/tutorial-part2-step-marker.xini"/>
+            </step>
+            <step>
+                <p>Replace the <code>;</code> comments with <code>#</code> comments. Put the text values in double quotes. Quotes pin a value to text; without them XINI first tries to read a number or a date.</p>
+                <code-block lang="ini" src="samples/tutorial-part2-step-comments.xini"/>
+            </step>
+            <step>
+                <p>Print the diagnostics of the XINI file from <code>main</code>, and run the program. It prints <code>diagnostics []</code> a second time.</p>
+                <code-block lang="java" src="regions/tutorialRun2Check.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Declare the number types" id="declare-types">
+        <p>Two numbers must never be wrong: the port and the player limit. You declare their type in front of the equals sign.</p>
+        <procedure title="Declare and read the numbers" id="types">
+            <step>
+                <p>Declare the type of both keys. The values stay the same.</p>
+                <code-block lang="ini" src="samples/tutorial-part2-step-types.xini"/>
+            </step>
+            <step>
+                <p>Add the method that reads them.</p>
+                <code-block lang="java" src="regions/tutorialPart2.java"/>
+            </step>
+            <step>
+                <p>Print its result from <code>main</code>, and run the program. It prints <code>[8080, 64]</code>.</p>
+                <code-block lang="java" src="regions/tutorialRun2.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Add a duration and a size" id="durations-and-sizes">
+        <p>A suffix makes a number a duration or a size, and both are built in. They need no declaration, unlike the <tooltip term="unit">unit</tooltip> of your own that part 4 adds.</p>
+        <procedure title="Read a duration and a size" id="durations">
+            <step>
+                <p>Add a timeout to <code>[server]</code>. The suffix <code>s</code> makes <code>30s</code> a duration.</p>
+                <code-block lang="ini" src="samples/tutorial-part2-step-timeout.xini"/>
+            </step>
+            <step>
+                <p>Read it with <code>getDuration</code>. Import <code>java.time.Duration</code> for the return type.</p>
+                <code-block lang="java" src="regions/tutorialTimeout.java"/>
+            </step>
+            <step>
+                <p>Print it from <code>main</code>, and run the program. It prints <code>PT30S</code>.</p>
+                <code-block lang="java" src="regions/tutorialRunTimeout.java"/>
+            </step>
+            <step>
+                <p>Add an upload limit. The suffix <code>MiB</code> makes <code>10MiB</code> a size in binary units.</p>
+                <code-block lang="ini" src="samples/tutorial-part2-step-upload.xini"/>
+            </step>
+            <step>
+                <p>Read it with <code>getSize</code>, which returns bytes.</p>
+                <code-block lang="java" src="regions/tutorialMaxUpload.java"/>
+            </step>
+            <step>
+                <p>Print it from <code>main</code>, and run the program. It prints <code>10485760</code>, which is 10 times 1,048,576.</p>
+                <code-block lang="java" src="regions/tutorialRunUpload.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Watch out for an untyped number" id="untyped-number">
+        <p>An untyped number such as <code>pool = 8</code> is still read as an <code>int</code>. The difference shows when the value is wrong. An untyped <code>80a</code> loads as text without an error, and the mistake surfaces only when the application reads the key.</p>
+        <p>A declared type moves that failure to the load. With <code>port: int = "8080"</code>, the load fails
+            with <a href="value-and-type-diagnostics.topic#XINI1102"><code>XINI1102</code></a>, a value of another
+            type than declared. Declare the type of every key whose wrong value must stop the server.</p>
+    </chapter>
+    <chapter title="Complete code of part 2" id="complete-code">
+        <p>The complete code lets you start again from here if a step went wrong. The following block holds <path>config/server.xini</path>.</p>
+        <code-block lang="ini" src="samples/tutorial-part2-server-xini.xini" collapsible="true"
+                    collapsed-title="config/server.xini"/>
+        <p>The following blocks hold the three methods of this part, which join the class <code>HarborTutorial</code>.</p>
+        <code-block lang="java" src="regions/tutorialPart2.java" collapsible="true"
+                    collapsed-title="HarborTutorial.part2"/>
+        <p>The following block holds <code>HarborTutorial.timeout</code>.</p>
+        <code-block lang="java" src="regions/tutorialTimeout.java" collapsible="true"
+                    collapsed-title="HarborTutorial.timeout"/>
+        <p>The following block holds <code>HarborTutorial.maxUpload</code>.</p>
+        <code-block lang="java" src="regions/tutorialMaxUpload.java" collapsible="true"
+                    collapsed-title="HarborTutorial.maxUpload"/>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>You have a XINI file whose port and player limit must be integers. Your program prints them with a duration and a byte count, and the file loads without a diagnostic.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-sections.topic">Group the settings in sections</a>
+        </category>
+        <category ref="tasks">
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

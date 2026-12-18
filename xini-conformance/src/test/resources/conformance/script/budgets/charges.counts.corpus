@@ -1,0 +1,85 @@
+===
+steps-per-construct
+:ok
+===
+#xini 1
+#scripts allow
+script { fn id(x: int) -> int = x; }
+[a]
+call: int = ${ id(1) }
+closure: int = ${ let f = |x: int| x; f(1) }
+method: int = ${ "abc".len() }
+loop_iterations: int = ${ let mut i = 0; while i < 4 { i += 1; } i }
+for_iterations: int = ${ let mut s = 0; for x in [1, 2, 3] { s += x; } s }
+read_key: int = ${ self.call + 1 }
+walk_string: int = ${ "hello".chars().len() }
+map_key: int = ${ ["abcd": 1]["abcd"] }
+---
+a.call steps=1 depth=1 units=0 output=0
+a.closure steps=1 depth=1 units=1 output=0
+a.method steps=4 depth=0 units=0 output=0
+a.loop_iterations steps=4 depth=0 units=0 output=0
+a.for_iterations steps=3 depth=0 units=4 output=0
+a.read_key steps=2 depth=2 units=0 output=0
+a.walk_string steps=7 depth=0 units=6 output=0
+a.map_key steps=8 depth=0 units=3 output=0
+===
+charge-precedes-work
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+repeat: int = ${ "ab".repeat(3).len() }
+concat: int = ${ let s = "abc" + "de"; s.len() }
+doubling: int = ${ let mut s = "x"; let mut i = 0; while i < 4 { s = s + s; i += 1; } s.len() }
+---
+a.repeat steps=14 depth=0 units=6 output=0
+a.concat steps=6 depth=0 units=5 output=0
+a.doubling steps=21 depth=0 units=30 output=0
+===
+allocation-per-value
+:ok
+===
+#xini 1
+#scripts allow
+script { struct P { x: int, y: int } }
+[a]
+string: int = ${ let s = "abc" + "de"; 1 }
+list: int = ${ let xs = [1, 2, 3]; 1 }
+map: int = ${ let m = ["a": 1, "b": 2]; 1 }
+struct: int = ${ let p = P { x: 1, y: 2 }; 1 }
+some: int = ${ let o: int? = Some(1); 1 }
+closure: int = ${ let k = 1; let f = |x: int| x + k; 1 }
+---
+a.string steps=0 depth=0 units=5 output=0
+a.list steps=0 depth=0 units=4 output=0
+a.map steps=2 depth=0 units=5 output=0
+a.struct steps=0 depth=0 units=3 output=0
+a.some steps=0 depth=0 units=2 output=0
+a.closure steps=0 depth=0 units=2 output=0
+===
+push-is-linear
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+n10: int = ${ let mut xs: List<int> = []; let mut i = 0; while i < 10 { xs.push(i); i += 1; } xs.len() }
+n20: int = ${ let mut xs: List<int> = []; let mut i = 0; while i < 20 { xs.push(i); i += 1; } xs.len() }
+n40: int = ${ let mut xs: List<int> = []; let mut i = 0; while i < 40 { xs.push(i); i += 1; } xs.len() }
+---
+a.n10 steps=21 depth=0 units=56 output=0
+a.n20 steps=41 depth=0 units=201 output=0
+a.n40 steps=81 depth=0 units=521 output=0
+===
+depth-of-calls
+:ok
+===
+#xini 1
+#scripts allow
+script { fn a(n: int) -> int = if n == 0 { 0 } else { b(n - 1) + 1 }; fn b(n: int) -> int = if n == 0 { 0 } else { a(n - 1) + 1 }; }
+[a]
+mutual: int = ${ a(10) }
+---
+a.mutual steps=11 depth=11 units=0 output=0

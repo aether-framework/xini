@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="command-line-options" title="Command-line options">
+    <link-summary>Look up every command, option, default and exit status of the xini command line.</link-summary>
+    <p>Look up every command, option and exit status of the <code>xini</code> command line. Each row gives the
+        spelling, the value it takes and what it does.</p>
+    <chapter title="Commands" id="commands">
+        <p>The first argument selects the command, and options and operands follow it. Run the self-contained jar
+            <code>xini-cli-%version%-all.jar</code> with <code>java -jar</code> on Java %java%; the tables write that
+            call as <code>xini</code>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Command</td>
+                <td>Operands</td>
+                <td>What it does</td>
+            </tr>
+            <tr id="check">
+                <td><code>check</code></td>
+                <td>Files or directories</td>
+                <td>Loads each <code>.xini</code> and <code>.ini</code> file with scripts denied and reports its diagnostics.</td>
+            </tr>
+            <tr id="explain">
+                <td><code>explain</code></td>
+                <td>One code, such as <code>XINI0001</code> or <code>AN0891</code></td>
+                <td>Prints the explanation of a XINI or Aether Nodes diagnostic code, matched without regard to case.</td>
+            </tr>
+            <tr id="export">
+                <td><code>export</code></td>
+                <td>Files or directories</td>
+                <td>Writes the values of each file that loads without errors as JSON or as one flattened XINI file.</td>
+            </tr>
+            <tr id="format">
+                <td><code>format</code></td>
+                <td>Files or directories</td>
+                <td>Formats <code>.xini</code> files in place and keeps INI-level files byte for byte.</td>
+            </tr>
+            <tr id="migrate">
+                <td><code>migrate</code></td>
+                <td>One INI file</td>
+                <td>Writes the file as a XINI-level file with the same sections, keys and values.</td>
+            </tr>
+            <tr id="help">
+                <td><code>help</code>, <code>--help</code>, <code>-h</code></td>
+                <td>None</td>
+                <td>Prints the usage text to standard output.</td>
+            </tr>
+            <tr id="version">
+                <td><code>--version</code></td>
+                <td>None</td>
+                <td>Prints <code>xini</code> and the library version.</td>
+            </tr>
+            <tr id="explain-option">
+                <td><code>--explain CODE</code>, <code>--explain=CODE</code></td>
+                <td>One code</td>
+                <td>Same as <code>explain</code>, so the hint under a reported diagnostic runs as printed.</td>
+            </tr>
+        </table>
+        <p>A directory operand expands to every <code>.xini</code> and <code>.ini</code> file inside it, at any depth. A file operand must lie inside the working directory.
+            Every command accepts <code>--help</code> and <code>-h</code> after its name and prints its own usage.
+            Only <code>check</code> and <code>export</code> accept <code>@FILE</code>, which reads further arguments from
+            the file <code>FILE</code>.</p>
+    </chapter>
+    <chapter title="Options of check and export" id="check-options">
+        <p>The commands <code>check</code> and <code>export</code> share these options.</p>
+        <table style="header-row">
+            <tr>
+                <td>Option</td>
+                <td>Value</td>
+                <td>Default</td>
+                <td>What it does</td>
+            </tr>
+            <tr id="root">
+                <td><code>--root</code></td>
+                <td>A directory</td>
+                <td>The working directory</td>
+                <td>Lets includes resolve inside the directory; a directory operand outside it is its own root.</td>
+            </tr>
+            <tr id="diagnostic-format">
+                <td><code>--diagnostic-format</code>, <code>--message-format</code></td>
+                <td><code>human</code>, <code>short</code>, <code>raw</code>, <code>json</code> or <code>sarif</code></td>
+                <td><code>human</code></td>
+                <td>Selects the format of the reported diagnostics.</td>
+            </tr>
+            <tr id="diagnostics-output">
+                <td><code>--diagnostics-output</code></td>
+                <td>A file</td>
+                <td>Standard error</td>
+                <td>Writes the diagnostics to the file.</td>
+            </tr>
+            <tr id="color">
+                <td><code>--color</code></td>
+                <td><code>auto</code>, <code>always</code> or <code>never</code></td>
+                <td><code>auto</code></td>
+                <td><code>auto</code> colors when the terminal allows it; <code>always</code> and <code>never</code> ignore the terminal.</td>
+            </tr>
+            <tr id="werror">
+                <td><code>--werror</code></td>
+                <td>None</td>
+                <td>Off</td>
+                <td>Reports warnings as errors, so a warning ends the run with status 1.</td>
+            </tr>
+            <tr id="warn">
+                <td><code>--warn</code>, <code>-W</code></td>
+                <td>A code or lint name, as listed in the diagnostic codes</td>
+                <td>None</td>
+                <td>Reports the lint as a warning; repeat the option for more lints.</td>
+            </tr>
+            <tr id="allow">
+                <td><code>--allow</code>, <code>-A</code></td>
+                <td>A code or lint name, as listed in the diagnostic codes</td>
+                <td>None</td>
+                <td>Does not report the lint; <code>--allow XINI1032</code> silences that warning.</td>
+            </tr>
+            <tr id="deny">
+                <td><code>--deny</code>, <code>-D</code></td>
+                <td>A code or lint name, as listed in the diagnostic codes</td>
+                <td>None</td>
+                <td>Reports the lint as an error.</td>
+            </tr>
+            <tr id="jobs">
+                <td><code>--jobs</code>, <code>-j</code></td>
+                <td>1 to 4096</td>
+                <td>The number of processors</td>
+                <td>Runs up to that many jobs in parallel.</td>
+            </tr>
+            <tr id="include">
+                <td><code>--include</code></td>
+                <td>A glob</td>
+                <td>All expanded files</td>
+                <td>Takes only the inputs that match the glob.</td>
+            </tr>
+            <tr id="exclude">
+                <td><code>--exclude</code></td>
+                <td>A glob</td>
+                <td>None</td>
+                <td>Skips the inputs that match the glob.</td>
+            </tr>
+            <tr id="help-advanced">
+                <td><code>--help-advanced</code></td>
+                <td>None</td>
+                <td>Off</td>
+                <td>Prints the help including the advanced options.</td>
+            </tr>
+        </table>
+        <p>The short forms <code>-W</code>, <code>-A</code>, <code>-D</code> and <code>-F</code> take their value
+            directly behind them or after a space: <code>-WXINI1032</code> and <code>-W XINI1032</code> are the same.
+            The advanced options are hidden from <code>--help</code>; <code>--help-advanced</code> lists them. They tune
+            the report and the run.</p>
+        <table style="header-row">
+            <tr>
+                <td>Option</td>
+                <td>Value</td>
+                <td>Default</td>
+                <td>What it does</td>
+            </tr>
+            <tr id="error-limit">
+                <td><code>--error-limit</code></td>
+                <td>0 to 1000000</td>
+                <td>100</td>
+                <td>Stops showing errors after the count; 0 shows all.</td>
+            </tr>
+            <tr id="warning-limit">
+                <td><code>--warning-limit</code></td>
+                <td>0 to 1000000</td>
+                <td>100</td>
+                <td>Stops showing warnings after the count; 0 shows all.</td>
+            </tr>
+            <tr id="forbid">
+                <td><code>--forbid</code>, <code>-F</code></td>
+                <td>A code or lint name, as listed in the diagnostic codes</td>
+                <td>None</td>
+                <td>Reports the lint as an error that later options cannot lower.</td>
+            </tr>
+            <tr id="print-plan">
+                <td><code>--print-plan</code></td>
+                <td>None</td>
+                <td>Off</td>
+                <td>Prints the plan of the run instead of running it.</td>
+            </tr>
+            <tr id="timings">
+                <td><code>--timings</code></td>
+                <td>None</td>
+                <td>Off</td>
+                <td>Reports the time spent in each phase.</td>
+            </tr>
+        </table>
+        <p>An option that is not in these tables is unknown and ends the run with status 2 and the error
+            <code>AN0800</code>. That covers the options of a build cache or a watch mode, such as
+            <code>--cache-dir</code>, <code>--no-cache</code>, <code>--clean</code>, <code>--watch</code>,
+            <code>--explain-cache</code> and <code>--verify-cache</code>, and <code>--output</code> on
+            <code>check</code>.</p>
+    </chapter>
+    <chapter title="Options of export" id="export-options">
+        <p>The command <code>export</code> takes these options in addition to the shared ones. Secret values never
+            leave the command in clear text.</p>
+        <table style="header-row">
+            <tr>
+                <td>Option</td>
+                <td>Value</td>
+                <td>Default</td>
+                <td>What it does</td>
+            </tr>
+            <tr id="export-format">
+                <td><code>--format</code></td>
+                <td><code>json</code> or <code>xini</code></td>
+                <td>Required</td>
+                <td>Writes each file as a <code>.json</code> document or as one flattened <code>.xini</code> file.</td>
+            </tr>
+            <tr id="export-output">
+                <td><code>--output</code>, <code>-o</code></td>
+                <td>A directory</td>
+                <td><code>out</code></td>
+                <td>Writes into the directory and removes the outputs that earlier runs recorded there and this run no longer writes.</td>
+            </tr>
+            <tr id="export-secrets">
+                <td><code>--secrets</code></td>
+                <td><code>redact</code> or <code>omit</code></td>
+                <td><code>redact</code></td>
+                <td>Writes secret keys with the mask <code>***</code>, or leaves them out.</td>
+            </tr>
+            <tr id="export-omit-computed">
+                <td><code>--omit-computed</code></td>
+                <td>None</td>
+                <td>Off</td>
+                <td>Leaves out keys whose value is a script; without it such a key fails its file with <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>.</td>
+            </tr>
+        </table>
+        <note>The option <code>--output</code> deletes files: every run removes the outputs that earlier runs recorded
+            in the directory and that this run no longer writes. Give each export its own directory.</note>
+        <p>Two inputs that export to one name end the run before anything is written, reported as
+            <code>XINI7110</code>. So does an input inside the output directory, reported as <code>XINI7112</code>.</p>
+    </chapter>
+    <chapter title="Options of format and migrate" id="format-migrate-options">
+        <p>The commands <code>format</code> and <code>migrate</code> have options of their own. Both accept
+            <code>--</code>, which treats every following argument as a file.</p>
+        <table style="header-row">
+            <tr>
+                <td>Option</td>
+                <td>Command</td>
+                <td>Value</td>
+                <td>Default</td>
+                <td>What it does</td>
+            </tr>
+            <tr id="format-check">
+                <td><code>--check</code></td>
+                <td><code>format</code></td>
+                <td>None</td>
+                <td>Off</td>
+                <td>Writes nothing and reports every file that formatting would change.</td>
+            </tr>
+            <tr id="migrate-profile">
+                <td><code>--profile</code></td>
+                <td><code>migrate</code></td>
+                <td><code>ini-1</code>, <code>windows</code> or <code>configparser</code></td>
+                <td><code>ini-1</code></td>
+                <td>Reads the input as the chosen profile describes it.</td>
+            </tr>
+            <tr id="migrate-output">
+                <td><code>--output</code>, <code>-o</code></td>
+                <td><code>migrate</code></td>
+                <td>A file</td>
+                <td>The input name with <code>.xini</code></td>
+                <td>Writes the result to this file.</td>
+            </tr>
+            <tr id="migrate-force">
+                <td><code>--force</code></td>
+                <td><code>migrate</code></td>
+                <td>None</td>
+                <td>Off</td>
+                <td>Replaces an existing target file; without it an existing target ends the run with <a href="tooling-diagnostics.topic" anchor="XINI7152"><code>XINI7152</code></a>.</td>
+            </tr>
+        </table>
+        <p>An option of <code>migrate</code> takes its value after a space or after <code>=</code>. The command does
+            not read standard input, so the operand <code>-</code> is a usage error. A migration is refused with
+            <code>XINI7150</code> when the file already is a XINI-level file and with <code>XINI7151</code> when it
+            does not load at INI level.</p>
+    </chapter>
+    <chapter title="Exit statuses" id="exit-statuses">
+        <p>Every command ends with one of six statuses. A status with several rows means different things
+            for different commands.</p>
+        <table style="header-row">
+            <tr>
+                <td>Status and command</td>
+                <td>Meaning</td>
+            </tr>
+            <tr id="status-0">
+                <td>0, all commands</td>
+                <td>Success</td>
+            </tr>
+            <tr id="status-1">
+                <td>1: <code>check</code> and <code>export</code></td>
+                <td>An error, or a warning under <code>--werror</code></td>
+            </tr>
+            <tr>
+                <td>1: <code>format</code></td>
+                <td><code>--check</code> finds a file that would change, or a file does not load</td>
+            </tr>
+            <tr>
+                <td>1: <code>migrate</code>, already a XINI-level file</td>
+                <td>The file already is a XINI-level file, reported as <a href="tooling-diagnostics.topic" anchor="XINI7150"><code>XINI7150</code></a></td>
+            </tr>
+            <tr>
+                <td>1: <code>migrate</code>, not an INI file</td>
+                <td>The file does not load at INI level, reported as <a href="tooling-diagnostics.topic" anchor="XINI7151"><code>XINI7151</code></a></td>
+            </tr>
+            <tr>
+                <td>1: <code>migrate</code>, target exists</td>
+                <td>The target exists, reported as <a href="tooling-diagnostics.topic" anchor="XINI7152"><code>XINI7152</code></a></td>
+            </tr>
+            <tr>
+                <td>1: <code>explain</code></td>
+                <td>A known code has no explanation text</td>
+            </tr>
+            <tr id="status-2">
+                <td>2, all commands</td>
+                <td>Usage error</td>
+            </tr>
+            <tr>
+                <td>2: <code>explain</code></td>
+                <td>An unknown code, or not exactly one code</td>
+            </tr>
+            <tr>
+                <td>2: <code>export</code>, outputs collide</td>
+                <td>Two outputs collide, reported as <a href="tooling-diagnostics.topic" anchor="XINI7110"><code>XINI7110</code></a></td>
+            </tr>
+            <tr>
+                <td>2: <code>export</code>, input in the output directory</td>
+                <td>An input lies in the output directory, reported as <a href="tooling-diagnostics.topic" anchor="XINI7112"><code>XINI7112</code></a></td>
+            </tr>
+            <tr id="status-3">
+                <td>3, all commands</td>
+                <td>A file cannot be read or written</td>
+            </tr>
+            <tr id="status-4">
+                <td>4, all commands</td>
+                <td>Internal error; follow <a href="internal-errors.topic">Internal errors</a></td>
+            </tr>
+            <tr id="status-130">
+                <td>130, all commands</td>
+                <td>Canceled</td>
+            </tr>
+        </table>
+        <p>The command line reports its own problems with the codes
+            <a href="tooling-diagnostics.topic" anchor="XINI7100"><code>XINI7100</code></a> to <code>XINI7112</code>
+            and <code>XINI7150</code> to <code>XINI7153</code>.</p>
+    </chapter>
+    <seealso style="cards">
+        <category ref="reference">
+            <a href="diagnostic-codes.topic" summary="Find every diagnostic code, its severity and its explanation.">Diagnostic codes</a>
+            <a href="stability-levels.topic" summary="Look up which XINI API is stable and which syntax is reserved.">Stability levels and reserved syntax</a>
+            <a href="reference.topic" summary="Find every lookup page of XINI in one place.">Reference</a>
+        </category>
+    </seealso>
+</topic>

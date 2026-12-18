@@ -1,0 +1,26 @@
+===
+u32-and-char
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+u32_letter = ${ let x: u32 = 65; x.to<char>() }
+u32_latin = ${ let x: u32 = 233; x.to<char>() }
+u32_beyond_bmp = ${ let x: u32 = 128512; x.to<char>() }
+u32_surrogate = ${ let x: u32 = 55296; x.to<char>() }
+u32_beyond_unicode = ${ let x: u32 = 1114112; x.to<char>() }
+char_to_u32 = ${ let c: char = "A"; c.to<u32>() }
+char_beyond_bmp = ${ let c: char = "\u{1F600}"; c.to<u32>() }
+try_surrogate = ${ let x: u32 = 55296; match x.try_to<char>() { Some(v) => "Some(\{v})", None => "None" } }
+try_letter = ${ let x: u32 = 66; match x.try_to<char>() { Some(v) => "Some(\{v})", None => "None" } }
+---
+a.u32_letter = char A
+a.u32_latin = char é
+a.u32_beyond_bmp = char 😀
+a.u32_surrogate ! XINI3006 [a.u32_surrogate]
+a.u32_beyond_unicode ! XINI3006 [a.u32_beyond_unicode]
+a.char_to_u32 = u32 65
+a.char_beyond_bmp = u32 128512
+a.try_surrogate = string None
+a.try_letter = string Some(B)

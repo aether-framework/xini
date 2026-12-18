@@ -1,0 +1,10 @@
+===
+loop-counts-steps
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+s: int = ${ let mut t = 0; for i in 0..3 { t = t + i; } t }
+---
+a.s steps=3 depth=0 units=0 output=0

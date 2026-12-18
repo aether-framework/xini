@@ -1,0 +1,15 @@
+warning[XINI0022]: key flag has no `=`; it is stored without a value
+ --> mem:/input.ini:1:1
+  |
+1 | flag
+  | ^^^^
+
+warning[XINI1202]: key flag is defined again; the last value is used
+ --> mem:/input.ini:2:1
+  |
+1 | flag
+  | ---- first defined here
+2 | flag = 1
+  | ^^^^
+
+warning: 2 warnings emitted

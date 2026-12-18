@@ -1,0 +1,13 @@
+warning[XINI2610]: `w` needs the write capability, which is not granted; calls will be denied
+ --> mem:/input.xini:4:8
+  |
+4 | mut fn w() { self.k = 2; }
+  |        ^
+  |
+  | = help: grant writes with `ScriptPolicy.allowWrites`, or below a prefix of `w` with `allowWritesBelow`
+
+error[XINI2602]: `mut fn` `w` cannot be called from a computed value
+ --> mem:/input.xini:5:10
+  |
+5 | v = ${ { self.w(); 1 } }
+  |          ^^^^^^

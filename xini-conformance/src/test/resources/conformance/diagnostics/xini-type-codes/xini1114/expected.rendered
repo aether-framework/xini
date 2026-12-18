@@ -1,0 +1,11 @@
+warning[XINI1114]: `t` is boolean in mem:/base.xini and text here
+ --> mem:/local.ini:1:1
+  |
+1 | t = yes
+  | ^
+ ::: mem:/base.xini:2:1
+  |
+2 | t = true
+  | - defined here
+  |
+  | = note: in file included from mem:/input.xini:3:10

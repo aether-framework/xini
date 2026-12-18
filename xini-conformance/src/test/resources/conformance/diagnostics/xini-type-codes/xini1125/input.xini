@@ -1,0 +1,2 @@
+#xini 1
+unit T { t = 1, T = 2 }

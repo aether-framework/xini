@@ -1,0 +1,2 @@
+exit 2
+error[XINI7107]: `migrate` needs exactly one file

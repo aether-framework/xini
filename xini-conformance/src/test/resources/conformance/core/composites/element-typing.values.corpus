@@ -1,0 +1,96 @@
+===
+nested-adaptation
+:ok
+===
+#xini 1
+x = [[1, 2], [3L]]
+---
+x = list fixed List<List<long>> [[1, 2], [3]] | [[1, 2], [3L]]
+===
+float-adaptation
+:ok
+===
+#xini 1
+x = [1.5F, 2]
+---
+x = list fixed List<float> [1.5, 2.0] | [1.5F, 2]
+===
+integer-long
+:ok
+===
+#xini 1
+x = [80, 443, 8080L]
+---
+x = list fixed List<long> [80, 443, 8080] | [80, 443, 8080L]
+===
+integer-double
+:ok
+===
+#xini 1
+x = [1, 2.5]
+---
+x = list fixed List<double> [1.0, 2.5] | [1, 2.5]
+===
+empty-list-adapts
+:ok
+===
+#xini 1
+x = [[], [1]]
+---
+x = list fixed List<List<int>> [[], [1]] | [[], [1]]
+===
+empty-map-adapts
+:ok
+===
+#xini 1
+x = [{}, {a = 1}]
+---
+x = list fixed List<Map<string, int>> [{}, {"a" = 1}] | [{}, {a = 1}]
+===
+string-forms
+:ok
+===
+#xini 1
+x = ["a", 'b']
+---
+x = list fixed List<string> ["a", "b"] | ["a", 'b']
+===
+nested-adaptation-reversed
+:ok
+===
+#xini 1
+x = [[3L], [1, 2]]
+---
+x = list fixed List<List<long>> [[3], [1, 2]] | [[3L], [1, 2]]
+===
+float-adaptation-reversed
+:ok
+===
+#xini 1
+x = [2, 1.5F]
+---
+x = list fixed List<float> [2.0, 1.5] | [2, 1.5F]
+===
+integer-long-reversed
+:ok
+===
+#xini 1
+x = [8080L, 80, 443]
+---
+x = list fixed List<long> [8080, 80, 443] | [8080L, 80, 443]
+===
+integer-double-reversed
+:ok
+===
+#xini 1
+x = [2.5, 1]
+---
+x = list fixed List<double> [2.5, 1.0] | [2.5, 1]
+===
+empty-map-adapts-reversed
+:ok
+===
+#xini 1
+x = [{a = 1}, {}]
+---
+x = list fixed List<Map<string, int>> [{"a" = 1}, {}] | [{a = 1}, {}]

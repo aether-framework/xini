@@ -1,0 +1,5 @@
+error[XINI5008]: port is not a computed value
+ --> mem:/input.xini:2:13
+  |
+2 | port: int = 80
+  |             ^^

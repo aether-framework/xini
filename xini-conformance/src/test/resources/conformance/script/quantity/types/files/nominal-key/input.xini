@@ -1,0 +1,10 @@
+#xini 1
+#module app.main
+#scripts allow
+#include 'base.xini'
+unit Ticks: long { t = 1 }
+k: app.base::Ticks = 1t
+o: app.base::Ticks? = 1t
+l: List<app.base::Ticks> = [1t]
+m: Map<string, app.base::Ticks> = { a = 1t }
+own: Ticks = 1t

@@ -1,0 +1,22 @@
+warning[XINI2015]: this file contains 1 script forms that will not run: the header has no valid `#scripts` directive
+ --> mem:/input.xini:3:1
+  |
+3 | hook = ${ 2 }
+  | ^^^^ first script form
+  |
+  | = help: request execution with `#scripts allow` in the header; the host must grant it
+
+error[XINI1602]: overriding a script key needs `override`
+ --> mem:/input.xini:3:1
+  |
+3 | hook = ${ 2 }
+  | ^^^^ write `override` here
+
+warning[XINI2015]: this file contains 1 script forms that will not run: the header has no valid `#scripts` directive
+ --> mem:/base.xini:2:6
+  |
+2 | open hook = ${ 1 }
+  |      ^^^^ first script form
+  |
+  | = help: request execution with `#scripts allow` in the header; the host must grant it
+  | = note: in file included from mem:/input.xini:2:10

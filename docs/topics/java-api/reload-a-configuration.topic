@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="reload-a-configuration" title="Reload a configuration and follow changes">
+    <link-summary>Notice that a file changed on disk, read it again, and react to the keys that changed.</link-summary>
+    <p>Notice that another program changed a configuration file, read it again, and react in your application to the
+        keys that changed.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency.</p>
+        <p>You need a configuration loaded from files, as <a href="load-a-configuration.topic">Load a
+            configuration</a> shows.</p>
+        <p>The examples keep the file of a game server in memory, and <code>files.put</code> stands for the operator
+            who edits the file. No thread watches the files for you: your application decides when it asks, such as
+            on a timer or on an admin command.</p>
+    </chapter>
+    <p>The procedure follows the player limit of the server section.</p>
+    <procedure title="Reload the server file and react" id="reload-and-react">
+        <step>
+            <p>Load the file and register a listener with <code>onChange</code> for the
+                <tooltip term="path">path</tooltip> prefix <code>server</code>. The listener records the cause, the
+                changed paths and the player limit that it reads. Keep the returned subscription, and close it when you no
+                longer want calls.</p>
+            <code-block lang="java" src="regions/reloadSubscribe.java"/>
+            <p>Check: <code>silent</code> is <code>true</code>, because nothing has changed yet.</p>
+        </step>
+        <step>
+            <p>Edit the file, call <code>isStale()</code> when it suits your application, and call
+                <code>reload()</code> when it returns <code>true</code>. <code>isStale()</code> compares the content
+                of the files with what was loaded.</p>
+            <code-block lang="java" src="regions/reloadOnChange.java"/>
+        </step>
+        <step>
+            <p>Check the result. The listener received <code>RELOAD [server.max_players] 150</code>, and the
+                configuration returns <code>150</code>.</p>
+        </step>
+    </procedure>
+    <p>A reload loads every file completely before anything changes, so readers never see a state in between. A listener
+        is called only when at least one key differs.</p>
+    <chapter title="Follow changes in a listener" id="read-the-change">
+        <p>Skip to the next chapter when your application does not react to changes. The listener receives one
+            <a href="%api%/de/splatgames/aether/xini/event/XiniChange.html"><code>XiniChange</code></a> per
+            published state. Its <code>cause()</code> is <code>RELOAD</code> after a reload, and
+            <code>changedPaths()</code> lists the keys whose value or declaration differs. A changed
+            <code>secret</code> key is listed by path, without its value.</p>
+        <p>Read values through <code>previous()</code> and <code>current()</code>. Each returns a
+            <tooltip term="snapshot">snapshot</tooltip> that stays as it is whatever is written later. How a
+            snapshot differs from the live configuration is explained in
+            <a href="how-a-configuration-is-loaded.topic#live-and-snapshot">Live configuration and snapshot</a>.</p>
+    </chapter>
+    <chapter title="Keep unsaved changes" id="keep-unsaved-changes">
+        <p>By default a reload keeps nothing: afterwards the configuration holds exactly what the files hold. Pass
+            <code>ReloadOptions.defaults().keepPending()</code> to apply your unsaved changes again to the
+            reloaded files.</p>
+        <code-block lang="java" src="regions/liveReload.java"/>
+        <p>The example returns <code>true</code>, <code>[server.host]</code>, <code>example.test</code> and
+            <code>9090</code>. The host comes from the file, and the unsaved port stays and is still unsaved. A
+            kept change that the reloaded files do not accept is dropped and reported with
+            <a href="java-api-diagnostics.topic#XINI4062"><code>XINI4062</code></a>.</p>
+    </chapter>
+    <chapter title="XINI4060: the changed file does not load" id="changed-file-does-not-load">
+        <p>The most likely failure is a file that someone saved halfway through an edit. <code>reload()</code> then
+            throws <code>XiniLoadException</code>, and <code>tryReload()</code> returns the failure as data.</p>
+        <code-block lang="java" src="regions/reloadBrokenFile.java"/>
+        <p>The example returns <code>true</code>, the codes of the failure and <code>100</code>. The first code is
+            <a href="java-api-diagnostics.topic#XINI4060"><code>XINI4060</code></a>, an info diagnostic. Its message
+            says <code>the previous configuration stays in effect</code>, and the diagnostics of the file follow it.</p>
+        <p>Your application keeps running with the old values, unsaved changes included. Fix the file, then reload
+            again.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="change-and-save-a-configuration.topic">Change and save a configuration</a>
+            <a href="work-with-sections.topic">Work with sections</a>
+        </category>
+    </seealso>
+</topic>

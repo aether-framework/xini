@@ -1,0 +1,6 @@
+error[XINI1316]: `open` and `local` cannot be combined
+ --> mem:/input.xini:2:6
+  |
+2 | open local k = 1
+  | ---- ^^^^^
+  | `open` is written here

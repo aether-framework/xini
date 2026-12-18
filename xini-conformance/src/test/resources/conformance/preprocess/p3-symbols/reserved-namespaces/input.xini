@@ -1,0 +1,7 @@
+#xini 1
+#define xini.a 1
+#define os.a 1
+#define java.a 1
+#define file.a 1
+#define env.a 1
+#define envx.a 1

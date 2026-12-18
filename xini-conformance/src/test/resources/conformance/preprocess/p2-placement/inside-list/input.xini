@@ -1,0 +1,6 @@
+#xini 1
+tags = [
+#if DEBUG
+  "debug",
+#endif
+  "base" ]

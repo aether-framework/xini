@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+script {
+  fn double(x: int) -> int = x * 2;
+}
+n: int = ${ double(2) }

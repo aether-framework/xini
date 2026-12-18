@@ -1,0 +1,9 @@
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+unit Health: int { hp = 1, heart = 2hp }
+a: List<Ticks> = [0.5t]
+b: List<Ticks> = [30sec1minute]
+c: List<Ticks> = [9223372036854775808t]
+d: List<Ticks> = ["20t"]
+e: List<Ticks> = [30s]
+f: List<Ticks> = [soon]

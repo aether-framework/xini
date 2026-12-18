@@ -1,0 +1,7 @@
+error[XINI0052]: attributes `#[...]` are reserved for a later XINI version
+ --> mem:/input.xini:2:1
+  |
+2 | #![x]
+  | ^^^
+  |
+  | = help: remove the line or write the comment as `# [...]`

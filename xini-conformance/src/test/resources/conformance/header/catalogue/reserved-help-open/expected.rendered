@@ -1,0 +1,9 @@
+error[XINI0221]: #open is reserved and has no function in language version 1
+ --> mem:/input.xini:2:1
+  |
+2 | #open
+  | ^^^^^
+  |
+  | = help: there is no file-level grant in language version 1; put `open` before a section header
+
+error: aborting due to 1 previous error

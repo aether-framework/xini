@@ -1,0 +1,6 @@
+#xini 1
+#if true
+a = 1
+#endif
+b = 2
+c = "x"

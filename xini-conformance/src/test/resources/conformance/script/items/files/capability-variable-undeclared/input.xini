@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+script {
+    extern env("HOME");
+}
+user = ${ env::get("USER") }

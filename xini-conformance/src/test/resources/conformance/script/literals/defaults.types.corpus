@@ -1,0 +1,102 @@
+===
+integer-width
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 8080 }
+b = ${ 2147483647 }
+c = ${ 2147483648 }
+d = ${ 3_000_000_000 }
+e = ${ 9223372036854775807 }
+---
+t.a = int computed runs
+t.b = int computed runs
+t.c = long computed runs
+t.d = long computed runs
+t.e = long computed runs
+===
+negative-width
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ -2147483648 }
+b = ${ -2147483649 }
+c = ${ -9223372036854775808 }
+---
+t.a = int computed runs
+t.b = long computed runs
+t.c = long computed runs
+===
+radix-width
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 0x7FFFFFFF }
+b = ${ 0x80000000 }
+c = ${ -0x80 }
+---
+t.a = int computed runs
+t.b = long computed runs
+t.c = int computed runs
+===
+decimal-default
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 1.5 }
+b = ${ -1.5 }
+c = ${ 0.0 }
+---
+t.a = double computed runs
+t.b = double computed runs
+t.c = double computed runs
+===
+expected-type
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a: u16 = ${ 8080 }
+b: double = ${ 3 }
+c: float = ${ 0.1 }
+d: u64 = ${ 18_446_744_073_709_551_615 }
+e: i8 = ${ -128 }
+---
+t.a = u16 computed declared runs
+t.b = double computed declared runs
+t.c = float computed declared runs
+t.d = u64 computed declared runs
+t.e = i8 computed declared runs
+===
+operand-partner
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ 3_000_000_000 + 1 }
+b = ${ 1 + 2L }
+c = ${ 1.5F * 2 }
+---
+t.a = long computed runs
+t.b = long computed runs
+t.c = float computed runs
+===
+unit-value
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ () }
+---
+t.a = {error} computed runs

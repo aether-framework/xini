@@ -1,0 +1,7 @@
+warning[XINI1415]: include path "conf\db.xini" is not portable: it contains a backslash
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'conf\db.xini'
+  |          ^^^^^^^^^^^^^^
+  |
+  | = help: write 'conf/db.xini'

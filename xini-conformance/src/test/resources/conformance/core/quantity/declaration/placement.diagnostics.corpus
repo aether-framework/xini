@@ -1,0 +1,34 @@
+===
+after-section
+:error
+===
+#xini 1
+[s]
+unit T { t = 1 }
+x: T = 1t
+---
+error XINI1131 3:1
+===
+after-inactive-section
+:error
+===
+#xini 1
+#if false
+[s]
+#endif
+unit T { t = 1 }
+x: T = 1t
+---
+error XINI1131 5:1
+error XINI1715 5:1
+===
+inactive-after-section
+:error
+===
+#xini 1
+[s]
+#if false
+unit T { t = 1 }
+#endif
+---
+error XINI1131 4:1

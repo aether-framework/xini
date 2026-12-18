@@ -1,0 +1,7 @@
+error[XINI2114]: format specifications in interpolations are reserved
+ --> mem:/input.xini:4:19
+  |
+4 | v = ${ "a\{ self.n:4 }" }
+  |                   ^
+  |
+  | = help: format with a method, for example `.to_string().pad_start(4, "0")`

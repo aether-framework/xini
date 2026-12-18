@@ -1,0 +1,8 @@
+error[XINI1416]: more than 1 include requests in one load
+ --> mem:/input.xini:3:11
+  |
+3 | #include? 'c.xini'
+  |           ^^^^^^^^
+  |
+  | = help: raise the limit with `LoadLimits.withMaxIncludeRequests(int)`
+  | = note: framework code: AN0600

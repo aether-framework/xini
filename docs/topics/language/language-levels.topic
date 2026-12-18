@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="language-levels" title="Language levels and INI-1">
+    <link-summary>Find out whether a file is read as INI or XINI, and what the INI-1 profile guarantees.</link-summary>
+    <p>
+        Every file is read at one of two <tooltip term="language level">language levels</tooltip>: INI or XINI.
+        Each entry names the rule, the result and the <tooltip term="conformance case">conformance case</tooltip>
+        that proves it, named by its place in the conformance suite.
+    </p>
+    <chapter title="Level selection" id="level-selection">
+        <p>
+            The first rule that matches decides the level of a file. The reason is the word the level
+            expectation of a case prints.
+        </p>
+        <table>
+            <tr><td>File</td><td>Level</td><td>Reason</td><td>Case</td></tr>
+            <tr><td>The host forces a level</td><td>The forced one</td><td><code>forced</code></td><td><code>level/forced-xini</code></td></tr>
+            <tr><td><code>#xini 1</code> on line 1</td><td>XINI</td><td><code>marker</code></td><td><code>level/marker-xini</code></td></tr>
+            <tr><td><code>#xini 1</code> on line 2 after a <code>#!</code> line</td><td>XINI</td><td><code>marker</code></td><td><code>level/shebang-marker</code></td></tr>
+            <tr><td>Extension <code>.xini</code> in any case</td><td>XINI</td><td><code>extension</code></td><td><code>level/missing-marker-xini</code>, <code>level/upper-case-extension</code></td></tr>
+            <tr><td>Extension <code>.ini</code></td><td>INI</td><td><code>extension</code></td><td><code>level/ini-extension</code></td></tr>
+            <tr><td>Any other extension or none</td><td>INI</td><td><code>default</code></td><td><code>level/other-extension</code>, <code>level/no-extension</code></td></tr>
+        </table>
+        <p>The marker beats the extension, so this file named <path>settings.ini</path> is a XINI file. The other
+            lines of a XINI header are described in <a href="header-and-directives.topic">Header and directives</a>.</p>
+        <code-block lang="ini" src="samples/lg-levels-marker-beats-ini-extension.ini"/>
+        <p>
+            The level expectation of the case lists file, level, reason, marker
+            state and marker version.
+        </p>
+        <code-block lang="plain text" src="samples/lg-levels-marker-beats-ini-extension-expected.txt"/>
+        <p>
+            A byte order mark or other line ends do not change the result, as the <code>-bom-lf</code>,
+            <code>-cr</code> and <code>-crlf</code> variants of the cases show.
+        </p>
+        <p>A first line that starts with <code>#!</code> moves the marker position to line 2.</p>
+        <code-block lang="ini" src="samples/lg-levels-shebang-marker.xini"/>
+        <p>The level expectation shows the reason <code>marker</code> with version 1.0.</p>
+        <code-block lang="plain text" src="samples/lg-levels-shebang-marker-expected.txt"/>
+    </chapter>
+    <chapter title="Host settings and includes" id="host-and-includes">
+        <p>
+            A level forced by the host applies to the root file only. Every included file has its own level,
+            detected by the same rules. A marker that the host requires applies to every file.
+        </p>
+        <table>
+            <tr><td>Situation</td><td>Result</td><td>Case</td></tr>
+            <tr><td>Host forces INI on a file with a valid marker</td><td>INI, info <a href="syntax-diagnostics.topic" anchor="XINI0007"><code>XINI0007</code></a></td><td><code>level/forced-ini-ignores-marker</code></td></tr>
+            <tr><td>Host forces XINI, the root includes <path>base.conf</path></td><td>Root XINI, include INI</td><td><code>level/forced-level-root-only</code></td></tr>
+            <tr><td>XINI root includes a marked and an unmarked <path>.ini</path> file</td><td>XINI and INI</td><td><code>level/per-file-level</code></td></tr>
+            <tr id="no-marker"><td><path>.xini</path> file without a <code>#xini</code> line, also as an include</td><td>XINI, warning <a href="syntax-diagnostics.topic" anchor="XINI0005"><code>XINI0005</code></a></td><td><code>level/missing-marker-xini</code>, <code>level/markerless-include</code></td></tr>
+            <tr id="marker-required"><td>Host requires the marker, a <path>.xini</path> file has no <code>#xini</code> line, also as an include</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0006"><code>XINI0006</code></a> instead of <code>XINI0005</code></td><td><code>level/marker-required</code>, <code>level/marker-required-include</code></td></tr>
+            <tr><td>Host requires the marker, file with another extension</td><td>INI, no diagnostic</td><td><code>level/marker-required-other-extension</code></td></tr>
+            <tr><td>Host requires the marker and forces XINI</td><td>XINI, no diagnostic</td><td><code>level/marker-required-forced</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Marker line" id="marker">
+        <p>
+            The marker is <code>#xini</code>, one or more blanks and the version. A version has one or two parts of
+            at most four digits each. Version <code>1</code> and <code>1.0</code> are supported, and extra blanks
+            around the version are allowed.
+        </p>
+        <table>
+            <tr><td>You wrote</td><td>Result</td><td>Case</td></tr>
+            <tr><td><code>#xini 1</code>, <code>#xini 1.0</code></td><td>Valid marker</td><td><code>level/marker-xini</code>, <code>level/version-1-0</code>, <code>level/version-blanks</code></td></tr>
+            <tr id="unsupported-version"><td><code>#xini 2</code>, <code>#xini 1.4</code>, <code>#xini 9999</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0001"><code>XINI0001</code></a>, unsupported version</td><td><code>level/version-2</code>, <code>level/version-1-4</code>, <code>level/version-1-9</code>, <code>level/version-9999</code></td></tr>
+            <tr id="malformed-marker"><td><code>#xini</code>, <code>#xini 0</code>, <code>#xini 01</code>, <code>#xini 10000</code>, <code>#xini 1 ; comment</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0002"><code>XINI0002</code></a>, malformed</td><td><code>level/version-bare</code>, <code>level/version-0</code>, <code>level/version-01</code>, <code>level/marker-version-10000</code>, <code>level/version-trailing-comment</code></td></tr>
+            <tr><td><code>#xini=1</code>, <code>#xini: 1</code>, <code>#xinifoo</code></td><td>No marker</td><td><code>level/marker-equals-xini</code>, <code>level/marker-colon-xini</code>, <code>level/marker-glued-word</code></td></tr>
+            <tr><td><code>#XINI 1</code>, <code>#xini1</code></td><td>No marker, warning <a href="syntax-diagnostics.topic" anchor="XINI0230"><code>XINI0230</code></a></td><td><code>level/upper-case-marker</code>, <code>level/marker-glued-one</code></td></tr>
+            <tr><td><code># xini 1</code>, <code>#xini = 1</code> in an INI file</td><td>Comment, no diagnostic</td><td><code>level/hash-blank-marker-ini</code>, <code>level/marker-equals-ini</code></td></tr>
+        </table>
+        <p>
+            More malformed forms are <code>#xini 1.00</code>, three version parts, <code>#xini 1.</code>,
+            <code>#xini one</code>, <code>#xini +1</code> and <code>#xini(1)</code>. Two carry an invisible character
+            after the version: a no-break space and an end-of-file character.
+        </p>
+        <p>
+            Their cases are <code>level/marker-version-1-00</code>, <code>level/version-1-0-0</code>,
+            <code>level/version-1-dot</code>, <code>level/version-one</code>, <code>level/marker-plus</code>,
+            <code>level/marker-paren</code>, <code>level/marker-nbsp</code> and <code>level/marker-sub</code>. A
+            malformed or unsupported marker never adds <code>XINI0005</code>.
+        </p>
+    </chapter>
+    <chapter title="Marker outside its position" id="marker-position">
+        <p>
+            A marker on a later line, or indented, is not a marker. The level then decides the result: an error
+            in a XINI file, a comment with a warning in an INI file.
+        </p>
+        <code-block lang="ini" src="samples/lg-levels-note-then-marker-xini.xini"/>
+        <p>The diagnostics of the case list severity, code and position.</p>
+        <code-block lang="plain text" src="samples/lg-levels-note-then-marker-xini-expected.txt"/>
+        <p>
+            The extension makes the file XINI with warning <code>XINI0005</code>. The comment on line 1 pushes
+            the marker to line 2, which reports error
+            <a href="syntax-diagnostics.topic" anchor="XINI0003"><code>XINI0003</code></a>. The same
+            file named <path>settings.ini</path> stays INI with warning
+            <a href="syntax-diagnostics.topic" anchor="XINI0004"><code>XINI0004</code></a>.
+        </p>
+        <table>
+            <tr><td>Case</td><td>File</td><td>Result</td></tr>
+            <tr><td><code>level/note-then-marker-xini</code>, <code>level/marker-line-seven</code></td><td>XINI, marker on line 2 or 7</td><td>Error <code>XINI0003</code></td></tr>
+            <tr><td><code>level/indented-marker-xini</code></td><td>XINI, marker indented</td><td>Error <code>XINI0003</code></td></tr>
+            <tr><td><code>level/note-then-marker-ini</code>, <code>level/indented-marker-ini</code></td><td>INI</td><td>Comment, warning <code>XINI0004</code></td></tr>
+            <tr><td><code>level/shebang-indented-marker</code></td><td>No extension, indented marker after <code>#!</code></td><td>INI, warning <code>XINI0004</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="What INI-1 promises" id="ini-1">
+        <p>
+            An INI-level file is read with the reference profile <code>INI-1</code>, whose expectations are frozen.
+            Its mapping lists section, key, occurrence index and value for every entry.
+        </p>
+        <code-block lang="ini" src="samples/lg-levels-no-inline-comments.ini"/>
+        <p>
+            The mapping keeps every <code>;</code> and <code>#</code> after the first <code>=</code>. Only the blanks
+            at the edges of the value are trimmed.
+        </p>
+        <code-block lang="plain text" src="samples/lg-levels-no-inline-comments-expected.txt"/>
+        <p>
+            A value is <code>=</code> followed by the text. A <code>-</code> marks a key without <code>=</code>,
+            which reports warning
+            <a href="syntax-diagnostics.topic" anchor="XINI0022"><code>XINI0022</code></a>.
+        </p>
+        <table>
+            <tr><td>Rule</td><td>INI-1 reads</td><td>Case</td></tr>
+            <tr><td>Comment line</td><td><code>;</code> or <code>#</code> as first non-blank; directive look-alikes are comments</td><td><code>ini-1/ok/comments/comment-lines</code>, <code>directive-lookalikes</code></td></tr>
+            <tr><td>Delimiter</td><td>The first <code>=</code>; <code>:</code> is content</td><td><code>ini-1/ok/delimiter/first-equals</code>, <code>colon-is-content</code></td></tr>
+            <tr><td>Blanks</td><td>Space and tab trimmed at the edges; other spaces are content</td><td><code>ini-1/ok/blank-characters/blanks-trimmed</code>, <code>other-spaces-are-content</code></td></tr>
+            <tr><td>Quoting</td><td>One matching outer pair of quotes removed; no escapes</td><td><code>ini-1/ok/quoting/quotes</code>, <code>quote-pairs</code></td></tr>
+            <tr><td>Root keys</td><td>Keys before the first section; <code>[]</code> selects the root again with warning <a href="syntax-diagnostics.topic" anchor="XINI1218"><code>XINI1218</code></a></td><td><code>ini-1/ok/global-keys/root-section</code>, <code>reselected-root</code></td></tr>
+            <tr><td>Duplicate keys</td><td>Every occurrence kept, warning <a href="value-and-type-diagnostics.topic" anchor="XINI1202"><code>XINI1202</code></a></td><td><code>ini-1/ok/duplicate-keys/repeated-key</code>, <code>across-reopened-section</code></td></tr>
+            <tr><td>Name case</td><td><code>Port</code> and <code>port</code> are two keys</td><td><code>ini-1/ok/duplicate-keys/case-sensitive</code></td></tr>
+            <tr><td>Empty section</td><td>Adds no entry</td><td><code>ini-1/ok/empty-sections/section-without-keys</code></td></tr>
+            <tr><td>Section name</td><td>Literal text between the brackets</td><td><code>ini-1/ok/section-names/dialect-forms</code></td></tr>
+            <tr><td>Empty value</td><td><code>key =</code> is the empty string</td><td><code>ini-1/ok/empty-values/empty-values</code></td></tr>
+        </table>
+        <p>
+            Some rules concern bytes that a code block cannot show. Each is proved by the case named in the
+            table.
+        </p>
+        <table>
+            <tr><td>Rule</td><td>INI-1 reads</td><td>Case</td></tr>
+            <tr><td>Byte order mark</td><td>Skipped at the start, content elsewhere</td><td><code>ini-1/ok/byte-order-mark/utf8-mark</code>, <code>mark-inside-is-content</code></td></tr>
+            <tr><td>Line ends</td><td>A line feed, a carriage return with line feed, and a lone carriage return end a line</td><td><code>ini-1/ok/line-endings/crlf</code>, <code>lone-cr</code>, <code>mixed</code></td></tr>
+            <tr><td>Unicode separators</td><td>U+0085, U+2028 and U+2029 are content</td><td><code>ini-1/ok/line-endings/unicode-separators</code></td></tr>
+            <tr><td>End-of-file character</td><td>A trailing U+001A is dropped with warning <a href="syntax-diagnostics.topic" anchor="XINI0012"><code>XINI0012</code></a></td><td><code>ini-1/ok/end-of-file-character/trailing</code>, <code>not-last-is-content</code></td></tr>
+        </table>
+        <p>
+            A broken section line and an empty key are the errors of the line structure. Each has its own
+            code.
+        </p>
+        <table>
+            <tr><td>You wrote</td><td>Code</td><td>Case</td></tr>
+            <tr><td>A section line without <code>]</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI0020"><code>XINI0020</code></a></td><td><code>ini-1/err/section-header/unclosed-header</code></td></tr>
+            <tr><td>Text after the <code>]</code> of a section line</td><td><a href="syntax-diagnostics.topic" anchor="XINI0021"><code>XINI0021</code></a></td><td><code>ini-1/err/section-header/text-after-header</code></td></tr>
+            <tr><td><code>= x</code>, a key that is empty</td><td><a href="syntax-diagnostics.topic" anchor="XINI0024"><code>XINI0024</code></a></td><td><code>ini-1/err/empty-key/empty-key</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="XINI forms at INI level" id="inert">
+        <p>
+            An INI-level file runs nothing and includes nothing. Every XINI form in it is a key, a value or a
+            comment, and every case of <code>ini-1/inert</code> records no effect at all.
+        </p>
+        <p>
+            One form is an error: a comment after a section line, such as <code>[a] #comment</code>, reports
+            <code>XINI0021</code>, as <code>ini-1/inert/section-comment</code> shows.
+        </p>
+        <code-block lang="ini" src="samples/lg-levels-modifier-forms.ini"/>
+        <p>The mapping shows that the modifiers and the type become part of the key name.</p>
+        <code-block lang="plain text" src="samples/lg-levels-modifier-forms-expected.txt"/>
+        <p>
+            A type works the same way in a file named <path>settings.ini</path>, where <code>k: int = 1</code>
+            defines the key <code>k: int</code>.
+        </p>
+        <code-block lang="ini" src="samples/lg-levels-ini-extension.ini"/>
+        <p>
+            The merged line lists <tooltip term="path">path</tooltip>, value, origin, modifiers and provenance
+            count.
+        </p>
+        <code-block lang="plain text" src="samples/lg-levels-ini-extension-expected.txt"/>
+        <p>The other XINI forms follow the same rule.</p>
+        <table>
+            <tr><td>XINI form</td><td>At INI level</td><td>Case</td></tr>
+            <tr><td><code>#include 'x.ini'</code></td><td>Comment, nothing included</td><td><code>ini-1/inert/include-directives</code></td></tr>
+            <tr><td><code>${ 1 + 1 }</code> as a value</td><td>Plain text, nothing run</td><td><code>ini-1/inert/script-values</code></td></tr>
+            <tr><td><code>#xini 1</code> and <code>#scripts allow</code> after line 1</td><td>Comments; warning <code>XINI0004</code> for the <code>#xini</code> line only</td><td><code>ini-1/inert/marker-and-grant</code></td></tr>
+            <tr><td>Conditional groups, attribute lines</td><td>Comments</td><td><code>ini-1/inert/conditional-group</code>, <code>attribute-lines</code></td></tr>
+            <tr><td>Script items, units and checks</td><td>Keys or comments</td><td><code>ini-1/inert/script-items</code>, <code>unit-and-check</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Loader profiles" id="profiles">
+        <p>
+            The host can read an INI-level file with the profile <code>windows</code> or <code>configparser</code>
+            instead of <code>ini-1</code>. <a href="loader-profile-differences.topic" anchor="differences">Loader
+            profile differences</a> lists every input they read differently, each with its conformance case.
+        </p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="lexical-structure.topic"/>
+            <a href="values-and-types.topic"/>
+            <a href="modifiers.topic"/>
+            <a href="diagnostic-codes.topic"/>
+            <a href="language.topic"/>
+        </category>
+    </seealso>
+</topic>

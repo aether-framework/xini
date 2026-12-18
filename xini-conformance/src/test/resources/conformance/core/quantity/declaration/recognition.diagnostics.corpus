@@ -1,0 +1,94 @@
+===
+no-body
+:error
+===
+#xini 1
+unit Ticks: long = 5
+---
+error XINI1120 2:18
+===
+no-body-name-only
+:error
+===
+#xini 1
+unit Ticks
+---
+error XINI1300 2:1
+error XINI0023 2:6
+===
+modifier
+:error
+===
+#xini 1
+secret unit Ticks { t = 1 }
+---
+error XINI1304 2:1
+===
+unknown-word
+:error
+===
+#xini 1
+foo unit T { t = 1 }
+---
+error XINI1120 2:1
+===
+name-hyphen
+:error
+===
+#xini 1
+unit my-type { t = 1 }
+---
+error XINI1120 2:8
+===
+name-digit-body-swallowed
+:error
+===
+#xini 1
+unit 2x {
+    t = 1,
+    sec = 20t
+}
+---
+error XINI1120 2:6
+===
+unit-name-digit
+:error
+===
+#xini 1
+unit Ticks { t2 = 1 }
+---
+error XINI1120 2:14
+===
+glued-comment
+:error
+===
+#xini 1
+unit T { t = 1 }; note
+---
+error XINI1120 2:17
+===
+unclosed
+:error
+===
+#xini 1
+unit T {
+    t = 1,
+x = 5
+---
+error XINI1120 2:8
+===
+interpolation
+:error
+===
+#xini 1
+unit T { t = ${X} }
+---
+error XINI2016 2:14
+===
+unit-name-non-ascii
+:error
+===
+#xini 1
+unit Ticks { ö = 1 }
+---
+error XINI1120 2:14

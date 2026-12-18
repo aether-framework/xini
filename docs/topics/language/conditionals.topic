@@ -1,0 +1,454 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="conditionals" title="Conditionals">
+    <show-structure for="chapter" depth="2"/>
+    <link-summary>The conditional directives of a XINI file, its symbols, conditions and symbol references, and what each mistake reports.</link-summary>
+    <p>A conditional group keeps or drops lines of a XINI file by symbols. Each entry gives a form and what it
+        does; each table row gives a form and its result.</p>
+
+    <chapter title="Group directives" id="group-directives">
+        <p>A group runs from an opener to <code>#endif</code>. Its first branch whose condition holds is active.</p>
+        <deflist>
+            <def title="#if CONDITION" id="if">
+                <p>Opens a group whose first branch is active when the condition is true.</p>
+            </def>
+            <def title="#ifdef NAME" id="ifdef">
+                <p>Opens a group whose first branch is active when the symbol is defined.</p>
+            </def>
+            <def title="#ifndef NAME" id="ifndef">
+                <p>Opens a group whose first branch is active when the symbol is not defined.</p>
+            </def>
+            <def title="#elif CONDITION" id="elif">
+                <p>Adds a branch that is tested only when no earlier branch of the group was taken.</p>
+            </def>
+            <def title="#else" id="else">
+                <p>Adds the last branch, active when no earlier branch was taken. It takes no argument.</p>
+            </def>
+            <def title="#endif" id="endif">
+                <p>Closes the innermost open group. It takes no argument.</p>
+            </def>
+        </deflist>
+        <p>The following input reads <code>PROFILE</code>, a host symbol: the application sets host symbols through
+            the <tooltip term="loader">loader</tooltip>, and here it sets <code>PROFILE</code> to <code>prod</code>.</p>
+        <code-block lang="ini" src="samples/lg-conditionals-section-entries.xini"/>
+        <p>Only the active branch reaches the configuration. Each line of the merged view gives the
+            <tooltip term="path">path</tooltip>, the value, the winning site, the modifiers and the number of layers
+            that define the path.</p>
+        <code-block lang="plain text" src="samples/lg-conditionals-section-entries-expected.txt"/>
+    </chapter>
+
+    <chapter title="Structure errors" id="structure-errors">
+        <p>Groups nest up to 64 levels deep. A group that does not follow the shape of the group directives reports
+            one of these codes.</p>
+        <table>
+            <tr>
+                <td>Mistake</td>
+                <td>Code</td>
+            </tr>
+            <tr>
+                <td><code>#elif</code>, <code>#else</code> or <code>#endif</code> without an opener</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1710"><code>XINI1710</code></a></td>
+            </tr>
+            <tr>
+                <td><code>#elif</code> or <code>#else</code> after <code>#else</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1711"><code>XINI1711</code></a></td>
+            </tr>
+            <tr>
+                <td>A group still open at the end of the file, reported at its opener</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1712"><code>XINI1712</code></a></td>
+            </tr>
+            <tr>
+                <td>A 65th nested opener</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1713"><code>XINI1713</code></a></td>
+            </tr>
+            <tr>
+                <td><code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code> or <code>#elif</code> without its argument</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1714"><code>XINI1714</code></a></td>
+            </tr>
+            <tr>
+                <td>Text after <code>#else</code> or <code>#endif</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0220"><code>XINI0220</code></a></td>
+            </tr>
+        </table>
+    </chapter>
+
+    <chapter title="Where a group can stand" id="placement">
+        <p>A group can stand in the <tooltip term="header">header</tooltip>, in the body, or across both. Where a conditional line stands decides
+            whether it is a directive at all.</p>
+        <deflist>
+            <def title="Around sections" id="around-sections">
+                <p>A branch can hold whole sections. The sections of an inactive branch do not exist.</p>
+            </def>
+            <def title="Among entries" id="among-entries">
+                <p>A branch can hold some entries of a section and leave the section open after <code>#endif</code>.</p>
+            </def>
+            <def title="Header directives" id="header-directives">
+                <p>A branch can hold <code>#define</code> and <code>#include</code> lines, and one group can span
+                    header and body.</p>
+            </def>
+            <def title="Text block" id="in-text-block">
+                <p>Inside a <code>"""</code> text block, a <code>#if</code> line is part of the text.</p>
+            </def>
+        </deflist>
+        <p>The following input opens <code>[tls]</code> inside a branch and adds <code>z</code> after the group.</p>
+        <code-block lang="ini" src="samples/lg-conditionals-section-level-group.xini"/>
+        <p>The entry <code>z</code> belongs to <code>[a]</code> or <code>[tls]</code> depending on the branch, so it
+            reports an error. Each diagnostics line gives the severity, the code and the site.</p>
+        <code-block lang="plain text" src="samples/lg-conditionals-section-level-group-expected.txt"/>
+        <p>These placement mistakes report the following codes. A section line inside a branch leaves the section after
+            <code>#endif</code> undetermined, so repeat a section line before the next entry.</p>
+        <table>
+            <tr>
+                <td>Mistake</td>
+                <td>Code</td>
+            </tr>
+            <tr>
+                <td>An entry after <code>#endif</code> in a section that depends on a branch</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1715"><code>XINI1715</code></a></td>
+            </tr>
+            <tr>
+                <td>A <code>#if</code> line inside a script</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI2004"><code>XINI2004</code></a></td>
+            </tr>
+            <tr>
+                <td><code>#scripts</code> inside a group</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0211"><code>XINI0211</code></a></td>
+            </tr>
+        </table>
+    </chapter>
+
+    <chapter title="Symbols" id="symbols">
+        <p>A symbol is a name with a boolean, integer or string value. The file defines symbols with
+            <code>#define</code>, and the host and XINI define others.</p>
+
+        <chapter title="Definitions" id="definitions">
+            <p>A definition belongs to the file that contains it. An included file does not see the symbols of the
+                file that includes it.</p>
+            <deflist>
+                <def title="#define NAME" id="define-flag">
+                    <p>Defines a flag whose value is <code>true</code>.</p>
+                </def>
+                <def title="#define NAME LITERAL" id="define-value">
+                    <p>Defines one literal: <code>"text"</code>, raw <code>'text'</code>, <code>true</code>,
+                        <code>false</code>, or an integer in the range of <code>long</code> in one of the integer
+                        forms.</p>
+                </def>
+                <def title="#undef NAME" id="undef">
+                    <p>Removes a definition, after which the name can be defined again.</p>
+                </def>
+                <def title="Symbol name" id="symbol-name">
+                    <p>Dot-separated parts, each starting with a letter from <code>a</code> to <code>z</code> in either case or <code>_</code>, at most 255 characters.
+                        <code>true</code>, <code>false</code> and <code>defined</code> are not names.</p>
+                </def>
+                <def title="Inactive definition" id="inactive-definition">
+                    <p>A <code>#define</code> or <code>#undef</code> in an inactive branch has no effect.</p>
+                </def>
+                <def title="Definition limit" id="definition-limit">
+                    <p>A file defines at most 1,024 symbols by default, and the host can change the limit. One more
+                        reports <a href="syntax-diagnostics.topic" anchor="XINI0040"><code>XINI0040</code></a>.</p>
+                </def>
+            </deflist>
+            <p>The following input defines a flag, a text, a raw text and an integer.</p>
+            <code-block lang="ini" src="samples/lg-conditionals-define-literal-kinds.xini"/>
+            <p>Each value line gives the path, the kind, <code>fixed</code> or <code>adaptable</code>, the type, the
+                typed value and, after <code>|</code>, the text. An adaptable value takes the declared type of the key
+                that reads it.</p>
+            <code-block lang="plain text" src="samples/lg-conditionals-define-literal-kinds-expected.txt"/>
+            <p>An integer can take the following forms; each reads as a plain integer.</p>
+            <table>
+                <tr>
+                    <td>Form</td>
+                    <td>Example</td>
+                    <td>Value</td>
+                </tr>
+                <tr>
+                    <td>Decimal, with an optional minus sign</td>
+                    <td><code>-5</code></td>
+                    <td><code>-5</code></td>
+                </tr>
+                <tr>
+                    <td>Hexadecimal</td>
+                    <td><code>0xFF</code></td>
+                    <td><code>255</code></td>
+                </tr>
+                <tr>
+                    <td>Binary</td>
+                    <td><code>0b101</code></td>
+                    <td><code>5</code></td>
+                </tr>
+                <tr>
+                    <td>Octal</td>
+                    <td><code>0o17</code></td>
+                    <td><code>15</code></td>
+                </tr>
+                <tr>
+                    <td>Underscores and the suffix <code>L</code></td>
+                    <td><code>1_000L</code></td>
+                    <td><code>1000</code></td>
+                </tr>
+            </table>
+        </chapter>
+
+        <chapter title="Built-in and host symbols" id="built-in-symbols">
+            <p>XINI defines the following symbols; their values depend on the machine. The application can add host
+                symbols through the loader, and a host symbol replaces a built-in of the same name.</p>
+            <table>
+                <tr>
+                    <td>Symbol</td>
+                    <td>Value</td>
+                </tr>
+                <tr>
+                    <td><code>xini.version</code></td>
+                    <td>The language version, <code>1</code></td>
+                </tr>
+                <tr>
+                    <td><code>xini.minor</code></td>
+                    <td>The minor language version, <code>0</code></td>
+                </tr>
+                <tr>
+                    <td><code>xini.impl</code></td>
+                    <td>The implementation version as a string, <code>"%version%"</code></td>
+                </tr>
+                <tr>
+                    <td><code>java.version</code></td>
+                    <td>The Java version as an integer, such as <code>25</code></td>
+                </tr>
+                <tr>
+                    <td><code>os.family</code></td>
+                    <td><code>linux</code>, <code>macos</code>, <code>windows</code>, <code>unix</code> or <code>other</code>, derived from <code>os.name</code></td>
+                </tr>
+                <tr>
+                    <td><code>os.name</code>, <code>os.arch</code></td>
+                    <td>The platform strings, such as <code>Linux</code> and <code>amd64</code></td>
+                </tr>
+            </table>
+            <p>By default no environment variable is a symbol: <code>PATH</code>, <code>HOME</code> and
+                <code>env.PATH</code> are undefined. The application can name a variable with
+                <code>defineFromEnvironment</code>; a set variable of that name becomes a string symbol, and no other
+                does. A file cannot define or remove a host symbol unless the host marks it as overridable. A name in a reserved namespace is never defined by a file; when the host marks it
+                overridable, the file can only remove it.</p>
+        </chapter>
+
+        <chapter title="Symbol errors" id="symbol-errors">
+            <p>A broken definition reports one of the following codes. Only the removal of an undefined symbol is a
+                warning.</p>
+            <table>
+                <tr>
+                    <td>Mistake</td>
+                    <td>Code</td>
+                </tr>
+                <tr>
+                    <td>An invalid name, such as <code>1X</code> or <code>a..b</code></td>
+                    <td><a href="header-and-include-diagnostics.topic" anchor="XINI1700"><code>XINI1700</code></a></td>
+                </tr>
+                <tr>
+                    <td><code>#define</code> of a name that starts with <code>xini.</code>, <code>os.</code>, <code>java.</code>, <code>file.</code>, <code>env.</code> or <code>envx.</code></td>
+                    <td><a href="header-and-include-diagnostics.topic" anchor="XINI1701"><code>XINI1701</code></a></td>
+                </tr>
+                <tr>
+                    <td>A second <code>#define</code> of a name, even with the same value</td>
+                    <td><a href="header-and-include-diagnostics.topic" anchor="XINI1702"><code>XINI1702</code></a></td>
+                </tr>
+                <tr>
+                    <td><code>#define</code> or <code>#undef</code> of a host symbol that is not overridable</td>
+                    <td><a href="header-and-include-diagnostics.topic" anchor="XINI1703"><code>XINI1703</code></a></td>
+                </tr>
+                <tr>
+                    <td>A value that is not one literal, such as <code>1.5</code>, <code>10s</code> or <code>017</code></td>
+                    <td><a href="header-and-include-diagnostics.topic" anchor="XINI1704"><code>XINI1704</code></a></td>
+                </tr>
+                <tr>
+                    <td><code>#undef</code> of an undefined name, a warning</td>
+                    <td><a href="header-and-include-diagnostics.topic" anchor="XINI1706"><code>XINI1706</code></a></td>
+                </tr>
+                <tr>
+                    <td>An integer outside the range of <code>long</code></td>
+                    <td><a href="header-and-include-diagnostics.topic" anchor="XINI1724"><code>XINI1724</code></a></td>
+                </tr>
+            </table>
+        </chapter>
+    </chapter>
+
+    <chapter title="Conditions" id="conditions">
+        <p>A condition of <code>#if</code> or <code>#elif</code> is a boolean expression over symbols and literals.
+            <code>&amp;&amp;</code> binds tighter than <code>||</code>, <code>!</code> applies to the operand after it,
+            and parentheses group.</p>
+        <table>
+            <tr>
+                <td>Operator</td>
+                <td>Operands</td>
+                <td>Result</td>
+            </tr>
+            <tr>
+                <td><code>defined(NAME)</code></td>
+                <td>A symbol name in parentheses</td>
+                <td><code>true</code> when the symbol is defined</td>
+            </tr>
+            <tr>
+                <td><code>!</code></td>
+                <td>A boolean</td>
+                <td>The negation</td>
+            </tr>
+            <tr>
+                <td><code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></td>
+                <td>Two integers</td>
+                <td>The comparison</td>
+            </tr>
+            <tr>
+                <td><code>==</code>, <code>!=</code></td>
+                <td>Two values of the same kind</td>
+                <td>Equality; strings compare case-sensitively</td>
+            </tr>
+            <tr>
+                <td><code>&amp;&amp;</code></td>
+                <td>Two booleans</td>
+                <td><code>true</code> when both are; the right side is evaluated only when the left is <code>true</code></td>
+            </tr>
+            <tr>
+                <td><code>||</code></td>
+                <td>Two booleans</td>
+                <td><code>true</code> when one is; the right side is evaluated only when the left is <code>false</code></td>
+            </tr>
+        </table>
+        <p>Comparisons do not chain, so <code>1 &lt; 2 &lt; 3</code> and <code>1 &lt; 2 == true</code> are errors. A comment after a condition starts
+            with a blank and then <code>;</code> or <code>#</code>.</p>
+        <p>The following input guards a comparison with <code>defined</code> and relies on short-circuit evaluation.</p>
+        <code-block lang="ini" src="samples/lg-conditionals-short-circuit.xini"/>
+        <p>The undefined symbol <code>X</code> is never evaluated, so the load reports nothing. Only <code>b</code>
+            and <code>d</code> are active.</p>
+        <code-block lang="plain text" src="samples/lg-conditionals-short-circuit-expected.txt"/>
+        <p>A condition that fails a rule reports one of these codes. The whole group, <code>#elif</code> and
+            <code>#else</code> included, is then inactive.</p>
+        <table>
+            <tr>
+                <td>Mistake</td>
+                <td>Code</td>
+            </tr>
+            <tr>
+                <td>A malformed condition: chained comparison, <code>defined</code> without parentheses, a float, a <tooltip term="unit">unit</tooltip>, arithmetic</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1720"><code>XINI1720</code></a></td>
+            </tr>
+            <tr>
+                <td>An undefined symbol that is evaluated</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1721"><code>XINI1721</code></a></td>
+            </tr>
+            <tr>
+                <td>An operator applied to the wrong kinds, such as <code>64 == "64"</code></td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1722"><code>XINI1722</code></a></td>
+            </tr>
+            <tr>
+                <td>A condition that is not a boolean, such as <code>#if 1</code></td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1723"><code>XINI1723</code></a></td>
+            </tr>
+            <tr>
+                <td>An octal literal written with a leading zero, such as <code>017</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI2010"><code>XINI2010</code></a></td>
+            </tr>
+        </table>
+    </chapter>
+
+    <chapter title="Symbol references" id="symbol-references">
+        <p>A value that is exactly <code>${NAME}</code> takes the value and kind of the symbol. Blanks inside the
+            braces are allowed, and the reference works in every <tooltip term="script mode">script mode</tooltip>.</p>
+        <code-block lang="ini" src="samples/lg-conditionals-symbol-reference-data.xini"/>
+        <p>The quoted <code>"pool-${REGION}"</code> and the bare word <code>MAX_WORKERS</code> stay text: only a whole
+            value is replaced.</p>
+        <code-block lang="plain text" src="samples/lg-conditionals-symbol-reference-data-expected.txt"/>
+        <p>Every other use of <code>${</code> follows its own rule.</p>
+        <deflist>
+            <def title="More than one name" id="reference-script">
+                <p><code>${ X * 2 }</code>, <code>${-M}</code> and <code>${M.x}</code> are scripts, not references.</p>
+            </def>
+            <def title="Undefined name" id="reference-undefined">
+                <p>A name that is no symbol makes the value a script. When scripts do not run, the warning
+                    <a href="header-and-include-diagnostics.topic" anchor="XINI1727"><code>XINI1727</code></a>
+                    names it.</p>
+            </def>
+            <def title="Declared type" id="reference-declared-type">
+                <p>The value adapts to the declared type, so <code>a: u16 = ${MAX}</code> checks the range of
+                    <code>u16</code>.</p>
+            </def>
+            <def title="Keys, sections and paths" id="reference-not-in-names">
+                <p>A key, a section name or an include path is never substituted and reports an error instead.</p>
+            </def>
+            <def title="Lists and maps" id="reference-in-composites">
+                <p>A reference inside a list or map element is the error
+                    <a href="syntax-diagnostics.topic" anchor="XINI2016"><code>XINI2016</code></a>.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Inactive branches" id="inactive-branches">
+        <p>Lines in an inactive branch are not checked as entries. Most problems found in them become the warning
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1716"><code>XINI1716</code></a>.</p>
+        <p>The following input has a syntax error in an inactive branch.</p>
+        <code-block lang="ini" src="samples/lg-conditionals-syntax-error-demoted.xini"/>
+        <p>The same line in an active branch is an error. Inactive, it is a warning, and <code>x</code> loads.</p>
+        <code-block lang="plain text" src="samples/lg-conditionals-syntax-error-demoted-expected.txt"/>
+        <p>Each kind of line keeps its own behavior in an inactive branch.</p>
+        <table>
+            <tr>
+                <td>Line in an inactive branch</td>
+                <td>Result</td>
+            </tr>
+            <tr>
+                <td>Syntax error, malformed nested condition, reserved directive name</td>
+                <td>Warning <code>XINI1716</code></td>
+            </tr>
+            <tr>
+                <td>Entry with a value outside its declared type</td>
+                <td>Not checked</td>
+            </tr>
+            <tr>
+                <td>Key that an active entry defines again</td>
+                <td>Warning <code>XINI1716</code> at the active entry</td>
+            </tr>
+            <tr>
+                <td><code>#error</code>, <code>#warning</code></td>
+                <td>Silent</td>
+            </tr>
+            <tr>
+                <td><code>#include</code></td>
+                <td>Not loaded and its path not checked</td>
+            </tr>
+            <tr>
+                <td>Group structure, header directive placement and repetition, the section rule, a unit declaration
+                    after a section, a limit</td>
+                <td>Still an error: <code>XINI1710</code> to <code>XINI1713</code>, <code>XINI0210</code> to
+                    <code>XINI0212</code>, <code>XINI1715</code>, <code>XINI1131</code>, <code>XINI0040</code></td>
+            </tr>
+        </table>
+        <p>The same key in two exclusive branches of one group is not a duplicate. The same key in two active places
+            is the error <a href="value-and-type-diagnostics.topic" anchor="XINI1201"><code>XINI1201</code></a>.</p>
+    </chapter>
+
+    <chapter title="No macros" id="no-macros">
+        <p>A symbol is never replaced in bare text, keys or section names, and a definition never holds more than one
+            literal. The following input tries each macro form.</p>
+        <code-block lang="ini" src="samples/lg-conditionals-macro-forms.xini"/>
+        <p>Every definition that is not one literal reports
+            <code>XINI1704</code>. A definition with parameters reports
+            <a href="header-and-include-diagnostics.topic" anchor="XINI1705"><code>XINI1705</code></a>.</p>
+        <code-block lang="plain text" src="samples/lg-conditionals-macro-forms-expected.txt"/>
+    </chapter>
+
+    <chapter title="Conditionals at INI level" id="ini-level">
+        <p>At INI level, a directive line is a comment and every line of every branch is read. The following
+            <code>INI-1</code> file holds a group.</p>
+        <code-block lang="ini" src="samples/lg-conditionals-ini-conditional-group.ini"/>
+        <p>Each line of the INI listing gives the section, the key, the occurrence and the value. The mapping keeps
+            the section inside the group, and the load reports nothing.</p>
+        <code-block lang="plain text" src="samples/lg-conditionals-ini-conditional-group-expected.txt"/>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="header-and-directives.topic">Header and directives</a>
+            <a href="includes-and-named-files.topic">Includes and named files</a>
+            <a href="overriding.topic">Overriding</a>
+            <a href="header-and-include-diagnostics.topic">Header and include diagnostics</a>
+        </category>
+    </seealso>
+</topic>

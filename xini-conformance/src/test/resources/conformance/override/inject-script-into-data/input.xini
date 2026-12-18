@@ -1,0 +1,5 @@
+#xini 1
+#module app.prod
+#scripts allow
+#include 'base.xini'
+override k = ${ 2 }

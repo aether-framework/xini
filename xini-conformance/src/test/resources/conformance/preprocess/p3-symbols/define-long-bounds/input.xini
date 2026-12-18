@@ -1,0 +1,9 @@
+#xini 1
+#define MIN -9223372036854775808
+#define MAX 0x7FFF_FFFF_FFFF_FFFF
+#define NEG -0x10
+#define L 1l
+min = ${MIN}
+max = ${MAX}
+neg = ${NEG}
+l = ${L}

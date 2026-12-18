@@ -1,0 +1,17 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "snapshots": [
+    "inactive"
+  ],
+  "editor": {
+    "symbols": {
+      "dev": {
+        "PROFILE": "dev"
+      },
+      "prod": {
+        "PROFILE": "prod"
+      }
+    }
+  }
+}

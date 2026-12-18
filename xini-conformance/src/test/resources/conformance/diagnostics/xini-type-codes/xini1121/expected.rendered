@@ -1,0 +1,5 @@
+error[XINI1121]: the base type of a quantity type must be an integer type, found `double`
+ --> mem:/input.xini:2:13
+  |
+2 | unit Ratio: double { pct = 1 }
+  |             ^^^^^^

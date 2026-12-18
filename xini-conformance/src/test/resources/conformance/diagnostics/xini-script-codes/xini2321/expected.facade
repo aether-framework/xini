@@ -1,0 +1,2 @@
+error XINI2321 mem:/input.xini:4:25-4:27
+  help: write `.to<u32>().to<char>()`

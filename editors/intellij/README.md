@@ -1,0 +1,213 @@
+# XINI plugin for IntelliJ IDEA
+
+This directory builds the XINI plugin for IntelliJ-based IDEs. It connects `.xini` files to the XINI language server
+(`xini-lsp`) through the LSP client that the IntelliJ Platform provides. The server runs as a separate Java process;
+the plugin contains no parser of its own. Version 0.1.0 is experimental.
+
+The [XINI releases](https://github.com/aether-framework/xini/releases) carry the plugin as `xini-intellij-0.1.0.zip`; it
+has no marketplace listing. The
+[documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) describes the installation. The
+rest of this page is about building the plugin and how it works.
+
+## Requirements
+
+- IntelliJ IDEA 2026.2 or newer, build 262 or newer. The LSP API is available in IntelliJ IDEA and the other supported
+  JetBrains IDEs, but not in Android Studio or IntelliJ IDEA open-source builds.
+- JDK 25 to build the plugin and to run the server.
+- Network access for the first build. The wrapper downloads Gradle 9.8.0 (152 MB), the IntelliJ Platform Gradle Plugin
+  2.19.0 and the IntelliJ IDEA 2026.2 distribution (1.6 GB, about 4 GB unpacked) into the Gradle user home. The
+  platform resolver also reads JetBrains product-release metadata to locate the fixed 2026.2 installer. After a
+  successful first build has cached these artifacts and the JUnit 6.1.3 test dependencies, run later builds with
+  `--offline`.
+
+The first build reaches these hosts over HTTPS; a firewall must let them through:
+
+| Host | Used for |
+| --- | --- |
+| `services.gradle.org`, `github.com`, `release-assets.githubusercontent.com` | Gradle distribution of the wrapper |
+| `plugins.gradle.org` | plugin portal metadata |
+| `plugins-artifacts.gradle.org` | POMs, module files and jars of the IntelliJ Platform Gradle Plugin |
+| `repo.maven.apache.org` | JUnit, Kotlin and other transitive libraries |
+| `www.jetbrains.com`, `jb.gg`, `data.services.jetbrains.com` | JetBrains product-release metadata |
+| `download.jetbrains.com`, `download-cdn.jetbrains.com` | the IntelliJ IDEA 2026.2 distribution |
+
+The wrapper pins the Gradle distribution checksum. Plugin, platform and test versions are exact. The build disables the
+IntelliJ Platform Gradle Plugin update check (`selfUpdateCheck=false`) and source downloads (`downloadSources=false`),
+and disables automatic Gradle toolchain downloads (`org.gradle.java.installations.auto-download=false`).
+Gradle telemetry and build scans are not enabled; publication, signing and Marketplace integration are not configured.
+
+## Build and install
+
+Build the executable language server from the XINI project root:
+
+```text
+mvn -B -pl xini-lsp -am package -DskipTests
+```
+
+Then test and build the plugin from this directory:
+
+```text
+./gradlew test buildPlugin
+```
+
+The installable archive is `build/distributions/xini-intellij-0.1.0.zip`. In an IDE, choose **Install Plugin from
+Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
+`./gradlew runIde` starts a sandbox IDE, includes the bundled server jar, and requires a graphical display.
+
+The archive holds the plugin jar below `xini-intellij/lib/` and the server below `xini-intellij/server/`:
+
+```text
+xini-intellij/lib/xini-intellij-0.1.0.jar
+xini-intellij/server/xini-lsp-all.jar
+```
+
+The server jar is read from `../../xini-lsp/target/xini-lsp-0.1.0-all.jar` (set in `gradle.properties`). Pass
+`-PserverJar=<path>` to package a different jar. The jar is copied to `server/xini-lsp-all.jar` inside the plugin, not
+to `lib/`: it runs as a separate process and never enters the plugin class path.
+
+## Server process
+
+The plugin starts the server as:
+
+```text
+<java> -jar <server jar> --stdio
+```
+
+The IDE starts the process in the environment the project lives in. Which paths the command uses depends on it.
+
+### Local projects
+
+Java comes from the IDE runtime by default, and the jar is `<plugin>/server/xini-lsp-all.jar`. Set `XINI_JAVA_HOME` to
+an absolute Java 25 home path to override Java, and `XINI_SERVER_JAR` to an absolute jar path to replace the bundled
+server. Both variables are read from the IDE's environment.
+
+### Dev containers, WSL and SSH projects
+
+When the project lives in a dev container, a WSL distribution or on an SSH host, the IDE runs the server inside that
+environment, so the IDE's own Java and the plugin directory on the IDE's machine are not usable there. Every path of
+the command is then a path inside the project environment:
+
+- Java is `$XINI_JAVA_HOME/bin/java` when the environment sets `XINI_JAVA_HOME`, otherwise the first `java` on the
+  environment's `PATH`. When neither exists, the server does not start and the error asks to install Java 25 in the
+  environment or to set `XINI_JAVA_HOME` there. Java 25 must be installed in the environment; for a dev container, add
+  it to the image or as a dev container feature.
+- The jar is the path in the environment's `XINI_SERVER_JAR` when that is set. Otherwise the plugin copies the bundled
+  jar into the environment, to `~/.cache/xini-intellij/server/<digest>/xini-lsp-all.jar` in the home directory of the
+  environment's user. `<digest>` identifies the server build: the copy is made once per build and reused afterwards.
+  Older copies may be deleted at any time.
+- Both variables are read from the environment, for example from `containerEnv` or `remoteEnv` of
+  `devcontainer.json`, not from the IDE's machine, and must be absolute paths in the environment's syntax.
+- The server's working directory is the project's base directory.
+
+A path of the IDE's machine is never used for a project in another environment.
+
+The plugin reaches the environment through the IntelliJ Platform's environment API (Eel). In IntelliJ IDEA 2026.2 that
+API is marked `@ApiStatus.Experimental`, and the JetBrains Plugin Verifier reports its use as experimental API usage.
+The plugin uses `EelProviderUtil.getEelDescriptor(Project)` and `toEelApiBlocking`, `LocalEelDescriptor`,
+`EelApi.getPlatform` and `getUserInfo().getHome()`, `EelExecApi.environmentVariables` and `findExeFilesInPath`,
+`EelPath.parse`, and `EelNioBridgeServiceKt.asNioPath` and `asEelPath`. It does not use `EelPathUtils`, which is
+`@ApiStatus.Internal`; the jar is copied with standard `java.nio.file.Files` calls on the platform's view of the
+environment's file system.
+
+### Errors
+
+A configured but missing override is reported instead of falling back to the default. If Java or the jar cannot be
+found, the client appears as terminated in the Language Services widget and the IDE log contains the path error. The
+project must be trusted before the platform starts the server.
+
+## Supported features
+
+The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlighting, document structure and
+breadcrumbs, folding, quick documentation on hover, go to declaration, find usages, the occurrences of the name under
+the caret, and whole-file or selection reformatting. The server does not provide completion, rename or code actions.
+
+Semantic highlighting relies on the file keeping the plain-text language; the XINI file type is a plain file type for
+that reason.
+
+## Semantic colours
+
+The server colours XINI through semantic tokens. The plugin maps every token to a colour-scheme entry of its own,
+listed under **Settings | Editor | Color Scheme | XINI** with a preview of a small server configuration. Each entry
+inherits the colour of the Java element that plays the same role, so a colour scheme that colours Java colours XINI the
+same way, and a user changes an entry there only where XINI should differ from Java. The one exception is the scheme
+"GitHub Dark (Material)": it leaves several Java elements at the plain text colour, so the plugin brings its own colours
+for keys, parameters, enum names, function and method calls, module paths and attributes there.
+
+The Java entries are named by their scheme names, with the same fallback the Java plugin gives them; the plugin
+loads no class of the Java plugin and does not depend on it. A scheme that colours a Java element explicitly, as
+themes such as Material Theme UI do, therefore colours its XINI counterpart too; an IDE without Java falls back to the
+language defaults.
+
+| XINI element | Token from the server | XINI entry | Inherits from Java | Why |
+| --- | --- | --- | --- | --- |
+| section name and read, extern capability | `namespace` | `XINI_SECTION` | Class name | a section declares a named structure, like a class |
+| key name and key read | `property` | `XINI_KEY` | Instance field | a key is a field declared in its section |
+| directive (`#xini`, `#include`, `#if` ...) | `macro` | `XINI_DIRECTIVE` | Annotation name | Java has no preprocessor; annotations are its metadata |
+| attribute (`@deprecated`), its `@` and its name | `decorator` | `XINI_DECORATOR` | Annotation name | the same sign as in Java |
+| modifier (`secret`, `final`, `open` ...) | `modifier` | `XINI_MODIFIER` | Keyword | Java's modifiers are keywords |
+| keyword (`unit`, `fn`, `check`, `let` ...) | `keyword` | `XINI_KEYWORD` | Keyword | |
+| string, template, bare value | `string` | `XINI_STRING` | String | |
+| number, amount of a quantity | `number` | `XINI_NUMBER` | Number | |
+| unit name, declared, used or built in | `unit` | `XINI_UNIT` | Constant (static final field) | Java colours enum constants with it |
+| comment | `comment` | `XINI_COMMENT` | Line comment | |
+| operator, `:` and `=` | `operator` | `XINI_OPERATOR` | Operator sign | |
+| function declaration | `function` + `declaration` | `XINI_FUNCTION_DECLARATION` | Method declaration | |
+| function call | `function` | `XINI_FUNCTION_CALL` | Method call | |
+| method declaration | `method` + `declaration` | `XINI_FUNCTION_DECLARATION` | Method declaration | |
+| method call | `method` | `XINI_METHOD_CALL` | Method call | |
+| module path before `::` | `module` | `XINI_MODULE` | none; the default identifier | Java gives package names that colour |
+| parameter, declared or read | `parameter` | `XINI_PARAMETER` | Parameter | |
+| local variable, declared or read | `variable` | `XINI_LOCAL_VARIABLE` | Local variable | |
+| `_` as a pattern or placeholder | `wildcard` | `XINI_WILDCARD` | Parameter, through `XINI_PARAMETER` | it binds no variable |
+| constant, declared or read | `variable` + `readonly` | `XINI_CONSTANT` | Constant (static final field) | a `const` is a constant |
+| built-in type (`int`, `string`, `List` ...) | `type` + `defaultLibrary` | `XINI_BUILTIN_TYPE` | Keyword | Java's primitive types are keywords |
+| quantity type, type alias | `type` | `XINI_TYPE` | Class name | |
+| struct | `struct` | `XINI_STRUCT` | Record name | a struct is a record of named values |
+| enum | `enum` | `XINI_ENUM` | Enum name | |
+| enum variant, declared or used | `enumMember` | `XINI_ENUM_MEMBER` | Constant (static final field) | |
+
+The Java entries in turn inherit the language defaults (**Language Defaults | Classes | Class name**, **Instance
+field**, **Static field**, **Identifiers | Function declaration**, **Function call**, **Metadata**, **Keyword**,
+**String**, **Number**, **Line comment** and **Operator sign**). Token types the server does not send keep the
+platform's colour, with `unit` still mapped to a static `enumMember` there.
+
+The server sends key declarations and key reads, and section declarations and section reads, with the same token type
+and no modifier, so each pair shares one entry.
+
+## `.ini` files
+
+The plugin claims `.xini` files only, because other programs use `.ini` for files that are not XINI. To have `.ini`
+files served, open **Settings | Editor | File Types**, select **XINI** and add `*.ini` to its file name patterns. The
+plugin then starts the server for every file name mapped to the XINI file type. The IDE caches the mapping for a running
+server: after changing the association, restart the language server from the Tools menu or restart the IDE.
+
+## Troubleshooting
+
+Enable the `#com.intellij.platform.lsp` log category under **Help | Diagnostic Tools | Debug Log Settings**. The log
+shows process-start failures and server standard error; the Language Services widget shows the client state.
+
+## Manual verification
+
+After installing the archive in IntelliJ IDEA 2026.2 or newer, in a trusted project:
+
+- create `app.xini` with this content, the conformance case `quantity-for-int` of
+  `xini-conformance/src/test/resources/conformance/core/quantity/literals/literals.diagnostics.corpus` followed by one
+  valid entry:
+
+  ```text
+  #xini 1
+  unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+  unit Health: int { hp = 1, heart = 2hp }
+  x: int = 40t
+  wait: Ticks = 2sec
+  ```
+
+- confirm exactly one diagnostic, `XINI1102`, on `40t` in line 4;
+- confirm that `sec` in `2sec` has the colour of **XINI | Values | Unit**, by default the colour of a Java constant,
+  and that the key names `x` and `wait` have the colour of a Java instance field;
+- open **Settings | Editor | Color Scheme | XINI** and confirm that the preview shows every entry and that changing
+  **Structure | Key** recolours the key names in the editor;
+- confirm that hovering over `sec` shows quick documentation for the unit;
+- confirm that the Structure view lists the entries; and
+- run the JetBrains Plugin Verifier against the archive and IntelliJ IDEA 2026.2, then confirm it reports no
+  compatibility errors.

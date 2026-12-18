@@ -1,0 +1,11 @@
+===
+final-segment-in-help
+:error
+===
+#xini 1
+required a.long_key
+---
+file complete=true
+entry a.long_key written=[required] effective=[required] value=<none>
+error XINI1319 2:10
+error XINI1310 2:10

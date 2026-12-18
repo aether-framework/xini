@@ -1,0 +1,22 @@
+error[XINI1503]: module names `app.Base` and `app.base` differ only by case
+ --> mem:/b.xini:2:9
+  |
+2 | #module app.Base
+  |         ^^^^^^^^ this name
+ ::: mem:/a.xini:2:9
+  |
+2 | #module app.base
+  |         -------- differs only by case from this name
+  |
+  | = note: mem:/b.xini is included from here
+ ::: mem:/input.xini:3:10
+  |
+3 | #include 'b.xini'
+  |          --------
+  | = note: mem:/a.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'a.xini'
+  |          --------
+  | = help: module names are compared exactly; use one spelling for one module and distinct names otherwise
+  | = note: in file included from mem:/input.xini:3:10

@@ -1,0 +1,4 @@
+#xini 1
+#module app.a
+#include 'b.xini'
+override value = ${ 3 }

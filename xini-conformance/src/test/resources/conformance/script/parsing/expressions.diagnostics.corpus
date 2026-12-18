@@ -1,0 +1,347 @@
+===
+closure-without-parameters
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = || 1; f() }
+---
+===
+closure-parameters
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = |a: int, b: int| a + b; f(1, 2) }
+---
+===
+closure-typed-block
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = |a: int| -> int { a * 2 }; f(2) }
+---
+===
+closure-pattern-parameter
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let f = |(a, b): (int, int)| a + b; f((1, 2)) }
+---
+===
+jumps
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f(n: int) -> int {
+        for i in 0..n {
+            if i == 2 { continue; }
+            if i == 3 { break; }
+        }
+        let v = loop { break 5; };
+        return v + n;
+    }
+}
+
+---
+===
+return-without-value
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f() { return; }
+}
+
+---
+===
+coalesce
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a: int? = None; a ?? 1 }
+---
+===
+coalesce-right-associative
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a: int? = None; let b: int? = None; a ?? b ?? 1 }
+---
+===
+field-access
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int }
+}
+x = ${ let p = P { x: 1 }; p.x }
+---
+===
+method-call
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ "ab".len() }
+---
+===
+method-call-type-arguments
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ 5.to<long>() }
+---
+===
+quoted-segment
+:ok
+===
+#xini 1
+#scripts allow
+"a b" = 1
+x = ${ self."a b" }
+---
+===
+raw-quoted-segment
+:ok
+===
+#xini 1
+#scripts allow
+"a b" = 1
+x = ${ self.'a b' }
+---
+===
+tuple-field
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let t = (1, 2); t.1 }
+---
+===
+call-trailing-comma
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ min(1, 2,) }
+---
+===
+index
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ [1, 2][0] }
+---
+===
+question-mark
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn f(r: Result<int, string>) -> Result<int, string> { let v = r?; Ok(v) }
+}
+
+---
+===
+literals
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = 1; let b = 1.5; let c = 30s; let d = 512MiB; let e = true; let g = false; let h = "s"; let i = 'r'; 0 }
+---
+warning XINI2801 3:12
+warning XINI2801 3:23
+warning XINI2801 3:36
+warning XINI2801 3:49
+warning XINI2801 3:65
+warning XINI2801 3:79
+warning XINI2801 3:94
+warning XINI2801 3:107
+===
+text-blocks
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = """
+    one
+    """; let b = '''
+    two
+    '''; 0 }
+---
+warning XINI2801 3:12
+warning XINI2801 5:14
+===
+anchors
+:ok
+===
+#xini 1
+#scripts allow
+a = 1
+[s]
+b = 2
+[s.t]
+c = ${ super.b + root.a + self.d }
+d = 3
+---
+===
+qualified-variant
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    enum Shape { Dot }
+}
+x = ${ let s = Shape::Dot; 0 }
+---
+warning XINI2801 6:12
+===
+unit-grouping-tuple
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let u = (); let g = (1); let t = (1, 2,); g }
+---
+warning XINI2801 3:12
+warning XINI2801 3:37
+===
+one-element-tuple
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let t = (1,); 0 }
+---
+warning XINI2801 3:12
+error XINI2100 3:19
+===
+lists
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = [1, 2,]; let b: List<int> = []; 0 }
+---
+warning XINI2801 3:12
+warning XINI2801 3:29
+===
+maps
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a: Map<string, int> = [:]; let b = ["a": 1, "b": 2,]; 0 }
+---
+warning XINI2801 3:12
+warning XINI2801 3:43
+===
+struct-literal
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int, y: int }
+}
+x = ${ let y = 2; let p = P { x: 1, y, }; p.x }
+---
+===
+struct-literal-base
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { x: int, y: int }
+}
+x = ${ let b = P { x: 1, y: 2 }; let p = P { x: 3, ..b }; p.y }
+---
+===
+if-else-chain
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a = 2; if a == 1 { 1 } else if a == 2 { 2 } else { 3 } }
+---
+===
+if-let
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let a: int? = Some(1); if let Some(v) = a { v } else { 0 } }
+---
+===
+match-guard-and-commas
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 3 { 1 => 10, n if n > 2 => { n } _ => 0 } }
+---
+===
+match-last-arm-comma
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ match 3 { 1 => 10, _ => 0, } }
+---
+===
+loop
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut i = 0; loop { i += 1; if i > 3 { break; } } i }
+---
+===
+while
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut i = 0; while i < 3 { i += 1; } i }
+---
+===
+while-let
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut a: int? = Some(1); while let Some(v) = a { a = None; } 0 }
+---
+warning XINI2801 3:50
+===
+for-range
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut s = 0; for i in 0..3 { s += i; } for j in 1..=2 { s += j; } s }
+---
+===
+for-list
+:ok
+===
+#xini 1
+#scripts allow
+x = ${ let mut s = 0; for v in [1, 2] { s += v; } s }
+---

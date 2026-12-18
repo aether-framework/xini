@@ -1,0 +1,5 @@
+error[XINI2512]: a quoted path segment must be a plain string literal
+ --> mem:/input.xini:9:13
+  |
+9 | v = ${ self."a\q" }
+  |             ^^^^^

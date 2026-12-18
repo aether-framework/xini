@@ -1,0 +1,4 @@
+#xini 1
+[h]
+b: u8 = ${HOSTVAL}
+c: int = ${HOSTSTR}

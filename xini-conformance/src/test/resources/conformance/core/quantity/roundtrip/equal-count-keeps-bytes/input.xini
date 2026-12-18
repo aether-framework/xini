@@ -1,0 +1,5 @@
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+mixed: Ticks = 1minute30sec
+fraction: Ticks = 2.5sec
+grouped: Ticks = 1_000t

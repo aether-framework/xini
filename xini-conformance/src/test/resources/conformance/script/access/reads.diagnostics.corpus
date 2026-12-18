@@ -1,0 +1,383 @@
+===
+section-root
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ root.server }
+---
+error XINI2308 9:8
+===
+section-self
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ self }
+---
+error XINI2308 9:8
+===
+section-root-alone
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ root }
+---
+error XINI2308 9:8
+===
+section-super
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ super }
+---
+error XINI2308 9:8
+===
+case-mismatch
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ super.Port }
+---
+error XINI2501 9:8
+===
+misspelt-key
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ root.server.prot }
+---
+error XINI2501 9:8
+===
+unknown-section
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ root.zzzzzz.a.b }
+---
+error XINI2501 9:8
+===
+unknown-function
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ root.server.zzzzzz(1) }
+---
+error XINI2501 9:8
+===
+super-above-root
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ super.super.super.port }
+---
+error XINI2503 9:8
+===
+super-above-root-alone
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ super.super.super }
+---
+error XINI2503 9:8
+===
+quoted-segment-interpolated
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ self."a\{1}" }
+---
+error XINI2512 9:13
+===
+quoted-segment-escape
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ self."a\q" }
+---
+error XINI2512 9:13
+===
+check-is-no-value
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ root.server.positive }
+---
+error XINI2507 9:8
+===
+bare-name
+:error
+===
+#xini 1
+#scripts allow
+[server]
+port: int = 8080
+max-conn: int = 100
+fn twice(x: int) -> int = x * 2
+check positive = self.port > 0
+[server.tls]
+v = ${ port + 1 }
+---
+error XINI2201 9:8
+===
+key-has-no-field
+:error
+===
+#xini 1
+#scripts allow
+[x]
+a: int = 1
+[x.a]
+b: string = "two"
+[s]
+get: int = 1
+has: int = 2
+port: int = 3
+[plain]
+port: int = 4
+[t]
+v = ${ (root.x.a).b }
+---
+error XINI2209 14:19
+===
+key-has-no-member
+:error
+===
+#xini 1
+#scripts allow
+[x]
+a: int = 1
+[x.a]
+b: string = "two"
+[s]
+get: int = 1
+has: int = 2
+port: int = 3
+[plain]
+port: int = 4
+[t]
+v = ${ root.x.a.c }
+---
+error XINI2209 14:17
+===
+super-in-root-section
+:error
+===
+#xini 1
+#scripts allow
+a: int = 1
+b: int = ${ super.a }
+---
+error XINI2503 4:13
+===
+no-adaptation-of-a-read
+:error
+===
+#xini 1
+#scripts allow
+i: int = 1
+a: long = ${ 1 }
+b: long = ${ let i: int = 1; i }
+c: long = ${ self.i }
+---
+error XINI2301 5:14
+error XINI2301 6:14
+===
+undeclared-read-in-match
+:ok
+===
+#xini 1
+#scripts allow
+mode = "dev"
+level: string = ${ match self.mode { "dev" => "debug", _ => "info" } }
+---
+===
+deprecated-once-per-site
+:ok
+===
+#xini 1
+#scripts allow
+deprecated("use new") old = 1
+deprecated("no more") fn f() -> int = 1
+v: int = ${ self.old + self.old + self.f() }
+---
+warning XINI1312 5:13
+warning XINI1312 5:24
+warning XINI1312 5:35
+===
+mut-fn-as-value
+:error
+===
+#xini 1
+#scripts allow
+fn f(x: int) -> int = x
+mut fn m() { }
+v: int = ${ self.m }
+---
+warning XINI2610 4:8
+error XINI2618 5:13
+===
+argument-type
+:error
+===
+#xini 1
+#scripts allow
+fn f(x: int) -> int = x
+v: int = ${ self.f("x") }
+---
+error XINI2301 4:20
+===
+inactive-key
+:error
+===
+#xini 1
+#scripts allow
+[server]
+#if false
+port: int = 1
+#endif
+[t]
+v: int = ${ root.server.port }
+---
+error XINI2501 8:13
+===
+inactive-section
+:error
+===
+#xini 1
+#scripts allow
+v: int = ${ root.z.k }
+#if false
+[z]
+k: int = 1
+fn g() -> int = 1
+#endif
+---
+error XINI2501 3:13
+===
+inactive-section-function
+:error
+===
+#xini 1
+#scripts allow
+v: int = ${ root.z.g() }
+#if false
+[z]
+k: int = 1
+fn g() -> int = 1
+#endif
+---
+error XINI2501 3:13
+===
+inactive-quoted-section
+:error
+===
+#xini 1
+#scripts allow
+v: int = ${ root."a b".c.g() }
+#if false
+["a b".c]
+k: int = 1
+fn g() -> int = 1
+#endif
+---
+error XINI2501 3:13
+===
+deprecated-local-mark
+:ok
+===
+#xini 1
+#scripts allow
+local deprecated("own") k: int = 4
+v: int = ${ self.k }
+---
+warning XINI1312 4:13

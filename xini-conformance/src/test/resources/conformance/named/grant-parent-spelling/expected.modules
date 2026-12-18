@@ -1,0 +1,2 @@
+module app.base mem:/conf/base.xini 2:9
+module app.prod mem:/input.xini 2:9

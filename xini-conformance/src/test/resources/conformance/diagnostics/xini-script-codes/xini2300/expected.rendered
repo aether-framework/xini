@@ -1,0 +1,11 @@
+error[XINI2300]: type exceeds a structural limit
+ --> mem:/input.xini:3:280
+  |
+3 | ... m); let o = (n, n); let p = (o, o); let q = (p, p); let r = (q, q); let s = (r, r); 1 } }
+  |                                                                 ^^^^^^
+
+warning[XINI2801]: unused variable `s`
+ --> mem:/input.xini:3:292
+  |
+3 | ... m); let o = (n, n); let p = (o, o); let q = (p, p); let r = (q, q); let s = (r, r); 1 } }
+  |                                                                             ^

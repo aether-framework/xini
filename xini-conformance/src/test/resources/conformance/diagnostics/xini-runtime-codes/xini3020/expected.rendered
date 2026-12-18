@@ -1,0 +1,10 @@
+error[XINI3020]: `db.pw` is secret and cannot be read from a value that is not `secret`
+ --> mem:/input.xini:5:26
+  |
+5 | fn size() -> int = match root.get("db.pw") { Some(Value::Text(t)) => t.len(), _ => 0 }
+  |                          ^^^^^^^^^^^^^^^^^
+  |
+  | = note: while evaluating probe.v
+  | = note: read by getString("probe.v")
+  | = note: in `<closure>`
+  | = note: in `<main>` at mem:/input.xini:7:13

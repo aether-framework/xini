@@ -1,0 +1,4 @@
+a.millis = long 1767225600000
+a.now = offsetdatetime 2026-01-01T00:00Z
+a.r = int 74
+a.home = string /home/case

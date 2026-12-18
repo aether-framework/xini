@@ -1,0 +1,5 @@
+error[XINI2210]: enum variants are written qualified: `Mode::Low`
+ --> mem:/input.xini:4:8
+  |
+4 | v = ${ Low }
+  |        ^^^

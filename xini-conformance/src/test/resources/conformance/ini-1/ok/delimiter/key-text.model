@@ -1,0 +1,9 @@
+	indent size	0	=2
+	max-connections	0	=5
+	a.b.c	0	=1
+	"quoted"	0	=1
+	'k'	0	=2
+	key]x	0	=3
+	k[]	0	=4
+	\u{00FC}ber	0	=5
+	\u{1F600}	0	=\u{1F600}

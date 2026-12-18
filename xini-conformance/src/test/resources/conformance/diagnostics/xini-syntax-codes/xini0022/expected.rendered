@@ -1,0 +1,5 @@
+warning[XINI0022]: key `@secret` has no `=`; it is stored without a value
+ --> mem:/input.ini:1:1
+  |
+1 | @secret
+  | ^^^^^^^

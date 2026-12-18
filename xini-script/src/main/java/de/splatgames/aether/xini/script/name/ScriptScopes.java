@@ -1,0 +1,633 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.script.name;
+
+import de.splatgames.aether.nodes.analysis.Name;
+import de.splatgames.aether.nodes.analysis.NameSuggestions;
+import de.splatgames.aether.nodes.analysis.Resolution;
+import de.splatgames.aether.nodes.analysis.scope.Scope;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.header.ModuleName;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Resolves script declarations through immutable per-file scope chains.
+ *
+ * <p>Each analysed file owns a frozen prelude, import, and file scope. File declarations shadow imports, imports shadow
+ * the currently empty prelude, and imports are never re-exported. Qualified lookup uses a precomputed map containing
+ * only module declarations visible from the requesting file.
+ *
+ * <h2>Equality</h2>
+ * Framework scopes have identity equality and are derived state. Equality and hashing therefore use the declaration,
+ * import, span, export, and module maps from which the scopes were built.
+ *
+ * <h2>Thread safety</h2>
+ * Instances are immutable and thread-safe. Every retained framework scope is frozen before publication.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Experimental
+public final class ScriptScopes {
+    /**
+     * Maximum source-order candidates ranked for one missing-name suggestion.
+     */
+    @ApiStatus.Internal
+    public static final int MAX_SUGGESTION_CANDIDATES = 256;
+    /**
+     * Shared empty result.
+     */
+    @NotNull private static final ScriptScopes EMPTY = new ScriptScopes(List.of(), Map.of(), Map.of(), Map.of(),
+            Map.of(), Map.of());
+    /**
+     * Analysed files in source-graph post-order.
+     */
+    @NotNull private final List<ResourceId> analysedFiles;
+    /**
+     * Own symbols and accepted items by file, in declaration order.
+     */
+    @NotNull private final Map<ResourceId, List<XiniSymbol>> declarations;
+    /**
+     * Accepted import bindings by file, in source order.
+     */
+    @NotNull private final Map<ResourceId, List<XiniSymbol.Import>> imports;
+    /**
+     * Declaration name spans.
+     */
+    @NotNull private final Map<XiniSymbol, Span> spans;
+    /**
+     * Public exports by file, in source order.
+     */
+    @NotNull private final Map<ResourceId, List<XiniSymbol>> exports;
+    /**
+     * Visible unique module targets by viewer and module name.
+     */
+    @NotNull private final Map<ResourceId, Map<ModuleName, ResourceId>> modules;
+    /**
+     * Own item declarations by file, name, and namespace for qualified lookup.
+     */
+    @NotNull private final Map<ResourceId, Map<QualifiedName, XiniSymbol.Item>> declarationIndex;
+    /**
+     * Exported item declarations by file, name, and namespace for qualified lookup.
+     */
+    @NotNull private final Map<ResourceId, Map<QualifiedName, XiniSymbol.Item>> exportIndex;
+    /**
+     * Export candidates by file and namespace for qualified-name suggestions.
+     */
+    @NotNull private final Map<ResourceId, Map<XiniNamespace, List<XiniSymbol>>> exportCandidates;
+    /**
+     * Derived final scope in each file's chain.
+     */
+    @NotNull private final Map<ResourceId, Scope<XiniSymbol>> scopes;
+
+    /**
+     * Copies stable data and builds all frozen scope chains.
+     *
+     * @param analysedFiles analysed files in graph post-order
+     * @param declarations own symbols and accepted items by file
+     * @param imports accepted import bindings by file
+     * @param spans name spans by symbol
+     * @param exports public accepted declarations by file
+     * @param modules unique visible module targets by viewer
+     * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
+     */
+    private ScriptScopes(@NotNull final List<ResourceId> analysedFiles,
+                         @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
+                         @NotNull final Map<ResourceId, List<XiniSymbol.Import>> imports,
+                         @NotNull final Map<XiniSymbol, Span> spans,
+                         @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
+                         @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules) {
+        this.analysedFiles = List.copyOf(Objects.requireNonNull(analysedFiles, "analysedFiles"));
+        this.declarations = copyListMap(declarations, "declarations");
+        this.imports = copyListMap(imports, "imports");
+        this.spans = copyMap(spans, "spans");
+        this.exports = copyListMap(exports, "exports");
+        this.modules = copyNestedMap(modules, "modules");
+        this.declarationIndex = itemIndex(this.declarations);
+        this.exportIndex = itemIndex(this.exports);
+        this.exportCandidates = exportCandidates(this.exports);
+        final Map<ResourceId, Scope<XiniSymbol>> builtScopes = new LinkedHashMap<>();
+        final Scope<XiniSymbol> prelude = Scope.<XiniSymbol>root().freeze();
+        for (final ResourceId file : this.analysedFiles) {
+            final Scope<XiniSymbol> importScope = prelude.child();
+            for (final XiniSymbol.Import binding : this.imports.getOrDefault(file, List.of())) {
+                importScope.declare(binding);
+            }
+            importScope.freeze();
+            final Scope<XiniSymbol> fileScope = importScope.child();
+            for (final XiniSymbol declaration : this.declarations.getOrDefault(file, List.of())) {
+                fileScope.declare(declaration);
+            }
+            builtScopes.put(file, fileScope.freeze());
+        }
+        this.scopes = Collections.unmodifiableMap(builtScopes);
+    }
+
+    /**
+     * Returns an empty scope result.
+     *
+     * @return shared immutable empty result
+     */
+    @NotNull
+    public static ScriptScopes empty() {
+        return EMPTY;
+    }
+
+    /**
+     * Creates scope data from analysis-owned declarations and routing maps.
+     *
+     * <p>This factory is public only for the query implementation. Callers normally obtain an instance from
+     * {@link de.splatgames.aether.xini.script.XiniScriptQueries#SCOPES}.
+     *
+     * @param analysedFiles analysed files in graph post-order
+     * @param declarations own symbols and accepted items by file, and the quantity items of files without scripts
+     * @param imports accepted import bindings by file
+     * @param spans name spans by symbol
+     * @param exports public accepted declarations by file, quantity items included
+     * @param modules unique visible module targets by viewer
+     * @return immutable scope result
+     * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static ScriptScopes create(@NotNull final List<ResourceId> analysedFiles,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol.Import>> imports,
+                                      @NotNull final Map<XiniSymbol, Span> spans,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
+                                      @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules) {
+        return new ScriptScopes(analysedFiles, declarations, imports, spans, exports, modules);
+    }
+
+    /**
+     * Returns analysed files in source-graph post-order.
+     *
+     * @return immutable file list
+     */
+    @NotNull
+    @Unmodifiable
+    public List<ResourceId> analysedFiles() {
+        return this.analysedFiles;
+    }
+
+    /**
+     * Returns the frozen final scope of an analysed file.
+     *
+     * @param file file identity
+     * @return file scope, or {@code null} when the file was not analysed
+     * @throws NullPointerException if {@code file} is {@code null}
+     */
+    @Nullable
+    public Scope<XiniSymbol> fileScope(@NotNull final ResourceId file) {
+        return this.scopes.get(Objects.requireNonNull(file, "file"));
+    }
+
+    /**
+     * Resolves one unqualified name through the file, import, and prelude tiers.
+     *
+     * @param file requesting file
+     * @param name source spelling; dotted symbol names remain exact and other names are normalized to NFC
+     * @param namespace requested namespace
+     * @return complete framework resolution and the tier that answered it
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public Lookup resolve(@NotNull final ResourceId file, @NotNull final String name,
+                          @NotNull final XiniNamespace namespace) {
+        Objects.requireNonNull(file, "file");
+        final Name normalized = normalizedName(name);
+        Objects.requireNonNull(namespace, "namespace");
+        final Scope<XiniSymbol> scope = this.scopes.get(file);
+        if (scope == null) {
+            return new Lookup(new Resolution.NotFound<>(normalized, List.of()), null);
+        }
+        final Resolution<XiniSymbol> resolution = scope.resolve(normalized, namespace);
+        return new Lookup(resolution, edgeOf(resolution));
+    }
+
+    /**
+     * Finds a unique module visible from one file.
+     *
+     * @param viewer requesting file
+     * @param module requested module name
+     * @return target file, or {@code null} when absent, duplicated, or invisible
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Nullable
+    public ResourceId module(@NotNull final ResourceId viewer, @NotNull final ModuleName module) {
+        Objects.requireNonNull(viewer, "viewer");
+        Objects.requireNonNull(module, "module");
+        return this.modules.getOrDefault(viewer, Map.of()).get(module);
+    }
+
+    /**
+     * Lists the unique modules visible from one file.
+     *
+     * <p>Public only for the type checker, which suggests an import from these modules.
+     *
+     * @param viewer requesting file
+     * @return module names and their files, unmodifiable; empty when the file sees no module
+     * @throws NullPointerException if {@code viewer} is {@code null}
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public @Unmodifiable Map<ModuleName, ResourceId> visibleModules(@NotNull final ResourceId viewer) {
+        Objects.requireNonNull(viewer, "viewer");
+        return this.modules.getOrDefault(viewer, Map.of());
+    }
+
+    /**
+     * Reports whether a requested visible module is eligible for script analysis.
+     *
+     * @param viewer requesting file
+     * @param module requested module name
+     * @return whether the unique target exists and was analysed
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public boolean moduleAnalysed(@NotNull final ResourceId viewer, @NotNull final ModuleName module) {
+        final ResourceId target = this.module(viewer, module);
+        return target != null && this.scopes.containsKey(target);
+    }
+
+    /**
+     * Resolves one exported name from a visible module.
+     *
+     * <p>A file that names its own module finds its private items too, since they are private to the file itself.
+     *
+     * <p>A missing result ranks at most {@value #MAX_SUGGESTION_CANDIDATES} source-order exports of its namespace. A
+     * file whose scripts are not analysed answers for its quantity items, which exist in every permission mode.
+     *
+     * @param viewer requesting file
+     * @param module requested module name
+     * @param name source spelling to normalize to NFC
+     * @param namespace requested namespace
+     * @return qualified lookup outcome
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public Lookup resolveQualified(@NotNull final ResourceId viewer, @NotNull final ModuleName module,
+                                   @NotNull final String name, @NotNull final XiniNamespace namespace) {
+        return this.resolveQualified(viewer, module, name, namespace, true);
+    }
+
+    /**
+     * Resolves one exported name without calculating suggestions for a missing result.
+     *
+     * <p>Internal callers use this form when they discard suggestions while checking a different namespace or
+     * extracting a declaration identity.
+     *
+     * @param viewer requesting file
+     * @param module requested module name
+     * @param name source spelling to normalize to NFC
+     * @param namespace requested namespace
+     * @return qualified lookup outcome without missing-name suggestions
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public Lookup resolveQualifiedWithoutSuggestions(@NotNull final ResourceId viewer, @NotNull final ModuleName module,
+                                                     @NotNull final String name,
+                                                     @NotNull final XiniNamespace namespace) {
+        return this.resolveQualified(viewer, module, name, namespace, false);
+    }
+
+    /**
+     * Resolves a qualified name with an optional bounded suggestion ranking.
+     *
+     * @param viewer requesting file
+     * @param module requested module name
+     * @param name source spelling to normalize to NFC
+     * @param namespace requested namespace
+     * @param includeSuggestions whether a missing result ranks export candidates
+     * @return qualified lookup outcome
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    private Lookup resolveQualified(@NotNull final ResourceId viewer, @NotNull final ModuleName module,
+                                    @NotNull final String name, @NotNull final XiniNamespace namespace,
+                                    final boolean includeSuggestions) {
+        final Name normalized = normalizedName(name);
+        Objects.requireNonNull(namespace, "namespace");
+        final ResourceId target = this.module(viewer, module);
+        if (target == null || (!this.scopes.containsKey(target)
+                && this.declarationIndex.getOrDefault(target, Map.of()).isEmpty())) {
+            return new Lookup(new Resolution.NotFound<>(normalized, List.of()), null);
+        }
+        final QualifiedName qualified = new QualifiedName(normalized, namespace);
+        final XiniSymbol.Item exported = this.exportIndex.getOrDefault(target, Map.of()).get(qualified);
+        if (exported != null) {
+            return new Lookup(new Resolution.Found<>(exported), XiniEdge.MODULE);
+        }
+        final XiniSymbol.Item privateMatch = this.declarationIndex.getOrDefault(target, Map.of()).get(qualified);
+        if (privateMatch != null && target.equals(viewer)) {
+            // a file may name its own private items through its own module name
+            return new Lookup(new Resolution.Found<>(privateMatch), XiniEdge.MODULE);
+        }
+        if (privateMatch != null) {
+            return new Lookup(new Resolution.Inaccessible<>(privateMatch, "private to " + module), XiniEdge.MODULE);
+        }
+        final List<XiniSymbol> eligible = this.exportCandidates.getOrDefault(target, Map.of())
+                .getOrDefault(namespace, List.of());
+        final List<XiniSymbol> suggestions = includeSuggestions ? NameSuggestions.rank(normalized, eligible)
+                : List.of();
+        return new Lookup(new Resolution.NotFound<>(normalized, suggestions), XiniEdge.MODULE);
+    }
+
+    /**
+     * Returns the name span associated with a declaration or import binding.
+     *
+     * @param symbol symbol to inspect
+     * @return name span, or {@code null} when the symbol is not part of this result
+     * @throws NullPointerException if {@code symbol} is {@code null}
+     */
+    @Nullable
+    public Span spanOf(@NotNull final XiniSymbol symbol) {
+        return this.spans.get(Objects.requireNonNull(symbol, "symbol"));
+    }
+
+    /**
+     * Returns public accepted declarations of one file in source order.
+     *
+     * @param file file identity
+     * @return immutable export list
+     * @throws NullPointerException if {@code file} is {@code null}
+     */
+    @NotNull
+    @Unmodifiable
+    public List<XiniSymbol> exports(@NotNull final ResourceId file) {
+        return this.exports.getOrDefault(Objects.requireNonNull(file, "file"), List.of());
+    }
+
+    /**
+     * Compares stable declarations and routing data, excluding identity-based scopes.
+     *
+     * @param other candidate value
+     * @return whether both results describe the same resolution world
+     */
+    @Override
+    public boolean equals(@Nullable final Object other) {
+        return this == other || (other instanceof final ScriptScopes that
+                && this.analysedFiles.equals(that.analysedFiles) && this.declarations.equals(that.declarations)
+                && this.imports.equals(that.imports) && this.spans.equals(that.spans)
+                && this.exports.equals(that.exports) && this.modules.equals(that.modules));
+    }
+
+    /**
+     * Returns a deterministic structural hash of stable declaration data.
+     *
+     * @return complete content hash
+     */
+    @Override
+    public int hashCode() {
+        int result = this.analysedFiles.hashCode();
+        result = 31 * result + this.declarations.hashCode();
+        result = 31 * result + this.imports.hashCode();
+        result = 31 * result + this.spans.hashCode();
+        result = 31 * result + this.exports.hashCode();
+        return 31 * result + this.modules.hashCode();
+    }
+
+    /**
+     * Returns a bounded summary without declaration names or values.
+     *
+     * @return analysed-file and export counts
+     */
+    @NotNull
+    @Override
+    public String toString() {
+        int exportCount = 0;
+        for (final List<XiniSymbol> fileExports : this.exports.values()) {
+            exportCount += fileExports.size();
+        }
+        return "ScriptScopes[" + this.analysedFiles.size() + " files, " + exportCount + " exports]";
+    }
+
+    /**
+     * Normalizes a script item spelling while preserving dotted ASCII conditional-symbol names.
+     *
+     * @param name source spelling
+     * @return framework name used for lookup
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    @NotNull
+    private static Name normalizedName(@NotNull final String name) {
+        Objects.requireNonNull(name, "name");
+        return Name.of(name.indexOf('.') >= 0 ? name : ScriptIdentifiers.normalize(name));
+    }
+
+    /**
+     * Identifies the scope tier represented by a resolution result.
+     *
+     * @param resolution framework resolution
+     * @return lookup edge, or {@code null} for a missing name
+     */
+    @Nullable
+    private static XiniEdge edgeOf(@NotNull final Resolution<XiniSymbol> resolution) {
+        if (resolution instanceof final Resolution.Found<XiniSymbol> found) {
+            return found.symbol() instanceof XiniSymbol.Import ? XiniEdge.IMPORT : XiniEdge.FILE;
+        }
+        if (resolution instanceof final Resolution.Inaccessible<XiniSymbol> inaccessible) {
+            return inaccessible.symbol() instanceof XiniSymbol.Import ? XiniEdge.IMPORT : XiniEdge.FILE;
+        }
+        return null;
+    }
+
+    /**
+     * Indexes item declarations by their file-qualified script names.
+     *
+     * @param source source symbols by file
+     * @return immutable item index
+     */
+    @NotNull
+    private static Map<ResourceId, Map<QualifiedName, XiniSymbol.Item>> itemIndex(
+            @NotNull final Map<ResourceId, List<XiniSymbol>> source) {
+        final Map<ResourceId, Map<QualifiedName, XiniSymbol.Item>> result = new LinkedHashMap<>();
+        for (final Map.Entry<ResourceId, List<XiniSymbol>> entry : source.entrySet()) {
+            final Map<QualifiedName, XiniSymbol.Item> items = new LinkedHashMap<>();
+            for (final XiniSymbol symbol : entry.getValue()) {
+                if (symbol instanceof final XiniSymbol.Item item) {
+                    items.putIfAbsent(new QualifiedName(item.name(), item.namespace()), item);
+                }
+            }
+            result.put(entry.getKey(), Collections.unmodifiableMap(items));
+        }
+        return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * Groups export candidates by namespace for qualified-name suggestions.
+     *
+     * @param source exported symbols by file
+     * @return immutable candidates by file and namespace
+     */
+    @NotNull
+    private static Map<ResourceId, Map<XiniNamespace, List<XiniSymbol>>> exportCandidates(
+            @NotNull final Map<ResourceId, List<XiniSymbol>> source) {
+        final Map<ResourceId, Map<XiniNamespace, List<XiniSymbol>>> result = new LinkedHashMap<>();
+        for (final Map.Entry<ResourceId, List<XiniSymbol>> entry : source.entrySet()) {
+            final Map<XiniNamespace, List<XiniSymbol>> namespaces = new LinkedHashMap<>();
+            for (final XiniSymbol symbol : entry.getValue()) {
+                if (symbol instanceof final XiniSymbol.Item item) {
+                    final List<XiniSymbol> candidates = namespaces.computeIfAbsent(item.namespace(),
+                            ignored -> new ArrayList<>());
+                    if (candidates.size() < MAX_SUGGESTION_CANDIDATES) {
+                        candidates.add(item);
+                    }
+                }
+            }
+            final Map<XiniNamespace, List<XiniSymbol>> immutableNamespaces = new LinkedHashMap<>();
+            for (final Map.Entry<XiniNamespace, List<XiniSymbol>> namespace : namespaces.entrySet()) {
+                immutableNamespaces.put(namespace.getKey(), List.copyOf(namespace.getValue()));
+            }
+            result.put(entry.getKey(), Collections.unmodifiableMap(immutableNamespaces));
+        }
+        return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * Identifies one declaration in a module namespace.
+     *
+     * @param name normalized script name
+     * @param namespace declaration namespace
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private record QualifiedName(@NotNull Name name, @NotNull XiniNamespace namespace) {
+    }
+
+    /**
+     * Copies a map while preserving insertion order.
+     *
+     * @param <K> key type
+     * @param <V> value type
+     * @param source source map
+     * @param parameter parameter name for validation errors
+     * @return immutable insertion-order copy
+     * @throws NullPointerException if the map, a key, or a value is {@code null}
+     */
+    @NotNull
+    private static <K, V> Map<K, V> copyMap(@NotNull final Map<K, V> source,
+                                            @NotNull final String parameter) {
+        Objects.requireNonNull(source, parameter);
+        final Map<K, V> copy = new LinkedHashMap<>();
+        for (final Map.Entry<K, V> entry : source.entrySet()) {
+            copy.put(Objects.requireNonNull(entry.getKey(), parameter + " key"),
+                    Objects.requireNonNull(entry.getValue(), parameter + " value"));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * Copies a map whose values are immutable lists.
+     *
+     * @param <K> key type
+     * @param <V> list element type
+     * @param source source map
+     * @param parameter parameter name for validation errors
+     * @return immutable insertion-order map
+     * @throws NullPointerException if the map, a key, a list, or a list element is {@code null}
+     */
+    @NotNull
+    private static <K, V> Map<K, List<V>> copyListMap(@NotNull final Map<K, List<V>> source,
+                                                      @NotNull final String parameter) {
+        Objects.requireNonNull(source, parameter);
+        final Map<K, List<V>> copy = new LinkedHashMap<>();
+        for (final Map.Entry<K, List<V>> entry : source.entrySet()) {
+            copy.put(Objects.requireNonNull(entry.getKey(), parameter + " key"),
+                    List.copyOf(Objects.requireNonNull(entry.getValue(), parameter + " value")));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * Copies a two-level map while preserving insertion order at both levels.
+     *
+     * @param <K1> outer key type
+     * @param <K2> inner key type
+     * @param <V> value type
+     * @param source source map
+     * @param parameter parameter name for validation errors
+     * @return immutable nested map
+     * @throws NullPointerException if a map, key, or value at either level is {@code null}
+     */
+    @NotNull
+    private static <K1, K2, V> Map<K1, Map<K2, V>> copyNestedMap(
+            @NotNull final Map<K1, Map<K2, V>> source, @NotNull final String parameter) {
+        Objects.requireNonNull(source, parameter);
+        final Map<K1, Map<K2, V>> copy = new LinkedHashMap<>();
+        for (final Map.Entry<K1, Map<K2, V>> entry : source.entrySet()) {
+            copy.put(Objects.requireNonNull(entry.getKey(), parameter + " key"),
+                    copyMap(Objects.requireNonNull(entry.getValue(), parameter + " value"), parameter + " value"));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * Couples a framework resolution with the route that produced it.
+     *
+     * @param resolution complete framework resolution
+     * @param edge route tier, or {@code null} when no declaration was found
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    @ApiStatus.Experimental
+    public record Lookup(@NotNull Resolution<XiniSymbol> resolution, @Nullable XiniEdge edge) {
+        /**
+         * Validates the resolution component.
+         *
+         * @throws NullPointerException if {@code resolution} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Lookup {
+            Objects.requireNonNull(resolution, "resolution");
+        }
+
+        /**
+         * Compares the resolution and route tier structurally.
+         *
+         * @param other candidate value
+         * @return whether both lookups carry the same resolution and route
+         */
+        @Override
+        public boolean equals(@Nullable final Object other) {
+            return this == other || (other instanceof final Lookup that && this.resolution.equals(that.resolution)
+                    && this.edge == that.edge);
+        }
+
+        /**
+         * Hashes the route by its stable ordinal rather than enum identity.
+         *
+         * @return deterministic lookup hash
+         */
+        @SuppressWarnings("EnumOrdinal")
+        @Override
+        public int hashCode() {
+            return 31 * this.resolution.hashCode() + (this.edge == null ? 0 : this.edge.ordinal());
+        }
+    }
+}

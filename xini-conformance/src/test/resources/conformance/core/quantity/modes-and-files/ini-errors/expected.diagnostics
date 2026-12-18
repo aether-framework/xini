@@ -1,0 +1,6 @@
+error XINI1129 mem:/local.ini:1:5
+error XINI1105 mem:/local.ini:2:5
+error XINI1130 mem:/local.ini:3:5
+error XINI1107 mem:/local.ini:4:1
+error XINI1102 mem:/local.ini:5:5
+error XINI1102 mem:/local.ini:6:5

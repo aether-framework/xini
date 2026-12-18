@@ -1,0 +1,9 @@
+warning[XINI1202]: key café is defined again; the last value is used
+ --> mem:/input.ini:2:1
+  |
+1 | café = 1
+  | ---- first defined here
+2 | café = é
+  | ^^^^
+
+warning: 1 warning emitted

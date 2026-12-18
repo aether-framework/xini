@@ -1,0 +1,5 @@
+error[XINI1213]: qualified sections are not supported; write `[remote."origin"]`
+ --> mem:/input.xini:2:9
+  |
+2 | [remote "origin"]
+  |         ^^^^^^^^

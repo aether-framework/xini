@@ -1,0 +1,5 @@
+error[XINI0024]: empty key before `=`
+ --> mem:/input.ini:1:1
+  |
+1 | =
+  | ^

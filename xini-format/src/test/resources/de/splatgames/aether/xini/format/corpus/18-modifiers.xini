@@ -1,0 +1,2 @@
+#xini 1
+deprecated("old") read-only required open k=2

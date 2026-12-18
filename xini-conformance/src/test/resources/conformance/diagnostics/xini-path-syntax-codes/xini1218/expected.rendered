@@ -1,0 +1,5 @@
+warning[XINI1218]: an empty section name selects the root section
+ --> mem:/input.ini:1:1
+  |
+1 | []
+  | ^^

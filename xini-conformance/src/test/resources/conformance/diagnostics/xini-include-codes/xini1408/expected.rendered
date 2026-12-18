@@ -1,0 +1,7 @@
+error[XINI1408]: more than 1 file in one load
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'b.xini'
+  |          ^^^^^^^^
+  |
+  | = help: raise the limit with `LoadLimits.withMaxFiles(int)`

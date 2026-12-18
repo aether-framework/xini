@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+n: int = 5
+check small = self.n < 3

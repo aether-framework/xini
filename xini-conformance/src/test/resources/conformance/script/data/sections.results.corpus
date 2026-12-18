@@ -1,0 +1,73 @@
+===
+section-built-ins
+:ok
+===
+#xini 1
+#scripts allow
+[server]
+host = example.org
+port: int = 8080
+ratio: double = 0.5
+on: boolean = true
+fn helper() -> int = 1
+[server.tls]
+v: int = 1
+[probe]
+keys = ${ root.server.keys() }
+key_count = ${ root.server.keys().len() }
+sections = ${ root.server.sections() }
+has_key = ${ root.has("server.port") }
+has_nested = ${ root.has("server.tls.v") }
+has_missing = ${ root.has("server.nope") }
+get_int = ${ match root.get("server.port") { Some(Value::Int(p)) => p, _ => 0L } }
+get_text = ${ match root.get("server.host") { Some(Value::Text(t)) => t, _ => "-" } }
+get_float = ${ match root.get("server.ratio") { Some(Value::Float(f)) => f, _ => 0.0 } }
+get_bool = ${ match root.get("server.on") { Some(Value::Bool(b)) => b, _ => false } }
+get_missing = ${ match root.get("server.nope") { None => "none", Some(_) => "some" } }
+get_relative = ${ match root.server.get("tls.v") { Some(Value::Int(v)) => v, _ => 0L } }
+---
+probe.keys = List<string> ["host", "port", "ratio", "on"]
+probe.key_count = int 4
+probe.sections = List<string> ["tls"]
+probe.has_key = boolean true
+probe.has_nested = boolean true
+probe.has_missing = boolean false
+probe.get_int = long 8080
+probe.get_text = string example.org
+probe.get_float = double 0.5
+probe.get_bool = boolean true
+probe.get_missing = string none
+probe.get_relative = long 1
+===
+value-variants
+:ok
+===
+#xini 1
+#scripts allow
+[d]
+u: u64 = 18446744073709551615
+small: u8 = 7
+c: char = x
+t: duration = 30s
+s: size = 2KB
+xs: List<int> = [1, 2]
+m: Map<string, int> = {a = 1}
+day: date = 2024-01-02
+[probe]
+u = ${ match root.get("d.u") { Some(Value::UInt(v)) => v.to_string(), _ => "-" } }
+small = ${ match root.get("d.small") { Some(Value::Int(v)) => v, _ => -1L } }
+c = ${ match root.get("d.c") { Some(Value::Char(v)) => v.to_string(), _ => "-" } }
+t = ${ match root.get("d.t") { Some(Value::Duration(v)) => v.as_millis(), _ => -1L } }
+s = ${ match root.get("d.s") { Some(Value::Size(v)) => v.as_bytes(), _ => -1L } }
+xs = ${ match root.get("d.xs") { Some(Value::List(v)) => v.len(), _ => 99 } }
+m = ${ match root.get("d.m") { Some(Value::Map(v)) => v.len(), _ => 99 } }
+day = ${ match root.get("d.day") { Some(Value::Other(v)) => v, _ => "-" } }
+---
+probe.u = string 18446744073709551615
+probe.small = long 7
+probe.c = string x
+probe.t = long 30000
+probe.s = long 2000
+probe.xs = int 2
+probe.m = int 1
+probe.day = string 2024-01-02

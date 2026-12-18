@@ -1,0 +1,3 @@
+stage	module	docs	produces	depends	state	commit	notes
+AT1-architecture-tests	architecture-tests	-	sample		done	-	-
+SYN1-lexer	syntax	-	sample		done	-	-

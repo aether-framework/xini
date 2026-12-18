@@ -1,0 +1,20 @@
+path	title	order	page
+application	Configure a Java application	1	GS-install
+application	Configure a Java application	2	GS-quickstart
+application	Configure a Java application	3	JA-load
+application	Configure a Java application	4	JA-typed
+application	Configure a Java application	5	JA-bind
+author	Write configuration files	1	GS-what
+author	Write configuration files	2	WC-types
+author	Write configuration files	3	WC-units
+author	Write configuration files	4	WC-sections
+author	Write configuration files	5	WC-includes
+author	Write configuration files	6	WC-scripts
+ini	Move an application from INI	1	GS-tut-1
+ini	Move an application from INI	2	WC-migrate
+ini	Move an application from INI	3	LG-levels
+ini	Move an application from INI	4	WC-types
+untrusted	Accept files from users	1	JA-scripts
+untrusted	Accept files from users	2	LG-script-security
+untrusted	Accept files from users	3	JA-limits
+untrusted	Accept files from users	4	JA-isolation

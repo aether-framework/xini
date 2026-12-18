@@ -1,0 +1,45 @@
+===
+char-empty
+:error
+===
+c: char = ""
+---
+c: char = string
+warning XINI0005 1:1
+error XINI1117 1:11
+===
+char-missing
+:error
+===
+c: char =
+---
+c: char = string
+warning XINI0005 1:1
+error XINI1107 1:1
+===
+path-empty
+:error
+===
+p: path = ""
+---
+p: path = string
+warning XINI0005 1:1
+error XINI1113 1:11
+===
+uri-bracket
+:error
+===
+api: uri = http://[::1
+---
+api: uri = string http://[::1
+warning XINI0005 1:1
+error XINI1113 1:12
+===
+string-list
+:error
+===
+s: string = [1]
+---
+s: string = List<int> [1]
+warning XINI0005 1:1
+error XINI1102 1:13

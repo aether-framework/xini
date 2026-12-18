@@ -1,0 +1,7 @@
+#xini 1
+#define MAX 300
+#define S "abc"
+#define B true
+b: u8 = ${MAX}
+c: int = ${S}
+g: int = ${B}

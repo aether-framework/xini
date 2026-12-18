@@ -1,0 +1,19 @@
+warning[XINI1202]: key a is defined again; the last value is used
+ --> mem:/input.ini:3:1
+  |
+1 | a = 1
+  | - first defined here
+2 | b = 2
+3 | a = 3
+  | ^
+
+warning[XINI1202]: key a is defined again; the last value is used
+ --> mem:/input.ini:4:1
+  |
+1 | a = 1
+  | - first defined here
+...
+4 | a = 4
+  | ^
+
+warning: 2 warnings emitted

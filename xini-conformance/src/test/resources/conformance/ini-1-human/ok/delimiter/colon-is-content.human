@@ -1,0 +1,7 @@
+warning[XINI0022]: key host has no `=`; it is stored without a value
+ --> mem:/input.ini:1:1
+  |
+1 | host: example.org
+  | ^^^^^^^^^^^^^^^^^
+
+warning: 1 warning emitted

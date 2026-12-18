@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="install" title="Add XINI to a project">
+    <link-summary>Add the one dependency that XINI needs to a Maven or Gradle build and check that it works.</link-summary>
+    <p>Add XINI to a Java build with one dependency and confirm that your program finds it. You need Java %java% or
+        later and a Maven or Gradle build.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <include from="lib.topic" element-id="prerequisites"/>
+    <p>The following steps add the dependency and run a program that prints the version of the library.</p>
+    <procedure title="Add the dependency and check it" id="add-and-check">
+        <step>
+            <p>Add the facade artifact <code>%facade%</code> to the dependencies of your build. It is the one
+                dependency a program needs to load, read, bind and save configuration files. XINI ships no
+                <code>module-info.java</code>; keep its jars on the class path, as your build tool does by
+                default.</p>
+            <include from="lib.topic" element-id="add-dependency"/>
+        </step>
+        <step>
+            <p>Save the following class in your project. It calls
+                <a href="%api%/de/splatgames/aether/xini/Xini.html"><code>Xini.version()</code></a> and prints the
+                result.</p>
+            <code-block lang="java" src="regions/installProgram.java"/>
+        </step>
+        <step>
+            <p>Build the project and run the class <code>InstallCheck</code>. It prints one line, in which <code>&lt;version&gt;</code> stands
+                for the version of XINI on the class path.</p>
+            <code-block lang="plain text" src="samples/install-output.txt"/>
+            <p>A compile error on <code>Xini</code> means that the dependency is not in the build yet.</p>
+        </step>
+    </procedure>
+    <chapter title="Manage several XINI modules" id="several-modules">
+        <p>A program that also uses the formatter or the isolation module needs more than one XINI artifact. Import
+            the bill of materials <code>%bom%</code> once, and leave out the version of every XINI artifact after
+            it. The following snippet imports it.</p>
+        <include from="lib.topic" element-id="add-bom"/>
+        <p>The facade alone does not need the bill of materials. <a href="stability-levels.topic">Stability levels</a>
+            lists the modules and which of their types are stable.</p>
+    </chapter>
+    <chapter title="Fix an unsupported class file version" id="class-file-version">
+        <p>The program stops at start with <code>UnsupportedClassVersionError</code> and a message such as
+            <code>has been compiled by a more recent version of the Java Runtime (class file version 69.0), this
+            version of the Java Runtime only recognizes class file versions up to</code> a lower number. The JVM that
+            runs the program is older than Java %java%. Run it with a JDK of version %java% or later, and check
+            <code>java -version</code> in the same shell.</p>
+    </chapter>
+    <chapter title="Fix a version error" id="version-error">
+        <p>The call fails with <code>IllegalStateException: the XINI version resource is missing or
+            unreadable</code> when a tool packed the program into one fat jar and dropped the file
+            <path>version.properties</path> of the <code>%facade%</code> jar. Keep that resource in the fat jar,
+            then run the program again.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="read-your-first-configuration.topic">Read your first configuration file</a>
+        </category>
+        <category ref="concepts">
+            <a href="what-xini-is.topic">What XINI is</a>
+        </category>
+        <category ref="tasks">
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-a-configuration-is-loaded" title="How a configuration is loaded">
+    <link-summary>See how a loader turns files into a live configuration and an unchangeable snapshot.</link-summary>
+    <p>A <tooltip term="loader">loader</tooltip> reads one source and every file it includes, checks them all, and
+        publishes the result as a live configuration. Read this to choose between the static facade, a loader of your
+        own, and a <tooltip term="snapshot">snapshot</tooltip>. To load a file, go to
+        <a href="load-a-configuration.topic">Load a configuration</a>.</p>
+    <chapter title="From file to values" id="from-file-to-values">
+        <p>The following diagram shows what happens between the call that loads a file and the first value you read.</p>
+        <code-block lang="plantuml"><![CDATA[
+@startuml
+start
+:Xini.loader();
+:build();
+:load(source);
+:Look up the root;
+:Read and check files;
+if (Any error?) then (yes)
+  :XiniLoadException;
+  stop
+else (no)
+  :XiniConfig, revision 1;
+  :snapshot();
+  stop
+endif
+@enduml
+]]></code-block>
+        <p>A load first looks up the root file. The code
+            <a href="header-and-include-diagnostics.topic#XINI1405"><code>XINI1405</code></a> reports a root that
+            cannot be opened, and the load ends there. Otherwise the loader reads the root and its includes, and
+            collects every finding of every file in one list.</p>
+        <p>The checks of the language come first. A schema or a record registered for a
+            <tooltip term="quantity">quantity</tooltip> runs only when they found no error, so its errors appear after
+            you fixed the others. A single error means that no configuration is published: you get the errors at
+            once, never half a configuration. A load reports at most 100 errors by default, and 100 warnings and 100
+            notes each.</p>
+        <p>Warnings do not stop the load. They stay on the result and on the configuration for you to show.
+            <code>tryLoad</code> runs the same load but ends in an <code>XiniLoadResult</code> instead of the
+            exception.</p>
+    </chapter>
+    <chapter title="Parts of a load" id="parts-of-a-load">
+        <p>Seven types carry a load from the call to the values. Each one has a single job, and only
+            <code>XiniConfig</code> changes after the load.</p>
+        <deflist>
+            <def title="Xini" id="part-xini">
+                <a href="%api%/de/splatgames/aether/xini/Xini.html"><code>Xini</code></a> is a static facade without
+                state. <code>Xini.load</code> and <code>Xini.parse</code> build a default loader for each call.
+            </def>
+            <def title="XiniSource" id="part-source">
+                <a href="%api%/de/splatgames/aether/xini/load/XiniSource.html"><code>XiniSource</code></a> names what to
+                load: a file, text, an in-memory file or a stream. A stream larger than 2 GiB throws an
+                <code>IllegalArgumentException</code>, and a failed read an <code>UncheckedIOException</code>.
+            </def>
+            <def title="XiniLoader.Builder" id="part-builder">
+                Collects the options of one thread. A repeated call replaces the earlier value for the charset, root, limits, level
+                and profile. The calls <code>allowRoot</code>, <code>files</code>, <code>resources</code>,
+                <code>define</code> and the script grants add to what is there. The call <code>files(XiniMemoryFiles)</code> keeps a reference to the live set, not a copy.
+            </def>
+            <def title="XiniLoader" id="part-loader">
+                <a href="%api%/de/splatgames/aether/xini/load/XiniLoader.html"><code>XiniLoader</code></a> holds one fixed
+                set of options. It is thread-safe and loads any number of sources.
+            </def>
+            <def title="XiniLoadResult" id="part-result">
+                <a href="%api%/de/splatgames/aether/xini/load/XiniLoadResult.html"><code>XiniLoadResult</code></a> holds a
+                configuration or the diagnostics of a failed load, never both.
+            </def>
+            <def title="XiniConfig" id="part-config">
+                <a href="%api%/de/splatgames/aether/xini/XiniConfig.html"><code>XiniConfig</code></a> is the live
+                configuration. Its reads always answer from the current state, and it can be changed, saved and
+                reloaded.
+            </def>
+            <def title="XiniSnapshot" id="part-snapshot">
+                <a href="%api%/de/splatgames/aether/xini/live/XiniSnapshot.html"><code>XiniSnapshot</code></a> is one
+                state of the configuration that never changes.
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Loader reuse" id="loader-reuse">
+        <p>A built loader keeps its options and no file content. Build it once with the options of your application,
+            then load every file with it.</p>
+        <p>The following example builds one loader and loads two sources with it.</p>
+        <code-block lang="java" src="regions/facadeLoaderReuse.java"/>
+        <p>The example returns <code>one</code> and <code>two</code>. Each call reads its source again and returns its own configuration. The two loads share nothing but the
+            options. Reuse saves you from repeating the options; it does not cache what a file contains.</p>
+    </chapter>
+    <chapter title="Live configuration and snapshot" id="live-and-snapshot">
+        <p>A <code>XiniConfig</code> changes when your code sets a value, edits, or reloads the files. Two reads in a row
+            can therefore see two different states. A snapshot fixes one state, so
+            that every read through it agrees with the others.</p>
+        <p>The following example takes a snapshot, then sets a value, and reads the value through both.</p>
+        <code-block lang="java" src="regions/facadeSnapshotContrast.java"/>
+        <p>The example returns <code>[1, 2]</code>. The snapshot still answers <code>1</code>, and the live
+            configuration answers <code>2</code>. A load always publishes revision 1, and every later change publishes
+            the next one; <code>snapshot.revision()</code> and <code>snapshot.files()</code> tell which state and
+            which files you hold.</p>
+    </chapter>
+    <chapter title="Limits and consequences" id="limits-and-consequences">
+        <p>A default loader reads files as UTF-8 unless a byte-order mark says otherwise. It treats INI section names
+            as opaque, so <code>[server.tls]</code> is one section. It runs no script: the <tooltip term="script mode">script mode</tooltip> of every
+            file is deny until the host grants more.</p>
+        <p>Every load is bounded. The defaults allow 1,048,576 bytes per file, 100,000 keys and 10,000,000 load
+            steps. A file over a limit fails like any other error.</p>
+        <p>No call of the facade throws an <code>IOException</code>. A missing file, a malformed line and an exceeded
+            limit all end as diagnostics. A configuration owns no open file, thread or other resource, so there is
+            nothing to close.</p>
+    </chapter>
+    <chapter title="Choice of entry point" id="choice-of-entry-point">
+        <p>Pick the call by how many files you load and how you want to see errors. The following table pairs each
+            situation with its entry point.</p>
+        <table>
+            <tr>
+                <td>Situation</td>
+                <td>Use</td>
+            </tr>
+            <tr>
+                <td>One file, default options, a bad file is a failure</td>
+                <td><code>Xini.load(path)</code></td>
+            </tr>
+            <tr>
+                <td>Several files with the same options, shared by every thread</td>
+                <td>One <code>XiniLoader</code></td>
+            </tr>
+            <tr>
+                <td>Bad input is expected and errors arrive as data</td>
+                <td><code>tryLoad</code></td>
+            </tr>
+            <tr>
+                <td>Several reads must agree</td>
+                <td><code>config.snapshot()</code></td>
+            </tr>
+        </table>
+        <p>Every variant loads the same way, so a file that loads with one of them loads with all of them under the
+            same options.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+            <a href="glossary.topic">Glossary</a>
+        </category>
+    </seealso>
+</topic>

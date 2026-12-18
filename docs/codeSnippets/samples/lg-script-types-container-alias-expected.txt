@@ -1,0 +1,3 @@
+t.a = List<int> computed declared runs
+t.b = Map<string, double> computed declared runs
+t.c = boolean? computed declared runs

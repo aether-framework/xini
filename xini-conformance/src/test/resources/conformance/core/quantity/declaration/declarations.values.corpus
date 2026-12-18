@@ -1,0 +1,158 @@
+===
+money
+:ok
+===
+#xini 1
+unit Money { cent = 1, eur = 100cent, k = 1_000eur }
+v: Money = 1k
+---
+v = quantity fixed Money 100000 | 1k
+===
+compound-and-fraction-factor
+:ok
+===
+#xini 1
+unit T { t = 1, sec = 20t, minute = 60sec, shift = 7minute30sec, half = 0.5sec }
+a: T = 1shift
+b: T = 1half
+---
+a = quantity fixed T 9000 | 1shift
+b = quantity fixed T 10 | 1half
+===
+used-above-and-in-section
+:ok
+===
+#xini 1
+x: T = 2a
+unit T { a = 1 }
+[s]
+y: T = 3a
+---
+x = quantity fixed T 2 | 2a
+s.y = quantity fixed T 3 | 3a
+===
+multi-line
+:ok
+===
+#xini 1
+unit T: long {
+    a = 1,      ; base
+    # whole line
+
+    b = 20a,
+}
+v: T = 1b
+---
+v = quantity fixed T 20 | 1b
+===
+active-branch
+:ok
+===
+#xini 1
+#if false
+unit T: int { a = 1, b = 2a }
+#else
+unit T: int { a = 1, b = 3a }
+#endif
+v: T = 1b
+---
+v = quantity fixed T 3 | 1b
+===
+inactive-branch
+:error
+===
+#xini 1
+#if false
+unit T { a = 1 }
+#endif
+v: T = 1a
+---
+v = text fixed string - | 1a
+error XINI1100 5:4
+===
+same-unit-two-types
+:ok
+===
+#xini 1
+unit A { x = 1, y = 2x }
+unit B { y = 1, x = 3y }
+a: A = 1y
+b: B = 1x
+---
+a = quantity fixed A 2 | 1y
+b = quantity fixed B 3 | 1x
+===
+factor-at-range
+:ok
+===
+#xini 1
+unit A: i8 { a = 1, b = 127a }
+unit B: u64 { c = 1, g = 18446744073709551615 }
+a: A = 1b
+b: B = 1g
+---
+a = quantity fixed A 127 | 1b
+b = quantity fixed B 18446744073709551615 | 1g
+===
+base-accepted
+:ok
+===
+#xini 1
+unit A: i8 { a = 1 }
+unit B: i16 { a = 1 }
+unit C: i32 { a = 1 }
+unit D: int { a = 1 }
+unit E: i64 { a = 1 }
+unit F: long { a = 1 }
+unit G: u8 { a = 1 }
+unit H: u16 { a = 1 }
+unit I: u32 { a = 1 }
+unit J: u64 { a = 1 }
+a: A = -128a
+b: B = -32768a
+c: C = -2147483648a
+d: D = 2147483647a
+e: E = -9223372036854775808a
+f: F = 9223372036854775807a
+g: G = 255a
+h: H = 65535a
+i: I = 4294967295a
+j: J = 18446744073709551615a
+---
+a = quantity fixed A -128 | -128a
+b = quantity fixed B -32768 | -32768a
+c = quantity fixed C -2147483648 | -2147483648a
+d = quantity fixed D 2147483647 | 2147483647a
+e = quantity fixed E -9223372036854775808 | -9223372036854775808a
+f = quantity fixed F 9223372036854775807 | 9223372036854775807a
+g = quantity fixed G 255 | 255a
+h = quantity fixed H 65535 | 65535a
+i = quantity fixed I 4294967295 | 4294967295a
+j = quantity fixed J 18446744073709551615 | 18446744073709551615a
+===
+base-unit-last
+:ok
+===
+#xini 1
+unit Ticks { sec = 20, t = 1 }
+x: Ticks = 2sec
+---
+x = quantity fixed Ticks 40 | 2sec
+===
+base-unit-middle
+:ok
+===
+#xini 1
+unit Ticks { minute = 1200, t = 1, sec = 20t }
+x: Ticks = 1minute
+---
+x = quantity fixed Ticks 1200 | 1minute
+===
+type-name-digit
+:ok
+===
+#xini 1
+unit Ticks2 { t = 1 }
+x: Ticks2 = 3t
+---
+x = quantity fixed Ticks2 3 | 3t

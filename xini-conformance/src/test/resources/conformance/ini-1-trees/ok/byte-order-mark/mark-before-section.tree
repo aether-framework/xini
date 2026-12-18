@@ -1,0 +1,17 @@
+FILE@0..11
+  SECTION@0..11
+    SECTION_HEADER@0..5
+      BYTE_ORDER_MARK@0..1 "\u{FEFF}"
+      L_BRACKET@1..2 "["
+      SECTION_TEXT@2..3 "s"
+      R_BRACKET@3..4 "]"
+      NEWLINE@4..5 "\n"
+    ENTRY@5..11
+      KEY_TEXT@5..6 "k"
+      WHITESPACE@6..7 " "
+      EQUALS@7..8 "="
+      WHITESPACE@8..9 " "
+      PLAIN_VALUE@9..11
+        BARE_VALUE@9..10 "v"
+        NEWLINE@10..11 "\n"
+  EOF@11..11 ""

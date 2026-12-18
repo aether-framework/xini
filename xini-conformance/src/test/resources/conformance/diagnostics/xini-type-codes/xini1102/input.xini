@@ -1,0 +1,3 @@
+#xini 1
+n: int = 5L
+secret token: int = HUSH

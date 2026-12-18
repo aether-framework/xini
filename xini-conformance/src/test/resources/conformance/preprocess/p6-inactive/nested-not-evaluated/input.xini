@@ -1,0 +1,7 @@
+#xini 1
+#if false
+#if NOPE
+x = 1
+#elif 1 == "a"
+#endif
+#endif

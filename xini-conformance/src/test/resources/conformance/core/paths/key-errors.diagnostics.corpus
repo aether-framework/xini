@@ -1,0 +1,32 @@
+===
+words
+:error
+===
+#xini 1
+indent size = 2
+---
+error XINI1300 2:1
+===
+empty-segment
+:error
+===
+#xini 1
+a..b = 1
+---
+error XINI1200 2:2
+===
+empty-quoted
+:error
+===
+#xini 1
+"" = 1
+---
+error XINI1200 2:1
+===
+url
+:error
+===
+#xini 1
+http://host = 1
+---
+error XINI1101 2:6

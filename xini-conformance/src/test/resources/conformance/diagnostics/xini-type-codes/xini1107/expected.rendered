@@ -1,0 +1,7 @@
+error[XINI1107]: empty value for `x` of type `int?`
+ --> mem:/input.xini:2:1
+  |
+2 | x: int? =
+  | ^
+  |
+  | = help: to leave the key unset, omit `=`

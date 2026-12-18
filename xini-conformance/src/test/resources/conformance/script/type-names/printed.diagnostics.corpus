@@ -1,0 +1,40 @@
+===
+width-alias-printed-as-java
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: i32 = ${ "x" }
+---
+error XINI2301 4:13
+===
+long-alias-printed-as-java
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: i64 = ${ 1.5 }
+---
+error XINI2301 4:13
+===
+bool-alias-printed-as-java
+:error
+===
+#xini 1
+#scripts allow
+[t]
+a: bool = ${ 1 }
+---
+error XINI2301 4:14
+===
+matching-alias
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a: i32 = ${ 1 }
+b: i64 = ${ 1L }
+---

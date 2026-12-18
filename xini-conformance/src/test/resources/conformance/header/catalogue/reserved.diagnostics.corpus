@@ -1,0 +1,135 @@
+===
+strict
+:error
+===
+#xini 1
+#strict
+---
+error XINI0221 2:1
+===
+open
+:error
+===
+#xini 1
+#open
+---
+error XINI0221 2:1
+===
+once
+:error
+===
+#xini 1
+#once
+---
+error XINI0221 2:1
+===
+require
+:error
+===
+#xini 1
+#require x
+---
+error XINI0221 2:1
+===
+schema
+:error
+===
+#xini 1
+#schema
+---
+error XINI0221 2:1
+===
+elifndef
+:error
+===
+#xini 1
+#elifndef X
+---
+error XINI0221 2:1
+===
+pragma-call
+:error
+===
+#xini 1
+#pragma(x)
+---
+error XINI0221 2:1
+===
+pragma-once
+:error
+===
+#xini 1
+#pragma once
+---
+error XINI0221 2:1
+===
+elifdef
+:error
+===
+#xini 1
+#elifdef DEBUG
+---
+error XINI0221 2:1
+===
+inactive-pragma
+:ok
+===
+#xini 1
+#if false
+#pragma once
+#endif
+---
+warning XINI1716 3:1
+===
+feature
+:error
+===
+#xini 1
+#feature experimental
+---
+error XINI0221 2:1
+===
+preview
+:error
+===
+#xini 1
+#preview x
+---
+error XINI0221 2:1
+===
+unsafe
+:error
+===
+#xini 1
+#unsafe reflection
+---
+error XINI0221 2:1
+===
+unsafe-in-body
+:error
+===
+#xini 1
+[a]
+k = 1
+#unsafe
+---
+error XINI0221 4:1
+===
+feature-capital-is-no-near-miss
+:ok
+===
+#xini 1
+#Feature x
+---
+===
+attribute-inactive-branch
+:ok
+===
+#xini 1
+#if false
+a = 1
+#[x]
+b = 2
+#endif
+---
+warning XINI1716 4:1

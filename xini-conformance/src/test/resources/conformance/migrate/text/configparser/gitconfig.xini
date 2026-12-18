@@ -1,0 +1,12 @@
+#xini 1
+[core]
+editor = vim
+autocrlf = input
+[alias]
+lg = "log --graph\n--oneline\n--decorate"
+st = 'status ; short'
+# a hash comment
+; a semicolon comment
+["remote \"origin\""]
+url = https://example.org/repo.git
+fetch = +refs/heads/*:refs/remotes/origin/*

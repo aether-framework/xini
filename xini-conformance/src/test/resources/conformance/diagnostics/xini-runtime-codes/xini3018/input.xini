@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { extern fn f() -> long; }
+v: long = ${ host::f() }

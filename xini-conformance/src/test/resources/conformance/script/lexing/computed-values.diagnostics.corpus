@@ -1,0 +1,125 @@
+===
+whole-value
+:ok
+===
+#xini 1
+#scripts allow
+a = ${ 1 + 2 }
+---
+===
+self-reference
+:ok
+===
+#xini 1
+#scripts allow
+b = 2
+a = ${ self.b }
+---
+===
+inline-comment
+:ok
+===
+#xini 1
+#scripts allow
+a = ${ 1 + 2 }   # sum
+---
+===
+text-behind-close
+:error
+===
+#xini 1
+#scripts allow
+a = ${ 1 } + 2
+---
+error XINI2002 3:12
+===
+opener-inside-text
+:ok
+===
+#xini 1
+#scripts allow
+a = x${ 1 }
+---
+warning XINI2003 3:6
+===
+opener-in-quoted-string
+:ok
+===
+#xini 1
+#scripts allow
+a = "${ 1 }"
+---
+===
+opener-in-raw-string
+:ok
+===
+#xini 1
+#scripts allow
+a = '${HOME}/x'
+---
+===
+bare-substitution
+:error
+===
+#xini 1
+#scripts allow
+a = ${HOME}/x
+---
+error XINI2201 3:7
+error XINI2002 3:12
+===
+opener-in-list
+:error
+===
+#xini 1
+#scripts allow
+a = [1, ${ 2 }]
+---
+error XINI2016 3:9
+===
+empty-body
+:error
+===
+#xini 1
+#scripts allow
+a = ${ }
+---
+error XINI2006 3:5
+===
+body-ends-in-semicolon
+:error
+===
+#xini 1
+#scripts allow
+a = ${ let x = 1; }
+---
+warning XINI2801 3:12
+error XINI2111 3:17
+===
+multi-line-body
+:ok
+===
+#xini 1
+#scripts allow
+a = ${
+    let n = 2;
+    n * 3
+}
+---
+===
+section-example
+:ok
+===
+#xini 1
+#scripts allow
+[server]
+cores: int = 8
+workers: int = ${ clamp(self.cores * 2, 2, 64) }
+scheme: string = "https"
+host: string = "example.org"
+url: string = ${ let s = self.scheme; "\{s}://\{self.host}/" }
+banner = ${
+    let n = self.workers;
+    if n > 16 { "large" } else { "small" }
+}
+---

@@ -1,0 +1,7 @@
+#xini 1
+#include 'low.xini'
+#scripts allow
+a: int = ${ root.data }
+b: int = ${ root.computed }
+c: int = ${ root.untyped }
+d: int = ${ root.f(1) }

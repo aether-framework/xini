@@ -1,0 +1,556 @@
+===
+let-let
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let let = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-mut
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let mut = 1; 0 }
+---
+error XINI2100 3:16
+===
+let-fn
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let fn = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-struct
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let struct = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-enum
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let enum = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-impl
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let impl = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-const
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let const = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-type
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let type = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-use
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let use = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-extern
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let extern = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-pub
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let pub = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-as
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let as = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:15
+===
+let-self
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let self = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:17
+===
+let-super
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let super = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2503 3:12
+error XINI2100 3:18
+===
+let-root
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let root = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:17
+===
+let-if
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let if = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:15
+===
+let-else
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let else = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-match
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let match = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:18
+===
+let-loop
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let loop = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:17
+===
+let-while
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let while = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:18
+===
+let-for
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let for = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:16
+===
+let-in
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let in = 1; 0 }
+---
+error XINI2100 3:12
+===
+let-break
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let break = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:18
+===
+let-continue
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let continue = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:21
+===
+let-return
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let return = 1; 0 }
+---
+error XINI2100 3:12
+error XINI2100 3:19
+===
+let-true
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let true = 1; 0 }
+---
+error XINI2405 3:12
+===
+let-false
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let false = 1; 0 }
+---
+error XINI2405 3:12
+===
+let-trait
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let trait = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-where
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let where = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-dyn
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let dyn = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-mod
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let mod = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-static
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let static = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-async
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let async = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-await
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let await = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-yield
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let yield = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-macro
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let macro = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-try
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let try = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-catch
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let catch = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-throw
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let throw = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-hook
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let hook = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-on
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let on = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-action
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let action = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-priv
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let priv = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-crate
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let crate = 1; 0 }
+---
+error XINI2105 3:12
+warning XINI2801 3:12
+===
+let-null
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let null = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-nil
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let nil = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-var
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let var = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-val
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let val = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-new
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let new = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-class
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let class = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-interface
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let interface = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-void
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let void = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-ref
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let ref = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-move
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let move = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-unsafe
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let unsafe = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-byte
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let byte = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12
+===
+let-short
+:error
+===
+#xini 1
+#scripts allow
+x = ${ let short = 1; 0 }
+---
+error XINI2106 3:12
+warning XINI2801 3:12

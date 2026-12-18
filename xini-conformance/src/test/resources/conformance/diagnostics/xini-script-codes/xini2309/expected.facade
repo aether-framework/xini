@@ -1,0 +1,2 @@
+error XINI2309 mem:/input.xini:3:26-3:37
+  help: return an optional, or handle the missing value with `??`

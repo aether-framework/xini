@@ -1,0 +1,6 @@
+#xini 1
+#if A
+#if B
+k=v
+#endif
+#endif

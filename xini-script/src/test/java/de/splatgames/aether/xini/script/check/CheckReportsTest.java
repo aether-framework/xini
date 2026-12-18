@@ -1,0 +1,119 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.script.check;
+
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.source.Span;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Verifies the report cap, the bounded literal text and the messages of the reports that need no source.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+class CheckReportsTest {
+    private static final Span SPAN = Span.of(0, 0, 1);
+
+    @Test
+    @DisplayName("reports stop at the cap and the counter never passes it")
+    void capsReports() {
+        final Diagnostics sink = Diagnostics.create();
+        final CheckReports reports = new CheckReports(sink);
+
+        for (int index = 0; index < TypeChecker.MAX_DIAGNOSTICS + 100; index++) {
+            reports.mismatch(Span.of(0, index, index + 1), "int", "string");
+        }
+
+        assertThat(reports.count()).isEqualTo(TypeChecker.MAX_DIAGNOSTICS);
+        assertThat(sink.snapshot().all()).hasSize(TypeChecker.MAX_DIAGNOSTICS);
+    }
+
+    @Test
+    @DisplayName("a literal text in a message is cut to 48 units with an ellipsis")
+    void boundsLiteralTexts() {
+        final Diagnostics sink = Diagnostics.create();
+        final CheckReports reports = new CheckReports(sink);
+        final String digits = "9".repeat(100);
+
+        reports.literalDoesNotFit(SPAN, digits, "u8");
+        reports.literalDoesNotFit(SPAN, "12", "u8");
+
+        final List<Diagnostic> all = sink.snapshot().all();
+        assertThat(all.get(0).message().toPlainString())
+                .isEqualTo("literal `" + "9".repeat(48) + "...` does not fit `u8`");
+        assertThat(all.get(1).message().toPlainString()).isEqualTo("literal `12` does not fit `u8`");
+        assertThat(CheckReports.bounded("x".repeat(48))).hasSize(48);
+        assertThat(CheckReports.bounded("x".repeat(49))).hasSize(51);
+    }
+
+    @Test
+    @DisplayName("every report carries its code, severity and fixed wording")
+    void wordsReports() {
+        final Diagnostics sink = Diagnostics.create();
+        final CheckReports reports = new CheckReports(sink);
+
+        reports.doNotMix(SPAN, "int", "long", "+");
+        reports.cannotInfer(SPAN, "x");
+        reports.notCallable(SPAN, "int");
+        reports.expectedBoolean(SPAN, "int");
+        reports.unused(SPAN, "value");
+        reports.charLength(SPAN, 2);
+        reports.tooDeep(SPAN, 256);
+        reports.typeTooLarge(SPAN);
+        reports.bug(SPAN, "broken contract");
+
+        final List<Diagnostic> all = sink.snapshot().all();
+        assertThat(all).extracting(item -> item.code() == null ? "none" : item.code().id())
+                .containsExactly("XINI2302", "XINI2304", "XINI2306", "XINI2313", "XINI2801", "XINI2322", "XINI2118",
+                        "XINI2300", "none");
+        assertThat(all).extracting(item -> item.message().toPlainString()).containsExactly(
+                "`int` and `long` do not mix in `+`; convert one side explicitly",
+                "cannot infer the type of `x`; add an annotation", "`int` is not callable",
+                "expected boolean, found `int`", "unused value", "a char is exactly one character, found 2",
+                "script nested deeper than 256", "type exceeds a structural limit", "broken contract");
+        assertThat(all.get(4).severity().name()).isEqualTo("WARNING");
+        assertThat(all.get(8).severity().name()).isEqualTo("BUG");
+    }
+
+    @Test
+    @DisplayName("the name lints quote the names of an open script and mask them in a secret one")
+    void nameLintsAreMaskedInASecretScript() {
+        final Diagnostics open = Diagnostics.create();
+        final CheckReports openReports = new CheckReports(open, false);
+        final Diagnostics secret = Diagnostics.create();
+        final CheckReports secretReports = new CheckReports(secret, true);
+        for (final CheckReports reports : List.of(openReports, secretReports)) {
+            reports.unusedVariable(SPAN, "hidden");
+            reports.shadowChangesType(SPAN, "hidden");
+            reports.bindingLooksLikeVariant(SPAN, "Hidden", "Color.Hidden");
+        }
+
+        assertThat(open.snapshot().all()).extracting(item -> item.message().toPlainString()).containsExactly(
+                "unused variable `hidden`", "`hidden` is shadowed with a different type in the same block",
+                "`Hidden` binds a new variable; a variant is written `Color.Hidden`");
+        assertThat(secret.snapshot().all()).extracting(item -> item.message().toPlainString())
+                .allSatisfy(text -> assertThat(text).doesNotContainIgnoringCase("hidden"))
+                .hasSize(3);
+    }
+}

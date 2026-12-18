@@ -1,0 +1,31 @@
+FILE@0..42
+  SECTION@0..42
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..22
+      KEY_TEXT@4..8 "host"
+      COLON@8..9 ":"
+      WHITESPACE@9..10 " "
+      PLAIN_VALUE@10..22
+        BARE_VALUE@10..21 "example.org"
+        NEWLINE@21..22 "\n"
+    ENTRY@22..32
+      KEY_TEXT@22..23 "a"
+      WHITESPACE@23..24 " "
+      EQUALS@24..25 "="
+      WHITESPACE@25..26 " "
+      PLAIN_VALUE@26..32
+        BARE_VALUE@26..31 "b : c"
+        NEWLINE@31..32 "\n"
+    ENTRY@32..42
+      KEY_TEXT@32..33 "c"
+      WHITESPACE@33..34 " "
+      COLON@34..35 ":"
+      WHITESPACE@35..36 " "
+      PLAIN_VALUE@36..42
+        BARE_VALUE@36..41 "d = e"
+        NEWLINE@41..42 "\n"
+  EOF@42..42 ""

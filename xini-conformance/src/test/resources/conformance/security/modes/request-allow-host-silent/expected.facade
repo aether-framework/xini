@@ -1,0 +1,4 @@
+a.data computed=false text=throws XINI5008 get="1"
+a.sym computed=false text=throws XINI5008 get="5"
+a.tick computed=false text=throws XINI5008 get="2sec"
+a.v computed=true text=throws XINI5004 get=denied XINI5004 host-grants-deny

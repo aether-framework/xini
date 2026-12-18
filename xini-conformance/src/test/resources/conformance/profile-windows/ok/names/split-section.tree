@@ -1,0 +1,45 @@
+FILE@0..36
+  SECTION@0..13
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "S"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..13
+      KEY_TEXT@4..8 "Port"
+      WHITESPACE@8..9 " "
+      EQUALS@9..10 "="
+      WHITESPACE@10..11 " "
+      PLAIN_VALUE@11..13
+        BARE_VALUE@11..12 "1"
+        NEWLINE@12..13 "\n"
+  SECTION@13..23
+    SECTION_HEADER@13..17
+      L_BRACKET@13..14 "["
+      SECTION_TEXT@14..15 "t"
+      R_BRACKET@15..16 "]"
+      NEWLINE@16..17 "\n"
+    ENTRY@17..23
+      KEY_TEXT@17..18 "x"
+      WHITESPACE@18..19 " "
+      EQUALS@19..20 "="
+      WHITESPACE@20..21 " "
+      PLAIN_VALUE@21..23
+        BARE_VALUE@21..22 "2"
+        NEWLINE@22..23 "\n"
+  SECTION@23..36
+    SECTION_HEADER@23..27
+      L_BRACKET@23..24 "["
+      SECTION_TEXT@24..25 "s"
+      R_BRACKET@25..26 "]"
+      NEWLINE@26..27 "\n"
+    ENTRY@27..36
+      KEY_TEXT@27..31 "PORT"
+      WHITESPACE@31..32 " "
+      EQUALS@32..33 "="
+      WHITESPACE@33..34 " "
+      PLAIN_VALUE@34..36
+        BARE_VALUE@34..35 "3"
+        NEWLINE@35..36 "\n"
+  EOF@36..36 ""
+warning[XINI1221]@24..25: section `s` is repeated; only the first one counts

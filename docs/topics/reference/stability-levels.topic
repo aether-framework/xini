@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="stability-levels" title="Stability levels and reserved syntax">
+    <link-summary>Look up which XINI API is stable or experimental, what the INI-1 profile keeps, and which syntax is reserved.</link-summary>
+    <p>Look up which API of XINI %version% is stable, what <code>INI-1</code> keeps and which syntax is reserved.</p>
+    <chapter title="API stability levels" id="api-levels">
+        <p>Every public type and member has one level, set by an <code>ApiStatus</code> annotation or by an
+            <code>internal</code> package.</p>
+        <table style="header-row">
+            <tr>
+                <td>Level</td>
+                <td>How to recognize it</td>
+                <td>What an upgrade can break</td>
+            </tr>
+            <tr id="stable">
+                <td>Stable</td>
+                <td>Public or protected, outside an <code>internal</code> package, without an experimental or internal mark</td>
+                <td>A reviewed listing pins it, so a signature change fails the build.</td>
+            </tr>
+            <tr id="experimental">
+                <td>Experimental</td>
+                <td><code>@ApiStatus.Experimental</code> on the package, the type or the member; the site shows the Experimental label</td>
+                <td>Everything, in any release, also in 0.x.</td>
+            </tr>
+            <tr id="internal">
+                <td>Internal</td>
+                <td>A package with an <code>internal</code> segment, marked <code>@ApiStatus.Internal</code></td>
+                <td>Everything, without notice.</td>
+            </tr>
+        </table>
+        <p>A mark on a package applies to every type in it. A stable type can have experimental members.
+            Stable signatures never name an experimental type.</p>
+        <p id="non-extendable">The mark <code>@ApiStatus.NonExtendable</code> is not a level. It sits on stable types such
+            as <code>XiniConfig</code> and <code>XiniLoader</code>. Only XINI implements them, and you use the
+            instances it returns.</p>
+    </chapter>
+    <chapter title="Stable API by module" id="api-by-module">
+        <p>Most programs need only the facade artifact <code>xini</code>, and most of its API is stable. The layer
+            modules behind it are experimental except for the types named in the following table. Package names are
+            relative to <code>%group%</code>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Module</td>
+                <td>Stable</td>
+                <td>Experimental</td>
+            </tr>
+            <tr id="module-xini">
+                <td><code>xini</code></td>
+                <td>The root package and the packages <code>bind</code>, <code>diagnostic</code>, <code>event</code> and <code>schema</code></td>
+                <td>The packages <code>audit</code> and <code>host</code>, the root types <code>XiniFunction</code> and <code>XiniCallResult</code>, and the members listed for the facade</td>
+            </tr>
+            <tr id="module-xini-model">
+                <td><code>xini-model</code></td>
+                <td><code>XiniFile</code>, <code>XiniOrigin</code>, <code>XiniPath</code>, <code>XiniType</code>, <code>XiniUnit</code>,
+                    <code>XiniValue</code> with its variants, <code>XiniQuantity</code>, <code>XiniConversion</code> with its nested types,
+                    <code>ScriptText</code>, <code>ScriptMode</code>, <code>XiniModifier</code>, <code>XiniValueKind</code>,
+                    <code>LoadLimits</code> and the code enums</td>
+                <td>Every other type of the module</td>
+            </tr>
+            <tr id="module-xini-syntax">
+                <td><code>xini-syntax</code></td>
+                <td><code>XiniLevel</code>, <code>XiniProfile</code>, <code>SyntaxLimits</code> and the code enums</td>
+                <td><code>XiniLanguage</code>, <code>XiniParse</code>, <code>XiniParseOptions</code>, <code>LexicalRules</code>, the packages <code>kind</code>,
+                    <code>lex</code>, <code>parse</code> and <code>view</code>, and the members <code>keyIdentity</code>,
+                    <code>lexicalRules</code> and <code>sectionIdentity</code> of <code>XiniProfile</code></td>
+            </tr>
+            <tr id="module-xini-store">
+                <td><code>xini-store</code></td>
+                <td><code>XiniSaveOptions</code>, <code>XiniWritability</code>, <code>XiniExport</code> and the code enums</td>
+                <td><code>XiniStore</code>, <code>EditPlanner</code>, <code>XiniWritePolicy</code>, <code>XiniExporter</code> and the packages
+                    <code>document</code>, <code>io</code> and <code>plan</code></td>
+            </tr>
+            <tr id="module-xini-runtime">
+                <td><code>xini-runtime</code></td>
+                <td><code>ScriptLimits</code> and the code enum</td>
+                <td><code>ScriptExecutor</code>, <code>ScriptFailure</code> and the packages <code>backend</code>, <code>builtin</code>,
+                    <code>compile</code>, <code>eval</code>, <code>host</code>, <code>load</code> and <code>value</code></td>
+            </tr>
+            <tr id="module-xini-script">
+                <td><code>xini-script</code>, <code>xini-format</code>, <code>xini-isolation</code></td>
+                <td>The code enum of each module</td>
+                <td>Every other type, among them <code>XiniFormatter</code></td>
+            </tr>
+            <tr id="module-xini-cli">
+                <td><code>xini-cli</code></td>
+                <td>The code enum</td>
+                <td><code>XiniMain</code> and <code>XiniDriverProvider</code></td>
+            </tr>
+            <tr id="module-xini-lsp">
+                <td><code>xini-lsp</code></td>
+                <td>None</td>
+                <td>The whole module, including its codes</td>
+            </tr>
+        </table>
+        <p>The experimental members of stable facade types cover audits, script hosts, write policies and direct
+            document access.</p>
+        <table style="header-row">
+            <tr>
+                <td>Type</td>
+                <td>Experimental members</td>
+            </tr>
+            <tr id="facade-xini">
+                <td><code>Xini</code></td>
+                <td><code>audit</code></td>
+            </tr>
+            <tr id="facade-loader">
+                <td><code>XiniLoader</code> and its <code>Builder</code></td>
+                <td><code>audit</code>; on the builder also <code>executor</code>, <code>host</code>, <code>writePolicy</code> and
+                    <code>scripts(ScriptPolicy)</code></td>
+            </tr>
+            <tr id="facade-config">
+                <td><code>XiniConfig</code></td>
+                <td><code>document</code> and <code>saveDocument</code></td>
+            </tr>
+            <tr id="facade-section">
+                <td><code>XiniSection</code></td>
+                <td><code>function</code>, which returns the experimental type <code>XiniFunction</code></td>
+            </tr>
+            <tr id="facade-script-failed">
+                <td><code>XiniScriptFailedException</code></td>
+                <td><code>failure</code></td>
+            </tr>
+        </table>
+        <note>Leave experimental members out when your code must survive an upgrade unchanged. The builder methods
+            <code>scripts(ScriptMode)</code>, <code>scriptsBelow</code> and <code>scriptsForModule</code> are stable.</note>
+    </chapter>
+    <chapter title="Compatibility between releases" id="compatibility">
+        <p>Three guards protect the stable API. Each one covers a different change.</p>
+        <deflist>
+            <def title="API listings" id="api-listings">
+                The public and protected API of every module is pinned in a reviewed listing. A change of a stable
+                signature fails the build until the listing is reviewed.
+            </def>
+            <def title="Frozen sealed types and enums" id="frozen-types">
+                The permitted subtypes of <code>XiniValue</code> and <code>XiniConversion.Outcome</code> are fixed in
+                order, and the frozen enums keep their constants in order. A <code>switch</code> over one of them stays
+                exhaustive after an upgrade.
+            </def>
+            <def title="Binary comparison" id="binary-comparison">
+                Every release after %version% compares each stable module with its %version% jar for binary changes.
+                Experimental and internal API is left out, and so is <code>xini-lsp</code>.
+            </def>
+        </deflist>
+        <p>The following table names the stable enums by what an upgrade does to their constants.</p>
+        <table style="header-row">
+            <tr>
+                <td>Kind</td>
+                <td>Enums</td>
+                <td>After an upgrade</td>
+            </tr>
+            <tr id="enums-frozen">
+                <td>Frozen</td>
+                <td><code>XiniDiagnostic.Severity</code>, <code>ScriptMode</code>, <code>XiniValueKind</code>, <code>UnknownKeys</code>,
+                    <code>XiniSaveOptions.CommentRemoval</code>, <code>XiniSaveOptions.Conflict</code>, <code>XiniWritability</code>,
+                    <code>XiniExport.Computed</code>, <code>XiniExport.Order</code>, <code>XiniExport.Secrets</code>,
+                    <code>XiniExport.VolatileValues</code>, <code>XiniLevel</code> and <code>XiniProfile</code></td>
+                <td>The same constants in the same order.</td>
+            </tr>
+            <tr id="enums-open">
+                <td>Open</td>
+                <td><code>XiniSaveResult.Status</code>, <code>XiniScriptDeniedException.Reason</code>, <code>XiniChange.Cause</code>,
+                    <code>XiniModifier</code> and <code>XiniExport.Format</code></td>
+                <td>Can gain constants, so a <code>switch</code> over them needs a <code>default</code> branch.</td>
+            </tr>
+            <tr id="enums-codes">
+                <td>Code enums</td>
+                <td>The enums of the diagnostic codes of each module</td>
+                <td>Can gain codes.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="The reference profile" id="ini-1">
+        <p>The reference profile <code>INI-1</code> reads a plain INI file: sections, <code>key = value</code> lines and
+            comments that start with <code>#</code> or <code>;</code>. It is frozen from %version% on.</p>
+        <table style="header-row">
+            <tr>
+                <td>Guarantee</td>
+                <td>What it means for a plain INI file</td>
+            </tr>
+            <tr id="ini-1-loads">
+                <td>Loads</td>
+                <td>A file that conforms to <code>INI-1</code> loads without an error.</td>
+            </tr>
+            <tr id="ini-1-mapping">
+                <td>Same mapping</td>
+                <td>Each section and key maps to the same string in every release.</td>
+            </tr>
+            <tr id="ini-1-inert">
+                <td>Inert</td>
+                <td>Lines that look like XINI stay text or comments: nothing runs and nothing is included.</td>
+            </tr>
+            <tr id="ini-1-bytes">
+                <td>Byte for byte</td>
+                <td>A file saved without a change is written back unchanged.</td>
+            </tr>
+        </table>
+        <p>A file is read at XINI level when the host forces that level. So is a file whose first line is the
+            marker <code>#xini 1</code>, or whose second line is the marker behind a <code>#!</code> line. So is a file
+            whose name ends in <code>.xini</code>.</p>
+        <p>Any other file is read at INI level. There the lifecycle directives and attribute lines of the next
+            chapter are ordinary comments.</p>
+    </chapter>
+    <chapter title="Reserved syntax" id="reserved-syntax">
+        <p>Some forms are kept free for later XINI versions. A XINI file that uses one reports the listed error, so
+            no file can rely on a meaning the form does not have yet.</p>
+        <table style="header-row">
+            <tr>
+                <td>Form</td>
+                <td>Example</td>
+                <td>Reported as</td>
+            </tr>
+            <tr id="reserved-lifecycle">
+                <td>Lifecycle directives</td>
+                <td><code>#feature</code>, <code>#preview</code>, <code>#unsafe</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a></td>
+            </tr>
+            <tr id="reserved-attribute">
+                <td>Attribute lines</td>
+                <td>A line that starts with <code>#[</code> or <code>#![</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0052"><code>XINI0052</code></a></td>
+            </tr>
+            <tr id="reserved-include-prefix">
+                <td>Standard library includes</td>
+                <td>An include target that starts with <code>xini:</code>, in any case; it is never looked up, not even when the include is optional</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1417"><code>XINI1417</code></a></td>
+            </tr>
+            <tr id="reserved-annotation">
+                <td>Annotations</td>
+                <td><code>@secret</code> in key position</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0050"><code>XINI0050</code></a></td>
+            </tr>
+            <tr id="reserved-append">
+                <td>Append assignment</td>
+                <td><code>hosts += "c"</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0051"><code>XINI0051</code></a></td>
+            </tr>
+            <tr id="reserved-template">
+                <td>Template strings</td>
+                <td><code>$"a ${b}"</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1006"><code>XINI1006</code></a></td>
+            </tr>
+            <tr id="reserved-script-words">
+                <td>Script words</td>
+                <td>Inside a script: <code>trait</code>, <code>where</code>, <code>dyn</code>, <code>mod</code>, <code>static</code>,
+                    <code>async</code>, <code>await</code>, <code>yield</code>, <code>macro</code>, <code>try</code>, <code>catch</code>,
+                    <code>throw</code>, <code>hook</code>, <code>on</code>, <code>action</code>, <code>priv</code> and <code>crate</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI2105"><code>XINI2105</code></a></td>
+            </tr>
+            <tr id="reserved-sections">
+                <td>Section forms</td>
+                <td><code>[.sub]</code>, <code>[[servers]]</code>, <code>[a] {</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1210"><code>XINI1210</code></a> to <code>XINI1212</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso style="cards">
+        <category ref="reference">
+            <a href="diagnostic-codes.topic" summary="Find every diagnostic code, its severity and its explanation.">Diagnostic codes</a>
+            <a href="glossary.topic" summary="Look up the terms that XINI files and the Java API use.">Glossary</a>
+            <a href="reference.topic" summary="Find every lookup page of XINI in one place.">Reference</a>
+        </category>
+    </seealso>
+</topic>

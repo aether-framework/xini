@@ -1,0 +1,2 @@
+error XINI0040 mem:/input.xini:2:133-2:135
+  help: raise the limit with `SyntaxLimits.withMaxNesting(int)` or split the file

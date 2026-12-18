@@ -1,0 +1,9 @@
+warning[XINI1410]: "d.xini" is already included by "mem:/b.xini" and ranks below it; this include does not change precedence
+ --> mem:/input.xini:3:10
+  |
+3 | #include 'd.xini'
+  |          ^^^^^^^^
+ ::: mem:/b.xini:2:10
+  |
+2 | #include 'd.xini'
+  |          -------- included here first

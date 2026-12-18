@@ -1,0 +1,92 @@
+===
+blocks-and-let
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+block = ${ { let a = 1; a + 1 } }
+nested = ${ { let a = 1; { let b = a + 1; b * 3 } } }
+shadow = ${ let x = 1; let x = x + 1; x }
+shadow_inner = ${ let x = 1; let y = { let x = 10; x + 1 }; x * 100 + y }
+shadow_type = ${ let x = 1; let x = "s"; x }
+mut = ${ let mut x = 1; x = x + 5; x += 2; x }
+destructure = ${ let (a, b) = (2, 5); b - a }
+statement_semicolons = ${ let a = 1;; let b = 2; a + b }
+---
+a.block = int 2
+a.nested = int 6
+a.shadow = int 2
+a.shadow_inner = int 111
+a.shadow_type = string s
+a.mut = int 8
+a.destructure = int 3
+a.statement_semicolons = int 3
+===
+if-and-if-let
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+port: int = 8080
+proxy: string? = ${ None }
+user = ${ if self.port > 1024 { "user" } else { "system" } }
+chain = ${ if self.port < 80 { 1 } else if self.port < 9000 { 2 } else { 3 } }
+if_let_none = ${ if let Some(p) = self.proxy { p } else { "direct" } }
+if_let_some = ${ let q: string? = Some("p:1"); if let Some(p) = q { p } else { "direct" } }
+---
+a.proxy = none
+a.user = string user
+a.chain = int 2
+a.if_let_none = string direct
+a.if_let_some = string p:1
+===
+loops
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+loop_break = ${ { let mut i = 0; loop { i += 1; if i * i > 50 { break i; } } } }
+for_list = ${ { let mut s = 0; for x in [1, 2, 3] { s += x; } s } }
+for_range = ${ { let mut s = 0; for i in 1 ..= 4 { s += i; } s } }
+for_range_open = ${ { let mut s = 0; for i in 1 .. 4 { s += i; } s } }
+for_map = ${ { let mut n = 0; for (k, v) in ["a": 1, "b": 2] { n += v; } n } }
+for_chars = ${ { let mut n = 0; for c in "héllo".chars() { n += 1; } n } }
+while_count = ${ { let mut i = 0; while i < 5 { i += 2; } i } }
+while_let = ${ { let mut xs = [1, 2, 3]; let mut n = 0; let mut i = 0; while let Some(x) = xs.get(i) { n += x; i += 1; } n } }
+continue_skips = ${ { let mut s = 0; for x in [1, 2, 3, 4] { if x % 2 == 0 { continue; } s += x; } s } }
+break_innermost = ${ { let mut n = 0; for i in 0 .. 3 { for j in 0 .. 10 { if j == 2 { break; } n += 1; } } n } }
+empty_range = ${ { let mut n = 0; for i in 5 .. 5 { n += 1; } n } }
+---
+a.loop_break = int 8
+a.for_list = int 6
+a.for_range = int 10
+a.for_range_open = int 6
+a.for_map = int 3
+a.for_chars = int 5
+a.while_count = int 6
+a.while_let = int 6
+a.continue_skips = int 4
+a.break_innermost = int 6
+a.empty_range = int 0
+===
+closures
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+capture_by_copy = ${ { let mut k = 1; let f = |x| x + k; k = 10; f(1) } }
+no_args = ${ { let f = || 42; f() } }
+typed = ${ { let f = |x: int| -> int { x + 1 }; f(1) } }
+two_args = ${ { let f = |a, b| a * b; f(6, 7) } }
+function_value = ${ [1, 2].map(double) }
+script { fn double(x: int) -> int = x * 2; }
+---
+a.capture_by_copy = int 2
+a.no_args = int 42
+a.typed = int 2
+a.two_args = int 42
+a.function_value = List<int> [2, 4]

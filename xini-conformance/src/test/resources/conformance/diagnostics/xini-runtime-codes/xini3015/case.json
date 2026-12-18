@@ -1,0 +1,23 @@
+{
+  "level": "xini",
+  "profile": "ini-1",
+  "expect": "error",
+  "root": "input.xini",
+  "access": [
+    {
+      "get": "int",
+      "path": "a.v"
+    }
+  ],
+  "snapshots": [
+    "rendered",
+    "facade"
+  ],
+  "host": {
+    "ceiling": "allow",
+    "limits": {
+      "steps": 9223372036854775807,
+      "deadlineMillis": 200
+    }
+  }
+}

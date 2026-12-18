@@ -1,0 +1,20 @@
+FILE@0..19
+  SECTION@0..19
+    SECTION_HEADER@0..4
+      L_BRACKET@0..1 "["
+      SECTION_TEXT@1..2 "s"
+      R_BRACKET@2..3 "]"
+      NEWLINE@3..4 "\n"
+    ENTRY@4..13
+      KEY_TEXT@4..8 "list"
+      WHITESPACE@8..9 " "
+      EQUALS@9..10 "="
+      WHITESPACE@10..11 " "
+      PLAIN_VALUE@11..13
+        BARE_VALUE@11..12 "a"
+        NEWLINE@12..13 "\n"
+    ENTRY@13..19
+      WHITESPACE@13..17 "    "
+      KEY_TEXT@17..18 "b"
+      NEWLINE@18..19 "\n"
+  EOF@19..19 ""

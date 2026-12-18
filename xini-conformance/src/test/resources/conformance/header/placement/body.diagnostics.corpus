@@ -1,0 +1,71 @@
+===
+include
+:error
+===
+#xini 1
+#define A 1
+k = 1
+#include 'a.xini'
+---
+error XINI0210 4:1
+===
+optional-include
+:error
+===
+#xini 1
+#define A 1
+k = 1
+#include? 'a.xini'
+---
+error XINI0210 4:1
+===
+define
+:error
+===
+#xini 1
+#define A 1
+k = 1
+#define A 1
+---
+error XINI0210 4:1
+===
+undef
+:error
+===
+#xini 1
+#define A 1
+k = 1
+#undef A
+---
+error XINI0210 4:1
+===
+scripts
+:error
+===
+#xini 1
+#define A 1
+k = 1
+#scripts allow
+---
+error XINI0210 4:1
+===
+module
+:error
+===
+#xini 1
+#define A 1
+k = 1
+#module app.base
+---
+error XINI0210 4:1
+===
+include-in-group
+:error
+===
+#xini 1
+k = 1
+#if true
+#include 'a.xini'
+#endif
+---
+error XINI0210 4:1

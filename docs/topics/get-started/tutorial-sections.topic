@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-sections" title="Group the settings in sections">
+    <link-summary>Nest the TLS and limit settings under the server section and read them through section views.</link-summary>
+    <p>Group the Transport Layer Security (TLS) and limit settings of <code>harbor</code> under its server
+        section, and read them through section views. Part 3 of seven adds two sections to
+        <path>config/server.xini</path> and two methods to the class. The following output is the line the program
+        adds.</p>
+    <code-block lang="plain text" src="samples/tutorial-part3-output.txt"/>
+    <p><code>PT5M</code> is the text form of a Java <code>Duration</code> of five minutes.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the program and the <path>config/server.xini</path> of
+            <a href="tutorial-typed-values.topic">Give the settings their types</a>. The Java project keeps the
+            dependency from part 1.</p>
+    </chapter>
+    <chapter title="Add the sections" id="add-the-sections">
+        <p>A section whose name begins with <code>server.</code> nests under <code>[server]</code>. The full <tooltip term="path">path</tooltip> of the certificate becomes <code>server.tls.cert</code>.</p>
+        <procedure title="Nest two sections" id="nest">
+            <step>
+                <p>Add <code>[server.tls]</code> at the end of <path>server.xini</path>.</p>
+                <code-block lang="ini" src="samples/tutorial-part3-step-tls.xini"/>
+            </step>
+            <step>
+                <p>Add <code>[server.limits]</code> after it. Its idle time is written in seconds, and Java reads it as five minutes.</p>
+                <code-block lang="ini" src="samples/tutorial-part3-step-limits.xini"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Read the sections" id="read-the-sections">
+        <p>A section view reads paths relative to its own path. A method that takes a view never repeats the prefix of its section.</p>
+        <procedure title="Read through views" id="views">
+            <step>
+                <p>Add a method that reads the limits from a view of <code>[server.limits]</code>.</p>
+                <code-block lang="java" src="regions/tutorialLimits.java"/>
+            </step>
+            <step>
+                <p>Add the method that takes a view of <code>server</code> with <code>config.section("server")</code>. It reads the TLS keys relative to the view and passes the view of <code>limits</code> on. Import <code>XiniSection</code>.</p>
+                <code-block lang="java" src="regions/tutorialPart3.java"/>
+            </step>
+            <step>
+                <p>Print its result from <code>main</code>, and run the program. The line holds the TLS switch, the certificate, and the chat limit and idle time as a nested list.</p>
+                <code-block lang="java" src="regions/tutorialRun3.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Watch out for a misspelled section" id="misspelled-section">
+        <p>A misspelled name such as <code>section("limts")</code> does not fail. The call performs no lookup and returns a view of a section that does not exist.</p>
+        <p>The first getter on that view throws <code>XiniMissingKeyException</code>. Its code is
+            <a href="java-api-diagnostics.topic#XINI5000"><code>XINI5000</code></a>. Spell the name as the section
+            <tooltip term="header">header</tooltip> does, and call <code>exists()</code> on the view when a section
+            is optional.</p>
+    </chapter>
+    <chapter title="Complete code of part 3" id="complete-code">
+        <p>The complete code lets you start again from here if a step went wrong. The following block holds <path>config/server.xini</path>.</p>
+        <code-block lang="ini" src="samples/tutorial-part3-server-xini.xini" collapsible="true"
+                    collapsed-title="config/server.xini"/>
+        <p>The following blocks hold the two methods of this part, which join the class <code>HarborTutorial</code>.</p>
+        <code-block lang="java" src="regions/tutorialPart3.java" collapsible="true"
+                    collapsed-title="HarborTutorial.part3"/>
+        <p>The following block holds <code>HarborTutorial.limits</code>.</p>
+        <code-block lang="java" src="regions/tutorialLimits.java" collapsible="true"
+                    collapsed-title="HarborTutorial.limits"/>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>You have a server file whose TLS and limit settings sit in sections nested under <code>server</code>. Your program reads them through section views and prints them. Part 4 gives the game durations a <tooltip term="unit">unit</tooltip> of their own.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-units.topic">Add units to numbers</a>
+        </category>
+        <category ref="tasks">
+            <a href="load-a-configuration.topic">Load a configuration</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

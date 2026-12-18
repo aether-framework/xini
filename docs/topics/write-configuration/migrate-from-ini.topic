@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="migrate-from-ini" title="Migrate an INI file to XINI">
+    <link-summary>Turn a plain INI file into a XINI file with the same values, then add types one key at a time.</link-summary>
+    <p>Turn a plain INI file into a XINI file that holds the same sections, keys and values, then give the keys their
+        types. Do this when a file needs checked values, units or includes.</p>
+    <p>Before you start, make sure you have the following:</p>
+    <list>
+        <li>Java %java% or later on the <code>PATH</code></li>
+        <li>The command-line jar of XINI</li>
+        <li>The INI file to migrate, such as <path>config/server.ini</path> of the game server harbor</li>
+    </list>
+    <include from="lib.topic" element-id="cli-jar-source"/>
+    <p>The following file is the starting point. It is plain INI with a <code>;</code> comment.</p>
+    <code-block lang="ini" src="samples/howto-migrate-before.ini"/>
+    <p>The following steps migrate that file, then add types to the copy.</p>
+    <procedure title="Migrate the file and add types" id="migrate-and-type">
+        <step>
+            <p>Run the migration from the project directory.</p>
+            <code-block lang="shell" src="commands/migrate-server.sh"/>
+            <p><code>XINI_CLI_JAR</code> is the file name of the command-line jar. The command prints nothing, ends
+                with exit status 0 and writes <path>config/server.xini</path> beside the INI file.</p>
+        </step>
+        <step>
+            <p>Open <path>config/server.xini</path>. It is the INI file with the marker <code>#xini 1</code> in its
+                first line.</p>
+            <code-block lang="ini" src="samples/howto-migrate-migrated.xini"/>
+        </step>
+        <step>
+            <p>Give each key that must be checked its type, one key at a time. The following file declares the
+                <tooltip term="unit">unit</tooltip> <code>Ticks</code> and types <code>port</code> and
+                <code>respawn</code>.</p>
+            <code-block lang="ini" src="samples/howto-migrate-typed.xini"/>
+        </step>
+        <step>
+            <p>Load the file in the application, or check the directory. The value of <code>port</code> reads as
+                the number 8080 and <code>respawn</code> as 60 ticks.</p>
+            <code-block lang="shell" src="commands/check.sh"/>
+        </step>
+        <step>
+            <p>Read the output of the check. It holds one warning, for <code>delay = 40t</code>, and the check ends
+                with exit status 0.</p>
+            <code-block lang="plain text" src="samples/howto-migrate-warning.txt"/>
+        </step>
+    </procedure>
+    <p>The next section explains the warning for <code>delay = 40t</code>. Your
+        application can switch from the <path>.ini</path> file to the <path>.xini</path> file once the check is clean.</p>
+    <chapter title="Declare a type for unit literals" id="untyped-unit-literal">
+        <p>The migration adds no types. A value such as <code>40t</code> on a key without a type stays the text
+            <code>"40t"</code>. Once the file declares the unit <code>t</code>, the load reports the warning
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1032"><code>XINI1032</code></a> and still loads.</p>
+        <p>To fix it, declare the key with its <tooltip term="quantity type">quantity type</tooltip>, as in <code>delay: Ticks = 40t</code>. Quote the value
+            instead when you want text. The warning goes away, and the next load reports nothing for that key.</p>
+    </chapter>
+    <chapter title="What the migration changes" id="what-changes">
+        <p>An INI file ignores lines that look like XINI directives, scripts or modifiers. The migration keeps them
+            inert. Under <code>ini-1</code> and <code>configparser</code> it turns such lines into <code>;</code>
+            comments, and it quotes values that XINI would read in another way. The following INI file holds such
+            lines.</p>
+        <code-block lang="ini" src="samples/migrate-inert-lines-ini.ini"/>
+        <p>The migration writes the following XINI file from it.</p>
+        <code-block lang="ini" src="samples/migrate-inert-lines-xini.xini"/>
+        <p><code>DEBUG</code>, <code>X</code> and <code>HOME</code> stay plain text in both files, because the INI file
+            defines no symbol and runs no script.</p>
+        <p>Under <code>windows</code> a line that starts with <code>#</code> is a key, and it stays one. A key that
+            appears twice keeps one value: the last under <code>ini-1</code> and the first under
+            <code>windows</code>. The other lines become comments.</p>
+        <p>Before it writes, the command loads the result and compares every section and value with the INI file.
+            A difference writes nothing.</p>
+    </chapter>
+    <chapter title="When the command writes nothing" id="refused">
+        <p>The command never replaces a file without <code>--force</code>. It ends with exit status 1 and writes
+            nothing in the following cases.</p>
+        <table>
+            <tr>
+                <td>Code</td>
+                <td>Cause</td>
+                <td>Fix</td>
+            </tr>
+            <tr>
+                <td><a href="tooling-diagnostics.topic" anchor="XINI7152"><code>XINI7152</code></a></td>
+                <td>The target file exists</td>
+                <td>Add <code>--force</code>, or name another target with <code>-o</code></td>
+            </tr>
+            <tr>
+                <td><a href="tooling-diagnostics.topic" anchor="XINI7150"><code>XINI7150</code></a></td>
+                <td>The file already starts with a XINI marker</td>
+                <td>Not applicable: the file is already a XINI file</td>
+            </tr>
+            <tr>
+                <td><a href="tooling-diagnostics.topic" anchor="XINI7151"><code>XINI7151</code></a></td>
+                <td>The file has INI errors under the chosen profile</td>
+                <td>Fix the errors printed before the code, or choose the profile the file was written for</td>
+            </tr>
+        </table>
+        <p>The profile <code>ini-1</code> is the default. Use <code>--profile windows</code> or
+            <code>--profile configparser</code> for files written for those readers. The options are listed under
+            <a href="command-line-options.topic" anchor="format-migrate-options">Options of format and migrate</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="declare-the-type-of-a-key.topic">Declare the type of a key</a>
+            <a href="give-a-number-its-unit.topic">Give a number its unit</a>
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
+            <a href="configuration-problems-and-fixes.topic">Configuration problems and fixes</a>
+        </category>
+        <category ref="concepts">
+            <a href="what-xini-is.topic">What XINI is</a>
+        </category>
+    </seealso>
+</topic>

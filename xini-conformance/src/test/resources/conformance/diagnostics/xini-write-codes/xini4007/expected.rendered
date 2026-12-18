@@ -1,0 +1,7 @@
+error[XINI4007]: `port` is required and cannot be removed
+ --> mem:/base.xini:2:10
+  |
+2 | required port: int
+  |          ^^^^ required key
+  |
+  | = note: in file included from mem:/input.xini:2:10

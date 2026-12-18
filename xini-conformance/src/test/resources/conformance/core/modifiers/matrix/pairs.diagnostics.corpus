@@ -1,0 +1,151 @@
+===
+read-only-volatile
+:error
+===
+#xini 1
+read-only volatile k = 1
+---
+error XINI1302 2:11
+===
+read-only-secret
+:ok
+===
+#xini 1
+read-only secret k = 1
+---
+===
+read-only-final
+:ok
+===
+#xini 1
+read-only final k = 1
+---
+===
+read-only-open
+:ok
+===
+#xini 1
+read-only open k = 1
+---
+===
+read-only-deprecated
+:ok
+===
+#xini 1
+read-only deprecated("m") k = 1
+---
+===
+read-only-local
+:ok
+===
+#xini 1
+read-only local k = 1
+---
+===
+volatile-secret
+:ok
+===
+#xini 1
+volatile secret k = 1
+---
+===
+volatile-final
+:ok
+===
+#xini 1
+volatile final k = 1
+---
+===
+volatile-open
+:ok
+===
+#xini 1
+volatile open k = 1
+---
+===
+volatile-deprecated
+:ok
+===
+#xini 1
+volatile deprecated("m") k = 1
+---
+===
+volatile-local
+:ok
+===
+#xini 1
+volatile local k = 1
+---
+===
+secret-final
+:ok
+===
+#xini 1
+secret final k = 1
+---
+===
+secret-open
+:ok
+===
+#xini 1
+secret open k = 1
+---
+===
+secret-deprecated
+:ok
+===
+#xini 1
+secret deprecated("m") k = 1
+---
+===
+secret-local
+:ok
+===
+#xini 1
+secret local k = 1
+---
+===
+final-open
+:error
+===
+#xini 1
+final open k = 1
+---
+error XINI1303 2:7
+===
+final-deprecated
+:ok
+===
+#xini 1
+final deprecated("m") k = 1
+---
+===
+final-local
+:error
+===
+#xini 1
+final local k = 1
+---
+error XINI1316 2:7
+===
+open-deprecated
+:ok
+===
+#xini 1
+open deprecated("m") k = 1
+---
+===
+open-local
+:error
+===
+#xini 1
+open local k = 1
+---
+error XINI1316 2:6
+===
+deprecated-local
+:ok
+===
+#xini 1
+deprecated("m") local k = 1
+---

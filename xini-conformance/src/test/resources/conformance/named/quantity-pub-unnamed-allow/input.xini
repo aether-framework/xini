@@ -1,0 +1,3 @@
+#xini 1
+#scripts allow
+pub unit Ticks { t = 1 }

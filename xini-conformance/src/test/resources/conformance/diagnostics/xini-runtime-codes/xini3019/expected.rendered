@@ -1,0 +1,9 @@
+error[XINI3019]: `k` is a script in a file where scripts do not run
+ --> mem:/input.xini:4:20
+  |
+4 | r: long = ${ match root.get("k") { Some(Value::Int(v)) => v, _ => 0L } }
+  |                    ^^^^^^^^^^^^^
+  |
+  | = note: while evaluating r
+  | = note: read by getString("r")
+  | = note: in `<main>`

@@ -1,0 +1,5 @@
+error[XINI2616]: host function `f` is not declared; add `extern fn f(...)`
+ --> mem:/input.xini:3:8
+  |
+3 | v = ${ host::f(1) }
+  |        ^^^^^^^

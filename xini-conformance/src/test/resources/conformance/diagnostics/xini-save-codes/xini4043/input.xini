@@ -1,0 +1,6 @@
+#xini 1
+#if false
+k = 1
+#endif
+k = 2
+z = 3

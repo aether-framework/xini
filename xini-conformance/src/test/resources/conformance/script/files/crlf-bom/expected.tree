@@ -1,0 +1,90 @@
+FILE@0..113
+  HEADER@0..26
+    XINI_DIRECTIVE@0..10
+      BYTE_ORDER_MARK@0..1 "\u{FEFF}"
+      KW_XINI@1..6 "#xini"
+      WHITESPACE@6..7 " "
+      DIRECTIVE_ARGUMENT@7..8 "1"
+      NEWLINE@8..10 "\r\n"
+    SCRIPTS_DIRECTIVE@10..26
+      KW_SCRIPTS@10..18 "#scripts"
+      WHITESPACE@18..19 " "
+      DIRECTIVE_ARGUMENT@19..24 "allow"
+      NEWLINE@24..26 "\r\n"
+  ROOT_SECTION@26..78
+    SCRIPT_BLOCK@26..78
+      KW_SCRIPT@26..32 "script"
+      WHITESPACE@32..33 " "
+      L_BRACE@33..34 "{"
+      NEWLINE@34..36 "\r\n"
+      SCRIPT_BODY@36..75
+        FN_DECL@36..75
+          WHITESPACE@36..40 "    "
+          FN@40..42 "fn"
+          WHITESPACE@42..43 " "
+          IDENT@43..48 "twice"
+          PARAM_LIST@48..57
+            L_PAREN@48..49 "("
+            PARAM@49..55
+              IDENT@49..50 "x"
+              COLON@50..51 ":"
+              WHITESPACE@51..52 " "
+              TYPE_REFERENCE@52..55
+                IDENT@52..55 "int"
+            R_PAREN@55..56 ")"
+            WHITESPACE@56..57 " "
+          ARROW@57..59 "->"
+          WHITESPACE@59..60 " "
+          TYPE_REFERENCE@60..64
+            IDENT@60..63 "int"
+            WHITESPACE@63..64 " "
+          BLOCK_EXPR@64..75
+            L_BRACE@64..65 "{"
+            WHITESPACE@65..66 " "
+            BINARY_EXPR@66..72
+              NAME_EXPR@66..68
+                IDENT@66..67 "x"
+                WHITESPACE@67..68 " "
+              STAR@68..69 "*"
+              WHITESPACE@69..70 " "
+              LITERAL_EXPR@70..72
+                INT_LITERAL@70..71 "2"
+                WHITESPACE@71..72 " "
+            R_BRACE@72..73 "}"
+            NEWLINE@73..75 "\r\n"
+      R_BRACE@75..76 "}"
+      NEWLINE@76..78 "\r\n"
+  SECTION@78..113
+    SECTION_HEADER@78..85
+      L_BRACKET@78..79 "["
+      SECTION_PATH@79..82
+        SECTION_TEXT@79..82 "app"
+      R_BRACKET@82..83 "]"
+      NEWLINE@83..85 "\r\n"
+    ENTRY@85..113
+      KEY_PATH@85..89
+        KEY_TEXT@85..89 "port"
+      TYPE_ANNOTATION@89..95
+        COLON@89..90 ":"
+        WHITESPACE@90..91 " "
+        TYPE_REFERENCE@91..95
+          IDENT@91..94 "int"
+          WHITESPACE@94..95 " "
+      EQUALS@95..96 "="
+      WHITESPACE@96..97 " "
+      COMPUTED_VALUE@97..113
+        SCRIPT_OPEN@97..99 "${"
+        WHITESPACE@99..100 " "
+        SCRIPT_BODY@100..110
+          CALL_EXPR@100..110
+            NAME_EXPR@100..105
+              IDENT@100..105 "twice"
+            ARG_LIST@105..110
+              L_PAREN@105..106 "("
+              LITERAL_EXPR@106..108
+                INT_LITERAL@106..108 "21"
+              R_PAREN@108..109 ")"
+              WHITESPACE@109..110 " "
+        SCRIPT_CLOSE@110..111 "}"
+        NEWLINE@111..113 "\r\n"
+  EOF@113..113 ""

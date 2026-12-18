@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="overriding" title="Overriding">
+    <link-summary>The rules that decide whether a later file can replace a key defined in a file it includes.</link-summary>
+    <show-structure for="chapter" depth="2"/>
+    <p>A file ranks higher than the files it includes, and its definition of a <tooltip term="path">path</tooltip>
+        replaces theirs when every lower definition permits it. The decision table pairs both.</p>
+    <chapter title="Vocabulary" id="vocabulary">
+        <p>Each word of the decision table is a <tooltip term="modifier">modifier</tooltip> or a file role. Each entry gives what
+            the word does in an overriding decision.</p>
+        <deflist>
+            <def title="Layer" id="layer">
+                One file of a load. A file ranks higher than the files it includes, and its definitions replace theirs when
+                permitted.
+            </def>
+            <def title="open" id="open">
+                Permits a later file to replace a script entry, or to replace a data entry with a script.
+            </def>
+            <def title="open(target)" id="open-target">
+                Permits only the named files. A target is a <tooltip term="module name">module name</tooltip> such as
+                <code>app.prod</code> or a quoted path such as <code>'input.xini'</code>.
+            </def>
+            <def title="override" id="override">
+                States that the entry replaces a lower one. It is required when a script replaces or is replaced by a
+                lower definition, and an error when no lower file defines the path.
+            </def>
+            <def title="final" id="final">
+                Refuses every later definition of the entry. On a section line it seals every key inside that section.
+            </def>
+            <def title="required" id="required">
+                Declares a typed path without a value. A higher file must supply the value.
+            </def>
+            <def title="local" id="local">
+                Keeps the entry private to its file. It never reaches the merged view and never constrains an including
+                file.
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Decision table" id="decision-table">
+        <p>Find the earlier entry of an included file in a row and what the including file <code>app.prod</code>
+            writes in a column.
+            Both files request <code>#scripts allow</code>. "Wins" means the later definition replaces the earlier
+            one with no diagnostic.</p>
+        <table>
+            <tr>
+                <td>Earlier entry</td>
+                <td><code>k = 2</code></td>
+                <td><code>override k = 2</code></td>
+                <td><code>override k = ${ 2 }</code></td>
+                <td><code>k = ${ 2 }</code></td>
+            </tr>
+            <tr>
+                <td><code>k = 1</code></td>
+                <td>Wins</td>
+                <td>Wins</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1600"><code>XINI1600</code></a></td>
+                <td><code>XINI1600</code> and <a href="header-and-include-diagnostics.topic" anchor="XINI1602"><code>XINI1602</code></a></td>
+            </tr>
+            <tr>
+                <td><code>open k = 1</code> or <code>open(app.prod) k = 1</code></td>
+                <td>Wins</td>
+                <td>Wins</td>
+                <td>Wins</td>
+                <td><code>XINI1602</code></td>
+            </tr>
+            <tr>
+                <td><code>open k = ${ 1 }</code> or <code>open(app.prod) k = ${ 1 }</code></td>
+                <td><code>XINI1602</code></td>
+                <td>Wins</td>
+                <td>Wins</td>
+                <td><code>XINI1602</code></td>
+            </tr>
+            <tr>
+                <td><code>open(app.other) k = 1</code> or <code>open(app.other) k = ${ 1 }</code></td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1603"><code>XINI1603</code></a></td>
+                <td><code>XINI1603</code></td>
+                <td><code>XINI1603</code></td>
+                <td><code>XINI1603</code></td>
+            </tr>
+            <tr>
+                <td><code>final k = 1</code>, <code>k = ${ 1 }</code> or <code>final k = ${ 1 }</code></td>
+                <td><code>XINI1600</code></td>
+                <td><code>XINI1600</code></td>
+                <td><code>XINI1600</code></td>
+                <td><code>XINI1600</code></td>
+            </tr>
+            <tr>
+                <td><code>required k: int</code></td>
+                <td>Wins</td>
+                <td>Wins</td>
+                <td><code>XINI1600</code> and <code>XINI1310</code></td>
+                <td><code>XINI1600</code> and <a href="value-and-type-diagnostics.topic" anchor="XINI1310"><code>XINI1310</code></a></td>
+            </tr>
+            <tr>
+                <td><code>open required k: int</code></td>
+                <td>Wins</td>
+                <td>Wins</td>
+                <td>Wins</td>
+                <td><code>XINI1602</code> and <code>XINI1310</code></td>
+            </tr>
+            <tr>
+                <td><code>k = 1</code> in <code>final [s]</code></td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1604"><code>XINI1604</code></a></td>
+                <td><code>XINI1604</code></td>
+                <td><code>XINI1604</code></td>
+                <td><code>XINI1604</code></td>
+            </tr>
+            <tr>
+                <td><code>local k = 1</code>, or no entry for <code>k</code></td>
+                <td>Adds the key</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1601"><code>XINI1601</code></a></td>
+                <td><code>XINI1601</code></td>
+                <td>Adds the key</td>
+            </tr>
+        </table>
+        <p>A cell with <code>XINI1600</code>, <code>XINI1602</code>, <code>XINI1603</code> or <code>XINI1604</code> is a
+            refused definition: the merged view keeps the earlier value and its site. A <code>XINI1601</code> cell
+            reports an error and still adds the key. The following table gives the meaning of each code.</p>
+        <table>
+            <tr>
+                <td>Code</td>
+                <td>Meaning</td>
+            </tr>
+            <tr>
+                <td><code>XINI1600</code></td>
+                <td>The earlier entry is closed or <code>final</code></td>
+            </tr>
+            <tr>
+                <td><code>XINI1601</code></td>
+                <td><code>override</code> with no lower definition; the help names the closest existing key</td>
+            </tr>
+            <tr>
+                <td><code>XINI1602</code></td>
+                <td>A script replaces or is replaced without <code>override</code></td>
+            </tr>
+            <tr>
+                <td><code>XINI1603</code></td>
+                <td>The grant of the earlier entry does not name the overriding file</td>
+            </tr>
+            <tr>
+                <td><code>XINI1604</code></td>
+                <td>The key stands in a section that a lower file seals</td>
+            </tr>
+            <tr>
+                <td><code>XINI1310</code></td>
+                <td>A <code>required</code> key gets no value</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Data over data" id="data-over-data">
+        <p>Plain data replaces plain data without a modifier, and <code>final</code> refuses it. The included file
+            <path>base.xini</path> defines two keys.</p>
+        <code-block lang="ini" src="samples/lg-overriding-data-by-data-base.xini"/>
+        <p>The root file <path>input.xini</path> includes it and writes both keys again.</p>
+        <code-block lang="ini" src="samples/lg-overriding-data-by-data.xini"/>
+        <p>Each line of the merged view gives the path, the value, the winning site, the modifiers and the number of
+            layers that define the path.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-data-by-data-merged.txt"/>
+        <p>Each diagnostics line gives the severity, the code and the site of the refused line.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-data-by-data-diagnostics.txt"/>
+    </chapter>
+    <chapter title="Scripts need two opt-ins" id="scripts-two-opt-ins">
+        <p>A script entry is closed. The lower file opens it, and the higher file writes <code>override</code>. In
+            <path>base.xini</path>, <code>open</code> stands on a section line and covers its entries.</p>
+        <code-block lang="ini" src="samples/lg-overriding-open-section-script-base.xini"/>
+        <p>The root file <path>input.xini</path> overrides the entry inside the same section.</p>
+        <code-block lang="ini" src="samples/lg-overriding-open-section-script.xini"/>
+        <p>In the merged view, <code>${}</code> stands for a script value. A <code>final</code> entry inside an open
+            section stays final.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-open-section-script-merged.txt"/>
+    </chapter>
+    <chapter title="Grants" id="grants">
+        <p>A grant names the files that can override. In <path>base.xini</path>, a quoted path grants the root file
+            <path>input.xini</path>.</p>
+        <code-block lang="ini" src="samples/lg-overriding-grant-by-path-allowed-base.xini"/>
+        <p>The root file <path>input.xini</path> overrides the entry.</p>
+        <code-block lang="ini" src="samples/lg-overriding-grant-by-path-allowed.xini"/>
+        <p>The root file wins with no diagnostic.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-grant-by-path-allowed-merged.txt"/>
+        <p>A grant target that cannot be matched grants nothing. The following table lists each target form and its
+            outcome.</p>
+        <table>
+            <tr>
+                <td>Grant target</td>
+                <td>Outcome</td>
+            </tr>
+            <tr>
+                <td>Quoted path of a file that does not exist</td>
+                <td>Warning <a href="header-and-include-diagnostics.topic" anchor="XINI1605"><code>XINI1605</code></a>; an override reports <code>XINI1603</code></td>
+            </tr>
+            <tr>
+                <td>Quoted path outside the allowed roots</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1404"><code>XINI1404</code></a></td>
+            </tr>
+            <tr>
+                <td>URL such as <code>'https://x/y.xini'</code></td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1401"><code>XINI1401</code></a></td>
+            </tr>
+            <tr>
+                <td>Module name that no file declares</td>
+                <td>No diagnostic</td>
+            </tr>
+            <tr>
+                <td>Module name that two files declare</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1502"><code>XINI1502</code></a>; an override reports <code>XINI1603</code></td>
+            </tr>
+        </table>
+        <p>A granted file cannot widen its grant. When it writes <code>open override</code>, a file that includes it still
+            reports <code>XINI1603</code>, because every lower layer must permit the override.</p>
+    </chapter>
+    <chapter title="Refused layers" id="refused-layers">
+        <p>A refused definition does not constrain the files that include it. The file <path>open.xini</path> opens
+            <code>value</code>.</p>
+        <code-block lang="ini" src="samples/lg-overriding-refused-layer-allowed-open.xini"/>
+        <p>The file <path>closed.xini</path> replaces it without <code>override</code>.</p>
+        <code-block lang="ini" src="samples/lg-overriding-refused-layer-allowed-closed.xini"/>
+        <p>The root file <path>input.xini</path> includes both and overrides the open entry.</p>
+        <code-block lang="ini" src="samples/lg-overriding-refused-layer-allowed.xini"/>
+        <p>The root file wins over the open entry, and the closed file is ignored for the decision.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-refused-layer-allowed-merged.txt"/>
+        <p>Only <path>closed.xini</path> reports an error, <code>XINI1602</code>.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-refused-layer-allowed-diagnostics.txt"/>
+    </chapter>
+    <chapter title="Sealed sections and INI files" id="sealed-sections">
+        <p>A <code>final</code> section line seals every key inside it. An included INI file is a layer like any
+            other and replaces data without <code>override</code>. The root file <path>input.xini</path> includes
+            the defaults first and then the INI file.</p>
+        <code-block lang="ini" src="samples/lg-overriding-ini-layer-root.xini"/>
+        <p>The file <path>defaults.xini</path> seals the section <code>license</code>.</p>
+        <code-block lang="ini" src="samples/lg-overriding-ini-layer-defaults.xini"/>
+        <p>The file <path>local.ini</path> sets both keys again.</p>
+        <code-block lang="ini" src="samples/lg-overriding-ini-layer-local.ini"/>
+        <p>The license key keeps the sealed value.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-ini-layer-merged.txt"/>
+        <p>The refused key in <path>local.ini</path> reports <code>XINI1604</code>.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-ini-layer-diagnostics.txt"/>
+        <p>The seal leaves the <tooltip term="section path">section path</tooltip> itself free, and a <code>local</code> key inside it is allowed. A nested
+            <code>final</code> section is sealed on its own. A section that is both <code>open</code> and
+            <code>final</code> reports <a href="value-and-type-diagnostics.topic" anchor="XINI1303"><code>XINI1303</code></a>,
+            and <code>final</code> applies.</p>
+    </chapter>
+    <chapter title="Required keys" id="required-keys">
+        <p>A <code>required</code> entry is fulfilled by a file that includes it. The included file
+            <path>base.xini</path> declares the key.</p>
+        <code-block lang="ini" src="samples/lg-overriding-required-fulfilled-base.xini"/>
+        <p>The root file <path>input.xini</path> supplies the value without <code>override</code>.</p>
+        <code-block lang="ini" src="samples/lg-overriding-required-fulfilled.xini"/>
+        <p>Both layers count for the path.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-required-fulfilled-merged.txt"/>
+        <p>The following table lists how a required entry fails.</p>
+        <table>
+            <tr>
+                <td>Situation</td>
+                <td>Code</td>
+            </tr>
+            <tr>
+                <td>No higher file supplies a value</td>
+                <td><code>XINI1310</code></td>
+            </tr>
+            <tr>
+                <td>The <code>required</code> line stands in a file that includes a definition of the path</td>
+                <td><a href="header-and-include-diagnostics.topic" anchor="XINI1606"><code>XINI1606</code></a></td>
+            </tr>
+            <tr>
+                <td>The supplied value has another type</td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a></td>
+            </tr>
+            <tr>
+                <td>A script replaces the value of an entry that is not <code>open</code></td>
+                <td><code>XINI1600</code></td>
+            </tr>
+        </table>
+        <p>An <code>open required</code> entry accepts a script with <code>override</code>. On a section line,
+            <code>required</code> asks a higher file for the section, and <code>override</code> expects a lower one.</p>
+    </chapter>
+    <chapter title="Local keys" id="local-keys">
+        <p>A <code>local</code> entry of an included file is invisible to the including file, which can define the
+            same path with any type. A <code>local</code> entry that hides a visible key is an error. The included
+            <path>base.xini</path> defines <code>port = 8080</code>, and the root file <path>input.xini</path>
+            declares a local port.</p>
+        <code-block lang="ini" src="samples/lg-overriding-local-hides.xini"/>
+        <p>The visible value stays.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-local-hides-merged.txt"/>
+        <p>The local line is reported with <a href="header-and-include-diagnostics.topic" anchor="XINI1613"><code>XINI1613</code></a>.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-local-hides-diagnostics.txt"/>
+    </chapter>
+    <chapter title="Other override rules" id="other-rules">
+        <p>Four more rules decide an override. The table lists each with its result.</p>
+        <table>
+            <tr>
+                <td>Rule</td>
+                <td>Result</td>
+            </tr>
+            <tr>
+                <td><code>override</code> of a key from a sibling include that the file does not include itself</td>
+                <td>Warning <a href="header-and-include-diagnostics.topic" anchor="XINI1611"><code>XINI1611</code></a>; the override still wins</td>
+            </tr>
+            <tr>
+                <td>A function replaces a value, or a value replaces a function</td>
+                <td><a href="script-diagnostics.topic" anchor="XINI2510"><code>XINI2510</code></a>, even with <code>open</code> and <code>override</code></td>
+            </tr>
+            <tr>
+                <td>One file defines the same path twice</td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI1201"><code>XINI1201</code></a>; overriding applies only between files</td>
+            </tr>
+            <tr>
+                <td>An included INI file writes <code>final k = 1</code></td>
+                <td>No modifier: the key is named <code>final k</code>, and a higher <code>k</code> is another key</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Diagnostics with both sites" id="both-sites">
+        <p>An override diagnostic points at the overriding line and at the lower definition that refuses it. The file
+            <code>app.staging</code> overrides an entry that only <code>app.prod</code> can override.</p>
+        <code-block lang="ini" src="samples/lg-overriding-rendered-wrong-grant.xini"/>
+        <p>The rendered diagnostic shows both lines and the include that connects them.</p>
+        <code-block lang="plain text" src="samples/lg-overriding-rendered-wrong-grant-rendered.txt"/>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="header-and-directives.topic"/>
+            <a href="includes-and-named-files.topic"/>
+            <a href="conditionals.topic"/>
+        </category>
+    </seealso>
+</topic>

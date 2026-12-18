@@ -1,0 +1,1 @@
+{"level": "xini", "expect": "ok", "root": "input.xini", "host": {"ceiling": "allow", "functions": [{"name": "jitter", "params": ["int", "long"], "result": "double"}]}, "snapshots": ["diagnostics", "types"]}

@@ -1,0 +1,8 @@
+error[XINI5007]: `unit` names no constant of `enum TimeUnit`
+ --> mem:/input.xini:2:8
+  |
+2 | unit = "FORTNIGHTS"
+  |        ^^^^^^^^^^^^
+  |
+  | = note: read by getEnum("unit")
+  | = help: constants: `NANOSECONDS`, `MICROSECONDS`, `MILLISECONDS`, `SECONDS`, `MINUTES`, `HOURS`, `DAYS`

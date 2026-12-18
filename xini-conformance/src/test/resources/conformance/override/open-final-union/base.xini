@@ -1,0 +1,7 @@
+#xini 1
+#module app.base
+#scripts allow
+open [s]
+a = 1
+final [s]
+b = 2

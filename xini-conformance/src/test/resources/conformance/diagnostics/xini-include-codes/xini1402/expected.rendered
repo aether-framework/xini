@@ -1,0 +1,5 @@
+error[XINI1402]: unexpected `'b'` after the include path; include options are reserved
+ --> mem:/input.xini:2:14
+  |
+2 | #include 'a' 'b'
+  |              ^^^

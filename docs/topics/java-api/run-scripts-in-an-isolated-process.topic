@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-scripts-in-an-isolated-process" title="Run scripts in an isolated process">
+    <primary-label ref="experimental"/>
+    <link-summary>Compute the scripts of a configuration in separate worker processes with their own memory and time
+        limits.</link-summary>
+    <p>Compute the scripts of a configuration in separate Java processes. A script that hangs or runs out of memory
+        then costs one value and never your application.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency and the <code>xini-isolation</code> module on the class path. The
+            following snippet adds the module.</p>
+        <include from="lib.topic" element-id="isolation-artifact"/>
+        <p>The workers start with <code>bin/java</code> of the Java installation that runs your application, not with
+            <code>java</code> from the <code>PATH</code>. Grants work as in
+            <a href="grant-scripts-to-a-file.topic">Grant scripts to a file</a>.</p>
+        <p>One thing differs: you set the grants on the <tooltip term="worker task">worker task</tooltip>, not in the
+            call that loads the file. The chapter on host functions shows how.</p>
+    </chapter>
+    <p>The procedure computes one key in a worker process.</p>
+    <procedure title="Compute a value in a worker" id="compute-in-worker">
+        <step>
+            <p>Build an <code>XiniIsolation</code> in a <code>try</code> block, and pass it to <code>executor</code> of
+                the <tooltip term="loader">loader</tooltip>. The default task grants scripts and nothing else.</p>
+            <code-block lang="java" src="regions/xiniIsolation.java"/>
+        </step>
+        <step>
+            <p>Run the code. It returns <code>8081</code>, computed in a worker process. A load without scripts starts
+                no process.</p>
+        </step>
+        <step>
+            <p>Read every value you need before the <code>try</code> block ends. Closing the isolation stops its
+                workers, and a later read of a computed key fails with
+                <a href="runtime-and-isolation-diagnostics.topic" anchor="XINI6004"><code>XINI6004</code></a>.</p>
+        </step>
+    </procedure>
+    <p>The worker loads the files again and sends back its answers. Your application checks every answer against its own
+        load: the type of each value, the secrecy of secret keys and the keys a function writes.</p>
+    <chapter title="Know what a change costs" id="cost-of-a-change">
+        <p>Your application keeps the answers of a worker until the configuration changes. After an edit, a save or a
+            reload, the first read of a computed key asks a worker again.</p>
+        <p>Every edit also runs all checks of the configuration again, each as one request to a worker. Inside the
+            process only the checks that the edit reaches run. With 1,000 computed keys and 100 checks, expect about
+            nine seconds for an edit.</p>
+        <p>No other thread can change the configuration while the checks run. Put changes that belong together into one
+            <code>edit</code> call, so that the checks run once.</p>
+    </chapter>
+    <chapter title="Evaluate every key with the first read" id="evaluate-all">
+        <p>With <code>evaluateAllAfterLoad(true)</code> on the builder, the first read waits for the other computed
+            keys too. The wait ends after one wall time, even when some keys are not finished. Keys that were
+            finished by then keep their answers.</p>
+    </chapter>
+    <chapter title="Set the limits of the workers" id="worker-limits">
+        <p>A worker has limits that a script inside the process cannot set aside: heap, metaspace and wall time. Set
+            them with
+            <a href="%api%/de/splatgames/aether/xini/isolation/IsolationSettings.html"><code>IsolationSettings</code></a>
+            and pass them to <code>settings</code> of the builder.</p>
+        <code-block lang="java" src="regions/isolationSettings.java"/>
+        <p>The example returns <code>2 workers, 30 s</code>: two worker processes run side by side, and each request
+            can take 30 seconds. That time covers loading the files in the worker and running the script.
+            <a href="limits-and-defaults.topic" anchor="isolation-settings">Limits and defaults</a> lists every setting
+            with its default.</p>
+        <p>The script budgets of the loader, its
+            <a href="limit-what-a-load-may-use.topic" anchor="script-limits">limits of script work</a>, apply inside
+            the worker as well. The script deadline starts when the script starts, so a slow load does not shorten
+            it.</p>
+    </chapter>
+    <chapter title="Give the worker a function of your application" id="worker-task">
+        <p>A grant holds Java objects, which cannot travel to another process. The worker task therefore holds the
+            grants, and the worker takes them from it. Extend <code>XiniWorkerTask</code>, pass your policy to its constructor, and give the class a public
+            constructor without parameters.</p>
+        <code-block lang="java" src="regions/isolationPricingTask.java"/>
+        <p>Name the task class on the builder. The loader takes the grants of the task.</p>
+        <code-block lang="java" src="regions/isolationTask.java"/>
+        <p>The example returns <code>1190</code>. A loader that is given a policy of its own as well must grant the
+            same, or <code>build()</code> throws <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="XINI6005: a script exceeds the wall time" id="worker-limit-exceeded">
+        <p>The most likely failure is a script that runs longer than the wall time of its worker. The worker is ended,
+            and the read of the key throws <code>XiniScriptFailedException</code>.</p>
+        <code-block lang="java" src="regions/isolationWallTime.java"/>
+        <p>The example returns
+            <a href="runtime-and-isolation-diagnostics.topic" anchor="XINI6005"><code>XINI6005</code></a> after two
+            seconds. The next request runs in a fresh worker. Fix the script, or raise the wall time when the script is
+            slow by design or the files take long to load.</p>
+        <p>The example lifts the step limit with <code>withMaxScriptSteps(Long.MAX_VALUE)</code>. Under the defaults a
+            script that never ends stops earlier, with
+            <a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3011"><code>XINI3011</code></a> or
+            <code>XINI3015</code>, and the wall time never matters.</p>
+    </chapter>
+    <chapter title="XINI3012: a chain of computed keys is too deep" id="chain-too-deep">
+        <p>A chain of computed keys deeper than the limit on nested evaluations always fails with
+            <a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3012"><code>XINI3012</code></a> in a worker.
+            Inside the process it can succeed when a key in the middle was read first.</p>
+    </chapter>
+    <chapter title="XINI3027: another thread holds the configuration" id="configuration-busy">
+        <p>A read waits while another thread computes a key or changes the configuration. If that takes longer than
+            one request can take, the read fails with
+            <a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3027"><code>XINI3027</code></a>.</p>
+        <p>The script of the key is not at fault. Read the key again.</p>
+    </chapter>
+    <chapter title="XINI6003: a worker does not start" id="worker-start-failed">
+        <p>A worker that cannot start reports
+            <a href="runtime-and-isolation-diagnostics.topic" anchor="XINI6003"><code>XINI6003</code></a>. The worker is a separate Java process, so the machine
+            must allow it.</p>
+        <p>Check that <code>bin/java</code> of the Java installation that runs your application can be started.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="limits-and-defaults.topic">Limits and defaults</a>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-configuration-is-loaded.topic">How a configuration is loaded</a>
+        </category>
+    </seealso>
+</topic>

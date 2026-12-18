@@ -1,0 +1,7 @@
+error[XINI1723]: a condition must be `bool`, found `long`
+ --> mem:/input.xini:2:5
+  |
+2 | #if 1
+  |     ^
+  |
+  | = help: write `#if false`

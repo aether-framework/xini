@@ -1,0 +1,48 @@
+===
+displayable
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+host = h
+port: int = 80
+basic = ${ "\{self.host}:\{self.port}" }
+expr = ${ "\{self.port + 1}" }
+i8 = ${ let v: i8 = -128; "\{v}" }
+u64 = ${ let v: u64 = 18446744073709551615; "\{v}" }
+long = ${ "\{9223372036854775807L}" }
+float = ${ "\{0.1F}" }
+double = ${ "\{0.1 + 0.2}" }
+double_whole = ${ "\{2.0}" }
+double_exp = ${ "\{1e300}" }
+nan = ${ "\{0.0 / 0.0}" }
+bool = ${ "\{true}" }
+char = ${ let c: char = "ä"; "\{c}" }
+string = ${ "\{"in"}" }
+duration = ${ "up \{30s * 2}" }
+size = ${ "\{2048B}" }
+nested = ${ "a\{ if true { "x" } else { "y" } }b" }
+raw = ${ '\{self.port}' }
+escaped = ${ "\\{x}" }
+to_string = ${ self.port.to_string() }
+---
+a.basic = string h:80
+a.expr = string 81
+a.i8 = string -128
+a.u64 = string 18446744073709551615
+a.long = string 9223372036854775807
+a.float = string 0.1
+a.double = string 0.30000000000000004
+a.double_whole = string 2.0
+a.double_exp = string 1.0E300
+a.nan = string NaN
+a.bool = string true
+a.char = string ä
+a.string = string in
+a.duration = string up 1min
+a.size = string 2KiB
+a.nested = string axb
+a.raw = string \\{self.port}
+a.escaped = string \\{x}
+a.to_string = string 80

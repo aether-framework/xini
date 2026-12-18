@@ -1,0 +1,8 @@
+#xini 1
+#if PROFILE == "prod"
+workers = 32
+#elif true
+workers = 3
+#else
+workers = 2
+#endif

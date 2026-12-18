@@ -1,0 +1,348 @@
+# XIP-0035: Language server completion
+
+| Field | Value |
+|---|---|
+| XIP | 0035 |
+| Title | Language server completion |
+| Project | Kanna |
+| Author | Erik Pförtner |
+| Status | Draft |
+| Target | 0.2.0 |
+| Language level | none |
+| Created | 2026-12-17 |
+| Issues | none yet |
+
+## Summary
+
+The XINI language server gains completion and signature help: directives, section and key names, types, modifiers,
+units after a number on a quantity key, script items and `self.`/`root.` paths are offered where they may stand.
+Completion is read-only analysis of the same load the editor already builds, never runs a script and never shows a
+`secret` value. It needs a change of Aether Nodes first, because the framework's IDE layer has no slot for completion
+or signature help.
+
+## Motivation
+
+The 0.1.0 server answers hover, definition, references, document symbols, folding, links, semantic tokens and
+formatting (`XiniLanguageFeatures.builder`, `xini-lsp`). It offers nothing while the user types. This file loads
+as shown and reports one error:
+
+```xini
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+
+[world]
+autosave: Ticks = 5minute
+respawn: Ticks = 0.5t
+```
+
+The load reports `XINI1105` "`0.5t` cannot be represented exactly as `Ticks`", with the note "a value of `Ticks` is
+a whole number of `t`". The user had to know the unit names of `Ticks`, the type name, the spelling `read-only` of a
+modifier and the directive `#include?`; the editor knew all of them and said nothing until the file was wrong.
+
+Four gaps follow from this:
+
+- **Units.** After `autosave: Ticks = 5` only the declaration two screens up tells which units exist. The analysis
+  that a completion needs is already there: hover and semantic tokens resolve every unit of a key's declared type.
+- **Key paths in scripts.** `${ self.respawn * 2 }` needs the exact key name, and a typo is `XINI2501` "no key or
+  section `world.respwn`" after the fact.
+- **Library growth.** XIP-0001 declares more than 200 built-ins in the prelude and adds the library modules. Without
+  completion after `.` and after `#include 'xini:`, that library is reachable only by reading its documentation.
+- **Every other editor feature waits for the same slot.** XIP-0001, XIP-0003, XIP-0004 and XIP-0005 each describe
+  completion entries of their own and defer them to this slot.
+
+The framework is the reason the gap exists. `LanguageFeatures.Builder` in `aether-nodes-ide` registers file
+extensions, syntax, a restartable lexer, diagnostics, highlighting, semantic highlighting, custom highlight kinds,
+folding, symbols, links, hover, definition, references and formatting. It has no completion and no signature-help
+provider, and the Aether Nodes `LanguageServer` serves neither request. Its builder has a `rawRequest` hook; XINI does
+not build features on it, because a second protocol layer inside XINI would duplicate what the framework owns.
+
+## Design
+
+### Overview
+
+The proposal has two parts with one owner each:
+
+1. **Aether Nodes** adds a completion provider and a signature-help provider to its IDE layer, and the language server
+   serves `textDocument/completion`, `completionItem/resolve` and `textDocument/signatureHelp` for a language that
+   registers them. This is a change of Aether Nodes, made under its own rules, stage table and gate. XINI does not
+   patch the framework and does not use the raw-request hook in its place.
+2. **XINI** registers a `XiniCompletion` and a `XiniSignatureHelp` provider in `XiniLanguageFeatures.builder`. They
+   answer from the editor load that hover and definition already open (`XiniEditorLoad`), with the same symbols from
+   `xini.symbols.*`, the same unsaved buffers and the same masking.
+
+If the framework change is not released in Aether Nodes 0.2.0, this proposal moves to the next XINI release together
+with it; nothing of it is built on a private hook.
+
+### The framework slot
+
+The shape below is what XINI needs from Aether Nodes. The framework decides its exact names and form under its own
+rules; this proposal only fixes the behaviour that XINI relies on.
+
+```java
+@FunctionalInterface
+public interface CompletionProvider {
+    /** Items at an inclusive caret offset; never null, empty when nothing applies. */
+    @NotNull
+    CompletionList complete(@NotNull FeatureContext context, int offset, @NotNull CompletionTrigger trigger);
+
+    /** Fills documentation and detail of one item lazily; returns the item unchanged by default. */
+    @NotNull
+    default CompletionItem resolve(@NotNull FeatureContext context, @NotNull CompletionItem item) {
+        return item;
+    }
+}
+
+@FunctionalInterface
+public interface SignatureHelpProvider {
+    /** The signatures of the call around the caret, or null outside every call. */
+    @Nullable
+    SignatureHelp signatureHelp(@NotNull FeatureContext context, int offset);
+}
+
+// LanguageFeatures.Builder
+Builder completion(@NotNull CompletionProvider provider, @NotNull Set<Character> triggerCharacters);
+Builder signatureHelp(@NotNull SignatureHelpProvider provider, @NotNull Set<Character> triggerCharacters);
+```
+
+The behaviour XINI relies on:
+
+- A provider call runs on a snapshot with the request's cancellation, like `HoverProvider`.
+- An item has a label, a kind from the LSP set, an optional detail, optional documentation as plain text or Markdown,
+  an edit range in the current text, an optional filter text and an optional sort text.
+- A list may be marked incomplete, so that the client asks again as the user types.
+- The server caps a list at a bound it owns and marks a capped list incomplete.
+
+### Where completion applies
+
+Completion is computed from the syntax tree of the current text and the editor load. A position that lies inside a
+comment, a string literal or a value written in a `secret` key gets no items. A position inside an inactive
+conditional branch gets the data-level items of its context, but no item derived from the load, because the load
+does not see that branch.
+
+| Context | Trigger | Items |
+|---|---|---|
+| `#` at the start of a header line | `#`, typing | the directives the file's level allows in this release |
+| after `#scripts ` | typing | `deny`, `text`, `allow` |
+| after `#xini ` | typing | the language versions this release reads |
+| inside the quotes of `#include` and `#include?` | `'`, `"`, `/` | files and directories below the include root, then `xini:` and the library modules once XIP-0001 is built |
+| after `#if`, `#elif`, `#ifdef`, `#ifndef` | typing | the symbols the load sees: built-ins of the platform and the editor's `xini.symbols.*` |
+| inside `[` of a section header | `[`, `.` | the section names of the load, path segment by segment |
+| at the start of a key line | typing | the modifiers that may stand there, then key names of the section (see below) |
+| after `:` of a key | `:`, typing | the built-in types, `List<...>`, `Map<...>`, the quantity types and type aliases visible in the file |
+| after a number in the value of a key of a quantity type | typing | the units of the key's declared type |
+| inside `${ }`, a `script { }` block, a `fn` body or a `check` | typing | locals, parameters, items, keywords of the expression grammar |
+| after `self.` or `root.` | `.` | key and section names along the path |
+| after `.` on a value in a script | `.` | fields of a struct value, then methods once XIP-0001 declares them |
+| after `::` | `:` | the members of a module, an enum or a quantity type |
+
+Each row is specified in detail below.
+
+#### Directives
+
+At the start of a line in the header, `#` offers each directive that the file's level may use in this release:
+`#xini`, `#module`, `#include`, `#include?`, `#scripts`, `#define`, `#undef`, the conditional directives `#if`,
+`#ifdef`, `#ifndef`, `#elif`, `#elifdef`, `#elifndef`, `#else`, `#endif`, the diagnostics `#error` and `#warning`,
+and `#region` and `#endregion`. A directive that the lexer knows but this release reserves (`#open`, `#pragma`,
+`#once`, `#require`, `#schema`, `#strict`, `#feature`, `#preview`, `#unsafe` today) is not offered. A reserved
+directive becomes an item in the release in which its proposal is built. After the header, only the directives that
+may stand in the body are offered. An INI-level file gets no directive items.
+
+Each item carries the directive's one-line summary as detail. `#xini` is offered only on line 1.
+
+#### Sections and keys
+
+Inside a section header, the names of the sections that the load declares are offered, path segment by segment:
+after `[server.` only the children of `server`. Sections declared by included files are offered with the file as
+detail.
+
+At the start of a key line, the server offers:
+
+1. the modifiers that may stand before a key, in the order the language defines them: `read-only`, `volatile`,
+   `secret`, `final`, `open`, `override`, `deprecated`, `required`, `local`;
+2. after `override`, the keys of the same section that an included file declares and this file does not declare yet;
+3. the keys of the same section that another occurrence of the section in the load declares.
+
+A key item shows the key's declared type as detail (`Ticks`, `int`, `List<string>`) and, for a `secret` key, the
+detail `secret <type>`. No key item ever carries a value.
+
+#### Types
+
+After the `:` of a key annotation the server offers the built-in type names in the order that `XiniType` suggests
+them (`string`, `char`, `bool`, ..., `path`, `uri`), `List<`, `Map<`, and the quantity types and type aliases that the
+file can name: its own declarations and `module::Name` for the public declarations of included modules. Inside a
+script, the same set plus the user's `struct` and `enum` items.
+
+#### Units after a number
+
+When the caret follows a number in the value of a key whose declared type is a quantity type, the server offers the
+units of that type, each with its factor as detail:
+
+```xini
+#xini 1
+unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
+
+[world]
+autosave: Ticks = 5
+```
+
+At the end of line 5 the items are `t` (detail `1 t`), `sec` (`20 t`) and `minute` (`1200 t`). A key of a built-in
+quantity type gets the units that type accepts. A key without a declared type gets no unit items: its value is text,
+and the server does not guess a type from the spelling. The same rule applies to a typed `let` inside a script
+(`let a: Ticks = 40` offers the units of `Ticks`).
+
+#### Scripts
+
+In a script context the server offers, in this order: locals and parameters in scope, items of the file (`fn`,
+`const`, `struct`, `enum`, `type`, `extern fn`, `extern` capabilities), the names that `use` brought in, the built-in
+functions, and the keywords that may start an expression or a statement. A `mut fn` is offered only where the
+language allows a call of it.
+
+After `self.` the server offers the keys and child sections of the enclosing section; after `root.` the root keys
+and top-level sections; after a further `.` the keys and sections below that path. Each key item shows its declared
+type. A `secret` key is offered with the detail `secret <type>` and nothing else: the script that reads it becomes
+`secret` itself, which the hover of the key already says.
+
+After `.` on a struct value, the fields of the struct are offered with their types. After `::` on an enum, its
+variants; on a module path, the public items of the module; on a quantity type, its units.
+
+#### Signature help
+
+Inside the parentheses of a call in a script, signature help shows the signature of the called `fn`, `extern fn` or
+built-in, highlights the active parameter and shows its documentation once XIP-0005 is built. A method of a user
+`impl` block shows its receiver as `self`. Triggers are `(` and `,`.
+
+#### Documentation in items
+
+An item's detail is one line. Its documentation is resolved lazily through `completionItem/resolve` and is plain text
+in 0.2.0, the form hover uses. When XIP-0005 is built, the documentation becomes the Markdown of the `///` comment,
+masked by the same rule as hover.
+
+#### Ordering and bounds
+
+Items are sorted by context relevance first (locals before items before built-ins; declared keys before modifiers in
+a key position after a modifier), then by name. The server returns at most 500 items per request and marks a longer
+list incomplete. A request polls the cancellation of the request at the same interval as the semantic-token provider.
+
+### Syntax
+
+None. Completion adds no syntax.
+
+### Meaning
+
+Completion and signature help are views of the editor load. They never change a file, never evaluate a script, a
+condition with side effects or a value trap, and never read a file that the load does not read, except the directory
+listing for include paths below the include root.
+
+### Java API
+
+None in XINI's public API. The providers are internal classes of `xini-lsp`, and `XiniLanguageFeatures.builder`
+registers them; a caller who extends the builder sees two more registrations. The framework types above are API of
+Aether Nodes.
+
+### Command line
+
+None. Completion is an editor feature.
+
+### Language server
+
+The server advertises `completionProvider` with the trigger characters `#`, `[`, `.`, `:`, `'`, `"`, `/` and
+`resolveProvider: true`, and `signatureHelpProvider` with `(` and `,`. Both editor plugins need no change: the VS Code
+client and the IntelliJ LSP client request completion when the server advertises it. The plugin documentation drops
+the sentence that completion is missing.
+
+### Diagnostics
+
+None. Completion reports nothing; a failing provider call is a framework defect report, as for hover.
+
+## Versioning
+
+No `#xini` level gates the feature: it changes no file's meaning. What the server offers follows the file's level
+and the release: an INI-level file gets no XINI items; a `#xini 1` file gets nothing that needs `#xini 1.1`; members of
+a later version and forms of a feature that is not enabled (XIP-0003) are not offered. Where XIP-0001 lets a `#xini 1`
+file resolve names to the prelude, completion follows that rule.
+
+## Compatibility
+
+No file, Java API or command-line output changes. The server's `initialize` response gains two capabilities;
+clients that do not use them ignore them. The language server requires an Aether Nodes release with the two provider
+slots, so XINI 0.2.0 raises its `aether-nodes.version` to that release. `INI-1` is untouched: completion changes no
+file, and an INI-level file gets no XINI items at all.
+
+## Security
+
+- **Authority.** None new. Completion runs no script and calls no host function. The include-path items list
+  directory entries below the include root that the editor load already uses; nothing outside it is listed, and a
+  symbolic link that leaves the root is not followed.
+- **Secrets.** A completion item never carries a value. A `secret` key is offered by name with the detail
+  `secret <type>`. A position inside the value of a `secret` key gets no items, so no item can be anchored in masked
+  text. Documentation resolved lazily is masked by the rule of hover. A conformance case and the secret token sweep
+  test cover every item kind.
+- **Limits.** 500 items per list; the providers poll cancellation; the load is the one hover already builds, with its
+  bounds.
+- **Supply chain.** None. No dependency is added; the framework change adds none either.
+
+## Conformance
+
+A new group `tooling/completion`, one directory per case: `input.xini` with the caret marked by `<|>` (removed before
+the load), `case.json` with the trigger, and `expected.completion` with one line per item: label, kind and detail,
+tab-separated, in the order the server returns them.
+
+- `directives-header`: `#` on line 2 lists the body and header directives of the release and no reserved one.
+- `directives-ini-level`: an INI-level file gets no items.
+- `scripts-modes`: after `#scripts ` the three modes.
+- `include-paths`: files below the root, nothing outside it, no link that leaves it.
+- `section-path`: `[server.` lists only the children of `server`.
+- `key-modifiers`: the nine modifiers in order at the start of a key line.
+- `override-keys`: after `override` the keys of an included section not yet declared.
+- `type-annotation`: built-in names in suggestion order, then file and module types.
+- `unit-after-number`: `Ticks` above, three units with factors.
+- `unit-untyped-key`: no units on a key without a type.
+- `self-path` and `root-path`: key and section names along the path.
+- `secret-key-name`: a `secret` key offered with `secret <type>` and no value.
+- `secret-value-position`: no items inside a masked value.
+- `inactive-branch`: data-level items only.
+- `script-scope`: locals, items, `use` names, built-ins and keywords in that order.
+- `struct-fields` and `enum-variants`: `.` and `::` on user types.
+- `signature-help-fn`: the active parameter moves with `,`.
+
+The language-server tests check the capabilities, the 500-item bound and cancellation.
+
+## Alternatives
+
+- **Build completion on the raw-request hook of the Aether Nodes server.** Rejected: XINI would own a second protocol
+  layer for one request, and every other language on the framework would build its own. The framework is the right
+  owner.
+- **Wait until XIP-0001 is built.** Rejected: most items (directives, keys, types, units, `self.` paths) need no
+  prelude. XIP-0001 adds its items to the same provider.
+- **Snippets in the editor plugins only.** TextMate snippets know no declared type, no unit and no key of an included
+  file. They would be wrong exactly where help is wanted.
+- **Do nothing.** The analysis exists, the user types blind, and four proposals keep deferring their editor parts.
+
+## Prior art
+
+- **Language Server Protocol 3.17** ([completion][lsp-completion], [signature help][lsp-signature]): the request
+  shapes, `isIncomplete`, lazy `completionItem/resolve`. XINI takes them as they are; the framework maps them.
+- **rust-analyzer** ([user manual][ra]): completion from the same semantic model as diagnostics, postfix and
+  path-segment completion. XINI takes "one model for every feature"; it avoids postfix snippets.
+- **Taplo** ([TOML toolkit][taplo]): completion of TOML keys from a JSON Schema. XINI has declared types in the file
+  itself and needs no external schema.
+- **YAML Language Server** ([repository][yaml-ls]): schema-driven key and value completion. XINI takes "offer keys an
+  included file declares"; it avoids network schema lookup.
+
+[lsp-completion]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_completion
+[lsp-signature]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_signatureHelp
+[ra]: https://rust-analyzer.github.io/book/
+[taplo]: https://taplo.tamasfe.dev/
+[yaml-ls]: https://github.com/redhat-developer/yaml-language-server
+
+## Open questions
+
+1. **Snippet insertion.** Items could insert a snippet (`[${1:name}]`, `#include '${1}'`). Default: plain text in
+   0.2.0; snippets only for closing brackets, once the framework item supports them.
+2. **Keys of other open files.** A key that another open document declares in the same section, without an include
+   between them. Default: not offered; only the load counts.
+3. **Item bound.** Default: 500, the framework's bound when it has one.
+4. **Fuzzy matching.** Default: the client filters; the server sends filter text equal to the label.
+5. **Order of modifiers.** Default: the order the language defines; an alternative is frequency in the workspace.
+6. **Dependency.** If Aether Nodes 0.2.0 ships without the slots, this proposal moves to the next release with it.
+   Default: it moves; no hook in XINI.

@@ -1,0 +1,5 @@
+warning[XINI2402]: unreachable `match` arm
+ --> mem:/input.xini:3:26
+  |
+3 | v = ${ match 1 { _ => 1, 2 => 2 } }
+  |                          ^

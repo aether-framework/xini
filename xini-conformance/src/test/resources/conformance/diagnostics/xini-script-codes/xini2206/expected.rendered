@@ -1,0 +1,5 @@
+error[XINI2206]: `m::both` is both an item and a key; write `m::root.both` for the key
+ --> mem:/input.xini:4:8
+  |
+4 | v = ${ m::both }
+  |        ^^^^^^^

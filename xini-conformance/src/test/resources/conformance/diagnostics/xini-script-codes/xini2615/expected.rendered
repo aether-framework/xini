@@ -1,0 +1,5 @@
+error[XINI2615]: a function type cannot cross the host boundary
+ --> mem:/input.xini:3:25
+  |
+3 | script { extern fn f(x: fn() -> int) -> int; }
+  |                         ^^^^^^^^^^^

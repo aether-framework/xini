@@ -1,0 +1,4 @@
+#xini 1
+# the settings every machine shares, then the settings of this machine, if it has any
+#include 'defaults.xini'
+#include? 'local.xini'

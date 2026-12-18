@@ -1,0 +1,2 @@
+error XINI2107 mem:/input.xini:3:10-3:12
+  help: convert with `.to<T>()`, `.try_to<T>()` or a `*_to` form

@@ -1,0 +1,5 @@
+error[XINI4001]: `port` has type `int`, the value is `string`
+ --> mem:/input.xini:2:13
+  |
+2 | port: int = 80
+  |             ^^ value of this key

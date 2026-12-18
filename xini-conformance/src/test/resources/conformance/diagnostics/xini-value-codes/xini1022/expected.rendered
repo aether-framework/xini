@@ -1,0 +1,5 @@
+warning[XINI1022]: suffix `l` is easily read as `1`; write `L`
+ --> mem:/input.xini:2:11
+  |
+2 | x: long = 1l
+  |           ^^

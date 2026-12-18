@@ -1,0 +1,7 @@
+#xini 1
+#include 'base.xini'
+#scripts allow
+script { use app.base::Env; use app.base::LIMIT as MAX; use app.base::twice; }
+v = ${ twice(MAX) }
+w = ${ Env { name: "prod" }.name }
+x = ${ app.base::twice(1) }

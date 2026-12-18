@@ -1,0 +1,8 @@
+#xini 1
+unit Ticks { t = 1, sec = 20t, minute = 60sec }
+a: Ticks = 1t
+b: Ticks = 1t
+c: Ticks = 1t
+d: Ticks = 1t
+e: Ticks = 1t
+f: Ticks = 1t

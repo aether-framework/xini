@@ -1,0 +1,5 @@
+error[XINI2016]: `${` is not allowed here
+ --> mem:/input.xini:2:9
+  |
+2 | x = [1, ${x}]
+  |         ^^

@@ -1,0 +1,4 @@
+a.x	1	mem:/input.xini:3:1	[]	1
+a.y	2	mem:/input.xini:5:1	[]	1
+tls.cert	server.pem	mem:/input.xini:7:1	[]	1
+a.z	3	mem:/input.xini:10:1	[]	1

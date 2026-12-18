@@ -1,0 +1,5 @@
+#xini 1
+#scripts deny
+; last
+[low]
+v: int = ${ 3 }

@@ -1,0 +1,5 @@
+#xini 1
+#if os.family == "windows" && os.name == "Windows 11" && os.arch == "amd64" && java.version == 21
+k = 1
+#endif
+f = ${os.family}

@@ -1,0 +1,5 @@
+error[XINI1106]: `port` is declared without a value; add a value, `required`, or make the type optional
+ --> mem:/input.xini:2:1
+  |
+2 | port: int
+  | ^^^^

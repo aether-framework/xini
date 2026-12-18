@@ -1,0 +1,4 @@
+	host: example.org	0	-
+	http://host	0	=1
+	::1	0	=localhost
+	k : v	0	=x : y

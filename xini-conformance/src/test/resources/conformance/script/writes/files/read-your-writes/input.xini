@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[a]
+x: int = 1
+double: int = ${ self.x * 2 }
+mut fn w() -> int {
+  self.x = 7;
+  self.double + self.x
+}
