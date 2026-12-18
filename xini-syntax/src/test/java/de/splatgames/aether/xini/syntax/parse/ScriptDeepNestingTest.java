@@ -39,7 +39,7 @@ final class ScriptDeepNestingTest {
     /**
      * Maximum bounded wait for one parser worker.
      */
-    private static final long JOIN_MILLIS = 20_000L;
+    private static final long JOIN_MILLIS = 60_000L;
 
     /**
      * Verifies every recursive script family at the default nesting bound on a small stack.

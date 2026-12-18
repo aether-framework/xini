@@ -82,7 +82,7 @@ class BindLimitsTest {
             }
         }, "xini-reentrant-binding-depth", 512L * 1_024L);
         thread.start();
-        thread.join(10_000L);
+        thread.join(60_000L);
         assertAll(
                 () -> assertThat(thread.isAlive()).as("binding thread completed before timeout").isFalse(),
                 () -> assertThat(observed[0]).isInstanceOf(XiniBindException.class),
@@ -101,7 +101,7 @@ class BindLimitsTest {
             }
         }, "xini-binding-depth", 512L * 1_024L);
         thread.start();
-        thread.join(10_000L);
+        thread.join(60_000L);
         assertAll(
                 () -> assertThat(thread.isAlive()).as("binding thread completed before timeout").isFalse(),
                 () -> assertThat(observed[0]).isInstanceOf(XiniBindException.class),

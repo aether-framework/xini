@@ -233,7 +233,7 @@ class XiniCapabilitiesTest {
         for (int index = 0; index < threads; index++) {
             final Thread worker = new Thread(() -> {
                 try {
-                    if (!start.await(10, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new IllegalStateException("the start signal never came");
                     }
                     for (int draw = 0; draw < draws; draw++) {

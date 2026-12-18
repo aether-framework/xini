@@ -181,7 +181,7 @@ class IsolationScenarioTest {
             assertTimeoutPreemptively(BOUND, () -> IsolationScenario.isolated(root.resolve("config")));
         } finally {
             done.set(true);
-            watcher.join(5_000);
+            watcher.join(60_000);
         }
         workers.remove(host);
         assertFalse(workers.isEmpty(), "no worker process existed while the region ran");

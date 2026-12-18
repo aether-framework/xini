@@ -17,6 +17,7 @@
 
 package de.splatgames.aether.xini.cli;
 
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
@@ -297,7 +298,7 @@ class CheckFindingsTest {
         assertAll(
                 () -> assertThat(run.status()).isEqualTo(1),
                 () -> assertThat(CliRun.positions(run.err())).containsExactly(
-                        "XINI0020 " + other.resolve("a.xini") + " 3:1"));
+                        "XINI0020 " + ResourceId.file(other.resolve("a.xini").toRealPath()).toPath() + " 3:1"));
     }
 
     @Test

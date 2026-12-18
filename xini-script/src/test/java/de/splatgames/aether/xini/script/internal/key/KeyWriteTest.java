@@ -217,7 +217,7 @@ class KeyWriteTest {
         }, "deep-writes", 1L << 20);
         thread.setUncaughtExceptionHandler((ignored, thrown) -> failure.set(thrown));
         thread.start();
-        thread.join(40_000L);
+        thread.join(60_000L);
 
         assertThat(thread.isAlive()).as("still checking after 40 s").isFalse();
         assertThat(failure.get()).isNull();

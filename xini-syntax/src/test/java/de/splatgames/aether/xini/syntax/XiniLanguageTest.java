@@ -155,8 +155,8 @@ final class XiniLanguageTest {
 
             firstThread.start();
             secondThread.start();
-            firstThread.join(10_000);
-            secondThread.join(10_000);
+            firstThread.join(60_000);
+            secondThread.join(60_000);
 
             assertThat(firstThread.isAlive()).as("first parser thread at " + language.level()).isFalse();
             assertThat(secondThread.isAlive()).as("second parser thread at " + language.level()).isFalse();

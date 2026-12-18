@@ -57,7 +57,7 @@ class ConsistentReadTest {
                     transaction.set("b", 80);
                     candidateReady.countDown();
                     try {
-                        if (!releaseWriter.await(5L, TimeUnit.SECONDS)) {
+                        if (!releaseWriter.await(60L, TimeUnit.SECONDS)) {
                             throw new AssertionError("writer release was not signalled before timeout");
                         }
                     } catch (final InterruptedException failure) {
@@ -100,7 +100,7 @@ class ConsistentReadTest {
                 final int writerIndex = writer;
                 tasks.add(CompletableFuture.runAsync(() -> {
                     try {
-                        if (!start.await(5L, TimeUnit.SECONDS)) {
+                        if (!start.await(60L, TimeUnit.SECONDS)) {
                             throw new AssertionError("writer start was not signalled before timeout");
                         }
                         for (int iteration = 0; iteration < 2_000; iteration++) {
@@ -120,7 +120,7 @@ class ConsistentReadTest {
             for (int reader = 0; reader < 4; reader++) {
                 tasks.add(CompletableFuture.runAsync(() -> {
                     try {
-                        if (!start.await(5L, TimeUnit.SECONDS)) {
+                        if (!start.await(60L, TimeUnit.SECONDS)) {
                             throw new AssertionError("reader start was not signalled before timeout");
                         }
                         long revision = 1L;

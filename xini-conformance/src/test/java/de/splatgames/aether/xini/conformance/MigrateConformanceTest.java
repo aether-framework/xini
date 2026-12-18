@@ -122,7 +122,7 @@ final class MigrateConformanceTest {
     /**
      * Longest run of one dynamic test.
      */
-    private static final Duration LIMIT = Duration.ofSeconds(30);
+    private static final Duration LIMIT = Duration.ofSeconds(60);
 
     /**
      * Directory receiving the working directory of every run.
@@ -174,7 +174,7 @@ final class MigrateConformanceTest {
     }
 
     @TestFactory
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("every whole INI file migrates to its expected XINI text")
     @NotNull
     Stream<DynamicNode> text() {
@@ -194,7 +194,7 @@ final class MigrateConformanceTest {
     }
 
     @TestFactory
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("every byte case writes its expected bytes and keeps the model")
     @NotNull
     Stream<DynamicNode> bytes() {

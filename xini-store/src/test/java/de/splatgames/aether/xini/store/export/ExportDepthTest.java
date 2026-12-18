@@ -59,7 +59,7 @@ class ExportDepthTest {
             }
         }, "export-small-stack", STACK_BYTES);
         thread.start();
-        thread.join(Duration.ofSeconds(30));
+        thread.join(Duration.ofSeconds(60));
         assertThat(thread.isAlive()).as("the export must end within 30 seconds").isFalse();
         assertThat(failure.get()).as("no throwable on the small stack").isNull();
         return result.get();

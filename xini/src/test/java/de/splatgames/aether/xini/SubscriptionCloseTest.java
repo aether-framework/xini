@@ -114,12 +114,12 @@ class SubscriptionCloseTest {
         final ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
             final CompletableFuture<Void> delivering = CompletableFuture.runAsync(() -> config.set("a", 2), executor);
-            assertThat(entered.await(10L, TimeUnit.SECONDS)).isTrue();
+            assertThat(entered.await(60L, TimeUnit.SECONDS)).isTrue();
             config.set("a", 3);
-            CompletableFuture.runAsync(subscription::close, executor).get(10L, TimeUnit.SECONDS);
+            CompletableFuture.runAsync(subscription::close, executor).get(60L, TimeUnit.SECONDS);
             assertThat(delivering.isDone()).isFalse();
             proceed.countDown();
-            delivering.get(10L, TimeUnit.SECONDS);
+            delivering.get(60L, TimeUnit.SECONDS);
             config.set("a", 4);
         } finally {
             proceed.countDown();

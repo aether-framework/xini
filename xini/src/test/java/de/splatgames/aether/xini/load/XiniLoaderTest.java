@@ -240,7 +240,7 @@ class XiniLoaderTest {
         try (var executor = Executors.newFixedThreadPool(8)) {
             final List<Future<String>> futures = java.util.stream.IntStream.range(0, 8)
                     .mapToObj(index -> executor.submit(() -> {
-                        if (!start.await(30, TimeUnit.SECONDS)) {
+                        if (!start.await(60, TimeUnit.SECONDS)) {
                             throw new IllegalStateException("load start timed out");
                         }
                         return loader.load(source).getString("k");

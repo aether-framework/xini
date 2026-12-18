@@ -102,7 +102,7 @@ public final class SaveExamples {
         final PlanResult change = EditPlanner.builder(evaluator, load).build().planSet(
                 XiniPath.of("port"), XiniValue.of(9090), ChangeLog.empty());
         final ChangeLog changes = change.applyTo(ChangeLog.empty());
-        final Path directory = Files.createTempDirectory("xini-save-example-");
+        final Path directory = Files.createTempDirectory("xini-save-example-").toRealPath();
         final Path source = Files.write(directory.resolve("app.xini"), sourceBytes);
         final XiniFileStore files = XiniFileStore.disk();
         final Function<ResourceId, Path> paths = ignored -> source;

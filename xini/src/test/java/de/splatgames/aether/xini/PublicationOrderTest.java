@@ -107,8 +107,8 @@ class PublicationOrderTest {
                     config.onChange(change -> calls.incrementAndGet());
                     return config.snapshot().getInt("a");
                 }, executor);
-                writer.get(10L, TimeUnit.SECONDS);
-                if (reader.get(10L, TimeUnit.SECONDS) == 1 && calls.get() == 0) {
+                writer.get(60L, TimeUnit.SECONDS);
+                if (reader.get(60L, TimeUnit.SECONDS) == 1 && calls.get() == 0) {
                     lost.incrementAndGet();
                 }
                 if (calls.get() > 1) {

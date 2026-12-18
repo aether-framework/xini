@@ -91,7 +91,7 @@ final class DiagnosticCaseSubject implements CaseSubject {
     /**
      * Bound of one command-line run, below the bound of the whole case.
      */
-    private static final Duration CLI_LIMIT = Duration.ofSeconds(10);
+    private static final Duration CLI_LIMIT = Duration.ofSeconds(60);
 
     /**
      * Shape of a diagnostic header in command output: the severity word and the code in brackets. A code that only

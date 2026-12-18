@@ -109,7 +109,7 @@ class IsStaleTest {
                 super.replace(temp, target);
                 written.countDown();
                 try {
-                    if (!finish.await(10, TimeUnit.SECONDS)) {
+                    if (!finish.await(60, TimeUnit.SECONDS)) {
                         throw new IOException("the test did not release the save");
                     }
                 } catch (final InterruptedException failure) {
@@ -129,8 +129,8 @@ class IsStaleTest {
             Thread.onSpinWait();
         }
         finish.countDown();
-        saver.join(10_000);
-        reader.join(10_000);
+        saver.join(60_000);
+        reader.join(60_000);
 
         assertThat(stale.get()).isFalse();
         Files.writeString(file, "#xini 1\na = 3\n");

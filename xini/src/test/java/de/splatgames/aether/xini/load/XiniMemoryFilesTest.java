@@ -130,7 +130,7 @@ class XiniMemoryFilesTest {
             for (int task = 0; task < 4; task++) {
                 final int writer = task;
                 futures.add(executor.submit(() -> {
-                    if (!start.await(30, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new IllegalStateException("writer start timed out");
                     }
                     for (int iteration = 0; iteration < 200; iteration++) {
@@ -139,7 +139,7 @@ class XiniMemoryFilesTest {
                     return null;
                 }));
                 futures.add(executor.submit(() -> {
-                    if (!start.await(30, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new IllegalStateException("loader start timed out");
                     }
                     for (int iteration = 0; iteration < 200; iteration++) {

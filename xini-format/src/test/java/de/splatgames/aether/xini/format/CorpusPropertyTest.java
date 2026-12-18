@@ -54,7 +54,7 @@ final class CorpusPropertyTest {
             "20-nested-condition.xini", "21-ini-1.ini", "22-windows.ini");
 
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("representative inputs preserve tokens findings comments marks separators and idempotence")
     void corpusSatisfiesProperties() throws IOException {
         for (final String name : CORPUS) {

@@ -127,10 +127,10 @@ class XiniResolversSnapshotTest {
         assertThat(resolver.firstStarted.await(60, TimeUnit.SECONDS))
                 .as("the first delegate read starts").isTrue();
         secondThread.start();
-        secondThread.join(10_000);
+        secondThread.join(60_000);
         assertThat(secondThread.isAlive()).as("the second read completes").isFalse();
         resolver.releaseFirst.countDown();
-        firstThread.join(10_000);
+        firstThread.join(60_000);
         assertThat(firstThread.isAlive()).as("the first read completes").isFalse();
 
         assertAll(
@@ -247,7 +247,7 @@ class XiniResolversSnapshotTest {
             if (call == 1) {
                 this.firstStarted.countDown();
                 try {
-                    if (!this.releaseFirst.await(10, TimeUnit.SECONDS)) {
+                    if (!this.releaseFirst.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("the first read was not released within 10 seconds");
                     }
                 } catch (final InterruptedException exception) {

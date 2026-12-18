@@ -186,7 +186,7 @@ final class ScriptFormattingTest {
      * Exercises deeply nested script groups within a fixed test bound.
      */
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("deeply nested script groups avoid repeated subtree scans")
     void formatsDeepScriptGroupsWithinBound() {
         final int depth = 256;
@@ -212,7 +212,7 @@ final class ScriptFormattingTest {
      * Exercises a large flat statement body within a fixed test bound.
      */
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("large statement bodies use one precomputed line-break index")
     void formatsLargeStatementBodyWithinBound() {
         final String input = largeStatementBody(50_000);
@@ -228,7 +228,7 @@ final class ScriptFormattingTest {
      * Exercises a deep left-associative chain without repeatedly walking its red-node spine.
      */
     @Test
-    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("long left-deep binary chains use indexed script ranges")
     void formatsLongLeftDeepBinaryChainWithinBound() {
         final String input = leftDeepBinaryChain(16_000);

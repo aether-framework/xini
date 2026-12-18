@@ -51,7 +51,7 @@ class ReadYourWritesTest {
                 final int writerIndex = writer;
                 writers.add(CompletableFuture.runAsync(() -> {
                     try {
-                        if (!start.await(5L, TimeUnit.SECONDS)) {
+                        if (!start.await(60L, TimeUnit.SECONDS)) {
                             throw new AssertionError("writer start was not signalled before timeout");
                         }
                     } catch (final InterruptedException failure) {

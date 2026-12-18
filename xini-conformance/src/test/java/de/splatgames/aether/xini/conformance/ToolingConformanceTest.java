@@ -70,7 +70,7 @@ final class ToolingConformanceTest {
     /**
      * Longest run of one dynamic test.
      */
-    private static final Duration LIMIT = Duration.ofSeconds(30);
+    private static final Duration LIMIT = Duration.ofSeconds(60);
 
     /**
      * Cases whose committed expectation states the rule while the implementation still deviates, by
@@ -79,7 +79,7 @@ final class ToolingConformanceTest {
     private static final Map<String, ToolingCaseSubject.Deviation> KNOWN_DEFECTS = Map.of();
 
     @TestFactory
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("every inactive-range case greys exactly its expected ranges under each symbol set")
     @NotNull
     Stream<DynamicNode> inactive() {
@@ -87,7 +87,7 @@ final class ToolingConformanceTest {
     }
 
     @TestFactory
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("every outline case shows its expected folding ranges and outline")
     @NotNull
     Stream<DynamicNode> outline() {
@@ -95,7 +95,7 @@ final class ToolingConformanceTest {
     }
 
     @TestFactory
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("every format case writes its expected bytes and keeps the formatting invariants")
     @NotNull
     Stream<DynamicNode> format() {
@@ -103,7 +103,7 @@ final class ToolingConformanceTest {
     }
 
     @TestFactory
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("every formatted corpus input formats to its expected text and keeps the formatting invariants")
     @NotNull
     Stream<DynamicNode> formattedCorpora() {

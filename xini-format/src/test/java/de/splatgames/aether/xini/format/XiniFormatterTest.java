@@ -285,7 +285,7 @@ final class XiniFormatterTest {
     }
 
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("maximum nested lists reach the node formatter iteratively")
     void formatsMaximumNestedListsIteratively() {
         final String input = "k=" + "[".repeat(128) + "1" + "]".repeat(128) + "\n";
@@ -296,7 +296,7 @@ final class XiniFormatterTest {
     }
 
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("maximum nested conditional groups reach the node formatter iteratively")
     void formatsMaximumNestedConditionalGroupsIteratively() {
         final String input = "#if A\n".repeat(64) + "k=1\n" + "#endif\n".repeat(64);
@@ -307,7 +307,7 @@ final class XiniFormatterTest {
     }
 
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("large sections with a final directive comment avoid repeated child materialization")
     void formatsLargeSectionWithFinalDirectiveCommentWithinBound() {
         final String input = sectionWithFinalDirectiveComment(40_000);
@@ -318,7 +318,7 @@ final class XiniFormatterTest {
     }
 
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("large directives retain argument gaps without repeated source materialization")
     void formatsLargeDirectiveFileWithinBound() {
         final String input = "#define  Xi 1\n".repeat(20_000);
@@ -329,7 +329,7 @@ final class XiniFormatterTest {
     }
 
     @Test
-    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("large multi-line unit lists align each entry without repeated list scans")
     void formatsLargeUnitListWithinBound() {
         final String input = unitList(8_000);

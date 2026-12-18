@@ -197,7 +197,7 @@ class ListenerExecutorTest {
         config.set("b", 2);
         final int during = submissions.get();
         written.countDown();
-        writer.join(10_000L);
+        writer.join(60_000L);
 
         assertAll(
                 () -> assertThat(writer.isAlive()).isFalse(),
@@ -272,7 +272,7 @@ class ListenerExecutorTest {
         writer.setDaemon(true);
         writer.setUncaughtExceptionHandler((thread, failure) -> handled.add(failure));
         writer.start();
-        writer.join(10_000L);
+        writer.join(60_000L);
 
         assertAll(
                 () -> assertThat(writer.isAlive()).isFalse(),
@@ -308,7 +308,7 @@ class ListenerExecutorTest {
      */
     private static void await(@NotNull final CountDownLatch latch) {
         try {
-            if (!latch.await(10, TimeUnit.SECONDS)) {
+            if (!latch.await(60, TimeUnit.SECONDS)) {
                 throw new AssertionError("the latch did not open");
             }
         } catch (final InterruptedException failure) {

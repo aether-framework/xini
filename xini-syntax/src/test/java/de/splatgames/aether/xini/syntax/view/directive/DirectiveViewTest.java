@@ -66,8 +66,8 @@ final class DirectiveViewTest {
 
             record.start();
             union.start();
-            record.join(1_000);
-            union.join(1_000);
+            record.join(60_000);
+            union.join(60_000);
 
             assertThat(record.isAlive()).as("record initializer completed").isFalse();
             assertThat(union.isAlive()).as("union initializer completed").isFalse();

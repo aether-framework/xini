@@ -222,7 +222,8 @@ class XiniStoreDiskTest {
                 .loader(decoder)
                 .build();
         final ResourceSnapshot resources = XiniResolvers.snapshot(XiniResolvers.fileSystem(policy));
-        final ResourceLookup.Found found = (ResourceLookup.Found) resources.resolve(requested.toString(), null);
+        final ResourceLookup.Found found = (ResourceLookup.Found) resources.resolve(
+                root.resolve(requested.getFileName()).toString(), null);
         final LoadKey load = LoadKey.of(found.resource());
         final QueryEvaluator evaluator = QueryEvaluator.builder()
                 .input(XiniModelQueries.LOAD_OPTIONS, load, XiniLoadOptions.of(resources))

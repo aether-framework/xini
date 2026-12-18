@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini;
 
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -53,8 +54,8 @@ class DiagnosticResourceTest {
                 () -> assertThat(result.diagnostics()).hasSize(2),
                 () -> assertThat(result.diagnostics().get(0).file()).startsWith("..."),
                 () -> assertThat(result.diagnostics().get(0).file()).isEqualTo(result.diagnostics().get(1).file()),
-                () -> assertThat(result.diagnostics().get(0).resource()).isEqualTo(first.toString()),
-                () -> assertThat(result.diagnostics().get(1).resource()).isEqualTo(second.toString()));
+                () -> assertThat(result.diagnostics().get(0).resource()).isEqualTo(resource(first)),
+                () -> assertThat(result.diagnostics().get(1).resource()).isEqualTo(resource(second)));
     }
 
     @Test
@@ -65,7 +66,7 @@ class DiagnosticResourceTest {
         final XiniLoadResult broken = Xini.loader().root(directory).tryLoad(file);
         final XiniLoadResult missing = Xini.loader().root(directory).tryLoad(directory.resolve("missing.xini"));
         assertAll(
-                () -> assertThat(broken.diagnostics().getFirst().resource()).isEqualTo(file.toString()),
+                () -> assertThat(broken.diagnostics().getFirst().resource()).isEqualTo(resource(file)),
                 () -> assertThat(missing.diagnostics()).isNotEmpty(),
                 () -> assertThat(missing.diagnostics()).allSatisfy(diagnostic -> {
                     if (diagnostic.file() == null) {
@@ -91,7 +92,7 @@ class DiagnosticResourceTest {
             copy = input.readObject();
         }
         assertAll(
-                () -> assertThat(((XiniDiagnostic) copy).resource()).isEqualTo(file.toString()),
+                () -> assertThat(((XiniDiagnostic) copy).resource()).isEqualTo(resource(file)),
                 () -> assertThat(copy).isEqualTo(diagnostic));
     }
 
@@ -111,5 +112,19 @@ class DiagnosticResourceTest {
         Files.createDirectories(file.getParent());
         Files.writeString(file, "#xini 1\n" + text);
         return file;
+    }
+
+    /**
+     * Returns the text under which a load reports a stored file.
+     *
+     * <p>A load names the real path. The identity behind it lower-cases the drive letter of Windows.
+     *
+     * @param file stored file
+     * @return the reported path text
+     * @throws IOException if the real path cannot be read
+     */
+    @NotNull
+    private static String resource(@NotNull final Path file) throws IOException {
+        return String.valueOf(ResourceId.file(file.toRealPath()).toPath());
     }
 }

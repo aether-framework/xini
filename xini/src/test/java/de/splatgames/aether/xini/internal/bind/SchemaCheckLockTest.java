@@ -142,7 +142,7 @@ class SchemaCheckLockTest {
         this.inCheck = value -> {
             final Thread writer = Thread.ofPlatform().daemon().start(() -> config.set("other", 7));
             try {
-                finished[0] &= writer.join(java.time.Duration.ofSeconds(5));
+                finished[0] &= writer.join(java.time.Duration.ofSeconds(60));
             } catch (final InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
             }

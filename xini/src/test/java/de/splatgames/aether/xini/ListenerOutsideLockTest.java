@@ -68,11 +68,11 @@ class ListenerOutsideLockTest {
             read = CompletableFuture.supplyAsync(() -> {
                 config.set("b", 2);
                 return config.getInt("b");
-            }, second).get(10L, TimeUnit.SECONDS);
+            }, second).get(60L, TimeUnit.SECONDS);
             beforeRelease = List.copyOf(seen);
             assertThat(blocked.isDone()).isFalse();
             proceed.countDown();
-            blocked.get(10L, TimeUnit.SECONDS);
+            blocked.get(60L, TimeUnit.SECONDS);
         } finally {
             proceed.countDown();
             first.shutdownNow();

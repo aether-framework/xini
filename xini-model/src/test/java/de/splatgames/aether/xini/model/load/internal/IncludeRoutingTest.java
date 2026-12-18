@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -142,10 +143,11 @@ class IncludeRoutingTest {
 
     @Test
     @DisplayName("absolute routing asks a file-system member before hosts and skips memory")
-    void absoluteRoutingUsesFileSystemBeforeHostAndSkipsMemory() {
-        final String request = this.temporaryDirectory.resolve("missing.xini").toString();
+    void absoluteRoutingUsesFileSystemBeforeHostAndSkipsMemory() throws IOException {
+        final Path root = this.temporaryDirectory.toRealPath();
+        final String request = root.resolve("missing.xini").toString();
         final SourceResolver files = new SourceResolver(new FileSystemSource(
-                ResourcePolicy.builder().allowRoot(this.temporaryDirectory).build()));
+                ResourcePolicy.builder().allowRoot(root).build()));
         final AtomicInteger memoryLookups = new AtomicInteger();
         final SourceResolver memory = new SourceResolver(new MemorySource(name -> {
             memoryLookups.incrementAndGet();

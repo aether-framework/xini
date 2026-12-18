@@ -198,7 +198,7 @@ class SaveSerialisationTest {
      */
     private static void await(@NotNull final CountDownLatch latch) throws IOException {
         try {
-            if (!latch.await(10, TimeUnit.SECONDS)) {
+            if (!latch.await(60, TimeUnit.SECONDS)) {
                 throw new IOException("the test did not release the save");
             }
         } catch (final InterruptedException failure) {

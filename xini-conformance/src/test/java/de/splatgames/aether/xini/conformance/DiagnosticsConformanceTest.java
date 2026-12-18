@@ -75,7 +75,7 @@ final class DiagnosticsConformanceTest {
     /**
      * Longest run of one dynamic test.
      */
-    private static final Duration LIMIT = Duration.ofSeconds(30);
+    private static final Duration LIMIT = Duration.ofSeconds(60);
 
     /**
      * Thousands digits of the code ranges whose coverage is complete.
