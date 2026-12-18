@@ -261,7 +261,7 @@ final class FileFormatter {
     }
 
     /**
-     * Names a file relative to the working directory when it lies below it.
+     * Names a file relative to the working directory, with {@code /} on every platform, when it lies below it.
      *
      * @param file the absolute file
      * @param working the absolute working directory
@@ -271,7 +271,8 @@ final class FileFormatter {
     static String shownName(@NotNull final Path file, @NotNull final Path working) {
         final Path normal = file.toAbsolutePath().normalize();
         final Path base = working.toAbsolutePath().normalize();
-        return normal.startsWith(base) && !normal.equals(base) ? base.relativize(normal).toString() : normal.toString();
+        return normal.startsWith(base) && !normal.equals(base)
+                ? FileNames.slashed(base.relativize(normal)) : normal.toString();
     }
 
     /**

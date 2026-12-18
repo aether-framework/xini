@@ -134,7 +134,7 @@ final class ScriptEvaluationConformanceTest {
             }
             for (final Path file : caseFiles(root.resolve(ScriptGroups.FILES))) {
                 final String text = read(file);
-                final String name = root.relativize(file).toString();
+                final String name = root.relativize(file).toString().replace('\\', '/');
                 if (file.getFileName().toString().startsWith("expected.")) {
                     assertThat(text).as(name).doesNotContain(MARKER);
                 } else if (text.contains(MARKER)) {

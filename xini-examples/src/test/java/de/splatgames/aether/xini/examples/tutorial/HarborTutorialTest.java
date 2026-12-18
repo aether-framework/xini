@@ -24,6 +24,7 @@ import de.splatgames.aether.xini.examples.tutorial.HarborTutorial.Server;
 import de.splatgames.aether.xini.examples.tutorial.HarborTutorial.Ticks;
 import de.splatgames.aether.xini.examples.tutorial.HarborTutorial.Tls;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -188,7 +189,10 @@ class HarborTutorialTest {
     void part7WithARelativeDirectory() {
         final Path first = copy(this.tempDir.resolve("first"), 5, SPLIT);
         final Path second = copy(this.tempDir.resolve("second"), 5, SPLIT);
-        final Path relative = Path.of("").toAbsolutePath().relativize(second);
+        final Path working = Path.of("").toAbsolutePath();
+        Assumptions.assumeTrue(working.getRoot().equals(second.toAbsolutePath().getRoot()),
+                "the working directory lies on another drive");
+        final Path relative = working.relativize(second);
         assertFalse(relative.isAbsolute());
         final List<Object> expected = List.of(128, List.of(Path.of("server.xini")));
         assertEquals(expected, HarborTutorial.part7(first));

@@ -308,7 +308,8 @@ final class ScriptGroups {
                 throw new UncheckedIOException(exception);
             }
             if (text.contains(marker)) {
-                (name.startsWith("expected.") ? leaks : sources).add(group.relativize(file).toString());
+                (name.startsWith("expected.") ? leaks : sources)
+                        .add(group.relativize(file).toString().replace('\\', '/'));
             }
         }
         return new MarkerScan(List.copyOf(leaks), List.copyOf(sources));

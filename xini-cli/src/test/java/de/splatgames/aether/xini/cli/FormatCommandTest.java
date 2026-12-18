@@ -185,6 +185,7 @@ class FormatCommandTest {
     @Test
     @DisplayName("a file name with a newline and a bidi control stays on one line in every report")
     void hostileFileNameStaysOnOneLine(@TempDir @NotNull final Path directory) throws IOException {
+        assumeTrue("/".equals(directory.getFileSystem().getSeparator()), "Windows allows no line feed in a file name");
         Files.writeString(directory.resolve("a\nb\u202Ec.xini"), UNFORMATTED);
         final byte[] malformed = {'k', '=', (byte) 0xC3, '\n'};
         Files.write(directory.resolve("d\ne\u202Ef.xini"), malformed);

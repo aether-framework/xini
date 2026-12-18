@@ -32,6 +32,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Verifies the names under which the command line shows the files of a load.
@@ -40,6 +41,22 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @since 0.1.0
  */
 class FileNamesTest {
+
+    /**
+     * The names use {@code /}, and a backslash that belongs to a file name on this platform stays.
+     */
+    @Test
+    @DisplayName("only the platform separator becomes a slash, a backslash inside a file name stays")
+    void backslashInsideAFileNameStays() {
+        final Path nested = Path.of("sub", "a", "b.xini");
+        assertThat(FileNames.slashed(nested)).isEqualTo("sub/a/b.xini");
+        assumeTrue("/".equals(nested.getFileSystem().getSeparator()), "a backslash separates segments on Windows");
+        final Path working = Path.of("").toAbsolutePath().normalize();
+        assertAll(
+                () -> assertThat(FileNames.slashed(Path.of("sub", "a\\b.xini"))).isEqualTo("sub/a\\b.xini"),
+                () -> assertThat(FileFormatter.shownName(working.resolve("sub").resolve("a\\b.xini"), working))
+                        .isEqualTo("sub/a\\b.xini"));
+    }
 
     @Test
     @Tag("symlink")
@@ -56,8 +73,10 @@ class FileNamesTest {
         final XiniDiagnostic outside = broken(directory.resolve("other.xini"));
 
         assertAll(
-                () -> assertThat(new FileNames(real).name(inside)).isEqualTo(Path.of("sub", "app.xini").toString()),
-                () -> assertThat(new FileNames(linked).name(inside)).isEqualTo(Path.of("sub", "app.xini").toString()),
+                () -> assertThat(new FileNames(real).name(inside)).isEqualTo("sub/app.xini"),
+                () -> assertThat(new FileNames(linked).name(inside)).isEqualTo("sub/app.xini"),
+                () -> assertThat(FileFormatter.shownName(real.resolve("sub").resolve("app.xini"), real))
+                        .isEqualTo("sub/app.xini"),
                 () -> assertThat(new FileNames(linked).name(outside)).isEqualTo(
                         Path.of(String.valueOf(outside.resource())).toString()));
     }

@@ -139,7 +139,10 @@ class XiniStoreDiskTest {
     void acceptsRelativePlannedPath() throws IOException {
         final Path file = Files.writeString(this.temporary.resolve("app.xini"), "#xini 1\nk = 1\n");
         final DiskState state = load(file);
-        final Path relative = Path.of("").toAbsolutePath().normalize().relativize(file.toAbsolutePath());
+        final Path working = Path.of("").toAbsolutePath().normalize();
+        Assumptions.assumeTrue(working.getRoot().equals(file.toAbsolutePath().getRoot()),
+                "the working directory lies on another drive");
+        final Path relative = working.relativize(file.toAbsolutePath());
         final XiniStore store = XiniStore.builder().fileStore(XiniStore.disk().fileStore())
                 .paths(ignored -> relative).build();
         final ChangeLog log = state.planner().planSet(XiniPath.of("k"), XiniValue.of(2), ChangeLog.empty())

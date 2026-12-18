@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.StringJoiner;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,9 +31,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The name of a diagnostic's file is taken from the full {@link XiniDiagnostic#resource() resource} the facade
  * loaded, never from the bounded presented name, which can be cut and shared by two files. The path is shown relative
- * to the working directory when it lies inside it and absolute otherwise; the mapping is injective, so two files never
- * get one name. The facade names a file by its real path, so a working directory that is spelled through a symbolic
- * link, or through a short name on Windows, is recognized by its real path too.
+ * to the working directory, with {@code /} on every platform, when it lies inside it and absolute otherwise; the
+ * mapping is injective, so two files never get one name. The facade names a file by its real path, so a working
+ * directory that is spelled through a symbolic link, or through a short name on Windows, is recognized by its real
+ * path too.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -88,11 +90,26 @@ final class FileNames {
             return resource;
         }
         if (path.startsWith(this.working) && !path.equals(this.working)) {
-            return this.working.relativize(path).toString();
+            return slashed(this.working.relativize(path));
         }
         if (path.startsWith(this.realWorking) && !path.equals(this.realWorking)) {
-            return this.realWorking.relativize(path).toString();
+            return slashed(this.realWorking.relativize(path));
         }
         return path.toString();
+    }
+
+    /**
+     * Writes a relative path with {@code /} between its segments, as every message and include does.
+     *
+     * @param relative relative path
+     * @return the text of the path, the same on every platform
+     */
+    @NotNull
+    static String slashed(@NotNull final Path relative) {
+        final StringJoiner text = new StringJoiner("/");
+        for (final Path segment : relative) {
+            text.add(segment.toString());
+        }
+        return text.toString();
     }
 }
