@@ -64,6 +64,18 @@ final class XiniSyntaxProviderTest {
         assertXiniLevel("file:///a.xini?x=1", "unit T: long { tick = 1 }\n", false);
     }
 
+    @Test
+    @DisplayName("only a library address may declare without a body")
+    void onlyALibraryAddressMayDeclareWithoutABody() {
+        final String text = "#xini 1.1\n#module xini.clock\n\nscript {\n    #[intrinsic]\n"
+                + "    pub fn now() -> long;\n}\n";
+
+        assertThat(codeIds(parseDiagnostics("xini:clock", text))).isEmpty();
+        assertThat(codeIds(parseDiagnostics("xini:unknown", text))).isEmpty();
+        assertThat(codeIds(parseDiagnostics("file:///clock.xini", text))).isNotEmpty();
+        assertThat(codeIds(parseDiagnostics("file:///xini:clock", text))).isNotEmpty();
+    }
+
     /**
      * Verifies the returned syntax tree belongs to the exact host source unit.
      */

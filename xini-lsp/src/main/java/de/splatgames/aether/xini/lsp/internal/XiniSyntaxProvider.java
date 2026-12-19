@@ -43,6 +43,8 @@ import java.util.Set;
  * missing-delimiter argument is masked when secret-modifier recovery makes the apparent key ambiguous. The registered
  * editor features use a provider that reports nothing, because the XINI model reports the same findings with
  * conditional branches taken into account, and two sources would publish one error twice with different severities.
+ * A text with a library address is read with the forms that only the library may write; every other file, whatever it
+ * contains, is not.
  * Malformed source returns a lossless tree and never causes a provider failure. Instances are immutable and
  * thread-safe.
  *
@@ -126,7 +128,8 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
         cancellation.checkCancelled();
 
         final LevelDetection detection = XiniLanguage.detectLevel(text, null, text.name());
-        final XiniLanguage language = detection.level() == XiniLevel.XINI ? this.xini : this.ini;
+        final XiniLanguage language = LibraryDocuments.isLibraryName(text.name()) ? XiniLanguage.library()
+                : detection.level() == XiniLevel.XINI ? this.xini : this.ini;
         final XiniParse result = language.parse(unit, cancellation);
         if (!this.reportDiagnostics) {
             return new ParsedFile(text, result.tree());

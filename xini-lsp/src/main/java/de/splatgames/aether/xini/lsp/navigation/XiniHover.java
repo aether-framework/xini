@@ -81,6 +81,10 @@ public final class XiniHover implements HoverProvider {
     public Hover hover(@NotNull final FeatureContext context,
                        @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
         Objects.requireNonNull(context, "context");
+        final LibrarySites sites = LibrarySites.of(context);
+        if (sites != null) {
+            return sites.hover(offset);
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return null;
@@ -108,8 +112,8 @@ public final class XiniHover implements HoverProvider {
                 case Site.ItemUse use -> load.itemHover(use.item());
                 case Site.ItemName name -> load.itemHover(name.item());
                 case Site.VariantName variant -> load.itemHover(variant.item());
-                case Site.BuiltInName name -> load.libraryHover(name.declaration(), name.minor());
-                case Site.BuiltInType type -> load.libraryHover(type.declaration(), 0);
+                case Site.BuiltInName name -> NavigationLoad.libraryHover(name.declaration(), name.minor());
+                case Site.BuiltInType type -> NavigationLoad.libraryHover(type.declaration(), 0);
                 case Site.LocalName _, Site.CallName _, Site.ModulePart _, Site.Wildcard _ -> null;
                 case Site.QuantityName name -> {
                     final Integer line = load.line(name.declaration().resource(), name.declaration().nameSpan());

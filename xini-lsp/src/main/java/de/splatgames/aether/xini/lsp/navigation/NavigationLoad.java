@@ -398,22 +398,24 @@ final class NavigationLoad implements AutoCloseable {
      * <p>The host reads the text of a target through its own loader, so a host that serves no library, or an open
      * buffer that differs from the library, has no place for the declaration.
      *
+     * @param context context of the request
      * @param declaration the declaration
      * @return the whole declaration with its name as focus, or {@code null} when the host has no equal text
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    NavigationTarget library(@NotNull final BuiltinDeclaration declaration) {
+    static NavigationTarget library(@NotNull final FeatureContext context,
+                                    @NotNull final BuiltinDeclaration declaration) {
         final ResourceId source = declaration.source();
         final LibraryPart part = LibraryTexts.find(source);
-        if (part == null || !(this.context.resolver().load(source, this.cancellation())
+        if (part == null || !(context.resolver().load(source, context.cancellation())
                 instanceof final LoadResult.Loaded loaded) || !loaded.text().asString().equals(part.text())) {
             return null;
         }
         try {
-            final SourceUnit unit = this.context.unit().map()
+            final SourceUnit unit = context.unit().map()
                     .addRoot(SourceText.of(source.canonical(), part.text()), source);
-            final FileRange range = this.context.locate(
+            final FileRange range = context.locate(
                     new Span(unit.id(), declaration.range().start(), declaration.range().end()));
             return range == null ? null
                     : new NavigationTarget(range.file(), declaration.range(), declaration.name());
@@ -431,7 +433,7 @@ final class NavigationLoad implements AutoCloseable {
      * @return the hover text, or {@code null} when the library has no such part
      */
     @Nullable
-    String libraryHover(@NotNull final BuiltinDeclaration declaration, final int minor) {
+    static String libraryHover(@NotNull final BuiltinDeclaration declaration, final int minor) {
         final LibraryPart part = LibraryTexts.find(declaration.source());
         return part == null ? null : LibraryMarkdown.hover(LibraryDoc.head(part.text(), declaration.range()),
                 LibraryDoc.of(part.text(), declaration.range()), minor, declaration.source());

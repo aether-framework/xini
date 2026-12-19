@@ -19,6 +19,13 @@ import { LANGUAGE_ID } from './server';
 /** Scheme of the addresses of the texts the XINI library is declared in. */
 export const LIBRARY_SCHEME = 'xini';
 
+/** Documents the client reports to the server: files, unsaved documents and the texts of the library. */
+export const DOCUMENT_SELECTOR: { readonly scheme: string; readonly language: string }[] = [
+    { scheme: 'file', language: LANGUAGE_ID },
+    { scheme: 'untitled', language: LANGUAGE_ID },
+    { scheme: LIBRARY_SCHEME, language: LANGUAGE_ID }
+];
+
 /** Protocol method that returns the text of one library address. */
 export const LIBRARY_REQUEST = `${LANGUAGE_ID}/libraryText`;
 

@@ -96,6 +96,27 @@ final class LibraryMarkdownTest {
     }
 
     @Test
+    @DisplayName("the names a comment refers to are found outside code")
+    void referencesAreFoundOutsideCode() {
+        final String text = """
+                See [List::push] and `[List]`, \\[List] or [a b] and [List<T>].
+
+                    [List] indented
+
+                ```
+                [List]
+                @see List
+                ```
+                @return [min()]
+                @see List::len
+                @see the list
+                """;
+
+        assertThat(LibraryMarkdown.references(text)).extracting(range -> text.substring(range.start(), range.end()))
+                .containsExactly("List::push", "List<T>", "min()", "List::len");
+    }
+
+    @Test
     @DisplayName("a declaration without a doc comment shows its head, version and source")
     void hoverWithoutDocumentation() {
         assertThat(LibraryMarkdown.hover("pub type Any;", doc(""), 0, SOURCE)).isEqualTo("""
