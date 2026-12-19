@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="how-a-configuration-is-loaded" title="How a configuration is loaded">
-    <link-summary>See how a loader turns files into a live configuration and an unchangeable snapshot.</link-summary>
+    <link-summary id="summary">See how a loader turns files into a live configuration and an unchangeable snapshot.</link-summary>
+    <web-summary rel="summary"/>
     <p>A <tooltip term="loader">loader</tooltip> reads one source and every file it includes, checks them all, and
         publishes the result as a live configuration. Read this to choose between the static facade, a loader of your
         own, and a <tooltip term="snapshot">snapshot</tooltip>. To load a file, go to

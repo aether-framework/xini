@@ -5,7 +5,8 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tooling-diagnostics" title="Tooling diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI7000 to XINI7201 that this area can report.</link-summary>
+    <link-summary id="summary">Tooling diagnostics from XINI7000 to XINI7201: what each code means and what to do when it appears.</link-summary>
+    <web-summary rel="summary"/>
     <p>The chapters explain 27 codes from <code>XINI7000</code> to <code>XINI7201</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI7000: formatting kept regions with syntax errors unchanged" id="XINI7000">
         <secondary-label ref="info"/>

@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="sections-and-paths" title="Sections and paths">
-    <link-summary>Look up how section lines and dotted keys form the path of a key, and which section forms are reserved.</link-summary>
+    <link-summary id="summary">Look up how section lines and dotted keys form the path of a key, and which section forms are reserved.</link-summary>
+    <web-summary rel="summary"/>
     <p>Every key of a XINI file has one <tooltip term="path">path</tooltip>: the segments of its section line followed by
         the segments of its key. Each entry names the <tooltip term="conformance case">conformance case</tooltip> that
         proves it, in <code>core/</code> of the suite.</p>

@@ -5,7 +5,8 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="script-diagnostics" title="Script diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI2201 to XINI2811 that this area can report.</link-summary>
+    <link-summary id="summary">Script diagnostics from XINI2201 to XINI2811: what each code means and what to do when it appears.</link-summary>
+    <web-summary rel="summary"/>
     <p>The chapters explain 77 codes from <code>XINI2201</code> to <code>XINI2811</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI2201: script name not found" id="XINI2201">
         <secondary-label ref="error"/>

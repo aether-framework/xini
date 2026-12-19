@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="format-xini-files" title="Format XINI files">
-    <link-summary>Rewrite XINI files in one layout with xini format, and fail a build on unformatted files.</link-summary>
+    <link-summary id="summary">Rewrite XINI files in one layout with xini format, and fail a build on unformatted files.</link-summary>
+    <web-summary rel="summary"/>
     <p>Give every XINI file of a project the same layout with <code>xini format</code>, and stop unformatted files in a
         build with <code>--check</code>. Formatting changes layout and spelling, never a value.</p>
     <p>Before you start, make sure you have the following:</p>

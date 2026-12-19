@@ -44,6 +44,7 @@ BRANDED_PROFILE_FORMS = {
     "primary-color": COLOR_RE,
     "link-color": COLOR_RE,
     "link-color-dark": COLOR_RE,
+    "web-root": re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._-]+)*"),
     "download-page": re.compile(r"https://[A-Za-z0-9.-]+/\S*"),
     "download-title": re.compile(r"\S.*"),
     "custom-banner": re.compile(r"\S.*"),
@@ -101,6 +102,7 @@ FULL_RULE_IDS = {
     "code-tabs", "diagram-language", "diagram-layout", "diagram-nodes", "diagram-label", "diagram-skin",
     "image-alt", "image-place", "markup-format", "markup-name", "markup-ids", "markup-banned",
     "markup-schema", "markup-entity", "label-experimental", "profile", "variables", "undefined-variable",
+    "web-description",
 }
 WARNING_RULES = {
     "title-form", "tree-breadth", "size-lower", "sentence-median", "word-address", "word-passive",
@@ -109,8 +111,10 @@ WARNING_RULES = {
 }
 GLOBAL_RULE_IDS = {
     "kind-one", "markup-format", "profile", "tree-breadth", "tree-depth", "tree-order", "tree-reachable",
-    "tree-sections", "variables",
+    "tree-sections", "variables", "web-description",
 }
+# What a search engine shows below the title: shorter says too little, longer is cut off.
+WEB_DESCRIPTION_LENGTH = (70, 160)
 UNSUPPRESSIBLE_PREFIXES = ("markup", "code-src", "planning", "site-")
 
 
@@ -397,7 +401,7 @@ def sentences(text: str) -> list[str]:
 
 
 PROSE_BARE_CONTAINERS = {"li", "step", "def", "td", "th", "note", "tip", "warning", "chapter"}
-PROSE_EXCLUDED_CONTAINERS = {"code-block", "seealso", "section-starting-page", "link-summary", "card-summary", "title"}
+PROSE_EXCLUDED_CONTAINERS = {"code-block", "seealso", "section-starting-page", "link-summary", "card-summary", "web-summary", "title"}
 PROSE_BLOCK_CHILDREN = {"p", "list", "deflist", "table", "procedure", "code-block", "compare", "tabs", "chapter", "img"}
 
 
@@ -897,7 +901,7 @@ def lead_nodes(document: Document) -> list[Node]:
     """Return direct lead paragraphs before the first payload-like block."""
     lead: list[Node] = []
     for node in document.root.children:
-        if node.tag in {"link-summary", "card-summary", "primary-label", "secondary-label", "show-structure"}:
+        if node.tag in {"link-summary", "card-summary", "web-summary", "primary-label", "secondary-label", "show-structure"}:
             continue
         if node.tag == "p":
             lead.append(node)
@@ -1263,7 +1267,7 @@ def validate_lists_tables_boxes(document: Document) -> list[Finding]:
             if len(sentences(text)) > 2 or len(words(text)) > 50 or any(child.tag in {"list", "procedure", "code-block"} for child in walk(node)):
                 found.append(finding(document, node, "box-size", "box exceeds two sentences or contains a block", False))
             previous = preceding_element(node)
-            while previous is not None and previous.tag in {"link-summary", "show-structure", "primary-label", "secondary-label"}:
+            while previous is not None and previous.tag in {"link-summary", "web-summary", "show-structure", "primary-label", "secondary-label"}:
                 previous = preceding_element(previous)
             if previous is None:
                 found.append(finding(document, node, "box-position", "box cannot be the first block", False))
@@ -1766,6 +1770,43 @@ def validate_tree_reachability(documents: list[Document], root: Path) -> list[Fi
     return found
 
 
+def web_description_findings(documents: list[Document]) -> list[Finding]:
+    """Require a search description of its own on every page: present, of a useful length, and used once."""
+    found: list[Finding] = []
+    shortest, longest = WEB_DESCRIPTION_LENGTH
+    seen: dict[str, str] = {}
+    for document in documents:
+        if document.page is None or document.path.name == "lib.topic":
+            continue
+        root = document.root
+        summaries = find_children(root, "web-summary")
+        if len(summaries) != 1:
+            found.append(finding(document, root, "web-description", "page needs one <web-summary>", False))
+            continue
+        summary = source = summaries[0]
+        reference = summary.attrs.get("rel")
+        if reference is not None:
+            targets = [node for node in walk(root) if node.attrs.get("id") == reference]
+            if len(targets) != 1:
+                found.append(finding(document, summary, "web-description", f"no single element has the id {reference!r}", False))
+                continue
+            source = targets[0]
+        text = " ".join(raw_text(source).split())
+        if not shortest <= len(text) <= longest:
+            found.append(finding(
+                document, source, "web-description",
+                f"description has {len(text)} characters, expected {shortest} to {longest}", False,
+            ))
+        # The builder escapes an ampersand twice in the description and leaves a variable as it is.
+        if any(character in text for character in "&<>") or VARIABLE_RE.search(text):
+            found.append(finding(document, source, "web-description", "description must be plain text", False))
+        key = text.casefold()
+        if key in seen:
+            found.append(finding(document, source, "web-description", f"description is also that of {seen[key]}", False))
+        seen.setdefault(key, document.path.name)
+    return found
+
+
 def profile_and_variable_findings(root: Path, documents: list[Document]) -> list[Finding]:
     """Check fixed Writerside profile settings and build-coordinate variables."""
     found: list[Finding] = []
@@ -1813,7 +1854,8 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
     expected_profile = {
         "offline-docs": "true",
         "feedback-widget": "false",
-        "noindex-content": "true",
+        "noindex-content": "false",
+        "generate-canonicals": "true",
         "enable-contribution": "false",
         "include-in-head": "head.html",
         "include-before-body": "before-body.html",
@@ -1830,12 +1872,14 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
     for key, form in BRANDED_PROFILE_FORMS.items():
         if key not in actual_profile or not form.fullmatch(actual_profile[key]):
             found.append(Finding(profile_path, 1, "profile", f"profile variable {key} is missing or malformed"))
+    if profile.find("sitemap") is None:
+        found.append(Finding(profile_path, 1, "profile", "profile needs a <sitemap>, or the builder writes none"))
     footer = profile.find("footer")
     if footer is None or footer.findtext("copyright") != "Splatgames.de Software and Contributors":
         found.append(Finding(profile_path, 1, "profile", "profile copyright differs"))
     forbidden = {
         "algolia-app-id", "algolia-api-key", "algolia-index-name", "search-endpoint", "feedback-url",
-        "analytics-id", "analytics-code", "versions-switcher", "contribute-url", "web-root", "og-image",
+        "analytics-id", "analytics-code", "versions-switcher", "contribute-url", "og-image",
         "ignore-problems",
     }
     for element in profile.iter():
@@ -2409,6 +2453,28 @@ def self_test() -> int:
         unreachable = validate_tree_reachability([orphan], miniature)
         if {item.rule for item in unreachable} != {"tree-reachable"}:
             raise AssertionError(f"tree reachability fixture produced {unreachable}")
+        described: list[Document] = []
+        good = "Read one tested value of a sample file and see which type the reader gives to it."
+        for name, markup in (
+            ("good", f'<link-summary id="summary">{good}</link-summary><web-summary rel="summary"/>'),
+            ("missing", f'<link-summary id="summary">{good}</link-summary>'),
+            ("dangling", '<web-summary rel="summary"/>'),
+            ("short", "<web-summary>Read one value.</web-summary>"),
+            ("long", f"<web-summary>{good} {good}</web-summary>"),
+            ("markup", f"<web-summary>{good} Sections &amp; keys.</web-summary>"),
+            ("repeated", f"<web-summary>{good}</web-summary>"),
+        ):
+            described_path = topic_root / f"{name}.topic"
+            described_path.write_text(f'<topic id="{name}" title="Sample">{markup}</topic>', encoding="utf-8")
+            described_root, described_comments, described_entities = parser.parse(described_path)
+            described_page = Page(f"SELF-{name}", "reference", "-", 1, f"{name}.topic", "reference", "Sample", "DOC0", "done", "-", None, None, "-", "-", "-", 1)
+            described.append(Document(described_path, described_root, described_comments, described_entities, described_page, False))
+            described_path.unlink()
+        description_findings = web_description_findings(described)
+        if [(item.path.stem, item.rule) for item in description_findings] != [
+            (name, "web-description") for name in ("missing", "dangling", "short", "long", "markup", "repeated")
+        ]:
+            raise AssertionError(f"web-description fixture produced {description_findings}")
         (topic_root / "orphan.md").write_text("# not a topic\n", encoding="utf-8")
         format_findings = validate_tree_reachability([], miniature)
         if {item.rule for item in format_findings} != {"markup-format"}:
@@ -2543,6 +2609,7 @@ def main(arguments: list[str]) -> int:
         findings: list[Finding] = []
         findings.extend(validate_tree_reachability(documents, root))
         findings.extend(profile_and_variable_findings(root, documents))
+        findings.extend(web_description_findings(documents))
         experimental_targets = experimental_api_targets(root)
         for document in selected:
             findings.extend(validate_document(document, documents, root, schema, experimental_targets))

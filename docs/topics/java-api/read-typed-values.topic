@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="read-typed-values" title="Read typed values">
-    <link-summary>Read a key as an int, a duration, an enum, a list or a map, with or without a fallback.</link-summary>
+    <link-summary id="summary">Read a key as an int, a duration, an enum, a list or a map, with or without a fallback.</link-summary>
+    <web-summary rel="summary"/>
     <p>Read a key as a Java type such as <code>int</code>, <code>Duration</code> or an enum, and choose what happens
         when the key is absent.</p>
     <chapter title="Before you start" id="before-you-start">

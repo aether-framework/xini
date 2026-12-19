@@ -4,7 +4,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="internal-errors" title="Internal errors">
-    <link-summary>Understand and report diagnostic codes that identify defects in a tool.</link-summary>
+    <link-summary id="summary">Understand and report the XINI diagnostic codes that identify defects in a tool.</link-summary>
+    <web-summary rel="summary"/>
     <p>An internal-error code reports a defect in XINI or in the application that reads the file, not a mistake in your configuration. The table identifies every active BUG code and its reporting page.</p>
     <chapter title="Report an internal error" id="report-an-internal-error">
         <p>Include the code, the complete rendered diagnostic, and the smallest input that triggers it. Also include the tool version and the command or editor action that produced the diagnostic.</p>

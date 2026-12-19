@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="read-quantities-as-records" title="Read quantities as records">
-    <link-summary>Read a value such as 3sec of a declared quantity type as your own record or as a count, and write it back.</link-summary>
+    <link-summary id="summary">Read a value such as 3sec of a declared quantity type as your own record or as a count, and write it back.</link-summary>
+    <web-summary rel="summary"/>
     <p>Read a <tooltip term="quantity">quantity</tooltip> such as <code>respawn: Ticks = 3sec</code> as a
         <code>Ticks</code> record of your application, with its count in the base
         <tooltip term="unit">unit</tooltip> of the type.</p>

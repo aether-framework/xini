@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="lexical-structure" title="Lexical structure">
-    <link-summary>Look up how a XINI file splits into lines, comments, strings and names, and what each mistake reports.</link-summary>
+    <link-summary id="summary">Look up how a XINI file splits into lines, comments, strings and names, and what each mistake reports.</link-summary>
+    <web-summary rel="summary"/>
     <p>Each entry is one lexical rule, the code a mistake reports, and the
         <tooltip term="conformance case">conformance case</tooltip> that proves it. Case ids start in
         <code>core/</code> unless they name another group; <code>#</code> marks a case in a corpus file.</p>

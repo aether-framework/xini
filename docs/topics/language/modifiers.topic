@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="modifiers" title="Modifiers">
-    <link-summary>Look up what each XINI modifier does, where it can stand, and which combinations are errors.</link-summary>
+    <link-summary id="summary">Look up what each XINI modifier does, where it can stand, and which combinations are errors.</link-summary>
+    <web-summary rel="summary"/>
     <p>A <tooltip term="modifier">modifier</tooltip> is a word before a key or a section line. Each entry names
         its effect and its <tooltip term="conformance case">conformance case</tooltip>; a case without a group is in
         <code>core/modifiers</code> of the suite.</p>

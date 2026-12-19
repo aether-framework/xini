@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="give-a-number-its-unit" title="Give a number its unit">
-    <link-summary>Declare your own units, such as game ticks, and have every value with a unit checked and counted.</link-summary>
+    <link-summary id="summary">Declare your own units, such as game ticks, and have every value with a unit checked and counted.</link-summary>
+    <web-summary rel="summary"/>
     <p>Write <code>60t</code> or <code>10minute</code> in a XINI file, and the
         <tooltip term="loader">loader</tooltip> checks the <tooltip term="unit">unit</tooltip> and reads a
         <tooltip term="quantity">quantity</tooltip>.</p>
