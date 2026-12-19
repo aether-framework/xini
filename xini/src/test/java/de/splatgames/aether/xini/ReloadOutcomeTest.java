@@ -24,6 +24,7 @@ import de.splatgames.aether.xini.live.XiniSnapshot;
 import de.splatgames.aether.xini.load.XiniLimits;
 import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.schema.XiniKey;
 import de.splatgames.aether.xini.schema.XiniSchema;
 import org.jetbrains.annotations.NotNull;
@@ -228,6 +229,33 @@ class ReloadOutcomeTest {
                     () -> assertThat(texts(result.discardedChanges())).containsExactly("server.port"),
                     () -> assertThat(Xini.load(source).getInt("server.port")).isEqualTo(8080));
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(SaveOutcomeTest.Place.class)
+    @DisplayName("a reload follows the version in the header, there and back")
+    void followsTheVersion(@NotNull final SaveOutcomeTest.Place place) throws IOException {
+        final String data = "#scripts allow\nminor: int = ${xini.minor}\n#if xini.minor >= 1\n"
+                + "text = ${ [80, 443].to_string() }\n#else\ntext = old\n#endif\n";
+        final String always = "#scripts allow\nminor: int = ${xini.minor}\ntext = ${ [80, 443].to_string() }\n";
+        final PlacedFiles files = new PlacedFiles(place, this.directory).put("app.xini", "#xini 1\n" + data);
+        final XiniConfig config = Xini.loader().scripts(ScriptMode.ALLOW).load(files.source("app.xini"));
+        assertThat(config.getInt("minor")).isZero();
+        assertThat(config.getString("text")).isEqualTo("old");
+
+        files.put("app.xini", "#xini 1.1\n" + data);
+        assertThat(config.tryReload().codes()).isEmpty();
+        assertThat(config.getInt("minor")).isEqualTo(1);
+        assertThat(config.getString("text")).isEqualTo("[80, 443]");
+
+        files.put("app.xini", "#xini 1\n" + always);
+        assertThat(config.tryReload().codes()).containsExactly("XINI4060", "XINI2209");
+        assertThat(config.getString("text")).isEqualTo("[80, 443]");
+
+        files.put("app.xini", "#xini 1\n" + data);
+        assertThat(config.tryReload().codes()).isEmpty();
+        assertThat(config.getInt("minor")).isZero();
+        assertThat(config.getString("text")).isEqualTo("old");
     }
 
     @ParameterizedTest

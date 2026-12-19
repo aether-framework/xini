@@ -29,6 +29,8 @@ refused preprocess/p5-symbol-reference/secret-entries	XINI4102
 refused preprocess/p5-symbol-reference/symbol-reference-scripts	XINI4102
 refused script/access/files/local-is-unrelated	XINI4106 key _ that is read in one file only (a _ key, or a read that names a module)
 refused script/access/files/own-definition	XINI4106 key _ that is read in one file only (a _ key, or a read that names a module)
+refused script/any/files/named-module	XINI4106 function _, which a flattened export does not carry
+refused script/any/files/own-any	XINI4106 function _, which a flattened export does not carry
 refused script/evaluation/files/dynamic-read	XINI4106 read of a key by a name that is computed
 refused script/evaluation/files/membership-read	XINI4106 read of a section
 refused script/files/crlf-bom	XINI4106 function _, which a flattened export does not carry
@@ -87,10 +89,10 @@ refused security/secrets/computed-secret-text-mode	XINI4102
 refused security/secrets/dynamic-read-fails	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 664
+skipped load-errors 670
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 519
+written 525

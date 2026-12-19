@@ -27,6 +27,8 @@ import de.splatgames.aether.xini.runtime.diagnostic.XiniTrap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -72,6 +74,12 @@ import java.util.Objects;
  * @since 0.1.0
  */
 public final class Values {
+
+    /**
+     * Decimal digits that one binary digit is worth, rounded down.
+     */
+    private static final double DIGITS_PER_BIT = 0.30102999566398;
+
 
     /**
      * Number of converted nodes between cancellation polls.
@@ -420,6 +428,26 @@ public final class Values {
         // the conversion drops the spelling of the source
         return carrier instanceof final String text && type.equals(XiniType.STRING) ? text
                 : toModelScalar(carrier, type).text();
+    }
+
+    /**
+     * Estimates the length of a text without building it.
+     *
+     * <p>The result is never greater than the length of {@link #text}. For a whole number without a sign it is the
+     * number of its digits or one less.
+     *
+     * @param carrier runtime value of a scalar type
+     * @return lower bound of the length in UTF-16 code units, or 0 for a value whose text is always short
+     * @throws NullPointerException if {@code carrier} is {@code null}
+     * @since 0.2.0
+     */
+    public static long leastTextLength(@NotNull final Object carrier) {
+        final BigInteger digits = switch (Objects.requireNonNull(carrier, "carrier")) {
+            case final BigInteger number -> number;
+            case final BigDecimal number -> number.unscaledValue();
+            default -> BigInteger.ZERO;
+        };
+        return digits.signum() == 0 ? 0L : 1L + (long) ((digits.abs().bitLength() - 1) * DIGITS_PER_BIT);
     }
 
     /**

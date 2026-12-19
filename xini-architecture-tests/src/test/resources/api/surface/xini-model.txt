@@ -11,6 +11,7 @@ stable public interface de.splatgames.aether.xini.model.XiniFile @ApiStatus.NonE
     public method path(): @Nullable java.nio.file.Path
     public method requestedScriptMode(): de.splatgames.aether.xini.model.header.ScriptMode
     public method scriptMode(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method versionMinor(): int @ApiStatus.Experimental
 
 stable public final class de.splatgames.aether.xini.model.XiniOrigin
     public method column(): int

@@ -1,0 +1,41 @@
+===
+static-types
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    struct Point { x: int, y: int }
+    struct Empty { }
+    enum Mode { Fast, Slow }
+    enum Danger { None, Deadly(string) }
+    enum Shape { Rect { w: int } }
+    fn check(n: int) -> boolean { true }
+    fn note(n: int) { }
+}
+[t]
+int = ${ 1.type_name() }
+i32 = ${ 1.to<i32>().type_name() }
+long = ${ 1.to<long>().type_name() }
+list = ${ ["a"].type_name() }
+option = ${ Some(1).type_name() }
+option_option = ${ Some(Some(1)).type_name() }
+option_function = ${ Some(|n: int| ()).type_name() }
+result = ${ { let r: Result<int, string> = Ok(1); r.type_name() } }
+nothing = ${ ().type_name() }
+section = ${ root.t.type_name() }
+value = ${ root.get("t.int").unwrap().type_name() }
+declared = ${ Point { x: 1, y: 2 }.type_name() }
+---
+t.int = string int
+t.i32 = string int
+t.long = string long
+t.list = string List<string>
+t.option = string int?
+t.option_option = string (int?)?
+t.option_function = string (fn(int))?
+t.result = string Result<int, string>
+t.nothing = string ()
+t.section = string Section
+t.value = string Value
+t.declared = string Point

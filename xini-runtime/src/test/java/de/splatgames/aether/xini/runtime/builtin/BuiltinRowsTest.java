@@ -443,6 +443,10 @@ class BuiltinRowsTest {
             displayable.to_string ~ period P1Y3D ~ P1Y3D ~ 1 ~ 5
             displayable.to_string ~ path logs/a ~ logs/a ~ 1 ~ 6
             displayable.to_string ~ uri https://a.example/b ~ https://a.example/b ~ 1 ~ 19
+            Any.to_string ~ list<int> 80|443 ~ [80, 443] ~ 4 ~ 9
+            Any.to_string ~ list<int> ~ [] ~ 2 ~ 2
+            Any.to_string ~ list<string> a|b ~ ["a", "b"] ~ 4 ~ 10
+            Any.type_name ~ list<int> 80|443 ~ List<int> ~ 1 ~ 9
             List.len ~ list<int> ~ 0 ~ 1 ~ 0
             List.len ~ list<int> 1|2|3 ~ 3 ~ 1 ~ 0
             List.is_empty ~ list<string> ~ true ~ 1 ~ 0
@@ -770,6 +774,8 @@ class BuiltinRowsTest {
             displayable.to_string ~ unit
             displayable.to_string ~ list
             displayable.to_string ~ int 1 ; int 1
+            Any.to_string ~ list<int> 1 ; int 1
+            Any.type_name ~ list<int> 1 ; int 1
             List.len ~ string a
             List.len ~ list<int> 1 ; int 1
             List.get ~ list<int> 1 ; u32 1

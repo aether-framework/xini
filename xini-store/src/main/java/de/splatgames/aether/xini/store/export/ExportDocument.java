@@ -110,6 +110,11 @@ public final class ExportDocument {
     private final boolean runs;
 
     /**
+     * The highest minor version among the files whose script texts the document holds.
+     */
+    private final int versionMinor;
+
+    /**
      * Creates one document.
      *
      * @param options the options of the export
@@ -118,10 +123,11 @@ public final class ExportDocument {
      * @param quantityNames the quantity types with their written names, in order of first use
      * @param script whether some entry holds a script text
      * @param runs whether the text of a script that runs when the document is loaded is among them
+     * @param versionMinor the highest minor version among the files of the script texts
      */
     private ExportDocument(@NotNull final XiniExport options, @NotNull final List<ExportEntry> entries,
                            @NotNull final List<XiniPath> sections, @NotNull final Map<XiniType, String> quantityNames,
-                           final boolean script, final boolean runs) {
+                           final boolean script, final boolean runs, final int versionMinor) {
         this.options = options;
         this.entries = entries;
         this.sections = sections;
@@ -129,6 +135,7 @@ public final class ExportDocument {
         this.quantityTypes = List.copyOf(quantityNames.keySet());
         this.script = script;
         this.runs = runs;
+        this.versionMinor = versionMinor;
     }
 
     /**
@@ -163,6 +170,7 @@ public final class ExportDocument {
         final Set<XiniPath> sectionSet = new LinkedHashSet<>();
         boolean script = false;
         boolean runs = false;
+        int versionMinor = 0;
         final Set<XiniType> used = new LinkedHashSet<>();
         for (final ExportEntry entry : copy) {
             steps.step();
@@ -172,6 +180,7 @@ public final class ExportDocument {
             if (entry.content() instanceof ExportContent.Source) {
                 script = true;
                 runs |= entry.origin().file().scriptMode() == ScriptMode.ALLOW;
+                versionMinor = Math.max(versionMinor, entry.origin().file().versionMinor());
             }
             if (entry.type() != null) {
                 collectTypes(entry.type(), used, steps);
@@ -194,7 +203,7 @@ public final class ExportDocument {
         if (options.order() == XiniExport.Order.SORTED) {
             sections.sort(XiniPath::compareTo);
         }
-        return new ExportDocument(options, copy, List.copyOf(sections), name(used), script, runs);
+        return new ExportDocument(options, copy, List.copyOf(sections), name(used), script, runs, versionMinor);
     }
 
     /**
@@ -367,6 +376,20 @@ public final class ExportDocument {
     @Contract(pure = true)
     public boolean hasScript() {
         return this.script;
+    }
+
+    /**
+     * Returns the minor version of the language that the script texts of the document need.
+     *
+     * <p>A script may use what the version of its file brings, so the document needs the highest version among the
+     * files of its scripts. Values need no newer version than {@code 1.0}.
+     *
+     * @return the highest minor version among the files of the script texts, zero when there is no script text
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public int versionMinor() {
+        return this.versionMinor;
     }
 
     /**

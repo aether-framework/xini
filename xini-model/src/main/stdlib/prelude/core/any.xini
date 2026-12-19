@@ -28,8 +28,9 @@ script {
         /// Returns the value as text.
         ///
         /// Numbers, texts and the other types with a text form give that form. Every other value is written with its
-        /// structure, such as `[80, 443]` for a list and `Point { x: 1, y: 2 }` for a struct. The text is meant for
-        /// people and is not promised to be valid XINI.
+        /// structure, such as `[80, 443]` for a list and `Point { x: 1, y: 2 }` for a struct. The parts of such a value
+        /// show their structure too, so a `to_string` that a script declares for the type of a part is not called. The
+        /// text is meant for people and is not promised to be valid XINI.
         ///
         /// Cost: steps 1 + values walked; allocation UTF-16 length of the result.
         ///
@@ -46,7 +47,10 @@ script {
         #[intrinsic]
         fn to_string(self) -> string;
 
-        /// Returns the name of the type of the value, as diagnostics write it.
+        /// Returns the name of the type of the value, such as `int` or `List<string>`.
+        ///
+        /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`. Diagnostics
+        /// leave the module out.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///

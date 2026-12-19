@@ -561,7 +561,8 @@ public final class ModelProviders {
             final XiniFileImage image = Objects.requireNonNull(document.image(), "loaded image");
             final FileKey fileKey = new FileKey(key, image.resource());
             final EffectiveScriptMode scripts = context.get(XiniModelQueries.SCRIPT_MODE, fileKey);
-            final ModuleName module = context.get(XiniModelQueries.HEADER, fileKey).moduleName();
+            final XiniHeader header = context.get(XiniModelQueries.HEADER, fileKey);
+            final ModuleName module = header.moduleName();
             final de.splatgames.aether.xini.model.load.IncludeEdgeInfo entered = graph.enteredBy(image.resource());
             final List<XiniFile> includedFrom;
             if (entered == null) {
@@ -575,8 +576,8 @@ public final class ModelProviders {
                 includedFrom = List.copyOf(chain);
             }
             final LoadedXiniFile descriptor = new LoadedXiniFile(image,
-                    image.resource().equals(graph.rootResource()), document.level(), scripts.request(),
-                    scripts.effective(), module == null ? null : module.text(), includedFrom);
+                    image.resource().equals(graph.rootResource()), document.level(), header.versionMinor(),
+                    scripts.request(), scripts.effective(), module == null ? null : module.text(), includedFrom);
             files.add(descriptor);
             filesByResource.put(image.resource(), descriptor);
         }

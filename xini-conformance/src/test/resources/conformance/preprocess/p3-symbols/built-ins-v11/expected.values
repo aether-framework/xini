@@ -1,0 +1,8 @@
+v = integer adaptable int 1 | 1
+m = integer adaptable int 1 | 1
+i = string fixed string - | 0.1.0
+j = integer adaptable int 25 | 25
+f = string fixed string - | linux
+n = string fixed string - | Linux
+a = string fixed string - | amd64
+y = integer adaptable int 1 | 1

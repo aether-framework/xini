@@ -1,0 +1,44 @@
+===
+own-members-at-1
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    struct P { a: int }
+    impl P {
+        fn to_string(self) -> string { "mine" }
+        fn type_name(self) -> int { 7 }
+    }
+    struct F { to_string: int }
+}
+[t]
+direct = ${ P { a: 1 }.to_string() }
+name: int = ${ P { a: 1 }.type_name() }
+---
+t.direct = string mine
+t.name = int 7
+===
+own-members-at-1-1
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    struct P { a: int }
+    impl P {
+        fn to_string(self) -> string { "mine" }
+        fn type_name(self) -> int { 7 }
+    }
+    struct F { to_string: int }
+}
+[t]
+direct = ${ P { a: 1 }.to_string() }
+name: int = ${ P { a: 1 }.type_name() }
+part = ${ [P { a: 1 }].to_string() }
+field = ${ F { to_string: 3 }.to_string() }
+---
+t.direct = string mine
+t.name = int 7
+t.part = string [P { a: 1 }]
+t.field = string F { to_string: 3 }

@@ -212,6 +212,17 @@ final class Expressions {
     }
 
     /**
+     * Returns the linker of the compilation.
+     *
+     * @return supplier of what the body names
+     * @since 0.2.0
+     */
+    @NotNull
+    Linker linker() {
+        return this.linker;
+    }
+
+    /**
      * Compiles the body of a computed value.
      *
      * @param body checked body

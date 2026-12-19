@@ -48,7 +48,7 @@ final class PreprocessConformanceTest {
     private static final List<GroupMinimum> GROUPS = List.of(
             new GroupMinimum("p1-structure", 8),
             new GroupMinimum("p2-placement", 12),
-            new GroupMinimum("p3-symbols", 17),
+            new GroupMinimum("p3-symbols", 18),
             new GroupMinimum("p4-conditions", 18),
             new GroupMinimum("p5-symbol-reference", 18),
             new GroupMinimum("p6-inactive", 20),
