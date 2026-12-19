@@ -13,6 +13,8 @@ change what is marked experimental; each such change is listed here with the ste
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you
   install the new one.
+- Search engines can find the user documentation. Every page has its own description, and shared links show the right
+  title, text and address.
 
 ## [0.1.0] - 2026-12-18
 
