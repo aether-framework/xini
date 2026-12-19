@@ -104,7 +104,7 @@ public final class FunctionCalls {
      * @throws XiniTypeException {@code XINI5005} if the path defines no function
      * @throws XiniScriptDeniedException {@code XINI5004} if the defining file does not run its scripts
      * @throws XiniTypeException {@code XINI5006} if a parameter or the result has a type that cannot cross to Java,
-     *         such as a function type
+     *         such as a function type or a tuple
      */
     @NotNull
     public static XiniFunction open(@NotNull final ReadView view, @NotNull final String path) {
@@ -120,10 +120,10 @@ public final class FunctionCalls {
                 throw Exceptions.type(AccessFailures.notAFunction(state, absolute), absolute, "function", "key");
             }
             return new Handle(view, absolute, signature, kind == ScriptForms.Kind.MUT_FUNCTION);
-        } catch (final IllegalArgumentException crossesNothing) {
+        } catch (final IllegalArgumentException noKeyType) {
             throw Exceptions.type(AccessFailures.callArguments(state, "`" + absolute
-                    + "` cannot be opened from Java: a function type cannot cross to Java"), absolute,
-                    "function", "function with a function type");
+                    + "` cannot be opened from Java: " + noKeyType.getMessage()), absolute,
+                    "function", "function with a type that cannot cross to Java");
         }
     }
 

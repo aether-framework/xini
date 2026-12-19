@@ -285,7 +285,9 @@ public interface XiniSection {
      * @throws NullPointerException if {@code path} is {@code null}
      * @throws IllegalArgumentException if the path is malformed
      * @throws XiniMissingKeyException if nothing is defined at the path ({@code XINI5000})
-     * @throws XiniTypeException if the path defines no function ({@code XINI5005})
+     * @throws XiniTypeException if the path defines no function ({@code XINI5005}), or if a parameter or the result has
+     *                           a type that no configuration key can have, such as a function type or a tuple
+     *                           ({@code XINI5006})
      * @throws XiniScriptDeniedException if the defining file does not run its scripts ({@code XINI5004})
      */
     @NotNull

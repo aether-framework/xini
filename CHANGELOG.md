@@ -15,8 +15,8 @@ change what is marked experimental; each such change is listed here with the ste
 - Function types are now checked: a file that passed a function of the wrong type to a parameter such as `fn(int)`
   without ever running it gets an error now, and an `extern fn` with a function type in its signature is refused
   with `XINI2615`. A broken `->` in a function type reports `XINI2100` only.
-- `function(path)` on a key whose signature holds a function type throws a `XiniTypeException` with `XINI5006`
-  instead of an `IllegalArgumentException`.
+- `function(path)` on a key whose signature holds a type that cannot cross to Java, such as a function type or a tuple,
+  throws a `XiniTypeException` with `XINI5006` instead of an `IllegalArgumentException`.
 
 ### 🔄 Changed
 

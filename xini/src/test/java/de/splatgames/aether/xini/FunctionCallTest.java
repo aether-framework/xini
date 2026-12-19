@@ -36,6 +36,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -200,23 +201,26 @@ class FunctionCallTest {
     }
 
     @Test
-    @DisplayName("a function whose signature holds a function type cannot be opened from Java: XINI5006")
-    void functionTypesDoNotCrossToJava() {
+    @DisplayName("a function whose signature holds a type that no key can have cannot be opened from Java: XINI5006")
+    void typesWithoutAKeyDoNotCrossToJava() {
         final XiniConfig config = Xini.loader().scripts(ScriptMode.ALLOW).build().load(XiniSource.text("app.xini",
                 "#xini 1\n#scripts allow\n[s]\nfn k(n: int) { }\n"
                         + "fn g(n: int) -> fn(int) { self.k }\n"
                         + "fn h(f: fn(int)) -> int { f(1); 2 }\n"
                         + "fn rl(n: int) -> List<fn(int)> { [self.k] }\n"
+                        + "fn t(n: int) -> (int, int) { (n, n) }\n"
                         + "fn m(n: int) -> int { 1 }\n"));
 
         assertThat(config.function("s.m").call(0L)).isEqualTo(XiniValue.of(1));
-        for (final String path : List.of("s.g", "s.h", "s.rl")) {
+        final Map<String, String> types = Map.of("s.g", "fn(int)", "s.h", "fn(int)", "s.rl", "List<fn(int)>",
+                "s.t", "(int, int)");
+        for (final String path : types.keySet()) {
             for (final ThrowingCallable open : List.<ThrowingCallable>of(() -> config.function(path),
                     () -> config.section("s").function(path.substring(2)))) {
                 final XiniTypeException refused = assertThatExceptionOfType(XiniTypeException.class)
                         .isThrownBy(open).actual();
                 assertThat(refused.code()).isEqualTo("XINI5006");
-                assertThat(refused.getMessage()).contains("function type").contains("Java");
+                assertThat(refused.getMessage()).contains(path, types.get(path), "Java");
             }
         }
     }
