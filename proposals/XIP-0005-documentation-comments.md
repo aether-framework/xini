@@ -6,7 +6,7 @@
 | Title | Documentation comments |
 | Project | Bonsai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
@@ -168,7 +168,8 @@ joined with U+000A. A line `///` alone is an empty line of the text.
 | the file, and with it the module that `#module` names | `//!` | in the header |
 
 The prelude and the capability modules of XIP-0001 are files of script items; their intrinsics are documented by
-`///` lines like any item, and their files by `//!` lines.
+`///` lines like any item, and their files by `//!` lines. Of a library module with several parts, the file doc of
+`module.xini` documents the module, and the file doc of another part introduces the declarations of that part.
 
 ```xini
 #xini 1.1
@@ -327,8 +328,8 @@ language chapters.
   - `module::Member` and `module::Member::part` name a `pub` member of a module in the load, `xini.units::Ratio`
     included; `module::Type::unit`, `::Variant`, `::facet` and `::field` name a part of it.
   - A `member-path` without a module names a declaration of the same file or of the prelude: `Ticks`, `Length::km`,
-    `LogLevel::INFO`, `max()`, `List::find` (a method of the prelude's `impl` block for `List`), a symbol `FAST`, a
-    declared attribute `audited`.
+    `LogLevel::INFO`, `max()`, `List::find` (a method of the prelude's `impl` block for `List`), `List` and `int` (types
+    of the prelude), a symbol `FAST`, a declared attribute `audited`.
   - A `key-path` such as `server.port` names a key or a section of the load by its absolute path.
   - A `module-name` alone names a module of the load; `module@` selects that reading.
 - **Ambiguity.** When a target names declarations of more than one kind - a type and a root-level key `Ticks`, a
@@ -405,7 +406,7 @@ pub type Port: u16 {
   file, as notes about that override. A key whose definitions have no doc comment has none.
 - **Sections.** As for keys, over the headers of the section's path in every file, lowest-ranked header first.
 - **Members of a module** have one declaration and one doc comment. A file that uses `xini.units::Length` sees the
-  doc of `Length` in `xini/units.xini`.
+  doc of `Length` in the part `measure/length` of `xini:units`.
 - **The prelude** documents every built-in name. A file at any version that calls `max` or `list.find(p)` shows the
   doc of the prelude declaration on hover.
 
@@ -589,6 +590,10 @@ xini doc -o <dir> --stdlib
   facts of "What the declaration says", the summary and the text, the tags as lists, the examples, and the file and
   line it is defined at. In a named module only `pub` members are shown, unless `--private` is given; in a file
   without `#module` every member is shown. Keys and sections are always shown.
+- **A module of several parts** has one page. Its members are grouped by folder and part, each group headed by the
+  file doc of its part, and the page begins with a list of the groups.
+- **Members of `Any`.** The page of a type ends with the block "From `Any`": a link to the root of every type (XIP-0001)
+  and to each of its members that the type does not replace, as Javadoc lists the methods inherited from `Object`.
 - **Pages and anchors.** `index.html` lists the modules and files with their summaries. A module's page is
   `m/<module-name>.html`, any other file's `f/<relative-path>.html`. Anchors are stable: `#section.server`,
   `#key.server.port`, `#type.Length`, `#unit.Length.km`, `#variant.Verbosity.Normal`, `#facet.Port.min`, `#fn.area`,
@@ -617,7 +622,8 @@ of a `secret` key appears are.
 
 - **Hover** returns Markdown (`MarkupKind.MARKDOWN`): the head or signature in a code block, the facts of "What the
   declaration says", the doc text and its tags, and for a key the docs of its overrides with their files. Links
-  resolve to the declaration of their target. It covers every target, the prelude's built-ins at every version, and
+  resolve to the declaration of their target. On a type it ends with the line "Root: `Any`", a link. It covers every
+  target, the prelude's built-ins at every version, and
   a doc target under the caret inside a doc comment. The masking of secrets applies.
 - **Completion detail.** Each completion item for a declaration carries its summary as documentation and its
   signature or type as detail. Inside a doc comment, after `[` the language server offers the doc targets in scope,
@@ -640,9 +646,12 @@ until then the language server ships hover, definition, references and semantic 
 
 ### The standard library
 
-- Every module of the standard library carries a file doc, and every member a doc comment with a summary. The
-  intrinsics of the prelude carry `@param`, `@return` and one `@trap` per trap that the reviewed list names for them,
-  and at least one example each.
+- Every module of the standard library carries a file doc, every part of a module too, and every member a doc comment
+  with a summary. The intrinsics of the prelude carry `@param` for each parameter, `@return` when they return a value,
+  one `@trap` per trap of their own, and at least one example each. The limits that stop any script are stated once, in
+  the file doc of the prelude.
+- The examples of the prelude state the value of each computed key in a comment, and a build test of XIP-0001 evaluates
+  them. This is a test of XINI's own build: the documentation check of a user's file evaluates nothing.
 - The "Cost:" line that XIP-0001 writes in each intrinsic's doc is a paragraph of the description; the build test
   of XIP-0001 reads it there.
 - A build test runs the documentation check over every module with every lint of this proposal denied, `missing-docs`
@@ -849,7 +858,7 @@ the quick fixes; fuzz targets for the doc-line lexer, the Markdown parser and th
 - **Hidden example lines or an implicit header** (rustdoc's `# ` lines, its `fn main` wrapper). Shorter examples, but
   the page would show a file that does not load when copied. Rejected; an example is a complete file.
 - **Running examples** (rustdoc runs doctests). Would let examples assert results, but would run scripts that the
-  documented file's host may not grant. Rejected for 0.2.0; examples are analysed (see Open questions).
+  documented file's host may not grant. Rejected for 0.2.0; examples are analysed only.
 - **Checking documentation in every host load.** Every load would resolve links and load examples, which costs time
   and reads files a host did not ask about. Rejected; the host opts in.
 - **Doc problems as load errors.** Would make documentation part of a file's meaning and fail production loads for a
@@ -899,18 +908,15 @@ the quick fixes; fuzz targets for the doc-line lexer, the Markdown parser and th
 
 ## Open questions
 
-1. **The marker.** `///` and `//!`, errors at version 1.0 and the script form, against `##` or `;;`, which INI tools
-   read as comments but which are valid comments at 1.0. Default: `///` and `//!`.
-2. **Running examples.** Whether `xini doc --test` evaluates examples with a host ceiling given on the command line,
-   so that a `check` in an example asserts a result. Default: not in 0.2.0; examples are analysed only.
-3. **Which definition documents a key.** The lowest definition with a doc, or the winning one. Default: the lowest,
-   with every other listed.
-4. **Hiding members.** `#[doc(hidden = true)]` or a tag `@hidden` for technical `pub` members. Default: neither in
-   0.2.0; `doc` stays reserved.
-5. **A `@cost` tag** for the intrinsics, in place of the "Cost:" paragraph of XIP-0001. Default: the paragraph.
-6. **Missing docs for keys.** Whether `missing-docs` also reports undocumented keys and sections of a named module.
-   Default: no.
-7. **The doc summary in failures.** Whether a failing `check` (`XINI3022`) and a facet failure (`XINI1143`) show the
-   summary of the check or the facet as a note. Default: no; hover shows it.
-8. **Where the generator lives.** The HTML writer in `xini-cli` and the Markdown parser in `xini-model`, as specified,
-   or a module `xini-doc`, which changes the module table. Default: no new module in 0.2.0.
+None. The questions of the draft are settled:
+
+- **The marker** is `///` and `//!`. Both are errors at version 1.0 and the form scripts already have; `##` and `;;` are
+  valid comments there.
+- **Running examples** is not part of 0.2.0: examples are analysed. Only XINI's own build evaluates the examples of
+  the prelude. An option such as `xini doc --test` can follow without changing a doc text.
+- **The lowest definition that has a doc documents a key,** and every other is listed after it.
+- **Hiding members.** There is no `#[doc(hidden = true)]` and no tag `@hidden`; `doc` stays reserved.
+- **Costs** are the "Cost:" paragraph of XIP-0001. There is no `@cost` tag, because only the intrinsics have a cost row.
+- **`missing-docs`** does not report keys and sections.
+- **Failures** of a `check` or a facet do not show the doc summary; hover shows it.
+- **The generator** lives in `xini-cli` and the Markdown parser in `xini-model`. There is no module `xini-doc`.

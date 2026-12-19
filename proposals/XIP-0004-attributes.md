@@ -6,7 +6,7 @@
 | Title | Attributes |
 | Project | Samurai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
@@ -85,10 +85,10 @@ user libraries do not have, and a typo in a mark goes unnoticed.
   the documentation and the host program through the Java API. XINI has no attribute that transforms its target.
 - **Rust's form.** `#[name(args)]` on its own line before a declaration is an **outer attribute**; `#![name(args)]`
   in the header is an **inner attribute** of the file. At INI level both lines stay comments.
-- **A fixed set plus declared attributes.** The built-in attributes are `deprecated`, `allow` and `volatile` for
-  every file, and `experimental`, `preview` and `stable` for the modules of the standard library only. A file
-  declares its own attributes with `attribute name(params)`; other files use a `pub` one by its qualified name. A
-  name that is neither is an error, so a typo is caught.
+- **A fixed set plus declared attributes.** The built-in attributes are `deprecated`, `allow` and `volatile` for every
+  file, and `experimental`, `preview`, `stable` and `intrinsic` for the modules of the standard library only. A file
+  declares its own attributes with `attribute name(params)`; other files use a `pub` one by its qualified name. A name
+  that is neither is an error, so a typo is caught.
 - **The stage lives in the text.** The modules of the standard library state the stage of every member with
   attributes. The member table of XIP-0001 and XIP-0003 is generated from them when XINI is built.
 - **`unsafe` stays a modifier.** Risk is not an attribute: XIP-0002's forms stay modifiers and directives, and
@@ -157,7 +157,7 @@ nothing").
 | a `unit` declaration (a quantity type), an `enum`, `type` or `attribute` declaration | before its head |
 | one unit of a `unit` declaration, one variant of an `enum` declaration | inside the body, on the line before the unit or variant |
 | a `fn`, `struct`, `enum`, `const`, `type` or `extern` item in a `script { }` block, a method or an associated function of an `impl` block | before the item, inside the block |
-| a `script { }` block, a `use` item, an `impl` block | before it; only `allow` applies |
+| a `script { }` block, a `use` item, an `impl` block | before it; only `allow` applies, and before an `impl` block of the standard library a stage attribute |
 | the file | `#![...]` in the header |
 
 - **Inside a body.** A unit or a variant that carries an attribute stands alone on the line after it: the line holds
@@ -206,9 +206,10 @@ it were declared; `T?` marks an optional parameter.
 | `deprecated` | `note: string`, `replacement: string?`, `since: string?`; in the standard library also `feature: string` | every target but a `check`, a `script { }` block, a `use` item, an `impl` block and the file of a preset | every file |
 | `allow` | `lints: List<string>`, written as one or more positional strings | every target | every file |
 | `volatile` | none | an `extern fn` item | every file |
-| `experimental` | `feature: string`, `since: string` | the file, a `unit`, `enum` or `type` declaration, a unit, a variant, a `pub fn` item | modules of the standard library |
+| `experimental` | `feature: string`, `since: string` | the file, a `unit`, `enum` or `type` declaration, a unit, a variant, a `pub fn`, `pub enum` or `pub type` item, an `impl` block, a method or an associated constant of one | modules of the standard library |
 | `preview` | `feature: string`, `since: string` | as `experimental` | modules of the standard library |
 | `stable` | `version: string` | as `experimental` | modules of the standard library |
+| `intrinsic` | none | a `fn`, `const`, `enum` or `type` item, a method or an associated constant of an `impl` block | the prelude and the capability modules of XIP-0001 |
 
 **`deprecated`.** The target still works and warns at each use.
 
@@ -259,11 +260,17 @@ three is `XINI8016`, with the help "a library retires a member with `#[deprecate
 attribute". A file is a module of the standard library only when it is resolved through the `xini:` prefix from the
 library compiled into XINI; a `#module xini.something` line does not make it one.
 
+**`intrinsic`.** It says that XINI supplies the body of a declaration. XIP-0001 specifies it: which modules write it,
+the declaration without a body that it belongs to, and the reviewed list that the declarations must equal. In any other
+file it is `XINI8016` with the help "only the prelude of XINI declares intrinsics".
+
 ### Stages in the standard library
 
 - **Each member has one stage**, the stage attribute on it or, failing that, on its nearest enclosing target: a unit or
-  a variant takes its declaration's, a declaration takes its file's. Every module carries an inner stage attribute, so
-  every member has one. A build test fails on a module without one.
+  a variant takes its declaration's, a method or an associated constant takes its `impl` block's, and a declaration or
+  an `impl` block without one its file's. A module of several parts (XIP-0001, Files of a library module) carries its
+  inner stage attribute in `module.xini`; a part without one of its own takes the module's. So every member has a stage,
+  and a build test fails on a module without one.
 - **No member is more mature than its enclosure.** A `stable` unit of a `preview` type, or a `preview` type in an
   `experimental` file, fails the build test. Among stable members, a member's `version` is at least its enclosure's:
   a unit `stable(version = "1.1")` in a type `stable(version = "1.2")` fails the build test.
@@ -581,7 +588,7 @@ free; it is assigned at stabilization.
 | `XINI8013` | error | wrong arguments for `{name}`: {detail} | per detail: "missing `{param}`", "`{name}` has no parameter `{param}`", "`{param}` is given twice", "positional arguments come before named ones", "`{param}` takes a {type}", "a string has 1 to 200 characters and no control or bidirectional character", "the integer lies outside the range of `long`", "`allow` takes one or more lint names as strings", "`{replacement}` is not written as a {kind}" | `XINI1324` |
 | `XINI8014` | error | attribute `{name}` is given twice on {target}; or: more than 16 attributes on {target} | "remove one"; for a modifier and an attribute: "`deprecated(...)` is already a modifier of this definition" | `XINI1325` |
 | `XINI8015` | error | an attribute cannot stand inside a conditional group | "move it out of `#if`; an attribute cannot depend on a symbol" | `XINI1326` |
-| `XINI8016` | error | `{name}` is reserved to the standard library | "a library retires a member with `#[deprecated(...)]`; for other marks, declare an attribute" | `XINI1327` |
+| `XINI8016` | error | `{name}` is reserved to the standard library | "a library retires a member with `#[deprecated(...)]`; for other marks, declare an attribute"; for `intrinsic`: "only the prelude of XINI declares intrinsics" | `XINI1327` |
 | `XINI8017` | error | malformed attribute declaration: {detail} | per detail: the grammar, "`{name}` is a built-in attribute", "`{name}` is reserved", "`{name}` is declared twice", "required parameters come first", "a parameter is optional by `?` or by a default, not both", "a file declares at most 256 attributes" | `XINI1328` |
 | `XINI8018` | lint `legacy-attribute-syntax`, warn | `@{name}` is the older spelling of `#[{name}]` | "write `#[{name}(...)]` on the line before the item" | `XINI1329` |
 | `XINI8019` | error | an `attribute` declaration must stand before the first section | "move it above `[...]`" | `XINI1131` |
@@ -873,11 +880,12 @@ recognition, and on.
 
 ## Open questions
 
-1. **Documentation.** The data level has no documentation comment like `///` in scripts. A built-in `doc` attribute or
-   a `///` comment at the data level. Default: neither in this proposal; the name `doc` is reserved.
-2. **Rewriting old spellings.** Whether `xini migrate` gains an option that rewrites `@name` in scripts and the modifier
-   `deprecated("m")` to `#[...]`. Default: no; the language server's quick fix only.
-3. **Parameter types.** `string`, `bool`, `long` and `List<string>`, each optional with `?`. Default: these four; a data
-   enum as a parameter type would follow in a later version.
-4. **A view of declarations in Java.** Attributes on types, units, variants and script items have no Java view, because
-   those declarations have none. Default: tools read them from the syntax views; no facade method.
+None. The questions of the draft are settled:
+
+- **Documentation** is no attribute. XIP-0005 adds `///` and `//!` at the data level; the name `doc` stays reserved.
+- **Rewriting old spellings** is a quick fix of the language server. `xini migrate` does not rewrite `@name` or the
+  modifier `deprecated("m")`, because both stay valid at every version 1.x.
+- **Parameter types** are `string`, `bool`, `long` and `List<string>`, each optional with `?`. A data enum as a
+  parameter type can follow in a later version without changing a declaration written today.
+- **Attributes of declarations in Java.** Types, units, variants and script items have no view in the facade, and their
+  attributes get none. Tools read them from the syntax views.
