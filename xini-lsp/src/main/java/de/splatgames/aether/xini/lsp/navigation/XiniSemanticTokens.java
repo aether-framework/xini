@@ -53,7 +53,8 @@ import java.util.Objects;
  * {@code decorator}. A key read through {@code self} or {@code root} is a {@code property} on the key's name; a field
  * is a {@link #FIELD} token, except in a shorthand, where the name keeps the kind of the local it stands for.
  * Nothing is emitted inside a masked range, a secret script or an inactive branch, which the diagnostics already grey.
- * Only the load of the requesting document is read.
+ * Only the load of the requesting document is read. A text of the standard library is no configuration file; its
+ * names come from its own syntax tree.
  *
  * @author Erik Pförtner
  * @since 0.1.0

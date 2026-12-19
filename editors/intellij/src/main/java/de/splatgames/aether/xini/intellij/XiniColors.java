@@ -135,6 +135,13 @@ final class XiniColors {
             createTextAttributesKey("PARAMETER_ATTRIBUTES", DefaultLanguageHighlighterColors.PARAMETER);
 
     /**
+     * Java type-parameter entry, with the Java plugin's fallback.
+     */
+    @NotNull
+    private static final TextAttributesKey JAVA_TYPE_PARAMETER =
+            createTextAttributesKey("TYPE_PARAMETER_NAME_ATTRIBUTES", DefaultLanguageHighlighterColors.CLASS_NAME);
+
+    /**
      * Java local-variable entry, with the Java plugin's fallback.
      */
     @NotNull
@@ -303,6 +310,14 @@ final class XiniColors {
     static final TextAttributesKey PARAMETER = createTextAttributesKey("XINI_PARAMETER", JAVA_PARAMETER);
 
     /**
+     * Type parameters such as {@code T} of library functions and types, declared or used; inherits the Java type
+     * parameter.
+     */
+    @NotNull
+    static final TextAttributesKey TYPE_PARAMETER =
+            createTextAttributesKey("XINI_TYPE_PARAMETER", JAVA_TYPE_PARAMETER);
+
+    /**
      * Local variables of scripts, declared or read; inherits the Java local variable.
      */
     @NotNull
@@ -330,7 +345,7 @@ final class XiniColors {
     static final @Unmodifiable List<TextAttributesKey> ALL = List.of(
             SECTION, KEY, DIRECTIVE, DECORATOR, MODIFIER, KEYWORD, STRING, NUMBER, UNIT, COMMENT, OPERATOR,
             FUNCTION_DECLARATION, FUNCTION_CALL, METHOD_CALL, CONSTANT, PARAMETER, LOCAL_VARIABLE, WILDCARD, FIELD,
-            MODULE, BUILTIN_TYPE, TYPE, STRUCT, ENUM, ENUM_MEMBER);
+            MODULE, BUILTIN_TYPE, TYPE, TYPE_PARAMETER, STRUCT, ENUM, ENUM_MEMBER);
 
     /**
      * Standard token modifier of a declaration site.
@@ -396,6 +411,7 @@ final class XiniColors {
             case "variable" -> modifiers.contains(READONLY) ? CONSTANT : LOCAL_VARIABLE;
             case "parameter" -> PARAMETER;
             case "type" -> modifiers.contains(DEFAULT_LIBRARY) ? BUILTIN_TYPE : TYPE;
+            case "typeParameter" -> TYPE_PARAMETER;
             case "struct" -> STRUCT;
             case "enum" -> ENUM;
             case "enumMember" -> ENUM_MEMBER;

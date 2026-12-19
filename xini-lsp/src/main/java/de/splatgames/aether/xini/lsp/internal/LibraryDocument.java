@@ -31,16 +31,20 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -59,7 +63,7 @@ import java.util.Set;
  * an ordinary file with its errors, because loading it fails.
  *
  * <p>A file below the marker is a source file of the library only when its header names a module of the namespace
- * {@code xini} and its text has the word {@code secret} nowhere outside of whole-line comments (see
+ * {@code xini} and its text has the word {@code secret} nowhere outside of comments and strings (see
  * {@link #isSource(String)}). The library has no secrets, so every other file below the marker, a file that has one
  * included, is an ordinary file in every respect: its diagnostics, hovers, outline, tokens, definitions and folds
  * are those of any file, and every one of them keeps the protection of secret values.
@@ -227,8 +231,8 @@ public final class LibraryDocument {
      * Returns whether a text is a source file of the standard library.
      *
      * <p>The header of the file names a module of the namespace {@code xini} with {@code #module}, and the word
-     * {@code secret}, in any case, occurs only in lines that start with {@code //}. The test reads the text and not
-     * the tree, so that no form of a secret that the parser would read in an unexpected way can pass; a doubt makes the
+     * {@code secret}, in any case, occurs in no token outside comments and strings. The test reads the tokens of the
+     * lexer, so that it agrees with the lexer on where a comment ends, whatever the line end is; a doubt makes the
      * file an ordinary one.
      *
      * @param text the text of the file
@@ -237,29 +241,45 @@ public final class LibraryDocument {
      */
     public static boolean isSource(@NotNull final String text) {
         Objects.requireNonNull(text, "text");
-        boolean header = true;
+        final SyntaxNode root = XiniLanguage.library()
+                .parse(SourceUnit.standalone(SourceText.of("library source", text)), Cancellation.NONE).tree().root();
         boolean module = false;
-        int start = 0;
-        while (start <= text.length()) {
-            int end = text.indexOf('\n', start);
-            if (end < 0) {
-                end = text.length();
+        final ArrayDeque<SyntaxNode> pending = new ArrayDeque<>();
+        pending.push(root);
+        while (!pending.isEmpty()) {
+            final SyntaxNode node = pending.pop();
+            final XiniKind kind = XiniKind.of(node.kind());
+            if (kind == XiniKind.MODULE_DIRECTIVE && node.parent() != null
+                    && XiniKind.of(node.parent().kind()) == XiniKind.HEADER
+                    && moduleName(node.text().strip()) != null) {
+                module = true;
             }
-            final String line = text.substring(start, end).strip();
-            if (!line.startsWith("//")) {
-                if (header && !line.isEmpty() && !line.startsWith("#")) {
-                    header = false;
-                }
-                if (header && moduleName(line) != null) {
-                    module = true;
-                }
-                if (line.toLowerCase(Locale.ROOT).contains("secret")) {
+            for (int index = node.elementCount() - 1; index >= 0; index--) {
+                final SyntaxElement element = node.element(index);
+                if (element instanceof SyntaxNode child) {
+                    pending.push(child);
+                } else if (element instanceof SyntaxToken token && !isQuiet(token)
+                        && token.text().toLowerCase(Locale.ROOT).contains("secret")) {
                     return false;
                 }
             }
-            start = end + 1;
         }
         return module;
+    }
+
+    /**
+     * Returns whether a token is a comment or a string, which the word {@code secret} may appear in.
+     *
+     * @param token the token
+     * @return whether the token is trivia, a comment or a string literal
+     */
+    private static boolean isQuiet(@NotNull final SyntaxToken token) {
+        if (token.kind().isTrivia()) {
+            return true;
+        }
+        final XiniKind kind = XiniKind.of(token.kind());
+        return kind == XiniKind.DOC_COMMENT || kind == XiniKind.STRING || kind == XiniKind.RAW_STRING
+                || kind == XiniKind.TEXT_BLOCK || kind == XiniKind.RAW_TEXT_BLOCK;
     }
 
     /**
