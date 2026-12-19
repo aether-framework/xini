@@ -17,7 +17,7 @@
         <primary>
             <title>Write values</title>
             <a href="give-a-number-its-unit.topic" type="idea"
-               summary="Declare your own units, such as game ticks, and have every value with a unit checked.">Give a number its unit</a>
+               summary="Declare your own units, such as game ticks, and have the values of typed keys checked.">Give a number its unit</a>
             <a href="write-lists-and-maps.topic" type="library"
                summary="Write several values of one key as a list, and named values as a map.">Write lists and maps</a>
             <a href="mark-a-value-as-secret.topic" type="account"
