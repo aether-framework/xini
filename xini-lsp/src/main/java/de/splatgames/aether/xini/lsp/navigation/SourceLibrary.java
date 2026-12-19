@@ -463,6 +463,10 @@ final class SourceLibrary implements LibraryNames {
                     case STRUCT_DECL -> {
                         final StructDeclView view = new StructDeclView(node);
                         this.add("", view.nameToken(), HighlightKind.TYPE, node, List.of(), List.of());
+                        if (view.nameToken() != null) {
+                            view.fields().forEach(field -> this.add(view.nameToken().text(), field.nameToken(),
+                                    XiniSemanticTokens.FIELD, field.syntax(), List.of(), List.of()));
+                        }
                     }
                     case ENUM_DECL -> {
                         final EnumDeclView view = new EnumDeclView(node);

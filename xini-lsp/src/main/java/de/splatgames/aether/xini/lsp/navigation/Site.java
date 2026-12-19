@@ -47,7 +47,7 @@ import java.util.Objects;
 sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Site.IncludePath, Site.KeyRead,
         Site.SectionRead, Site.ItemUse, Site.ItemName, Site.QuantityName, Site.UnitName, Site.BuiltInUnit,
         Site.VariantName, Site.LocalName, Site.KeyWrite, Site.BuiltInType, Site.CallName, Site.ModulePart,
-        Site.Wildcard, Site.BuiltInName {
+        Site.Wildcard, Site.BuiltInName, Site.FieldName, Site.MethodName {
 
     /**
      * Returns the model span of the site's token.
@@ -327,13 +327,14 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
      * {@code Fast} in {@code Mode::Fast}.
      *
      * @param item the enum that declares the variant
+     * @param name the normalized name of the variant
      * @param declaration whether the name declares the variant
      * @param span the span of the variant's name token
      * @param file the file whose script holds the name
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record VariantName(@NotNull XiniSymbol.Item item, boolean declaration, @NotNull Span span,
+    record VariantName(@NotNull XiniSymbol.Item item, @NotNull String name, boolean declaration, @NotNull Span span,
                        @NotNull ResourceId file) implements Site {
 
         /**
@@ -344,6 +345,7 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
         @SuppressWarnings("RequireJavadocComplete")
         public VariantName {
             Objects.requireNonNull(item, "item");
+            Objects.requireNonNull(name, "name");
             Objects.requireNonNull(span, "span");
             Objects.requireNonNull(file, "file");
         }
@@ -359,13 +361,14 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
      * @param declaration whether the name binds the parameter or variable
      * @param assigned whether a statement assigns the name, completely or in part
      * @param binding the start offset of the first name that binds the local
+     * @param type the type of the local as a script writes it, or {@code null} when it is not known
      * @param span the span of the name token
      * @param file the file whose script holds the name
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record LocalName(boolean parameter, boolean declaration, boolean assigned, int binding, @NotNull Span span,
-                     @NotNull ResourceId file) implements Site {
+    record LocalName(boolean parameter, boolean declaration, boolean assigned, int binding,
+                     @Nullable String type, @NotNull Span span, @NotNull ResourceId file) implements Site {
 
         /**
          * Checks the components.
@@ -634,9 +637,8 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
     }
 
     /**
-     * The name of a function, method or check where it is called or declared: the name after the dot of a method
-     * call, the name of a called function, the name of a method in its implementation block, or the name of a
-     * function or check that a section declares.
+     * The name of a function or check that a section declares, or the name of a call that syntax alone finds: the
+     * name after the dot of a method call or the name of a called function.
      *
      * <p>A site found by syntax alone is weak: it yields to any other script site of the same span, so
      * a call of a local closure stays a local and a resolved item keeps its own site.
@@ -671,12 +673,15 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
      * <p>The site is weak: a single name that another script site claims, such as an enum in front of its variant,
      * keeps that site.
      *
+     * @param module the whole module path that the name belongs to
+     * @param target the file that the module names, or {@code null} when none is loaded for it
      * @param span the span of the name token
      * @param file the file whose script holds the name
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record ModulePart(@NotNull Span span, @NotNull ResourceId file) implements Site {
+    record ModulePart(@NotNull String module, @Nullable ResourceId target, @NotNull Span span,
+                      @NotNull ResourceId file) implements Site {
 
         /**
          * Checks the components.
@@ -685,6 +690,7 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
          */
         @SuppressWarnings("RequireJavadocComplete")
         public ModulePart {
+            Objects.requireNonNull(module, "module");
             Objects.requireNonNull(span, "span");
             Objects.requireNonNull(file, "file");
         }
@@ -707,6 +713,76 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Wildcard {
+            Objects.requireNonNull(span, "span");
+            Objects.requireNonNull(file, "file");
+        }
+    }
+
+    /**
+     * The name of a field of a struct or of an enum variant's payload: where it is declared, after the dot of an
+     * access or assignment, in a literal and in a pattern.
+     *
+     * <p>Two sites name the same field exactly when owner, variant and name are equal. In a shorthand such as
+     * {@code Point { x }} the name also is a local; that name has a {@link LocalName} site as well, which comes first.
+     *
+     * @param owner the struct or enum that declares the field
+     * @param variant the normalized name of the variant that declares the field, or {@code null} for a struct
+     * @param name the normalized name of the field
+     * @param declaration whether the name declares the field
+     * @param shorthand whether the name also is the local that a literal reads or a pattern binds
+     * @param assigned whether a statement assigns the field, completely or in part
+     * @param documentation the text of the documentation comment in front of the declaration, otherwise {@code null}
+     * @param span the span of the name token
+     * @param file the file whose script holds the name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record FieldName(@NotNull XiniSymbol.Item owner, @Nullable String variant, @NotNull String name,
+                     boolean declaration, boolean shorthand, boolean assigned, @Nullable String documentation,
+                     @NotNull Span span, @NotNull ResourceId file) implements Site {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if a component that is never {@code null} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public FieldName {
+            Objects.requireNonNull(owner, "owner");
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(span, "span");
+            Objects.requireNonNull(file, "file");
+        }
+    }
+
+    /**
+     * The name of a method or associated function of a struct or enum, where its implementation block declares it and
+     * where a script calls it.
+     *
+     * <p>Two sites name the same method exactly when owner and name are equal.
+     *
+     * @param owner the struct or enum that the method belongs to
+     * @param name the normalized name of the method
+     * @param method whether the name is written as a method of a value: it takes {@code self} where it is declared, or
+     * follows a dot where it is called
+     * @param declaration whether the name declares the method
+     * @param span the span of the name token
+     * @param file the file whose script holds the name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record MethodName(@NotNull XiniSymbol.Item owner, @NotNull String name, boolean method, boolean declaration,
+                      @NotNull Span span, @NotNull ResourceId file) implements Site {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public MethodName {
+            Objects.requireNonNull(owner, "owner");
+            Objects.requireNonNull(name, "name");
             Objects.requireNonNull(span, "span");
             Objects.requireNonNull(file, "file");
         }

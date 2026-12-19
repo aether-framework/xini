@@ -51,6 +51,11 @@
         "id": "unit",
         "superType": "enumMember",
         "description": "A unit of a quantity type."
+      },
+      {
+        "id": "field",
+        "superType": "variable",
+        "description": "A field of a struct or enum variant."
       }
     ],
     "configuration": {

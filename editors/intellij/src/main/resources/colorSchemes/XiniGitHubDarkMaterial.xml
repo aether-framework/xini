@@ -2,8 +2,9 @@
   XINI colours for the "GitHub Dark (Material)" scheme of the Material Theme UI plugin.
 
   That scheme leaves Java instance fields and parameters at the plain text colour, so XINI keys and parameters, which
-  fall back to them, would stay white. Both take the scheme's variable orange instead, the colour it gives reassigned
-  names in Java; the wildcard `_` inherits the parameter. Enum names take the light blue italic of the scheme's
+  fall back to them, would stay white. Both take the scheme's variable orange instead; the wildcard `_` inherits the
+  parameter. Fields of structs and enum variants stay at the plain text colour of instance fields, so they never look
+  like keys. Enum names take the light blue italic of the scheme's
   constants, the look of enum constants in Java. Called functions and methods take the purple of method declarations,
   because the scheme leaves Java method calls white. Module paths in front of `::` take a muted lavender, a
   quieter tone of the type purple, so `skyharbor.units::Ticks` reads as one qualified name whose type stands out.
@@ -20,6 +21,7 @@
             <option name="FOREGROUND" value="ffab70"/>
         </value>
     </option>
+    <option name="XINI_FIELD" baseAttributes="INSTANCE_FIELD_ATTRIBUTES"/>
     <option name="XINI_ENUM" baseAttributes="STATIC_FINAL_FIELD_ATTRIBUTES"/>
     <option name="XINI_FUNCTION_CALL" baseAttributes="METHOD_DECLARATION_ATTRIBUTES"/>
     <option name="XINI_METHOD_CALL" baseAttributes="METHOD_DECLARATION_ATTRIBUTES"/>

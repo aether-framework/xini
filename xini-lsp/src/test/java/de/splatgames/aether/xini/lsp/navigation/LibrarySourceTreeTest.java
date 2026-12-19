@@ -157,7 +157,7 @@ final class LibrarySourceTreeTest {
             }
         }
         try (XiniAnalysis fixture = open(LIST, text("xini:prelude/collections/list"), new MapFileLoader())) {
-            assertThat(codes(fixture)).contains("ERROR XINI1501", "ERROR XINI2004");
+            assertThat(codes(fixture)).contains("ERROR XINI1501", "ERROR XINI0052");
         }
         try (XiniAnalysis fixture = open(ROOT + "prelude/a/b/c/foo.xini", text, tree())) {
             assertThat(codes(fixture)).containsExactly("ERROR XINI1500", "ERROR XINI7203");

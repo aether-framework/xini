@@ -178,6 +178,20 @@ final class LibrarySourceCheckTest {
     }
 
     @Test
+    @DisplayName("a declaration of a source file that nothing uses has no unused-name hint")
+    void unusedDeclarationsShowNoHint() {
+        final String body = "script {\n    fn unused_helper(x: int) -> int { let spare = 1; x }\n\n"
+                + "    pub struct Lonely { field: int }\n}\n";
+        final String text = "#xini 1.1\n#module xini.clock\n" + body;
+        try (XiniAnalysis fixture = open(CLOCK, text)) {
+            assertThat(messages(fixture)).noneMatch(message -> message.contains(XiniLspCodes.UNUSED_NAME.id()));
+        }
+        try (XiniAnalysis plain = XiniAnalysis.open(CLOCK, "#xini 1.1\n#scripts allow\n" + body)) {
+            assertThat(messages(plain)).anyMatch(message -> message.contains(XiniLspCodes.UNUSED_NAME.id()));
+        }
+    }
+
+    @Test
     @DisplayName("a hover shows the signature of a declaration, never its body or its value")
     void hoverShowsSignaturesOnly() {
         final String text = clock().replace("script {\n", "script {\n    pub fn double(x: int) -> int { x * 2 }\n\n"

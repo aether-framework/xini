@@ -137,7 +137,7 @@ comments as Java's.
 | section name, section read, `extern` capability | `namespace` | - | none |
 | parameter | `parameter` | `declaration` at the declaration | none |
 | local | `variable` | `declaration` at the binding | **pattern shorthand**: `{ hearts }` in a pattern and `Zone { name }` in a literal are `variable` tokens, the binding resp. the local read |
-| struct field | custom `field`, fallback `property` | `declaration` at the declaration | **new**: field declarations, `name:` in literals and patterns, `.name` on a struct value, `self.name` inside `impl` |
+| struct field | custom `field`, fallback `variable` | `declaration` at the declaration | **new**: field declarations, `name:` in literals and patterns, `.name` on a struct value, `self.name` inside `impl` |
 | constant | `variable` | `readonly` | none |
 | `_` | custom `wildcard`, fallback `variable` | - | none |
 | function, method | `function`, `method` | `declaration` at the declaration | none |
@@ -187,9 +187,9 @@ VS Code colours by theme, and an extension cannot ship colours for one theme wit
 The extension therefore:
 
 - declares the custom token types `unit`, `field`, `module` and `wildcard` in `contributes.semanticTokenTypes`, with
-  the super types `enumMember`, `property`, `namespace` and `variable`;
+  the super types `enumMember`, `variable`, `namespace` and `variable`;
 - maps them in `contributes.semanticTokenScopes` to TextMate scopes that common themes colour: `unit` to
-  `constant.other.unit.xini`, `field` to `variable.other.property.xini`, `module` to `entity.name.namespace.xini`,
+  `constant.other.unit.xini`, `field` to `variable.other.field.xini`, `module` to `entity.name.namespace.xini`,
   `wildcard` to `variable.language.wildcard.xini`;
 - documents, in its README and on the editor page of the user documentation
   (`docs.splatgames.de/user/aether/xini`), an `editor.semanticTokenColorCustomizations` block that reproduces the
@@ -229,7 +229,7 @@ whose name resolves to a declaration, which is every file once XIP-0001 is built
 
 No file, API or command-line output changes. Clients see a different token on four sites: struct fields (before: no
 token), shorthand pattern names (before: no token), annotation names (before: no token) and declared library types
-(before: `type` with `defaultLibrary`). A client that does not know `field` colours fields as properties. `INI-1` is
+(before: `type` with `defaultLibrary`). A client that does not know `field` colours fields as variables, never as keys. `INI-1` is
 untouched: an INI-level file gets section, key, string and comment tokens only, as before.
 
 ## Security

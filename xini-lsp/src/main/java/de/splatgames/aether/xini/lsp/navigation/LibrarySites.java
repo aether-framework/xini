@@ -416,6 +416,7 @@ final class LibrarySites {
                         this.declared(token, parent));
                 case TYPE_ALIAS_DECL, ENUM_DECL, STRUCT_DECL ->
                         this.declare(token, HighlightKind.TYPE, 0, this.declared(token, parent));
+                case FIELD_DECL -> this.declare(token, XiniSemanticTokens.FIELD, 0, null);
                 case VARIANT -> {
                     final SyntaxNode owner = enclosing(parent, XiniKind.ENUM_DECL);
                     this.declare(token, HighlightKind.ENUM_MEMBER, 0,
