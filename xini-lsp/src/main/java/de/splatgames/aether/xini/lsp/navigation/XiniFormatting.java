@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.ide.format.FormattingProvider;
 import de.splatgames.aether.xini.format.XiniFormatOptions;
 import de.splatgames.aether.xini.format.XiniFormatResult;
 import de.splatgames.aether.xini.format.XiniFormatter;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,7 +35,7 @@ import java.util.Objects;
  * <p>The editor's tab size becomes the indentation width, clamped to the formatter's range of 1 to 16, and its choice
  * of spaces or tabs is kept. A document the formatter refuses, for example one with a syntax error, or one that is
  * already formatted gets no edit. Formatter diagnostics are never published. Range formatting keeps the host's
- * default.
+ * default. A text of the standard library stays as it is.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -73,6 +74,9 @@ public final class XiniFormatting implements FormattingProvider {
     public String format(@NotNull final FeatureContext context, @NotNull final FormattingOptions options) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(options, "options");
+        if (LibraryDocuments.isLibrary(context.path())) {
+            return null;
+        }
         final XiniFormatOptions formatOptions = XiniFormatOptions.defaults().toBuilder()
                 .indentWidth(Math.clamp(options.tabSize(), 1, MAX_INDENT))
                 .useTabs(!options.insertSpaces())

@@ -17,12 +17,15 @@
 package de.splatgames.aether.xini.lsp.internal;
 
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -79,6 +82,12 @@ public final class LibraryMarkdown {
      */
     @NotNull
     private static final Pattern FENCE = Pattern.compile(" {0,3}(`{3,}+|~{3,}+)(.*+)");
+
+    /**
+     * A line that refers to one declaration by its tag.
+     */
+    @NotNull
+    private static final Pattern SEE = Pattern.compile("(?m)^@see[ \\t]++(" + NAME + ")[ \\t]*+$");
 
     /**
      * Prevents construction of the namespace.
@@ -173,68 +182,113 @@ public final class LibraryMarkdown {
     }
 
     /**
-     * Adapts a description paragraph by paragraph and keeps the text of its fenced and indented code blocks.
+     * Finds the names of declarations that a documentation comment refers to.
      *
-     * <p>A paragraph is adapted as a whole, so that a code span over two lines stays one. A line indented by four
-     * blanks after a blank line or another such line is code, as in Markdown outside a list.
+     * <p>These are the names in square brackets that {@link #hover} writes as code spans, and the names of the
+     * {@code @see} tags. Code is left out.
+     *
+     * @param comment text of the comment without its marks, with the line end {@code \n}
+     * @return the ranges of the names without their brackets, ascending and disjoint
+     * @throws NullPointerException if {@code comment} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static @Unmodifiable List<TextRange> references(@NotNull final String comment) {
+        Objects.requireNonNull(comment, "comment");
+        final List<TextRange> result = new ArrayList<>();
+        for (final Block block : blocks(comment)) {
+            if (block.form() != Form.PARAGRAPH) {
+                continue;
+            }
+            final String paragraph = comment.substring(block.start(), block.end());
+            for (final Pattern pattern : List.of(CODE_OR_NAME, SEE)) {
+                final int group = pattern.matcher("").groupCount();
+                final Matcher matcher = pattern.matcher(paragraph);
+                while (matcher.find()) {
+                    if (matcher.group(group) != null) {
+                        result.add(TextRange.of(block.start() + matcher.start(group),
+                                block.start() + matcher.end(group)));
+                    }
+                }
+            }
+        }
+        result.sort(Comparator.comparingInt(TextRange::start));
+        return List.copyOf(result);
+    }
+
+    /**
+     * Adapts a description paragraph by paragraph and keeps the text of its fenced and indented code blocks.
      *
      * @param markdown description of the documentation
      * @return adapted Markdown
      */
     @NotNull
     private static String description(@NotNull final String markdown) {
-        final List<String> lines = new ArrayList<>();
-        final List<String> paragraph = new ArrayList<>();
-        String open = "";
-        boolean codeAllowed = true;
-        for (final String line : markdown.split("\n", -1)) {
-            final Matcher fence = FENCE.matcher(line);
-            if (!open.isEmpty() || fence.matches()) {
-                flush(paragraph, lines);
-                codeAllowed = false;
-                if (!fence.matches()) {
-                    lines.add(line);
-                    continue;
-                }
-                final String marks = fence.group(1);
-                final boolean bare = fence.group(2).isBlank();
-                if (open.isEmpty()) {
-                    open = marks;
-                    lines.add(bare ? line.stripTrailing() + LANGUAGE : line);
-                } else {
-                    if (bare && marks.startsWith(open)) {
-                        open = "";
-                    }
-                    lines.add(line);
-                }
-                continue;
-            }
-            if (line.isBlank()) {
-                flush(paragraph, lines);
-                lines.add(line);
-                codeAllowed = true;
-            } else if (codeAllowed && paragraph.isEmpty() && INDENTED.matcher(line).matches()) {
-                lines.add(line);
-            } else {
-                paragraph.add(line);
-                codeAllowed = false;
-            }
+        final List<String> result = new ArrayList<>();
+        for (final Block block : blocks(markdown)) {
+            final String text = markdown.substring(block.start(), block.end());
+            result.add(switch (block.form()) {
+                case PARAGRAPH -> names(text);
+                case BARE_FENCE -> text.stripTrailing() + LANGUAGE;
+                case OTHER -> text;
+            });
         }
-        flush(paragraph, lines);
-        return String.join("\n", lines);
+        return String.join("\n", result);
     }
 
     /**
-     * Adapts the lines of one paragraph and moves them to the result.
+     * Divides Markdown into paragraphs and other lines.
      *
-     * @param paragraph lines of the paragraph, emptied by the call
-     * @param lines the result
+     * <p>A paragraph is one block, so that a code span over two lines stays one. A line indented by four blanks after
+     * a blank line or another such line is code, as in Markdown outside a list.
+     *
+     * @param markdown the text
+     * @return the blocks in order; one line end stands between two of them
      */
-    private static void flush(@NotNull final List<String> paragraph, @NotNull final List<String> lines) {
-        if (!paragraph.isEmpty()) {
-            lines.addAll(List.of(names(String.join("\n", paragraph)).split("\n", -1)));
-            paragraph.clear();
+    @NotNull
+    private static List<Block> blocks(@NotNull final String markdown) {
+        final List<Block> blocks = new ArrayList<>();
+        String open = "";
+        boolean codeAllowed = true;
+        int paragraph = -1;
+        int start = 0;
+        while (start <= markdown.length()) {
+            final int newline = markdown.indexOf('\n', start);
+            final int end = newline < 0 ? markdown.length() : newline;
+            final String line = markdown.substring(start, end);
+            final Matcher fence = FENCE.matcher(line);
+            final boolean marks = fence.matches();
+            final boolean code = marks || !open.isEmpty() || line.isBlank()
+                    || codeAllowed && paragraph < 0 && INDENTED.matcher(line).matches();
+            if (code) {
+                if (paragraph >= 0) {
+                    blocks.add(new Block(paragraph, start - 1, Form.PARAGRAPH));
+                    paragraph = -1;
+                }
+                Form form = Form.OTHER;
+                if (marks) {
+                    final boolean bare = fence.group(2).isBlank();
+                    if (open.isEmpty()) {
+                        open = fence.group(1);
+                        form = bare ? Form.BARE_FENCE : Form.OTHER;
+                    } else if (bare && fence.group(1).startsWith(open)) {
+                        open = "";
+                    }
+                    codeAllowed = false;
+                } else if (open.isEmpty() && line.isBlank()) {
+                    codeAllowed = true;
+                }
+                blocks.add(new Block(start, end, form));
+            } else {
+                paragraph = paragraph < 0 ? start : paragraph;
+                codeAllowed = false;
+            }
+            start = end + 1;
         }
+        if (paragraph >= 0) {
+            blocks.add(new Block(paragraph, markdown.length(), Form.PARAGRAPH));
+        }
+        return blocks;
     }
 
     /**
@@ -265,5 +319,41 @@ public final class LibraryMarkdown {
             final String name = match.group(2);
             return Matcher.quoteReplacement(name == null ? match.group() : "`" + name + "`");
         });
+    }
+
+    /**
+     * The kind of a block of Markdown.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private enum Form {
+
+        /**
+         * Adjacent lines of text.
+         */
+        PARAGRAPH,
+
+        /**
+         * The line that opens a fenced block without a language.
+         */
+        BARE_FENCE,
+
+        /**
+         * A blank line, a line of code, or another fence.
+         */
+        OTHER
+    }
+
+    /**
+     * One block of Markdown.
+     *
+     * @param start offset of its first character
+     * @param end offset behind its last character, without the line end
+     * @param form what the block is
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Block(int start, int end, @NotNull Form form) {
     }
 }

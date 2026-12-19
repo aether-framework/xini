@@ -107,6 +107,18 @@ public final class LibraryDocuments {
      */
     @Contract(pure = true)
     public static boolean isLibrary(@NotNull final VfsPath path) {
-        return Objects.requireNonNull(path, "path").value().startsWith(PREFIX);
+        return isLibraryName(Objects.requireNonNull(path, "path").value());
+    }
+
+    /**
+     * Returns whether the name of a source text is a library address, whether or not the library has a text for it.
+     *
+     * @param name name of a source text, such as {@code xini:clock}
+     * @return whether the name starts with the scheme {@code xini}
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    @Contract(pure = true)
+    public static boolean isLibraryName(@NotNull final String name) {
+        return Objects.requireNonNull(name, "name").startsWith(PREFIX);
     }
 }

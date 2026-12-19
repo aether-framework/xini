@@ -69,9 +69,10 @@ reads, logs, or echoes document values.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the extension opens such an address as a read-only
-document. It asks the server for the text with the request `xini/libraryText`. The document is coloured by the grammar
-alone; the server sends neither diagnostics nor hovers for it. When the server does not run, or has no text for the
-address, the document holds a comment that says so.
+document. It asks the server for the text with the request `xini/libraryText`. The document has the colours, hovers,
+outline and **Go to Definition** of other XINI documents, also for a name in a comment such as `[List::push]`. Find
+References and formatting give nothing there. When the server does not run, or has no text for the address, the document
+holds a comment that says so.
 
 ## Fallback grammar limits
 

@@ -60,6 +60,8 @@ import java.util.Objects;
  * entry key when recovery establishes it unambiguously, but never a configuration value. Traversal and symbol
  * construction are iterative, linear and thread-safe.
  *
+ * <p>A text of the standard library has an outline of its declarations instead.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  */
@@ -116,6 +118,9 @@ public final class XiniOutline implements SymbolProvider {
         Objects.requireNonNull(inactive, "inactive");
         final FeatureContext checked = Objects.requireNonNull(context, "context");
         final SyntaxNode syntax = checked.syntax().tree().root();
+        if (LibraryDocuments.isLibrary(checked.path())) {
+            return LibraryOutline.symbols(syntax, checked.cancellation());
+        }
         final int textLength = checked.text().length();
         final Poller poller = new Poller(checked.cancellation());
         final Map<Integer, Integer> regionEnds = pairRegions(syntax, poller);

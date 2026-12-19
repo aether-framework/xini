@@ -52,7 +52,8 @@ import java.util.Objects;
  * modifiers keep the tokens of the syntax pass, as do attributes such as {@code @deprecated}, which are one
  * {@code decorator}. A key read through {@code self} or {@code root} is a {@code property} on the key's name; a struct
  * field has no token. Nothing is emitted inside a masked range, a secret script or an inactive branch, which the
- * diagnostics already grey. Only the load of the requesting document is read.
+ * diagnostics already grey. Only the load of the requesting document is read. A text of the standard library is no
+ * configuration file; its names come from its own syntax tree.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -115,6 +116,11 @@ public final class XiniSemanticTokens implements HighlightProvider {
                           @NotNull final HighlightSink sink) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(sink, "sink");
+        final LibrarySites library = LibrarySites.of(context);
+        if (library != null) {
+            library.paint(context, range, sink);
+            return;
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             final Cancellation cancellation = context.cancellation();
             if (load == null) {
