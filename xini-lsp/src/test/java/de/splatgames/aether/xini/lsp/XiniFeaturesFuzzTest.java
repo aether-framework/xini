@@ -72,7 +72,10 @@ final class XiniFeaturesFuzzTest {
                     + "script { fn g(x: int) -> int = x; }\nc = ${ g(2) }\ny = 3\n",
             "#xini 1\n#include 'b.xini'\nx: base::Ticks = 3t\nsecret p: base::Ticks = 40t\n[s]\nk = 1\n",
             "#xini 1\n#scripts allow\n[s]\nk: int = 1\nsecret t: string = \"a\"\n"
-                    + "mut fn f(v: string) { self.k += 1; root.s.k = 2; self.t = v; }\n");
+                    + "mut fn f(v: string) { self.k += 1; root.s.k = 2; self.t = v; }\n",
+            "#xini 1\n#scripts allow\nport: u16 = 1\na = ${ max(1, int::MAX).abs() }\n"
+                    + "b = ${ match [1].first() { Some(x) => x, None => 0 } }\n"
+                    + "script { extern clock; fn f() -> Result<int, int> { Ok(clock::now().year()) } }\n");
 
     /**
      * The included file of every navigation input.

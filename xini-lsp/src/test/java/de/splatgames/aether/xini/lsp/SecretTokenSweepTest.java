@@ -64,7 +64,7 @@ final class SecretTokenSweepTest {
     /**
      * Fixtures: the malformed line, a valid value, a secret section with a malformed child, CRLF and an astral
      * character before the secret, calls, module paths and wildcards inside secret values and bodies, and field
-     * bindings and key reads inside a secret value.
+     * bindings, key reads and built-in names inside a secret value.
      */
     @NotNull
     private static final List<String> TEXTS = List.of(
@@ -96,7 +96,10 @@ final class SecretTokenSweepTest {
             "#xini 1\n#scripts allow\nn: int = 1\nsecret t: int = ${ self.n + " + MARKER + " }\n",
             "#xini 1\n#scripts allow\n[s]\nsecret t: string = " + MARKER + "\n"
                     + "mut fn set(v: string) { self.t = v; self.t += v; root.s.t = v; }\n",
-            "#xini 1\n#scripts allow\nn: int = 1\nsecret mut fn set() { self.n = " + MARKER + "; }\n");
+            "#xini 1\n#scripts allow\nn: int = 1\nsecret mut fn set() { self.n = " + MARKER + "; }\n",
+            "#xini 1\n#scripts allow\nsecret t: int = ${ max(" + MARKER + ", int::MAX).abs() }\n",
+            "#xini 1\n#scripts allow\n[s]\nsecret fn k() -> int? = Some(max(\"" + MARKER + "\".len(), 1))\n",
+            "#xini 1\n#scripts allow\nsecret [s]\ncheck c = max(\"" + MARKER + "\".len(), 1) > 0\n");
 
     /**
      * Verifies that nothing any provider answers touches the masked range of a fixture.

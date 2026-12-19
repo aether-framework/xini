@@ -1,0 +1,182 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.navigation;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.MarkupKind;
+import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.MapFileLoader;
+import de.splatgames.aether.xini.lsp.XiniAnalysis;
+import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
+import de.splatgames.aether.xini.model.library.LibraryDoc;
+import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.script.type.BuiltinSignature;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Verifies the hover of built-in names: the declared head, the documentation and where the name is declared.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@Timeout(value = 120, unit = TimeUnit.SECONDS)
+final class BuiltInHoverTest {
+
+    /**
+     * Open document of the fixtures.
+     */
+    private static final String ROOT = "file:///w/a.xini";
+
+    @Test
+    @DisplayName("a method shows its declared head with the type parameter, its cost and its version")
+    void methodShowsHeadAndCost() {
+        final String text = "#xini 1\n#scripts allow\na = ${ [1, 2].find(|x| x > 1) }\n";
+        try (XiniAnalysis fixture = open(text)) {
+            final Hover hover = hover(fixture, text.indexOf("find") + 2);
+            assertThat(hover).isNotNull();
+            assertThat(slice(text, hover.range())).isEqualTo("find");
+            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
+            assertThat(hover.contents().value())
+                    .startsWith("```xini\nfn find(self, p: fn(T) -> bool) -> T?\n```\n\n")
+                    .contains("Cost: steps ")
+                    .endsWith("Since XINI 1.0, declared in `xini:prelude/collections/list`");
+        }
+    }
+
+    @Test
+    @DisplayName("a key keeps its plain-text hover")
+    void keyStaysPlain() {
+        final String text = "#xini 1\n#scripts allow\na = ${ max(1, 2) }\n";
+        try (XiniAnalysis fixture = open(text)) {
+            final Hover hover = hover(fixture, text.indexOf("a = "));
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.PLAINTEXT);
+        }
+    }
+
+    /**
+     * Opens the example of every built-in and asks at the places that write its name. The two members that every value
+     * has are the only ones that may stay without an answer, because a script may not be able to call them yet.
+     */
+    @Test
+    @DisplayName("every built-in answers in the example of its own documentation")
+    void everyBuiltInAnswersInItsExample() {
+        final List<String> missing = new ArrayList<>();
+        int asked = 0;
+        for (final BuiltinSignature signature : BuiltinSignatures.standard().all()) {
+            final LibraryPart part = LibraryTexts.find(signature.declaration().source());
+            assertThat(part).as(signature.id()).isNotNull();
+            final LibraryDoc doc = LibraryDoc.of(part.text(), signature.declaration().range());
+            assertThat(doc.examples()).as(signature.id()).isNotEmpty();
+            asked++;
+            if (!answers(signature, part, doc)) {
+                missing.add(signature.id());
+            }
+        }
+        assertThat(asked).isGreaterThan(100);
+        assertThat(missing).isSubsetOf("Any.to_string", "Any.type_name");
+    }
+
+    /**
+     * Asks for hover and definition at every place of the examples that writes the name.
+     *
+     * @param signature the built-in
+     * @param part the part that declares it
+     * @param doc its documentation
+     * @return whether one place answers with this declaration
+     */
+    private static boolean answers(@NotNull final BuiltinSignature signature, @NotNull final LibraryPart part,
+                                   @NotNull final LibraryDoc doc) {
+        final String head = "```xini\n" + LibraryDoc.head(part.text(), signature.declaration().range()) + "\n```";
+        boolean found = false;
+        for (final LibraryDoc.Example example : doc.examples()) {
+            final String text = example.text();
+            try (XiniAnalysis fixture = open(text)) {
+                for (int at = text.indexOf(signature.name()); at >= 0;
+                        at = text.indexOf(signature.name(), at + 1)) {
+                    final Hover hover = hover(fixture, at);
+                    if (hover == null || hover.contents().kind() != MarkupKind.MARKDOWN
+                            || !hover.contents().value().startsWith(head)
+                            || !hover.contents().value().endsWith("`" + part.resource().canonical() + "`")) {
+                        continue;
+                    }
+                    assertThat(doc.summary()).as(signature.id()).isNotEmpty();
+                    final List<NavigationTarget> targets = fixture.analysis()
+                            .definition(new FilePosition(fixture.file(), at), Cancellation.none());
+                    assertThat(targets).as(signature.id()).singleElement().satisfies(target -> {
+                        assertThat(target.fullRange()).isEqualTo(signature.declaration().range());
+                        assertThat(target.focusRange()).isEqualTo(signature.declaration().name());
+                        assertThat(slice(part.text(), target.focusRange())).isEqualTo(signature.name());
+                    });
+                    found = true;
+                }
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Opens a document in a host that serves the library texts.
+     *
+     * @param text the document text
+     * @return the fixture
+     */
+    @NotNull
+    private static XiniAnalysis open(@NotNull final String text) {
+        return XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), LibraryDocuments.over(new MapFileLoader()));
+    }
+
+    /**
+     * Requests the hover in the fixture's open document.
+     *
+     * @param fixture the open fixture
+     * @param offset caret offset
+     * @return the hover, or {@code null}
+     */
+    @Nullable
+    private static Hover hover(@NotNull final XiniAnalysis fixture, final int offset) {
+        return fixture.analysis().hover(new FilePosition(fixture.file(), offset), Cancellation.none());
+    }
+
+    /**
+     * Cuts a range out of a text.
+     *
+     * @param text the text
+     * @param range a range of it
+     * @return the text of the range
+     */
+    @NotNull
+    private static String slice(@NotNull final String text, @NotNull final TextRange range) {
+        return text.substring(range.start(), range.end());
+    }
+}

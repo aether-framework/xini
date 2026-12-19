@@ -20,10 +20,19 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.SourceLimitException;
+import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.load.LoadResult;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.model.library.LibraryDoc;
+import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -36,6 +45,7 @@ import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -380,6 +390,51 @@ final class NavigationLoad implements AutoCloseable {
             }
         }
         return null;
+    }
+
+    /**
+     * Locates a declaration of the standard library in the library text that the host serves.
+     *
+     * <p>The host reads the text of a target through its own loader, so a host that serves no library, or an open
+     * buffer that differs from the library, has no place for the declaration.
+     *
+     * @param declaration the declaration
+     * @return the whole declaration with its name as focus, or {@code null} when the host has no equal text
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    NavigationTarget library(@NotNull final BuiltinDeclaration declaration) {
+        final ResourceId source = declaration.source();
+        final LibraryPart part = LibraryTexts.find(source);
+        if (part == null || !(this.context.resolver().load(source, this.cancellation())
+                instanceof final LoadResult.Loaded loaded) || !loaded.text().asString().equals(part.text())) {
+            return null;
+        }
+        try {
+            final SourceUnit unit = this.context.unit().map()
+                    .addRoot(SourceText.of(source.canonical(), part.text()), source);
+            final FileRange range = this.context.locate(
+                    new Span(unit.id(), declaration.range().start(), declaration.range().end()));
+            return range == null ? null
+                    : new NavigationTarget(range.file(), declaration.range(), declaration.name());
+        } catch (final IllegalArgumentException | SourceLimitException exception) {
+            return null;
+        }
+    }
+
+    /**
+     * Builds the hover of a declaration of the standard library as Markdown: its head as declared, its documentation
+     * and the version that added it.
+     *
+     * @param declaration the declaration
+     * @param minor the minor version of the language that added it
+     * @return the hover text, or {@code null} when the library has no such part
+     */
+    @Nullable
+    String libraryHover(@NotNull final BuiltinDeclaration declaration, final int minor) {
+        final LibraryPart part = LibraryTexts.find(declaration.source());
+        return part == null ? null : LibraryMarkdown.hover(LibraryDoc.head(part.text(), declaration.range()),
+                LibraryDoc.of(part.text(), declaration.range()), minor, declaration.source());
     }
 
     /**

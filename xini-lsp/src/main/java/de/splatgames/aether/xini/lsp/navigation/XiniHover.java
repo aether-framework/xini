@@ -39,13 +39,15 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Describes the key, section, include, script item, quantity type or unit under the caret in plain text.
+ * Describes the key, section, include, script item, quantity type or unit under the caret in plain text, and a
+ * built-in name in Markdown.
  *
  * <p>A key shows its path and type, its value as written, its effective modifiers, where it is declared and the
  * occurrences it overrides; a section its path, modifiers and place; an include path the file it names or why it
  * failed; a quantity type its base type and units; a unit its factor, or in a literal the literal's count in base
- * units. A secret key shows {@code ***} as its value, and no hover starts inside a masked range. Only the load of the
- * requesting document is read.
+ * units. A built-in function, method, constant, constructor or type shows its declaration and its documentation from
+ * the standard library. A secret key shows {@code ***} as its value, and no hover starts inside a masked range. Only
+ * the load of the requesting document and the library are read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -106,7 +108,9 @@ public final class XiniHover implements HoverProvider {
                 case Site.ItemUse use -> load.itemHover(use.item());
                 case Site.ItemName name -> load.itemHover(name.item());
                 case Site.VariantName variant -> load.itemHover(variant.item());
-                case Site.LocalName _, Site.BuiltInType _, Site.CallName _, Site.ModulePart _, Site.Wildcard _ -> null;
+                case Site.BuiltInName name -> load.libraryHover(name.declaration(), name.minor());
+                case Site.BuiltInType type -> load.libraryHover(type.declaration(), 0);
+                case Site.LocalName _, Site.CallName _, Site.ModulePart _, Site.Wildcard _ -> null;
                 case Site.QuantityName name -> {
                     final Integer line = load.line(name.declaration().resource(), name.declaration().nameSpan());
                     yield line == null ? null : HoverText.quantity(name.declaration(), line);
@@ -114,7 +118,11 @@ public final class XiniHover implements HoverProvider {
                 case Site.UnitName unit -> HoverText.unit(unit);
                 case Site.BuiltInUnit unit -> HoverText.builtInUnit(unit);
             };
-            return text == null ? null : new Hover(range, Markup.plaintext(text));
+            if (text == null) {
+                return null;
+            }
+            final boolean library = site instanceof Site.BuiltInName || site instanceof Site.BuiltInType;
+            return new Hover(range, library ? Markup.markdown(text) : Markup.plaintext(text));
         }
     }
 
