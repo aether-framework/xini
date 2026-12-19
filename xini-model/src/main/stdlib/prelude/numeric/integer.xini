@@ -1,6 +1,6 @@
 #xini 1.1
 #module xini.prelude
-//! The eight integer types. An operation never mixes two of them; [int] and the others convert by `to`.
+//! The eight integer types. Arithmetic never mixes two of them; [numeric::to] converts from one to another.
 
 script {
     /// A whole number from -128 to 127.
@@ -245,7 +245,7 @@ script {
         #[intrinsic]
         fn div_floor(self, other: Self) -> Self;
 
-        /// Returns the remainder that belongs to [integer::div_floor]. It has the sign of `other`.
+        /// Returns the remainder that belongs to [integer::div_floor]. It is `0` or has the sign of `other`.
         ///
         /// The operator `%` gives a remainder with the sign of the dividend instead: `-7 % 3` is `-1`.
         ///
@@ -320,7 +320,7 @@ script {
         #[intrinsic]
         fn checked_mul(self, other: Self) -> Self?;
 
-        /// Returns the quotient, rounded toward zero,, or `None` when `other` is `0` or the quotient leaves the range
+        /// Returns the quotient, rounded toward zero, or `None` when `other` is `0` or the quotient leaves the range
         /// of the type.
         ///
         /// Cost: steps 1; allocation 1 + fields.
@@ -339,7 +339,7 @@ script {
         #[intrinsic]
         fn checked_div(self, other: Self) -> Self?;
 
-        /// Returns the remainder, with the sign of the dividend,, or `None` when `other` is `0`.
+        /// Returns the remainder, with the sign of the dividend, or `None` when `other` is `0`.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///

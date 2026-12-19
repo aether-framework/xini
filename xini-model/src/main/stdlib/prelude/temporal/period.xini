@@ -3,21 +3,25 @@
 //! Lengths in days, months and years.
 
 script {
-    /// A length in years, months and days. It has no order, because a month has no fixed length.
+    /// A length in years, months and days, such as `P1Y6M` or `P10D`. A `-` in front, as in `-P1M`, makes all parts
+    /// negative. Weeks, as in `P2W`, count as 7 days each.
+    ///
+    /// It has no order, because a month has no fixed length. Two periods are equal when all three parts are, so `P12M`
+    /// and `P1Y` differ.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
     /// [demo]
-    /// x: period = P1M
-    /// same = ${ self.x == self.x } # true
+    /// keep: period = P1Y6M
+    /// months = ${ self.keep.years() * 12 + self.keep.months() } # 18
     /// ```
     #[intrinsic]
     pub type period;
 
     impl period {
-        /// Returns the years of the period as written. Months are not turned into years and days not into months.
+        /// Returns the years of the period. Months are not turned into years, so `P14M` gives `0`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -34,7 +38,7 @@ script {
         #[intrinsic]
         fn years(self) -> int;
 
-        /// Returns the months of the period as written. Months are not turned into years and days not into months.
+        /// Returns the months of the period. Months are not turned into years and days not into months.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -51,7 +55,7 @@ script {
         #[intrinsic]
         fn months(self) -> int;
 
-        /// Returns the days of the period as written. Months are not turned into years and days not into months.
+        /// Returns the days of the period, with 7 for each week. Days are not turned into months.
         ///
         /// Cost: steps 1; allocation 0.
         ///

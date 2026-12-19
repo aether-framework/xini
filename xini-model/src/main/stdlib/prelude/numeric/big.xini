@@ -1,9 +1,10 @@
 #xini 1.1
 #module xini.prelude
-//! Numbers without a fixed size. Scripts read, compare and print them; they have no arithmetic yet.
+//! Numbers without a fixed size. Scripts read, compare and print them. They have no arithmetic and no conversions to
+//! other number types yet.
 
 script {
-    /// A whole number of any size. A key declares the type; a literal alone never has it.
+    /// A whole number of any size. A number has this type only where it is declared, as with `x: bigint`.
     ///
     /// ```xini
     /// #xini 1
@@ -16,8 +17,10 @@ script {
     #[intrinsic]
     pub type bigint;
 
-    /// A decimal number of any size that keeps its scale: `1.50` stays `1.50`. A key declares the type; a literal alone
-    /// never has it.
+    /// A decimal number of any size that keeps its digits: `1.50` stays `1.50`. A number has this type only where it is
+    /// declared, as with `x: decimal`.
+    ///
+    /// Comparisons look at the number alone, so `1.50` equals `1.5`.
     ///
     /// ```xini
     /// #xini 1

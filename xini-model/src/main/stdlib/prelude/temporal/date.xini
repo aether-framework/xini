@@ -3,15 +3,19 @@
 //! Days of the calendar.
 
 script {
-    /// A day of the calendar, without a time and a zone.
+    /// A day of the calendar, without a time or a zone. It is written without quotes as year, month and day, from
+    /// `0000-01-01` to `9999-12-31`.
+    ///
+    /// A script has no form of its own for a date; it reads one from a key.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
     /// [demo]
-    /// x: date = 2026-12-19
-    /// same = ${ self.x == self.x } # true
+    /// start: date = 2026-12-19
+    /// end: date = 2027-01-06
+    /// valid = ${ self.start < self.end } # true
     /// ```
     #[intrinsic]
     pub type date;

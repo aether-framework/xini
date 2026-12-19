@@ -4,6 +4,8 @@
 //!
 //! A list keeps its order and counts positions from `0`. Every method but [List::push], [List::insert] and
 //! [List::remove] leaves the list as it is and returns a new value.
+//!
+//! Some methods take a function. They call it in the order of the elements, and a trap in it stops the script.
 
 script {
     /// Values of one type in a fixed order, counted from `0`.
@@ -327,7 +329,8 @@ script {
 
         /// Returns the elements in ascending order.
         ///
-        /// Equal elements keep their order. On floats `-0.0` stands before `0.0` and `NaN` at the end.
+        /// Equal elements keep their order. Texts are sorted by the Unicode numbers of their characters, so `"B"`
+        /// stands before `"a"`. On floats `-0.0` stands before `0.0` and `NaN` at the end.
         ///
         /// Cost: steps 1 + (n + UTF-16 units of strings) * ceil(log2 n); allocation 1 + elements of the result.
         ///
@@ -347,7 +350,8 @@ script {
 
         /// Returns the elements in ascending order of the key that `f` gives for each.
         ///
-        /// Elements with equal keys keep their order. Negate a number key to sort in descending order.
+        /// Calls `f` once for each element. Elements with equal keys keep their order. To sort in descending order,
+        /// negate a key with a sign, as in `|h| -h.len()`.
         ///
         /// Cost: steps 1 + n + function calls + (n + UTF-16 units of string keys) * ceil(log2 n); allocation 1 +
         /// elements of the result.
@@ -477,7 +481,7 @@ script {
         /// ```
         ///
         /// @return the sum, in the type of the elements
-        /// @trap XINI3001 when the sum of integers leaves the range of their type
+        /// @trap XINI3001 when a sum of integers leaves the range of their type on the way, even if the total fits
         #[intrinsic]
         fn sum(self) -> T where T: numeric;
 
@@ -495,7 +499,8 @@ script {
         /// ```
         ///
         /// @return the product, in the type of the elements
-        /// @trap XINI3001 when the product of integers leaves the range of their type
+        /// @trap XINI3001 when a product of integers leaves the range of their type on the way, even if the
+        /// total fits
         #[intrinsic]
         fn product(self) -> T where T: numeric;
 
@@ -555,7 +560,7 @@ script {
         #[intrinsic]
         fn join(self, sep: string) -> string where T: string;
 
-        /// Appends `x` to the list that a `mut` binding holds.
+        /// Appends `x` to the list that a `let mut` variable holds.
         ///
         /// Cost: steps 1; allocation min(16, 1 + size) per container on the path.
         ///
@@ -573,7 +578,7 @@ script {
         #[intrinsic]
         fn push(mut self, x: T);
 
-        /// Inserts `x` at position `i` of the list that a `mut` binding holds and moves the later elements up.
+        /// Inserts `x` at position `i` of the list that a `let mut` variable holds and moves the later elements up.
         ///
         /// A position equal to the length appends `x`.
         ///
@@ -595,8 +600,8 @@ script {
         #[intrinsic]
         fn insert(mut self, i: int, x: T);
 
-        /// Removes the element at position `i` from the list that a `mut` binding holds and moves the later elements
-        /// down.
+        /// Removes the element at position `i` from the list that a `let mut` variable holds and moves the later
+        /// elements down.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation min(16, 1 + size) per container on the path +
         /// elements moved.

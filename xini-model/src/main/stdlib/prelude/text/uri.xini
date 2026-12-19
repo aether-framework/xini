@@ -3,7 +3,11 @@
 //! Addresses.
 
 script {
-    /// An address in the form of RFC 3986, checked when the file loads and kept as text. Nothing connects to it.
+    /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written. Nothing connects to
+    /// it.
+    ///
+    /// Its form is checked when the file loads. It follows RFC 3986, but letters such as `ä` are allowed too. A
+    /// relative address such as `img/logo.png` is valid, and so is an empty one.
     ///
     /// ```xini
     /// #xini 1

@@ -6,7 +6,7 @@
 //! A file asks for it with `extern clock;`, and the host must grant it. Two calls can give different values.
 
 script {
-    /// Returns the current date and time with its offset from UTC.
+    /// Returns the current date and time in UTC. The offset is always `0`.
     ///
     /// ```
     /// #xini 1
@@ -18,7 +18,8 @@ script {
     /// year = ${ clock::now().year() }
     /// ```
     ///
-    /// @return the current date and time
+    /// @return the current date and time in UTC
+    /// @trap XINI3018 when the clock of the host fails
     /// @see unix_millis
     #[intrinsic]
     pub fn now() -> offsetdatetime;
@@ -35,7 +36,8 @@ script {
     /// started = ${ clock::unix_millis() }
     /// ```
     ///
-    /// @return the number of milliseconds
+    /// @return the number of milliseconds, negative before 1970
+    /// @trap XINI3018 when the clock of the host fails
     /// @see now
     #[intrinsic]
     pub fn unix_millis() -> long;

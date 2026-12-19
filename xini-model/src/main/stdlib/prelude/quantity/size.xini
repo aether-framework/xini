@@ -4,8 +4,10 @@
 
 script {
     /// An amount of data, counted in bytes. It is never negative.
-    /// Its units are `B`, then `KB`, `MB`, `GB`, `TB` and `PB` in steps of 1000, and `KiB`, `MiB`, `GiB`, `TiB` and `PiB`
-    /// in steps of 1024: `8MiB`, or `n.MiB` for a number `n`.
+    ///
+    /// Its units are `B`, then `KB`, `MB`, `GB`, `TB` and `PB` in steps of 1000, and `KiB`, `MiB`, `GiB`, `TiB` and
+    /// `PiB` in steps of 1024. A file writes `8MiB` or `1.5KiB`; a script can also write `n.MiB` for a whole number
+    /// `n`. Arithmetic that leaves the range traps with `XINI3001`, such as `1B - 2B`.
     ///
     /// ```xini
     /// #xini 1
@@ -43,7 +45,7 @@ script {
         #[intrinsic]
         const MIN: Self;
 
-        /// The largest size.
+        /// The largest size, 9,223,372,036,854,775,807 bytes.
         ///
         /// ```xini
         /// #xini 1

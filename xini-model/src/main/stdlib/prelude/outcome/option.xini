@@ -153,6 +153,8 @@ script {
 
         /// Returns the value and stops the evaluation with `msg` when it is missing.
         ///
+        /// `msg` is computed in every case.
+        ///
         /// Cost: steps 1; allocation 0.
         ///
         /// ```xini
@@ -166,7 +168,7 @@ script {
         ///
         /// @param msg says what was expected
         /// @return the value
-        /// @trap XINI3007 with the message `msg`, when the value is missing
+        /// @trap XINI3007 with `msg` in the message, when the value is missing
         #[intrinsic]
         fn expect(self, msg: string) -> T;
     }

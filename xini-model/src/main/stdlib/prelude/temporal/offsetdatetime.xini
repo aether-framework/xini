@@ -3,15 +3,22 @@
 //! A moment.
 
 script {
-    /// A day with a time and its offset from UTC, and so a moment on the time line.
+    /// A day with a time and its offset from UTC, and so a moment on the time line. It is written without quotes, with
+    /// `Z` for UTC or an offset of hours and minutes: `2026-12-19T08:30:00Z`, `2026-12-19T08:30:00+01:00`.
+    ///
+    /// Values are ordered by their moment. Two values are equal only when their offsets are equal too: `09:30+01:00`
+    /// and `08:30Z` of one day are the same moment, but `==` gives `false`.
+    ///
+    /// The parts are read as written, at the offset of the value, and not converted to UTC.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
     /// [demo]
-    /// x: offsetdatetime = 2026-12-19T08:30:00+01:00
-    /// same = ${ self.x == self.x } # true
+    /// berlin: offsetdatetime = 2026-12-19T08:30:00+01:00
+    /// london: offsetdatetime = 2026-12-19T08:30:00Z
+    /// earlier = ${ self.berlin < self.london } # true
     /// ```
     #[intrinsic]
     pub type offsetdatetime;
@@ -69,8 +76,6 @@ script {
         fn day(self) -> int;
 
         /// Returns the hour, from `0` to `23`.
-        ///
-        /// It is read as written, at the offset of the value, and not converted to UTC.
         ///
         /// Cost: steps 1; allocation 0.
         ///

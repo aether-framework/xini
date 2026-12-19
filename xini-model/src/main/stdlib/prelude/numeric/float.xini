@@ -1,6 +1,9 @@
 #xini 1.1
 #module xini.prelude
 //! The two floating-point types.
+//!
+//! Nothing here traps. A calculation without an answer gives `NaN`, one that grows too large an infinite value. The
+//! methods that round return `NaN` and infinite values as they are.
 
 script {
     /// A 32-bit floating-point number (IEEE 754 binary32).
@@ -176,7 +179,7 @@ script {
 
         /// Returns the value raised to the power `e`.
         ///
-        /// A result that is too large is infinite, and a negative value with a fractional exponent gives `NaN`.
+        /// A result that is too large is infinite, and a finite negative value with a fractional exponent gives `NaN`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -185,8 +188,8 @@ script {
         /// #scripts allow
         ///
         /// [demo]
-        /// x: double = 2.0
-        /// result = ${ self.x.pow(0.5) * self.x.pow(0.5) > 1.99 } # true
+        /// x: double = 1.5
+        /// result = ${ self.x.pow(2.0) } # 2.25
         /// ```
         ///
         /// @param e the exponent
@@ -372,7 +375,7 @@ script {
 
         /// Returns the angle in radians of the point with the height `self` and the distance `x` to the right.
         ///
-        /// Other than [float::atan] it knows in which quarter the point lies.
+        /// Unlike [float::atan] it knows in which quarter the point lies.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -392,7 +395,7 @@ script {
 
         /// Returns whether the value is `NaN`, the result of a calculation without an answer.
         ///
-        /// `NaN` does not equal itself, so `x == x` cannot replace a missing check with this method by accident.
+        /// `NaN` equals nothing, not even itself, so a comparison with `==` never finds it.
         ///
         /// Cost: steps 1; allocation 0.
         ///

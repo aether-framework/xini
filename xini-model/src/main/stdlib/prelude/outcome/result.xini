@@ -96,7 +96,7 @@ script {
         ///
         /// [demo]
         /// s: string = "80"
-        /// result = ${ self.s.parse<int>().and_then(|p| "9".parse<int>()).is_ok() } # true
+        /// result = ${ self.s.parse<int>().and_then(|p| if p > 0 { Ok(p) } else { Err("not a port") }).is_ok() } # true
         /// ```
         ///
         /// @param f continues with the result
@@ -143,7 +143,8 @@ script {
 
         /// Returns the result and stops the evaluation when the operation failed.
         ///
-        /// Prefer [Result::unwrap_or] or `match` when a failure can happen.
+        /// The message of the trap does not contain the error. Prefer [Result::unwrap_or] or `match` when a failure can
+        /// happen.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -163,6 +164,8 @@ script {
 
         /// Returns the result and stops the evaluation with `msg` when the operation failed.
         ///
+        /// `msg` is computed in every case. The message of the trap does not contain the error.
+        ///
         /// Cost: steps 1; allocation 0.
         ///
         /// ```xini
@@ -176,7 +179,7 @@ script {
         ///
         /// @param msg says what was expected
         /// @return the result
-        /// @trap XINI3007 with the message `msg`, when the operation failed
+        /// @trap XINI3007 with `msg` in the message, when the operation failed
         #[intrinsic]
         fn expect(self, msg: string) -> T;
     }

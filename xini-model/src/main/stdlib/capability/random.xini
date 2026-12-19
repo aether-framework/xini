@@ -3,8 +3,8 @@
 #![stable(version = "1.0")]
 //! Random numbers.
 //!
-//! A file asks for them with `extern random;`, and the host must grant it. The host chooses the source, and a source
-//! with a fixed seed repeats its numbers. Do not create passwords or keys with it.
+//! A file asks for them with `extern random;`, and the host must grant it. The host chooses a seed, and every
+//! load of the file with the same seed starts the same numbers again. Do not create passwords or keys with it.
 
 script {
     /// Returns a random `long` from the whole range of the type.

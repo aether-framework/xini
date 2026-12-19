@@ -1,11 +1,13 @@
 #xini 1.1
 #module xini.prelude
-//! Stopping a script on purpose, and looking at a value while writing one.
+//! Stopping a script on purpose, and marking a value to look at.
 //!
 //! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected.
 
 script {
     /// Does nothing when `cond` is `true` and stops the evaluation with `msg` otherwise.
+    ///
+    /// `msg` is computed in every case.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -76,10 +78,9 @@ script {
     #[intrinsic]
     pub fn unreachable() -> never;
 
-    /// Hands the text of `x` to the receiver that the host installed for debugging. Without a receiver the call only
-    /// evaluates `x`.
+    /// Computes `x` and drops it. No host can show the value yet, so the call prints nothing.
     ///
-    /// In a `secret` script the receiver gets `***`. The result of a script never depends on this call.
+    /// A trap while `x` is computed stops the script as everywhere else.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -92,7 +93,7 @@ script {
     /// twice = ${ debug(self.workers); self.workers * 2 } # 8
     /// ```
     ///
-    /// @param x the value to show
+    /// @param x the value to look at
     #[intrinsic]
     pub fn debug<T: data>(x: T);
 }

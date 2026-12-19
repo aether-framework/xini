@@ -19,7 +19,8 @@ script {
     impl string {
         /// Returns the number of characters.
         ///
-        /// A character is a Unicode scalar value, so an emoji may count as one or as several.
+        /// A character is a Unicode scalar value. Some emoji count as several: `"👍"` has the length 1, `"👍🏽"` the
+        /// length 2.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -126,7 +127,7 @@ script {
         #[intrinsic]
         fn contains(self, s: string) -> bool;
 
-        /// Returns whether the text begins with `s`.
+        /// Returns whether the text begins with `s`. Every text begins with `""`.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -144,7 +145,7 @@ script {
         #[intrinsic]
         fn starts_with(self, s: string) -> bool;
 
-        /// Returns whether the text ends with `s`.
+        /// Returns whether the text ends with `s`. Every text ends with `""`.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -163,6 +164,8 @@ script {
         fn ends_with(self, s: string) -> bool;
 
         /// Returns the position at which `s` occurs first, or `None` when it does not occur.
+        ///
+        /// `""` is found at position `0`.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
         ///
@@ -183,7 +186,7 @@ script {
         /// Returns whether the whole text matches `pattern`.
         ///
         /// In a pattern `*` stands for any text, `?` for one character and `[a-z_]` for one of the listed characters.
-        /// `[*]` matches a star itself.
+        /// `[*]` matches a star itself. Upper and lower case differ, and `*` matches `/` and the empty text as well.
         ///
         /// Cost: steps (1 + units of the text) * (1 + units of the pattern); allocation 0.
         ///
@@ -198,11 +201,14 @@ script {
         ///
         /// @param pattern the pattern
         /// @return `true` when the whole text matches
-        /// @trap XINI3009 when the pattern is malformed, such as `[` without `]`, or negates a class, as `[!a]` does
+        /// @trap XINI3009 when the pattern is malformed, such as `[` without `]` or `[z-a]`, or negates a class, as
+        /// `[!a]` and `[^a]` do
         #[intrinsic]
         fn matches_glob(self, pattern: string) -> bool;
 
-        /// Returns the text with every occurrence of `from` replaced by `to`, from left to right.
+        /// Returns the text with every occurrence of `from` replaced by `to`.
+        ///
+        /// It searches from left to right and goes on behind each match, so `"aaa".replace("aa", "b")` gives `"ba"`.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
         ///
@@ -222,7 +228,9 @@ script {
         #[intrinsic]
         fn replace(self, from: string, to: string) -> string;
 
-        /// Returns the text without blanks and line breaks at both ends.
+        /// Returns the text without white space at both ends.
+        ///
+        /// White space is every character for which [char::is_whitespace] is `true`.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
         ///
@@ -240,7 +248,7 @@ script {
         #[intrinsic]
         fn trim(self) -> string;
 
-        /// Returns the text without blanks and line breaks at its start.
+        /// Returns the text without the white space at its start.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
         ///
@@ -254,10 +262,11 @@ script {
         /// ```
         ///
         /// @return the text without white space at its start
+        /// @see string::trim
         #[intrinsic]
         fn trim_start(self) -> string;
 
-        /// Returns the text without blanks and line breaks at its end.
+        /// Returns the text without the white space at its end.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
         ///
@@ -271,6 +280,7 @@ script {
         /// ```
         ///
         /// @return the text without white space at its end
+        /// @see string::trim
         #[intrinsic]
         fn trim_end(self) -> string;
 
@@ -373,7 +383,8 @@ script {
 
         /// Cuts the text at every `sep` and returns the parts without it.
         ///
-        /// Two separators in a row give an empty part between them.
+        /// Two separators in a row give an empty part between them, and one at the start or end an empty part there. An
+        /// empty text gives one empty part.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + elements + UTF-16 length of the elements.
         ///
@@ -394,6 +405,9 @@ script {
 
         /// Returns the lines of the text, without their line breaks.
         ///
+        /// A line ends with `\n` or `\r\n`. A line break at the end of the text starts no further line, and an empty
+        /// text has no lines.
+        ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + elements + UTF-16 length of the elements.
         ///
         /// ```xini
@@ -411,7 +425,10 @@ script {
 
         /// Reads the text as a value of the type `R`.
         ///
-        /// The text must be written as a file would write it for a key of that type. Nothing is trimmed or repaired.
+        /// `R` is an integer type, `float`, `double`, `bool`, `char`, `duration`, `size` or a quantity type. The text
+        /// must be written as a file would write it for a key of that type, a character without quotes. Nothing is
+        /// trimmed or repaired, and a number outside the range of `R` gives `Err`. So does a text of more than 4096
+        /// UTF-16 units.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 2 + UTF-16 length of an error.
         ///

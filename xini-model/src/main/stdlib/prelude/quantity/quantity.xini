@@ -2,7 +2,8 @@
 #module xini.prelude
 //! What every quantity type has, whatever its units.
 //!
-//! A quantity type is declared with `unit`, such as `unit Ticks { t = 1, sec = 20t }`.
+//! A quantity type is declared with `unit`, such as `unit Ticks { t = 1, sec = 20t }`. The unit with the factor `1` is
+//! the base unit. The base type is `long` unless the declaration names another, as `unit Ticks: int { t = 1 }` does.
 
 script {
     impl<Q: quantity> Q {
@@ -11,7 +12,7 @@ script {
         /// ```xini
         /// #xini 1
         /// #scripts allow
-        /// pub unit Ticks { t = 1, sec = 20t }
+        /// unit Ticks { t = 1, sec = 20t }
         ///
         /// [demo]
         /// result = ${ Ticks::ZERO.count() } # 0L
@@ -19,12 +20,12 @@ script {
         #[intrinsic]
         const ZERO: Self;
 
-        /// The smallest value of the type, as its base type allows.
+        /// The smallest value of the type, which is that of its base type.
         ///
         /// ```xini
         /// #xini 1
         /// #scripts allow
-        /// pub unit Ticks { t = 1, sec = 20t }
+        /// unit Ticks { t = 1, sec = 20t }
         ///
         /// [demo]
         /// result = ${ Ticks::MIN < Ticks::ZERO } # true
@@ -32,12 +33,12 @@ script {
         #[intrinsic]
         const MIN: Self;
 
-        /// The largest value of the type, as its base type allows.
+        /// The largest value of the type, which is that of its base type.
         ///
         /// ```xini
         /// #xini 1
         /// #scripts allow
-        /// pub unit Ticks { t = 1, sec = 20t }
+        /// unit Ticks { t = 1, sec = 20t }
         ///
         /// [demo]
         /// result = ${ Ticks::MAX > 1sec } # true
@@ -50,7 +51,7 @@ script {
         /// ```xini
         /// #xini 1
         /// #scripts allow
-        /// pub unit Ticks { t = 1, sec = 20t }
+        /// unit Ticks { t = 1, sec = 20t }
         ///
         /// [demo]
         /// delay: Ticks = 2sec

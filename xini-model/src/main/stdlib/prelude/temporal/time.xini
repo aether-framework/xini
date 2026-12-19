@@ -3,15 +3,19 @@
 //! Times of the day.
 
 script {
-    /// A time of the day, without a day and a zone.
+    /// A time of the day, without a day or a zone. It is written without quotes, such as `08:30`, `08:30:15` or
+    /// `08:30:15.5`, with at most nine digits after the point.
+    ///
+    /// A script has no form of its own for a time; it reads one from a key.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
     /// [demo]
-    /// x: time = 08:30:00
-    /// same = ${ self.x == self.x } # true
+    /// open: time = 08:30
+    /// close: time = 17:00
+    /// valid = ${ self.open < self.close } # true
     /// ```
     #[intrinsic]
     pub type time;

@@ -3,15 +3,19 @@
 //! A day with a time.
 
 script {
-    /// A day with a time, without a zone.
+    /// A day with a time, without a zone. It is written without quotes and with a `T` between the two, such as
+    /// `2026-12-19T08:30` or `2026-12-19T08:30:15.5`.
+    ///
+    /// A script has no form of its own for it; it reads one from a key.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
     /// [demo]
-    /// x: datetime = 2026-12-19T08:30:00
-    /// same = ${ self.x == self.x } # true
+    /// freeze: datetime = 2026-12-18T18:00:00
+    /// release: datetime = 2026-12-19T08:30:00
+    /// late = ${ self.release > self.freeze } # true
     /// ```
     #[intrinsic]
     pub type datetime;

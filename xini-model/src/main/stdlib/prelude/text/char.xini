@@ -3,7 +3,10 @@
 //! Single characters.
 
 script {
-    /// One Unicode character.
+    /// One Unicode character. An emoji that is made of several characters does not fit.
+    ///
+    /// A script has no form of its own for a character: a text of one character in double quotes, such as `"a"`,
+    /// becomes a `char` where one is expected.
     ///
     /// ```xini
     /// #xini 1
@@ -18,6 +21,8 @@ script {
 
     impl char {
         /// Returns whether the character is a letter of any script.
+        ///
+        /// Characters that Unicode counts as alphabetic are included, such as the Roman numeral `Ⅷ`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -53,7 +58,8 @@ script {
         #[intrinsic]
         fn is_digit(self) -> bool;
 
-        /// Returns whether the character is a letter or a decimal digit of any script.
+        /// Returns whether the character is a letter or a decimal digit of any script, as [char::is_alphabetic] and
+        /// [char::is_digit] count them.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -106,8 +112,8 @@ script {
 
         /// Returns the character in upper case.
         ///
-        /// A character without a single upper-case character, such as `ß`, stays as it is. [string::to_upper] can do
-        /// more.
+        /// A character without a single upper-case character, such as `ß`, stays as it is. [string::to_upper] gives
+        /// `"SS"` for it.
         ///
         /// Cost: steps 1; allocation 0.
         ///

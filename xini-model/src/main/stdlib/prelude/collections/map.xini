@@ -5,12 +5,18 @@
 script {
     /// Values that are found by a key. Each key occurs once, and the entries keep the order in which they were added.
     ///
+    /// The keys of a map in a file are texts. In a script they may also be integers, `bool`, characters, durations,
+    /// sizes, quantity types and enums without fields.
+    ///
+    /// Two maps are equal when they have equal entries in the same order.
+    ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
     /// [demo]
-    /// count = ${ ["a": 1, "b": 2].len() } # 2
+    /// limits: Map<string, int> = { web = 100, api = 20 }
+    /// api = ${ self.limits["api"] } # 20
     /// ```
     #[intrinsic]
     pub type Map<K, V>;
@@ -151,7 +157,7 @@ script {
         #[intrinsic]
         fn merge(self, other: Map<K, V>) -> Map<K, V>;
 
-        /// Returns a map with the same keys and the results of calling `f` for every value.
+        /// Returns a map with the same keys and the results of calling `f` for every value, in order.
         ///
         /// Cost: steps 1 + elements walked + function calls; allocation 1 + 2 per entry of the result.
         ///
@@ -185,7 +191,7 @@ script {
         #[intrinsic]
         fn filter(self, p: fn(K, V) -> bool) -> Map<K, V>;
 
-        /// Gives the key `k` the value `v` in the map that a `mut` binding holds.
+        /// Gives the key `k` the value `v` in the map that a `let mut` variable holds.
         ///
         /// A key that is already there keeps its place and gets the new value. A new key is added at the end.
         ///
@@ -204,7 +210,7 @@ script {
         #[intrinsic]
         fn insert(mut self, k: K, v: V);
 
-        /// Removes the key `k` from the map that a `mut` binding holds. A key that is not there changes nothing.
+        /// Removes the key `k` from the map that a `let mut` variable holds. A key that is not there changes nothing.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation min(16, 1 + size) per outer container + 1 + 2
         /// per remaining entry; 0 for an absent key.

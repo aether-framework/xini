@@ -5,8 +5,8 @@
 script {
     /// A value whose type is known only at run time, as [Section::get] returns it.
     ///
-    /// `Int` holds every integer up to 64 bits with a sign, `UInt` a `u64`, `Float` both float types. `Other` holds the
-    /// text of a value of any other type.
+    /// `Int` holds a value of any integer type but `u64`, `UInt` a `u64` and `Float` a `float` or a `double`. `Other`
+    /// holds the text of a value of any other type, such as a `bigint`, a `path` or a `date`.
     ///
     /// ```xini
     /// #xini 1

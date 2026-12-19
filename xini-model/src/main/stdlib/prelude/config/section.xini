@@ -19,7 +19,7 @@ script {
     impl Section {
         /// Returns the names of the keys that stand directly in the section, in the order of the file.
         ///
-        /// Functions and checks are not listed.
+        /// Functions, checks and sections are not listed. Names of `secret` keys are.
         ///
         /// Cost: steps 1 + result length; allocation 1 + elements of the result.
         ///
@@ -37,7 +37,7 @@ script {
         #[intrinsic]
         fn keys(self) -> List<string>;
 
-        /// Returns the names of the sections directly below this one.
+        /// Returns the names of the sections directly below this one, in the order of the file.
         ///
         /// Cost: steps 1 + result length; allocation 1 + elements of the result.
         ///
@@ -56,7 +56,8 @@ script {
 
         /// Returns whether `path` names a key that can be read.
         ///
-        /// The path starts at this section, such as `"tls.port"`. An empty or malformed path gives `false`.
+        /// The path starts at this section, such as `"tls.port"`. A path that names a section or a function gives
+        /// `false`, and so does an empty or malformed one. A key counts even when it has no value.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -76,6 +77,9 @@ script {
 
         /// Returns the value of the key that `path` names, or `None` when there is none.
         ///
+        /// A key without a value, a section, a function and an empty or malformed path give `None` as well. A key that
+        /// is computed is computed now, and a trap in its script stops this one too.
+        ///
         /// Use it only when the path is not known while writing. `self.port` is checked when the file loads and keeps
         /// its type; `get` gives a [Value].
         ///
@@ -93,8 +97,8 @@ script {
         ///
         /// @param path the path of the key, seen from this section
         /// @return the value, or `None`
-        /// @trap XINI3010 when the keys need each other in a circle
-        /// @trap XINI3019 when the key is a script that may not run
+        /// @trap XINI3010 when the key needs the value that is being computed
+        /// @trap XINI3019 when the key is computed by a script in a file whose scripts do not run
         /// @trap XINI3020 when the key is `secret` and the calling script is not
         #[intrinsic]
         fn get(self, path: string) -> Value?;

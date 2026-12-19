@@ -7,7 +7,9 @@ script {
         /// Returns the value as text, in the form that a string template writes.
         ///
         /// Every type with a text form has this method: numbers, `bool`, texts, characters, paths, addresses,
-        /// durations, sizes and the date and time types.
+        /// durations, sizes, quantity types, periods and the date and time types.
+        ///
+        /// The text can differ from the one in the file: `1h30min` gives `"90min"`.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///
@@ -17,7 +19,7 @@ script {
         ///
         /// [demo]
         /// port: int = 8080
-        /// label = ${ "port ".to_string().len() + self.port.to_string().len() } # 9
+        /// label = ${ "port " + self.port.to_string() } # "port 8080"
         /// ```
         ///
         /// @return the text form of the value
