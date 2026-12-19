@@ -103,6 +103,8 @@ public final class FunctionCalls {
      * @throws XiniMissingKeyException if nothing is defined at the path
      * @throws XiniTypeException {@code XINI5005} if the path defines no function
      * @throws XiniScriptDeniedException {@code XINI5004} if the defining file does not run its scripts
+     * @throws XiniTypeException {@code XINI5006} if a parameter or the result has a type that cannot cross to Java,
+     *         such as a function type
      */
     @NotNull
     public static XiniFunction open(@NotNull final ReadView view, @NotNull final String path) {
@@ -112,11 +114,17 @@ public final class FunctionCalls {
         final XiniPath absolute = relative.isRoot() ? view.base() : view.base().resolve(relative);
         final PublishedState state = view.state();
         final ScriptForms.Kind kind = resolve(state, view.base(), absolute, "function");
-        final FunctionSignature signature = state.scripts().signature(absolute);
-        if (signature == null) {
-            throw Exceptions.type(AccessFailures.notAFunction(state, absolute), absolute, "function", "key");
+        try {
+            final FunctionSignature signature = state.scripts().signature(absolute);
+            if (signature == null) {
+                throw Exceptions.type(AccessFailures.notAFunction(state, absolute), absolute, "function", "key");
+            }
+            return new Handle(view, absolute, signature, kind == ScriptForms.Kind.MUT_FUNCTION);
+        } catch (final IllegalArgumentException crossesNothing) {
+            throw Exceptions.type(AccessFailures.callArguments(state, "`" + absolute
+                    + "` cannot be opened from Java: a function type cannot cross to Java"), absolute,
+                    "function", "function with a function type");
         }
-        return new Handle(view, absolute, signature, kind == ScriptForms.Kind.MUT_FUNCTION);
     }
 
     /**
@@ -299,10 +307,18 @@ public final class FunctionCalls {
             this.signature = signature;
             final List<XiniType> types = new ArrayList<>(signature.parameterTypes().size());
             for (final CheckType type : signature.parameterTypes()) {
-                types.add(Objects.requireNonNull(type.toKeyType(), "parameter type"));
+                final XiniType keyType = type.toKeyType();
+                if (keyType == null) {
+                    throw new IllegalArgumentException("no configuration key has the type " + type.name());
+                }
+                types.add(keyType);
             }
             this.parameters = List.copyOf(types);
-            this.result = Objects.requireNonNull(FunctionResultType.from(signature.result()), "result type");
+            final FunctionResultType resultType = FunctionResultType.from(signature.result());
+            if (resultType == null) {
+                throw new IllegalArgumentException("no configuration key has the type " + signature.result().name());
+            }
+            this.result = resultType;
             this.writing = writing;
         }
 

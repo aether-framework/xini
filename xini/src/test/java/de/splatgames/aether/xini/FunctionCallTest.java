@@ -200,6 +200,28 @@ class FunctionCallTest {
     }
 
     @Test
+    @DisplayName("a function whose signature holds a function type cannot be opened from Java: XINI5006")
+    void functionTypesDoNotCrossToJava() {
+        final XiniConfig config = Xini.loader().scripts(ScriptMode.ALLOW).build().load(XiniSource.text("app.xini",
+                "#xini 1\n#scripts allow\n[s]\nfn k(n: int) { }\n"
+                        + "fn g(n: int) -> fn(int) { self.k }\n"
+                        + "fn h(f: fn(int)) -> int { f(1); 2 }\n"
+                        + "fn rl(n: int) -> List<fn(int)> { [self.k] }\n"
+                        + "fn m(n: int) -> int { 1 }\n"));
+
+        assertThat(config.function("s.m").call(0L)).isEqualTo(XiniValue.of(1));
+        for (final String path : List.of("s.g", "s.h", "s.rl")) {
+            for (final ThrowingCallable open : List.<ThrowingCallable>of(() -> config.function(path),
+                    () -> config.section("s").function(path.substring(2)))) {
+                final XiniTypeException refused = assertThatExceptionOfType(XiniTypeException.class)
+                        .isThrownBy(open).actual();
+                assertThat(refused.code()).isEqualTo("XINI5006");
+                assertThat(refused.getMessage()).contains("function type").contains("Java");
+            }
+        }
+    }
+
+    @Test
     @DisplayName("function(path) refuses data, absent paths and files that do not run scripts")
     void refusals() {
         final XiniConfig config = load();

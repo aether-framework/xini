@@ -68,3 +68,49 @@ script { fn k(n: int) {}  struct H { f: fn(int) } }
 a: int = ${ { let h = H { f: k }; let g = h.f; g(1); 8 } }
 ---
 s.a = int 8
+===
+returned-through-self
+:ok
+===
+#xini 1
+#scripts allow
+[s]
+fn k(n: int) {}
+fn g() -> fn(int) { self.k }
+a: int = ${ { let f = self.g(); f(1); 8 } }
+---
+s.a = int 8
+===
+no-arrow-equals-unit-result
+:ok
+===
+#xini 1
+#scripts allow
+script { fn k(n: int) {}  fn run(f: fn(int) -> ()) -> int { f(1); 9 }  fn run2(f: fn(int)) -> int { f(1); 10 } }
+[s]
+a: int = ${ run(k) }
+b: int = ${ run2(|n: int| -> () { () }) }
+---
+s.a = int 9
+s.b = int 10
+===
+inside-result-list-tuple-and-enum
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    fn k(n: int) {}
+    enum E { Go(fn(int)), Stop }
+    fn r() -> Result<fn(int), string> { Ok(k) }
+    fn t() -> (fn(int), int) { (k, 1) }
+    fn e() -> E { E::Go(k) }
+}
+[s]
+a: int = ${ { match r() { Ok(f) => f(1), Err(_) => () }; 11 } }
+b: int = ${ { let p = t(); p.0(1); 12 } }
+c: int = ${ { match e() { E::Go(f) => f(1), E::Stop => () }; 13 } }
+---
+s.a = int 11
+s.b = int 12
+s.c = int 13
