@@ -91,6 +91,21 @@ class LibraryTextsTest {
     }
 
     @Test
+    @DisplayName("every part has the version of its module and names its author")
+    void partsStateVersionAndAuthor() {
+        final LibraryPart foreign = new LibraryPart(ResourceId.parse("xini:zed"), "zed", "#![stable(version = \"1.7\")]");
+
+        assertThat(LibraryTexts.parts()).allSatisfy(part -> {
+            assertThat(LibraryTexts.moduleMinor(part)).isZero();
+            assertThat(LibraryDoc.file(part.text()).authors())
+                    .contains(new LibraryDoc.Author("Erik Pförtner", null));
+        });
+        assertThat(LibraryTexts.moduleMinor(foreign)).isZero();
+        assertThatThrownBy(() -> LibraryTexts.moduleMinor(null)).isInstanceOf(NullPointerException.class)
+                .hasMessage("part");
+    }
+
+    @Test
     @DisplayName("the list of parts cannot be changed")
     void partsAreUnmodifiable() {
         assertThatThrownBy(() -> LibraryTexts.parts().removeFirst()).isInstanceOf(UnsupportedOperationException.class);

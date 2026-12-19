@@ -127,6 +127,43 @@ final class LibrarySourceCheckTest {
     }
 
     @Test
+    @DisplayName("a wrong documentation tag is reported at its line, in a file doc and at a declaration")
+    void tagMistakesAreReported() {
+        final List<String[]> cases = List.of(
+                new String[] {"@author", "`@author` has no name"},
+                new String[] {"@author <https://example.org>", "`@author` has no name"},
+                new String[] {"@author Ada <ada@example.org>", "is written `<https://...>`"},
+                new String[] {"@author Ada\n%s @author Ada", "named twice"},
+                new String[] {"@since 1.0", "`@since` is not written in the library"},
+                new String[] {"@authors Ada", "the library has the tags"});
+        for (final String[] each : cases) {
+            for (final String mark : List.of("//!", "///")) {
+                final String comment = mark + " Text.\n" + mark + " " + each[0].replace("%s", mark) + "\n";
+                final String text = "#xini 1.1\n#module xini.clock\n" + (mark.equals("//!") ? comment : "")
+                        + "script {\n" + (mark.equals("///") ? comment : "") + "pub fn f() -> int { 1 }\n}\n";
+                try (XiniAnalysis fixture = open(CLOCK, text)) {
+                    assertThat(messages(fixture)).as(text).singleElement().asString().startsWith("ERROR XINI7203 ")
+                            .contains(each[1]);
+                    final var label = fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE).getFirst()
+                            .diagnostic().labels().get(0).span();
+                    assertThat(label.start()).as(text).isEqualTo(text.lastIndexOf("@"));
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("authors with and without an address and tags in an example give no error")
+    void validTagsAreSilent() {
+        final String text = "#xini 1.1\n#module xini.clock\n//! Text.\n//! @author Erik Pförtner\n"
+                + "//! @author 山田 <https://example.org/y>\nscript {\n/// One.\n///\n/// ```text\n/// @author\n/// ```\n"
+                + "/// @return one\n/// @author Ada\npub fn f() -> int { 1 }\n}\n";
+        try (XiniAnalysis fixture = open(CLOCK, text)) {
+            assertThat(messages(fixture)).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("a link to a constant or a field, and Markdown that is no link, give no warning")
     void validLinksAreSilent() {
         final String text = "#xini 1.1\n#module xini.clock\nscript {\n"

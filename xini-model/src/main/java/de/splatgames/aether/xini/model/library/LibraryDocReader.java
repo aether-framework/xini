@@ -319,6 +319,7 @@ final class LibraryDocReader {
         final SequencedMap<String, String> parameters = new LinkedHashMap<>();
         final SequencedMap<String, String> traps = new LinkedHashMap<>();
         final List<String> see = new ArrayList<>();
+        final List<LibraryDoc.Author> authors = new ArrayList<>();
         String returns = null;
         for (final Tag tag : this.tags) {
             final String text = tag.text().toString();
@@ -326,13 +327,20 @@ final class LibraryDocReader {
                 case "param" -> putNamed(parameters, text);
                 case "trap" -> putNamed(traps, text);
                 case "see" -> see.add(text);
+                case "author" -> {
+                    final LibraryDoc.Author author = LibraryDoc.Author.of(text);
+                    if (author != null) {
+                        authors.add(author);
+                    }
+                }
                 case "return" -> returns = returns == null ? text : returns;
                 default -> {
                     // An unknown tag has no place in the result.
                 }
             }
         }
-        return new LibraryDoc(this.markdown(), this.summary, this.cost, parameters, returns, traps, see, this.examples);
+        return new LibraryDoc(this.markdown(), this.summary, this.cost, parameters, returns, traps, see, authors,
+                this.examples);
     }
 
     /**

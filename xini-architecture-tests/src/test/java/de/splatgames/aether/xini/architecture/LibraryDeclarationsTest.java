@@ -200,6 +200,20 @@ class LibraryDeclarationsTest {
     }
 
     @Test
+    @DisplayName("every file names its author, and no declaration repeats it")
+    void filesNameTheirAuthor() {
+        final List<LibraryPart> parts = parts();
+        for (final LibraryComment comment : LibraryComment.read(parts, LibraryDeclarations.read(parts))) {
+            final LibraryDoc.Author owner = new LibraryDoc.Author("Erik Pförtner", null);
+            if (comment.declared() == null) {
+                assertThat(comment.doc().authors()).as(comment.part().resource().canonical()).contains(owner);
+            } else {
+                assertThat(comment.doc().authors()).as(comment.subject()).doesNotContain(owner);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("every cost line equals the reviewed row")
     void stateTheReviewedCost() {
         final Repository repository = Repository.current();
@@ -535,7 +549,8 @@ class LibraryDeclarationsTest {
                               @NotNull final Set<String> seen) {
         final String[] words = text.split("\\s+", 2);
         final boolean named = name.equals("param") || name.equals("trap");
-        final String key = named || name.equals("see") ? '@' + name + ' ' + words[0] : '@' + name;
+        final String key = name.equals("author") ? "@author " + text.strip()
+                : named || name.equals("see") ? '@' + name + ' ' + words[0] : '@' + name;
         if (!seen.add(key)) {
             return '`' + key + "` is written twice";
         }
@@ -554,6 +569,7 @@ class LibraryDeclarationsTest {
                         ? '`' + words[0] + "` is no diagnostic code" : null;
             }
             case "return", "see" -> text.isEmpty() ? "`@" + name + "` has no text" : null;
+            case "author" -> LibraryDoc.Author.problem(text);
             case "since" -> "`@since` is not written in the library; `#[stable(version)]` states it";
             default -> "`@" + name + "` is no tag";
         };
@@ -935,6 +951,8 @@ class LibraryDeclarationsTest {
                 "/// @see xini.prelude::int           | /// @return twice           | `@return` is written twice",
                 "/// @see xini.prelude::int           | /// @trap XINI3001 twice    | `@trap XINI3001` is written",
                 "/// @see xini.prelude::int           | /// @param a twice          | `@param a` is written twice",
+                "/// @see xini.prelude::int           | /// @author                 | `@author` has no name",
+                "/// @see xini.prelude::int           | /// @author A <a@b.c>       | the address behind the name",
                 "/// n; allocation                    | /// + n; allocation         | begins like a Markdown block",
                 "/// Adds one to `a`, like            | /// # Adds                  | has no summary",
                 "pub fn f(a: int) -> int;             | pub fn f(a: int) -> never;  | returns no value and has",

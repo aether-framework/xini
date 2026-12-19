@@ -33,6 +33,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.green.GreenTrivia;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniModuleCodes;
+import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
@@ -68,7 +69,8 @@ import java.util.regex.Pattern;
  * <p>The parser of library files finds the mistakes of the syntax. This check finds what the syntax allows and the
  * library cannot have: a type name that nothing declares, an attribute that does not exist, a module that the tree
  * does not have, a key or a section, a function without a body that is no {@code #[intrinsic]}, a name that is
- * declared twice, and a documentation link that names nothing. It is silent on every text that the library ships.
+ * declared twice, a documentation tag that the library does not have, an author without a name, and a documentation
+ * link that names nothing. It is silent on every text that the library ships.
  *
  * <p>The names come from the whole source tree: the files that the host can read and every open document. A file of
  * the tree that is neither is not known, so a name that only it declares is reported as unknown; the same holds for a
@@ -96,6 +98,12 @@ final class LibrarySourceCheck {
     @NotNull
     private static final Map<String, Set<String>> ATTRIBUTES = Map.of("intrinsic", Set.of(), "stable",
             Set.of("version"));
+
+    /**
+     * The documentation tags of the library that need no check here.
+     */
+    @NotNull
+    private static final Set<String> TAGS = Set.of("param", "return", "trap", "see");
 
     /**
      * The version that {@code #[stable]} states.
@@ -1035,7 +1043,7 @@ final class LibrarySourceCheck {
         }
 
         /**
-         * Resolves the documentation links in the comments of one piece of trivia.
+         * Checks the tags and resolves the documentation links in the comments of one piece of trivia.
          *
          * @param trivia the trivia
          * @param start where the first piece begins
@@ -1059,6 +1067,7 @@ final class LibrarySourceCheck {
             if (lines.isEmpty()) {
                 return position;
             }
+            this.tags(comment.toString(), lines, offsets);
             int line = 0;
             for (final TextRange range : LibraryMarkdown.references(comment.toString())) {
                 while (line + 1 < lines.size() && lines.get(line + 1) <= range.start()) {
@@ -1071,6 +1080,40 @@ final class LibrarySourceCheck {
                 }
             }
             return position;
+        }
+
+        /**
+         * Checks the tags of one comment.
+         *
+         * @param comment the comment without its marks
+         * @param lines where each line begins in the comment
+         * @param offsets where each line begins in the document
+         */
+        private void tags(@NotNull final String comment, @NotNull final List<Integer> lines,
+                          @NotNull final List<Integer> offsets) {
+            final Set<LibraryDoc.Author> authors = new HashSet<>();
+            int line = 0;
+            for (final LibraryMarkdown.Tag tag : LibraryMarkdown.tags(comment)) {
+                final String problem;
+                if (tag.name().equals("author")) {
+                    final String wrong = LibraryDoc.Author.problem(tag.text());
+                    final LibraryDoc.Author author = LibraryDoc.Author.of(tag.text());
+                    problem = wrong == null && !authors.add(author) ? "this author is named twice" : wrong;
+                } else if (tag.name().equals("since")) {
+                    problem = "`@since` is not written in the library; `#[stable(version = \"1.N\")]` states it";
+                } else {
+                    problem = TAGS.contains(tag.name()) ? null
+                            : "the library has the tags @param, @return, @trap, @see and @author only";
+                }
+                if (problem == null) {
+                    continue;
+                }
+                while (line + 1 < lines.size() && lines.get(line + 1) <= tag.range().start()) {
+                    line++;
+                }
+                final int at = offsets.get(line) + tag.range().start() - lines.get(line);
+                this.reporter.problem(TextRange.of(at, at + tag.range().length()), problem);
+            }
         }
 
         /**

@@ -74,6 +74,29 @@ final class BuiltInHoverTest {
     }
 
     @Test
+    @DisplayName("the name of a library module shows the documentation of its file, its author and its version")
+    void moduleShowsItsFile() {
+        final String text = "#xini 1\n#scripts allow\nscript { extern clock; fn f() -> offsetdatetime = clock::now(); }\n";
+        try (XiniAnalysis fixture = open(text)) {
+            final Hover hover = hover(fixture, text.indexOf("clock;") + 1);
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
+            assertThat(hover.contents().value()).isEqualTo("""
+                    ```xini
+                    #module xini.clock
+                    ```
+
+                    The current time.
+
+                    A file asks for it with `extern clock;`, and the host must grant it. Two calls can give different values.
+
+                    **Author** Erik Pförtner
+
+                    Since XINI 1.0, declared in `xini:clock`""");
+        }
+    }
+
+    @Test
     @DisplayName("a key keeps its plain-text hover")
     void keyStaysPlain() {
         final String text = "#xini 1\n#scripts allow\na = ${ max(1, 2) }\n";

@@ -92,6 +92,18 @@ public final class LibraryMarkdown {
     private static final Pattern SEE = Pattern.compile("(?m)^@see[ \\t]++(" + NAME + ")[ \\t]*+$");
 
     /**
+     * A line that starts a tag.
+     */
+    @NotNull
+    private static final Pattern TAG = Pattern.compile("[ \\t]*+@([a-z]++)((?:[ \\t].*+)?)");
+
+    /**
+     * Characters of a name that Markdown could read as marks.
+     */
+    @NotNull
+    private static final Pattern MARKS = Pattern.compile("[\\\\`*_\\[\\]<>#~|!&]");
+
+    /**
      * Prevents construction of the namespace.
      *
      * @throws AssertionError always
@@ -104,8 +116,9 @@ public final class LibraryMarkdown {
      * Renders the hover of one library declaration.
      *
      * <p>The declaration comes first, then its description with cost and examples, its parameters, its result, its
-     * traps and its references, and last the language version that introduced it and the text that declares it. What
-     * the documentation does not state is left out.
+     * traps, its references and its authors, and last the language version that introduced it and the text that declares it. What
+     * the documentation does not state is left out. A library module is rendered the same way, with its header line as
+     * the declaration.
      *
      * @param head the declaration without its body
      * @param doc documentation of the declaration
@@ -147,8 +160,59 @@ public final class LibraryMarkdown {
             }
             blocks.add("**See also** " + String.join(", ", references));
         }
+        if (!doc.authors().isEmpty()) {
+            final List<String> people = new ArrayList<>(doc.authors().size());
+            for (final LibraryDoc.Author author : doc.authors()) {
+                people.add(person(author));
+            }
+            blocks.add((people.size() == 1 ? "**Author** " : "**Authors** ") + String.join(", ", people));
+        }
         blocks.add("Since XINI 1." + minor + ", declared in `" + source.canonical() + "`");
         return String.join("\n\n", blocks);
+    }
+
+    /**
+     * Renders the name of an author as plain text, linked to the address when there is one.
+     *
+     * @param author the author
+     * @return Markdown without a line end
+     */
+    @NotNull
+    private static String person(@NotNull final LibraryDoc.Author author) {
+        final String name = MARKS.matcher(author.name()).replaceAll("\\\\$0");
+        return author.url() == null ? name : "[" + name + "](<" + author.url().replace("\\", "%5C") + ">)";
+    }
+
+    /**
+     * Finds the tag lines of a documentation comment outside its code.
+     *
+     * @param comment text of the comment without its marks, with the line end {@code \n}
+     * @return the tags in the order written
+     * @throws NullPointerException if {@code comment} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    static @Unmodifiable List<Tag> tags(@NotNull final String comment) {
+        Objects.requireNonNull(comment, "comment");
+        final List<Tag> result = new ArrayList<>();
+        for (final Block block : blocks(comment)) {
+            if (block.form() != Form.PARAGRAPH) {
+                continue;
+            }
+            int start = block.start();
+            for (final String line : comment.substring(block.start(), block.end()).split("\n", -1)) {
+                final Matcher tag = TAG.matcher(line);
+                if (tag.matches()) {
+                    result.add(new Tag(tag.group(1), tag.group(2).strip(),
+                            TextRange.of(start + tag.start(1) - 1, start + line.stripTrailing().length())));
+                } else if (!result.isEmpty()) {
+                    final Tag last = result.removeLast();
+                    result.add(new Tag(last.name(), (last.text() + ' ' + line.strip()).strip(), last.range()));
+                }
+                start += line.length() + 1;
+            }
+        }
+        return List.copyOf(result);
     }
 
     /**
@@ -321,6 +385,18 @@ public final class LibraryMarkdown {
             final String name = match.group(2);
             return Matcher.quoteReplacement(name == null ? match.group() : "`" + name + "`");
         });
+    }
+
+    /**
+     * One tag of a documentation comment.
+     *
+     * @param name name of the tag without {@code @}
+     * @param text text behind the name, the lines below it included
+     * @param range the line of the tag, from its {@code @}
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Tag(@NotNull String name, @NotNull String text, @NotNull TextRange range) {
     }
 
     /**
