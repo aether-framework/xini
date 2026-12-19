@@ -71,6 +71,16 @@ tasks.withType<PrepareSandboxTask>().configureEach {
     }
 }
 
+// The texts the XINI library is declared in. The server names them by addresses such as xini:clock and
+// xini:prelude/collections/list; the plugin opens them from its own class path.
+tasks.processResources {
+    from("../../xini-model/src/main/stdlib") {
+        into("xini-library")
+        eachFile { path = path.replaceFirst("xini-library/capability/", "xini-library/") }
+        includeEmptyDirs = false
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
 }

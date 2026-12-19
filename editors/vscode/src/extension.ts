@@ -14,13 +14,24 @@
  * limitations under the License.
  */
 
-import { commands, ExtensionContext, ExtensionMode, window, workspace } from 'vscode';
+import {
+    commands,
+    ExtensionContext,
+    ExtensionMode,
+    EventEmitter,
+    languages,
+    TextDocument,
+    Uri,
+    window,
+    workspace
+} from 'vscode';
 import {
     LanguageClient,
     LanguageClientOptions,
     ServerOptions
 } from 'vscode-languageclient/node';
 
+import { LIBRARY_SCHEME, SendRequest, libraryText } from './library';
 import {
     LANGUAGE_ID,
     configurationString,
@@ -34,13 +45,69 @@ import {
 let client: LanguageClient | undefined;
 
 /**
+ * Shows the texts of the XINI library and starts the language server.
+ *
+ * The texts are registered before the server starts, so that one restored from the last session waits for the server
+ * instead of failing.
+ *
+ * @param context extension installation path and disposal registrations
+ */
+export async function activate(context: ExtensionContext): Promise<void> {
+    const starting = startServer(context);
+    registerLibraryTexts(context, starting);
+    await starting;
+}
+
+/**
+ * Opens library addresses as XINI documents, which VS Code never lets the user change.
+ *
+ * The language is set when a document opens, a failure to set it is ignored, because its address has no file extension. The client does not select the
+ * scheme, so the server is asked for the text and nothing else, and the grammar alone colours it.
+ *
+ * @param context disposal registrations
+ * @param starting completes once the server runs or has failed to start
+ */
+function registerLibraryTexts(context: ExtensionContext, starting: Promise<void>): void {
+    const connect = async (): Promise<SendRequest | undefined> => {
+        await starting;
+        const activeClient = client;
+        return activeClient !== undefined && activeClient.isRunning()
+            ? (method, parameters): Promise<unknown> => activeClient.sendRequest<unknown>(method, parameters)
+            : undefined;
+    };
+    const setLanguage = (document: TextDocument): void => {
+        if (document.uri.scheme === LIBRARY_SCHEME && document.languageId !== LANGUAGE_ID) {
+            languages.setTextDocumentLanguage(document, LANGUAGE_ID).then(undefined, () => undefined);
+        }
+    };
+    const changed = new EventEmitter<Uri>();
+    context.subscriptions.push(
+        changed,
+        workspace.registerTextDocumentContentProvider(LIBRARY_SCHEME, {
+            onDidChange: changed.event,
+            provideTextDocumentContent: (uri: Uri): Promise<string> => libraryText(uri.toString(), connect)
+        }),
+        workspace.onDidOpenTextDocument(setLanguage)
+    );
+    workspace.textDocuments.forEach(setLanguage);
+    // A text shown before the server ran holds a notice, so it is asked for again once the server runs.
+    void starting.then(() => {
+        if (client !== undefined && client.isRunning()) {
+            workspace.textDocuments
+                .filter((document) => document.uri.scheme === LIBRARY_SCHEME)
+                .forEach((document) => changed.fire(document.uri));
+        }
+    });
+}
+
+/**
  * Starts the XINI language server for saved and untitled XINI documents.
  * Location and configuration failures leave the grammar active and offer settings; connection failures retain the client's
  * single connection error.
  *
  * @param context extension installation path and disposal registrations
  */
-export async function activate(context: ExtensionContext): Promise<void> {
+async function startServer(context: ExtensionContext): Promise<void> {
     const configuration = workspace.getConfiguration(LANGUAGE_ID);
     const javaHome = configurationString(configuration.get<unknown>('server.javaHome', ''));
     const configuredJar = configurationString(configuration.get<unknown>('server.jar', ''));

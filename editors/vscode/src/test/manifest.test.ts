@@ -169,6 +169,7 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(properties['xini.trace.server'].default, 'off');
     match(properties['xini.trace.server'].description ?? '', /verbose trace contains the text of open files/);
     equal(manifest.activationEvents?.includes('*') ?? false, false);
+    ok(manifest.activationEvents?.includes('onFileSystem:xini') ?? false, 'a restored library tab activates it');
 });
 
 test('manifest contributes the unit token type with its enum member fallback', () => {

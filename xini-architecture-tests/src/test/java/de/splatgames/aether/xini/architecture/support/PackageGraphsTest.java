@@ -159,7 +159,9 @@ class PackageGraphsTest {
                         "de.splatgames.aether.xini.lsp.navigation");
         assertThat(PackageGraphs.find("xini-lsp")
                 .allowedTargets("de.splatgames.aether.xini.lsp.analysis"))
-                .containsExactly("de.splatgames.aether.xini.lsp.diagnostic");
+                .containsExactlyInAnyOrder(
+                        "de.splatgames.aether.xini.lsp.diagnostic",
+                        "de.splatgames.aether.xini.lsp.internal");
         assertThat(PackageGraphs.find("xini-lsp")
                 .allowedTargets("de.splatgames.aether.xini.lsp.internal"))
                 .containsExactly("de.splatgames.aether.xini.lsp.diagnostic");

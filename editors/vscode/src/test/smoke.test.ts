@@ -31,6 +31,7 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 
+import { SendRequest, libraryText } from '../library';
 import {
     LANGUAGE_ID,
     SERVER_JAR_NAME,
@@ -340,7 +341,7 @@ test('waits for server standard error to close before returning its exit code', 
     }
 });
 
-test('initialize, diagnostics, semantic tokens, shutdown, and exit use the real server contract', {
+test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exit use the real server contract', {
     timeout: 120_000
 }, async (context) => {
     const command = serverCommand(context);
@@ -437,6 +438,18 @@ test('initialize, diagnostics, semantic tokens, shutdown, and exit use the real 
         deepStrictEqual(autosave.filter((token) => token.start >= 19), [
             { line: 10, start: 19, length: 6, type: 'unit' }
         ]);
+
+        const connect = (): Promise<SendRequest> => Promise.resolve(async (method, params) => {
+            const id = `${method} ${params.uri}`;
+            session.send({ jsonrpc: '2.0', id, method, params });
+            const reply = await session.receive((message) => message.id === id && message.method === undefined);
+            equal(reply.error, undefined);
+            return reply.result;
+        });
+        match(await libraryText('xini:clock', connect), /^#xini 1\.1\n#module xini\.clock\n/);
+        match(await libraryText('xini:prelude/collections/list', connect), /\n#module xini\.prelude\n/);
+        equal(await libraryText('xini:nothing', connect),
+            '; xini:nothing\n; The library of the running XINI language server has no text with this address.\n');
 
         session.send({ jsonrpc: '2.0', id: 3, method: 'shutdown', params: null });
         const shutdown = await session.receive((message) => message.id === 3 && message.method === undefined);

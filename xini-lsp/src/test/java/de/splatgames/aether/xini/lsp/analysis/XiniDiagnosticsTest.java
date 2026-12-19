@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.IdeLimits;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
@@ -36,6 +37,7 @@ import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
 import de.splatgames.aether.xini.lsp.XiniServer;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
@@ -106,6 +108,21 @@ final class XiniDiagnosticsTest {
             disk.put(INCLUDED, BROKEN);
             fixture.diskChanged(INCLUDED);
             assertThat(diagnostics(fixture)).extracting(XiniDiagnosticsTest::code).containsExactly("XINI1000");
+        }
+    }
+
+    @Test
+    @DisplayName("a library text has no findings and including one reports what a load would report")
+    void libraryTextsHaveNoFindings() {
+        final FileLoader loader = LibraryDocuments.over(new MapFileLoader());
+        try (XiniAnalysis fixture = XiniAnalysis.open("xini:clock", BROKEN, XiniLanguageFeatures.create(), loader)) {
+            assertThat(diagnostics(fixture)).isEmpty();
+        }
+        for (final FileLoader each : List.of(loader, new MapFileLoader())) {
+            try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\n#include 'xini:clock'\n",
+                    XiniLanguageFeatures.create(), each)) {
+                assertThat(diagnostics(fixture)).extracting(XiniDiagnosticsTest::code).containsExactly("XINI1417");
+            }
         }
     }
 
