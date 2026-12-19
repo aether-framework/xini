@@ -116,7 +116,7 @@ public final class XiniReferences implements ReferencesProvider {
                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                                       final boolean includeDeclaration) {
         Objects.requireNonNull(context, "context");
-        if (LibraryDocuments.isLibrary(context.path())) {
+        if (LibraryDocuments.isLibraryDocument(context)) {
             return List.of();
         }
         try (NavigationLoad own = NavigationLoad.open(context)) {

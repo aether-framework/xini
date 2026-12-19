@@ -74,6 +74,11 @@ outline and **Go to Definition** of other XINI documents, also for a name in a c
 References and formatting give nothing there. When the server does not run, or has no text for the address, the document
 holds a comment that says so.
 
+The sources of the library in this repository, `xini-model/src/main/stdlib`, are ordinary files that you can edit. The
+file `.xini-library` in that folder tells the server to read them as library files: they have the same colours, hovers,
+outline and **Go to Definition**, which stays in the folder, and only real mistakes are marked. Restart the server after
+you create or delete the marker. It has no effect on a program that loads XINI files.
+
 ## Fallback grammar limits
 
 The TextMate grammar colours line by line and knows text blocks. It cannot tell that a line starting with `[` inside an

@@ -33,7 +33,7 @@ import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
-import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
 import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
@@ -140,7 +140,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         Objects.requireNonNull(diagnostics, "diagnostics");
         final Cancellation cancellation = context.cancellation();
         cancellation.checkCancelled();
-        if (LibraryDocuments.isLibrary(context.path())) {
+        if (LibraryDocument.report(context, diagnostics)) {
             return;
         }
         final XiniEditorLoad load = XiniEditorLoad.open(context);

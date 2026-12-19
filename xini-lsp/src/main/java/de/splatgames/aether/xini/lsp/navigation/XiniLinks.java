@@ -71,7 +71,7 @@ public final class XiniLinks implements DocumentLinkProvider {
     @Override
     public List<DocumentLink> links(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
-        if (LibraryDocuments.isLibrary(context.path())) {
+        if (LibraryDocuments.isLibraryDocument(context)) {
             return List.of();
         }
         try (NavigationLoad load = NavigationLoad.open(context)) {

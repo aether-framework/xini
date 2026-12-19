@@ -95,7 +95,7 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
     public List<DocumentHighlight> documentHighlights(@NotNull final FeatureContext context,
                                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
         Objects.requireNonNull(context, "context");
-        if (LibraryDocuments.isLibrary(context.path())) {
+        if (LibraryDocuments.isLibraryDocument(context)) {
             return List.of();
         }
         try (NavigationLoad load = NavigationLoad.open(context)) {
