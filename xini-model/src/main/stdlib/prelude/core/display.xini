@@ -1,0 +1,27 @@
+#xini 1.1
+#module xini.prelude
+//! The text form of values.
+
+script {
+    impl<T: displayable> T {
+        /// Returns the value as text, in the form that a string template writes.
+        ///
+        /// Every type with a text form has this method: numbers, `bool`, texts, characters, paths, addresses,
+        /// durations, sizes and the date and time types.
+        ///
+        /// Cost: steps 1; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// port: int = 8080
+        /// label = ${ "port ".to_string().len() + self.port.to_string().len() } # 9
+        /// ```
+        ///
+        /// @return the text form of the value
+        #[intrinsic]
+        fn to_string(self) -> string;
+    }
+}

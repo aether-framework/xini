@@ -1,0 +1,178 @@
+#xini 1.1
+#module xini.prelude
+//! Single characters.
+
+script {
+    /// One Unicode character.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// sep: char = ';'
+    /// text = ${ self.sep.to_string() } # ";"
+    /// ```
+    #[intrinsic]
+    pub type char;
+
+    impl char {
+        /// Returns whether the character is a letter of any script.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = 'ä'
+        /// result = ${ self.c.is_alphabetic() } # true
+        /// ```
+        ///
+        /// @return `true` for a letter
+        #[intrinsic]
+        fn is_alphabetic(self) -> bool;
+
+        /// Returns whether the character is a decimal digit of any script.
+        ///
+        /// To accept only `0` to `9`, ask [char::is_ascii] as well.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = '7'
+        /// result = ${ self.c.is_digit() } # true
+        /// ```
+        ///
+        /// @return `true` for a digit
+        #[intrinsic]
+        fn is_digit(self) -> bool;
+
+        /// Returns whether the character is a letter or a decimal digit of any script.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = '_'
+        /// result = ${ self.c.is_alphanumeric() } # false
+        /// ```
+        ///
+        /// @return `true` for a letter or a digit
+        #[intrinsic]
+        fn is_alphanumeric(self) -> bool;
+
+        /// Returns whether the character is a blank, a tab, a line break or another space of Unicode.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = ' '
+        /// result = ${ self.c.is_whitespace() } # true
+        /// ```
+        ///
+        /// @return `true` for white space
+        #[intrinsic]
+        fn is_whitespace(self) -> bool;
+
+        /// Returns whether the character is one of the first 128 of Unicode, such as `a`, `7` or `;`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = 'ä'
+        /// result = ${ self.c.is_ascii() } # false
+        /// ```
+        ///
+        /// @return `true` for an ASCII character
+        #[intrinsic]
+        fn is_ascii(self) -> bool;
+
+        /// Returns the character in upper case.
+        ///
+        /// A character without a single upper-case character, such as `ß`, stays as it is. [string::to_upper] can do
+        /// more.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = 'a'
+        /// result = ${ self.c.to_upper() } # "A"
+        /// ```
+        ///
+        /// @return the character in upper case
+        #[intrinsic]
+        fn to_upper(self) -> char;
+
+        /// Returns the character in lower case.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = 'A'
+        /// result = ${ self.c.to_lower() } # "a"
+        /// ```
+        ///
+        /// @return the character in lower case
+        #[intrinsic]
+        fn to_lower(self) -> char;
+
+        /// Returns the number of the character in Unicode, as a `u32`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = 'A'
+        /// result = ${ self.c.to<u32>() } # 65
+        /// ```
+        ///
+        /// @return the number of the character
+        #[intrinsic]
+        fn to<R: u32>(self) -> R;
+
+        /// Returns the number of the character in Unicode, as [char::to] does. It is never `None`.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// c: char = 'A'
+        /// result = ${ self.c.try_to<u32>().is_some() } # true
+        /// ```
+        ///
+        /// @return the number of the character
+        #[intrinsic]
+        fn try_to<R: u32>(self) -> R?;
+    }
+}

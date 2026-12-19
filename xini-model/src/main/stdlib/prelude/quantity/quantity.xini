@@ -1,0 +1,64 @@
+#xini 1.1
+#module xini.prelude
+//! What every quantity type has, whatever its units.
+//!
+//! A quantity type is declared with `unit`, such as `unit Ticks { t = 1, sec = 20t }`.
+
+script {
+    impl<Q: quantity> Q {
+        /// The value without amount.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        /// pub unit Ticks { t = 1, sec = 20t }
+        ///
+        /// [demo]
+        /// result = ${ Ticks::ZERO.count() } # 0L
+        /// ```
+        #[intrinsic]
+        const ZERO: Self;
+
+        /// The smallest value of the type, as its base type allows.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        /// pub unit Ticks { t = 1, sec = 20t }
+        ///
+        /// [demo]
+        /// result = ${ Ticks::MIN < Ticks::ZERO } # true
+        /// ```
+        #[intrinsic]
+        const MIN: Self;
+
+        /// The largest value of the type, as its base type allows.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        /// pub unit Ticks { t = 1, sec = 20t }
+        ///
+        /// [demo]
+        /// result = ${ Ticks::MAX > 1sec } # true
+        /// ```
+        #[intrinsic]
+        const MAX: Self;
+
+        /// Returns the amount as a plain number, counted in the base unit.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        /// pub unit Ticks { t = 1, sec = 20t }
+        ///
+        /// [demo]
+        /// delay: Ticks = 2sec
+        /// result = ${ self.delay.count() } # 40L
+        /// ```
+        ///
+        /// @return the number of base units, in the base type of the quantity
+        #[intrinsic]
+        fn count(self) -> Q::Base;
+    }
+}

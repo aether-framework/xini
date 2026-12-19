@@ -1,0 +1,98 @@
+#xini 1.1
+#module xini.prelude
+//! Stopping a script on purpose, and looking at a value while writing one.
+//!
+//! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected.
+
+script {
+    /// Does nothing when `cond` is `true` and stops the evaluation with `msg` otherwise.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 4
+    /// used = ${ assert(self.workers > 0, "at least one worker"); self.workers } # 4
+    /// ```
+    ///
+    /// @param cond what has to hold
+    /// @param msg the message when it does not
+    /// @trap XINI3009 with the message `msg`, when `cond` is `false`
+    #[intrinsic]
+    pub fn assert(cond: bool, msg: string);
+
+    /// Stops the evaluation with `msg`.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// mode: string = "fast"
+    /// workers = ${ if self.mode == "fast" { 8 } else { fail("unknown mode") } } # 8
+    /// ```
+    ///
+    /// @param msg the message of the error
+    /// @trap XINI3009 always, with the message `msg`
+    #[intrinsic]
+    pub fn fail(msg: string) -> never;
+
+    /// Marks code that is not written yet. Stops the evaluation when it is reached.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// scaling: bool = false
+    /// workers = ${ if self.scaling { todo() } else { 4 } } # 4
+    /// ```
+    ///
+    /// @trap XINI3009 always, with the message "not yet implemented"
+    #[intrinsic]
+    pub fn todo() -> never;
+
+    /// Marks code that can never run. Stops the evaluation when it runs after all.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 5
+    /// parity = ${ match self.workers % 2 { 0 => "even", 1 => "odd", _ => unreachable() } } # "odd"
+    /// ```
+    ///
+    /// @trap XINI3009 always, with the message "unreachable code was reached"
+    #[intrinsic]
+    pub fn unreachable() -> never;
+
+    /// Hands the text of `x` to the receiver that the host installed for debugging. Without a receiver the call only
+    /// evaluates `x`.
+    ///
+    /// In a `secret` script the receiver gets `***`. The result of a script never depends on this call.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 4
+    /// twice = ${ debug(self.workers); self.workers * 2 } # 8
+    /// ```
+    ///
+    /// @param x the value to show
+    #[intrinsic]
+    pub fn debug<T: data>(x: T);
+}

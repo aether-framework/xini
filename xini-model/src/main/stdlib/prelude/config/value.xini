@@ -1,0 +1,24 @@
+#xini 1.1
+#module xini.prelude
+//! Values whose type is known only at run time.
+
+script {
+    /// A value whose type is known only at run time, as [Section::get] returns it.
+    ///
+    /// `Int` holds every integer up to 64 bits with a sign, `UInt` a `u64`, `Float` both float types. `Other` holds the
+    /// text of a value of any other type.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// port: int = 80
+    /// found = ${ match self.get("port") { Some(Value::Int(p)) => p, _ => 0L } } # 80L
+    /// ```
+    #[intrinsic]
+    pub enum Value {
+        Bool(bool), Int(long), UInt(u64), Float(double), Char(char), Text(string), Duration(duration), Size(size),
+        List(List<Value>), Map(Map<string, Value>), Other(string),
+    }
+}

@@ -1,0 +1,19 @@
+#xini 1.1
+#module xini.prelude
+//! The type of code that does not go on.
+
+script {
+    /// The type without a value. [fail()], `return`, `break` and `continue` have it, so they may stand where any other
+    /// type is expected.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 4
+    /// used = ${ if self.workers > 0 { self.workers } else { fail("no worker") } } # 4
+    /// ```
+    #[intrinsic]
+    pub type never;
+}

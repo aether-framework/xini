@@ -1,0 +1,42 @@
+#xini 1.1
+#module xini.clock
+#![stable(version = "1.0")]
+//! The current time.
+//!
+//! A file asks for it with `extern clock;`, and the host must grant it. Two calls can give different values.
+
+script {
+    /// Returns the current date and time with its offset from UTC.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern clock; }
+    ///
+    /// [demo]
+    /// year = ${ clock::now().year() }
+    /// ```
+    ///
+    /// @return the current date and time
+    /// @see unix_millis
+    #[intrinsic]
+    pub fn now() -> offsetdatetime;
+
+    /// Returns the milliseconds since 1970-01-01 00:00 UTC.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern clock; }
+    ///
+    /// [demo]
+    /// started = ${ clock::unix_millis() }
+    /// ```
+    ///
+    /// @return the number of milliseconds
+    /// @see now
+    #[intrinsic]
+    pub fn unix_millis() -> long;
+}

@@ -1,0 +1,139 @@
+#xini 1.1
+#module xini.prelude
+//! A day with a time.
+
+script {
+    /// A day with a time, without a zone.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: datetime = 2026-12-19T08:30:00
+    /// same = ${ self.x == self.x } # true
+    /// ```
+    #[intrinsic]
+    pub type datetime;
+
+    impl datetime {
+        /// Returns the year.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: datetime = 2026-12-19T08:30:15.5
+        /// result = ${ self.x.year() } # 2026
+        /// ```
+        ///
+        /// @return the year
+        #[intrinsic]
+        fn year(self) -> int;
+
+        /// Returns the month, from `1` to `12`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: datetime = 2026-12-19T08:30:15.5
+        /// result = ${ self.x.month() } # 12
+        /// ```
+        ///
+        /// @return the month
+        #[intrinsic]
+        fn month(self) -> int;
+
+        /// Returns the day of the month, from `1` to `31`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: datetime = 2026-12-19T08:30:15.5
+        /// result = ${ self.x.day() } # 19
+        /// ```
+        ///
+        /// @return the day of the month
+        #[intrinsic]
+        fn day(self) -> int;
+
+        /// Returns the hour, from `0` to `23`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: datetime = 2026-12-19T08:30:15.5
+        /// result = ${ self.x.hour() } # 8
+        /// ```
+        ///
+        /// @return the hour
+        #[intrinsic]
+        fn hour(self) -> int;
+
+        /// Returns the minute, from `0` to `59`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: datetime = 2026-12-19T08:30:15.5
+        /// result = ${ self.x.minute() } # 30
+        /// ```
+        ///
+        /// @return the minute
+        #[intrinsic]
+        fn minute(self) -> int;
+
+        /// Returns the second, from `0` to `59`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: datetime = 2026-12-19T08:30:15.5
+        /// result = ${ self.x.second() } # 15
+        /// ```
+        ///
+        /// @return the second
+        #[intrinsic]
+        fn second(self) -> int;
+
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: datetime = 2026-12-19T08:30:15.5
+        /// result = ${ self.x.nanosecond() } # 500000000
+        /// ```
+        ///
+        /// @return the part of the second in nanoseconds
+        #[intrinsic]
+        fn nanosecond(self) -> int;
+    }
+}

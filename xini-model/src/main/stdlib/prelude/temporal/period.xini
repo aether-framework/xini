@@ -1,0 +1,71 @@
+#xini 1.1
+#module xini.prelude
+//! Lengths in days, months and years.
+
+script {
+    /// A length in years, months and days. It has no order, because a month has no fixed length.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: period = P1M
+    /// same = ${ self.x == self.x } # true
+    /// ```
+    #[intrinsic]
+    pub type period;
+
+    impl period {
+        /// Returns the years of the period as written. Months are not turned into years and days not into months.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: period = P1Y2M3D
+        /// result = ${ self.x.years() } # 1
+        /// ```
+        ///
+        /// @return the number of years
+        #[intrinsic]
+        fn years(self) -> int;
+
+        /// Returns the months of the period as written. Months are not turned into years and days not into months.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: period = P1Y2M3D
+        /// result = ${ self.x.months() } # 2
+        /// ```
+        ///
+        /// @return the number of months
+        #[intrinsic]
+        fn months(self) -> int;
+
+        /// Returns the days of the period as written. Months are not turned into years and days not into months.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: period = P1Y2M3D
+        /// result = ${ self.x.days() } # 3
+        /// ```
+        ///
+        /// @return the number of days
+        #[intrinsic]
+        fn days(self) -> int;
+    }
+}

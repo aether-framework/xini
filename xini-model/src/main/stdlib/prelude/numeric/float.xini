@@ -1,0 +1,446 @@
+#xini 1.1
+#module xini.prelude
+//! The two floating-point types.
+
+script {
+    /// A 32-bit floating-point number (IEEE 754 binary32).
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: float = 1.5
+    /// twice = ${ self.x + self.x } # 3.0F
+    /// ```
+    #[intrinsic]
+    pub type float;
+
+    /// A 64-bit floating-point number (IEEE 754 binary64). A literal such as `1.5` has this type.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: double = 1.5
+    /// twice = ${ self.x * 2.0 } # 3.0
+    /// ```
+    #[intrinsic]
+    pub type double;
+
+    /// The width name of `float`; both names mean the same type.
+    pub type f32 = float;
+
+    /// The width name of `double`; both names mean the same type.
+    pub type f64 = double;
+
+    impl<T: float> T {
+        /// Returns the value without its sign.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = -1.5
+        /// result = ${ self.x.abs() } # 1.5
+        /// ```
+        ///
+        /// @return the absolute value
+        #[intrinsic]
+        fn abs(self) -> Self;
+
+        /// Returns `-1.0` for a negative number and `1.0` for a positive one.
+        ///
+        /// Zero and `NaN` are returned as they are.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = -2.5
+        /// result = ${ self.x.signum() } # -1.0
+        /// ```
+        ///
+        /// @return the sign as a number
+        #[intrinsic]
+        fn signum(self) -> Self;
+
+        /// Rounds down to a whole number.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = -1.5
+        /// result = ${ self.x.floor() } # -2.0
+        /// ```
+        ///
+        /// @return the largest whole number that is not greater
+        #[intrinsic]
+        fn floor(self) -> Self;
+
+        /// Rounds up to a whole number.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 1.2
+        /// result = ${ self.x.ceil() } # 2.0
+        /// ```
+        ///
+        /// @return the smallest whole number that is not smaller
+        #[intrinsic]
+        fn ceil(self) -> Self;
+
+        /// Rounds to the nearest whole number; a half is rounded away from zero.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 2.5
+        /// result = ${ self.x.round() } # 3.0
+        /// ```
+        ///
+        /// @return the rounded number
+        #[intrinsic]
+        fn round(self) -> Self;
+
+        /// Rounds to the nearest whole number; a half is rounded to the even one.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 2.5
+        /// result = ${ self.x.round_even() } # 2.0
+        /// ```
+        ///
+        /// @return the rounded number
+        #[intrinsic]
+        fn round_even(self) -> Self;
+
+        /// Drops the part after the decimal point.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = -1.7
+        /// result = ${ self.x.trunc() } # -1.0
+        /// ```
+        ///
+        /// @return the whole part
+        #[intrinsic]
+        fn trunc(self) -> Self;
+
+        /// Returns the square root. A negative number gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 9.0
+        /// result = ${ self.x.sqrt() } # 3.0
+        /// ```
+        ///
+        /// @return the square root
+        #[intrinsic]
+        fn sqrt(self) -> Self;
+
+        /// Returns the value raised to the power `e`.
+        ///
+        /// A result that is too large is infinite, and a negative value with a fractional exponent gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 2.0
+        /// result = ${ self.x.pow(0.5) * self.x.pow(0.5) > 1.99 } # true
+        /// ```
+        ///
+        /// @param e the exponent
+        /// @return the power
+        #[intrinsic]
+        fn pow(self, e: Self) -> Self;
+
+        /// Returns `e`, the base of the natural logarithm, raised to the power of the value.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 0.0
+        /// result = ${ self.x.exp() } # 1.0
+        /// ```
+        ///
+        /// @return the power of `e`
+        #[intrinsic]
+        fn exp(self) -> Self;
+
+        /// Returns the natural logarithm.
+        ///
+        /// Zero gives minus infinity and a negative number gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 1.0
+        /// result = ${ self.x.ln() } # 0.0
+        /// ```
+        ///
+        /// @return the logarithm to the base `e`
+        #[intrinsic]
+        fn ln(self) -> Self;
+
+        /// Returns the logarithm to the base 2.
+        ///
+        /// Zero gives minus infinity and a negative number gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 8.0
+        /// result = ${ self.x.log2() } # 3.0
+        /// ```
+        ///
+        /// @return the logarithm to the base 2
+        #[intrinsic]
+        fn log2(self) -> Self;
+
+        /// Returns the logarithm to the base 10.
+        ///
+        /// Zero gives minus infinity and a negative number gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 1000.0
+        /// result = ${ self.x.log10() } # 3.0
+        /// ```
+        ///
+        /// @return the logarithm to the base 10
+        #[intrinsic]
+        fn log10(self) -> Self;
+
+        /// Returns the sine of an angle in radians. An infinite value gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 0.0
+        /// result = ${ self.x.sin() } # 0.0
+        /// ```
+        ///
+        /// @return the sine
+        #[intrinsic]
+        fn sin(self) -> Self;
+
+        /// Returns the cosine of an angle in radians. An infinite value gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 0.0
+        /// result = ${ self.x.cos() } # 1.0
+        /// ```
+        ///
+        /// @return the cosine
+        #[intrinsic]
+        fn cos(self) -> Self;
+
+        /// Returns the tangent of an angle in radians. An infinite value gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 0.0
+        /// result = ${ self.x.tan() } # 0.0
+        /// ```
+        ///
+        /// @return the tangent
+        #[intrinsic]
+        fn tan(self) -> Self;
+
+        /// Returns the angle in radians whose sine is the value. A value outside `-1.0` to `1.0` gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 0.0
+        /// result = ${ self.x.asin() } # 0.0
+        /// ```
+        ///
+        /// @return the angle, from -π/2 to π/2
+        #[intrinsic]
+        fn asin(self) -> Self;
+
+        /// Returns the angle in radians whose cosine is the value. A value outside `-1.0` to `1.0` gives `NaN`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 1.0
+        /// result = ${ self.x.acos() } # 0.0
+        /// ```
+        ///
+        /// @return the angle, from 0 to π
+        #[intrinsic]
+        fn acos(self) -> Self;
+
+        /// Returns the angle in radians whose tangent is the value.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 0.0
+        /// result = ${ self.x.atan() } # 0.0
+        /// ```
+        ///
+        /// @return the angle, from -π/2 to π/2
+        #[intrinsic]
+        fn atan(self) -> Self;
+
+        /// Returns the angle in radians of the point with the height `self` and the distance `x` to the right.
+        ///
+        /// Other than [float::atan] it knows in which quarter the point lies.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// y: double = 0.0
+        /// result = ${ self.y.atan2(1.0) } # 0.0
+        /// ```
+        ///
+        /// @param x the coordinate to the right
+        /// @return the angle, from -π to π
+        #[intrinsic]
+        fn atan2(self, x: Self) -> Self;
+
+        /// Returns whether the value is `NaN`, the result of a calculation without an answer.
+        ///
+        /// `NaN` does not equal itself, so `x == x` cannot replace a missing check with this method by accident.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = -1.0
+        /// result = ${ self.x.sqrt().is_nan() } # true
+        /// ```
+        ///
+        /// @return `true` for `NaN`
+        #[intrinsic]
+        fn is_nan(self) -> bool;
+
+        /// Returns whether the value is an ordinary number, neither `NaN` nor infinite.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 1.5
+        /// result = ${ self.x.is_finite() } # true
+        /// ```
+        ///
+        /// @return `true` for an ordinary number
+        #[intrinsic]
+        fn is_finite(self) -> bool;
+
+        /// Returns whether the value is plus or minus infinity.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: double = 1.0
+        /// result = ${ (self.x / 0.0).is_infinite() } # true
+        /// ```
+        ///
+        /// @return `true` for an infinite value
+        #[intrinsic]
+        fn is_infinite(self) -> bool;
+    }
+}

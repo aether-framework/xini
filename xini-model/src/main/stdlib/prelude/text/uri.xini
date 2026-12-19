@@ -1,0 +1,18 @@
+#xini 1.1
+#module xini.prelude
+//! Addresses.
+
+script {
+    /// An address in the form of RFC 3986, checked when the file loads and kept as text. Nothing connects to it.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// site: uri = "https://example.org/a"
+    /// text = ${ self.site.to_string() } # "https://example.org/a"
+    /// ```
+    #[intrinsic]
+    pub type uri;
+}

@@ -1,0 +1,32 @@
+#xini 1.1
+#module xini.prelude
+//! Numbers without a fixed size. Scripts read, compare and print them; they have no arithmetic yet.
+
+script {
+    /// A whole number of any size. A key declares the type; a literal alone never has it.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: bigint = 123456789012345678901234567890
+    /// text = ${ self.x.to_string() } # "123456789012345678901234567890"
+    /// ```
+    #[intrinsic]
+    pub type bigint;
+
+    /// A decimal number of any size that keeps its scale: `1.50` stays `1.50`. A key declares the type; a literal alone
+    /// never has it.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// price: decimal = 1.50
+    /// text = ${ self.price.to_string() } # "1.50"
+    /// ```
+    #[intrinsic]
+    pub type decimal;
+}

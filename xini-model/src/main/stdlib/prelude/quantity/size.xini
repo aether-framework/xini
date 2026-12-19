@@ -1,0 +1,75 @@
+#xini 1.1
+#module xini.prelude
+//! Amounts of data.
+
+script {
+    /// An amount of data, counted in bytes. It is never negative.
+    /// Its units are `B`, then `KB`, `MB`, `GB`, `TB` and `PB` in steps of 1000, and `KiB`, `MiB`, `GiB`, `TiB` and `PiB`
+    /// in steps of 1024: `8MiB`, or `n.MiB` for a number `n`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// buffer: size = 8MiB
+    /// twice = ${ self.buffer * 2 } # 16MiB
+    /// ```
+    #[intrinsic]
+    pub type size;
+
+    impl size {
+        /// No data at all.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ size::ZERO.as_bytes() } # 0L
+        /// ```
+        #[intrinsic]
+        const ZERO: Self;
+
+        /// The smallest size, which is [size::ZERO].
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ size::MIN == size::ZERO } # true
+        /// ```
+        #[intrinsic]
+        const MIN: Self;
+
+        /// The largest size.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ size::MAX > 1GiB } # true
+        /// ```
+        #[intrinsic]
+        const MAX: Self;
+
+        /// Returns the size in bytes.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// b: size = 4KiB
+        /// result = ${ self.b.as_bytes() } # 4096L
+        /// ```
+        ///
+        /// @return the number of bytes
+        #[intrinsic]
+        fn as_bytes(self) -> long;
+    }
+}
