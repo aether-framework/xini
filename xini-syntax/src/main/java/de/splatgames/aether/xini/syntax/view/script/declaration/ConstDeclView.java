@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.syntax.internal.NodeAccess;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -72,6 +73,21 @@ public record ConstDeclView(@NotNull SyntaxNode syntax) implements ScriptItemVie
     }
 
     /**
+     * Returns direct library attributes of the form {@code #[name]} in document order.
+     *
+     * <p>Only library files have them.
+     *
+     * @return a fresh unmodifiable attribute list
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    @Contract(value = "-> new", pure = true)
+    public @Unmodifiable List<LibraryAttributeView> libraryAttributes() {
+        return NodeAccess.children(this.syntax, LibraryAttributeView.TYPE);
+    }
+
+    /**
      * Reports whether direct public visibility is present.
      *
      * @return whether {@code pub} is present
@@ -106,7 +122,7 @@ public record ConstDeclView(@NotNull SyntaxNode syntax) implements ScriptItemVie
     /**
      * Returns the initializer expression.
      *
-     * @return value, or {@code null} under recovery
+     * @return value, or {@code null} under recovery and for a library constant without a value
      */
     @Nullable
     @Contract(pure = true)

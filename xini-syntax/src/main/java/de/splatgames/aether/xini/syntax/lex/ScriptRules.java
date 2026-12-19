@@ -103,6 +103,20 @@ final class ScriptRules {
             .minus(CharClass.of("\"'/()[]{},;:.=<>+-*%&|^!?@#$"));
 
     /**
+     * Whether a number sign directly before a left bracket begins a library attribute.
+     */
+    private final boolean library;
+
+    /**
+     * Creates the script token rules of one lexer.
+     *
+     * @param library whether the attributes of library files are accepted
+     */
+    ScriptRules(final boolean library) {
+        this.library = library;
+    }
+
+    /**
      * Scans one token that starts on a script frame.
      *
      * @param cx active lexer context
@@ -153,6 +167,10 @@ final class ScriptRules {
             cx.flag(TokenFlags.MALFORMED);
             this.changeDepth(frame, cx, 1);
             return XiniKind.ERROR_TOKEN;
+        }
+        if (this.library && current == '#' && cx.peek(1) == '[') {
+            cx.advance();
+            return XiniKind.HASH;
         }
         if (current == '#') {
             cx.eatWhile(LINE_BODY);
