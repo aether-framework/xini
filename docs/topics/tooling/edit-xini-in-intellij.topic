@@ -79,7 +79,9 @@
             the libraries of a Java project: <code>xini:prelude</code>, <code>xini:clock</code>,
             <code>xini:env</code> and <code>xini:random</code>. The entries appear once the project contains a
             <path>.xini</path> file that the IDE has indexed, or once you open one.</p>
-        <p>Go to declaration on a built-in name opens the file that declares it. In a library file you find colors, folding,
+        <p>The following script calls <code>clamp</code>, which XINI brings along.</p>
+        <code-block lang="ini" src="samples/lg-script-syntax-section-example.xini"/>
+        <p>Go to declaration on <code>clamp</code> opens the file that declares it. In a library file you find colors, folding,
             quick documentation and go to declaration. These files are read-only and come with the plugin, so they always
             match the bundled server. Find usages and the <control>Structure</control> tool window do not cover them.</p>
     </chapter>

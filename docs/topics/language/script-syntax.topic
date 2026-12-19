@@ -202,8 +202,9 @@
         </table>
         <p>An attribute such as <code>@deprecated("use g")</code> or <code>@allow("unused")</code> stands before an
             item. <code>@allow("unused")</code> silences the editor's warning <code>XINI2801</code> and the grey mark
-            <code>XINI7202</code> for that item and everything inside it; the compiler and the command line still report
-            <code>XINI2801</code>, and no other warning reads <code>@allow</code> yet. The cases of <code>use</code> and <code>extern</code> in this table report errors, because their modules
+            <code>XINI7202</code> for that item and everything inside it. The compiler and the command line still report
+            <code>XINI2801</code>, and no other warning reads <code>@allow</code> yet.</p>
+        <p>The cases of <code>use</code> and <code>extern</code> in this table report errors, because their modules
             and host bindings do not exist. What a host grants is part of
             <a href="script-security.topic" anchor="capabilities">Script security</a>.</p>
         <p>The following table lists the item mistakes.</p>

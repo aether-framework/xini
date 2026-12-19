@@ -5,6 +5,7 @@ commands/explain.sh	command	xini-cli/src/test/java/de/splatgames/aether/xini/cli
 commands/export-json.sh	command	xini-cli/src/test/java/de/splatgames/aether/xini/cli/ExportCommandTest.java	1	1	71
 commands/format-check.sh	command	xini-cli/src/test/java/de/splatgames/aether/xini/cli/FormatCommandTest.java	1	1	44
 commands/format.sh	command	xini-cli/src/test/java/de/splatgames/aether/xini/cli/FormatCommandTest.java	1	1	36
+commands/lsp-socket.sh	command	xini-lsp/src/main/java/de/splatgames/aether/xini/lsp/XiniServer.java	1	1	36
 commands/lsp-start.sh	command	editors/intellij/src/test/java/de/splatgames/aether/xini/intellij/XiniServerLocationTest.java	1	1	30
 commands/maven-validate.sh	command	xini-examples/src/test/java/de/splatgames/aether/xini/examples/scenario/maven/ConfigCheckBuildTest.java	1	1	12
 commands/migrate-server.sh	command	xini-examples/src/test/java/de/splatgames/aether/xini/examples/howto/HowToSamplesTest.java	1	1	64
