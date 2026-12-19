@@ -1,0 +1,171 @@
+===
+collections
+:ok
+===
+#xini 1.1
+#scripts allow
+[t]
+list = ${ [80, 443].to_string() }
+list_empty = ${ { let l: List<int> = []; l.to_string() } }
+list_nested = ${ [[1], [2, 3]].to_string() }
+map = ${ ["a": 1].to_string() }
+map_order = ${ ["b": 1, "a": 2].to_string() }
+map_empty = ${ { let m: Map<string, int> = [:]; m.to_string() } }
+tuple = ${ (1, "a").to_string() }
+nothing = ${ ().to_string() }
+---
+t.list = string [80, 443]
+t.list_empty = string []
+t.list_nested = string [[1], [2, 3]]
+t.map = string ["a": 1]
+t.map_order = string ["b": 1, "a": 2]
+t.map_empty = string [:]
+t.tuple = string (1, "a")
+t.nothing = string ()
+===
+declared-types
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    struct Point { x: int, y: int }
+    struct Empty { }
+    enum Mode { Fast, Slow }
+    enum Danger { None, Deadly(string) }
+    enum Shape { Rect { w: int } }
+    fn check(n: int) -> boolean { true }
+    fn note(n: int) { }
+}
+[t]
+struct = ${ Point { y: 2, x: 1 }.to_string() }
+struct_empty = ${ Empty {}.to_string() }
+variant = ${ Mode::Fast.to_string() }
+variant_tuple = ${ Danger::Deadly("lava").to_string() }
+variant_struct = ${ Shape::Rect { w: 1 }.to_string() }
+function = ${ check.to_string() }
+function_without_result = ${ note.to_string() }
+function_in_list = ${ [check].to_string() }
+closure = ${ (|n: int| n > 1).to_string() }
+---
+t.struct = string Point { x: 1, y: 2 }
+t.struct_empty = string Empty {}
+t.variant = string Mode::Fast
+t.variant_tuple = string Danger::Deadly("lava")
+t.variant_struct = string Shape::Rect { w: 1 }
+t.function = string fn(int) -> boolean
+t.function_without_result = string fn(int)
+t.function_in_list = string [fn(int) -> boolean]
+t.closure = string fn(int) -> boolean
+===
+options-and-results
+:ok
+===
+#xini 1.1
+#scripts allow
+[t]
+some = ${ Some(1).to_string() }
+none = ${ { let n: int? = None; n.to_string() } }
+some_some = ${ Some(Some(1)).to_string() }
+some_none = ${ { let n: (int?)? = Some(None); n.to_string() } }
+ok = ${ { let r: Result<int, string> = Ok(1); r.to_string() } }
+err = ${ { let r: Result<int, string> = Err("no"); r.to_string() } }
+---
+t.some = string Some(1)
+t.none = string None
+t.some_some = string Some(Some(1))
+t.some_none = string Some(None)
+t.ok = string Ok(1)
+t.err = string Err("no")
+===
+inner-scalars
+:ok
+===
+#xini 1.1
+#scripts allow
+unit Cents: long { cent = 1 }
+[t]
+quote = ${ ["a\"b"].to_string() }
+controls = ${ ["\\\n\r\t\u{1F}"].to_string() }
+other_text = ${ ["é😀'$"].to_string() }
+char = ${ "ab".chars().to_string() }
+quantity = ${ [2499cent].to_string() }
+duration = ${ [1s].to_string() }
+double = ${ [1.5].to_string() }
+boolean = ${ [true].to_string() }
+outer_text = ${ "a\"b".to_string() }
+number = ${ 1.to_string() }
+---
+t.quote = string ["a\\"b"]
+t.controls = string ["\\\\\\n\\r\\t\\u{1F}"]
+t.other_text = string ["é😀'$"]
+t.char = string ["a", "b"]
+t.quantity = string [2499cent]
+t.duration = string [1s]
+t.double = string [1.5]
+t.boolean = string [true]
+t.outer_text = string a"b
+t.number = string 1
+===
+dynamic-values
+:ok
+===
+#xini 1.1
+#scripts allow
+[d]
+n: int = 1
+xs: List<int> = [1]
+m: Map<string, string> = {a = "b"}
+[server.tls]
+v: int = 1
+["a.b"]
+v: int = 1
+[t]
+int = ${ root.get("d.n").to_string() }
+list = ${ root.get("d.xs").to_string() }
+map = ${ root.get("d.m").to_string() }
+missing = ${ root.get("d.no").to_string() }
+---
+t.int = string Some(Value::Int(1))
+t.list = string Some(Value::List([Value::Int(1)]))
+t.map = string Some(Value::Map(["a": Value::Text("b")]))
+t.missing = string None
+===
+sections
+:ok
+===
+#xini 1.1
+#scripts allow
+[d]
+n: int = 1
+xs: List<int> = [1]
+m: Map<string, string> = {a = "b"}
+[server.tls]
+v: int = 1
+["a.b"]
+v: int = 1
+[t]
+path = ${ root.server.tls.to_string() }
+quoted = ${ root."a.b".to_string() }
+whole = ${ root.to_string() }
+own = ${ self.to_string() }
+in_list = ${ [root.server].to_string() }
+---
+t.path = string [server.tls]
+t.quoted = string ["a.b"]
+t.whole = string []
+t.own = string [t]
+t.in_list = string [[server]]
+===
+a-section-reads-no-key
+:ok
+===
+#xini 1.1
+#scripts allow
+[s]
+bad: int = ${ 1 / (1 - 1) }
+[t]
+a = ${ root.s.to_string() }
+---
+s.bad ! XINI3002 [s.bad]
+t.a = string [s]

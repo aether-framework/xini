@@ -213,7 +213,7 @@ class ConfigurationCostTest {
         final Diagnostics diagnostics = Diagnostics.create();
         final Budget budget = Budget.builder().build();
         new ReadCollector(loads.load().key().root(), XiniPath.of("t"), false, false, loads.table(),
-                loads.scopes(), diagnostics, budget).collect(Objects.requireNonNull(script.node(), "node"));
+                loads.scopes(), diagnostics, budget, 0).collect(Objects.requireNonNull(script.node(), "node"));
         assertThat(budget.steps()).isLessThan(200_000L);
         return String.join(",", diagnostics.snapshot().iterator().next().notes().stream()
                 .map(note -> note.message().toPlainString()).toList()) + " " + diagnostics.snapshot().size();

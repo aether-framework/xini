@@ -16,14 +16,19 @@
 
 package de.splatgames.aether.xini.script.type;
 
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
+import de.splatgames.aether.xini.script.hir.ValueVariant;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -56,8 +61,13 @@ class BuiltinSignaturesTest {
             expected = new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
         }
 
-        assertThat(TABLE.all().stream().map(BuiltinSignature::text).toList()).containsExactlyElementsOf(expected);
-        assertThat(TABLE.all()).hasSize(192);
+        assertThat(expected).hasSize(192);
+        assertThat(TABLE.all().stream().filter(signature -> signature.minor() == 0).map(BuiltinSignature::text)
+                .toList()).containsExactlyElementsOf(expected);
+        assertThat(TABLE.all().stream().filter(signature -> signature.minor() != 0)
+                .map(signature -> signature.minor() + " " + signature.text()).toList())
+                .containsExactly("1 Any.to_string() -> string", "1 Any.type_name() -> string");
+        assertThat(TABLE.all()).hasSize(194);
     }
 
     @Test
@@ -108,9 +118,116 @@ class BuiltinSignaturesTest {
                 CheckType.mapOf(CheckType.STRING, CheckType.INT), CheckType.optionalOf(CheckType.INT),
                 CheckType.resultOf(CheckType.INT, CheckType.STRING));
         for (final CheckType type : types) {
-            assertThat(TABLE.all().stream().filter(signature -> signature.receiver().accepts(type))
+            assertThat(TABLE.all().stream().filter(signature -> signature.minor() == 0)
+                    .filter(signature -> signature.receiver().accepts(type))
                     .map(BuiltinSignature::name).toList()).as(type.name()).isNotEmpty().doesNotHaveDuplicates();
+            assertThat(TABLE.members(type, 1)).as(type.name()).extracting(BuiltinSignature::name)
+                    .contains("to_string", "type_name").isSorted().doesNotHaveDuplicates();
         }
+    }
+
+    @Test
+    @DisplayName("a lookup skips what a newer version introduced, and a nearer receiver comes before Any")
+    void respectsTheMinorVersion() {
+        final CheckType list = CheckType.listOf(CheckType.INT);
+
+        assertAll(
+                () -> assertThat(TABLE.member(list, "to_string")).isNull(),
+                () -> assertThat(TABLE.member(list, "to_string", 0)).isNull(),
+                () -> assertThat(TABLE.member(list, "to_string", 1).id()).isEqualTo("Any.to_string"),
+                () -> assertThat(TABLE.member(list, "to_string", 7).id()).isEqualTo("Any.to_string"),
+                () -> assertThat(TABLE.member(CheckType.INT, "to_string", 1).id()).isEqualTo("displayable.to_string"),
+                () -> assertThat(TABLE.member(CheckType.INT, "type_name", 1).id()).isEqualTo("Any.type_name"),
+                () -> assertThat(TABLE.member(CheckType.UNIT, "type_name", 1).id()).isEqualTo("Any.type_name"),
+                () -> assertThat(TABLE.member(CheckType.ERROR, "to_string", 1)).isNull(),
+                () -> assertThat(TABLE.member(CheckType.NEVER, "to_string", 1)).isNull(),
+                () -> assertThat(TABLE.member(CheckType.INT, "MAX", 1)).isNull(),
+                () -> assertThat(TABLE.find("Any.to_string").minor()).isEqualTo(1),
+                () -> assertThat(BuiltinSignature.Receiver.ANY.bind(CheckType.UNIT))
+                        .isEqualTo(Map.of("Self", CheckType.UNIT)),
+                () -> assertThatIllegalArgumentException().isThrownBy(() -> TABLE.member(list, "len", -1))
+                        .withMessage("minor must not be negative: -1"),
+                () -> assertThatIllegalArgumentException().isThrownBy(() -> TABLE.members(list, -1)),
+                () -> assertThatIllegalArgumentException().isThrownBy(() -> TABLE.functions(-1)));
+    }
+
+    @Test
+    @DisplayName("the members, constants and functions are listed by name")
+    void listsByName() {
+        final CheckType bool = CheckType.BOOLEAN;
+
+        assertAll(
+                () -> assertThat(TABLE.members(bool, 0)).extracting(BuiltinSignature::id)
+                        .containsExactly("displayable.to_string"),
+                () -> assertThat(TABLE.members(bool, 1)).extracting(BuiltinSignature::id)
+                        .containsExactly("displayable.to_string", "Any.type_name"),
+                () -> assertThat(TABLE.members(CheckType.ERROR, 1)).isEmpty(),
+                () -> assertThat(TABLE.constants(CheckType.INT)).extracting(BuiltinSignature::id)
+                        .containsExactly("integer.BITS", "integer.MAX", "integer.MIN"),
+                () -> assertThat(TABLE.constants(CheckType.STRING)).isEmpty(),
+                () -> assertThat(TABLE.functions(0)).extracting(BuiltinSignature::name).containsExactly("assert",
+                        "clamp", "debug", "fail", "max", "min", "todo", "unreachable"),
+                () -> assertThat(TABLE.functions(0)).isUnmodifiable(),
+                () -> assertThat(TABLE.members(bool, 1)).isUnmodifiable(),
+                () -> assertThat(TABLE.constants(CheckType.INT)).isUnmodifiable());
+    }
+
+    @Test
+    @DisplayName("a type leads to its declaration, and a type of a file to none")
+    void findsTypeDeclarations() {
+        assertAll(
+                () -> assertThat(TABLE.typeDeclaration("int")).isNotEqualTo(TABLE.typeDeclaration("i32")),
+                () -> assertThat(sourceOf(TABLE.typeDeclaration("i32"))).isEqualTo("xini:prelude/numeric/integer"),
+                () -> assertThat(sourceOf(TABLE.typeDeclaration("Option"))).isEqualTo("xini:prelude/outcome/option"),
+                () -> assertThat(sourceOf(TABLE.typeDeclaration("Any"))).isEqualTo("xini:prelude/core/any"),
+                () -> assertThat(TABLE.typeDeclaration("Server")).isNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.INT)).isSameAs(TABLE.typeDeclaration("int")),
+                () -> assertThat(TABLE.declarationOf(CheckType.BOOLEAN)).isSameAs(TABLE.typeDeclaration("boolean")),
+                () -> assertThat(TABLE.declarationOf(CheckType.of(XiniType.PATH)))
+                        .isSameAs(TABLE.typeDeclaration("path")).isNotNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.listOf(CheckType.UNIT)))
+                        .isSameAs(TABLE.typeDeclaration("List")).isNotNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.mapOf(CheckType.STRING, CheckType.INT)))
+                        .isSameAs(TABLE.typeDeclaration("Map")).isNotNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.resultOf(CheckType.INT, CheckType.INT)))
+                        .isSameAs(TABLE.typeDeclaration("Result")).isNotNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.optionalOf(CheckType.INT)))
+                        .isSameAs(TABLE.typeDeclaration("Option")).isNotNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.SECTION)).isSameAs(TABLE.typeDeclaration("Section"))
+                        .isNotNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.VALUE)).isSameAs(TABLE.typeDeclaration("Value"))
+                        .isNotNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.NEVER)).isSameAs(TABLE.typeDeclaration("never"))
+                        .isNotNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.UNIT)).isNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.ERROR)).isNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.functionOf(List.of(), CheckType.INT))).isNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.of(XiniType.named("Option")))).isNull(),
+                () -> assertThat(TABLE.declarationOf(CheckType.of(XiniType.quantity("Any", XiniType.LONG,
+                        List.of(XiniUnit.of("t", 1)))))).isNull());
+    }
+
+    @Test
+    @DisplayName("a constructor and a member of every quantity type lead to their declaration")
+    void findsConstructorsAndQuantityMembers() {
+        assertAll(
+                () -> assertThat(BuiltinRows.of(BuiltinRow.Kind.VARIANT)).extracting(BuiltinRow::name)
+                        .filteredOn(name -> !List.of("Some", "None", "Ok", "Err").contains(name))
+                        .containsExactlyInAnyOrderElementsOf(Arrays.stream(ValueVariant.values())
+                                .map(ValueVariant::text).toList()),
+                () -> assertThat(sourceOf(TABLE.constructorDeclaration("Some")))
+                        .isEqualTo("xini:prelude/outcome/option"),
+                () -> assertThat(TABLE.constructorDeclaration("Err").range())
+                        .isEqualTo(TABLE.typeDeclaration("Result").range()),
+                () -> assertThat(sourceOf(TABLE.constructorDeclaration("Int"))).isEqualTo("xini:prelude/config/value"),
+                () -> assertThat(TABLE.constructorDeclaration("Value::Int")).isNull(),
+                () -> assertThat(BuiltinRows.of(BuiltinRow.Kind.QUANTITY)).extracting(BuiltinRow::name)
+                        .containsExactlyInAnyOrder("ZERO", "MIN", "MAX", "count"),
+                () -> assertThat(sourceOf(TABLE.quantityMember("count"))).isEqualTo("xini:prelude/quantity/quantity"),
+                () -> assertThat(TABLE.quantityMember("to")).isNull(),
+                () -> assertThat(TABLE.find("quantity.count")).isNull(),
+                () -> assertThat(sourceOf(TABLE.find("List.push").declaration()))
+                        .isEqualTo("xini:prelude/collections/list"));
     }
 
     @Test
@@ -210,13 +327,56 @@ class BuiltinSignaturesTest {
                 "List.len() -> int int", "List.len( -> int", "List.f<T>() -> T", "List.f<U: odd>() -> U",
                 "List.f(x: (T)) -> T", "List.f(x: List<T, T>) -> T", "List.f() -> int where U: ord",
                 "integer: MAX: Self", "integer: const MAX", "mut integer: const MAX: Self")) {
-            assertThatIllegalStateException().as(row).isThrownBy(() -> SignatureParser.parse(row))
+            assertThatIllegalStateException().as(row)
+                    .isThrownBy(() -> SignatureParser.parse(row(BuiltinRow.Kind.METHOD, row)))
                     .withMessageEndingWith("of: " + row);
         }
-        assertThatIllegalStateException().isThrownBy(() -> BuiltinSignatures.parse("""
-                        List.len() -> int
-                        List.len() -> long
-                        """)).withMessage("two built-ins have the id List.len");
+        assertThatIllegalStateException().isThrownBy(() -> new BuiltinSignatures(List.of(
+                row(BuiltinRow.Kind.METHOD, "List.len() -> int"), row(BuiltinRow.Kind.METHOD, "List.len() -> long"))))
+                .withMessage("two built-ins have the id List.len");
+        assertThatIllegalStateException().isThrownBy(() -> new BuiltinSignatures(List.of(
+                row(BuiltinRow.Kind.VARIANT, "A.One"), row(BuiltinRow.Kind.VARIANT, "B.One"))))
+                .withMessage("two declarations have the name One");
+    }
+
+    @Test
+    @DisplayName("a function of a later minor version is found only with that minor")
+    void functionsFollowTheirMinor() {
+        final BuiltinSignatures table = new BuiltinSignatures(List.of(
+                new BuiltinRow(new BuiltinDeclaration(ResourceId.parse("xini:prelude/test"), TextRange.of(0, 9),
+                        TextRange.of(4, 8)), 1, BuiltinRow.Kind.FUNCTION, "prelude.fresh() -> int")));
+
+        assertThat(table.function("fresh")).isNull();
+        assertThat(table.function("fresh", 0)).isNull();
+        assertThat(table.function("fresh", 1)).isNotNull();
+        assertThat(table.functions(0)).isEmpty();
+        assertThat(table.functions(1)).hasSize(1);
+        assertThat(table.preludeNames()).doesNotContain("fresh");
+    }
+
+    @Test
+    @DisplayName("a row of another kind than its text stops the table")
+    void rejectsOtherKinds() {
+        for (final BuiltinRow row : List.of(row(BuiltinRow.Kind.FUNCTION, "List.len() -> int"),
+                row(BuiltinRow.Kind.METHOD, "prelude.f() -> int"), row(BuiltinRow.Kind.CONSTANT, "List.len() -> int"),
+                row(BuiltinRow.Kind.METHOD, "integer: const MAX: Self"), row(BuiltinRow.Kind.TYPE, "List.len() -> int"),
+                row(BuiltinRow.Kind.METHOD, "List.first | last() -> T?"))) {
+            assertThatIllegalStateException().as(row.text()).isThrownBy(() -> SignatureParser.parse(row))
+                    .withMessageEndingWith("of: " + row.text());
+        }
+    }
+
+    @Test
+    @DisplayName("the row of a capability function gives its types")
+    void readsCapabilityRows() {
+        assertThat(SignatureParser.parseCapability(row(BuiltinRow.Kind.CAPABILITY,
+                "env::get(name: string, n: int) -> string?")).name()).isEqualTo("fn(string, int) -> string?");
+        for (final String text : List.of("clock.now() -> int", "clock::now()", "clock::now() -> T",
+                "clock::now() -> int int", "clock::now<T>(x: T) -> int")) {
+            assertThatIllegalStateException().as(text)
+                    .isThrownBy(() -> SignatureParser.parseCapability(row(BuiltinRow.Kind.CAPABILITY, text)))
+                    .withMessageEndingWith("of: " + text);
+        }
     }
 
     @Test
@@ -230,6 +390,45 @@ class BuiltinSignaturesTest {
                         .withMessage("name"),
                 () -> assertThatNullPointerException().isThrownBy(() -> TABLE.constant(null, "a"))
                         .withMessage("type"),
-                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.function(null)).withMessage("name"));
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.function(null)).withMessage("name"),
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.member(null, "a", 1))
+                        .withMessage("receiver"),
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.member(CheckType.INT, null, 1))
+                        .withMessage("name"),
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.members(null, 1))
+                        .withMessage("receiver"),
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.constants(null)).withMessage("type"),
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.typeDeclaration(null))
+                        .withMessage("writtenName"),
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.declarationOf(null))
+                        .withMessage("type"),
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.constructorDeclaration(null))
+                        .withMessage("name"),
+                () -> assertThatNullPointerException().isThrownBy(() -> TABLE.quantityMember(null))
+                        .withMessage("name"));
+    }
+
+    /**
+     * Names the library file of a declaration.
+     *
+     * @param declaration the declaration
+     * @return the written identity of the file
+     */
+    @NotNull
+    private static String sourceOf(@NotNull final BuiltinDeclaration declaration) {
+        return declaration.source().canonical();
+    }
+
+    /**
+     * Makes a row with a fixed place.
+     *
+     * @param kind kind of the row
+     * @param text the declaration
+     * @return the row
+     */
+    @NotNull
+    private static BuiltinRow row(@NotNull final BuiltinRow.Kind kind, @NotNull final String text) {
+        return new BuiltinRow(new BuiltinDeclaration(ResourceId.parse("xini:prelude/test"), TextRange.of(0, 9),
+                TextRange.of(4, 8)), 0, kind, text);
     }
 }

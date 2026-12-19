@@ -29,8 +29,6 @@ import de.splatgames.aether.xini.runtime.value.Values;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import org.jetbrains.annotations.NotNull;
 
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.util.List;
 
 /**
@@ -49,11 +47,6 @@ final class TextRows {
     @NotNull
     private static final BuiltinCost TEXT = new BuiltinCost(
             BuiltinCost.Steps.CONSTANT, BuiltinCost.Allocation.STRING);
-
-    /**
-     * Decimal digits that one binary digit is worth, rounded down.
-     */
-    private static final double DIGITS_PER_BIT = 0.30102999566398;
 
     /**
      * Prevents construction of the container.
@@ -138,7 +131,7 @@ final class TextRows {
         context.step(steps);
         final String text;
         try {
-            final long least = leastLength(carrier);
+            final long least = Values.leastTextLength(carrier);
             if (least > maxLength) {
                 // the conversion of a number takes time that grows with the square of its length
                 Charges.string(context, least, maxLength);
@@ -149,23 +142,5 @@ final class TextRows {
             throw trap.at(span);
         }
         return text;
-    }
-
-    /**
-     * Estimates the length of a text without building it.
-     *
-     * <p>The result is never greater than the length of the text. For a whole number without a sign it is the number of
-     * its digits or one less.
-     *
-     * @param carrier the value
-     * @return lower bound of the length in UTF-16 code units, or 0 for a value whose text is always short
-     */
-    private static long leastLength(@NotNull final Object carrier) {
-        final BigInteger digits = switch (carrier) {
-            case final BigInteger number -> number;
-            case final BigDecimal number -> number.unscaledValue();
-            default -> BigInteger.ZERO;
-        };
-        return digits.signum() == 0 ? 0L : 1L + (long) ((digits.abs().bitLength() - 1) * DIGITS_PER_BIT);
     }
 }

@@ -47,8 +47,11 @@ mvn -B -pl xini-lsp -am package -DskipTests
 Then test and build the plugin from this directory:
 
 ```text
-./gradlew test buildPlugin
+./gradlew test ideCheck buildPlugin
 ```
+
+The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
+`build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
 
 The installable archive is `build/distributions/xini-intellij-0.1.0.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
@@ -121,6 +124,19 @@ The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlig
 breadcrumbs, folding, quick documentation on hover, go to declaration, find usages, the occurrences of the name under
 the caret, and whole-file or selection reformatting. The server does not provide completion, rename or code actions.
 
+The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
+names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
+file. In a project with a XINI file, the library modules are listed under **External Libraries**.
+
+The build runs the bundled server once (`exportLibrary`), which writes the texts and an index of their colours, links,
+documentation and foldable parts. Both are packed into the plugin jar, below `xini-library/` and `xini-library-index/`,
+so they belong to the version of the plugin, also when `XINI_SERVER_JAR` selects another server. The IDE asks a language
+server only about files of the project, so these files are never sent to it: the plugin answers from the index. Find
+usages and the structure view do not cover them. An address without a text opens nothing. The colour element types
+of these texts are registered for plain text and are not released when the plugin is unloaded; installing or updating
+the plugin therefore asks for a restart of the IDE. A XINI file that is created, copied, moved or renamed into a
+project later also brings the library entries.
+
 Semantic highlighting relies on the file keeping the plain-text language; the XINI file type is a plain file type for
 that reason.
 
@@ -131,7 +147,9 @@ listed under **Settings | Editor | Color Scheme | XINI** with a preview of a sma
 inherits the colour of the Java element that plays the same role, so a colour scheme that colours Java colours XINI the
 same way, and a user changes an entry there only where XINI should differ from Java. The one exception is the scheme
 "GitHub Dark (Material)": it leaves several Java elements at the plain text colour, so the plugin brings its own colours
-for keys, parameters, enum names, function and method calls, module paths and attributes there.
+for keys, parameters, enum names, function and method calls, module paths and attributes there. Fields keep the plain
+text colour in that scheme, so they differ from the orange keys. A field written in short form, as in
+`Contested { hearts }`, has the colour of the local variable it stands for.
 
 The Java entries are named by their scheme names, with the same fallback the Java plugin gives them; the plugin
 loads no class of the Java plugin and does not depend on it. A scheme that colours a Java element explicitly, as
@@ -159,9 +177,11 @@ language defaults.
 | parameter, declared or read | `parameter` | `XINI_PARAMETER` | Parameter | |
 | local variable, declared or read | `variable` | `XINI_LOCAL_VARIABLE` | Local variable | |
 | `_` as a pattern or placeholder | `wildcard` | `XINI_WILDCARD` | Parameter, through `XINI_PARAMETER` | it binds no variable |
+| field of a struct or enum variant, declared, read or assigned | `field` | `XINI_FIELD` | Instance field | an entry of its own, so fields and keys can differ |
 | constant, declared or read | `variable` + `readonly` | `XINI_CONSTANT` | Constant (static final field) | a `const` is a constant |
 | built-in type (`int`, `string`, `List` ...) | `type` + `defaultLibrary` | `XINI_BUILTIN_TYPE` | Keyword | Java's primitive types are keywords |
 | quantity type, type alias | `type` | `XINI_TYPE` | Class name | |
+| type parameter (`T`), declared or used | `typeParameter` | `XINI_TYPE_PARAMETER` | Type parameter | |
 | struct | `struct` | `XINI_STRUCT` | Record name | a struct is a record of named values |
 | enum | `enum` | `XINI_ENUM` | Enum name | |
 | enum variant, declared or used | `enumMember` | `XINI_ENUM_MEMBER` | Constant (static final field) | |

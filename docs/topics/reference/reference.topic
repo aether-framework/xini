@@ -41,7 +41,7 @@
                     <a href="runtime-and-isolation-diagnostics.topic">Runtime and isolation diagnostics (XINI3001 to XINI6008)</a>
                     <a href="java-api-diagnostics.topic">Java API diagnostics (XINI3022 to XINI5063)</a>
                     <a href="save-and-export-diagnostics.topic">Save and export diagnostics (XINI4000 to XINI4105)</a>
-                    <a href="tooling-diagnostics.topic">Tooling diagnostics (XINI7000 to XINI7201)</a>
+                    <a href="tooling-diagnostics.topic">Tooling diagnostics (XINI7000 to XINI7204)</a>
                 </group>
             </links>
         </misc>

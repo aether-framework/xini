@@ -68,7 +68,29 @@ public final class ScriptParseSupport {
     public static Parsed parse(@NotNull final String text, @NotNull final SyntaxLimits limits) {
         final XiniParseOptions options = XiniParseOptions.defaults().withLimits(limits)
                 .withScriptStructure(ScriptStructure.STRUCTURED);
-        final Language language = XiniLanguage.xini(options).language();
+        return parse(text, XiniLanguage.xini(options).language());
+    }
+
+    /**
+     * Parses XINI source as a file of the standard library.
+     *
+     * @param text complete source text
+     * @return completed structured fixture
+     */
+    @NotNull
+    public static Parsed library(@NotNull final String text) {
+        return parse(text, XiniLanguage.library().language());
+    }
+
+    /**
+     * Parses XINI source with one configured language.
+     *
+     * @param text complete source text
+     * @param language configured framework language
+     * @return completed structured fixture
+     */
+    @NotNull
+    private static Parsed parse(@NotNull final String text, @NotNull final Language language) {
         final Diagnostics diagnostics = language.newDiagnostics();
         final SourceUnit unit = SourceUnit.standalone(SourceText.of("script-expression.xini", text));
         final SyntaxTree tree = language.parse(unit, diagnostics, Cancellation.NONE);

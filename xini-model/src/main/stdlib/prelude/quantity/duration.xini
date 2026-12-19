@@ -1,0 +1,110 @@
+#xini 1.1
+#module xini.prelude
+//! Lengths of time.
+
+script {
+    /// A length of time, counted in nanoseconds in a signed 64-bit number. It can be negative.
+    ///
+    /// Its units are `h`, `min`, `s`, `ms`, `us` and `ns`. A file writes `30s`, `1.5h` or `1h30min`; a script can also
+    /// write `n.s` for a whole number `n`. Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// timeout: duration = 30s
+    /// twice = ${ self.timeout * 2 } # 1min
+    /// ```
+    #[intrinsic]
+    pub type duration;
+
+    impl duration {
+        /// The duration without length.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ duration::ZERO.as_nanos() } # 0L
+        /// ```
+        #[intrinsic]
+        const ZERO: Self;
+
+        /// The smallest duration, about minus 292 years.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ duration::MIN < duration::ZERO } # true
+        /// ```
+        #[intrinsic]
+        const MIN: Self;
+
+        /// The largest duration, about 292 years.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ duration::MAX > 1h } # true
+        /// ```
+        #[intrinsic]
+        const MAX: Self;
+
+        /// Returns the length in nanoseconds.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// t: duration = 2us
+        /// result = ${ self.t.as_nanos() } # 2000L
+        /// ```
+        ///
+        /// @return the number of nanoseconds
+        #[intrinsic]
+        fn as_nanos(self) -> long;
+
+        /// Returns the length in whole milliseconds. A remainder is dropped, so `-1500us` gives `-1`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// t: duration = 1500us
+        /// result = ${ self.t.as_millis() } # 1L
+        /// ```
+        ///
+        /// @return the number of milliseconds
+        #[intrinsic]
+        fn as_millis(self) -> long;
+
+        /// Returns the length in whole seconds. A remainder is dropped, so `-1500ms` gives `-1`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// t: duration = 2min
+        /// result = ${ self.t.as_seconds() } # 120L
+        /// ```
+        ///
+        /// @return the number of seconds
+        #[intrinsic]
+        fn as_seconds(self) -> long;
+    }
+}

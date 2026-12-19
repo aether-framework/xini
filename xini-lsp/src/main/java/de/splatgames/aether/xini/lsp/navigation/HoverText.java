@@ -29,7 +29,6 @@ import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
-import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -322,16 +321,95 @@ final class HoverText {
      */
     @NotNull
     static String item(@NotNull final String phrase, @NotNull final String name,
-                       @Nullable final FunctionSignature signature,
+                       @Nullable final String signature,
                        @NotNull final ResourceId file, final int line) {
         Objects.requireNonNull(phrase, "phrase");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(file, "file");
         final StringBuilder result = new StringBuilder(phrase).append(' ').append(name);
         if (signature != null) {
-            line(result, signature.toString());
+            line(result, signature);
         }
         line(result, "defined in " + shown(file) + ", line " + line);
+        return cap(result);
+    }
+
+    /**
+     * Describes a field of a struct or of an enum variant.
+     *
+     * @param field the site of the field's name
+     * @param owner the written name of the struct or enum
+     * @param type the type of the field
+     * @param documentation the documentation of the field, or {@code null} for a field without one
+     * @param line the one-based line of the declaration
+     * @return the hover text
+     * @throws NullPointerException if a required argument is {@code null}
+     */
+    @NotNull
+    static String field(@NotNull final Site.FieldName field, @NotNull final String owner, @NotNull final String type,
+                        @Nullable final String documentation, final int line) {
+        Objects.requireNonNull(field, "field");
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(type, "type");
+        final StringBuilder result = new StringBuilder("field ").append(field.name()).append(": ").append(type);
+        line(result, field.variant() == null ? "in struct " + owner : "in variant " + owner + "::" + field.variant());
+        line(result, documentation == null ? "" : documentation);
+        line(result, "defined in " + shown(field.owner().file()) + ", line " + line);
+        return cap(result);
+    }
+
+    /**
+     * Describes a variant of an enum with its payload.
+     *
+     * @param signature the variant as written, such as {@code Shape::Circle(float)}
+     * @param enumName the written name of the enum
+     * @param documentation the documentation of the variant, or {@code null} for a variant without one
+     * @param file the file of the enum
+     * @param line the one-based line of the variant
+     * @return the hover text
+     * @throws NullPointerException if a required argument is {@code null}
+     */
+    @NotNull
+    static String variant(@NotNull final String signature, @NotNull final String enumName,
+                          @Nullable final String documentation, @NotNull final ResourceId file, final int line) {
+        Objects.requireNonNull(signature, "signature");
+        Objects.requireNonNull(enumName, "enumName");
+        Objects.requireNonNull(file, "file");
+        final StringBuilder result = new StringBuilder("variant ").append(signature);
+        line(result, documentation == null ? "" : documentation);
+        line(result, "in enum " + enumName);
+        line(result, "defined in " + shown(file) + ", line " + line);
+        return cap(result);
+    }
+
+    /**
+     * Describes a parameter or a local variable.
+     *
+     * @param local the site of the name
+     * @param name the written name
+     * @return the hover text
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static String local(@NotNull final Site.LocalName local, @NotNull final String name) {
+        Objects.requireNonNull(local, "local");
+        Objects.requireNonNull(name, "name");
+        return cap((local.parameter() ? "parameter " : "local ") + name
+                + (local.type() == null ? "" : ": " + local.type()));
+    }
+
+    /**
+     * Describes a module that a path names.
+     *
+     * @param part the site of one name of the module path
+     * @return the hover text
+     * @throws NullPointerException if {@code part} is {@code null}
+     */
+    @NotNull
+    static String module(@NotNull final Site.ModulePart part) {
+        Objects.requireNonNull(part, "part");
+        final StringBuilder result = new StringBuilder("module ").append(part.module());
+        line(result, part.target() == null ? "" : "defined in " + shown(part.target()));
         return cap(result);
     }
 

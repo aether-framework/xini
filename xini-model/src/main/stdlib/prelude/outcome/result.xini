@@ -1,0 +1,186 @@
+#xini 1.1
+#module xini.prelude
+//! The outcome of an operation that can fail.
+
+script {
+    /// The outcome of an operation that can fail: `Ok(x)` holds the result, `Err(e)` says what went wrong.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// port = ${ let r: Result<int, string> = Ok(80); match r { Ok(p) => p, Err(_) => 0 } } # 80
+    /// ```
+    #[intrinsic]
+    pub enum Result<T, E> { Ok(T), Err(E) }
+
+    impl<T, E> Result<T, E> {
+        /// Returns whether the operation succeeded.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "80"
+        /// result = ${ self.s.parse<int>().is_ok() } # true
+        /// ```
+        ///
+        /// @return `true` for `Ok`
+        #[intrinsic]
+        fn is_ok(self) -> bool;
+
+        /// Returns whether the operation failed.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "x"
+        /// result = ${ self.s.parse<int>().is_err() } # true
+        /// ```
+        ///
+        /// @return `true` for `Err`
+        #[intrinsic]
+        fn is_err(self) -> bool;
+
+        /// Calls `f` with the result and returns the new one as `Ok`. An `Err` stays as it is, and `f` is not called.
+        ///
+        /// Cost: steps 1 + function call; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "80"
+        /// result = ${ self.s.parse<int>().map(|p| p + 8000).unwrap_or(0) } # 8080
+        /// ```
+        ///
+        /// @param f gives the new result for the old one
+        /// @return `Ok` with the new result, or the error
+        #[intrinsic]
+        fn map<U>(self, f: fn(T) -> U) -> Result<U, E>;
+
+        /// Calls `f` with the error and returns the new one as `Err`. An `Ok` stays as it is, and `f` is not called.
+        ///
+        /// Cost: steps 1 + function call; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "x"
+        /// result = ${ self.s.parse<int>().map_err(|e| e.len() > 0).is_err() } # true
+        /// ```
+        ///
+        /// @param f gives the new error for the old one
+        /// @return the result, or `Err` with the new error
+        #[intrinsic]
+        fn map_err<U>(self, f: fn(E) -> U) -> Result<T, U>;
+
+        /// Calls `f` with the result, where `f` may fail itself. An `Err` stays as it is, and `f` is not called.
+        ///
+        /// Cost: steps 1 + function call; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "80"
+        /// result = ${ self.s.parse<int>().and_then(|p| if p > 0 { Ok(p) } else { Err("not a port") }).is_ok() } # true
+        /// ```
+        ///
+        /// @param f continues with the result
+        /// @return the outcome of `f`, or the first error
+        #[intrinsic]
+        fn and_then<U>(self, f: fn(T) -> Result<U, E>) -> Result<U, E>;
+
+        /// Returns the result, or `d` when the operation failed.
+        ///
+        /// `d` is computed in every case.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "x"
+        /// result = ${ self.s.parse<int>().unwrap_or(8080) } # 8080
+        /// ```
+        ///
+        /// @param d the replacement
+        /// @return the result or `d`
+        #[intrinsic]
+        fn unwrap_or(self, d: T) -> T;
+
+        /// Returns the result as an optional and drops the error.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "80"
+        /// result = ${ self.s.parse<int>().ok().is_some() } # true
+        /// ```
+        ///
+        /// @return `Some` with the result, or `None`
+        #[intrinsic]
+        fn ok(self) -> T?;
+
+        /// Returns the result and stops the evaluation when the operation failed.
+        ///
+        /// The message of the trap does not contain the error. Prefer [Result::unwrap_or] or `match` when a failure can
+        /// happen.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "80"
+        /// result = ${ self.s.parse<int>().unwrap() } # 80
+        /// ```
+        ///
+        /// @return the result
+        /// @trap XINI3007 when the operation failed
+        #[intrinsic]
+        fn unwrap(self) -> T;
+
+        /// Returns the result and stops the evaluation with `msg` when the operation failed.
+        ///
+        /// `msg` is computed in every case. The message of the trap does not contain the error.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "80"
+        /// result = ${ self.s.parse<int>().expect("a port number") } # 80
+        /// ```
+        ///
+        /// @param msg says what was expected
+        /// @return the result
+        /// @trap XINI3007 with `msg` in the message, when the operation failed
+        #[intrinsic]
+        fn expect(self, msg: string) -> T;
+    }
+}

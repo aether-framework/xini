@@ -7,6 +7,7 @@ explain	xini-cli/src/test/java/de/splatgames/aether/xini/cli/ExplainCommandTest.
 export-json	xini-cli/src/test/java/de/splatgames/aether/xini/cli/ExportCommandTest.java	yes
 migrate	xini-cli/src/test/java/de/splatgames/aether/xini/cli/MigrateCommandTest.java	yes
 lsp-start	editors/intellij/src/test/java/de/splatgames/aether/xini/intellij/XiniServerLocationTest.java	yes
+lsp-socket	xini-lsp/src/main/java/de/splatgames/aether/xini/lsp/XiniServer.java	no
 migrate-server	xini-examples/src/test/java/de/splatgames/aether/xini/examples/howto/HowToSamplesTest.java	yes
 vscode-install	editors/vscode/README.md	no
 maven-validate	xini-examples/src/test/java/de/splatgames/aether/xini/examples/scenario/maven/ConfigCheckBuildTest.java	yes

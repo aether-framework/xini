@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.Resolution;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.entry.ScriptReference;
@@ -42,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Collects what one body takes from the files around it, at the places where the checker resolves names.
@@ -126,6 +128,36 @@ final class References {
         Objects.requireNonNull(unit, "unit");
         Objects.requireNonNull(span, "span");
         this.found.add(new CheckedBody.Reference(new ScriptReference.Unit(unit), span));
+    }
+
+    /**
+     * Records the type whose name a {@code type_name()} call returns.
+     *
+     * <p>The name of a type that a file with a module declares starts with that module. An export does not write the
+     * module, so the call would return another text in the written file; such a call is a reference that the export
+     * cannot carry. A call about built-in types and about types of a file without a module is no reference.
+     *
+     * @param type the type of the receiver, resolved as far as it is known
+     * @param span the span of the call
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    void typeName(@NotNull final CheckType type, @NotNull final Span span) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(span, "span");
+        final Set<String> modules = new TreeSet<>();
+        type.name(term -> {
+            final XiniSymbol.Item declaration = term.declaration();
+            final ResourceId file = declaration == null ? term.origin() : declaration.file();
+            final String module = file == null ? null : this.environment.moduleOf(file);
+            if (module != null) {
+                modules.add(module);
+            }
+            return Objects.requireNonNull(term.atom(), "atom").name();
+        });
+        if (!modules.isEmpty()) {
+            this.unsupported("`type_name()` of a type of module " + String.join(", ", modules)
+                    + ", whose name the written file would not carry", span);
+        }
     }
 
     /**
@@ -214,8 +246,11 @@ final class References {
             return new ScriptReference.Unsupported("alias `" + name + "` made by a use declaration");
         }
         if (symbol instanceof final XiniSymbol.Constant constant) {
-            return constant.origin() == XiniSymbols.Origin.FILE
-                    ? new ScriptReference.Unsupported("preprocessor symbol `" + name + "` defined in a file") : null;
+            if (constant.origin() == XiniSymbols.Origin.FILE) {
+                return new ScriptReference.Unsupported("preprocessor symbol `" + name + "` defined in a file");
+            }
+            return constant.origin() == XiniSymbols.Origin.BUILT_IN && "xini.minor".equals(name)
+                    ? new ScriptReference.Minor(this.environment.minor()) : null;
         }
         if (!(symbol instanceof final XiniSymbol.Item item)) {
             return new ScriptReference.Unsupported("name `" + name + "` of a kind that is not known");

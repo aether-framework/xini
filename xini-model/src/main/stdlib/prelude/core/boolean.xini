@@ -1,0 +1,21 @@
+#xini 1.1
+#module xini.prelude
+//! The truth type.
+
+script {
+    /// A truth value, `true` or `false`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// tls: bool = true
+    /// port = ${ if self.tls { 443 } else { 80 } } # 443
+    /// ```
+    #[intrinsic]
+    pub type boolean;
+
+    /// The short name of `boolean`; both names mean the same type.
+    pub type bool = boolean;
+}

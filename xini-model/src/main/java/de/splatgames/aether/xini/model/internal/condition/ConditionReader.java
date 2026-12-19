@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.condition.ConditionResult;
+import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
@@ -89,6 +90,8 @@ public final class ConditionReader {
     /**
      * Evaluates one supported XINI document and forwards conditional parse diagnostics.
      *
+     * <p>The symbol {@code xini.minor} has the minor version of the document's own marker.
+     *
      * @param document parsed XINI document
      * @param options immutable load options
      * @param diagnostics active query collector
@@ -105,7 +108,9 @@ public final class ConditionReader {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(cancellation, "cancellation");
         final ConditionReports reports = new ConditionReports(diagnostics, document.unit().name());
-        final SymbolDirectives symbols = new SymbolDirectives(options.symbols(), options.limits(), reports);
+        // a marker that names no version has the minor -1
+        final XiniSymbols versioned = options.symbols().withMinor(Math.max(0, document.detection().markerMinor()));
+        final SymbolDirectives symbols = new SymbolDirectives(versioned, options.limits(), reports);
         final int[] misplaced = misplacedKeywords(document, cancellation);
         final List<ConditionResult> results = new ArrayList<>();
         final ArrayDeque<Frame> stack = new ArrayDeque<>();

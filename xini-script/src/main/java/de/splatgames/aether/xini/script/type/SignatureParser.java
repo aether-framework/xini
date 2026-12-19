@@ -30,14 +30,16 @@ import java.util.Set;
  * Reads the rows of the built-in signature table.
  *
  * <p>The rows are constants of this library, so a mistake in one is a mistake of its author: it ends in an exception
- * that quotes the row, never in a partly read table. A row has one of two forms:
+ * that quotes the row, never in a partly read table. The row of a built-in has one of two forms:
  * <pre>
- * [mut ]receiver.name[ | name ...][&lt;P[: bound], ...&gt;](name: type, ...) -&gt; type[ where T: bound]
- * receiver: const NAME[ | NAME ...]: type
+ * [mut ]receiver.name[&lt;P[: bound], ...&gt;](name: type, ...) -&gt; type[ where T: bound]
+ * receiver: const NAME: type
  * </pre>
- * Several names share the rest of the row. A type is a name with optional arguments, {@code ()}, a tuple, or a function
- * {@code (T) -> U}, each with any number of {@code ?} behind it; the {@code ?} behind a function belongs to its result.
- * A space separates tokens and has no meaning of its own.
+ * A type is a name with optional arguments, {@code ()}, a tuple, or a function {@code (T) -> U}, each with any number
+ * of {@code ?} behind it; the {@code ?} behind a function belongs to its result. A space separates tokens and has no
+ * meaning of its own.
+ *
+ * <p>The row of a capability function is {@code module::name(name: type, ...) -> type}.
  *
  * <p>An instance reads one row on one thread.
  *
@@ -73,25 +75,59 @@ final class SignatureParser {
     }
 
     /**
-     * Reads one row.
+     * Reads the row of a free function, a method or a constant.
      *
      * @param row the row
-     * @return one signature per name
+     * @return the signature
+     * @throws NullPointerException if {@code row} is {@code null}
+     * @throws IllegalStateException if the row is malformed or declares something else than its kind says
+     */
+    @NotNull
+    static BuiltinSignature parse(@NotNull final BuiltinRow row) {
+        return new SignatureParser(Objects.requireNonNull(row, "row").text()).signature(row);
+    }
+
+    /**
+     * Reads the row of a capability function.
+     *
+     * @param row the row
+     * @return the function type, with the result behind the parameters
      * @throws NullPointerException if {@code row} is {@code null}
      * @throws IllegalStateException if the row is malformed
      */
     @NotNull
-    static List<BuiltinSignature> parse(@NotNull final String row) {
-        return new SignatureParser(Objects.requireNonNull(row, "row")).signatures();
+    static CheckType parseCapability(@NotNull final BuiltinRow row) {
+        return new SignatureParser(Objects.requireNonNull(row, "row").text()).capability();
     }
 
     /**
-     * Reads the whole row.
+     * Reads the whole row of a capability function.
      *
-     * @return one signature per name
+     * @return the function type
      */
     @NotNull
-    private List<BuiltinSignature> signatures() {
+    private CheckType capability() {
+        this.word();
+        this.expect("::");
+        this.word();
+        final List<CheckType> parameters = new ArrayList<>();
+        for (final BuiltinSignature.Parameter parameter : this.parameters()) {
+            parameters.add(parameter.type().instantiate(Map.of()));
+        }
+        this.expect("->");
+        final CheckType result = this.type().instantiate(Map.of());
+        this.expectEnd();
+        return CheckType.functionOf(parameters, result);
+    }
+
+    /**
+     * Reads the whole row of a built-in.
+     *
+     * @param source the row with its kind, version and place
+     * @return the signature
+     */
+    @NotNull
+    private BuiltinSignature signature(@NotNull final BuiltinRow source) {
         String word = this.word();
         final boolean mutating = "mut".equals(word);
         if (mutating) {
@@ -105,17 +141,14 @@ final class SignatureParser {
         } else {
             this.expect(".");
         }
-        final List<String> names = new ArrayList<>();
-        do {
-            names.add(this.word());
-        } while (this.accept("|"));
-        final int rest = this.position;
+        final String name = this.word();
         if (constant) {
             this.expect(":");
             final SignatureType type = this.type();
-            return this.build(names, name -> new BuiltinSignature(BuiltinSignature.Form.CONSTANT, receiver, name,
-                    List.of(), List.of(), type, null, false, receiver.key() + ": const " + name
-                            + this.row.substring(rest)));
+            this.expectEnd();
+            this.expectKind(source, BuiltinRow.Kind.CONSTANT);
+            return new BuiltinSignature(BuiltinSignature.Form.CONSTANT, receiver, name, List.of(), List.of(), type,
+                    null, false, this.row, source.declaration(), source.minor());
         }
         final List<BuiltinSignature.TypeParameter> declared = this.typeParameters();
         final List<BuiltinSignature.Parameter> parameters = this.parameters();
@@ -127,31 +160,33 @@ final class SignatureParser {
         this.expect("->");
         final SignatureType result = this.type();
         final BuiltinSignature.TypeParameter constraint = this.constraint(receiver);
-        final BuiltinSignature.Form form = receiver == BuiltinSignature.Receiver.PRELUDE
-                ? BuiltinSignature.Form.FUNCTION : BuiltinSignature.Form.METHOD;
-        return this.build(names, name -> new BuiltinSignature(form, receiver, name, typeParameters, parameters, result,
-                constraint, mutating, (mutating ? "mut " : "") + receiver.key() + '.' + name
-                        + this.row.substring(rest)));
+        this.expectEnd();
+        final boolean free = receiver == BuiltinSignature.Receiver.PRELUDE;
+        this.expectKind(source, free ? BuiltinRow.Kind.FUNCTION : BuiltinRow.Kind.METHOD);
+        return new BuiltinSignature(free ? BuiltinSignature.Form.FUNCTION : BuiltinSignature.Form.METHOD, receiver,
+                name, typeParameters, parameters, result, constraint, mutating, this.row, source.declaration(),
+                source.minor());
     }
 
     /**
-     * Makes one signature per name at the end of the row.
-     *
-     * @param names the names
-     * @param factory maker of a signature
-     * @return the signatures in the order of the names
+     * Requires the end of the row.
      */
-    @NotNull
-    private List<BuiltinSignature> build(@NotNull final List<String> names,
-                                         @NotNull final SignatureFactory factory) {
+    private void expectEnd() {
         if (this.peek() != 0) {
             throw this.malformed("the end of the row");
         }
-        final List<BuiltinSignature> signatures = new ArrayList<>(names.size());
-        for (final String name : names) {
-            signatures.add(factory.create(name));
+    }
+
+    /**
+     * Requires that the kind of the row fits what was read.
+     *
+     * @param source the row
+     * @param kind what was read
+     */
+    private void expectKind(@NotNull final BuiltinRow source, @NotNull final BuiltinRow.Kind kind) {
+        if (source.kind() != kind) {
+            throw this.malformed("the kind " + kind + " instead of " + source.kind());
         }
-        return signatures;
     }
 
     /**
@@ -425,24 +460,5 @@ final class SignatureParser {
     @NotNull
     private IllegalStateException malformed(@NotNull final String expected) {
         return new IllegalStateException("expected " + expected + " at " + this.position + " of: " + this.row);
-    }
-
-    /**
-     * Makes the signature of one name of a row.
-     *
-     * @author Erik Pförtner
-     * @since 0.1.0
-     */
-    @FunctionalInterface
-    private interface SignatureFactory {
-
-        /**
-         * Makes a signature.
-         *
-         * @param name the name
-         * @return the signature
-         */
-        @NotNull
-        BuiltinSignature create(@NotNull final String name);
     }
 }

@@ -253,7 +253,8 @@ public final class LevelDetection {
                     ? Integer.toString(this.markerMajor) : this.markerMajor + "." + this.markerMinor;
             return List.of(Diagnostic.builder(XiniSyntaxCodes.UNSUPPORTED_VERSION,
                             XiniSyntaxCodes.UNSUPPORTED_VERSION.message(
-                                    Arg.code("version", version), Arg.code("max", "1")))
+                                    Arg.code("version", version),
+                                    Arg.code("max", XiniLanguage.VERSION_MAJOR + "." + XiniLanguage.VERSION_MINOR)))
                     .label(Label.primary(span)).build());
         }
         if (this.level == XiniLevel.XINI && this.marker == MarkerState.MALFORMED) {

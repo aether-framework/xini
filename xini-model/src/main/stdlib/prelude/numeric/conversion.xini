@@ -1,0 +1,87 @@
+#xini 1.1
+#module xini.prelude
+//! Conversions between number types.
+//!
+//! XINI never converts a number on its own. The target type is written at the call: `n.to<long>()`.
+
+script {
+    impl<T: numeric> T {
+        /// Converts to another number type, and traps when the number would change.
+        ///
+        /// A `u32` also converts to the `char` with that number in Unicode.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 80
+        /// result = ${ self.n.to<u16>() } # 80
+        /// ```
+        ///
+        /// @return the same number as a value of `R`
+        /// @trap XINI3006 when `R` cannot hold the number exactly, or no character has the number
+        /// @see numeric::try_to
+        /// @see numeric::rounding_to
+        #[intrinsic]
+        fn to<R: cast>(self) -> R;
+
+        /// Converts to another number type, or returns `None` where [numeric::to] would trap.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 70000
+        /// result = ${ self.n.try_to<u16>().is_none() } # true
+        /// ```
+        ///
+        /// @return the same number as a value of `R`, or `None`
+        #[intrinsic]
+        fn try_to<R: cast>(self) -> R?;
+
+        /// Converts to an integer type and stops at the smallest or largest value of that type.
+        ///
+        /// A fraction is dropped, and `NaN` becomes `0`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 70000
+        /// result = ${ self.n.saturating_to<u16>() } # 65535
+        /// ```
+        ///
+        /// @return the number without its fraction, limited to the range of `R`
+        #[intrinsic]
+        fn saturating_to<R: integer>(self) -> R;
+
+        /// Converts to a floating-point type and takes the nearest value that it has.
+        ///
+        /// Of two equally near values it takes the one whose last binary digit is `0`. A number that is too large for
+        /// `R` becomes infinite.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 3
+        /// result = ${ self.n.rounding_to<double>() } # 3.0
+        /// ```
+        ///
+        /// @return the nearest value of `R`
+        #[intrinsic]
+        fn rounding_to<R: float>(self) -> R;
+    }
+}

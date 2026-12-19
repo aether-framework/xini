@@ -131,6 +131,23 @@ class SourceExportItemsTest {
                         .contains("constant `A`"));
     }
 
+    @Test
+    @DisplayName("a script that reads xini.minor is refused when the written header tells another minor")
+    void refusesMinorThatTheHeaderChanges() {
+        final String script = "a: int = ${ if xini.minor == 1 { 1 } else { 0 } }\n";
+        final XiniConfig older = load(HEAD + "#include 'j.xini'\n" + script,
+                Map.of("j.xini", "#xini 1.1\n#scripts allow\n#module j\nj = ${ [1].to_string() }\n"));
+        final XiniConfig same = load("#xini 1.1\n#scripts allow\n#include 'j.xini'\n" + script,
+                Map.of("j.xini", "#xini 1.1\n#scripts allow\n#module j\nj = ${ [1].to_string() }\n"));
+
+        assertAll(
+                () -> assertThat(older.getInt("a")).isZero(),
+                () -> assertThat(refusal(older)).contains("`a`").contains("xini.minor"),
+                () -> assertThat(Xini.loader().scripts(ScriptMode.ALLOW)
+                        .load(XiniSource.text("flat.xini", same.snapshot().export(SOURCE))).getInt("a"))
+                        .isEqualTo(1));
+    }
+
     /**
      * Exports as source and returns the refusal.
      *

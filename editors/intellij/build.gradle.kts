@@ -1,4 +1,5 @@
 import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
+import java.time.Duration
 
 plugins {
     java
@@ -51,19 +52,22 @@ intellijPlatform {
 val serverJar = providers.gradleProperty("serverJar")
     .map { layout.projectDirectory.file(it) }
 
+// Fails with the command that builds the jar, instead of a message about a missing input file.
+fun requireServerJar() {
+    val jar = serverJar.get().asFile
+    if (!jar.isFile) {
+        throw GradleException(
+            "The language server jar ${jar.path} does not exist. " +
+                "Build it with \"mvn -B -pl xini-lsp -am package -DskipTests\" " +
+                "in the project root, or pass -PserverJar=<path>.",
+        )
+    }
+}
+
 tasks.withType<PrepareSandboxTask>().configureEach {
     if (name == "prepareSandbox" || name.startsWith("prepareSandbox_runIde")) {
         inputs.property("serverJarPath", serverJar.map { it.asFile.path })
-        doFirst {
-            val jar = serverJar.get().asFile
-            if (!jar.isFile) {
-                throw GradleException(
-                    "The language server jar ${jar.path} does not exist. " +
-                        "Build it with \"mvn -B -pl xini-lsp -am package -DskipTests\" " +
-                        "in the project root, or pass -PserverJar=<path>.",
-                )
-            }
-        }
+        doFirst { requireServerJar() }
         from(serverJar) {
             into(pluginName.map { "$it/server" })
             rename { "xini-lsp-all.jar" }
@@ -71,6 +75,95 @@ tasks.withType<PrepareSandboxTask>().configureEach {
     }
 }
 
+// The texts the XINI library is declared in, and what the server knows about them. The bundled server writes both, so
+// the plugin shows exactly the library the server answers from.
+val exportLibrary = tasks.register<JavaExec>("exportLibrary") {
+    description = "Writes the library texts and their index with the bundled language server."
+    val target = layout.buildDirectory.dir("xini-library")
+    inputs.property("serverJarPath", serverJar.map { it.asFile.path })
+    outputs.dir(target)
+    classpath(serverJar)
+    mainClass = "de.splatgames.aether.xini.lsp.LibraryExport"
+    args(target.get().asFile.path)
+    timeout = Duration.ofMinutes(2)
+    doFirst {
+        requireServerJar()
+        delete(target)
+    }
+}
+
+tasks.processResources {
+    from(exportLibrary)
+}
+
 tasks.test {
     useJUnitPlatform()
+}
+
+// A check in a real IDE without a window. A second plugin starts with it, opens projects below the build directory and
+// looks at what the XINI plugin shows there. It is not part of "test", because it starts the whole IDE.
+val ideCheckSources: SourceSet = sourceSets.create("ideCheck") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+}
+
+val ideCheckJar = tasks.register<Jar>("ideCheckJar") {
+    from(ideCheckSources.output.classesDirs)
+    // Not a resource of the source set: the IntelliJ plugin would replace it by the descriptor of XINI.
+    from("src/ideCheck/plugin.xml") { into("META-INF") }
+    archiveClassifier = "ide-check"
+}
+
+// The directory name has a space, an umlaut and a percent sign, as a user directory on Windows may have.
+val ideCheckPlugins = layout.buildDirectory.dir("ide-check/plug ins \u00fc 20%25")
+
+val prepareIdeCheck = tasks.register<Sync>("prepareIdeCheck") {
+    from(tasks.prepareSandbox.flatMap { it.pluginDirectory }) { into("xini-intellij") }
+    from(ideCheckJar) { into("xini-ide-check/lib") }
+    into(ideCheckPlugins)
+}
+
+tasks.register<Exec>("ideCheck") {
+    group = "verification"
+    description = "Looks at the XINI library in an IDE without a window."
+    dependsOn(prepareIdeCheck)
+    val home = intellijPlatform.platformPath.toFile()
+    val work = layout.buildDirectory.dir("ide-check/run").get().asFile
+    val log = work.resolve("output.txt")
+    timeout = Duration.ofSeconds(180)
+    isIgnoreExitValue = true
+    environment("LC_ALL", "C.UTF-8")
+    environment.remove("XINI_JAVA_HOME")
+    environment.remove("XINI_SERVER_JAR")
+    doFirst {
+        delete(work)
+        work.resolve("config").mkdirs()
+        // Without a licence the IDE would ask for one; the check needs no part of the paid plugins.
+        work.resolve("config/disabled_plugins.txt").writeText("com.intellij.modules.ultimate\n")
+        val info = groovy.json.JsonSlurper().parse(home.resolve("product-info.json")) as Map<*, *>
+        val launch = (info["launch"] as List<*>).first() as Map<*, *>
+        val jars = (launch["bootClassPathJarNames"] as List<*>).map { home.resolve("lib/$it").path }
+        commandLine(
+            listOf(home.resolve(launch["javaExecutablePath"] as String).path) +
+                (launch["additionalJvmArguments"] as List<*>).map { "$it".replace("\$IDE_HOME", home.path) } +
+                listOf(
+                    "-Xmx2g", "-Djava.awt.headless=true", "-Dsplash=false", "-Didea.home.path=$home",
+                    "-Didea.config.path=$work/config", "-Didea.system.path=$work/system", "-Didea.log.path=$work/log",
+                    "-Didea.plugins.path=${ideCheckPlugins.get().asFile}", "-Didea.trust.all.projects=true",
+                    "-Didea.initially.ask.config=never", "-Dide.no.platform.update=true",
+                    "-Didea.disable.third.party.plugin.check=true", "-Dxini.check.directory=$work/projects",
+                    "-cp", jars.joinToString(File.pathSeparator), launch["mainClass"] as String, "xini-ide-check",
+                ),
+        )
+        standardOutput = log.outputStream()
+        errorOutput = standardOutput
+        logger.lifecycle("The IDE writes to $log")
+    }
+    doLast {
+        standardOutput.close()
+        val lines = log.readLines().filter { it.startsWith("IDE-CHECK ") }
+        lines.forEach { logger.lifecycle(it) }
+        if (lines.lastOrNull() != "IDE-CHECK passed") {
+            throw GradleException("The check in the IDE failed; see $log")
+        }
+    }
 }

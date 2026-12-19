@@ -1,0 +1,10 @@
+#xini 1.1
+#module xini.prelude
+#![stable(version = "1.0")]
+//! The functions, methods and constants that every script can use without an include.
+//!
+//! The parts are grouped by what they work on: `core`, `numeric`, `text`, `collections`, `outcome`, `quantity`,
+//! `temporal` and `config`. A declaration marked `#[intrinsic]` has no body here, because XINI itself supplies it.
+//!
+//! Any call can also stop at a limit that the host sets for scripts: steps (`XINI3011`), call depth (`XINI3012`),
+//! memory and length (`XINI3013`) or time (`XINI3015`). The single declarations do not repeat these.

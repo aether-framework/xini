@@ -20,6 +20,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -127,6 +129,40 @@ class PluginDescriptorTest {
     void colorSettingsPage() {
         assertEquals("de.splatgames.aether.xini.intellij.XiniColorSettingsPage",
                 only("colorSettingsPage").getAttribute("implementation"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"additionalLibraryRootsProvider, implementation, XiniLibraryRootsProvider",
+            "postStartupActivity, implementation, XiniLibraryPresence$Search",
+            "syntaxHighlighter, factoryClass, XiniLibraryHighlighterProvider",
+            "psi.referenceContributor, implementation, XiniLibraryReferences",
+            "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
+            "lang.foldingBuilder, implementationClass, XiniLibraryFolding"})
+    @DisplayName("the library extensions name their classes")
+    void libraryExtensions(final String tag, final String attribute, final String type) throws Exception {
+        final String name = "de.splatgames.aether.xini.intellij." + type;
+
+        assertEquals(name, only(tag).getAttribute(attribute));
+        assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+    }
+
+    @Test
+    @DisplayName("the project listens for XINI files that arrive")
+    void arrivalListener() throws Exception {
+        final Element listener = only("listener");
+        final String name = "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival";
+
+        assertEquals(name, listener.getAttribute("class"));
+        assertEquals("com.intellij.openapi.vfs.newvfs.BulkFileListener", listener.getAttribute("topic"));
+        assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+    }
+
+    @Test
+    @DisplayName("the library extensions answer for the XINI file type and for plain text")
+    void libraryExtensionKeys() {
+        assertEquals("XINI", only("syntaxHighlighter").getAttribute("key"));
+        assertEquals("TEXT", only("psi.referenceContributor").getAttribute("language"));
+        assertEquals("TEXT", only("lang.foldingBuilder").getAttribute("language"));
     }
 
     @Test

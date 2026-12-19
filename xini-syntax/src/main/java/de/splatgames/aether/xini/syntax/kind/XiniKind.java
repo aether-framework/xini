@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.kind.KindDeclaration;
 import de.splatgames.aether.nodes.kind.KindSpec;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.nodes.kind.Vocabulary;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -1233,7 +1234,45 @@ public enum XiniKind implements KindDeclaration {
     /**
      * Marks a function type.
      */
-    FUNCTION_TYPE(KindSpec.node());
+    FUNCTION_TYPE(KindSpec.node()),
+
+    // Forms of library files
+
+    /**
+     * Marks the number sign that begins a library attribute.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    HASH(KindSpec.token().withDisplay("`#`")),
+    /**
+     * Marks one library attribute of the form {@code #[name]}.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    LIBRARY_ATTRIBUTE(KindSpec.node()),
+    /**
+     * Marks one list of declared type parameters.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    TYPE_PARAM_LIST(KindSpec.node()),
+    /**
+     * Marks one declared type parameter with its optional bound.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    TYPE_PARAM(KindSpec.node()),
+    /**
+     * Marks one {@code where} clause behind a function head.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    WHERE_CLAUSE(KindSpec.node());
 
     /**
      * Binds every declaration constant to one registry in declaration order.

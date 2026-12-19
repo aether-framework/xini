@@ -60,7 +60,7 @@ final class TypeTokenFindingsTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             final List<HighlightToken> tokens = highlights(fixture);
             assertThat(on(tokens, text, "KK", 1)).isEqualTo("variable+readonly");
-            assertThat(on(tokens, text, "None", 0)).isEmpty();
+            assertThat(on(tokens, text, "None", 0)).isEqualTo("enumMember+defaultLibrary");
             assertThat(on(tokens, text, "NaN", 0)).isEmpty();
             assertThat(on(tokens, text, "Infinity", 0)).isEmpty();
             assertThat(on(tokens, text, "yy", 0)).isEqualTo("variable+declaration");

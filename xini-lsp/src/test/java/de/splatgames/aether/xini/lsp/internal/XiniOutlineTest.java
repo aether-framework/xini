@@ -237,6 +237,36 @@ final class XiniOutlineTest {
         assertThat(symbols.get(2).children()).extracting(DocumentSymbol::deprecated).containsExactly(false);
     }
 
+    @Test
+    @DisplayName("a library text lists types with their members, groups of types and free functions")
+    void libraryTextListsItsDeclarations() {
+        final String text = """
+                #xini 1.1
+                #module xini.prelude
+                script {
+                    pub enum Option<T> { Some(T), None }
+                    impl<T> T? {
+                        fn is_some(self) -> bool;
+                    }
+                    impl<T: integer> T {
+                        const MAX: T;
+                        fn abs(self) -> T;
+                    }
+                    pub fn max(a: int, b: int) -> int;
+                }
+                """;
+        final List<DocumentSymbol> symbols = symbols("xini:prelude/x", text);
+
+        assertThat(symbols).extracting(DocumentSymbol::name).containsExactly("Option", "integer", "max");
+        assertThat(symbols).extracting(DocumentSymbol::kind)
+                .containsExactly(SymbolKind.ENUM, SymbolKind.INTERFACE, SymbolKind.FUNCTION);
+        assertThat(symbols.getFirst().children()).extracting(DocumentSymbol::name)
+                .containsExactly("Some", "None", "is_some");
+        assertThat(symbols.get(1).children()).extracting(DocumentSymbol::kind)
+                .containsExactly(SymbolKind.CONSTANT, SymbolKind.METHOD);
+        assertThat(symbols.getFirst().range().end()).isEqualTo(text.indexOf("impl<T: integer>") - 5);
+    }
+
     /**
      * Computes normalized symbols for one default-options document.
      *

@@ -33,8 +33,10 @@ import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
+import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldInitView;
 import de.splatgames.aether.xini.syntax.view.script.expression.IfExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.LoopExprView;
@@ -76,6 +78,10 @@ final class DataTyping {
      * Number of UTF-16 units of template text that cost one budget step.
      */
     private static final int UNITS_PER_STEP = 64;
+    /**
+     * Longest expression that a help writes back, in UTF-16 units.
+     */
+    private static final int MAX_SHOWN = 64;
 
     /**
      * Checker that types the parts.
@@ -793,6 +799,44 @@ final class DataTyping {
     }
 
     /**
+     * Tells how an expression without a text form gets into a text.
+     *
+     * @param view the interpolated expression
+     * @return the help, or {@code null} in a version in which such a value has no {@code to_string}
+     */
+    @Nullable
+    private String textHelp(@NotNull final ExprView view) {
+        if (this.environment.minor() < 1) {
+            return null;
+        }
+        return isShortPath(view) ? "write `" + view.syntax().text() + ".to_string()`"
+                : "convert it with `to_string()`";
+    }
+
+    /**
+     * Reports whether an expression is a plain path such as {@code xs} or {@code self.ports} that fits into a help.
+     *
+     * <p>The length is compared first, so the loop is short whatever the source contains.
+     *
+     * @param view the expression
+     * @return {@code true} for names behind a name or an anchor, without white space
+     */
+    private static boolean isShortPath(@NotNull final ExprView view) {
+        if (view.syntax().range().length() > MAX_SHOWN
+                || view.syntax().text().chars().anyMatch(Character::isWhitespace)) {
+            return false;
+        }
+        ExprView part = view;
+        while (part instanceof final FieldExprView field) {
+            if (field.form() != FieldExprView.Form.NAME) {
+                return false;
+            }
+            part = field.receiver();
+        }
+        return part instanceof NameExprView || part instanceof AnchorExprView;
+    }
+
+    /**
      * Types the interpolations and adds them and the decoded text to the node.
      *
      * @param node the node of the template
@@ -813,7 +857,8 @@ final class DataTyping {
                     continue;
                 }
                 final Draft value = this.checker.infer(inner);
-                this.deferred.add(new Deferred(Deferred.Kind.DISPLAYABLE, null, null, value.type, value.span));
+                this.deferred.add(new Deferred(Deferred.Kind.DISPLAYABLE, null, null, value.type, value.span, null,
+                        this.textHelp(inner)));
                 node.children.add(value);
             } else if (decoded != null && position < decoded.length()) {
                 final int next = decoded.indexOf(decoded.charAt(0), position);

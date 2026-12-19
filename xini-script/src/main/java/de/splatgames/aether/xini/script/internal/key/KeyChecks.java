@@ -110,7 +110,8 @@ public final class KeyChecks {
             return ReadSet.of(List.of(), List.of(), List.of());
         }
         return new ReadCollector(definition.file().resource(), script.section(), false, false,
-                context.get(KeyQueries.KEY_TABLE, load), scopes, context.diagnostics(), budget(context))
+                context.get(KeyQueries.KEY_TABLE, load), scopes, context.diagnostics(), budget(context),
+                CheckEnvironments.minor(context, definition.file()))
                 .collect(script.node(), script.kind() == KeyTable.Kind.MUT_FUNCTION);
     }
 

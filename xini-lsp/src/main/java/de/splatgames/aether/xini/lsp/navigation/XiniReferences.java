@@ -23,9 +23,11 @@ import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
@@ -37,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -54,7 +57,8 @@ import java.util.Set;
  * the declaring file of the site, so an open file that includes the document contributes its reads and overriding
  * declarations and one that does not contributes nothing. At most {@link #MAX_CANDIDATES} other documents are loaded
  * to find them. Declaration sites are listed only when the client asks for them. The result holds at most {@link
- * #MAX_REFERENCES} ranges; the host sorts them and removes duplicates.
+ * #MAX_REFERENCES} ranges; the host sorts them and removes duplicates. A text of
+ * the standard library has none.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -114,6 +118,9 @@ public final class XiniReferences implements ReferencesProvider {
                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                                       final boolean includeDeclaration) {
         Objects.requireNonNull(context, "context");
+        if (LibraryDocuments.isLibraryDocument(context)) {
+            return List.of();
+        }
         try (NavigationLoad own = NavigationLoad.open(context)) {
             if (own == null) {
                 return List.of();
@@ -161,10 +168,10 @@ public final class XiniReferences implements ReferencesProvider {
     @Nullable
     private static Object target(@NotNull final NavigationLoad load, @Nullable final Site site) {
         return switch (site) {
-            case Site.KeyName name -> declared(false, name.declaration().path(), name.declaration().resource());
-            case Site.KeyValue value -> declared(false, value.declaration().path(), value.declaration().resource());
-            case Site.KeyRead read -> key(load, read.target());
-            case Site.KeyWrite write -> key(load, write.target());
+            case Site.KeyName name -> declared(name.declaration());
+            case Site.KeyValue value -> declared(value.declaration());
+            case Site.KeyRead read -> key(load, read.target(), site.file());
+            case Site.KeyWrite write -> key(load, write.target(), site.file());
             case Site.CallName call -> call.key() == null ? null : declared(false, call.key(), call.file());
             case Site.SectionName name -> declared(true, name.section().path(), name.section().resource());
             case Site.SectionRead read -> {
@@ -173,8 +180,9 @@ public final class XiniReferences implements ReferencesProvider {
                     files.add(section.resource());
                 }
                 final ResourceId file = read.definingFile();
-                yield file == null ? new PathTarget(true, read.target().path(), true, Set.copyOf(files), true)
-                        : new PathTarget(true, read.target().path(), files.equals(Set.of(file)), Set.of(file), false);
+                yield file == null ? new PathTarget(true, read.target().path(), true, Set.copyOf(files), true, false)
+                        : new PathTarget(true, read.target().path(), files.equals(Set.of(file)), Set.of(file), false,
+                                false);
             }
             case null -> null;
             default -> nominal(site);
@@ -192,7 +200,21 @@ public final class XiniReferences implements ReferencesProvider {
     @NotNull
     private static PathTarget declared(final boolean section, @NotNull final XiniPath path,
                                        @NotNull final ResourceId file) {
-        return new PathTarget(section, path, true, Set.of(file), true);
+        return new PathTarget(section, path, true, Set.of(file), true, false);
+    }
+
+    /**
+     * Returns the target of a key that a file declares. A {@code local} key is the key of its own file alone: a key
+     * of the same name in another file is another key, and so is the local key of another file.
+     *
+     * @param declaration the declaration under the caret
+     * @return the target
+     */
+    @NotNull
+    private static PathTarget declared(@NotNull final Declaration declaration) {
+        return declaration.effectiveModifiers().contains(XiniModifier.LOCAL)
+                ? new PathTarget(false, declaration.path(), true, Set.of(declaration.resource()), false, true)
+                : declared(false, declaration.path(), declaration.resource());
     }
 
     /**
@@ -203,15 +225,24 @@ public final class XiniReferences implements ReferencesProvider {
      *
      * @param load the requesting document's load
      * @param key the key the script names
+     * @param site the file of the script; a key that only it declares {@code local} is that local key
      * @return the target
      */
     @NotNull
-    private static PathTarget key(@NotNull final NavigationLoad load, @NotNull final ConfigurationTarget.Key key) {
+    private static PathTarget key(@NotNull final NavigationLoad load, @NotNull final ConfigurationTarget.Key key,
+                                  @NotNull final ResourceId site) {
         final List<Declaration> occurrences = load.occurrences(key.path());
+        if (occurrences.isEmpty() && (key.definingFile() == null || key.definingFile().equals(site))) {
+            for (final Declaration local : load.locals(key.path())) {
+                if (local.resource().equals(site)) {
+                    return new PathTarget(false, key.path(), true, Set.of(site), false, true);
+                }
+            }
+        }
         final Set<ResourceId> winner = occurrences.isEmpty() ? Set.of() : Set.of(occurrences.getLast().resource());
         final ResourceId file = key.definingFile();
-        return file == null ? new PathTarget(false, key.path(), true, winner, true)
-                : new PathTarget(false, key.path(), winner.contains(file), Set.of(file), false);
+        return file == null ? new PathTarget(false, key.path(), true, winner, true, false)
+                : new PathTarget(false, key.path(), winner.contains(file), Set.of(file), false, false);
     }
 
     /**
@@ -229,6 +260,10 @@ public final class XiniReferences implements ReferencesProvider {
             case Site.ItemName name -> name.item();
             case Site.QuantityName name -> name.alias() != null ? new AliasTarget(name.file(), name.alias())
                     : new QuantityTarget(name.declaration().resource(), name.declaration().name());
+            case Site.FieldName field -> new FieldTarget(field.owner(), field.variant(), field.name());
+            case Site.MethodName method -> new MethodTarget(method.owner(), method.name());
+            case Site.VariantName variant -> new VariantTarget(variant.item(), variant.name());
+            case Site.LocalName local -> new LocalTarget(local.file(), local.binding());
             case Site.UnitName unit -> new UnitTarget(unit.declaration().resource(), unit.declaration().name(),
                     unit.unit().name());
             default -> null;
@@ -263,6 +298,10 @@ public final class XiniReferences implements ReferencesProvider {
             case final XiniSymbol.Item item -> homes.add(item.file());
             case final QuantityTarget quantity -> homes.add(quantity.resource());
             case final UnitTarget unit -> homes.add(unit.resource());
+            case final FieldTarget field -> homes.add(field.owner().file());
+            case final MethodTarget method -> homes.add(method.owner().file());
+            case final VariantTarget variant -> homes.add(variant.owner().file());
+            case final LocalTarget local -> homes.add(local.resource());
             default -> {
                 // no other targets are built
             }
@@ -303,7 +342,8 @@ public final class XiniReferences implements ReferencesProvider {
         int count = 0;
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();
-            if (resource == null) {
+            if (resource == null || target instanceof final PathTarget path && path.local()
+                    && !path.files().contains(resource)) {
                 continue;
             }
             for (final Site site : load.index(resource).all()) {
@@ -330,7 +370,9 @@ public final class XiniReferences implements ReferencesProvider {
                 }
             }
             case final PathTarget path -> {
-                for (final Declaration declaration : load.occurrences(path.path())) {
+                final List<Declaration> keys = new ArrayList<>(path.local() ? load.locals(path.path())
+                        : load.occurrences(path.path()));
+                for (final Declaration declaration : keys) {
                     if (++count % POLL_INTERVAL == 0) {
                         load.cancellation().checkCancelled();
                     }
@@ -392,6 +434,14 @@ public final class XiniReferences implements ReferencesProvider {
             case Site.QuantityName name -> !name.isDeclaration() && target.equals(nominal(name))
                     && (includeDeclaration || !name.span().equals(name.alias()));
             case Site.UnitName unit -> !unit.isDeclaration() && target.equals(nominal(unit));
+            case Site.FieldName field -> (includeDeclaration || !field.declaration())
+                    && target.equals(nominal(field));
+            case Site.MethodName method -> (includeDeclaration || !method.declaration())
+                    && target.equals(nominal(method));
+            case Site.VariantName variant -> (includeDeclaration || !variant.declaration())
+                    && target.equals(nominal(variant));
+            case Site.LocalName local -> (includeDeclaration || !local.declaration())
+                    && target.equals(nominal(local));
             default -> false;
         };
     }
@@ -404,11 +454,13 @@ public final class XiniReferences implements ReferencesProvider {
      * @param plain whether paths without a module are references
      * @param files the files whose qualified paths are references
      * @param every whether the declarations of every file are listed, not only those of {@code files}
+     * @param local whether the target is the {@code local} key of one file, which only that file's declaration names
      * @author Erik Pförtner
      * @since 0.1.0
      */
     private record PathTarget(boolean section, @NotNull XiniPath path, boolean plain,
-                              @NotNull @Unmodifiable Set<ResourceId> files, boolean every) {
+                              @NotNull @Unmodifiable Set<ResourceId> files, boolean every,
+                              boolean local) {
 
         /**
          * Reports whether a path in a script is a reference.
@@ -478,6 +530,51 @@ public final class XiniReferences implements ReferencesProvider {
      * @since 0.1.0
      */
     private record UnitTarget(@NotNull ResourceId resource, @NotNull String quantity, @NotNull String unit) {
+    }
+
+    /**
+     * A field of a struct or of an enum variant as the thing being searched.
+     *
+     * @param owner the struct or enum
+     * @param variant the name of the variant, or {@code null} for a struct
+     * @param name the name of the field
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record FieldTarget(@NotNull XiniSymbol.Item owner, @Nullable String variant, @NotNull String name) {
+    }
+
+    /**
+     * A method or associated function as the thing being searched.
+     *
+     * @param owner the struct or enum
+     * @param name the name of the method
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record MethodTarget(@NotNull XiniSymbol.Item owner, @NotNull String name) {
+    }
+
+    /**
+     * An enum variant as the thing being searched.
+     *
+     * @param owner the enum
+     * @param name the name of the variant
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record VariantTarget(@NotNull XiniSymbol.Item owner, @NotNull String name) {
+    }
+
+    /**
+     * A parameter or local variable as the thing being searched.
+     *
+     * @param resource the file whose script binds the local
+     * @param binding the start offset of the first name that binds it
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record LocalTarget(@NotNull ResourceId resource, int binding) {
     }
 
     /**

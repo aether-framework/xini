@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.model.entry.FileEntries;
@@ -63,7 +64,11 @@ import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.WriteSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.KeyFacts;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
@@ -71,13 +76,23 @@ import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.BindingPatternView;
+import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.CallExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.IndexExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.ParenExprView;
+import de.splatgames.aether.xini.syntax.view.script.statement.AssignStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.MethodCallExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.NamePatternView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.PatternView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.FieldDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.VariantView;
+import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -105,7 +120,8 @@ import java.util.function.Supplier;
  * needs no deeper Java stack. A typed node spans its whole expression; the name of the item it refers to is the
  * matching identifier at the front of that span. The names of {@code use} items and the type names in script
  * annotations come from the script syntax, resolved through the file's own items, its {@code use} items and the
- * modules it can see. Locals are no sites.
+ * modules it can see. The names of the standard library come from {@link BuiltInSites}, those of
+ * fields and methods from {@link MemberSites}.
  *
  * <p>Nothing of a secret body becomes a site: the computed value of a secret key and the body of a secret function
  * are skipped whole, and every site that overlaps a masked range of the file is dropped.
@@ -126,9 +142,24 @@ final class ScriptSites {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
-     * Largest number of sites of one file; more are left out.
+     * Largest number of sites of one file; more are left out. A site is a few words of memory (about 150 bytes with its
+     * span and its place in the set), so the limit costs about 150 MB at most, while a site covers at least two
+     * characters of text: it answers every file up to about two megabytes completely, far beyond what the editors
+     * open.
      */
-    static final int MAX_SITES = 100_000;
+    static final int MAX_SITES = 1_000_000;
+
+    /**
+     * Number of sites from which the uses of locals, variants, calls, methods, fields and keys are no longer taken;
+     * the rest of {@link #MAX_SITES} is reserved for every other site, declarations and types among them, so that a
+     * full collection loses those uses and never a declaration or a type.
+     */
+    static final int MAX_USES = 750_000;
+
+    /**
+     * Length of the slashes that start a documentation comment.
+     */
+    private static final int DOC_PREFIX = 3;
 
     /**
      * The load of the provider call.
@@ -195,6 +226,12 @@ final class ScriptSites {
      */
     @NotNull
     private final PathNames pathNames;
+
+    /**
+     * Finds the sites of fields and methods, or {@code null} when the checker gave no type table.
+     */
+    @Nullable
+    private final MemberSites members;
 
     /**
      * Ranges of secret bodies as start and end pairs.
@@ -270,10 +307,34 @@ final class ScriptSites {
     private final List<PendingLocal> pendingLocals = new ArrayList<>();
 
     /**
+     * Changed places of the body being read, whose fields are known once the type of the local is.
+     */
+    @NotNull
+    private final List<PendingPlace> pendingPlaces = new ArrayList<>();
+
+    /**
+     * Types of the locals of the body being read.
+     */
+    @NotNull
+    private final Map<LocalId, CheckType> localTypes = new HashMap<>();
+
+    /**
+     * Written types of the locals of all bodies read so far, by the start of the first name that binds them.
+     */
+    @NotNull
+    private final Map<Integer, String> typesByBinding = new HashMap<>();
+
+    /**
      * The accepted declarations of the file by the start of their name, read on the first variant declaration.
      */
     @Nullable
     private TreeMap<Integer, ScriptItems.Declaration> declarationsByName;
+
+    /**
+     * Built-in names that the file declares once more, which is an error.
+     */
+    @NotNull
+    private final Set<String> redeclared;
 
     /**
      * Ranges of the root document's inactive branches, empty for any other file.
@@ -339,9 +400,12 @@ final class ScriptSites {
         this.evaluator = load.evaluator();
         this.scopes = scopes;
         this.items = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS, this.key);
+        this.redeclared = redeclared(this.items);
         this.inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
         this.tokens = tree == null ? List.of() : this.tokensOf(tree);
         this.pathNames = new PathNames(tree == null ? null : tree.root(), document.unit().id(), this.cancellation);
+        final TypeTable table = this.guarded(() -> this.evaluator.get(XiniScriptQueries.TYPE_TABLE, load.key()));
+        this.members = table == null ? null : new MemberSites(table, this.pathNames, file);
     }
 
     /**
@@ -485,8 +549,87 @@ final class ScriptSites {
                 this.secret(node.span());
                 continue;
             }
+            this.secretWrites(node, section);
             this.checkedKey(definition);
         }
+    }
+
+    /**
+     * Masks the value of every assignment in a body whose target is a secret key of the section, written as
+     * {@code self.key} or {@code self.key[index]}.
+     *
+     * <p>The checked body keeps only an assignment it accepts; a refused one, such as an element assignment to a key
+     * or a write outside a {@code mut fn}, leaves no trace there. The value is masked from the syntax, so that no
+     * name inside it answers, whatever the checker made of the write.
+     *
+     * @param body the function or check
+     * @param section the section the body belongs to
+     */
+    private void secretWrites(@NotNull final SyntaxNode body, @NotNull final XiniPath section) {
+        for (final SyntaxNode node : body.descendants()) {
+            this.poll();
+            if (!node.kind().equals(XiniKind.ASSIGN_STMT.kind())) {
+                continue;
+            }
+            final AssignStmtView assignment = new AssignStmtView(node);
+            if (assignment.value() != null && assignment.place() != null
+                    && this.isSecretKey(selfKey(assignment.place(), section))) {
+                this.secret(assignment.value().syntax().span());
+            }
+        }
+    }
+
+    /**
+     * Finds the key that a place writes through {@code self}.
+     *
+     * @param place the target of an assignment
+     * @param section the section that {@code self} stands for
+     * @return the key path, or {@code null} when the place is no field path of {@code self}
+     */
+    @Nullable
+    private static XiniPath selfKey(@NotNull final ExprView place, @NotNull final XiniPath section) {
+        final List<String> names = new ArrayList<>();
+        ExprView at = place;
+        while (true) {
+            if (at instanceof final IndexExprView index) {
+                names.clear();
+                at = index.receiver();
+            } else if (at instanceof final FieldExprView field && field.nameToken() != null) {
+                names.addFirst(ScriptIdentifiers.normalize(field.nameToken().text()));
+                at = field.receiver();
+            } else if (at instanceof final ParenExprView paren) {
+                at = paren.inner();
+            } else {
+                break;
+            }
+        }
+        if (!(at instanceof final AnchorExprView anchor) || anchor.anchor() != AnchorExprView.Anchor.SELF
+                || names.isEmpty()) {
+            return null;
+        }
+        XiniPath path = section;
+        for (final String name : names) {
+            if (path.length() == XiniPath.MAX_LENGTH || name.isEmpty()) {
+                return null;
+            }
+            path = path.child(name);
+        }
+        return path;
+    }
+
+    /**
+     * Reports whether a path names a secret key, by the definition that the checker uses for it.
+     *
+     * @param path the key path, or {@code null}
+     * @return whether the path is a secret key
+     */
+    private boolean isSecretKey(@Nullable final XiniPath path) {
+        if (path == null) {
+            return false;
+        }
+        final KeyFacts facts = this.guarded(() -> this.evaluator.get(XiniScriptQueries.KEY_TYPE,
+                new KeyRef(this.load.key(), path)));
+        return facts != null && facts.secret();
     }
 
     /**
@@ -495,6 +638,9 @@ final class ScriptSites {
     private void blockItems() {
         if (!this.items.isAnalysed()) {
             return;
+        }
+        for (final ScriptItems.Declaration capability : this.items.capabilities()) {
+            this.add(new Site.ModulePart(capability.symbol().name().text(), null, capability.nameSpan(), this.file));
         }
         for (final ScriptItems.Declaration declaration : this.items.declarations()) {
             this.poll();
@@ -574,7 +720,8 @@ final class ScriptSites {
             if (name == null || this.items.findMethod(owner, ScriptIdentifiers.normalize(name)) == null) {
                 continue;
             }
-            this.add(new Site.CallName(method.hasSelf(), true, false, null, method.nameSpan(), this.file));
+            this.add(new Site.MethodName(type.symbol(), ScriptIdentifiers.normalize(name), method.hasSelf(), true,
+                    method.nameSpan(), this.file));
             final ItemRef ref = new ItemRef(this.key, owner, ScriptIdentifiers.normalize(name));
             final HirMethod checked = this.guarded(() -> this.evaluator.get(XiniScriptQueries.METHOD_BODY, ref));
             if (checked != null && checked.signature().isSecret()) {
@@ -606,7 +753,7 @@ final class ScriptSites {
             final NamedTypeView view = new NamedTypeView(node);
             this.moduleParts(view.qualifier());
             if (view.nameToken() != null) {
-                this.typeName(view.qualifier(), view.nameToken());
+                this.typeName(view.qualifier(), view.nameToken(), false);
             }
         }
     }
@@ -616,26 +763,34 @@ final class ScriptSites {
      *
      * @param qualifier the parts of the module before the name; empty when the name stands alone
      * @param token the name
+     * @param owner whether the name stands before a {@code ::} that follows a value path; a {@code use} item that
+     * binds the name then wins over a built-in type of that name, as it does in the checker, while a type annotation
+     * always means the built-in type
      * @return {@code true} when the name is a type
      */
-    private boolean typeName(@NotNull final List<SyntaxToken> qualifier, @NotNull final SyntaxToken token) {
+    private boolean typeName(@NotNull final List<SyntaxToken> qualifier, @NotNull final SyntaxToken token,
+                             final boolean owner) {
         final String name = ScriptIdentifiers.normalize(token.text());
-        if (qualifier.isEmpty() && CheckType.isBuiltInName(name)) {
-            this.add(new Site.BuiltInType(token.span(), this.file));
+        final boolean rebound = owner && this.imports(name);
+        if (qualifier.isEmpty() && !rebound && CheckType.isBuiltInName(name)) {
+            final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(name);
+            if (declaration != null) {
+                this.add(new Site.BuiltInType(declaration, false, token.span(), this.file));
+            }
             return true;
         }
         final String module = moduleName(qualifier);
         if (!qualifier.isEmpty() && ModuleName.check(module) != null) {
             return false;
         }
-        final XiniSymbol.Item item = qualifier.isEmpty() ? this.localType(name)
+        final XiniSymbol.Item item = qualifier.isEmpty() ? this.localType(name, rebound)
                 : this.exported(ModuleName.of(module), name, XiniNamespace.TYPE);
         final Span alias = qualifier.isEmpty() ? this.alias(name, XiniNamespace.TYPE) : null;
         if (item != null) {
             this.add(new Site.ItemUse(item, alias, token.span(), this.file));
             return true;
         }
-        final QuantityDeclaration quantity = qualifier.isEmpty() ? this.localQuantity(name)
+        final QuantityDeclaration quantity = qualifier.isEmpty() ? this.localQuantity(name, rebound)
                 : QuantitySites.resolve(this.load, this.file, module, name);
         if (quantity == null) {
             return false;
@@ -655,12 +810,12 @@ final class ScriptSites {
      */
     private void owner(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names) {
         if (qualifier.isEmpty() || qualifier.size() == 1 && names.size() == 1
-                && this.typeName(List.of(), qualifier.getFirst())) {
+                && this.typeName(List.of(), qualifier.getFirst(), true)) {
             return;
         }
         this.moduleParts(qualifier);
         if (names.size() > 1) {
-            this.typeName(qualifier, names.getFirst());
+            this.typeName(qualifier, names.getFirst(), false);
         }
     }
 
@@ -704,9 +859,14 @@ final class ScriptSites {
      * @param qualifier the tokens in front of the {@code ::}
      */
     private void moduleParts(@NotNull final List<SyntaxToken> qualifier) {
+        if (qualifier.isEmpty()) {
+            return;
+        }
+        final String module = moduleName(qualifier);
+        final ResourceId target = this.module(qualifier);
         for (final SyntaxToken part : qualifier) {
             if (part.kind().equals(XiniKind.IDENT.kind())) {
-                this.add(new Site.ModulePart(part.span(), this.file));
+                this.add(new Site.ModulePart(module, target, part.span(), this.file));
             }
         }
     }
@@ -736,6 +896,10 @@ final class ScriptSites {
      */
     private void declaredName(@NotNull final SyntaxNode node) {
         final SyntaxKind kind = node.kind();
+        if (kind.equals(XiniKind.FIELD_DECL.kind())) {
+            this.declaredField(node);
+            return;
+        }
         final boolean parameter = kind.equals(XiniKind.PARAM.kind());
         final boolean variant = kind.equals(XiniKind.VARIANT.kind());
         final boolean shorthand = kind.equals(XiniKind.FIELD_PATTERN.kind()) && isShorthand(node);
@@ -755,14 +919,62 @@ final class ScriptSites {
             return;
         }
         if (variant) {
-            final XiniSymbol.Item item = this.enumOf(node);
+            final XiniSymbol.Item item = this.declarationAround(node, XiniKind.ENUM_DECL);
             if (item != null) {
-                this.add(new Site.VariantName(item, true, name.span(), this.file));
+                this.add(new Site.VariantName(item, ScriptIdentifiers.normalize(name.text()), true, name.span(),
+                        this.file));
             }
             return;
         }
-        this.add(new Site.LocalName(parameter || this.closureParameterStarts.contains(start), true, false,
-                this.sharedBindings.getOrDefault(start, start), name.span(), this.file));
+        final int binding = this.sharedBindings.getOrDefault(start, start);
+        final TypeView annotation = parameter ? new ParamView(node).type() : null;
+        final String checked = this.typesByBinding.get(binding);
+        this.add(new Site.LocalName(parameter || this.closureParameterStarts.contains(start), true, false, binding,
+                checked != null || annotation == null ? checked : textOf(this.document,
+                annotation.syntax().span()), name.span(), this.file));
+    }
+
+    /**
+     * Adds the name of a field where a struct or a variant declares it.
+     *
+     * @param node the declaration of the field
+     */
+    private void declaredField(@NotNull final SyntaxNode node) {
+        final SyntaxToken name = new FieldDeclView(node).nameToken();
+        final SyntaxNode holder = node.parent();
+        if (name == null || !name.kind().equals(XiniKind.IDENT.kind()) || holder == null) {
+            return;
+        }
+        final boolean payload = holder.kind().equals(XiniKind.VARIANT.kind());
+        final SyntaxToken variant = payload ? new VariantView(holder).nameToken() : null;
+        final XiniSymbol.Item owner = this.declarationAround(node, payload ? XiniKind.ENUM_DECL : XiniKind.STRUCT_DECL);
+        if (owner == null || payload && variant == null) {
+            return;
+        }
+        this.add(new Site.FieldName(owner, variant == null ? null : ScriptIdentifiers.normalize(variant.text()),
+                ScriptIdentifiers.normalize(name.text()), true, false, false, documentation(node), name.span(),
+                this.file));
+    }
+
+    /**
+     * Returns the text of the documentation comment in front of a declaration.
+     *
+     * @param node the declaration
+     * @return the lines without their slashes, or {@code null} when no such comment stands there
+     */
+    @Nullable
+    static String documentation(@NotNull final SyntaxNode node) {
+        final SyntaxToken first = node.firstToken();
+        if (first == null) {
+            return null;
+        }
+        final StringBuilder text = new StringBuilder();
+        for (final SyntaxTrivia trivia : first.leadingTrivia()) {
+            if (trivia.kind().equals(XiniKind.DOC_COMMENT.kind())) {
+                text.append(text.isEmpty() ? "" : "\n").append(trivia.text().substring(DOC_PREFIX).strip());
+            }
+        }
+        return text.toString().isBlank() ? null : text.toString().strip();
     }
 
     /**
@@ -923,22 +1135,36 @@ final class ScriptSites {
     }
 
     /**
-     * Finds the accepted enum item whose declaration encloses a variant.
+     * A changed place of the body being read.
      *
-     * @param variant the variant node
-     * @return the enum, or {@code null} when no accepted item of the file is declared there
+     * @param local the local that the place starts with
+     * @param path the checked steps from the local to the place
+     * @param span the span of the statement or call
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record PendingPlace(@NotNull LocalId local, @NotNull @Unmodifiable List<HirStmt.Update.Step> path,
+                                @NotNull Span span) {
+    }
+
+    /**
+     * Finds the accepted item whose declaration encloses a variant or field.
+     *
+     * @param member the node of the variant or field
+     * @param kind the kind of the declaration to look for
+     * @return the struct or enum, or {@code null} when no accepted item of the file is declared there
      */
     @Nullable
-    private XiniSymbol.Item enumOf(@NotNull final SyntaxNode variant) {
-        SyntaxNode declaration = variant.parent();
-        while (declaration != null && !declaration.kind().equals(XiniKind.ENUM_DECL.kind())) {
+    private XiniSymbol.Item declarationAround(@NotNull final SyntaxNode member, @NotNull final XiniKind kind) {
+        SyntaxNode declaration = member.parent();
+        while (declaration != null && !declaration.kind().equals(kind.kind())) {
             declaration = declaration.parent();
         }
         if (declaration == null || !this.items.isAnalysed()) {
             return null;
         }
         final Span enclosing = declaration.span();
-        final Span own = variant.span();
+        final Span own = member.span();
         if (this.declarationsByName == null) {
             this.declarationsByName = new TreeMap<>();
             for (final ScriptItems.Declaration candidate : this.items.declarations()) {
@@ -959,11 +1185,12 @@ final class ScriptSites {
      * one a {@code use} item imports.
      *
      * @param name the normalised name
+     * @param rebound whether a {@code use} item binds the name in place of a built-in type of that name
      * @return the declaration, or {@code null} when the name names no quantity type
      */
     @Nullable
-    private QuantityDeclaration localQuantity(@NotNull final String name) {
-        if (CheckType.isBuiltInName(name)) {
+    private QuantityDeclaration localQuantity(@NotNull final String name, final boolean rebound) {
+        if (!rebound && CheckType.isBuiltInName(name)) {
             return null;
         }
         final QuantityDeclaration own = QuantitySites.resolve(this.load, this.file, null, name);
@@ -1068,11 +1295,12 @@ final class ScriptSites {
      * then its {@code use} items.
      *
      * @param name the normalised name
+     * @param rebound whether a {@code use} item binds the name in place of a built-in type of that name
      * @return the item, or {@code null} when the name is built in or resolves to no item
      */
     @Nullable
-    private XiniSymbol.Item localType(@NotNull final String name) {
-        if (CheckType.isBuiltInName(name)) {
+    private XiniSymbol.Item localType(@NotNull final String name, final boolean rebound) {
+        if (!rebound && CheckType.isBuiltInName(name)) {
             return null;
         }
         final ScriptItems.Declaration own = this.items.find(name, XiniNamespace.TYPE);
@@ -1095,6 +1323,21 @@ final class ScriptSites {
         }
         this.importedTypes.put(name, found);
         return found;
+    }
+
+    /**
+     * Reports whether a {@code use} item of the file binds a name, by an alias or by the imported name itself.
+     *
+     * @param name the normalised name
+     * @return whether some import that is no wildcard binds the name
+     */
+    private boolean imports(@NotNull final String name) {
+        for (final UseBinding use : this.bindings()) {
+            if (!use.star() && use.local().equals(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1285,6 +1528,8 @@ final class ScriptSites {
         this.parameters.clear();
         this.parameters.addAll(parameters);
         this.pendingLocals.clear();
+        this.pendingPlaces.clear();
+        this.localTypes.clear();
         this.secretAmounts.clear();
         this.bound.clear();
         final ArrayDeque<Object> open = new ArrayDeque<>();
@@ -1300,6 +1545,13 @@ final class ScriptSites {
                 }
             }
         }
+        for (final PendingPlace place : this.pendingPlaces) {
+            final CheckType type = this.localTypes.get(place.local());
+            if (type != null && this.members != null) {
+                this.members.changed(type, place.path(), place.span()).forEach(this::add);
+            }
+        }
+        this.pendingPlaces.clear();
         final Map<LocalId, Integer> bindings = new HashMap<>();
         this.bound.forEach((start, local) -> bindings.merge(local, start, Math::min));
         this.bound.forEach((start, local) -> {
@@ -1308,14 +1560,44 @@ final class ScriptSites {
                 this.sharedBindings.put(start, first);
             }
         });
+        bindings.forEach((local, start) -> {
+            final String type = written(this.localTypes.get(local));
+            if (type != null) {
+                this.typesByBinding.put(start, type);
+            }
+        });
         for (final PendingLocal pending : this.pendingLocals) {
             final Integer start = bindings.get(pending.local());
             final int binding = start == null ? this.parameterOf(pending.local(), root.span(), pending.span()) : start;
             final boolean parameter = this.parameters.contains(pending.local())
                     || start == null && binding != pending.span().start();
-            this.add(new Site.LocalName(parameter, false, pending.assigned(), binding, pending.span(), this.file));
+            this.add(new Site.LocalName(parameter, false, pending.assigned(), binding,
+                    written(this.localTypes.get(pending.local())), pending.span(), this.file));
         }
         this.pendingLocals.clear();
+    }
+
+    /**
+     * Returns a type as a script writes it.
+     *
+     * @param type the type, or {@code null} when it is not known
+     * @return the written type, or {@code null} when the checker could not decide the type
+     */
+    @Nullable
+    private static String written(@Nullable final CheckType type) {
+        return type == null || type.hasError() || !type.isResolved() ? null : type.name();
+    }
+
+    /**
+     * Keeps the type of a local unless a better source gave it before.
+     *
+     * @param local the local, or {@code null} when nothing is bound
+     * @param type the type of the value that binds it
+     */
+    private void type(@Nullable final LocalId local, @NotNull final CheckType type) {
+        if (local != null) {
+            this.localTypes.putIfAbsent(local, type);
+        }
     }
 
     /**
@@ -1325,6 +1607,10 @@ final class ScriptSites {
      * @param open the nodes still to visit
      */
     private void expression(@NotNull final HirExpr node, @NotNull final ArrayDeque<Object> open) {
+        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.file));
+        if (this.members != null) {
+            this.members.of(node).forEach(this::add);
+        }
         switch (node) {
             case final HirExpr.Call call -> {
                 this.use(call.function(), call.span());
@@ -1342,12 +1628,20 @@ final class ScriptSites {
                 later(open, struct.base());
             }
             case final HirExpr.VariantOf variant -> {
-                this.variant(variant.declaration(), variant.span());
+                this.variant(variant.declaration(), variant.variant(), variant.span());
                 variant.fields().forEach(field -> later(open, field.value()));
             }
             case final HirExpr.CallMethod call -> all(open, call.arguments());
             case final HirExpr.Unary unary -> later(open, unary.operand());
-            case final HirExpr.Binary binary -> later(open, binary.left(), binary.right());
+            case final HirExpr.Binary binary -> {
+                // a method call of the quantity members, such as count(), is checked as a division by a literal
+                // that spans the method name; the literal is no unit written there
+                if (this.pathNames.method(binary.span()) == null) {
+                    later(open, binary.left(), binary.right());
+                } else {
+                    later(open, binary.left());
+                }
+            }
             case final HirExpr.Block block -> {
                 all(open, block.statements());
                 later(open, block.tail());
@@ -1370,6 +1664,7 @@ final class ScriptSites {
             case final HirExpr.CallCapability call -> all(open, call.arguments());
             case final HirExpr.UpdateBuiltin call -> {
                 this.assigned(call.target(), call.span());
+                this.pendingPlaces.add(new PendingPlace(call.target(), call.path(), call.span()));
                 steps(open, call.path());
                 all(open, call.arguments());
             }
@@ -1383,18 +1678,27 @@ final class ScriptSites {
                 for (int index = 0; index < Math.min(patterns.size(), closure.parameters().size()); index++) {
                     this.bind(closure.parameters().get(index), patterns.get(index));
                 }
+                for (int index = 0; index < closure.parameters().size()
+                        && index < closure.type().arguments().size(); index++) {
+                    this.type(closure.parameters().get(index), closure.type().arguments().get(index));
+                }
                 later(open, closure.body());
             }
-            case final HirExpr.Local local -> this.local(local);
+            case final HirExpr.Local local -> {
+                this.localTypes.put(local.local(), local.type());
+                this.local(local);
+            }
             case final HirExpr.Try attempt -> later(open, attempt.operand());
             case final HirExpr.Loop loop -> later(open, loop.body());
             case final HirExpr.While loop -> later(open, loop.condition(), loop.body());
             case final HirExpr.ForEach loop -> {
                 this.bindOnly(loop.element(), loop.span());
+                this.type(loop.element(), loop.elementType());
                 later(open, loop.iterable(), loop.body());
             }
             case final HirExpr.ForRange loop -> {
                 this.bindOnly(loop.element(), loop.span());
+                this.type(loop.element(), loop.start().type());
                 later(open, loop.start(), loop.end(), loop.body());
             }
             case final HirExpr.Break jump -> later(open, jump.value());
@@ -1422,6 +1726,7 @@ final class ScriptSites {
         switch (node) {
             case final HirStmt.Let let -> {
                 this.bindOnly(let.local(), let.span());
+                this.type(let.local(), let.value().type());
                 later(open, let.value());
             }
             case final HirStmt.Destructure let -> later(open, let.pattern(), let.value());
@@ -1431,6 +1736,7 @@ final class ScriptSites {
             }
             case final HirStmt.Update update -> {
                 this.assigned(update.target(), update.span());
+                this.pendingPlaces.add(new PendingPlace(update.target(), update.path(), update.span()));
                 steps(open, update.path());
                 later(open, update.value());
             }
@@ -1439,6 +1745,7 @@ final class ScriptSites {
                 final Span value = write.value().span();
                 if (!this.inSecretAmount(value) && this.isSecret(write.target())) {
                     this.secretAmounts.put(value.start(), value.end());
+                    this.secret(value);
                 }
                 later(open, write.value());
             }
@@ -1455,11 +1762,16 @@ final class ScriptSites {
         if (node instanceof final HirPattern.Binding binding) {
             this.bindingStarts.add(binding.span().start());
             this.bound.put(binding.span().start(), binding.local());
+            this.type(binding.local(), binding.type());
             if (this.closureParameterStarts.contains(binding.span().start())) {
                 this.parameters.add(binding.local());
             }
         } else {
             this.otherPatternStarts.add(node.span().start());
+        }
+        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.file));
+        if (this.members != null) {
+            this.members.of(node).forEach(this::add);
         }
         switch (node) {
             case final HirPattern.Struct struct -> {
@@ -1467,7 +1779,7 @@ final class ScriptSites {
                 struct.fields().forEach(field -> later(open, field.pattern()));
             }
             case final HirPattern.Variant variant -> {
-                this.variant(variant.declaration(), variant.span());
+                this.variant(variant.declaration(), variant.variant(), variant.span());
                 variant.fields().forEach(field -> later(open, field.pattern()));
             }
             case final HirPattern.Binding binding -> later(open, binding.pattern());
@@ -1484,6 +1796,44 @@ final class ScriptSites {
                 // names no item
             }
         }
+    }
+
+    /**
+     * Adds a built-in name, unless it stands in a value that is assigned to a secret key or the file declares the
+     * name once more.
+     *
+     * @param site the site, or {@code null} for a node that writes no built-in name
+     */
+    private void builtIn(@Nullable final Site.BuiltInName site) {
+        if (site != null && !this.inSecretAmount(site.span())) {
+            final String written = textOf(this.document, site.span());
+            if (written == null || site.kind() != Site.BuiltInName.Kind.FUNCTION
+                    || !this.redeclared.contains(ScriptIdentifiers.normalize(written))) {
+                this.add(site);
+            }
+        }
+    }
+
+    /**
+     * Finds the built-in functions that the file declares once more.
+     *
+     * <p>Such a declaration is an error, and a call keeps the built-in meaning. Its author means the own item, so the
+     * name leads nowhere instead of into the library. Only a call written as a function is affected; a method of the
+     * same name is looked up on its receiver and stays what it is.
+     *
+     * @param items the script items of the file
+     * @return the names
+     */
+    @NotNull
+    private static Set<String> redeclared(@NotNull final ScriptItems items) {
+        final Set<String> names = new HashSet<>();
+        for (final ScriptItems.Declaration declaration : items.declarations()) {
+            final String name = declaration.symbol().name().text();
+            if (!declaration.isAccepted() && BuiltinSignatures.standard().preludeNames().contains(name)) {
+                names.add(name);
+            }
+        }
+        return names;
     }
 
     /**
@@ -1557,7 +1907,7 @@ final class ScriptSites {
             final String name = ScriptIdentifiers.normalize(written.token().text());
             final String module = moduleName(written.module());
             if (!written.qualified()) {
-                named = this.localType(name);
+                named = this.localType(name, false);
             } else if (!written.module().isEmpty() && ModuleName.check(module) == null) {
                 named = this.exported(ModuleName.of(module), name, XiniNamespace.TYPE);
             }
@@ -1594,12 +1944,14 @@ final class ScriptSites {
      * Adds the name of a variant that a literal or a pattern names.
      *
      * @param item the enum that declares the variant
+     * @param index the position of the variant in the enum
      * @param span the span of the literal or pattern
      */
-    private void variant(@NotNull final XiniSymbol.Item item, @NotNull final Span span) {
+    private void variant(@NotNull final XiniSymbol.Item item, final int index, @NotNull final Span span) {
         final PathNames.ItemName name = this.pathNames.item(span);
-        if (name != null) {
-            this.add(new Site.VariantName(item, false, name.token().span(), this.file));
+        final String variant = name == null || this.members == null ? null : this.members.variantName(item, index);
+        if (variant != null) {
+            this.add(new Site.VariantName(item, variant, false, name.token().span(), this.file));
         }
     }
 
@@ -1684,9 +2036,28 @@ final class ScriptSites {
      * @param site the site
      */
     private void add(@NotNull final Site site) {
-        if (this.found.size() < MAX_SITES) {
+        final int size = this.found.size();
+        if (size < MAX_USES || size < MAX_SITES && !isUse(site)) {
             this.found.add(site);
         }
+    }
+
+    /**
+     * Reports whether a site is a use of a name, which yields to declarations and types when the collection fills up.
+     *
+     * @param site a site
+     * @return whether the site is a use
+     */
+    private static boolean isUse(@NotNull final Site site) {
+        return switch (site) {
+            case final Site.LocalName local -> !local.declaration();
+            case final Site.VariantName variant -> !variant.declaration();
+            case final Site.CallName call -> !call.declaration();
+            case final Site.MethodName method -> !method.declaration();
+            case final Site.FieldName field -> !field.declaration();
+            case Site.KeyRead _, Site.KeyWrite _ -> true;
+            default -> false;
+        };
     }
 
     /**
