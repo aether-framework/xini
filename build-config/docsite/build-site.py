@@ -405,6 +405,7 @@ def finish_metadata(site: Path, base: str) -> None:
             ('"description": "",', f'"description": {data},'),
             # The site has no preview image, so a shared link uses the small card, and nothing names an empty image.
             ('"summary_large_image"', '"summary"'),
+            ('<meta property="og:site_name" content="XINI Help">', '<meta property="og:site_name" content="XINI">'),
             ('    "image": "",\n', ""),
             ('<meta name="image" content="">', ""),
             ('<meta property="og:image" content="">', ""),
