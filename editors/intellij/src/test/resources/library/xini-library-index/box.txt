@@ -1,0 +1,19 @@
+xini-library-index	1	121	1090258876
+d	0	```xini\ntype Box<T>\n```\n\nKeeps a\tvalue, not a \\ path.
+d	1	type Lid
+t	0	5	macro	-
+t	10	17	macro	-
+t	62	65	type	defaultLibrary
+t	68	72	keyword	-
+t	73	76	type	declaration,defaultLibrary
+t	81	83	keyword	-
+t	84	88	function	declaration,defaultLibrary
+t	89	92	unheard	-
+t	94	97	type	defaultLibrary
+l	62	65	xini:lid	57	60
+l	94	97	xini:box	73	76
+l	109	112	xini:lid	57	60
+h	62	65	1
+h	73	76	0
+h	94	97	0
+f	32	79

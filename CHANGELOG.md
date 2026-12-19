@@ -13,7 +13,9 @@ change what is marked experimental; each such change is listed here with the ste
 🖊️ **Editors**
 
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
-  it. The declarations open as read-only documents.
+  it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
+  definition*.
+- IntelliJ IDEA lists the modules of the XINI library under *External Libraries*, where you can browse their sources.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.

@@ -84,7 +84,8 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     /**
      * Tests whether the XINI language server handles a file, by its extension and its name-based file-type mapping.
      *
-     * <p>A text of the XINI library is never served: the server holds the text itself and has nothing to say about it.
+     * <p>A text of the XINI library is never served: it belongs to no project, and {@link XiniLibraryIndex} already holds
+     * what the server has to say about it.
      *
      * @param file file considered by the LSP client manager or opened in the editor
      * @return {@code true} when the extension is {@code xini} in any ASCII case, or when the file name is mapped to the
@@ -93,7 +94,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      */
     static boolean supports(@NotNull final VirtualFile file) {
         Objects.requireNonNull(file, "file");
-        if (file instanceof XiniLibraryFile) {
+        if (XiniLibrary.address(file) != null) {
             return false;
         }
         final boolean associated = FileTypeRegistry.getInstance().getFileTypeByFileName(file.getNameSequence())
@@ -142,7 +143,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
                             @NotNull final Function<String, VirtualFile> platform) {
         Objects.requireNonNull(fileUri, "fileUri");
         Objects.requireNonNull(platform, "platform");
-        return XiniLibraryTexts.isLibrary(fileUri) ? XiniLibraryFile.find(fileUri) : platform.apply(fileUri);
+        return XiniLibrary.isLibrary(fileUri) ? XiniLibrary.file(fileUri) : platform.apply(fileUri);
     }
 
     /**

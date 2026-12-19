@@ -72,6 +72,16 @@
             breadcrumbs. Reformat code formats the whole file or a selection.</p>
         <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
     </chapter>
+    <chapter title="Browse the XINI library" id="library">
+        <p>The types and functions that XINI brings along are declared in library modules. The
+            <control>Project</control> tool window lists them under <control>External Libraries</control>, as it lists
+            the libraries of a Java project: <code>xini:prelude</code>, <code>xini:clock</code>,
+            <code>xini:env</code> and <code>xini:random</code>. The entries appear once the project contains a
+            <path>.xini</path> file that the IDE has indexed, or once you open one.</p>
+        <p>Go to declaration on a built-in name opens the file that declares it. In a library file you find colors, folding,
+            quick documentation and go to declaration. These files are read-only and come with the plugin, so they always
+            match the bundled server. Find usages and the <control>Structure</control> tool window do not cover them.</p>
+    </chapter>
     <chapter title="Change the colors" id="colors">
         <p>Most XINI colors start as the color of the Java element with the same role. A key looks like a field and
             a <tooltip term="unit">unit</tooltip> like a constant. The color of a module falls back to the color of an identifier.</p>
