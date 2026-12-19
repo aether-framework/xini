@@ -176,7 +176,8 @@ ScriptPolicy policy = ScriptPolicy.allow()
         .build();
 ```
 
-- **The text** is the structural display of the value, the form `\{x}` interpolation uses.
+- **The text** is the text of `Any.to_string` (XIP-0001): what `\{x}` writes for a type with a text form, the structural
+  text for every other.
 - **The limit.** `ScriptLimits.withMaxOutput(int)` in `xini-runtime`, with the facade shortcut
   `XiniLimits.withMaxScriptOutput(int)` beside the existing `withMaxScriptSteps`; default 65,536 UTF-16 units per
   evaluation, at most 16,777,216. A call charges the UTF-16 units it writes. When the limit is reached, further

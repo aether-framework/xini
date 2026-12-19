@@ -114,7 +114,7 @@ The proposal has a core and parts that build on it.
 
 **The core: no implicit magic.**
 
-1. **Declared built-ins.** Every function, method, constructor and constant of the script language is declared in
+1. **Declared built-ins.** Every type, function, method, constructor and constant of the script language is declared in
    XINI source: a signature with documentation comments, and for a body the attribute `#[intrinsic]`, which binds the
    declaration to its reviewed Java implementation. Methods of built-in types are declared in `impl` blocks of those
    types.
@@ -161,30 +161,33 @@ the declaration of every name that a script of 0.1.0 reaches without a declarati
 - **No include.** A file never includes the prelude. An `#include 'xini:prelude'` changes nothing and is the warning
   `XINI1422` (lint `prelude-include`) with the help "the prelude is always visible; remove the include". At version
   1.0 the request keeps its 0.1.0 code `XINI1417`.
-- **Not a file of the load.** The prelude contributes no key, no section, no symbol, no unit and no data-level type.
+- **Not a file of the load.** The prelude contributes no key, no section, no symbol, no unit and no new data-level type;
+  its type declarations describe types that the language has.
   It is not listed in `XiniAudit.files()`, is never a write target, and is not part of the include graph, the include
   budgets or the layers of a load. A load whose files run no script uses nothing from it.
-- **Contents.** Items in `script { }` blocks only, each marked `#[intrinsic]` and without a body: the free functions
-  and constructors, an `impl` block per built-in receiver, and the associated constants. A build test fails on any
-  other form in the prelude: a key, a section, a directive other than `#xini` and `#module`, a unit, a `fn` with a
+- **Contents.** Items in `script { }` blocks only, each marked `#[intrinsic]` and without a body: the types, the free
+  functions and constructors, an `impl` block per built-in receiver, and the associated constants. The one exception is
+  the five aliases such as `pub type i32 = int;`, which are ordinary XINI. A build test fails on any other form in the
+  prelude: a key, a section, a directive other than `#xini` and `#module`, a unit, a `fn` with a
   body, an `extern` item, a computed value, a `check`.
 - **Script mode.** The prelude has no `#scripts` line, and no host ceiling reaches it; `scriptsForModule("xini.prelude",
   ...)` has no effect. Its items have no body, so there is nothing of its own to run. A call of an intrinsic is part
   of the calling script: it runs in the calling file's mode, under that file's grant and budget, exactly as a
   built-in call does in 0.1.0. Items of a `deny` or a `text` file do not exist (6.8 of the script chapter); the
   prelude is not such a file, and its items exist for every file whose scripts run.
-- **Layout.** Eight folders, named after what their declarations work on. Each receiver has its own part:
+- **Layout.** Eight folders, named after what their declarations work on. Each receiver has its own part, which declares
+  the type first and its methods below it:
 
   | Folder | Parts | Declares |
   |---|---|---|
-  | `core/` | `comparison`, `assertions`, `display` | `min`, `max`, `clamp`; `assert`, `fail`, `todo`, `unreachable`, `debug`; `to_string` |
-  | `numeric/` | `integer`, `float`, `conversion` | the methods and constants of the integer and float types; `to`, `try_to`, `saturating_to`, `rounding_to` |
-  | `text/` | `string`, `char` | the methods of `string` and `char` |
+  | `core/` | `any`, `boolean`, `never`, `comparison`, `assertions`, `display` | `Any`, the root of every type; `boolean`; `never`; `min`, `max`, `clamp`; `assert`, `fail`, `todo`, `unreachable`, `debug`; `to_string` of the types with a text form |
+  | `numeric/` | `integer`, `float`, `big`, `conversion` | the integer and float types with their methods and constants; `bigint`, `decimal`; `to`, `try_to`, `saturating_to`, `rounding_to` |
+  | `text/` | `string`, `char`, `path`, `uri` | the four types, and the methods of `string` and `char` |
   | `collections/` | `list`, `map` | the methods of `List<T>` and `Map<K, V>` |
   | `outcome/` | `option`, `result` | `Some` and `None` with the methods of `T?`; `Ok` and `Err` with the methods of `Result<T, E>` |
   | `quantity/` | `quantity`, `duration`, `size` | the members of every quantity type; the methods, constants and units of `duration` and `size` |
   | `temporal/` | `date`, `time`, `datetime`, `offsetdatetime`, `period` | the methods of the date and time types |
-  | `config/` | `section` | the methods of `Section` |
+  | `config/` | `section`, `value` | `Section` with its methods; `Value` |
 
   A new built-in joins the part of its receiver. A new receiver gets a part of its own.
 
@@ -246,14 +249,14 @@ The sources lie in the XINI repository below `xini-model/src/main/stdlib`, which
 stdlib/
   prelude/
     module.xini
-    core/          comparison.xini  assertions.xini  display.xini
-    numeric/       integer.xini  float.xini  conversion.xini
-    text/          string.xini  char.xini
+    core/          any.xini  boolean.xini  never.xini  comparison.xini  assertions.xini  display.xini
+    numeric/       integer.xini  float.xini  big.xini  conversion.xini
+    text/          string.xini  char.xini  path.xini  uri.xini
     collections/   list.xini  map.xini
     outcome/       option.xini  result.xini
     quantity/      quantity.xini  duration.xini  size.xini
     temporal/      date.xini  time.xini  datetime.xini  offsetdatetime.xini  period.xini
-    config/        section.xini
+    config/        section.xini  value.xini
   capability/      clock.xini  random.xini  env.xini
   types/
     module.xini
@@ -291,7 +294,8 @@ A build test checks every rule of this section.
 intrinsic-fn    = { attribute-line } "#[intrinsic]" eol { attribute-line } [ "pub" ] "fn" name
                   [ type-params ] param-list [ "->" type ] [ where-clause ] ";" ;
 intrinsic-const = { attribute-line } "#[intrinsic]" eol "const" name ":" type ";" ;
-intrinsic-enum  = { attribute-line } "#[intrinsic]" eol "pub" "enum" name type-params enum-body ;
+intrinsic-enum  = { attribute-line } "#[intrinsic]" eol "pub" "enum" name [ type-params ] enum-body ;
+intrinsic-type  = { attribute-line } "#[intrinsic]" eol "pub" "type" name [ type-params ] ";" ;
 type-params     = "<" type-param { "," type-param } ">" ;
 type-param      = name [ ":" bound ] ;
 where-clause    = "where" name ":" bound ;
@@ -308,7 +312,7 @@ and the two receiver groups `displayable` and `quantity`.
   `prelude.max`, `integer: MAX`). The build test derives the id and compares it, so writing it out
   would only repeat it. It is data in the sense of XIP-0004: it runs nothing, changes no value and
   transforms nothing; it tells the checker where the body is. It joins the built-in attributes of XIP-0004 with the
-  row: parameters none; targets a `fn`, `const` or `enum` item, a method or an associated constant of an `impl`
+  row: parameters none; targets a `fn`, `const`, `enum` or `type` item, a method or an associated constant of an `impl`
   block; who may write it, the intrinsic modules.
 - **A body-less declaration.** The item ends with `;` where a body would stand. Without `#[intrinsic]` a `fn` without
   a body stays the syntax error it is in 0.1.0. An intrinsic with a body fails the build test of the intrinsic
@@ -340,8 +344,9 @@ script {
 }
 ```
 
-  They stay the only variants written unqualified. `T?` stays the one spelling of an optional type; `Option<T>` in a
-  user file remains an unknown type, as in 0.1.0.
+  They stay the only variants written unqualified. `Value`, the type of a value whose type is known only at run time, is
+  the third intrinsic enum; its variants are written `Value::Int(n)`, as in 0.1.0. `T?` stays the one spelling of an
+  optional type; `Option<T>` in a user file remains an unknown type, as in 0.1.0.
 
 The part `core/comparison` with one of its three functions:
 
@@ -443,6 +448,99 @@ The examples above were evaluated with XINI 0.1.0 and give the values in their c
 The cost lines are those of the reviewed list `builtins.txt`; a build test compares the cost line of every
 declaration with its row there.
 
+### Built-in types
+
+A method needs a type to belong to, and a reader who asks what `List` is needs a place to land. Every built-in type
+with a name is therefore declared too:
+
+| Part | Declares |
+|---|---|
+| `core/any`, `core/boolean`, `core/never` | `Any`, `boolean`, `never` |
+| `numeric/integer` | `i8`, `i16`, `int`, `long`, `u8`, `u16`, `u32`, `u64` |
+| `numeric/float`, `numeric/big` | `float`, `double`; `bigint`, `decimal` |
+| `text/` | `string`, `char`, `path`, `uri` |
+| `collections/` | `List<T>`, `Map<K, V>` |
+| `outcome/` | the enums `Option<T>` and `Result<T, E>` |
+| `quantity/` | `duration`, `size` |
+| `temporal/` | `date`, `time`, `datetime`, `offsetdatetime`, `period` |
+| `config/` | `Section`, the enum `Value` |
+
+- **The form** is `pub type int;`: a name, its type parameters and no right side. What the values are, their range and
+  their literals stand in the doc comment.
+- **Aliases are XINI.** `i32`, `i64`, `f32`, `f64` and `bool` are declared as `pub type i32 = int;` and so on, without
+  `#[intrinsic]`. Definition on `i32` opens the alias, whose right side leads on to `int`.
+- **Every mention resolves.** A type name leads to its declaration in script code and in the annotation of a key, so
+  `port: u16` in a `deny` file has definition and hover as well.
+- **Types without a name** - tuples, function types and `()` - are forms of the language and have no declaration. They
+  have the members of `Any`.
+- **Nothing changes in the type system.** A declaration describes a type that the checker knows. The name stays
+  reserved exactly as in 0.1.0, and a build test proves that the declared types equal the checker's list.
+
+### The root of every type
+
+`Any` declares what every value has, whatever its type. It is the first declaration a reader of the prelude meets and
+the last place where a method is looked up, as `Object` is in Java and `Any` in Kotlin.
+
+```xini
+script {
+    /// What every value has, whatever its type.
+    #[stable(version = "1.1")]
+    #[intrinsic]
+    pub type Any;
+
+    #[stable(version = "1.1")]
+    impl Any {
+        /// Returns the value as text.
+        #[intrinsic]
+        fn to_string(self) -> string;
+
+        /// Returns the name of the type of the value, as diagnostics write it.
+        #[intrinsic]
+        fn type_name(self) -> string;
+    }
+}
+```
+
+- **Every type has these members:** numbers, texts, lists, maps, `T?`, structs, enums, tuples, functions and `Section`.
+  In 0.1.0 `xs.to_string()` on a list and `p.to_string()` on a struct are `XINI2209` (probed). Both are new in
+  version 1.1.
+- **The nearest member wins.** A method is looked up at the type itself, then in its receiver group, then in the `impl`
+  of a user type, and in `Any` last. A struct with its own `to_string` keeps it, at every version, and the new members
+  collide with no method a user has written.
+- **A root, not a supertype.** `Any` is no type of a variable, a parameter, a field or a key: there is no `List<Any>`,
+  no conversion to `Any` and no cast back. XINI has no subtyping, so `[1, "a"]` stays the error `XINI2301` when the file
+  loads, and does not become a surprise when it runs. A value whose type is known only at run time is a `Value`.
+- **The name is not reserved.** A file may declare its own `Any`, as it may in 0.1.0 (probed). Without one, `Any` as a
+  type is `XINI2202` as before, with the help "`Any` only declares what all types share; use `Value` for a value whose
+  type is not known".
+- **`type_name()`** depends on the static type alone: `int`, `List<string>`, `int?`, `fn(int) -> boolean`, and
+  `shop::Euro` for a type of a named file.
+
+**The text of a value.** For a type with a text form - the types of the group `displayable` - it is the text of 0.1.0.
+For every other type `to_string` writes the **structural text**:
+
+| Value | Text |
+|---|---|
+| a list, a map, a tuple | `[80, 443]`, `["a": 1]`, `(1, "a")` |
+| a struct | `Point { x: 1, y: 2 }`, fields in declared order |
+| an enum variant, an optional, a result | `Mode::Fast`, `Danger::Deadly("lava")`, `Some(1)`, `None`, `Ok(1)`, `Err("no")` |
+| `()` | `()` |
+| a function | its type, `fn(int) -> boolean` |
+| a section | its path, `[server.tls]`; no key is read |
+
+- Inside a structural text a `string` and a `char` are written quoted and escaped, as literals; every other scalar is
+  written as its own text.
+- The text of a part is its structural text, also when its type has a `to_string` of its own. A built-in therefore
+  never runs user code, and its cost is known from the value.
+- The text is for people: messages, logs and `debug` (XIP-0031). It is not promised to be valid XINI.
+- A string template still takes only types with a text form: `"\{xs}"` stays `XINI2316`, with the help "write
+  `xs.to_string()`". A list in the middle of a host name is more often a mistake than a wish.
+- **Secrets.** Nothing new reaches a secret. A script that reads a `secret` key is itself `secret`, so a text made
+  from the value is masked in every view, as any other result of that script.
+- **Cost rows.** `Any.to_string | steps: 1 + values walked; allocation: UTF-16 length of the result` and
+  `Any.type_name | steps: 1; allocation: UTF-16 length of the result`. A walk also ends at the length limit
+  (`XINI3013`).
+
 ### Methods of built-in types
 
 A built-in type gets its methods from an `impl` block of the prelude, in the form that user types already use (the
@@ -461,6 +559,7 @@ inherent `impl` of the script chapter, 6.6). The head names the receiver:
 | `displayable` (every type with a text form) | `impl<T: displayable> T` | 1 |
 | `Section` | `impl Section` | 4 |
 | quantity types | `impl<Q: quantity> Q` | `count`, `ZERO`, `MIN`, `MAX` |
+| every type | `impl Any` | `to_string`, `type_name`; new in version 1.1 |
 
 - **A group of types is a bounded receiver.** `impl<T: integer> T` declares a method once for the eight integer
   types, as the reviewed table holds one row for them; `Self` is the receiver's type. This is the shape of a blanket
@@ -476,8 +575,9 @@ inherent `impl` of the script chapter, 6.6). The head names the receiver:
   `Q::Base`: `impl<Q: quantity> Q { fn count(self) -> Q::Base; }`. Like `Self`, the form exists in the intrinsic
   modules only.
 - **No dispatch is added.** A method call `x.name(args)` looks `name` up among the prelude's methods for the static
-  type of `x`, then in the inherent `impl` of a user type, as the script chapter (5.8) says for built-in methods. No
-  receiver sees two methods of one name, which the reviewed table already guarantees.
+  type of `x`, then in the inherent `impl` of a user type, as the script chapter (5.8) says for built-in methods, and
+  last in `Any`. The static type decides, so the target of a call is known when the file loads. Apart from `Any`, whose
+  members are there to be replaced, no receiver sees two methods of one name, which the reviewed table guarantees.
 
 ### Resolution of built-in names
 
@@ -486,9 +586,10 @@ inherent `impl` of the script chapter, 6.6). The head names the receiver:
   signature table remains. The checker resolves names exactly as in 0.1.0 (locals, items, `use`, then the prelude;
   methods of the static type, then user `impl`s), and every resolved built-in name now carries its declaration.
 - **The same answer at 1.0 and 1.1.** A file at version 1.0 resolves `max`, `xs.find(p)` and `Some(x)` to the same
-  declarations as a file at 1.1, because every prelude member of 0.2.0 has the version 1.0 (see Versions of library
-  members). The types, the traps, the costs and the results of every call are those of 0.1.0. A build test proves
-  that the table generated from the prelude equals the reviewed signatures of 0.1.0, row for row.
+  declarations as a file at 1.1, because every prelude member that 0.1.0 has carries the version 1.0 (see Versions of
+  library members). Only the two members of `Any` carry the version 1.1. The types, the traps, the costs and the results
+  of every call are those of 0.1.0. A build test proves that the rows of version 1.0 in the table generated from the
+  prelude equal the reviewed signatures of 0.1.0, row for row.
 - **Names stay unshadowable.** The prelude's names can be shadowed by no item, as the built-ins of 0.1.0 (6.1 of the
   script chapter). A member that a later version adds is in scope only for files at that version or later (see
   Versioning), so it never takes a name from an older file.
@@ -512,9 +613,9 @@ types are special cases of the checker. With this proposal, the build tests chec
    `syntax.attributes` and writes `#[intrinsic]` gets `XINI8016` (reserved to the standard library) with the help "only
    the prelude of XINI declares intrinsics"; a user's `#module xini.prelude` is `XINI1501` as before.
 2. **The intrinsics equal the reviewed list.** The ids of all `#[intrinsic]` declarations equal the rows of
-   `builtin-signatures.txt`, the capability list, the four constructors and the four quantity members, no more and no
-   fewer. The constructors and the quantity members become reviewed rows of their own; their behaviour is that of
-   0.1.0.
+   `builtin-signatures.txt`, the capability list, the four constructors, the four quantity members, the two members of
+   `Any` and the list of built-in types, no more and no fewer. The constructors and the quantity members become reviewed
+   rows of their own; their behaviour is that of 0.1.0.
 3. **Each signature equals its row**, compared as types after parsing, not as text.
 4. **Each declaration stands in the part of its receiver**, as the folder table of the prelude says, so a reviewer
    finds it without a search.
@@ -527,6 +628,33 @@ check of `uri`, and no script can call them. Another format needs a XIP.
 Adding an intrinsic therefore takes a change of the reviewed list, of the prelude and of the Java table together, each
 visible in review. A library module that needs a new primitive cannot declare it; it asks for a new prelude member
 through a XIP.
+
+### From intrinsic to XINI
+
+`#[intrinsic]` is the right start and not the goal. Much of the prelude can only be done by the JVM, or is done better
+there: the sine of a number, the length of a text, a sort with a known cost. Other members are intrinsic only because
+XINI cannot write them yet. Every one of those that moves into XINI makes one more body readable, so the share of
+intrinsics is meant to fall with each release that gives the language new means.
+
+- **Each intrinsic names its reason** in the reviewed list, as one word:
+
+  | Reason | Meaning | Stays? |
+  |---|---|---|
+  | `host` | only the JVM or the checker can do it: arithmetic with overflow, text and collection storage, conversions, the built-in types | yes |
+  | `speed` | XINI could write it, but the Java body is measurably faster or its cost better bounded | while the measurement holds |
+  | `language` | XINI lacks a form: generic functions, `mut self`, value types of its own | until the form exists |
+
+- **The list only gets shorter.** A build test pins the number of rows with the reason `language`; a change may lower it
+  and never raise it without a XIP. A proposal that adds such a form (XIP-0006, XIP-0007, XIP-0015, XIP-0020) names the
+  rows it frees.
+- **A new member starts in XINI.** Once the prelude may hold bodies, a new member is written in XINI unless it has one
+  of the three reasons.
+- **Nobody notices the move.** An intrinsic becomes a `fn` with a body under the same name, in the same part. Its
+  signature, its results, its traps with their codes and its version stay, and it never charges more than its cost row
+  said. A build test runs both bodies against each other before the Java one is removed.
+- **0.2.0 moves nothing.** The prelude of 0.2.0 holds no body, which keeps the first release equal to 0.1.0 row for
+  row. The XIP that moves the first member also says under which mode and budget a body of the prelude runs; the rule
+  it has to keep is that such a call needs no more than the call of an intrinsic needs today.
 
 ### Language version 1.1
 
@@ -1011,17 +1139,18 @@ A library module is a file. Its scripts follow the rules of every file, and the 
   member of an unfinished feature follows the lifecycle of XIP-0003 instead.
 - **Library modules among themselves.** A module may use only members whose version is at most its own `#xini`. A
   build test checks every module against the member table.
-- **The intrinsic modules.** Every member of the prelude and of the capability modules exists since 0.1.0 and has the
-  version `1.0`, so every file sees it. Their stage attributes (XIP-0004) state it: `#![stable(version = "1.0")]` in the
-  `module.xini` of the prelude and in each capability module. A prelude member added later carries a later version, or
-  enters as a member of an unfinished feature (XIP-0003); it follows the rules of every member: a file that calls it, as
-  a function, a method or a constant, at a lower version gets `XINI0008` at the name, with the help to raise the header.
-  Until the file declares that version the name is not in scope for it, so a new free function never collides with an
-  item of an older file; a method name added to a built-in type never collides with a user `impl`, which built-in types
-  do not take. A file that raises its header and then collides gets the error of the collision at the item, and
-  `xini migrate` refuses the raise (`XINI7162`).
+- **The intrinsic modules.** Every member of the prelude and of the capability modules, except `Any`, exists since 0.1.0
+  and has the version `1.0`, so every file sees it. `Any` and its members have the version `1.1`: a call of
+  `xs.to_string()` on a list in a 1.0 file is `XINI0008` with the help to raise the header. Their stage attributes
+  (XIP-0004) state it: `#![stable(version = "1.0")]` in the `module.xini` of the prelude and in each capability module.
+  A prelude member added later carries a later version, or enters as a member of an unfinished feature (XIP-0003); it
+  follows the rules of every member: a file that calls it, as a function, a method or a constant, at a lower version
+  gets `XINI0008` at the name, with the help to raise the header. Until the file declares that version the name is not
+  in scope for it, so a new free function never collides with an item of an older file; a method name added to a
+  built-in type never collides with a user `impl`, which built-in types do not take. A file that raises its header and
+  then collides gets the error of the collision at the item, and `xini migrate` refuses the raise (`XINI7162`).
 - **0.2.0.** Every member and edition of the included modules is at version 1.1; every member of the intrinsic
-  modules is at version 1.0. The rules have no visible effect until a later version adds
+  modules is at version 1.0, `Any` at 1.1. The rules have no visible effect until a later version adds
   a member. Their tests use a member table of test members.
 
 ### Types across files
@@ -1192,9 +1321,10 @@ public record BuiltinDeclaration(@NotNull ResourceId source, @NotNull TextRange 
 public BuiltinDeclaration declaration();
 ```
 
-`declaration()` is a new method of `BuiltinSignature`. `BuiltinSignatures.standard()` keeps its signature and its
-rows; the rows of the constructors and of the quantity members join it. The facade `xini` exposes none of this: a
-host sees no change.
+`declaration()` is a new method of `BuiltinSignature`. `BuiltinSignatures.declarationOf(CheckType)` returns the
+declaration of a built-in type, or `null` for a type without a name. `BuiltinSignatures.standard()` keeps its signature
+and its rows; the rows of the constructors and of the quantity members join it. The facade `xini` exposes none of this:
+a host sees no change.
 
 **Unchanged.** Typed access: an enum key reads through `getString`, `getEnum` and `lenient().getEnum`, a restricted
 key through the accessor of its base type, a quantity key of the library through the quantity accessor of 0.1.0. A
@@ -1232,7 +1362,8 @@ facets are checked by the language before the schema runs. The audit has no new 
 
 Built-in names first, because they are the reason for the core:
 
-- **Definition.** Go to definition on a built-in function (`max`), a method (`.find`), an associated constant
+- **Definition.** Go to definition on a built-in type (`List`, `string`, `u16`, also in the annotation of a key), a
+  built-in function (`max`), a method (`.find`), an associated constant
   (`u16::MAX`), a constructor (`Some`) or a capability function (`clock::now`) opens the part that declares it as a
   read-only document with its identity (`xini:prelude/collections/list`, `xini:clock`) at the declaration that the
   checker resolved the name to. The reader sees the neighbours of `.find` in one file of moderate length, not the whole
@@ -1307,10 +1438,10 @@ taken when this is built moves to the next free number of the same block, with t
 
 ## Versioning
 
-- **The prelude is not gated.** The prelude module and the capability modules are always loaded at every version,
-  and their members have the version 1.0, so a `#xini 1` file resolves every built-in name to its declaration and
-  keeps its meaning. Declaring the built-ins changes no type, trap, cost or result. A prelude member added later is
-  gated by its own version like every library member.
+- **The prelude is not gated.** The prelude module and the capability modules are always loaded at every version, and
+  their members have the version 1.0, except the new `Any` (1.1), so a `#xini 1` file resolves every built-in name to
+  its declaration and keeps its meaning. Declaring the built-ins changes no type, trap, cost or result. A prelude member
+  added later is gated by its own version like every library member.
 - **Version 1.1 gates the rest.** `enum` and `type` declarations, prefixed includes and every member of an included
   library module need `#xini 1.1`. In 0.1.0 the marker `#xini 1.1` is `XINI0001` (probed), so no 0.1.0 file uses
   any of it.
@@ -1384,11 +1515,11 @@ taken when this is built moves to the next free number of the same block, with t
 
 - **Built-in names.** Every name a 0.1.0 script reaches without a declaration - 8 free functions, 175 methods, 9
   constants, 4 constructors, 6 capability functions and 4 members of quantity types - resolves to a declaration of the
-  always-loaded intrinsic modules, at every version. The checker's signature table is generated from those
-  declarations, and a build test proves it equal to the reviewed table of 0.1.0, row for row and cost for cost. No
-  name is added, removed or renamed, no type rule changes, and every diagnostic keeps its code; diagnostics about a
-  built-in gain a note at its declaration, which changes text, never whether a file loads. The prelude is not listed
-  in the audit, so audits of 0.1.0 files are unchanged.
+  always-loaded intrinsic modules, at every version. The checker's signature table is generated from those declarations,
+  and a build test proves it equal to the reviewed table of 0.1.0, row for row and cost for cost. No name of version 1.0
+  is added, removed or renamed, no type rule changes, and every diagnostic keeps its code; diagnostics about a built-in
+  gain a note at its declaration, which changes text, never whether a file loads. The prelude is not listed in the
+  audit, so audits of 0.1.0 files are unchanged.
 - **Files.** No 0.1.0 file changes meaning. Every new form needs `#xini 1.1`, which 0.1.0 rejects. At version 1.0
   every request keeps its 0.1.0 outcome: `xini:` is `XINI1417`, other prefixes are `XINI1401`, and one-letter drive
   prefixes are unchanged. A file at XINI level without a marker, and a file forced to XINI level, stays version 1.0.
@@ -1421,14 +1552,14 @@ taken when this is built moves to the next free number of the same block, with t
 - **Authority.** No new authority. Declaring the built-ins moves them from a Java table into XINI text; it adds no
   function and grants nothing. Included library modules contain no `extern` item, no `mut fn`, no computed value,
   no `check` and no `const`; a build test enforces this on every module.
-- **Intrinsics equal a reviewed list.** The set of `#[intrinsic]` declarations equals the reviewed list - the 192
-  rows of `builtin-signatures.txt` with the costs of `builtins.txt`, the six capability functions, the four
-  constructors and the four members of quantity types - and each has its reviewed Java implementation and cost row
-  (see The reviewed list of intrinsics). Only the four intrinsic modules may declare an intrinsic, which a build test
-  checks for every module in the jar; a user file that writes `#[intrinsic]` gets `XINI8016`. A library module or a
-  host therefore cannot add a primitive: a new intrinsic is a change of the reviewed list, the prelude text and the
-  Java table together. The packages that parse, check and run scripts keep their import rules; the intrinsic modules
-  are text and add no Java code.
+- **Intrinsics equal a reviewed list.** The set of `#[intrinsic]` declarations equals the reviewed list - the 192 rows
+  of `builtin-signatures.txt` with the costs of `builtins.txt`, the six capability functions, the four constructors, the
+  four members of quantity types, the two members of `Any` and the built-in types - and each has its reviewed Java
+  implementation and cost row (see The reviewed list of intrinsics). Only the four intrinsic modules may declare an
+  intrinsic, which a build test checks for every module in the jar; a user file that writes `#[intrinsic]` gets
+  `XINI8016`. A library module or a host therefore cannot add a primitive: a new intrinsic is a change of the reviewed
+  list, the prelude text and the Java table together. The packages that parse, check and run scripts keep their import
+  rules; the intrinsic modules are text and add no Java code.
 - **Intrinsics run under the caller's grant.** An intrinsic has no mode of its own. It runs only as part of a script
   of a file whose effective mode is `allow`, under that file's budget, exactly as in 0.1.0. The capability functions
   stay behind their `extern` declaration and the host's grant.
@@ -1468,6 +1599,13 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `prelude/resolve/methods` | `[80, 8080].find(\|p\| p >= 1024)` is `Some(8080)`; `.len()` on a list and on a string resolve to two different declarations; every receiver group of the reviewed table has one case |
 | `prelude/resolve/constants` | `u16::MAX`, `duration::ZERO` and `M::MAX` of a quantity type resolve to their declarations with the values of 0.1.0 |
 | `prelude/resolve/constructors` | `Some`, `None`, `Ok`, `Err` resolve to the variants of the intrinsic enums; `Option<int>` as a type in a user file keeps its 0.1.0 error |
+| `prelude/resolve/types` | `int`, `i32`, `List`, `Section`, `Value` in script code and `port: u16` in a `deny` file resolve to their declarations; `i32` to the alias |
+| `prelude/any/to-string` | at 1.1, `to_string()` on a list, a map, a tuple, a struct, an enum value, `Some(1)`, `()`, a function and a section gives the structural text of the table; on `8080` and `"a"` the text of 0.1.0 |
+| `prelude/any/own-wins` | a struct with its own `to_string` uses it at 1.0 and 1.1; a list of that struct writes the structural text |
+| `prelude/any/type-name` | `type_name()` gives `int` for an `i32`, `List<string>`, `int?` and `shop::Euro` |
+| `prelude/any/not-a-type` | `fn f(x: Any)` and `List<Any>` are `XINI2202` with the help naming `Value`; a user's `struct Any` loads; `[1, "a"]` is `XINI2301` |
+| `prelude/any/v10` | at `#xini 1`, `xs.to_string()` on a list is `XINI0008`; `"\{xs}"` is `XINI2316` at 1.0 and 1.1 |
+| `prelude/any/secret` | in a `secret` computed value the text of a list of secrets is masked in every view |
 | `prelude/resolve/capabilities` | with `extern clock;` granted, `clock::now()` resolves to `xini:clock`; without the declaration it keeps its 0.1.0 error |
 | `prelude/resolve/math` | at `#xini 1`, without an include, `sqrt` and `sin` on a `double` and `abs` on an `int` give the 0.1.0 values; each resolves to `xini:prelude` |
 | `prelude/resolve/no-shadowing` | a user `fn max` keeps its 0.1.0 error |
@@ -1593,6 +1731,11 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
   the language.
 - **Parts side by side in one folder.** Twenty files in one list, and more with each release, hide what belongs
   together. Rejected for folders by topic.
+- **`Any` as a supertype**, as `Object` in Java: `List<Any>`, conversion to it, casts back. Rejected: it brings
+  subtyping into a language that has none, moves type errors from the load to the run, and makes every inference ask
+  whether `Any` was meant. `Value` covers the dynamic case, and generic functions (XIP-0006) cover "for every type".
+- **No root at all, one `to_string` per type.** Rejected: each new type would have to remember it, and a reader would
+  find no place that says what all values share.
 - **One module `xini:std`.** Rejected: small modules keep the visible set and the load budgets small, and let a version
   gate a whole module.
 - **Frozen modules** (a shipped module never changes; new things come only as new modules). Rejected: every new unit
@@ -1664,6 +1807,8 @@ The other questions of the draft are settled, and the design above states the an
   functions that arrive later go to `xini:math`.
 - **`#xini 1` files in the editor** get definition, hover, completion and semantic tokens from the prelude.
 - **One prelude text or several:** one module, many parts, in folders.
+- **A root for all types:** `Any` declares what every value has; it is no supertype. Every built-in type is declared.
+- **Intrinsics** are the start: each names its reason, and those that only wait for the language move into XINI.
 - **`#[intrinsic]`** takes no argument, and `count()` returns `Q::Base`.
 - **XIP-0004 and XIP-0005** land in 0.2.0 together with this proposal. The modules of the library are parsed with
   attributes on, whatever the state of the feature `syntax.attributes`.
