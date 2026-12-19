@@ -620,13 +620,15 @@ def render_internal_errors(internal_file: str, pages: list[Page], by_enum: dict[
 
 
 def with_code_ranges(text: str, pages: list[Page], by_enum: dict[str, list[Code]]) -> str:
-    """Correct the code range behind the title of every diagnostics page that a hub links with one."""
+    """Correct the code range behind the title of every diagnostics page; the hub must link each page with one."""
     for page in pages:
         identifiers = sorted(code.identifier for code in codes_for_page(page, by_enum))
-        text = re.sub(
-            rf'(<a href="{re.escape(page.topic)}">[^<(]*) \([A-Z]+\d+ to [A-Z]+\d+\)</a>',
+        text, count = re.subn(
+            rf'(<a\s(?:[^>]*\s)?href="{re.escape(page.topic)}"[^>]*>[^<(]*) \([A-Z]+\d+ to [A-Z]+\d+\)</a>',
             rf"\g<1> ({identifiers[0]} to {identifiers[-1]})</a>", text,
         )
+        if count == 0:
+            raise ValueError(f"{REFERENCE_HUB}: no link to {page.topic} shows its code range")
     return text
 
 
@@ -732,14 +734,20 @@ The remedy.
         if "carries information and needs no action" not in rendered or "no longer reported" not in rendered:
             raise AssertionError("INFO or retired fallback is wrong")
         ranged = with_code_ranges(
-            '<a href="test-diagnostics.topic">Test diagnostics (XINI0001 to XINI0005)</a>'
+            '<a type="search" href="test-diagnostics.topic" summary="Codes.">Test diagnostics (XINI0001 to XINI0005)</a>'
             '<a href="other.topic">Other (XINI0001 to XINI0005)</a>', [page], {"TestCodes": [retired, info, bug]},
         )
         if ranged != (
-            '<a href="test-diagnostics.topic">Test diagnostics (XINI0004 to XINI0006)</a>'
+            '<a type="search" href="test-diagnostics.topic" summary="Codes.">Test diagnostics (XINI0004 to XINI0006)</a>'
             '<a href="other.topic">Other (XINI0001 to XINI0005)</a>'
         ):
             raise AssertionError(f"the code range of a hub link was not corrected: {ranged}")
+        try:
+            with_code_ranges('<a href="test-diagnostics.topic">Test diagnostics</a>', [page], {"TestCodes": [bug]})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a hub that shows no code range for a diagnostics page was accepted")
         hint = Code("XINI0015", "HINT", "inactive branch", "active", "TestCodes", "module", None)
         hinted = render_diagnostics_page(page, [hint])
         if '<secondary-label ref="hint"/>' not in hinted or "only marks text in an editor" not in hinted:

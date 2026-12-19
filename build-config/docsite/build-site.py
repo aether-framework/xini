@@ -47,6 +47,8 @@ FORBIDDEN_CONFIG_KEYS = {
 }
 BASE_RE = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._-]+)*")
 SITE_NAME = "XINI"
+# The names a robots directive can have: the general one, or that of a crawler such as googlebot or googlebot-news.
+ROBOTS_NAME_RE = re.compile(r"robots|[a-z-]*bot(?:-[a-z]+)?", re.IGNORECASE)
 STRUCTURED_DATA_CONTEXT = "http://schema.org"
 LANDING_PAGE = "index.html"
 START_PAGE = "home.html"
@@ -70,6 +72,7 @@ class SiteHtml(HTMLParser):
         self.dns_prefetch_values: list[str] = []
         self.robots: list[str] = []
         self.titles: list[str] = []
+        self.headings: list[str] = []
         self.structured_data: list[str] = []
         self.anchors: list[str] = []
         self.style_blocks: list[str] = []
@@ -84,11 +87,12 @@ class SiteHtml(HTMLParser):
             self.csp_values.append(values.get("content") or "")
         if lowered == "meta" and (values.get("http-equiv") or "").lower() == DNS_PREFETCH_NAME:
             self.dns_prefetch_values.append(values.get("content") or "")
-        # A directive can address one search engine by its name, so the name of the element does not matter.
-        if lowered == "meta" and values.get("name") is not None:
+        if lowered == "meta" and ROBOTS_NAME_RE.fullmatch((values.get("name") or "").strip()):
             self.robots.append(values.get("content") or "")
         if lowered == "title" and "head" in self._open_tags:
             self.titles.append("")
+        if lowered == "h2":
+            self.headings.append("")
         if lowered == "script" and (values.get("type") or "").lower() == "application/ld+json":
             self.structured_data.append("")
         if lowered == "a" and values.get("href") is not None:
@@ -132,6 +136,8 @@ class SiteHtml(HTMLParser):
             self.style_blocks.append(data)
         if self._open_tags[-1] == "title" and "head" in self._open_tags:
             self.titles[-1] += data
+        if self._open_tags[-1] == "h2":
+            self.headings[-1] += data
         if self._open_tags[-1] == "script" and (self.tags[-1][1].get("type") or "").lower() == "application/ld+json":
             self.structured_data[-1] += data
 
@@ -388,15 +394,21 @@ def replace_expected(text: str, old: str, new: str, count: int, name: str) -> st
     return text.replace(old, new)
 
 
-def hub_links(value: object) -> list[tuple[str, str, str]]:
-    """Return address, title and description of every card and link in the data of a hub page, in their order."""
+def hub_groups(value: object, title: str = "") -> list[tuple[str, list[tuple[str, str, str]]]]:
+    """Return the groups of a hub page in their order: the title, and address, title and description of every link."""
     if isinstance(value, list):
-        return [link for item in value for link in hub_links(item)]
-    if not isinstance(value, dict):
-        return []
-    if "url" in value:
-        return [(str(value["url"]), str(value.get("title") or ""), str(value.get("description") or ""))]
-    return [link for item in value.values() for link in hub_links(item)]
+        links = [
+            (str(item["url"]), str(item.get("title") or ""), str(item.get("description") or ""))
+            for item in value if isinstance(item, dict) and "url" in item
+        ]
+        nested = [
+            group for item in value if not (isinstance(item, dict) and "url" in item) for group in hub_groups(item, title)
+        ]
+        return ([(title, links)] if links else []) + nested
+    if isinstance(value, dict):
+        own_title = str(value.get("title") or "")
+        return [group for item in value.values() for group in hub_groups(item, own_title)]
+    return []
 
 
 def hub_data(site: Path, page: SiteHtml) -> dict[str, object] | None:
@@ -407,18 +419,30 @@ def hub_data(site: Path, page: SiteHtml) -> dict[str, object] | None:
     data = load_json(site / str(names[0]))
     if not isinstance(data, dict):
         raise ValueError(f"{names[0]} is not an object")
+    for field in ("title", "subtitle"):
+        if not isinstance(data.get(field), str) or not data[field]:
+            raise ValueError(f"{names[0]} has no {field}")
     return data
+
+
+def card_groups(data: dict[str, object]) -> list[tuple[str, list[tuple[str, str, str]]]]:
+    """Return the groups of a hub page; the title of the page itself is the title of none of them."""
+    return hub_groups(list(data.values()))
 
 
 def static_hub_text(data: dict[str, object]) -> str:
     """Return the text and the links of a hub page for readers without scripts; a script draws the cards."""
-    items = "".join(
-        f'<li><a href="{escape(url)}">{escape(title)}</a>{": " if description else ""}{escape(description)}</li>'
-        for url, title, description in hub_links(data)
-    )
+    groups: list[str] = []
+    for group_title, links in card_groups(data):
+        heading = f"<h2>{escape(group_title)}</h2>" if group_title else ""
+        items = "".join(
+            f'<li><a href="{escape(url)}">{escape(title)}</a>{": " if description else ""}{escape(description)}</li>'
+            for url, title, description in links
+        )
+        groups.append(f"{heading}<ul>{items}</ul>")
     return (
         f'<noscript><h1>{escape(str(data["title"]))}</h1><p>{escape(str(data["subtitle"]))}</p>'
-        f"<ul>{items}</ul></noscript>"
+        f'{"".join(groups)}</noscript>'
     )
 
 
@@ -790,7 +814,7 @@ def check_structured_data(site: Path, base: str) -> list[tuple[str, str]]:
 
 
 def check_hub_text(site: Path) -> list[tuple[str, str]]:
-    """Require every link of a hub page in the page itself, where it can be read without running a script."""
+    """Require every link and group title of a hub page in the page itself, where it can be read without running a script."""
     findings: list[tuple[str, str]] = []
     for path in topic_pages(site):
         parsed = parse_html(path)
@@ -799,9 +823,11 @@ def check_hub_text(site: Path) -> list[tuple[str, str]]:
         except ValueError as error:
             findings.append(("site-hub-text", f"{path.name}: {error}"))
             continue
-        missing = sorted({url for url, _, _ in hub_links(data)} - set(parsed.anchors))
+        groups = card_groups(data) if data is not None else []
+        missing = sorted({url for _, links in groups for url, _, _ in links} - set(parsed.anchors))
+        missing += sorted({title for title, _ in groups if title} - set(parsed.headings))
         if missing:
-            findings.append(("site-hub-text", f"{path.name} shows links only with a script: {missing}"))
+            findings.append(("site-hub-text", f"{path.name} shows links or group titles only with a script: {missing}"))
     return findings
 
 
@@ -1084,6 +1110,7 @@ def self_test() -> int:
             ("home.html", "</head>", '<meta name="robots" content="nofollow, NOINDEX"></head>', "site-robots"),
             ("home.html", "</head>", '<meta name="googlebot" content="noindex"></head>', "site-robots"),
             ("home.html", "</head>", '<meta name="bingbot" content="none"></head>', "site-robots"),
+            ("home.html", "</head>", '<meta name="keywords" content="all, none"></head>', ""),
             ("home.html", "</head>", '<meta http-equiv="refresh" content="0; url=home.html"></head>', "site-origin-html"),
             ("sitemap.xml", "/home.html", "/gone.html", "site-sitemap"),
             ("sitemap.xml", "</urlset>", "", "site-sitemap"),
@@ -1145,6 +1172,20 @@ def self_test() -> int:
         raw_text = (raw_case / "site/hub.html").read_text(encoding="utf-8")
         if raw_findings or '<code>    "description": "",</code>' not in raw_text or "<p>Pick a sample.</p>" not in raw_text:
             raise AssertionError(f"the metadata of a built page was not finished: {raw_findings}\n{raw_text}")
+        grouped = '<ul><li><a href="first.html">First &amp; last</a>: Read both.</li></ul><h2>More</h2><ul><li><a href="second.html">'
+        if grouped not in raw_text:
+            raise AssertionError(f"the links of a hub page are not grouped: {raw_text}")
+        (raw_case / "site/hub.html").write_text(raw_text.replace("<h2>More</h2>", ""), encoding="utf-8")
+        if [check for check, _ in check_hub_text(raw_case / "site")] != ["site-hub-text"]:
+            raise AssertionError("a hub page without the title of a group was accepted")
+        for field in ("title", "subtitle"):
+            hub_json = raw_case / "site/starting-page-hub.json"
+            complete = hub_json.read_text(encoding="utf-8")
+            hub_json.write_text(json.dumps({**json.loads(complete), field: ""}), encoding="utf-8")
+            untitled = check_hub_text(raw_case / "site")
+            hub_json.write_text(complete, encoding="utf-8")
+            if [message for _, message in untitled] != [f"hub.html: starting-page-hub.json has no {field}"]:
+                raise AssertionError(f"hub data without a {field} was accepted: {untitled}")
 
         lock = base / "lock"
         with lock.open("a+b") as first, lock.open("a+b") as second:

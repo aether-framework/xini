@@ -3,10 +3,10 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="check-a-configuration-against-a-schema" title="Check a configuration against a schema">
-    <link-summary id="summary">Declare the keys your application reads, and one load reports missing keys, unknown keys and wrong values.</link-summary>
+    <link-summary id="summary">Declare the keys your application reads, and one load reports missing keys, wrong values and, if you ask for it, unknown keys.</link-summary>
     <web-summary rel="summary"/>
-    <p>Find missing keys, unknown keys and wrong values in one load, before your application reads a value. Declare the keys
-        your application expects as a schema and install it on the <tooltip term="loader">loader</tooltip>.</p>
+    <p>Find missing keys, wrong values and, if you ask for it, unknown keys in one load, before your application
+        reads a value. Declare the keys your application expects as a schema and install it on the <tooltip term="loader">loader</tooltip>.</p>
     <chapter title="Before you start" id="before-you-start">
         <p>You need the <code>xini</code> dependency and a file to check, as in
             <a href="load-a-configuration.topic">Load a configuration</a>. The following file of a game server holds
