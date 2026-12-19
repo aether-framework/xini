@@ -2406,6 +2406,8 @@ def self_test() -> int:
         pass_findings = validate_document(passed, [passed], root, schema)
         if pass_findings:
             raise AssertionError(f"{rule}: pass.topic produced findings: {pass_findings}")
+        if rule == "web-description" and web_description_findings([passed]):
+            raise AssertionError(f"{rule}: pass.topic produced findings: {web_description_findings([passed])}")
         if rule in GLOBAL_RULE_IDS:
             continue
         fail_path = fixture_root / rule / "fail.topic"

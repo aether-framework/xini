@@ -197,7 +197,7 @@ The file differs in one line. The comments are still there:
 | 🔀 | Other values for test and production | [Choose values by environment](https://docs.splatgames.de/user/aether/xini/choose-values-by-environment.html) |
 | 🙈 | Secrets that messages and exports show as `***` | [Mark a value as secret](https://docs.splatgames.de/user/aether/xini/mark-a-value-as-secret.html) |
 | ☕ | Sections as Java records | [Bind a section to records](https://docs.splatgames.de/user/aether/xini/bind-a-configuration-to-records.html) |
-| ✅ | A schema that finds every mistake in one load | [Check a file against a schema](https://docs.splatgames.de/user/aether/xini/check-a-configuration-against-a-schema.html) |
+| ✅ | A schema that finds missing keys and wrong values in one load | [Check a file against a schema](https://docs.splatgames.de/user/aether/xini/check-a-configuration-against-a-schema.html) |
 | 💾 | Saving without losing comments or layout | [Change and save a file](https://docs.splatgames.de/user/aether/xini/change-and-save-a-configuration.html) |
 | 🔄 | Reloading when the file changes on disk | [Reload a configuration](https://docs.splatgames.de/user/aether/xini/reload-a-configuration.html) |
 | 🧮 | Values computed from other values | [Compute a value with a script](https://docs.splatgames.de/user/aether/xini/compute-a-value-with-a-script.html) |

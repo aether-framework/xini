@@ -36,7 +36,7 @@
                     <a href="declare-the-type-of-a-key.topic"
                        summary="Write a type after a key, so a wrong value stops the load.">Declare the type of a key</a>
                     <a href="give-a-number-its-unit.topic"
-                       summary="Declare units such as game ticks and have every amount checked.">Give a number its unit</a>
+                       summary="Declare units such as game ticks and have typed amounts checked.">Give a number its unit</a>
                     <a href="group-keys-in-sections.topic"
                        summary="Nest settings with dotted section headers.">Group keys in sections</a>
                     <a href="split-a-configuration-into-files.topic"
