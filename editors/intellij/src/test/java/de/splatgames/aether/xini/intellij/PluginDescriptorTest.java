@@ -147,6 +147,17 @@ class PluginDescriptorTest {
     }
 
     @Test
+    @DisplayName("the project listens for XINI files that arrive")
+    void arrivalListener() throws Exception {
+        final Element listener = only("listener");
+        final String name = "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival";
+
+        assertEquals(name, listener.getAttribute("class"));
+        assertEquals("com.intellij.openapi.vfs.newvfs.BulkFileListener", listener.getAttribute("topic"));
+        assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+    }
+
+    @Test
     @DisplayName("the library extensions answer for the XINI file type and for plain text")
     void libraryExtensionKeys() {
         assertEquals("XINI", only("syntaxHighlighter").getAttribute("key"));

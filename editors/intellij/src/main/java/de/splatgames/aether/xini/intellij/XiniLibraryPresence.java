@@ -26,8 +26,15 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.AdditionalLibraryRootsListener;
+import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.startup.ProjectActivity;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.newvfs.BulkFileListener;
+import com.intellij.openapi.vfs.newvfs.events.VFileCopyEvent;
+import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent;
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
+import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent;
+import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
 import com.intellij.psi.search.FileTypeIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.util.concurrency.AppExecutorUtil;
@@ -40,7 +47,9 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.concurrent.Callable;
+import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -73,6 +82,18 @@ public final class XiniLibraryPresence implements Disposable {
     private final Project project;
 
     /**
+     * Runs the lookup of the files.
+     */
+    @NotNull
+    private final Executor executor;
+
+    /**
+     * Looks the entries up; empty when the plugin cannot name its library files.
+     */
+    @NotNull
+    private final Supplier<List<XiniLibraryRootsProvider.Entry>> lookup;
+
+    /**
      * Whether the library is shown or about to be shown.
      */
     @NotNull
@@ -92,6 +113,32 @@ public final class XiniLibraryPresence implements Disposable {
      */
     public XiniLibraryPresence(@NotNull final Project project) {
         this.project = Objects.requireNonNull(project, "project");
+        this.executor = AppExecutorUtil.getAppExecutorService();
+        this.lookup = this::find;
+    }
+
+    /**
+     * Creates the state of one project with its own lookup, for tests.
+     *
+     * @param project project of the service
+     * @param executor runs the lookup
+     * @param lookup finds the entries
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    XiniLibraryPresence(@NotNull final Project project, @NotNull final Executor executor,
+                        @NotNull final Supplier<List<XiniLibraryRootsProvider.Entry>> lookup) {
+        this.project = Objects.requireNonNull(project, "project");
+        this.executor = Objects.requireNonNull(executor, "executor");
+        this.lookup = Objects.requireNonNull(lookup, "lookup");
+    }
+
+    /**
+     * Returns whether the library is shown or about to be shown.
+     *
+     * @return {@code true} once {@link #show()} has started a lookup that did not fail
+     */
+    boolean requested() {
+        return this.requested.get();
     }
 
     /**
@@ -117,11 +164,12 @@ public final class XiniLibraryPresence implements Disposable {
     }
 
     /**
-     * Shows the library unless the project already does. Returns at once; the work runs in the background.
+     * Shows the library unless the project already does. Returns at once; the work runs in the background. A lookup
+     * that finds nothing leaves the project as it was, so that the next call tries again.
      */
     void show() {
         if (this.requested.compareAndSet(false, true)) {
-            AppExecutorUtil.getAppExecutorService().execute(this::load);
+            this.executor.execute(this::load);
         }
     }
 
@@ -129,6 +177,29 @@ public final class XiniLibraryPresence implements Disposable {
      * Looks the files of the modules up and hands them to the project.
      */
     private void load() {
+        final List<XiniLibraryRootsProvider.Entry> found;
+        try {
+            found = this.lookup.get();
+        } catch (final RuntimeException broken) {
+            this.requested.set(false);
+            throw broken;
+        }
+        if (found.isEmpty()) {
+            this.requested.set(false);
+            LOG.warn("The XINI library was not found in the plugin; the project shows no entry for it.");
+            return;
+        }
+        ApplicationManager.getApplication().invokeLater(() -> WriteAction.run(() -> this.publish(found)),
+                ModalityState.nonModal(), (@Nullable final Object unused) -> this.project.isDisposed());
+    }
+
+    /**
+     * Looks the files of the modules up in the plugin.
+     *
+     * @return one entry for each module found
+     */
+    @NotNull
+    private List<XiniLibraryRootsProvider.Entry> find() {
         final VirtualFile base = this.project.isDisposed() ? null : XiniLibrary.base();
         final List<XiniLibraryRootsProvider.Entry> found = new ArrayList<>();
         if (base != null) {
@@ -139,12 +210,7 @@ public final class XiniLibraryPresence implements Disposable {
                 }
             }
         }
-        if (found.isEmpty()) {
-            LOG.warn("The XINI library was not found in the plugin; the project shows no entry for it.");
-            return;
-        }
-        ApplicationManager.getApplication().invokeLater(() -> WriteAction.run(() -> this.publish(found)),
-                ModalityState.nonModal(), (@Nullable final Object unused) -> this.project.isDisposed());
+        return found;
     }
 
     /**
@@ -168,6 +234,83 @@ public final class XiniLibraryPresence implements Disposable {
     @Override
     public void dispose() {
         // The service only serves as the lifetime of the search.
+    }
+
+    /**
+     * Watches the file system for a XINI file that arrives after the search: a new, copied, moved or renamed one.
+     * Stops looking at files once the library is shown. It only compares names, so it is cheap on any thread, and the
+     * lookup itself runs in the background.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public static final class Arrival implements BulkFileListener {
+
+        /**
+         * Project that listens.
+         */
+        @NotNull
+        private final Project project;
+
+        /**
+         * Creates the listener of one project.
+         *
+         * @param project project of the listener
+         * @throws NullPointerException if {@code project} is {@code null}
+         */
+        public Arrival(@NotNull final Project project) {
+            this.project = Objects.requireNonNull(project, "project");
+        }
+
+        /**
+         * Shows the library when a change brings a XINI file into the project.
+         *
+         * @param events changes that happened
+         */
+        @Override
+        public void after(@NotNull final List<? extends VFileEvent> events) {
+            if (this.project.isDisposed()) {
+                return;
+            }
+            final XiniLibraryPresence presence = of(this.project);
+            if (presence.requested()) {
+                return;
+            }
+            for (final VFileEvent event : events) {
+                if (arrives(event) && this.inProject(event)) {
+                    presence.show();
+                    return;
+                }
+            }
+        }
+
+        /**
+         * Tells whether a change can bring a XINI file into existence under its name.
+         *
+         * @param event change to look at
+         * @return {@code true} for a creation, copy, move or rename that ends in a XINI name
+         */
+        static boolean arrives(@NotNull final VFileEvent event) {
+            if (event instanceof VFileCreateEvent || event instanceof VFileCopyEvent
+                    || event instanceof VFileMoveEvent) {
+                return event.getPath().endsWith(".xini");
+            }
+            if (event instanceof VFilePropertyChangeEvent change) {
+                return change.isRename() && String.valueOf(change.getNewValue()).endsWith(".xini");
+            }
+            return false;
+        }
+
+        /**
+         * Tells whether the file of a change belongs to the project.
+         *
+         * @param event change to look at
+         * @return {@code true} when the file is part of the project
+         */
+        private boolean inProject(@NotNull final VFileEvent event) {
+            final VirtualFile file = event.getFile();
+            return file != null && ProjectFileIndex.getInstance(this.project).isInProject(file);
+        }
     }
 
     /**

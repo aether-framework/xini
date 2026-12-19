@@ -132,7 +132,10 @@ The build runs the bundled server once (`exportLibrary`), which writes the texts
 documentation and foldable parts. Both are packed into the plugin jar, below `xini-library/` and `xini-library-index/`,
 so they belong to the version of the plugin, also when `XINI_SERVER_JAR` selects another server. The IDE asks a language
 server only about files of the project, so these files are never sent to it: the plugin answers from the index. Find
-usages and the structure view do not cover them. An address without a text opens nothing.
+usages and the structure view do not cover them. An address without a text opens nothing. The colour element types
+of these texts are registered for plain text and are not released when the plugin is unloaded; installing or updating
+the plugin therefore asks for a restart of the IDE. A XINI file that is created, copied, moved or renamed into a
+project later also brings the library entries.
 
 Semantic highlighting relies on the file keeping the plain-text language; the XINI file type is a plain file type for
 that reason.

@@ -67,13 +67,14 @@ public final class XiniLibraryFolding extends FoldingBuilderEx implements DumbAw
         final FoldingDescriptor[] descriptors = new FoldingDescriptor[folds.size()];
         for (int position = 0; position < descriptors.length; position++) {
             final XiniLibraryIndex.Fold fold = folds.get(position);
-            descriptors[position] = new FoldingDescriptor(root.getNode(), new TextRange(fold.start(), fold.end()));
+            descriptors[position] = new FoldingDescriptor(root.getNode(), new TextRange(fold.start(), fold.end()),
+                    null, placeholder(document.getImmutableCharSequence(), fold.start(), fold.end()));
         }
         return descriptors;
     }
 
     /**
-     * Returns the text shown in place of a folded part.
+     * Returns the text shown in place of a folded part when the descriptor names none.
      *
      * @param node node of the file
      * @return three dots
@@ -81,6 +82,33 @@ public final class XiniLibraryFolding extends FoldingBuilderEx implements DumbAw
     @Override
     @NotNull
     public String getPlaceholderText(@NotNull final ASTNode node) {
+        return "...";
+    }
+
+    /**
+     * Builds the text that stays visible when a part is folded: the first line of the declaration without its
+     * documentation comment. A line that opens a block ends in {@code { ... }}.
+     *
+     * @param text complete text of the file
+     * @param start offset of the first character of the part
+     * @param end offset after the last character of the part
+     * @return the placeholder, three dots when the part has no line to show
+     */
+    @NotNull
+    static String placeholder(@NotNull final CharSequence text, final int start, final int end) {
+        final int limit = Math.min(end, text.length());
+        int position = Math.max(start, 0);
+        while (position < limit) {
+            int stop = position;
+            while (stop < limit && text.charAt(stop) != '\n' && text.charAt(stop) != '\r') {
+                stop++;
+            }
+            final String line = text.subSequence(position, stop).toString().strip();
+            if (!line.isEmpty() && !line.startsWith("//")) {
+                return line.endsWith("{") ? line + " ... }" : line;
+            }
+            position = stop + 1;
+        }
         return "...";
     }
 

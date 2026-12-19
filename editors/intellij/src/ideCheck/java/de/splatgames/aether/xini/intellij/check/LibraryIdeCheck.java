@@ -66,6 +66,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -190,6 +191,60 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         openEditor(other, LocalFileSystem.getInstance().refreshAndFindFileByNioFile(late));
         this.expect("the modules appear with the first XINI file that is opened",
                 await(() -> libraries(other).size() == 4), libraries(other));
+
+        final Path empty = createProject(directory.resolve("arrival"));
+        final Project waiting = open(empty);
+        this.expect("a project without a XINI file lists no module before one arrives", libraries(waiting).isEmpty(),
+                libraries(waiting));
+        final Path arrived = Files.writeString(empty.resolve("late.xini"), APP);
+        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(arrived);
+        this.expect("the modules appear when a XINI file arrives that nobody opens",
+                await(() -> libraries(waiting).size() == 4), libraries(waiting));
+        this.checkLog(directory);
+    }
+
+    /**
+     * Checks that the log of the IDE holds no severe entry that names the plugin or this check.
+     *
+     * @param directory directory of the projects, below which the IDE keeps its log
+     * @throws IOException if the log cannot be read
+     */
+    private void checkLog(@NotNull final Path directory) throws IOException {
+        final String logs = System.getProperty("idea.log.path");
+        final Path log = logs == null ? null : Path.of(logs).resolve("idea.log");
+        this.expect("the IDE log is found", log != null && Files.isRegularFile(log), logs);
+        if (log == null || !Files.isRegularFile(log)) {
+            return;
+        }
+        final List<String> severe = new ArrayList<>();
+        final StringBuilder entry = new StringBuilder();
+        boolean isSevere = false;
+        for (final String line : Files.readAllLines(log, StandardCharsets.UTF_8)) {
+            // An entry starts with a time stamp and goes on with its stack trace.
+            if (line.length() > 4 && Character.isDigit(line.charAt(0)) && line.charAt(4) == '-') {
+                this.collect(severe, isSevere, entry);
+                entry.setLength(0);
+                isSevere = line.contains("SEVERE");
+            }
+            entry.append(line).append('\n');
+        }
+        this.collect(severe, isSevere, entry);
+        this.expect("the log has no severe entry of the plugin", severe.isEmpty(), severe);
+    }
+
+    /**
+     * Adds a log entry to the list when it is severe and names the plugin or this check.
+     *
+     * @param severe list of the entries found
+     * @param isSevere whether the entry is severe
+     * @param entry text of the entry with its stack trace
+     */
+    private void collect(@NotNull final List<String> severe, final boolean isSevere,
+                         @NotNull final StringBuilder entry) {
+        final String text = entry.toString();
+        if (isSevere && (text.contains("xini") || text.contains("Xini") || text.contains("LibraryIdeCheck"))) {
+            severe.add(text);
+        }
     }
 
     /**
@@ -268,8 +323,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         });
         this.expect("int leads to a declaration", target != null, "no target for the range of the name");
         final VirtualFile declared = find(client, "xini:prelude/numeric/integer");
-        final int name = FileDocumentManager.getInstance().getDocument(declared).getText().indexOf("type int;")
-                + "type ".length();
+        final int name = read(() -> FileDocumentManager.getInstance().getDocument(declared).getText())
+                .indexOf("type int;") + "type ".length();
         this.expect("the declaration is in its own text", target != null && read(() -> declared.equals(
                 target.getContainingFile().getVirtualFile()) && target.getTextOffset() == name), target);
         this.expect("white space leads nowhere", read(() -> file.findReferenceAt(use - 1)) == null, use - 1);
