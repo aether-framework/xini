@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.architecture;
 
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.testkit.ExpectMode;
 import de.splatgames.aether.nodes.testkit.Golden;
 import de.splatgames.aether.nodes.testkit.SnapshotMismatchError;
 import de.splatgames.aether.xini.architecture.support.LibraryDeclarations;
@@ -26,7 +27,13 @@ import de.splatgames.aether.xini.architecture.support.LibraryDeclarations.Kind;
 import de.splatgames.aether.xini.architecture.support.LibrarySources;
 import de.splatgames.aether.xini.architecture.support.Repository;
 import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import de.splatgames.aether.xini.script.type.BuiltinSignature;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
+import de.splatgames.aether.xini.script.type.CapabilityFunction;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +41,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /**
  * Compares the generated rows of the signature table with the declarations they are rendered from.
@@ -140,6 +148,33 @@ class LibraryRowsGoldenTest {
     }
 
     @Test
+    @DisplayName("each built-in leads to its declaration and to its name in the library text")
+    void declarationsPointAtTheirText() {
+        assumeFalse(ExpectMode.current().rewritesMismatches(), "the compiled rows are older than the texts");
+        final BuiltinSignatures table = BuiltinSignatures.standard();
+        for (final BuiltinSignature signature : table.all()) {
+            assertPointsAt(signature.declaration(), signature.name(),
+                    signature.form() == BuiltinSignature.Form.CONSTANT ? "const " : "fn ");
+        }
+        for (final CapabilityFunction function : CapabilityFunction.values()) {
+            assertPointsAt(function.declaration(), function.functionName(), "fn ");
+        }
+        for (final String name : List.of("int", "i32", "never", "List", "Section", "Any")) {
+            assertPointsAt(table.typeDeclaration(name), name, "type ");
+        }
+        for (final String name : List.of("Option", "Result", "Value")) {
+            assertPointsAt(table.typeDeclaration(name), name, "enum ");
+        }
+        for (final String name : List.of("Some", "None", "Ok", "Err", "Bool", "Other")) {
+            assertPointsAt(table.constructorDeclaration(name), name, "");
+        }
+        assertPointsAt(table.quantityMember("count"), "count", "fn ");
+        for (final String name : List.of("ZERO", "MIN", "MAX")) {
+            assertPointsAt(table.quantityMember(name), name, "const ");
+        }
+    }
+
+    @Test
     @DisplayName("a source line stands before the rows of each part, and every kind has its word")
     void writesRows() {
         assertThat(rows(List.of(declared("clock", "clock::now", Kind.FUNCTION, "clock::now() -> long"),
@@ -176,6 +211,28 @@ class LibraryRowsGoldenTest {
                     .isThrownBy(() -> rows(List.of(declared("clock", "a", Kind.TYPE, row))))
                     .withMessageContaining("xini:clock").withMessageContaining(row);
         }
+    }
+
+    /**
+     * Requires that the ranges of a declaration hold what they should.
+     *
+     * @param declaration the declaration
+     * @param name expected text of the name
+     * @param keyword expected text in front of the name
+     */
+    private static void assertPointsAt(@Nullable final BuiltinDeclaration declaration, @NotNull final String name,
+                                       @NotNull final String keyword) {
+        assertThat(declaration).as(name).isNotNull();
+        final LibraryPart part = LibraryTexts.find(declaration.source());
+        assertThat(part).as(name).isNotNull();
+        final String text = part.text();
+        final int start = declaration.name().start();
+        assertThat(text.substring(start, declaration.name().end())).isEqualTo(name);
+        assertThat(text.substring(0, start)).as(name).endsWith(keyword);
+        final String whole = text.substring(declaration.range().start(), declaration.range().end());
+        assertThat(whole).as(name).matches("(?s)(///|#\\[|pub |fn |const ).*[;}]");
+        assertThat(text.substring(text.lastIndexOf('\n', declaration.range().start()) + 1,
+                declaration.range().start())).as(name).isBlank();
     }
 
     /**

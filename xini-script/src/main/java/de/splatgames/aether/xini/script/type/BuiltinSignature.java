@@ -81,6 +81,14 @@ public final class BuiltinSignature {
      * Written form.
      */
     @NotNull private final String text;
+    /**
+     * Place of the declaration.
+     */
+    @NotNull private final BuiltinDeclaration declaration;
+    /**
+     * Minor version of the language that introduced the built-in.
+     */
+    private final int minor;
 
     /**
      * Stores one parsed row.
@@ -94,12 +102,15 @@ public final class BuiltinSignature {
      * @param constraint bound on an argument of the receiver type, or {@code null}
      * @param mutating whether a call changes the receiver
      * @param text written form
+     * @param declaration place of the declaration
+     * @param minor minor version of the language that introduced the built-in
      * @throws NullPointerException if an argument other than {@code constraint} or an element is {@code null}
      */
     BuiltinSignature(@NotNull final Form form, @NotNull final Receiver receiver, @NotNull final String name,
                      @NotNull final List<TypeParameter> typeParameters, @NotNull final List<Parameter> parameters,
                      @NotNull final SignatureType result, @Nullable final TypeParameter constraint,
-                     final boolean mutating, @NotNull final String text) {
+                     final boolean mutating, @NotNull final String text,
+                     @NotNull final BuiltinDeclaration declaration, final int minor) {
         this.form = Objects.requireNonNull(form, "form");
         this.receiver = Objects.requireNonNull(receiver, "receiver");
         this.name = Objects.requireNonNull(name, "name");
@@ -109,6 +120,8 @@ public final class BuiltinSignature {
         this.constraint = constraint;
         this.mutating = mutating;
         this.text = Objects.requireNonNull(text, "text");
+        this.declaration = Objects.requireNonNull(declaration, "declaration");
+        this.minor = minor;
     }
 
     /**
@@ -215,6 +228,29 @@ public final class BuiltinSignature {
     }
 
     /**
+     * Returns where the standard library declares the built-in.
+     *
+     * @return the library file and the ranges in it
+     * @since 0.2.0
+     */
+    @NotNull
+    public BuiltinDeclaration declaration() {
+        return this.declaration;
+    }
+
+    /**
+     * Returns the version of the language that introduced the built-in.
+     *
+     * <p>A file that starts with {@code #xini 1.N} can use the built-ins up to the minor version {@code N}.
+     *
+     * @return the minor version behind {@code 1.}, 0 for everything that version 1.0 has
+     * @since 0.2.0
+     */
+    public int minor() {
+        return this.minor;
+    }
+
+    /**
      * Returns the written form.
      *
      * @return {@link #text()}
@@ -250,7 +286,8 @@ public final class BuiltinSignature {
      * Names the types that a built-in belongs to.
      *
      * <p>A type can belong to several receivers: an {@code int} has the methods of {@link #INTEGER}, {@link #NUMERIC}
-     * and {@link #DISPLAYABLE}. No name occurs twice for one type.
+     * and {@link #DISPLAYABLE}. No name occurs twice for one type, except that a built-in of a nearer receiver hides
+     * the one that {@link #ANY} has under the same name.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -331,7 +368,13 @@ public final class BuiltinSignature {
         /**
          * {@code Section}.
          */
-        SECTION("Section");
+        SECTION("Section"),
+        /**
+         * Every type that has values.
+         *
+         * @since 0.2.0
+         */
+        ANY("Any");
 
         /**
          * Part of an id before the dot.
@@ -393,6 +436,8 @@ public final class BuiltinSignature {
                 case OFFSETDATETIME -> isAtom(type, XiniType.OFFSET_DATETIME);
                 case PERIOD -> isAtom(type, XiniType.PERIOD);
                 case SECTION -> type.form() == CheckType.Form.SECTION;
+                case ANY -> type.form() != CheckType.Form.ERROR && type.form() != CheckType.Form.NEVER
+                        && type.form() != CheckType.Form.VARIABLE;
             };
         }
 

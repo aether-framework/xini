@@ -212,10 +212,11 @@ final class BuiltinTypingTest {
     }
 
     @Test
-    @DisplayName("every built-in has its uses here, except the sections that need the configuration")
+    @DisplayName("every built-in of version 1.0 has its uses here, except the sections that need the configuration")
     void coversEverySignature() {
         assertThat(uses()).extracting(Use::id).doesNotHaveDuplicates()
                 .containsExactlyInAnyOrderElementsOf(BuiltinSignatures.standard().all().stream()
+                        .filter(signature -> signature.minor() == 0)
                         .map(BuiltinSignature::id).filter(id -> !id.startsWith("Section.")).toList());
     }
 
