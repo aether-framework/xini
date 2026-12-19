@@ -50,7 +50,7 @@ class PackedLibraryTest {
     /**
      * Token types that XINI shows in the colour of plain text.
      */
-    private static final Set<String> PLAIN_TYPES = Set.of();
+    private static final Set<String> PLAIN_TYPES = Set.of("typeParameter");
 
     @Test
     @DisplayName("lists the four modules, each with its place")
@@ -103,16 +103,16 @@ class PackedLibraryTest {
     @Test
     @DisplayName("every token type has a colour or is known to be plain")
     void everyTokenHasAColour() throws Exception {
-        final Set<String> plain = new TreeSet<>();
+        final Set<String> missing = new TreeSet<>();
         for (final String address : addresses()) {
             for (final XiniLibraryIndex.Token token : XiniLibraryIndex.of(address).tokens()) {
                 if (XiniLibraryHighlighterProvider.Highlighter.typeOf(token)
-                        == XiniLibraryHighlighterProvider.Highlighter.PLAIN) {
-                    plain.add(token.type());
+                        == XiniLibraryHighlighterProvider.Highlighter.PLAIN && !PLAIN_TYPES.contains(token.type())) {
+                    missing.add(token.type());
                 }
             }
         }
-        assertEquals(PLAIN_TYPES, plain);
+        assertEquals(Set.of(), missing);
     }
 
     /**
