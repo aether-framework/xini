@@ -101,6 +101,7 @@ port = 8080
         <secondary-label ref="error"/>
         <p>A call of a function key must pass exactly as many arguments as the function has parameters, and every argument must be exactly representable in the type of its parameter. <code>null</code> is accepted only for a parameter of an optional type, where it stands for <code>None</code>. The call is refused before anything runs, so nothing is read or written.</p>
         <p>For example, <code>config.function("math.twice").call("five")</code> is invalid for <code>fn twice(x: long) -&gt; long = x * 2</code>. Pass a number: <code>call(5L)</code>.</p>
+        <p>The code also reports a function that Java cannot open, because a parameter or the result has a type that no configuration key can have, such as <code>fn(int)</code> or <code>(int, int)</code>. Scripts can still call such a function. To call it from Java, give it a type that a key can have, such as a struct or a list.</p>
     </chapter>
     <chapter title="XINI5007: text that names no constant of the enum" id="XINI5007">
         <secondary-label ref="error"/>

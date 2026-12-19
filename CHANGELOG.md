@@ -43,6 +43,16 @@ change what is marked experimental; each such change is listed here with the ste
 - Experimental API: `XiniFile.versionMinor()` and `ExportDocument.versionMinor()` give the minor version. A new
   variant `ScriptReference.Minor` breaks an exhaustive `switch` over `ScriptReference`; add a case for it, which
   compares its `minor()` with the minor version of the file you write.
+  
+### 🐛 Fixed
+
+- A function type without a result, such as `fn(int)`, no longer ends in the internal error `XINI3026` when a function
+  returns it or a script stores it in a variable, a list, a field or an optional.
+- Function types are now checked: a file that passed a function of the wrong type to a parameter such as `fn(int)`
+  without ever running it gets an error now, and an `extern fn` with a function type in its signature is refused
+  with `XINI2615`. A broken `->` in a function type reports `XINI2100` only.
+- `function(path)` on a key whose signature holds a type that cannot cross to Java, such as a function type or a tuple,
+  throws a `XiniTypeException` with `XINI5006` instead of an `IllegalArgumentException`.
 
 ### 🔄 Changed
 
