@@ -122,4 +122,43 @@ class LibraryTextsTest {
             }
         }));
     }
+
+    @TestFactory
+    @DisplayName("the cost of a declaration is its whole Cost paragraph")
+    @NotNull
+    Stream<DynamicTest> costIsTheWholeParagraph() {
+        return LibraryTexts.parts().stream().map(part -> DynamicTest.dynamicTest(part.resource().canonical(), () -> {
+            final String text = part.text();
+            int offset = 0;
+            boolean inside = false;
+            final String[] lines = text.split("\n", -1);
+            for (int index = 0; index < lines.length; index++) {
+                final boolean doc = lines[index].strip().startsWith("///");
+                if (doc && !inside) {
+                    final StringBuilder paragraph = new StringBuilder();
+                    boolean cost = false;
+                    for (int next = index; next < lines.length && lines[next].strip().startsWith("///"); next++) {
+                        final String words = lines[next].strip().substring(3).strip();
+                        if (words.startsWith("Cost: ")) {
+                            cost = true;
+                        }
+                        if (cost && words.isEmpty()) {
+                            break;
+                        }
+                        if (cost) {
+                            paragraph.append(paragraph.isEmpty() ? "" : " ").append(words);
+                        }
+                    }
+                    if (cost) {
+                        final String stated = paragraph.substring("Cost: ".length());
+                        assertThat(LibraryDoc.of(text, TextRange.empty(offset)).cost())
+                                .as("cost at %s", offset)
+                                .isEqualTo(stated.endsWith(".") ? stated.substring(0, stated.length() - 1) : stated);
+                    }
+                }
+                inside = doc;
+                offset += lines[index].length() + 1;
+            }
+        }));
+    }
 }

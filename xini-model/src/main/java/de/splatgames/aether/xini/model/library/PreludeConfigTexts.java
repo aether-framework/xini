@@ -133,8 +133,8 @@ script {
         /// Use it only when the path is not known while writing. `self.port` is checked when the file loads and keeps
         /// its type; `get` gives a [Value].
         ///
-        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 2 for Some + 2 per Value + 1 + elements per list
-        /// + 1 + 2 per entry per map + UTF-16 length of each Other.
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 2 for Some + 2 per Value + 1 + elements per
+        /// list + 1 + 2 per entry per map + UTF-16 length of each Other.
         ///
         /// ```xini
         /// #xini 1

@@ -78,9 +78,12 @@ class LibrarySourcesTest {
                 .file(LibrarySources.DIRECTORY + "/zoo/a/full.xini", part("zoo") + "x".repeat(65_495) + "\n")
                 .file(LibrarySources.DIRECTORY + "/zoo/a/large.xini", part("zoo") + "x".repeat(65_493) + "\u00E4\n")
                 .file(LibrarySources.DIRECTORY + "/zoo/a/larger.xini", part("zoo") + "x".repeat(65_496) + "\n")
+                .file(LibrarySources.DIRECTORY + "/capability/clock.xini", part("clock"))
+                .file(LibrarySources.DIRECTORY + "/other/clock.xini", part("clock"))
                 .build();
 
         assertThat(LibrarySources.violations(repository)).containsExactly(
+                "other/clock.xini has the same identity xini:clock as capability/clock.xini; rename one",
                 "zoo/a/Upper.xini needs lower-case names and at most two folders below its module",
                 "zoo/a/b/c/deep.xini needs lower-case names and at most two folders below its module",
                 "zoo/a/head.xini must begin with `#xini 1.1` and `#module xini.zoo`",

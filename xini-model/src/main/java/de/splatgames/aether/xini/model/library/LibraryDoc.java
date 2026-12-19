@@ -188,6 +188,9 @@ public record LibraryDoc(@NotNull String markdown,
      * followed by options.
      *
      * <p>Line {@code n} of the example, counted from zero, stands {@code n + 1} lines below the start of the range.
+     * This holds only while every line of the block is a {@code ///} line; a plain {@code //} comment line or an
+     * attribute line inside the fence is not part of the doc text and shifts the lines below it. The text is
+     * expected with LF line ends; a CR before a line feed is dropped.
      *
      * @param info the info string, such as {@code xini,fails=XINI1100}; may be empty
      * @param text the complete example file without the comment marks, each line ended by U+000A

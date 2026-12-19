@@ -43,6 +43,21 @@ final class LibraryDocReader {
     private static final String COST = "Cost: ";
 
     /**
+     * Columns of indentation from which a line outside a paragraph is code.
+     */
+    private static final int INDENTED_CODE = 4;
+
+    /**
+     * Fewest marks of a thematic break.
+     */
+    private static final int MIN_BREAK = 3;
+
+    /**
+     * Most digits of a list number.
+     */
+    private static final int MAX_NUMBER = 9;
+
+    /**
      * Lines of the description as written.
      */
     @NotNull
@@ -245,7 +260,10 @@ final class LibraryDocReader {
     private void acceptProse(@NotNull final String text) {
         if (text.isBlank()) {
             this.endParagraph();
-        } else if (startsOtherBlock(text)) {
+        } else if (!this.paragraph.isEmpty() && endsHeadingOrHeader(text)) {
+            this.paragraph.setLength(0);
+            this.begun = true;
+        } else if (startsOtherBlock(text, this.paragraph.isEmpty())) {
             this.endParagraph();
             this.begun = true;
         } else {
@@ -367,15 +385,46 @@ final class LibraryDocReader {
     }
 
     /**
-     * Tells whether a line begins a heading, a quote, a table, a list or an indented code block.
+     * Tells whether a line turns the paragraph above it into a setext heading ({@code ====} or {@code ----}) or into
+     * the header of a table ({@code --- | ---}).
      *
      * @param text line that is not blank
+     * @return whether the paragraph above is no paragraph
+     */
+    private static boolean endsHeadingOrHeader(@NotNull final String text) {
+        final String line = text.strip();
+        if (line.chars().allMatch(unit -> unit == '=' || unit == '-')) {
+            return true;
+        }
+        return line.indexOf('-') >= 0 && line.indexOf('|') >= 0
+                && line.chars().allMatch(unit -> "-|: \t".indexOf(unit) >= 0);
+    }
+
+    /**
+     * Tells whether a line is a thematic break: three or more of one of {@code -}, {@code *} and {@code _}.
+     *
+     * @param line line without leading blanks
+     * @return whether the line is a break
+     */
+    private static boolean isThematicBreak(@NotNull final String line) {
+        final String compact = line.replace(" ", "").replace("\t", "");
+        return compact.length() >= MIN_BREAK && (compact.chars().allMatch(unit -> unit == '-')
+                || compact.chars().allMatch(unit -> unit == '*') || compact.chars().allMatch(unit -> unit == '_'));
+    }
+
+    /**
+     * Tells whether a line begins a heading, a quote, a table, a list, a thematic break or an indented code block.
+     *
+     * @param text line that is not blank
+     * @param between whether no paragraph is being read; only then an indented line is code and a number other than
+     *         one begins a list
      * @return whether the line is not part of a paragraph
      */
-    private static boolean startsOtherBlock(@NotNull final String text) {
+    private static boolean startsOtherBlock(@NotNull final String text, final boolean between) {
         final int start = skipBlanks(text, 0);
         final char first = text.charAt(start);
-        if (first == '>' || first == '|') {
+        if (first == '>' || first == '|' || isThematicBreak(text.substring(start))
+                || between && text.substring(0, start).replace("\t", "    ").length() >= INDENTED_CODE) {
             return true;
         }
         int end = start;
@@ -385,8 +434,15 @@ final class LibraryDocReader {
             }
         } else if (first == '-' || first == '*' || first == '+') {
             end++;
-        } else if (text.startsWith("1.", start) || text.startsWith("1)", start)) {
-            end += 2;
+        } else if (Character.isDigit(first)) {
+            while (end < text.length() && end - start < MAX_NUMBER && Character.isDigit(text.charAt(end))) {
+                end++;
+            }
+            if (end >= text.length() || (text.charAt(end) != '.' && text.charAt(end) != ')')
+                    || !between && !text.substring(start, end).equals("1")) {
+                return false;
+            }
+            end++;
         } else {
             return false;
         }
@@ -398,11 +454,19 @@ final class LibraryDocReader {
      *
      * @param text text of the library part
      * @param start first offset of the line
-     * @return whether the line is a comment or an attribute
+     * @return whether the line is a comment, or an attribute that stands alone on its line; an attribute that is
+     *         followed by its declaration on the same line belongs to the declaration
      */
     private static boolean isLeading(@NotNull final String text, final int start) {
         final int mark = skipBlanks(text, start);
-        return text.startsWith("//", mark) || text.startsWith("#[", mark);
+        if (text.startsWith("#[", mark)) {
+            int end = lineEnd(text, mark);
+            if (end > mark && text.charAt(end - 1) == '\r') {
+                end--;
+            }
+            return text.substring(mark, end).stripTrailing().endsWith("]");
+        }
+        return text.startsWith("//", mark);
     }
 
     /**
@@ -415,8 +479,9 @@ final class LibraryDocReader {
     @NotNull
     private static Line docLine(@NotNull final String text, final int behindMark) {
         final int end = lineEnd(text, behindMark);
-        final int start = behindMark < end && isBlank(text.charAt(behindMark)) ? behindMark + 1 : behindMark;
-        return new Line(text.substring(start, end), start, end);
+        final int content = end > behindMark && text.charAt(end - 1) == '\r' ? end - 1 : end;
+        final int start = behindMark < content && isBlank(text.charAt(behindMark)) ? behindMark + 1 : behindMark;
+        return new Line(text.substring(start, content), start, end);
     }
 
     /**

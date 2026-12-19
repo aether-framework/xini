@@ -187,7 +187,8 @@ class LibraryDocTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"# Title", "- item", "* item", "+ item", "1. item", "> quote", "| a | b |",
-            "```\n/// x\n/// ```"})
+            "```\n/// x\n/// ```", "    code here", "2. item", "---", "a | b\n/// --- | ---", "Title\n/// =====",
+            "Title\n/// ---"})
     @DisplayName("a description that begins with another block has no summary")
     void summaryNeedsAParagraph(@NotNull final String first) {
         final String text = "/// " + first + "\n///\n/// Text.\nfn f();";
@@ -196,6 +197,29 @@ class LibraryDocTest {
 
         assertThat(doc.summary()).isEmpty();
         assertThat(doc.markdown()).endsWith("\n\nText.");
+    }
+
+    @Test
+    @DisplayName("an attribute on the line of its declaration belongs to that declaration")
+    void attributeOnTheDeclarationLine() {
+        final String text = "/// A.\n#[intrinsic] pub fn a();\n/// B.\n#[intrinsic]\npub fn b();";
+
+        assertThat(LibraryDoc.of(text, TextRange.of(7, 31)).summary()).isEqualTo("A.");
+        assertThat(LibraryDoc.of(text, TextRange.of(52, 63)).summary()).isEqualTo("B.");
+        assertThat(LibraryDocReader.head(text, TextRange.of(7, 31))).isEqualTo("#[intrinsic] pub fn a()");
+    }
+
+    @Test
+    @DisplayName("a CR before a line feed is no part of a doc line")
+    void dropsCarriageReturns() {
+        final String text = "/// A text\r\n/// ```\r\n/// #xini 1\r\n/// ```\r\n/// More.\r\nfn f();";
+
+        final LibraryDoc doc = LibraryDoc.of(text, TextRange.of(text.length() - 6, text.length()));
+
+        assertThat(doc.summary()).isEqualTo("A text");
+        assertThat(doc.examples()).singleElement().satisfies(example -> assertThat(example.text())
+                .isEqualTo("#xini 1\n"));
+        assertThat(doc.markdown()).doesNotContain("\r").endsWith("More.");
     }
 
     @Test

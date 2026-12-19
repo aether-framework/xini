@@ -30,8 +30,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.SequencedMap;
 
@@ -148,8 +150,13 @@ public final class LibrarySources {
     public static @Unmodifiable List<String> violations(@NotNull final Repository repository) {
         Objects.requireNonNull(repository, "repository");
         final List<String> result = new ArrayList<>();
+        final Map<String, String> identities = new HashMap<>();
         for (final String file : files(repository)) {
             final String identity = identity(repository, file);
+            final String first = identities.putIfAbsent(identity, file);
+            if (first != null) {
+                result.add(file + " has the same identity xini:" + identity + " as " + first + "; rename one");
+            }
             final String module = identity.contains("/") ? identity.substring(0, identity.indexOf('/')) : identity;
             final boolean part = identity.contains("/") && !identity.equals(module + "/module");
             if (!file.matches("([a-z][a-z0-9_]*/){1,3}[a-z][a-z0-9_]*\\.xini")) {
