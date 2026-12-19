@@ -63,6 +63,8 @@ import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.WriteSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
@@ -105,7 +107,7 @@ import java.util.function.Supplier;
  * needs no deeper Java stack. A typed node spans its whole expression; the name of the item it refers to is the
  * matching identifier at the front of that span. The names of {@code use} items and the type names in script
  * annotations come from the script syntax, resolved through the file's own items, its {@code use} items and the
- * modules it can see. Locals are no sites.
+ * modules it can see. The names of the standard library come from {@link BuiltInSites}.
  *
  * <p>Nothing of a secret body becomes a site: the computed value of a secret key and the body of a secret function
  * are skipped whole, and every site that overlaps a masked range of the file is dropped.
@@ -276,6 +278,12 @@ final class ScriptSites {
     private TreeMap<Integer, ScriptItems.Declaration> declarationsByName;
 
     /**
+     * Built-in names that the file declares once more, which is an error.
+     */
+    @NotNull
+    private final Set<String> redeclared;
+
+    /**
      * Ranges of the root document's inactive branches, empty for any other file.
      */
     @NotNull
@@ -339,6 +347,7 @@ final class ScriptSites {
         this.evaluator = load.evaluator();
         this.scopes = scopes;
         this.items = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS, this.key);
+        this.redeclared = redeclared(this.items);
         this.inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
         this.tokens = tree == null ? List.of() : this.tokensOf(tree);
         this.pathNames = new PathNames(tree == null ? null : tree.root(), document.unit().id(), this.cancellation);
@@ -621,7 +630,10 @@ final class ScriptSites {
     private boolean typeName(@NotNull final List<SyntaxToken> qualifier, @NotNull final SyntaxToken token) {
         final String name = ScriptIdentifiers.normalize(token.text());
         if (qualifier.isEmpty() && CheckType.isBuiltInName(name)) {
-            this.add(new Site.BuiltInType(token.span(), this.file));
+            final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(name);
+            if (declaration != null) {
+                this.add(new Site.BuiltInType(declaration, false, token.span(), this.file));
+            }
             return true;
         }
         final String module = moduleName(qualifier);
@@ -1325,6 +1337,7 @@ final class ScriptSites {
      * @param open the nodes still to visit
      */
     private void expression(@NotNull final HirExpr node, @NotNull final ArrayDeque<Object> open) {
+        this.builtIn(BuiltInSites.of(node, this.pathNames, this.file));
         switch (node) {
             case final HirExpr.Call call -> {
                 this.use(call.function(), call.span());
@@ -1461,6 +1474,7 @@ final class ScriptSites {
         } else {
             this.otherPatternStarts.add(node.span().start());
         }
+        this.builtIn(BuiltInSites.of(node, this.pathNames, this.file));
         switch (node) {
             case final HirPattern.Struct struct -> {
                 this.struct(struct.declaration(), struct.span());
@@ -1484,6 +1498,42 @@ final class ScriptSites {
                 // names no item
             }
         }
+    }
+
+    /**
+     * Adds a built-in name, unless it stands in a value that is assigned to a secret key or the file declares the
+     * name once more.
+     *
+     * @param site the site, or {@code null} for a node that writes no built-in name
+     */
+    private void builtIn(@Nullable final Site.BuiltInName site) {
+        if (site != null && !this.inSecretAmount(site.span())) {
+            final String written = textOf(this.document, site.span());
+            if (written == null || !this.redeclared.contains(ScriptIdentifiers.normalize(written))) {
+                this.add(site);
+            }
+        }
+    }
+
+    /**
+     * Finds the built-in names that the file declares once more.
+     *
+     * <p>Such a declaration is an error, and a call keeps the built-in meaning. Its author means the own item, so the
+     * name leads nowhere instead of into the library.
+     *
+     * @param items the script items of the file
+     * @return the names
+     */
+    @NotNull
+    private static Set<String> redeclared(@NotNull final ScriptItems items) {
+        final Set<String> names = new HashSet<>();
+        for (final ScriptItems.Declaration declaration : items.declarations()) {
+            final String name = declaration.symbol().name().text();
+            if (!declaration.isAccepted() && BuiltinSignatures.standard().preludeNames().contains(name)) {
+                names.add(name);
+            }
+        }
+        return names;
     }
 
     /**

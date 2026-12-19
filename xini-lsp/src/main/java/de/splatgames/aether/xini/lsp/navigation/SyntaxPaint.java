@@ -166,7 +166,7 @@ final class SyntaxPaint {
      * @param token a significant token
      * @return {@code true} for the name token of an unqualified built-in type reference
      */
-    private static boolean builtInType(@NotNull final SyntaxToken token) {
+    static boolean builtInType(@NotNull final SyntaxToken token) {
         if (!token.kind().equals(XiniKind.IDENT.kind())) {
             return false;
         }

@@ -176,6 +176,23 @@ final class PathNames {
     }
 
     /**
+     * Returns the name of the method that a call names, such as {@code len} of {@code text.len()}.
+     *
+     * @param span the span of the call
+     * @return the name, or {@code null} when no method call has this span or its name is not written
+     * @throws NullPointerException if {@code span} is {@code null}
+     */
+    @Nullable
+    SyntaxToken method(@NotNull final Span span) {
+        final SyntaxNode node = this.nodes.get(Objects.requireNonNull(span, "span"));
+        if (node == null || !node.kind().equals(XiniKind.METHOD_CALL_EXPR.kind())) {
+            return null;
+        }
+        final SyntaxToken name = new MethodCallExprView(node).nameToken();
+        return name != null && name.kind().equals(XiniKind.IDENT.kind()) ? name : null;
+    }
+
+    /**
      * Returns the last name of a path in an expression.
      *
      * @param path the path, or {@code null} under recovery
