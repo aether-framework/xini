@@ -127,6 +127,24 @@ final class BuiltInDefinitionTest {
     }
 
     @Test
+    @DisplayName("the members of every value lead to their declarations in a 1.1 file and nowhere in a 1.0 file")
+    void membersOfEveryValue() {
+        final String body = "#scripts allow\na = ${ [1].to_string() }\nb = ${ [1].type_name() }\n";
+        final String newer = "#xini 1.1\n" + body;
+        try (XiniAnalysis fixture = withLibrary(newer)) {
+            assertTarget(fixture, definition(fixture, newer.indexOf("to_string")), "xini:prelude/core/any",
+                    "fn to_string(self) -> string;", "to_string");
+            assertTarget(fixture, definition(fixture, newer.indexOf("type_name")), "xini:prelude/core/any",
+                    "fn type_name(self) -> string;", "type_name");
+        }
+        final String older = "#xini 1\n" + body;
+        try (XiniAnalysis fixture = withLibrary(older)) {
+            assertThat(definition(fixture, older.indexOf("to_string"))).isEmpty();
+            assertThat(definition(fixture, older.indexOf("type_name"))).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("a capability function and a variant of a dynamic value lead to their declarations")
     void capabilityAndDynamicValue() {
         final String text = "#xini 1\n#scripts allow\nscript { extern clock; fn f() -> offsetdatetime = clock::now();\n"

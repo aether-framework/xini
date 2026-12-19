@@ -85,8 +85,7 @@ final class BuiltInHoverTest {
     }
 
     /**
-     * Opens the example of every built-in and asks at the places that write its name. The two members that every value
-     * has are the only ones that may stay without an answer, because a script may not be able to call them yet.
+     * Opens the example of every built-in and asks at the places that write its name.
      */
     @Test
     @DisplayName("every built-in answers in the example of its own documentation")
@@ -104,7 +103,7 @@ final class BuiltInHoverTest {
             }
         }
         assertThat(asked).isGreaterThan(100);
-        assertThat(missing).isSubsetOf("Any.to_string", "Any.type_name");
+        assertThat(missing).isEmpty();
     }
 
     /**
