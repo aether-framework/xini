@@ -348,8 +348,8 @@ class BuiltinCallsTest {
                         .satisfies(refusal -> assertThat(refusal.form()).isEqualTo("CallBuiltin"));
             }
         }
-        assertThat(groups).isEmpty();
-        assertThat(pending).isZero();
+        assertThat(groups).containsExactly("Any");
+        assertThat(pending).isEqualTo(2);
     }
 
     @Test

@@ -429,11 +429,7 @@ public final class CheckType {
      * @throws NullPointerException if {@code name} is {@code null}
      */
     public static boolean isBuiltInName(@NotNull final String name) {
-        Objects.requireNonNull(name, "name");
-        return builtIn(name) != null || switch (name) {
-            case "List", "Map", "Result", "Section", "Value" -> true;
-            default -> false;
-        };
+        return BuiltinRows.isReserved(Objects.requireNonNull(name, "name"));
     }
 
     /**

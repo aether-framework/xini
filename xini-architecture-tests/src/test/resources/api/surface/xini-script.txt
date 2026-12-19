@@ -1846,11 +1846,25 @@ experimental public record de.splatgames.aether.xini.script.name.XiniSymbol$Item
     public method namespace(): XiniNamespace
     public final method toString(): java.lang.String
 
+experimental public record de.splatgames.aether.xini.script.type.BuiltinDeclaration @ApiStatus.Experimental
+    component source
+    component range
+    component name
+    public constructor(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.nodes.source.text.TextRange, de.splatgames.aether.nodes.source.text.TextRange)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method name(): de.splatgames.aether.nodes.source.text.TextRange
+    public method range(): de.splatgames.aether.nodes.source.text.TextRange
+    public method source(): de.splatgames.aether.nodes.source.ResourceId
+    public final method toString(): java.lang.String
+
 experimental public final class de.splatgames.aether.xini.script.type.BuiltinSignature @ApiStatus.Experimental
     public method constraint(): @Nullable BuiltinSignature$TypeParameter
+    public method declaration(): BuiltinDeclaration
     public method form(): BuiltinSignature$Form
     public method id(): java.lang.String
     public method isMutating(): boolean
+    public method minor(): int
     public method name(): java.lang.String
     public method parameters(): java.util.List<BuiltinSignature$Parameter>
     public method receiver(): BuiltinSignature$Receiver
@@ -1913,6 +1927,7 @@ experimental public enum de.splatgames.aether.xini.script.type.BuiltinSignature$
     constant OFFSETDATETIME
     constant PERIOD
     constant SECTION
+    constant ANY
     public method accepts(CheckType): boolean
     public method bind(CheckType): java.util.Map<java.lang.String, CheckType>
     public method key(): java.lang.String
@@ -1934,11 +1949,20 @@ experimental public record de.splatgames.aether.xini.script.type.BuiltinSignatur
 experimental public final class de.splatgames.aether.xini.script.type.BuiltinSignatures @ApiStatus.Experimental
     public method all(): java.util.List<BuiltinSignature>
     public method constant(CheckType, java.lang.String): @Nullable BuiltinSignature
+    public method constants(CheckType): java.util.List<BuiltinSignature>
+    public method constructorDeclaration(java.lang.String): @Nullable BuiltinDeclaration
+    public method declarationOf(CheckType): @Nullable BuiltinDeclaration
     public method find(java.lang.String): @Nullable BuiltinSignature
     public method function(java.lang.String): @Nullable BuiltinSignature
+    public method function(java.lang.String, int): @Nullable BuiltinSignature
+    public method functions(int): java.util.List<BuiltinSignature>
     public method member(CheckType, java.lang.String): @Nullable BuiltinSignature
+    public method member(CheckType, java.lang.String, int): @Nullable BuiltinSignature
+    public method members(CheckType, int): java.util.List<BuiltinSignature>
     public method preludeNames(): java.util.Set<java.lang.String>
+    public method quantityMember(java.lang.String): @Nullable BuiltinDeclaration
     public static method standard(): BuiltinSignatures
+    public method typeDeclaration(java.lang.String): @Nullable BuiltinDeclaration
 
 experimental public enum de.splatgames.aether.xini.script.type.CapabilityFunction @ApiStatus.Experimental
     constant CLOCK_NOW
@@ -1947,6 +1971,7 @@ experimental public enum de.splatgames.aether.xini.script.type.CapabilityFunctio
     constant RANDOM_NEXT_INT
     constant RANDOM_NEXT_DOUBLE
     constant ENV_GET
+    public method declaration(): BuiltinDeclaration
     public static method find(java.lang.String, java.lang.String): @Nullable CapabilityFunction
     public method functionName(): java.lang.String
     public method isVolatile(): boolean

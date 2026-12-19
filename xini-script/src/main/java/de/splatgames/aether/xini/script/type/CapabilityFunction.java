@@ -17,7 +17,6 @@
 
 package de.splatgames.aether.xini.script.type;
 
-import de.splatgames.aether.xini.model.type.XiniType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,27 +44,27 @@ public enum CapabilityFunction {
     /**
      * Reads the present date and time with its offset.
      */
-    CLOCK_NOW("clock", "now", List.of(), CheckType.of(XiniType.OFFSET_DATETIME), true),
+    CLOCK_NOW("clock", "now", true),
     /**
      * Reads the milliseconds since the epoch.
      */
-    CLOCK_UNIX_MILLIS("clock", "unix_millis", List.of(), CheckType.LONG, true),
+    CLOCK_UNIX_MILLIS("clock", "unix_millis", true),
     /**
      * Draws a {@code long} from its whole range.
      */
-    RANDOM_NEXT_LONG("random", "next_long", List.of(), CheckType.LONG, true),
+    RANDOM_NEXT_LONG("random", "next_long", true),
     /**
      * Draws an {@code int} below a bound.
      */
-    RANDOM_NEXT_INT("random", "next_int", List.of(CheckType.INT), CheckType.INT, true),
+    RANDOM_NEXT_INT("random", "next_int", true),
     /**
      * Draws a {@code double} between zero and one.
      */
-    RANDOM_NEXT_DOUBLE("random", "next_double", List.of(), CheckType.DOUBLE, true),
+    RANDOM_NEXT_DOUBLE("random", "next_double", true),
     /**
      * Reads one declared environment variable, which may be missing.
      */
-    ENV_GET("env", "get", List.of(CheckType.STRING), CheckType.optionalOf(CheckType.STRING), false);
+    ENV_GET("env", "get", false);
 
     /**
      * Module name in front of {@code ::}.
@@ -91,24 +90,35 @@ public enum CapabilityFunction {
      * Whether two calls may give different results.
      */
     private final boolean volatileResult;
+    /**
+     * Place of the declaration.
+     */
+    @NotNull
+    private final BuiltinDeclaration declaration;
 
     /**
-     * Stores one signature.
+     * Takes the types from the declaration in the standard library.
+     *
+     * <p>No declaration tells whether a result is volatile, so each constant says it.
      *
      * @param module module name
      * @param functionName function name
-     * @param parameterTypes immutable parameter types
-     * @param result result type
      * @param volatileResult whether two calls may give different results
+     * @throws IllegalStateException if the library does not declare the function
      */
     CapabilityFunction(@NotNull final String module, @NotNull final String functionName,
-                       @NotNull final List<CheckType> parameterTypes, @NotNull final CheckType result,
                        final boolean volatileResult) {
+        final String start = module + "::" + functionName + '(';
+        final BuiltinRow row = BuiltinRows.of(BuiltinRow.Kind.CAPABILITY).stream()
+                .filter(candidate -> candidate.text().startsWith(start)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("no declaration of " + module + "::" + functionName));
+        final List<CheckType> types = SignatureParser.parseCapability(row).arguments();
         this.module = module;
         this.functionName = functionName;
-        this.parameterTypes = parameterTypes;
-        this.result = result;
+        this.parameterTypes = types.subList(0, types.size() - 1);
+        this.result = types.getLast();
         this.volatileResult = volatileResult;
+        this.declaration = row.declaration();
     }
 
     /**
@@ -178,5 +188,16 @@ public enum CapabilityFunction {
      */
     public boolean isVolatile() {
         return this.volatileResult;
+    }
+
+    /**
+     * Returns where the standard library declares the function.
+     *
+     * @return the library file and the ranges in it
+     * @since 0.2.0
+     */
+    @NotNull
+    public BuiltinDeclaration declaration() {
+        return this.declaration;
     }
 }
