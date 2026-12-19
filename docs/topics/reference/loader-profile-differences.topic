@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="loader-profile-differences" title="Loader profile differences">
-    <link-summary>Look up how the profiles ini-1, windows and configparser read the same INI line differently.</link-summary>
+    <link-summary id="summary">Look up how the profiles ini-1, windows and configparser read the same INI line differently.</link-summary>
+    <web-summary rel="summary"/>
     <p>The tables list the <tooltip term="loader">loader</tooltip> profiles and every input that they read differently. Each row names the input, the
         result under each profile and the <tooltip term="conformance case">conformance case</tooltip> that
         proves it.</p>

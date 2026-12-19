@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="reference" title="Reference">
-    <link-summary>Look up diagnostic codes, terms, command-line options, limits and stability levels of XINI.</link-summary>
+    <link-summary id="summary">Look up diagnostic codes, terms, command-line options, limits and stability levels of XINI.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>Reference</title>
         <description>Look up diagnostic codes, terms, command-line options, limits and stability levels of XINI.</description>

@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="limits-and-defaults" title="Limits and defaults">
-    <link-summary>Look up the default, the strict value, the accepted range and the error code of every limit of a load.</link-summary>
+    <link-summary id="summary">Look up the default, the strict value, the accepted range and the error code of every limit of a load.</link-summary>
+    <web-summary rel="summary"/>
     <p>Look up every limit of a load and of a script worker. Each row gives the default, the strict preset in
         parentheses, the accepted range, the code of an exceeded limit, and its setter.</p>
     <chapter title="Syntax limits" id="syntax-limits">

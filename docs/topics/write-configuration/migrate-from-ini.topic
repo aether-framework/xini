@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="migrate-from-ini" title="Migrate an INI file to XINI">
-    <link-summary>Turn a plain INI file into a XINI file with the same values, then add types one key at a time.</link-summary>
+    <link-summary id="summary">Turn a plain INI file into a XINI file with the same values, then add types one key at a time.</link-summary>
+    <web-summary rel="summary"/>
     <p>Turn a plain INI file into a XINI file that holds the same sections, keys and values, then give the keys their
         types. Do this when a file needs checked values, units or includes.</p>
     <p>Before you start, make sure you have the following:</p>

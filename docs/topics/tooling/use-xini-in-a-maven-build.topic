@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="use-xini-in-a-maven-build" title="Use XINI in a Maven build">
-    <link-summary>Check every configuration file of a Maven project in each build, and fail the build on an error.</link-summary>
+    <link-summary id="summary">Check every configuration file of a Maven project in each build, and fail the build on an error.</link-summary>
+    <web-summary rel="summary"/>
     <p>Check the configuration files of a Maven project in every build, and fail the build when a file has an error.
         The Aether Nodes Maven plugin runs the check, with the XINI command-line module as its dependency.</p>
     <p>Before you start, make sure you have the following:</p>

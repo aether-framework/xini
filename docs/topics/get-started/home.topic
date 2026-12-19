@@ -2,8 +2,10 @@
 <!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
-       id="home" title="XINI">
-    <link-summary>Read typed, checked configuration from INI files in Java.</link-summary>
+       id="home" title="XINI configuration files for Java">
+    <link-summary id="summary">XINI is a configuration format for Java that keeps every plain INI file valid and adds types, units, includes
+        and safe scripts.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>XINI</title>
         <description>Read typed, checked configuration from INI files in Java, and keep every plain INI file valid.</description>

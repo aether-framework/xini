@@ -15,7 +15,7 @@ import argparse
 from contextlib import redirect_stderr
 import fcntl
 from functools import partial
-from html import unescape
+from html import escape, unescape
 from html.parser import HTMLParser
 import io
 import json
@@ -29,6 +29,7 @@ import sys
 import tempfile
 import time
 from urllib.parse import urlsplit
+import xml.etree.ElementTree as ET
 import zipfile
 
 LOCK_NAME = "xini-writerside.lock"
@@ -44,6 +45,12 @@ DNS_PREFETCH_NAME = "x-dns-prefetch-control"
 FORBIDDEN_CONFIG_KEYS = {
     "searchAlgoliaId", "searchAlgoliaApiKey", "searchAlgoliaIndexName", "feedbackUrl", "versionsService",
 }
+BASE_RE = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._-]+)*")
+LANDING_PAGE = "index.html"
+START_PAGE = "home.html"
+LANDING_REFRESH = f"0; url={START_PAGE}"
+DESCRIPTION_LENGTH = (70, 160)
+SITEMAP_NAMESPACE = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 FONT_SUFFIXES = {".ttf", ".otf", ".woff", ".woff2", ".eot"}
 
 
@@ -87,6 +94,27 @@ class SiteHtml(HTMLParser):
             if self._open_tags[index] == lowered:
                 del self._open_tags[index:]
                 break
+
+    def named_metadata(self, name: str) -> list[str]:
+        """Return the contents of every meta element with this name or property."""
+        return [
+            values.get("content") or "" for tag, values in self.tags
+            if tag == "meta" and name in {(values.get("name") or "").lower(), (values.get("property") or "").lower()}
+        ]
+
+    def canonical_addresses(self) -> list[str]:
+        """Return the targets of every canonical link."""
+        return [
+            values.get("href") or "" for tag, values in self.tags
+            if tag == "link" and (values.get("rel") or "").lower() == "canonical"
+        ]
+
+    def refresh_targets(self) -> list[str]:
+        """Return the contents of every meta refresh."""
+        return [
+            values.get("content") or "" for tag, values in self.tags
+            if tag == "meta" and (values.get("http-equiv") or "").lower() == "refresh"
+        ]
 
     def handle_data(self, data: str) -> None:
         if self._open_tags and self._open_tags[-1] == "style":
@@ -321,7 +349,75 @@ def write_search_index(site: Path, archive: Path) -> None:
     )
 
 
-def patch_vendor_files(site: Path, csp_tag: str) -> None:
+def published_base(root: Path) -> str:
+    """Return the address the site is published at; the build profile is the only place that names it."""
+    path = root / "docs/cfg/buildprofiles.xml"
+    try:
+        base = (ET.parse(path).getroot().findtext("variables/web-root") or "").strip()
+    except (OSError, ET.ParseError) as error:
+        raise ValueError(f"cannot read {path}: {error}") from error
+    if not BASE_RE.fullmatch(base):
+        raise ValueError(f"{path}: web-root must be an https address without a slash at its end, got {base!r}")
+    return base
+
+
+def topic_pages(site: Path) -> list[Path]:
+    """Return every built topic page, which is every page at the top level except the landing page."""
+    return [path for path in sorted(site.glob("*.html")) if path.name != LANDING_PAGE]
+
+
+def replace_expected(text: str, old: str, new: str, count: int, name: str) -> str:
+    """Replace text of the builder, and fail when a new builder version writes something else."""
+    if text.count(old) != count:
+        raise ValueError(f"{name}: expected {old!r} {count} times, found {text.count(old)}")
+    return text.replace(old, new)
+
+
+def finish_metadata(site: Path, base: str) -> None:
+    """Correct the page addresses, repeat the description for shared links, and drop the empty metadata.
+
+    The builder puts the instance path and the version between the web root and the file name, where nothing is
+    published. It writes the description into one element and leaves the copies for shared links empty.
+    """
+    version_prefix = re.compile(re.escape(base) + r"//[^/\s\"<]+/")
+    sitemap = site / "sitemap.xml"
+    sitemap.write_text(
+        version_prefix.sub(base + "/", sitemap.read_text(encoding="utf-8")), encoding="utf-8", newline="\n",
+    )
+    for path in topic_pages(site):
+        text = version_prefix.sub(base + "/", path.read_text(encoding="utf-8"))
+        descriptions = parse_html(path).named_metadata("description")
+        if len(descriptions) != 1:
+            raise ValueError(f"{path.name}: expected one description, found {len(descriptions)}")
+        # A description that is wrapped in the topic keeps its line break and indentation in the page.
+        description = " ".join(descriptions[0].split())
+        attribute = escape(description, quote=True)
+        text, described = re.subn(
+            r'<meta name="description" content="[^"]*">',
+            lambda _: f'<meta name="description" content="{attribute}">', text,
+        )
+        if described != 1:
+            raise ValueError(f"{path.name}: the description element has an unexpected form")
+        data = json.dumps(description, ensure_ascii=False).replace("<", "\\u003c")
+        for old, new in (
+            ('<meta property="og:description" content="">', f'<meta property="og:description" content="{attribute}">'),
+            ('<meta name="twitter:description" content="">', f'<meta name="twitter:description" content="{attribute}">'),
+            ('"description": "",', f'"description": {data},'),
+            # The site has no preview image, so a shared link uses the small card, and nothing names an empty image.
+            ('"summary_large_image"', '"summary"'),
+            ('<meta property="og:site_name" content="XINI Help">', '<meta property="og:site_name" content="XINI">'),
+            ('    "image": "",\n', ""),
+            ('<meta name="image" content="">', ""),
+            ('<meta property="og:image" content="">', ""),
+            ('<meta name="twitter:image:src" content="">', ""),
+            ('<meta name="twitter:site" content="">', ""),
+            ('<meta name="twitter:creator" content="">', ""),
+        ):
+            text = replace_expected(text, old, new, 1, path.name)
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def patch_vendor_files(site: Path, csp_tag: str, base: str) -> None:
     """Remove unused vendor files, the external CSS URL, and the scripted redirect."""
     app_css = site / "frontend/app.css"
     css = app_css.read_text(encoding="utf-8")
@@ -355,11 +451,14 @@ def patch_vendor_files(site: Path, csp_tag: str) -> None:
             target.unlink()
 
     landing = (
-        "<!doctype html>\n<html><head><meta charset=\"utf-8\">\n"
+        "<!doctype html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\">\n"
         + csp_tag + "\n"
-        + '</head><body><a href="home.html">Open XINI documentation</a></body></html>\n'
+        + "<title>XINI documentation</title>\n"
+        + f'<link rel="canonical" href="{base}/{START_PAGE}">\n'
+        + f'<meta http-equiv="refresh" content="{LANDING_REFRESH}">\n'
+        + f'</head><body><a href="{START_PAGE}">Open XINI documentation</a></body></html>\n'
     )
-    (site / "index.html").write_text(landing, encoding="utf-8", newline="\n")
+    (site / LANDING_PAGE).write_text(landing, encoding="utf-8", newline="\n")
 
 
 def parse_html(path: Path) -> SiteHtml:
@@ -413,7 +512,7 @@ def check_dns_prefetch(site: Path) -> list[tuple[str, str]]:
     return findings
 
 
-def check_origin_html(site: Path) -> list[tuple[str, str]]:
+def check_origin_html(site: Path, base: str) -> list[tuple[str, str]]:
     """Reject active HTML and inline CSS that can leave the bundle or run inline."""
     findings: list[tuple[str, str]] = []
     remote_attributes = {"src", "srcset", "poster", "data", "action"}
@@ -438,9 +537,15 @@ def check_origin_html(site: Path) -> list[tuple[str, str]]:
                     findings.append(("site-origin-html", f"{relative} has absolute {name}={value!r}"))
             for name in ("href", "xlink:href"):
                 value = attrs.get(name)
+                # A canonical link is a statement about the page; no browser loads it.
+                if tag == "link" and (attrs.get("rel") or "").lower() == "canonical" and (value or "").startswith(base + "/"):
+                    continue
                 if value and (name == "xlink:href" or tag in {"link", "image"}) and ABSOLUTE_RE.match(value.strip()):
                     findings.append(("site-origin-html", f"{relative} has absolute {name}={value!r}"))
-            if tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
+            if (
+                tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh"
+                and (relative.as_posix() != LANDING_PAGE or attrs.get("content") != LANDING_REFRESH)
+            ):
                 findings.append(("site-origin-html", f"{relative} contains meta refresh"))
             if tag == "script" and not attrs.get("src"):
                 script_type = (attrs.get("type") or "").lower()
@@ -548,14 +653,84 @@ def check_config(site: Path) -> list[tuple[str, str]]:
 
 
 def check_robots(site: Path) -> list[tuple[str, str]]:
-    """Require noindex on every built topic page."""
+    """Reject every robots directive that keeps a page out of search results."""
     findings: list[tuple[str, str]] = []
-    for path in sorted(site.glob("*.html")):
-        if path.name == "index.html":
-            continue
-        if "noindex" not in [value.lower() for value in parse_html(path).robots]:
-            findings.append(("site-robots", f"{path.name} lacks robots=noindex"))
+    for path in sorted(site.rglob("*.html")):
+        directives = {part.strip().lower() for value in parse_html(path).robots for part in value.split(",")}
+        if directives & {"noindex", "none"}:
+            findings.append(("site-robots", f"{path.relative_to(site)} keeps search engines out: {sorted(directives)}"))
     return findings
+
+
+def check_descriptions(site: Path) -> list[tuple[str, str]]:
+    """Require one description per topic page, of a useful length, unique, and the same for shared links."""
+    findings: list[tuple[str, str]] = []
+    shortest, longest = DESCRIPTION_LENGTH
+    seen: dict[str, str] = {}
+    for path in topic_pages(site):
+        parsed = parse_html(path)
+        values = parsed.named_metadata("description")
+        if len(values) != 1 or not shortest <= len(values[0]) <= longest:
+            findings.append(("site-description", f"{path.name} needs one description of {shortest} to {longest} characters: {values}"))
+            continue
+        if values[0] != " ".join(values[0].split()):
+            findings.append(("site-description", f"{path.name} has a description with line breaks or repeated spaces"))
+        if values[0] in seen:
+            findings.append(("site-description", f"{path.name} has the description of {seen[values[0]]}"))
+        seen.setdefault(values[0], path.name)
+        for name in ("og:description", "twitter:description"):
+            if parsed.named_metadata(name) != values:
+                findings.append(("site-description", f"{path.name} has another {name}"))
+        for tag, attrs in parsed.tags:
+            if tag == "meta" and "content" in attrs and not attrs["content"]:
+                findings.append(("site-description", f"{path.name} has an empty meta element {attrs}"))
+    return findings
+
+
+def check_addresses(site: Path, base: str) -> list[tuple[str, str]]:
+    """Require the published address of each page as its canonical link and its shared address."""
+    findings: list[tuple[str, str]] = []
+    for path in topic_pages(site):
+        parsed = parse_html(path)
+        expected = [f"{base}/{path.name}"]
+        for name, values in (
+            ("canonical link", parsed.canonical_addresses()), ("og:url", parsed.named_metadata("og:url")),
+        ):
+            if values != expected:
+                findings.append(("site-address", f"{path.name} has {name} {values}, expected {expected}"))
+        if f"{base}//" in path.read_text(encoding="utf-8"):
+            findings.append(("site-address", f"{path.name} holds an address with an empty path segment"))
+    return findings
+
+
+def check_sitemap(site: Path, base: str) -> list[tuple[str, str]]:
+    """Require a sitemap that lists the published address of every topic page once, and nothing else."""
+    try:
+        sitemap = ET.parse(site / "sitemap.xml").getroot()
+    except (OSError, ET.ParseError) as error:
+        return [("site-sitemap", f"cannot read sitemap.xml: {error}")]
+    actual = sorted((element.text or "").strip() for element in sitemap.findall("s:url/s:loc", SITEMAP_NAMESPACE))
+    expected = sorted(f"{base}/{path.name}" for path in topic_pages(site))
+    if actual != expected:
+        difference = sorted(set(actual) ^ set(expected)) or "repeated addresses"
+        return [("site-sitemap", f"sitemap.xml differs from the topic pages: {difference}")]
+    return []
+
+
+def check_landing(site: Path, base: str) -> list[tuple[str, str]]:
+    """Require a landing page that leads to the start page at once, without a script, and keeps the link."""
+    path = site / LANDING_PAGE
+    if not path.is_file():
+        return [("site-landing", f"{LANDING_PAGE} is missing")]
+    parsed = parse_html(path)
+    if (
+        parsed.refresh_targets() != [LANDING_REFRESH]
+        or parsed.canonical_addresses() != [f"{base}/{START_PAGE}"]
+        or parsed.anchors != [START_PAGE]
+        or any(tag == "script" for tag, _ in parsed.tags)
+    ):
+        return [("site-landing", f"{LANDING_PAGE} does not lead to {START_PAGE}")]
+    return []
 
 
 def check_search(root: Path, site: Path, cases: Path | None = None) -> list[tuple[str, str]]:
@@ -599,6 +774,7 @@ def run_site_checks(
     search_cases: Path | None = None,
 ) -> list[tuple[str, str]]:
     """Run every assembled-site check and return tagged findings."""
+    base = published_base(root)
     findings = report_findings(report)
     for path in sorted(site.rglob("*.html")):
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -606,7 +782,7 @@ def run_site_checks(
             findings.append(("site-dot", f"{path.relative_to(site)} contains a diagram error"))
     findings.extend(check_csp(site, csp_content))
     findings.extend(check_dns_prefetch(site))
-    findings.extend(check_origin_html(site))
+    findings.extend(check_origin_html(site, base))
     hosts_path = root / "build-config/docsite/link-hosts.txt"
     allowed_hosts = {
         line.strip() for line in hosts_path.read_text(encoding="utf-8").splitlines()
@@ -617,6 +793,10 @@ def run_site_checks(
     findings.extend(check_fonts(site))
     findings.extend(check_config(site))
     findings.extend(check_robots(site))
+    findings.extend(check_descriptions(site))
+    findings.extend(check_addresses(site, base))
+    findings.extend(check_sitemap(site, base))
+    findings.extend(check_landing(site, base))
     if include_search:
         findings.extend(check_search(root, site, search_cases))
     findings.extend(check_pages(site, required_pages if required_pages is not None else expected_page_files(root)))
@@ -645,7 +825,9 @@ def assemble_site(root: Path, output: Path, scratch: Path) -> tuple[Path, Path]:
     safe_extract(web_archive, site)
     write_search_index(site, search_archive)
     csp_tag, csp_content = csp_values(root)
-    patch_vendor_files(site, csp_tag)
+    base = published_base(root)
+    finish_metadata(site, base)
+    patch_vendor_files(site, csp_tag, base)
     findings = run_site_checks(root, site, report, csp_content)
     if findings:
         for check, message in findings:
@@ -667,13 +849,21 @@ def self_test() -> int:
     """Exercise assembled-site checks, bounded locking, timeout, and cleanup helpers."""
     root = repository_root()
     _, csp_content = csp_values(root)
+    published = published_base(root)
     with tempfile.TemporaryDirectory(prefix="docsite-build-selftest-") as temporary:
         base = Path(temporary)
         fixture_root = root / "build-config/docsite/selftest"
+
+        def copy_fixture(source: Path, target: Path) -> None:
+            # The fixtures name no published address: it stands in the build profile only.
+            shutil.copytree(source, target)
+            for path in (*(target / "site").glob("*.html"), target / "site/sitemap.xml"):
+                path.write_text(path.read_text(encoding="utf-8").replace("@BASE@", published), encoding="utf-8")
+
         # The fixture site holds four pages, so it is checked with search cases of its own.
         fixture_checks = partial(run_site_checks, search_cases=fixture_root / "search-cases.tsv")
         passing = base / "site-pass"
-        shutil.copytree(fixture_root / "site-pass", passing)
+        copy_fixture(fixture_root / "site-pass", passing)
         passing_findings = fixture_checks(
             root, passing / "site", passing / "report.json", csp_content, {"home.html"}, include_search=True,
         )
@@ -694,7 +884,7 @@ def self_test() -> int:
             raise AssertionError("selftest/site-cases.tsv has a malformed row")
         for case_name, expected in registered_cases:
             case = base / f"site-fail-{case_name}"
-            shutil.copytree(fixture_root / f"site-fail-{case_name}", case)
+            copy_fixture(fixture_root / f"site-fail-{case_name}", case)
             findings = fixture_checks(
                 root, case / "site", case / "report.json", csp_content, {"home.html"}, include_search=True,
             )
@@ -702,7 +892,7 @@ def self_test() -> int:
             if actual != {expected}:
                 raise AssertionError(f"{case_name}: expected only {expected}, got {findings}")
         origin_case = base / "site-fail-origin-components"
-        shutil.copytree(fixture_root / "site-pass", origin_case)
+        copy_fixture(fixture_root / "site-pass", origin_case)
         origin_page = origin_case / "site/home.html"
         origin_page.write_text(
             origin_page.read_text(encoding="utf-8").replace(
@@ -714,7 +904,7 @@ def self_test() -> int:
         if {check for check, _ in origin_findings} != {"site-origin-html"}:
             raise AssertionError(f"srcset and SVG origin checks failed: {origin_findings}")
         inline_origin = base / "site-fail-inline-origin"
-        shutil.copytree(fixture_root / "site-pass", inline_origin)
+        copy_fixture(fixture_root / "site-pass", inline_origin)
         inline_page = inline_origin / "site/home.html"
         inline_page.write_text(
             inline_page.read_text(encoding="utf-8").replace(
@@ -732,14 +922,14 @@ def self_test() -> int:
         if {check for check, _ in inline_findings} != {"site-origin-html"}:
             raise AssertionError(f"inline origin checks failed: {inline_findings}")
         dns_case = base / "site-fail-dns-prefetch"
-        shutil.copytree(fixture_root / "site-pass", dns_case)
+        copy_fixture(fixture_root / "site-pass", dns_case)
         dns_page = dns_case / "site/home.html"
         dns_page.write_text(dns_page.read_text(encoding="utf-8").replace(' content="off">', ' content="on">', 1), encoding="utf-8")
         dns_findings = fixture_checks(root, dns_case / "site", dns_case / "report.json", csp_content, {"home.html"})
         if {check for check, _ in dns_findings} != {"site-dns-prefetch"}:
             raise AssertionError(f"DNS-prefetch check failed: {dns_findings}")
         link_case = base / "site-fail-space-link"
-        shutil.copytree(fixture_root / "site-pass", link_case)
+        copy_fixture(fixture_root / "site-pass", link_case)
         link_page = link_case / "site/home.html"
         link_page.write_text(
             link_page.read_text(encoding="utf-8").replace("</body>", '<a href=" https://evil.example.org/">outside</a></body>'),
@@ -748,6 +938,29 @@ def self_test() -> int:
         link_findings = fixture_checks(root, link_case / "site", link_case / "report.json", csp_content, {"home.html"})
         if {check for check, _ in link_findings} != {"site-links"}:
             raise AssertionError(f"space-prefixed external link was accepted: {link_findings}")
+
+        for number, (file, old, new, expected) in enumerate((
+            ("home.html", '<meta name="description"', '<meta name="other"', "site-description"),
+            ("home.html", 'property="og:description" content="Read', 'property="og:description" content="Write', "site-description"),
+            ("home.html", "</head>", '<meta property="og:image" content=""></head>', "site-description"),
+            ("home.html", f'rel="canonical" href="{published}/', f'rel="canonical" href="{published}/0.1.0/', "site-address"),
+            ("home.html", f'og:url" content="{published}/', 'og:url" content="/', "site-address"),
+            ("home.html", "</head>", '<meta name="robots" content="nofollow, NOINDEX"></head>', "site-robots"),
+            ("home.html", "</head>", '<meta http-equiv="refresh" content="0; url=home.html"></head>', "site-origin-html"),
+            ("sitemap.xml", "/home.html", "/gone.html", "site-sitemap"),
+            ("sitemap.xml", "</urlset>", "", "site-sitemap"),
+            ("index.html", '<meta http-equiv="refresh" content="0; url=home.html">', "", "site-landing"),
+        )):
+            found_case = base / f"site-fail-findable-{number}"
+            copy_fixture(fixture_root / "site-pass", found_case)
+            changed = found_case / "site" / file
+            before = changed.read_text(encoding="utf-8")
+            if before.count(old) != 1:
+                raise AssertionError(f"fixture {file} does not hold {old!r} once")
+            changed.write_text(before.replace(old, new), encoding="utf-8")
+            case_findings = fixture_checks(root, found_case / "site", found_case / "report.json", csp_content, {"home.html"})
+            if {check for check, _ in case_findings} != {expected}:
+                raise AssertionError(f"{file} with {new!r}: expected only {expected}, got {case_findings}")
 
         lock = base / "lock"
         with lock.open("a+b") as first, lock.open("a+b") as second:

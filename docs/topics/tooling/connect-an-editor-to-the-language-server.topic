@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="connect-an-editor-to-the-language-server" title="Connect an editor to the language server">
-    <link-summary>Start the XINI language server from any editor with an LSP client, and see which features it offers.</link-summary>
+    <link-summary id="summary">Start the XINI language server from any editor with an LSP client, and see which features it offers.</link-summary>
+    <web-summary rel="summary"/>
     <p>Give any editor with a Language Server Protocol (LSP) client diagnostics, colors, an outline and navigation for
         XINI files. The editor starts the server as a Java process and talks to it over standard input and output.</p>
     <p>Before you start, make sure you have the following:</p>

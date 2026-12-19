@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="stability-levels" title="Stability levels and reserved syntax">
-    <link-summary>Look up which XINI API is stable or experimental, what the INI-1 profile keeps, and which syntax is reserved.</link-summary>
+    <link-summary id="summary">Look up which XINI API is stable or experimental, what the INI-1 profile keeps, and which syntax is reserved.</link-summary>
+    <web-summary rel="summary"/>
     <p>Look up which API of XINI %version% is stable, what <code>INI-1</code> keeps and which syntax is reserved.</p>
     <chapter title="API stability levels" id="api-levels">
         <p>Every public type and member has one level, set by an <code>ApiStatus</code> annotation or by an

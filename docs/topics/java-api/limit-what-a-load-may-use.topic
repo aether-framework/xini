@@ -3,8 +3,9 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="limit-what-a-load-may-use" title="Limit what a load may use">
-    <link-summary>Bound the size, the files, the keys and the script work of a load, and read the error a limit
+    <link-summary id="summary">Bound the size, the files, the keys and the script work of a load, and read the error a limit
         reports.</link-summary>
+    <web-summary rel="summary"/>
     <p>Bound how many files, bytes and keys a load reads and how much work its scripts do. Tighten the limits when a
         configuration file comes from someone you do not trust.</p>
     <chapter title="Before you start" id="before-you-start">

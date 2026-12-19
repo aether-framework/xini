@@ -458,6 +458,11 @@ def topic_open(identifier: str, title: str) -> list[str]:
     ]
 
 
+def summary_lines(text: str) -> list[str]:
+    """Return the link summary of a generated topic and the search description that reuses it."""
+    return [f'    <link-summary id="summary">{escape(text)}</link-summary>', '    <web-summary rel="summary"/>']
+
+
 def code_body(code: Code) -> list[str]:
     """Render the body of one code chapter."""
     if code.state == "retired":
@@ -486,7 +491,9 @@ def render_diagnostics_page(page: Page, codes: list[Code]) -> str:
     lines.extend(
         (
             '    <show-structure for="chapter" depth="1"/>',
-            f"    <link-summary>The codes {first} to {last} that this area can report.</link-summary>",
+            *summary_lines(
+                f"{page.title} from {first} to {last}: what each code means and what to do when it appears."
+            ),
             f"    <p>The chapters explain {count} codes from <code>{first}</code> to <code>{last}</code>. "
             "Each chapter gives the shipped explanation or the fixed status of a code.</p>",
         )
@@ -524,7 +531,7 @@ def render_index(index_file: str, pages: list[Page], by_enum: dict[str, list[Cod
     lines = topic_open(Path(index_file).stem, "Diagnostic codes")
     lines.extend(
         (
-            "    <link-summary>Find every diagnostic code, its severity, summary, and explanation page.</link-summary>",
+            *summary_lines("Find every XINI diagnostic code, its severity, summary, and explanation page."),
             "    <p>Look up a code from a rendered diagnostic. Each row links to the code's permanent anchor.</p>",
         )
     )
@@ -572,7 +579,7 @@ def render_internal_errors(internal_file: str, pages: list[Page], by_enum: dict[
     lines = topic_open(Path(internal_file).stem, "Internal errors")
     lines.extend(
         (
-            "    <link-summary>Understand and report diagnostic codes that identify defects in a tool.</link-summary>",
+            *summary_lines("Understand and report the XINI diagnostic codes that identify defects in a tool."),
             "    <p>An internal-error code reports a defect in XINI or in the application that reads the file, not a "
             "mistake in your configuration. The table identifies every active BUG code and its reporting page.</p>",
             '    <chapter title="Report an internal error" id="report-an-internal-error">',

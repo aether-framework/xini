@@ -4,7 +4,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="diagnostic-codes" title="Diagnostic codes">
-    <link-summary>Find every diagnostic code, its severity, summary, and explanation page.</link-summary>
+    <link-summary id="summary">Find every XINI diagnostic code, its severity, summary, and explanation page.</link-summary>
+    <web-summary rel="summary"/>
     <p>Look up a code from a rendered diagnostic. Each row links to the code's permanent anchor.</p>
     <chapter title="Reference" id="reference">
         <p>These codes belong to reference.</p>

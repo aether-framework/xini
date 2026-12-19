@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tutorial-bind-records" title="Bind the configuration to records">
-    <link-summary>Read the server section of the game server into Java records with one call instead of one getter per key.</link-summary>
+    <link-summary id="summary">Read the server section of the game server into Java records with one call instead of one getter per key.</link-summary>
+    <web-summary rel="summary"/>
     <p>Read the whole <code>[server]</code> section of <code>harbor</code> into Java records with one call. Part 6
         of seven adds two records and one method; the files stay as they were. The following output is the line the
         program adds.</p>

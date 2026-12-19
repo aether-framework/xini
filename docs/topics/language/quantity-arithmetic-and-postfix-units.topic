@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="quantity-arithmetic-and-postfix-units" title="Quantity arithmetic and postfix units">
-    <link-summary>Look up what a script can compute with quantities such as 40t, which type the result has, and which mistake reports which code.</link-summary>
+    <link-summary id="summary">Look up what a script can compute with quantities such as 40t, which type the result has, and which mistake reports which code.</link-summary>
+    <web-summary rel="summary"/>
     <show-structure for="chapter" depth="2"/>
     <p>Each entry is one rule for a <tooltip term="quantity type">quantity type</tooltip> in scripts, the code a
         mistake reports, and the <tooltip term="conformance case">conformance case</tooltip> that proves it. Ids start in

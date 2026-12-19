@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="check-a-configuration-against-a-schema" title="Check a configuration against a schema">
-    <link-summary>Declare the keys your application reads and get every mistake of a file in one load at start-up.</link-summary>
+    <link-summary id="summary">Declare the keys your application reads and get every mistake of a file in one load at start-up.</link-summary>
+    <web-summary rel="summary"/>
     <p>Get every mistake of a configuration file in one load, before your application reads a value. Declare the keys
         your application expects as a schema and install it on the <tooltip term="loader">loader</tooltip>.</p>
     <chapter title="Before you start" id="before-you-start">

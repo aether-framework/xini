@@ -1,5 +1,5 @@
 id	section	group	order	file	kind	title	stage	state	commit	min_words	max_words	label	sources	depends
-GS-home	get-started	-	0	get-started/home.topic	hub	XINI	DOC0	done	-	0	150	-	file:README.md	-
+GS-home	get-started	-	0	get-started/home.topic	hub	XINI configuration files for Java	DOC0	done	-	0	150	-	file:README.md	-
 GS-what	get-started	-	10	get-started/what-xini-is.topic	concept	What XINI is	DOC1	done	472988f9b	400	1400	-	case:ini-1/ok;case:level;type:Xini;ex:tutorial/HarborTutorial.java;test:HarborTutorialTest	-
 GS-install	get-started	-	20	get-started/install.topic	howto	Add XINI to a project	DOC1	done	472988f9b	200	900	-	file:xini-bom/pom.xml;file:xini/pom.xml;region:installProgram;test:QuickstartTest	-
 GS-quickstart	get-started	-	30	get-started/read-your-first-configuration.topic	quickstart	Read your first configuration file	DOC1	done	472988f9b	300	600	-	region:quickstart;test:QuickstartTest;golden:quickstart/broken/server-error.txt	GS-install

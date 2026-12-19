@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="choose-your-path" title="Choose your path">
-    <link-summary>Pick the reading list for your role: Java application, configuration files, INI migration or untrusted files.</link-summary>
+    <link-summary id="summary">Pick the reading list for your role: Java application, configuration files, INI migration or untrusted files.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>Choose your path</title>
         <description>Pick the reading list that matches your work and read its pages in order.</description>

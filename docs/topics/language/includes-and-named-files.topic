@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="includes-and-named-files" title="Includes and named files">
-    <link-summary>The rules for #include, #include? and #module: path syntax, precedence, merge, safety limits and module names.</link-summary>
+    <link-summary id="summary">The rules for #include, #include? and #module: path syntax, precedence, merge, safety limits and module names.</link-summary>
+    <web-summary rel="summary"/>
     <p>An include adds the keys of another file as a lower layer, and <code>#module</code> names a file. Each row
         gives what you write, the result and, in code font, the conformance case that shows it.</p>
 

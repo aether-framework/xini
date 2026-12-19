@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="quantity-types-and-unit-literals" title="Quantity types and unit literals">
-    <link-summary>Declare your own units, such as ticks or hit points, and write typed amounts like 1minute30sec.</link-summary>
+    <link-summary id="summary">Declare your own units, such as ticks or hit points, and write typed amounts like 1minute30sec.</link-summary>
+    <web-summary rel="summary"/>
     <p>A <tooltip term="quantity">quantity</tooltip> is a whole count of the base <tooltip term="unit">unit</tooltip> of its <tooltip term="quantity type">quantity type</tooltip>, and a <tooltip term="unit literal">unit literal</tooltip> writes an amount. Each entry names its <tooltip term="conformance case">conformance case</tooltip> in <code>core/quantity/</code> of the suite.</p>
     <p>The following table shows the literal forms for a type <code>Ticks</code> with units <code>t</code>, <code>sec</code> and <code>minute</code>.</p>
     <table>

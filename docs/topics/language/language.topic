@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="language" title="Language reference">
-    <link-summary>Look up what a XINI file means: its values, types, header, includes and scripts.</link-summary>
+    <link-summary id="summary">Look up what a XINI file means: its values, types, header, includes and scripts.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>Language reference</title>
         <description>Look up what a XINI file means, rule by rule, each backed by a conformance case.</description>

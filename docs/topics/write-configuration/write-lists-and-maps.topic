@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="write-lists-and-maps" title="Write lists and maps">
-    <link-summary>Write several values of one key as a list in brackets, and named values as a map in braces.</link-summary>
+    <link-summary id="summary">Write several values of one key as a list in brackets, and named values as a map in braces.</link-summary>
+    <web-summary rel="summary"/>
     <p>Write a key that holds several values as a list in brackets, and a group of named values as a map in braces.
         A program then reads a typed list or map instead of text that it has to split.</p>
     <p>Before you start, make sure you have the following:</p>

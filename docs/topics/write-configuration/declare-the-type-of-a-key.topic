@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="declare-the-type-of-a-key" title="Declare the type of a key">
-    <link-summary>Write the type after a key name, so that a wrong value stops the load at its line.</link-summary>
+    <link-summary id="summary">Write the type after a key name, so that a wrong value stops the load at its line.</link-summary>
+    <web-summary rel="summary"/>
     <p>Declare the type of a key, and a wrong value stops the load with an error at its line. Use it for every
         value that a program must be able to trust, such as a port.</p>
     <p>Before you start, make sure you have the following:</p>

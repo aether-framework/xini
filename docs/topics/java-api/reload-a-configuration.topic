@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="reload-a-configuration" title="Reload a configuration and follow changes">
-    <link-summary>Notice that a file changed on disk, read it again, and react to the keys that changed.</link-summary>
+    <link-summary id="summary">Notice that a file changed on disk, read it again, and react to the keys that changed.</link-summary>
+    <web-summary rel="summary"/>
     <p>Notice that another program changed a configuration file, read it again, and react in your application to the
         keys that changed.</p>
     <chapter title="Before you start" id="before-you-start">

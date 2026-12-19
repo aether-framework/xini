@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="edit-xini-in-intellij" title="Edit XINI files in IntelliJ IDEA">
-    <link-summary>Install the XINI plugin from its archive and get errors, colors, navigation and formatting in IntelliJ IDEA.</link-summary>
+    <link-summary id="summary">Install the XINI plugin from its archive and get errors, colors, navigation and formatting in IntelliJ IDEA.</link-summary>
+    <web-summary rel="summary"/>
     <p>Install the XINI plugin to see errors, colors, the structure and navigation in <path>.xini</path> files. The
         plugin runs the XINI language server, which needs Java.</p>
     <p>Before you start, make sure you have the following:</p>

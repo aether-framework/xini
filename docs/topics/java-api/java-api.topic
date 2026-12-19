@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="java-api" title="Java API guide">
-    <link-summary>Load, read, check, bind, save and reload configuration from a Java application, and run its scripts safely.</link-summary>
+    <link-summary id="summary">Load, read, check, bind, save and reload configuration from a Java application, and run its scripts safely.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>Java API guide</title>
         <description>Load, read, check, bind, save and reload configuration from a Java application, and load untrusted files safely.</description>
