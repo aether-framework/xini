@@ -334,7 +334,7 @@ public final class CodeAllocations {
                 allocation("cli.diagnostic.XiniCliCodes", "cli",
                         range(7_100, 7_112, "command line"), range(7_150, 7_153, "command line")),
                 allocation("lsp.diagnostic.XiniLspCodes", "lsp",
-                        range(7_200, 7_201, "language server")));
+                        range(7_200, 7_203, "language server")));
     }
 
     /**

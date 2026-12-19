@@ -140,7 +140,15 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         Objects.requireNonNull(diagnostics, "diagnostics");
         final Cancellation cancellation = context.cancellation();
         cancellation.checkCancelled();
-        if (LibraryDocument.report(context, diagnostics)) {
+        final List<Diagnostic> library = LibraryDocument.diagnostics(context);
+        if (library != null) {
+            final List<Diagnostic> kept = bound(library, cancellation);
+            kept.forEach(diagnostics::emit);
+            if (kept.size() < library.size()) {
+                diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
+                        XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", library.size() - kept.size())))
+                        .build());
+            }
             return;
         }
         final XiniEditorLoad load = XiniEditorLoad.open(context);

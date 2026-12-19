@@ -160,7 +160,7 @@ final class LibrarySourceTreeTest {
             assertThat(codes(fixture)).contains("ERROR XINI1501", "ERROR XINI2004");
         }
         try (XiniAnalysis fixture = open(ROOT + "prelude/a/b/c/foo.xini", text, tree())) {
-            assertThat(codes(fixture)).isEmpty();
+            assertThat(codes(fixture)).containsExactly("ERROR XINI1500", "ERROR XINI7202");
         }
         try (XiniAnalysis fixture = open(ROOT + "notes.ini", "a = 1\n", tree())) {
             assertThat(fixture.analysis().symbols(fixture.file(), Cancellation.NONE)).hasSize(1);
@@ -218,13 +218,12 @@ final class LibrarySourceTreeTest {
     }
 
     @Test
-    @DisplayName("the marker counts as soon as the host learns of it")
-    void markerAppears() {
-        final MapFileLoader files = new MapFileLoader();
-        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock"), files)) {
+    @DisplayName("the marker counts in a session that starts with it, and a session without it keeps the error")
+    void markerCountsFromTheStartOfASession() {
+        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock"), new MapFileLoader())) {
             assertThat(codes(fixture)).contains("ERROR XINI1501");
-            files.put(ROOT + ".xini-library", "");
-            fixture.diskChanged(ROOT + ".xini-library");
+        }
+        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock"), tree())) {
             assertThat(codes(fixture)).isEmpty();
         }
     }

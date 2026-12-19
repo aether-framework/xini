@@ -76,6 +76,7 @@ tasks.withType<PrepareSandboxTask>().configureEach {
 tasks.processResources {
     from("../../xini-model/src/main/stdlib") {
         into("xini-library")
+        exclude("**/.xini-library")
         eachFile { path = path.replaceFirst("xini-library/capability/", "xini-library/") }
         includeEmptyDirs = false
     }

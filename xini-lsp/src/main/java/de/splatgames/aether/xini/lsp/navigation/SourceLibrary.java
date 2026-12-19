@@ -27,15 +27,12 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceLimitException;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
-import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
-import de.splatgames.aether.xini.model.library.LibraryPart;
-import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -44,6 +41,7 @@ import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.LibraryAttributeView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.StructDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeAliasDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeParamListView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
@@ -62,8 +60,9 @@ import java.util.regex.Pattern;
  * The library as the files of its source tree declare it now, with the unsaved text of every open file.
  *
  * <p>A name is found by its owner and its name in the current texts, never by a place in the shipped text. The tree
- * cannot be listed, so the files are those that the shipped library has, and the document of the request. A
- * declaration in any other new file is not found until the library is built with it.
+ * cannot be listed, so the files are those that the shipped library has, the document of the request and every other
+ * open document of the tree. A declaration in a new file that is none of these is not found until it is opened or the
+ * library is built with it.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -131,28 +130,11 @@ final class SourceLibrary implements LibraryNames {
         final Cache cache = context.query(OF_HOST, IdeInputs.WORKSPACE);
         final ResourceId own = context.path().resource();
         this.add(cache.read(own, document.source(), context.text(), document.root(), context.cancellation()));
-        for (final LibraryPart part : LibraryTexts.parts()) {
-            final ResourceId file = file(part, folder);
-            if (!file.equals(own) && context.resolver().load(file, context.cancellation())
-                    instanceof final LoadResult.Loaded loaded) {
-                this.add(cache.read(file, part.resource(), loaded.text(), null, context.cancellation()));
+        for (final LibraryDocument.TreeFile file : LibraryDocument.treeFiles(context, folder)) {
+            if (!file.resource().equals(own)) {
+                this.add(cache.read(file.resource(), file.source(), file.text(), null, context.cancellation()));
             }
         }
-    }
-
-    /**
-     * Returns the file of the tree that a text of the library is made from.
-     *
-     * @param part the text
-     * @param folder root folder of the tree with its final slash
-     * @return the address of the file
-     */
-    @NotNull
-    private static ResourceId file(@NotNull final LibraryPart part, @NotNull final String folder) {
-        final String address = part.resource().canonical();
-        final String name = address.substring(address.indexOf(':') + 1);
-        return ResourceId.parse(folder + (name.indexOf('/') < 0 ? LibraryDocument.SINGLE_FILE_MODULES : "")
-                + name + LibraryDocument.EXTENSION);
     }
 
     /**
@@ -254,8 +236,47 @@ final class SourceLibrary implements LibraryNames {
             return null;
         }
         final String text = file.text().asString();
-        return LibraryMarkdown.hover(LibraryDoc.head(text, declaration.range()),
+        return LibraryMarkdown.hover(signature(LibraryDoc.head(text, declaration.range())),
                 LibraryDoc.of(text, declaration.range()), this.minor(declaration), file.source());
+    }
+
+    /**
+     * Cuts a declaration down to its signature, so that a hover shows what the declaration is and never what it does.
+     *
+     * <p>A function loses its body, and a constant its value. A type, an enum and a struct keep what they are written
+     * with, because the variants and the fields are their signature. The shipped texts have no bodies and no values,
+     * so the hover of a shipped declaration is not changed by this.
+     *
+     * @param head the declaration as written, without its comments and attributes
+     * @return the signature
+     */
+    @NotNull
+    static String signature(@NotNull final String head) {
+        final String keyword = head.startsWith("pub ") ? head.substring(4).stripLeading() : head;
+        if (keyword.startsWith("enum ") || keyword.startsWith("struct ") || keyword.startsWith("type ")) {
+            return head;
+        }
+        int depth = 0;
+        boolean string = false;
+        for (int index = 0; index < head.length(); index++) {
+            final char symbol = head.charAt(index);
+            if (string) {
+                if (symbol == '\\') {
+                    index++;
+                } else if (symbol == '"') {
+                    string = false;
+                }
+            } else if (symbol == '"') {
+                string = true;
+            } else if (symbol == '(' || symbol == '[') {
+                depth++;
+            } else if (symbol == ')' || symbol == ']') {
+                depth = Math.max(0, depth - 1);
+            } else if (depth == 0 && (symbol == '{' || symbol == '=')) {
+                return head.substring(0, index).stripTrailing();
+            }
+        }
+        return head;
     }
 
     /**
@@ -438,6 +459,10 @@ final class SourceLibrary implements LibraryNames {
                     case TYPE_ALIAS_DECL -> {
                         final TypeAliasDeclView view = new TypeAliasDeclView(node);
                         this.add("", view.nameToken(), HighlightKind.TYPE, node, view.libraryAttributes(), List.of());
+                    }
+                    case STRUCT_DECL -> {
+                        final StructDeclView view = new StructDeclView(node);
+                        this.add("", view.nameToken(), HighlightKind.TYPE, node, List.of(), List.of());
                     }
                     case ENUM_DECL -> {
                         final EnumDeclView view = new EnumDeclView(node);

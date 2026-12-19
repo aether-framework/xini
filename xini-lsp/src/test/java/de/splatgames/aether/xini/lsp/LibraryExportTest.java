@@ -49,6 +49,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 final class LibraryExportTest {
 
     @Test
+    @DisplayName("a run removes the files of an earlier export in its two folders and leaves everything else")
+    void staleFilesAreRemoved(@NotNull @TempDir final Path temp) throws IOException {
+        LibraryExport.main(new String[] {temp.toString()});
+        final Map<String, String> files = files(temp);
+        Files.writeString(temp.resolve("xini-library/prelude/gone.xini"), "old");
+        Files.writeString(temp.resolve("xini-library-index/old.txt"), "old");
+        Files.createDirectories(temp.resolve("xini-library/empty/deeper"));
+        Files.writeString(temp.resolve("other.txt"), "mine");
+        LibraryExport.main(new String[] {temp.toString()});
+        assertThat(files(temp)).containsAllEntriesOf(files).containsEntry("other.txt", "mine")
+                .hasSize(files.size() + 1);
+        assertThat(temp.resolve("xini-library/empty")).doesNotExist();
+    }
+
+    @Test
     @DisplayName("two runs write the same files, one text and one index for each address, and the modules")
     void filesAreCompleteAndEqual(@NotNull @TempDir final Path temp) throws IOException {
         LibraryExport.main(new String[] {temp.resolve("a").toString()});

@@ -30,9 +30,10 @@ import java.util.Objects;
 /**
  * Declares the diagnostics the XINI language server adds to those of the model.
  *
- * <p>Identifiers, severities, summaries and message templates are stable API. Neither message quotes source text, so
- * neither can carry a {@code secret} value. Both are editor presentation, not findings about the file: a library load
- * of the same file never reports them.
+ * <p>Identifiers, severities, summaries and message templates are stable API. The first two messages quote no source
+ * text and are editor presentation, not findings about the file: a library load of the same file never reports them.
+ * The other two are reported for the source files of the standard library only, which hold no {@code secret}; their
+ * messages name a declaration or a link of such a file.
  *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
@@ -55,7 +56,22 @@ public enum XiniLspCodes implements CodeDeclaration {
      */
     DIAGNOSTICS_OMITTED(CodeSpec.of("XINI7201", Severity.INFO,
             "diagnostics omitted",
-            "diagnostics of this check not shown: {count}"));
+            "diagnostics of this check not shown: {count}")),
+
+    /**
+     * Reports a declaration or an item in a source file of the standard library that the library cannot have: a key
+     * or a section, a function that has neither a body nor {@code #[intrinsic]}.
+     */
+    LIBRARY_SOURCE_PROBLEM(CodeSpec.of("XINI7202", Severity.ERROR,
+            "problem in a source file of the standard library",
+            "{problem}")),
+
+    /**
+     * Reports a documentation link in a source file of the standard library that names no declaration.
+     */
+    LIBRARY_LINK_UNRESOLVED(CodeSpec.of("XINI7203", Severity.WARNING,
+            "documentation link without a declaration",
+            "no declaration is named {link}"));
 
     /**
      * Immutable declaration metadata.

@@ -18,22 +18,33 @@ package de.splatgames.aether.xini.lsp.internal;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
+import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.IdeInputs;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.load.LoadResult;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -46,6 +57,12 @@ import java.util.Set;
  * file below a folder with a file named {@value #MARKER} is a source file of the library, which somebody works on. Both
  * are read by the rules of library files. Any other file that uses those forms or claims a module of the library stays
  * an ordinary file with its errors, because loading it fails.
+ *
+ * <p>A file below the marker is a source file of the library only when its header names a module of the namespace
+ * {@code xini} and its text has the word {@code secret} nowhere outside of whole-line comments (see
+ * {@link #isSource(String)}). The library has no secrets, so every other file below the marker, a file that has one
+ * included, is an ordinary file in every respect: its diagnostics, hovers, outline, tokens, definitions and folds
+ * are those of any file, and every one of them keeps the protection of secret values.
  *
  * <p>The marker means something to the editor only. It is looked up through the file loader of the host, so its answer
  * belongs to the revision of the request and is kept by the host.
@@ -149,7 +166,7 @@ public final class LibraryDocument {
             return new LibraryDocument(context.unit(), null, path.resource(), context.syntax().tree().root());
         }
         final String folder = folder(context);
-        return folder == null ? null : new LibraryDocument(context.unit(), folder, address(path, folder),
+        return folder == null ? null : new LibraryDocument(context.unit(), folder, address(path.value(), folder),
                 parse(context).tree().root());
     }
 
@@ -165,35 +182,179 @@ public final class LibraryDocument {
     }
 
     /**
-     * Reports what the parser of library files finds in a source file of the library.
+     * Collects what is wrong in a source file of the library: what the parser of library files finds and what
+     * {@code LibrarySourceCheck} finds in its declarations.
      *
-     * <p>A text at its library address has no diagnostics, because nobody can repair it there.
+     * <p>A text at its library address has no diagnostics, because nobody can repair it there. A source file has no
+     * secret by the rule of {@link #isSource(String)}; the messages are still reduced to their summary form when the
+     * tree holds one, so that a defect of that rule cannot show the text of a secret.
      *
      * @param context context of the request
-     * @param diagnostics open collector of the host
-     * @return whether the document holds a text of the library, so that no check of ordinary files applies
-     * @throws NullPointerException if an argument is {@code null}
+     * @return the diagnostics, empty for a text at its library address, or {@code null} when the document holds no
+     *         text of the library, so that the checks of ordinary files apply
+     * @throws NullPointerException if {@code context} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    public static boolean report(@NotNull final FeatureContext context, @NotNull final Diagnostics diagnostics) {
-        Objects.requireNonNull(diagnostics, "diagnostics");
+    @Nullable
+    public static List<Diagnostic> diagnostics(@NotNull final FeatureContext context) {
         if (LibraryDocuments.isLibrary(Objects.requireNonNull(context, "context").path())) {
-            return true;
+            return List.of();
         }
-        if (folder(context) == null) {
-            return false;
+        final String folder = folder(context);
+        if (folder == null) {
+            return null;
         }
         final Cancellation cancellation = context.cancellation();
         final XiniParse parse = parse(context);
+        final boolean secret = !SecretSyntax.valueRanges(parse.tree().root(), cancellation).isEmpty();
         final Set<Integer> secrets = SecretKeyMasking.ambiguousSecretKeys(parse.tree().root(), cancellation);
+        final List<Diagnostic> found = new ArrayList<>();
         int count = 0;
         for (final Diagnostic diagnostic : parse.diagnostics()) {
             if (++count % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            diagnostics.emit(SecretKeyMasking.mask(diagnostic, secrets));
+            found.add(SecretKeyMasking.mask(diagnostic, secrets));
         }
-        return true;
+        if (!secret) {
+            found.addAll(LibrarySourceCheck.check(context, new LibraryDocument(context.unit(), folder,
+                    address(context.path().value(), folder), parse.tree().root())));
+        }
+        return secret ? found.stream().map(LibraryDocument::summary).toList() : found;
+    }
+
+    /**
+     * Returns whether a text is a source file of the standard library.
+     *
+     * <p>The header of the file names a module of the namespace {@code xini} with {@code #module}, and the word
+     * {@code secret}, in any case, occurs only in lines that start with {@code //}. The test reads the text and not
+     * the tree, so that no form of a secret that the parser would read in an unexpected way can pass; a doubt makes the
+     * file an ordinary one.
+     *
+     * @param text the text of the file
+     * @return whether the file is read by the rules of library files
+     * @throws NullPointerException if {@code text} is {@code null}
+     */
+    public static boolean isSource(@NotNull final String text) {
+        Objects.requireNonNull(text, "text");
+        boolean header = true;
+        boolean module = false;
+        int start = 0;
+        while (start <= text.length()) {
+            int end = text.indexOf('\n', start);
+            if (end < 0) {
+                end = text.length();
+            }
+            final String line = text.substring(start, end).strip();
+            if (!line.startsWith("//")) {
+                if (header && !line.isEmpty() && !line.startsWith("#")) {
+                    header = false;
+                }
+                if (header && moduleName(line) != null) {
+                    module = true;
+                }
+                if (line.toLowerCase(Locale.ROOT).contains("secret")) {
+                    return false;
+                }
+            }
+            start = end + 1;
+        }
+        return module;
+    }
+
+    /**
+     * Reads the name that a {@code #module} line gives.
+     *
+     * @param line a line of the header, stripped
+     * @return the module name that starts with {@code xini}, or {@code null} for any other line
+     */
+    @Nullable
+    static String moduleName(@NotNull final String line) {
+        if (!line.startsWith("#module")) {
+            return null;
+        }
+        final String rest = line.substring("#module".length());
+        if (rest.isEmpty() || !Character.isWhitespace(rest.charAt(0))) {
+            return null;
+        }
+        final String name = rest.strip().split("[\\s/]", 2)[0];
+        return name.equals("xini") || name.startsWith("xini.") ? name : null;
+    }
+
+    /**
+     * Reduces a diagnostic to its summary form, which holds no text of the source.
+     *
+     * @param diagnostic the diagnostic
+     * @return the diagnostic with its labels and its code, and a fixed message
+     */
+    @NotNull
+    private static Diagnostic summary(@NotNull final Diagnostic diagnostic) {
+        final DiagnosticCode code = diagnostic.code();
+        if (code != null) {
+            return SecretSummaries.summary(diagnostic, code);
+        }
+        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), Message.text("internal error"));
+        for (final Label label : diagnostic.labels()) {
+            Objects.requireNonNull(builder.label(new Label(label.span(), null, label.style())), "summary builder");
+        }
+        return builder.build();
+    }
+
+    /**
+     * Lists the source files of the library tree that are known to the request: the shipped parts that the tree
+     * has, and every open document below the root folder that is a source file.
+     *
+     * <p>The host does not list directories, so a file of the tree that is neither a shipped part nor open is not
+     * known. A text that is no source file of the library by {@link #isSource(String)} is left out.
+     *
+     * @param context context of the request
+     * @param folder root folder of the tree with its final slash
+     * @return the files, the shipped parts first in their order
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static List<TreeFile> treeFiles(@NotNull final FeatureContext context, @NotNull final String folder) {
+        Objects.requireNonNull(folder, "folder");
+        final Cancellation cancellation = Objects.requireNonNull(context, "context").cancellation();
+        final List<TreeFile> files = new ArrayList<>();
+        final Set<ResourceId> seen = new HashSet<>();
+        for (final LibraryPart part : LibraryTexts.parts()) {
+            final String address = part.resource().canonical();
+            final String name = address.substring(address.indexOf(':') + 1);
+            final ResourceId file = ResourceId.parse(folder + (name.indexOf('/') < 0 ? SINGLE_FILE_MODULES : "")
+                    + name + EXTENSION);
+            if (context.resolver().load(file, cancellation) instanceof final LoadResult.Loaded loaded
+                    && isSource(loaded.text().asString()) && seen.add(file)) {
+                files.add(new TreeFile(file, part.resource(), loaded.text()));
+            }
+        }
+        final Analysis analysis = context.analysis();
+        for (final FileId open : analysis.openFiles()) {
+            cancellation.checkCancelled();
+            final VfsPath path = analysis.path(open);
+            if (!path.value().startsWith(folder) || !path.value().endsWith(EXTENSION)
+                    || !seen.add(path.resource())) {
+                continue;
+            }
+            if (context.resolver().load(path.resource(), cancellation) instanceof final LoadResult.Loaded loaded
+                    && isSource(loaded.text().asString())) {
+                files.add(new TreeFile(path.resource(), address(path.value(), folder), loaded.text()));
+            }
+        }
+        return files;
+    }
+
+    /**
+     * One source file of the library tree.
+     *
+     * @param resource address of the file
+     * @param source address of the text in the library
+     * @param text the current text of the file, unsaved changes included
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record TreeFile(@NotNull ResourceId resource, @NotNull ResourceId source, @NotNull SourceText text) {
     }
 
     /**
@@ -254,7 +415,7 @@ public final class LibraryDocument {
         for (int step = 0; step < MAX_FOLDERS && end >= scheme + "://".length(); step++) {
             final String folder = path.substring(0, end + 1);
             if (exists(context, folder + MARKER)) {
-                return folder;
+                return isSource(context.text().asString()) ? folder : null;
             }
             end = path.lastIndexOf('/', end - 1);
         }
@@ -281,19 +442,18 @@ public final class LibraryDocument {
     /**
      * Derives the library address of a source file from its place below the root.
      *
-     * @param path path of the file
+     * @param value path of the file
      * @param folder root folder with its final slash
      * @return the address, or that of the file itself when its name fits into none
      */
     @NotNull
-    private static ResourceId address(@NotNull final VfsPath path, @NotNull final String folder) {
-        final String value = path.value();
+    static ResourceId address(@NotNull final String value, @NotNull final String folder) {
         final String name = value.substring(folder.length(), value.length() - EXTENSION.length());
         try {
             return ResourceId.parse(LibraryDocuments.PREFIX + (name.startsWith(SINGLE_FILE_MODULES)
                     ? name.substring(SINGLE_FILE_MODULES.length()) : name));
         } catch (final IllegalArgumentException malformed) {
-            return path.resource();
+            return ResourceId.parse(value);
         }
     }
 
