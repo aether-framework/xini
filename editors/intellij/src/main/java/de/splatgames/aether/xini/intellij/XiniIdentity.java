@@ -35,7 +35,7 @@ final class XiniIdentity {
      * Plugin identifier, equal to the {@code <id>} of {@code plugin.xml}.
      */
     @NotNull
-    static final String PLUGIN_ID = "de.splatgames.aether.xini.intellij";
+    static final String PLUGIN_ID = "de.splatgames.aether.xini";
 
     /**
      * Name shown for the file type and in the Language Services widget.

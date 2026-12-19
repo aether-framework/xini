@@ -88,7 +88,7 @@ class PluginDescriptorTest {
     @DisplayName("the plugin id equals the identity constant")
     void pluginId() {
         assertEquals(XiniIdentity.PLUGIN_ID, text("id"));
-        assertEquals("de.splatgames.aether.xini.intellij", text("id"));
+        assertEquals("de.splatgames.aether.xini", text("id"));
     }
 
     @Test

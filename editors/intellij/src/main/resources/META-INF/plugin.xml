@@ -14,7 +14,7 @@
   ~ limitations under the License.
   -->
 <idea-plugin>
-    <id>de.splatgames.aether.xini.intellij</id>
+    <id>de.splatgames.aether.xini</id>
     <name>XINI</name>
     <vendor url="https://software.splatgames.de">Splatgames.de Software</vendor>
     <description><![CDATA[

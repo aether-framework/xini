@@ -29,7 +29,7 @@ IntelliJ README states that "publication, signing and Marketplace integration ar
 ZIP from disk. Neither editor offers updates: a user who installed 0.1.0 keeps it until they look for a new file.
 
 `package.json` already names the publisher `splatgames` and is `private`; `plugin.xml` already has the id
-`de.splatgames.aether.xini.intellij`, the vendor "Splatgames.de Software" and `since-build="262"` with no upper bound.
+`de.splatgames.aether.xini`, the vendor "Splatgames.de Software" and `since-build="262"` with no upper bound.
 The identities exist, so publication is a question of process, not of code.
 
 ## Design
@@ -45,7 +45,7 @@ that never enter the repository. The build prepares, checks and documents; it ne
 | Editor | Store | Identity |
 |---|---|---|
 | VS Code | Visual Studio Marketplace, Open VSX | `splatgames.xini` (publisher `splatgames`, name `xini`) |
-| IntelliJ IDEA | JetBrains Marketplace | `de.splatgames.aether.xini.intellij` |
+| IntelliJ IDEA | JetBrains Marketplace | `de.splatgames.aether.xini` |
 
 The identities never change; a rename would orphan every installed copy.
 
