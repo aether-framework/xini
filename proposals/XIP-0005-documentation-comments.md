@@ -328,8 +328,8 @@ language chapters.
   - `module::Member` and `module::Member::part` name a `pub` member of a module in the load, `xini.units::Ratio`
     included; `module::Type::unit`, `::Variant`, `::facet` and `::field` name a part of it.
   - A `member-path` without a module names a declaration of the same file or of the prelude: `Ticks`, `Length::km`,
-    `LogLevel::INFO`, `max()`, `List::find` (a method of the prelude's `impl` block for `List`), a symbol `FAST`, a
-    declared attribute `audited`.
+    `LogLevel::INFO`, `max()`, `List::find` (a method of the prelude's `impl` block for `List`), `List` and `int` (types
+    of the prelude), a symbol `FAST`, a declared attribute `audited`.
   - A `key-path` such as `server.port` names a key or a section of the load by its absolute path.
   - A `module-name` alone names a module of the load; `module@` selects that reading.
 - **Ambiguity.** When a target names declarations of more than one kind - a type and a root-level key `Ticks`, a

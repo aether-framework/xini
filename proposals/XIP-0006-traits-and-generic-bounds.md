@@ -276,7 +276,8 @@ script {
 | be passed, returned, bound with `let`, put in `List<T>`, `Map<K, T>`, `T?`, tuples; be matched with `_` or a binding | any bound or none |
 | be compared with `==`, `!=`; be found with `contains` and `index_of` | `equal`, or `ord` |
 | be compared with `<`, `<=`, `>`, `>=`; be passed to `min`, `max`, `clamp`; be sorted | `ord` |
-| be interpolated, `x.to_string()` | `displayable` |
+| be interpolated | `displayable` |
+| `x.to_string()`, `x.type_name()` (the members of `Any`, XIP-0001) | any bound or none |
 | `+`, `-`, `*`, `/`, `%` with another `T`, giving `T` | `numeric`, `integer` or `float` |
 | the methods of the prelude's `impl<T: integer> T` and `impl<T: float> T` | `integer`, `float` |
 | the conversions `n.to<T>()`, `n.try_to<T>()` from a number | `numeric`, `integer` or `float` |
@@ -320,6 +321,9 @@ the language, not by an impl: a type meets `ord` because it has `<`, as `int` me
 3. the methods of the traits that `S` implements, for each trait that the file sees by name: declared in the file or
    imported with `use`.
 
+When none of them has it, the members of `Any` (XIP-0001) are found last: `to_string` and `type_name`. An inherent
+method or a trait method of that name is allowed and wins.
+
 The impl-time rule `XINI8039` keeps the three disjoint, so the order only matters for one case: a prelude member
 that a later language version adds to a built-in type, with the name of a user trait method. A file at the newer
 version that calls `x.name()` there gets `XINI8038` (ambiguous method) instead of a silent change of target; a file
@@ -330,7 +334,9 @@ form always works and needs no `use`: `Listener::listen_port(h)`, `acme.net::Lis
 argument is the receiver.
 
 In a generic body, `x.name(args)` with `x: T` looks only at the methods that the bounds of `T` provide: the
-prelude's methods of a built-in bound and the methods of each trait bound. Two trait bounds with the same method name
+prelude's methods of a built-in bound and the methods of each trait bound, and last at the members of `Any`, which every
+`T` has. `x.to_string()` without a bound gives the structural text of `Any`, also when the type of the call site has a
+`to_string` of its own, because the body knows nothing about that type. Two trait bounds with the same method name
 make the call `XINI8038`.
 
 ### Static dispatch

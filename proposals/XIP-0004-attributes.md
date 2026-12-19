@@ -157,7 +157,7 @@ nothing").
 | a `unit` declaration (a quantity type), an `enum`, `type` or `attribute` declaration | before its head |
 | one unit of a `unit` declaration, one variant of an `enum` declaration | inside the body, on the line before the unit or variant |
 | a `fn`, `struct`, `enum`, `const`, `type` or `extern` item in a `script { }` block, a method or an associated function of an `impl` block | before the item, inside the block |
-| a `script { }` block, a `use` item, an `impl` block | before it; only `allow` applies |
+| a `script { }` block, a `use` item, an `impl` block | before it; only `allow` applies, and before an `impl` block of the standard library a stage attribute |
 | the file | `#![...]` in the header |
 
 - **Inside a body.** A unit or a variant that carries an attribute stands alone on the line after it: the line holds
@@ -206,10 +206,10 @@ it were declared; `T?` marks an optional parameter.
 | `deprecated` | `note: string`, `replacement: string?`, `since: string?`; in the standard library also `feature: string` | every target but a `check`, a `script { }` block, a `use` item, an `impl` block and the file of a preset | every file |
 | `allow` | `lints: List<string>`, written as one or more positional strings | every target | every file |
 | `volatile` | none | an `extern fn` item | every file |
-| `experimental` | `feature: string`, `since: string` | the file, a `unit`, `enum` or `type` declaration, a unit, a variant, a `pub fn` or `pub enum` item, a method or an associated constant of an `impl` block | modules of the standard library |
+| `experimental` | `feature: string`, `since: string` | the file, a `unit`, `enum` or `type` declaration, a unit, a variant, a `pub fn`, `pub enum` or `pub type` item, an `impl` block, a method or an associated constant of one | modules of the standard library |
 | `preview` | `feature: string`, `since: string` | as `experimental` | modules of the standard library |
 | `stable` | `version: string` | as `experimental` | modules of the standard library |
-| `intrinsic` | none | a `fn`, `const` or `enum` item, a method or an associated constant of an `impl` block | the prelude and the capability modules of XIP-0001 |
+| `intrinsic` | none | a `fn`, `const`, `enum` or `type` item, a method or an associated constant of an `impl` block | the prelude and the capability modules of XIP-0001 |
 
 **`deprecated`.** The target still works and warns at each use.
 
@@ -267,10 +267,10 @@ file it is `XINI8016` with the help "only the prelude of XINI declares intrinsic
 ### Stages in the standard library
 
 - **Each member has one stage**, the stage attribute on it or, failing that, on its nearest enclosing target: a unit or
-  a variant takes its declaration's, a method or an associated constant takes its file's, as every declaration does. A
-  module of several parts (XIP-0001, Files of a library module) carries its inner stage attribute in `module.xini`; a
-  part without one of its own takes the module's. So every member has a stage, and a build test fails on a module
-  without one.
+  a variant takes its declaration's, a method or an associated constant takes its `impl` block's, and a declaration or
+  an `impl` block without one its file's. A module of several parts (XIP-0001, Files of a library module) carries its
+  inner stage attribute in `module.xini`; a part without one of its own takes the module's. So every member has a stage,
+  and a build test fails on a module without one.
 - **No member is more mature than its enclosure.** A `stable` unit of a `preview` type, or a `preview` type in an
   `experimental` file, fails the build test. Among stable members, a member's `version` is at least its enclosure's:
   a unit `stable(version = "1.1")` in a type `stable(version = "1.2")` fails the build test.
