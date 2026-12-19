@@ -17,6 +17,7 @@ experimental public final class de.splatgames.aether.xini.lsp.XiniServer
 experimental public enum de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
     constant INACTIVE_BRANCH
     constant DIAGNOSTICS_OMITTED
+    constant UNUSED_NAME
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec

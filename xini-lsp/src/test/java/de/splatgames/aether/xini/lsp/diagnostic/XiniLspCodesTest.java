@@ -42,7 +42,7 @@ final class XiniLspCodesTest {
     void matchesLockFile() {
         CodeSpaceVerifier.assertValid(XiniLspCodes.class,
                 Path.of("src/test/resources/aether-codes/XINI/XiniLspCodes.codes"),
-                new CodeRange(7200, 7201, "language server"));
+                new CodeRange(7200, 7202, "language server"));
     }
 
     @Test
@@ -50,11 +50,11 @@ final class XiniLspCodesTest {
     void declaresStableMetadata() {
         assertAll(
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::id)
-                        .containsExactly("XINI7200", "XINI7201"),
+                        .containsExactly("XINI7200", "XINI7201", "XINI7202"),
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::defaultSeverity)
-                        .containsExactly(Severity.HINT, Severity.INFO),
+                        .containsExactly(Severity.HINT, Severity.INFO, Severity.HINT),
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::summary)
-                        .containsExactly("inactive conditional branch", "diagnostics omitted"),
+                        .containsExactly("inactive conditional branch", "diagnostics omitted", "unused name"),
                 () -> assertThat(XiniLspCodes.values()).allSatisfy(code -> {
                     assertThat(code.space()).isSameAs(XiniCodeSpace.SPACE);
                     assertThat(code.lint()).isNull();
@@ -63,22 +63,26 @@ final class XiniLspCodesTest {
     }
 
     @Test
-    @DisplayName("every template renders as fixed source-free text")
+    @DisplayName("every template renders as its fixed text")
     void rendersTemplates() {
         assertAll(
                 () -> assertThat(XiniLspCodes.INACTIVE_BRANCH.message().toPlainString())
                         .isEqualTo("this branch is inactive under the current symbols"),
                 () -> assertThat(XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", 500)).toPlainString())
-                        .isEqualTo("diagnostics of this check not shown: 500"));
+                        .isEqualTo("diagnostics of this check not shown: 500"),
+                () -> assertThat(XiniLspCodes.UNUSED_NAME.message(Arg.text("what", "function `f`")).toPlainString())
+                        .isEqualTo("unused function `f`"));
     }
 
     @Test
-    @DisplayName("both codes have their explanation")
+    @DisplayName("every code has its explanation")
     void codesAreExplained() {
         assertAll(
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.INACTIVE_BRANCH))
                         .startsWith("# XINI7200"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.DIAGNOSTICS_OMITTED))
-                        .startsWith("# XINI7201"));
+                        .startsWith("# XINI7201"),
+                () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.UNUSED_NAME))
+                        .startsWith("# XINI7202"));
     }
 }

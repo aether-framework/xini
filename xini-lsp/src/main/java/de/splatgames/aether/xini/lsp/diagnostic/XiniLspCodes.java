@@ -30,9 +30,10 @@ import java.util.Objects;
 /**
  * Declares the diagnostics the XINI language server adds to those of the model.
  *
- * <p>Identifiers, severities, summaries and message templates are stable API. Neither message quotes source text, so
- * neither can carry a {@code secret} value. Both are editor presentation, not findings about the file: a library load
- * of the same file never reports them.
+ * <p>Identifiers, severities, summaries and message templates are stable API. No message carries a {@code secret}
+ * value: the only source text one quotes is the name that {@link #UNUSED_NAME} greys, and the name of a parameter of a
+ * secret script is masked. All of them are editor presentation, not findings about the file: a library load of the
+ * same file never reports them.
  *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
@@ -55,7 +56,16 @@ public enum XiniLspCodes implements CodeDeclaration {
      */
     DIAGNOSTICS_OMITTED(CodeSpec.of("XINI7201", Severity.INFO,
             "diagnostics omitted",
-            "diagnostics of this check not shown: {count}"));
+            "diagnostics of this check not shown: {count}")),
+
+    /**
+     * Marks the name of a declaration, an import or a parameter that nothing uses, so the editor greys it.
+     *
+     * @since 0.2.0
+     */
+    UNUSED_NAME(CodeSpec.of("XINI7202", Severity.HINT,
+            "unused name",
+            "unused {what}"));
 
     /**
      * Immutable declaration metadata.

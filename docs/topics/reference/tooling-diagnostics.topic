@@ -5,8 +5,8 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tooling-diagnostics" title="Tooling diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI7000 to XINI7201 that this area can report.</link-summary>
-    <p>The chapters explain 27 codes from <code>XINI7000</code> to <code>XINI7201</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <link-summary>The codes XINI7000 to XINI7202 that this area can report.</link-summary>
+    <p>The chapters explain 28 codes from <code>XINI7000</code> to <code>XINI7202</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI7000: formatting kept regions with syntax errors unchanged" id="XINI7000">
         <secondary-label ref="info"/>
         <p>This code carries information and needs no action.</p>
@@ -135,6 +135,11 @@
         <secondary-label ref="info"/>
         <p>The editor showed only the first thousand diagnostics of one check and omitted the rest. Errors are kept before warnings, warnings before information and hints, and the message states how many diagnostics of the check were not shown. The count covers every file of the check, the included files as well as the root document.</p>
         <p>The file itself may be fine apart from the reported problems; the limit protects the editor, not the configuration. Fix the errors that are shown, or load the file outside the editor, where this limit does not apply, to see every diagnostic. Once fewer diagnostics remain, the omitted ones appear in the editor again at their places.</p>
+    </chapter>
+    <chapter title="XINI7202: unused name" id="XINI7202">
+        <secondary-label ref="hint"/>
+        <p>The editor marks a name in a script that nothing uses, so the client can grey it: a function, method, constant, type alias, struct, enum, quantity type, import or parameter. A function that only calls itself is unused, and so is one that only unused functions call. A public item of a file with <code>#module</code> is never marked, because another file may use it, and neither is a key, a section function or a check, because the application reads them.</p>
+        <p>This hint is not a problem in the file and never appears outside the editor. Remove the declaration, or begin its name with <code>_</code> to keep it without the mark. While the file has an error, no name is marked.</p>
     </chapter>
     <seealso>
         <category ref="reference">

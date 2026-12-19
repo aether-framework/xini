@@ -68,3 +68,4 @@ XINI7104	none	the command line knows every code the facade raises, so the fallba
 XINI7153	none	raised only when the migrated file reads differently from its input, which is a defect of the migration; no module test reaches it
 XINI7200	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/analysis/EditorSemanticsTest.java#branchNotTakenIsOneHint
 XINI7201	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/analysis/EditorSemanticsTest.java#boundKeepsErrorsFirstAndCountsTheRest
+XINI7202	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/analysis/UnusedNamesTest.java#unusedFunctionIsGreyed
