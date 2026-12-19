@@ -59,7 +59,9 @@ import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
+import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.AttributeView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamListView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.expression.CallExprView;
@@ -112,11 +114,6 @@ final class UnusedNames {
      * Number of steps between cancellation polls.
      */
     private static final int POLL_INTERVAL = 1_024;
-
-    /**
-     * The method that the runtime calls to turn a value into text.
-     */
-    private static final String TO_STRING = "to_string";
 
     /**
      * A word of source text.
@@ -233,6 +230,12 @@ final class UnusedNames {
     private final List<Diagnostic> hints = new ArrayList<>();
 
     /**
+     * The items that carry {@code @allow("unused")}.
+     */
+    @NotNull
+    private List<Span> allowed = List.of();
+
+    /**
      * Steps since the start, for the cancellation polls.
      */
     private int steps;
@@ -295,6 +298,55 @@ final class UnusedNames {
     }
 
     /**
+     * Returns the spans of the items of the root document that carry {@code @allow("unused")}.
+     *
+     * <p>The warning {@code XINI2801} and the hint {@code XINI7202} stay silent inside such an item, however deep.
+     *
+     * @param load load of the check
+     * @return the spans in the model's unit of the root document, empty without a document
+     * @throws CancelledException if cancellation is observed
+     */
+    @NotNull
+    static List<Span> allowedItems(@NotNull final XiniEditorLoad load) {
+        final XiniDocument document = load.graph().root();
+        if (document == null) {
+            return List.of();
+        }
+        final SyntaxTree scripts = load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, load.rootFile()).tree();
+        return allowedItems((scripts == null ? document.syntax() : scripts).root());
+    }
+
+    /**
+     * Finds the items with {@code @allow("unused")} below a node.
+     *
+     * @param tree the root of the syntax
+     * @return the spans of the items
+     */
+    @NotNull
+    private static List<Span> allowedItems(@NotNull final SyntaxNode tree) {
+        final List<Span> items = new ArrayList<>();
+        for (final SyntaxNode node : tree.descendants()) {
+            if (!node.kind().equals(XiniKind.ATTRIBUTE.kind())) {
+                continue;
+            }
+            final AttributeView attribute = new AttributeView(node);
+            final SyntaxToken name = attribute.nameToken();
+            final SyntaxNode item = node.parent();
+            if (name == null || item == null || !"allow".equals(ScriptIdentifiers.normalize(name.text()))) {
+                continue;
+            }
+            for (final SyntaxToken argument : attribute.arguments()) {
+                final String text = argument.text();
+                if (text.length() >= 2 && "unused".equals(text.substring(1, text.length() - 1))) {
+                    items.add(item.span());
+                    break;
+                }
+            }
+        }
+        return items;
+    }
+
+    /**
      * Runs the analysis.
      *
      * @return the hints, ascending
@@ -303,6 +355,7 @@ final class UnusedNames {
     private List<Diagnostic> run() {
         final SyntaxTree scripts = this.evaluator.get(XiniScriptQueries.SCRIPT_SYNTAX, this.file).tree();
         final SyntaxNode tree = (scripts == null ? this.document.syntax() : scripts).root();
+        this.allowed = allowedItems(tree);
         this.declarations();
         this.quantities();
         final List<Node> imports = this.imports();
@@ -357,9 +410,6 @@ final class UnusedNames {
                         method.name().text(), method.nameSpan(), method.span(), exports);
                 node.owner = owner;
                 this.methods.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
-                if (node.name.equals(TO_STRING)) {
-                    this.named.getOrDefault(owner, List.of()).forEach(type -> type.uses.add(node));
-                }
             }
         }
     }
@@ -533,7 +583,7 @@ final class UnusedNames {
         final KeyDefinition definition = new KeyDefinition(this.file, path);
         final CheckedScript checked = this.guarded(() -> this.evaluator.get(XiniScriptQueries.CHECKED_KEY, definition));
         if (checked != null) {
-            this.body(checked.body().body(), checked.body().locals(), span, Boolean.TRUE.equals(this.guarded(
+            this.body(checked.body().body(), checked.body().locals(), span, !Boolean.FALSE.equals(this.guarded(
                     () -> this.evaluator.get(XiniScriptQueries.KEY_FACTS, definition).secret())));
         }
     }
@@ -544,7 +594,7 @@ final class UnusedNames {
      * @param body the body
      * @param parameters the locals that begin with the parameters of the body
      * @param span the text of the declaration
-     * @param secret whether the names of the body are secret
+     * @param secret whether the names of the body are secret; a body whose facts are not known counts as secret
      */
     private void body(@NotNull final HirExpr body, @NotNull final List<LocalId> parameters, @NotNull final Span span,
                       final boolean secret) {
@@ -873,6 +923,9 @@ final class UnusedNames {
                 }
             } else if (kind.equals(XiniKind.FN_DECL.kind()) || kind.equals(XiniKind.FN_ITEM.kind())) {
                 final Parameters function = this.functions.get(node.span().start());
+                if (kind.equals(XiniKind.FN_ITEM.kind()) && isPrescribed(node)) {
+                    continue;
+                }
                 final SyntaxNode script = node.child(XiniKind.SCRIPT_BODY.kind());
                 final SyntaxNode list = (script == null ? node : script).child(XiniKind.PARAM_LIST.kind());
                 if (function == null || list == null) {
@@ -884,6 +937,22 @@ final class UnusedNames {
                 }
             }
         }
+    }
+
+    /**
+     * Reports whether the parameters of a function of a section are prescribed by another definition.
+     *
+     * @param node the function item
+     * @return whether the function is {@code open} or {@code override}
+     */
+    private static boolean isPrescribed(@NotNull final SyntaxNode node) {
+        for (final ModifierView modifier : new FunctionItemView(node).modifiers()) {
+            final XiniKind keyword = modifier.keyword();
+            if (keyword == XiniKind.OPEN || keyword == XiniKind.OVERRIDE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -919,6 +988,11 @@ final class UnusedNames {
      * @param span the span of the name
      */
     private void hint(@NotNull final String phrase, @NotNull final String name, @NotNull final Span span) {
+        for (final Span allowed : this.allowed) {
+            if (allowed.contains(span)) {
+                return;
+            }
+        }
         this.hints.add(Diagnostic.builder(XiniLspCodes.UNUSED_NAME,
                         XiniLspCodes.UNUSED_NAME.message(Arg.text("what", phrase + " `" + name + "`")))
                 .primary(span, null)

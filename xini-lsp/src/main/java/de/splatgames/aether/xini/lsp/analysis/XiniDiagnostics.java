@@ -45,6 +45,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -153,12 +154,13 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         collected.addAll(load.evaluator().accumulated(
                 XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
         final List<Diagnostic> filtered = new ArrayList<>(collected.size());
+        final List<Span> allowed = hasUnused(collected) ? UnusedNames.allowedItems(load) : List.of();
         int count = 0;
         for (final Diagnostic diagnostic : collected) {
             if (count++ % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            if (!isHidden(diagnostic.code())) {
+            if (!isHidden(diagnostic.code()) && !isAllowed(diagnostic, allowed)) {
                 filtered.add(diagnostic);
             }
         }
@@ -190,6 +192,51 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
             diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
                     XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", shown.size() - kept.size()))).build());
         }
+    }
+
+    /**
+     * Reports whether a diagnostic is the warning {@code XINI2801}.
+     *
+     * @param diagnostic the diagnostic
+     * @return whether it is the warning about an unused value or variable
+     */
+    private static boolean isUnused(@NotNull final Diagnostic diagnostic) {
+        return "XINI2801".equals(String.valueOf(diagnostic.code()));
+    }
+
+    /**
+     * Reports whether any diagnostic is the warning {@code XINI2801}.
+     *
+     * @param diagnostics the diagnostics
+     * @return whether one is
+     */
+    private static boolean hasUnused(@NotNull final Collection<Diagnostic> diagnostics) {
+        for (final Diagnostic diagnostic : diagnostics) {
+            if (isUnused(diagnostic)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether {@code @allow("unused")} silences a diagnostic.
+     *
+     * @param diagnostic the diagnostic
+     * @param allowed the items that carry the attribute
+     * @return whether it is {@code XINI2801} inside one of the items
+     */
+    private static boolean isAllowed(@NotNull final Diagnostic diagnostic, @NotNull final List<Span> allowed) {
+        if (allowed.isEmpty() || !isUnused(diagnostic) || diagnostic.labels().isEmpty()) {
+            return false;
+        }
+        final Span span = diagnostic.labels().getFirst().span();
+        for (final Span item : allowed) {
+            if (item.contains(span)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

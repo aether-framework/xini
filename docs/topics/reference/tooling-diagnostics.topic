@@ -139,7 +139,7 @@
     <chapter title="XINI7202: unused name" id="XINI7202">
         <secondary-label ref="hint"/>
         <p>The editor marks a name in a script that nothing uses, so the client can grey it: a function, method, constant, type alias, struct, enum, quantity type, import or parameter. A function that only calls itself is unused, and so is one that only unused functions call. A public item of a file with <code>#module</code> is never marked, because another file may use it, and neither is a key, a section function or a check, because the application reads them.</p>
-        <p>This hint is not a problem in the file and never appears outside the editor. Remove the declaration, or begin its name with <code>_</code> to keep it without the mark. While the file has an error, no name is marked.</p>
+        <p>This hint is not a problem in the file and never appears outside the editor. Remove the declaration, or begin its name with <code>_</code> to keep it without the mark. While the file has an error, no name is marked. The parameters of an <code>open</code> or <code>override</code> function are never marked, because another definition prescribes them. Nothing is marked inside an item that carries <code>@allow("unused")</code>. A file with <code>#scripts deny</code> or without that line gets no mark inside <code>script {}</code>, because its scripts are not checked.</p>
     </chapter>
     <seealso>
         <category ref="reference">

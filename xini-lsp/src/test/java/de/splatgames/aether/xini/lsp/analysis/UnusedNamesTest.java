@@ -166,8 +166,8 @@ final class UnusedNamesTest {
     }
 
     @Test
-    @DisplayName("the own to_string of a used type is not greyed")
-    void ownToStringIsCalledByTheRuntime() {
+    @DisplayName("an own to_string that nobody calls is greyed, because the runtime never calls it by itself")
+    void ownToStringNobodyCallsIsGreyed() {
         assertThat(unused(HEADER
                 + "script {\n"
                 + "struct Point { x: int }\n"
@@ -175,8 +175,56 @@ final class UnusedNamesTest {
                 + "fn to_string(self) -> string = \"p\";\n"
                 + "}\n"
                 + "}\n"
-                + "k = ${ \"\\{Point { x: 1 }}\" }\n"))
+                + "k = ${ Point { x: 1 }.x }\n"))
+                .containsExactly("unused method `to_string`");
+    }
+
+    @Test
+    @DisplayName("an own to_string that a script calls is not greyed")
+    void ownToStringThatIsCalledIsUsed() {
+        assertThat(unused(HEADER
+                + "script {\n"
+                + "struct Point { x: int }\n"
+                + "impl Point {\n"
+                + "fn to_string(self) -> string = \"p\";\n"
+                + "}\n"
+                + "}\n"
+                + "k = ${ Point { x: 1 }.to_string() }\n"))
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("the parameters of an open or overriding function are prescribed and keep their colour")
+    void prescribedParametersAreNotGreyed() {
+        final String text = HEADER + "#include 'base.xini'\n"
+                + "override fn f(y: int) -> int = 2\n"
+                + "open fn g(x: int) -> int = 1\n"
+                + "fn h(z: int) -> int = 3\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
+            fixture.overlay("file:///w/base.xini", HEADER + "open fn f(x: int) -> int = 1\n");
+            assertThat(unused(fixture, text)).containsExactly("unused parameter `z`");
+        }
+    }
+
+    @Test
+    @DisplayName("@allow(\"unused\") silences the hint and the warning inside the item")
+    void allowSilencesTheItem() {
+        final String text = HEADER
+                + "script {\n"
+                + "@allow(\"unused\")\n"
+                + "fn idle(p: int) -> int { let q = 1; 2 }\n"
+                + "fn other(p: int) -> int = 3;\n"
+                + "}\n";
+        assertThat(unused(text)).containsExactly("unused function `other`", "unused parameter `p`");
+        try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
+            final List<String> warnings = new ArrayList<>();
+            for (final FileDiagnostic item : fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)) {
+                if ("XINI2801".equals(String.valueOf(item.diagnostic().code()))) {
+                    warnings.add(text.substring(item.range().start(), item.range().end()));
+                }
+            }
+            assertThat(warnings).isEmpty();
+        }
     }
 
     @Test
@@ -288,7 +336,7 @@ final class UnusedNamesTest {
     @Test
     @DisplayName("a file with an error gets no hint")
     void errorsSilenceTheHints() {
-        assertThat(unused(HEADER
+        assertThat(unusedDespiteErrors(HEADER
                 + "script {\n"
                 + "fn idle() -> int = \"a\";\n"
                 + "}\n"))
@@ -421,6 +469,23 @@ final class UnusedNamesTest {
      */
     @NotNull
     private static List<String> unused(@NotNull final String text) {
+        try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
+            for (final FileDiagnostic item : fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)) {
+                assertThat(item.diagnostic().severity()).as("a fixture must not have an error: %s",
+                        item.diagnostic().message().toPlainString()).isNotEqualTo(Severity.ERROR);
+            }
+            return unused(fixture, text);
+        }
+    }
+
+    /**
+     * Returns the messages of the greyed names of a file that may have errors.
+     *
+     * @param text the file
+     * @return the messages in the order of the file
+     */
+    @NotNull
+    private static List<String> unusedDespiteErrors(@NotNull final String text) {
         try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
             return unused(fixture, text);
         }

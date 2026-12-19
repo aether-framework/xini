@@ -18,6 +18,8 @@ change what is marked experimental; each such change is listed here with the ste
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
+  `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
+  The parameters of `open` and `override` functions keep their colour.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 
 📜 **Scripts**
