@@ -6,7 +6,7 @@
 | Title | Documentation comments |
 | Project | Bonsai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
@@ -592,6 +592,8 @@ xini doc -o <dir> --stdlib
   without `#module` every member is shown. Keys and sections are always shown.
 - **A module of several parts** has one page. Its members are grouped by folder and part, each group headed by the
   file doc of its part, and the page begins with a list of the groups.
+- **Members of `Any`.** The page of a type ends with the block "From `Any`": a link to the root of every type (XIP-0001)
+  and to each of its members that the type does not replace, as Javadoc lists the methods inherited from `Object`.
 - **Pages and anchors.** `index.html` lists the modules and files with their summaries. A module's page is
   `m/<module-name>.html`, any other file's `f/<relative-path>.html`. Anchors are stable: `#section.server`,
   `#key.server.port`, `#type.Length`, `#unit.Length.km`, `#variant.Verbosity.Normal`, `#facet.Port.min`, `#fn.area`,
@@ -620,7 +622,8 @@ of a `secret` key appears are.
 
 - **Hover** returns Markdown (`MarkupKind.MARKDOWN`): the head or signature in a code block, the facts of "What the
   declaration says", the doc text and its tags, and for a key the docs of its overrides with their files. Links
-  resolve to the declaration of their target. It covers every target, the prelude's built-ins at every version, and
+  resolve to the declaration of their target. On a type it ends with the line "Root: `Any`", a link. It covers every
+  target, the prelude's built-ins at every version, and
   a doc target under the caret inside a doc comment. The masking of secrets applies.
 - **Completion detail.** Each completion item for a declaration carries its summary as documentation and its
   signature or type as detail. Inside a doc comment, after `[` the language server offers the doc targets in scope,

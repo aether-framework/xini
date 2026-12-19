@@ -6,7 +6,7 @@
 | Title | Standard library |
 | Project | Bonsai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-16 |
@@ -515,6 +515,13 @@ script {
   type is not known".
 - **`type_name()`** depends on the static type alone: `int`, `List<string>`, `int?`, `fn(int) -> boolean`, and
   `shop::Euro` for a type of a named file.
+
+- **What it leaves out,** because a reader who knows `Object` looks for it. There is no `equals`: `==` compares by
+  content, and functions, which have no equality, would have to break the promise. There is no `hashCode`: the map
+  does that itself. There is no `clone`, because values never change, nothing for threads, because scripts have none,
+  and no class object, because scripts have no reflection. The doc comment of `Any` says so.
+- **Shown with every type.** Hover on a built-in or a user type, its completion list and its documentation page name
+  `Any` as the root and list the members it gives, apart from those the type replaces (XIP-0005).
 
 **The text of a value.** For a type with a text form - the types of the group `displayable` - it is the text of 0.1.0.
 For every other type `to_string` writes the **structural text**:
@@ -1794,15 +1801,10 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
 
 ## Open questions
 
-1. **Do library checks run without the file's `allow`?** The intent is that library checks and types work in a file
-   without `allow`, under fixed limits, while no script runs unless the file requests `allow` and the host grants it.
-   This proposal meets both: validation of library types is facets, which are data, run in every mode and have fixed
-   limits; library functions (the check functions and the temperature conversions) are scripts and need the calling
-   file's `allow` and the host's grant, with the host's ceiling applying to the library module too. Default: as
-   specified. The owner confirms that this is the intended reading.
+None. The questions of the draft are settled, and the design above states the answers:
 
-The other questions of the draft are settled, and the design above states the answers:
-
+- **Library checks and `allow`.** Library types such as `Port` check in every mode, because their facets are data under
+  fixed limits. Library functions are scripts: they need the `allow` of the calling file and the host's grant.
 - **Basic math.** Every built-in of 0.1.0 stays in the prelude, the thirteen heavier float methods included; heavier
   functions that arrive later go to `xini:math`.
 - **`#xini 1` files in the editor** get definition, hover, completion and semantic tokens from the prelude.

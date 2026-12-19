@@ -365,8 +365,8 @@ row in the same commit.
 
 | XIP | Title | Project | Status | Target |
 |---|---|---|---|---|
-| [0001](XIP-0001-standard-library.md) | Standard library | Bonsai | Draft | 0.2.0 |
-| [0005](XIP-0005-documentation-comments.md) | Documentation comments | Bonsai | Draft | 0.2.0 |
+| [0001](XIP-0001-standard-library.md) | Standard library | Bonsai | Accepted | 0.2.0 |
+| [0005](XIP-0005-documentation-comments.md) | Documentation comments | Bonsai | Accepted | 0.2.0 |
 | [0015](XIP-0015-further-declared-value-types.md) | Further declared value types | Bonsai | Draft | unscheduled |
 | [0006](XIP-0006-traits-and-generic-bounds.md) | Traits and generic bounds | Origami | Draft | 0.3.0 |
 | [0007](XIP-0007-mutating-methods.md) | Mutating methods (`mut self`) | Origami | Draft | 0.3.0 |
@@ -379,7 +379,7 @@ row in the same commit.
 | [0043](XIP-0043-value-objects-on-the-data-level.md) | Value objects on the data level | Origami | Draft | 0.3.0 |
 | [0002](XIP-0002-unsafe.md) | Unsafe | Samurai | Draft | 0.2.0 |
 | [0003](XIP-0003-feature-lifecycle.md) | Feature lifecycle | Samurai | Draft | 0.2.0 |
-| [0004](XIP-0004-attributes.md) | Attributes | Samurai | Draft | 0.2.0 |
+| [0004](XIP-0004-attributes.md) | Attributes | Samurai | Accepted | 0.2.0 |
 | [0025](XIP-0025-bounded-expression-tier.md) | Bounded expression tier | Samurai | Draft | unscheduled |
 | [0027](XIP-0027-review-of-the-reserved-words.md) | Review of the reserved words | Samurai | Draft | 0.2.0 |
 | [0008](XIP-0008-section-structure-forms.md) | Section structure forms | Kanji | Draft | unscheduled |
