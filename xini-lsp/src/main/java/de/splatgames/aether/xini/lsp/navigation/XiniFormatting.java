@@ -74,7 +74,7 @@ public final class XiniFormatting implements FormattingProvider {
     public String format(@NotNull final FeatureContext context, @NotNull final FormattingOptions options) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(options, "options");
-        if (LibraryDocuments.isLibrary(context.path())) {
+        if (LibraryDocuments.isLibraryDocument(context)) {
             return null;
         }
         final XiniFormatOptions formatOptions = XiniFormatOptions.defaults().toBuilder()

@@ -130,12 +130,13 @@ final class BodyFinisher {
     /**
      * Keeps the help that recommends {@code to_string()} only where that call works.
      *
-     * <p>A declared type has no built-in {@code to_string}; the call exists when its implementation declares a
-     * method of that name with the receiver as its only parameter and a {@code string} result.
+     * <p>The help is only given in a file of version 1.1, where every value has {@code to_string}. A struct or an
+     * enum that declares a method of that name hides it, so the call exists only when that method has the receiver as
+     * its only parameter and a {@code string} result. Without an own method the one of {@code Any} applies.
      *
      * @param type the type of the interpolated value
      * @param help the help found when the value was met, or {@code null}
-     * @return the help, or {@code null} when the recommended call does not exist or does not give a string
+     * @return the help, or {@code null} when an own method of that name hides the recommended call or gives no string
      */
     @Nullable
     private String textHelp(@NotNull final CheckType type, @Nullable final String help) {
@@ -147,7 +148,10 @@ final class BodyFinisher {
             return null;
         }
         final TypeTable.MethodType method = table.method(declaration, "to_string");
-        return method != null && method.hasSelf() && method.signature().parameterTypes().size() == 1
+        if (method == null) {
+            return help;
+        }
+        return method.hasSelf() && method.signature().parameterTypes().size() == 1
                 && CheckType.STRING.equals(method.signature().result()) ? help : null;
     }
 

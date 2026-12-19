@@ -18,18 +18,40 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA lists the modules of the XINI library under *External Libraries*, where you can browse their sources.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
+- Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
+  begin with `_` and the `pub` items of a module keep their colour.
+  `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
+  The parameters of `open` and `override` functions keep their colour.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
+- Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
+  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+- Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 
 📜 **Scripts**
 
-- `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1.0`
-  behaves as before.
+- `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
+  `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
+  the header when a script needs them.
+- Nothing else changes with `#xini 1.1`. Interpolating a list, a struct or another value without a text form is still an
+  error, and so are the forms of the standard library files: `#[...]` attributes, `where` clauses, generic
+  declarations and declarations without a body.
+- The symbol `xini.minor` is `1` in a file with `#xini 1.1`, so `#if xini.minor >= 1` changes its result when you
+  raise the header.
+- A flattened export with `Computed.SOURCE` writes `#xini 1.1` when a script text comes from such a file. It refuses
+  with `XINI4106` a script that reads `xini.minor` when the written header names another minor version, and a script
+  whose `type_name()` names a type of a module, because the export writes no module name.
+- Experimental API: `XiniFile.versionMinor()` and `ExportDocument.versionMinor()` give the minor version. A new
+  variant `ScriptReference.Minor` breaks an exhaustive `switch` over `ScriptReference`; add a case for it, which
+  compares its `minor()` with the minor version of the file you write.
 
 ### 🔄 Changed
 
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you
   install the new one.
+- An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
+  whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
+  normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.
 
 ## [0.1.0] - 2026-12-18
 

@@ -147,7 +147,9 @@ listed under **Settings | Editor | Color Scheme | XINI** with a preview of a sma
 inherits the colour of the Java element that plays the same role, so a colour scheme that colours Java colours XINI the
 same way, and a user changes an entry there only where XINI should differ from Java. The one exception is the scheme
 "GitHub Dark (Material)": it leaves several Java elements at the plain text colour, so the plugin brings its own colours
-for keys, parameters, enum names, function and method calls, module paths and attributes there.
+for keys, parameters, enum names, function and method calls, module paths and attributes there. Fields keep the plain
+text colour in that scheme, so they differ from the orange keys. A field written in short form, as in
+`Contested { hearts }`, has the colour of the local variable it stands for.
 
 The Java entries are named by their scheme names, with the same fallback the Java plugin gives them; the plugin
 loads no class of the Java plugin and does not depend on it. A scheme that colours a Java element explicitly, as
@@ -175,6 +177,7 @@ language defaults.
 | parameter, declared or read | `parameter` | `XINI_PARAMETER` | Parameter | |
 | local variable, declared or read | `variable` | `XINI_LOCAL_VARIABLE` | Local variable | |
 | `_` as a pattern or placeholder | `wildcard` | `XINI_WILDCARD` | Parameter, through `XINI_PARAMETER` | it binds no variable |
+| field of a struct or enum variant, declared, read or assigned | `field` | `XINI_FIELD` | Instance field | an entry of its own, so fields and keys can differ |
 | constant, declared or read | `variable` + `readonly` | `XINI_CONSTANT` | Constant (static final field) | a `const` is a constant |
 | built-in type (`int`, `string`, `List` ...) | `type` + `defaultLibrary` | `XINI_BUILTIN_TYPE` | Keyword | Java's primitive types are keywords |
 | quantity type, type alias | `type` | `XINI_TYPE` | Class name | |

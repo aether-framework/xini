@@ -61,15 +61,18 @@
             <tr>
                 <td>Hover</td>
                 <td>The type, value, modifiers and origin of a key; a <code>secret</code> key shows
-                    <code>***</code>.</td>
+                    <code>***</code>. In a script, the type of a field, parameter or local variable, the signature
+                    of a method, and the documentation of a field.</td>
             </tr>
             <tr>
                 <td>Go to definition</td>
-                <td>From a key to the entry it overrides, and from an include that loaded to its file.</td>
+                <td>From a key to the entry it overrides, and from an include that loaded to its file. In a
+                    script, from a field, method, variant, local variable or module to its declaration.</td>
             </tr>
             <tr>
                 <td>Find usages</td>
-                <td>Script reads and assignments of keys, reads of sections, uses of units and <tooltip term="quantity type">quantity types</tooltip>.</td>
+                <td>Script reads and assignments of keys, reads of sections, uses of units and <tooltip term="quantity type">quantity types</tooltip>,
+                    and uses of fields, methods, variants and local variables.</td>
             </tr>
             <tr>
                 <td>Highlight occurrences</td>
@@ -80,12 +83,13 @@
                 <td>The whole file or a selection, with the editor's indentation settings.</td>
             </tr>
         </table>
-        <p>The diagnostics differ from a library load in four ways:</p>
+        <p>The diagnostics differ from a library load in five ways:</p>
         <list>
             <li>Undefined symbols (<code>XINI1721</code>) and host-grant findings (<code>XINI2610</code> to
                 <code>XINI2613</code>) are not shown.</li>
             <li>When a file holds a <code>secret</code>, every message is a summary.</li>
             <li>A branch not taken is greyed with <code>XINI7200</code>.</li>
+            <li>A function, constant, type, import or parameter that nothing uses is greyed with <code>XINI7202</code>.</li>
             <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
         </list>
         <p>Find usages also searches up to eight other open files that include this one, and lists declarations when
@@ -97,8 +101,7 @@
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
             <li>Completion, including unit names; planned for version 0.2</li>
-            <li>Usages and highlights of struct fields, methods, <code>#define</code> symbols and names in denied
-                scripts</li>
+            <li>Usages and highlights of <code>#define</code> symbols and names in denied scripts</li>
             <li>Rename</li>
             <li>Code actions and quick fixes</li>
             <li>Inlay hints</li>

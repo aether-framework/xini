@@ -117,10 +117,11 @@ public final class XiniOutline implements SymbolProvider {
                                         @NotNull final List<TextRange> inactive) {
         Objects.requireNonNull(inactive, "inactive");
         final FeatureContext checked = Objects.requireNonNull(context, "context");
-        final SyntaxNode syntax = checked.syntax().tree().root();
-        if (LibraryDocuments.isLibrary(checked.path())) {
-            return LibraryOutline.symbols(syntax, checked.cancellation());
+        final LibraryDocument library = LibraryDocument.of(checked);
+        if (library != null) {
+            return LibraryOutline.symbols(library.root(), checked.cancellation());
         }
+        final SyntaxNode syntax = checked.syntax().tree().root();
         final int textLength = checked.text().length();
         final Poller poller = new Poller(checked.cancellation());
         final Map<Integer, Integer> regionEnds = pairRegions(syntax, poller);

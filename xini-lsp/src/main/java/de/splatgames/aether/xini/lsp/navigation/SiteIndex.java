@@ -32,14 +32,17 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -65,7 +68,8 @@ final class SiteIndex {
      * Orders sites by start, then by end.
      */
     private static final Comparator<Site> ORDER = Comparator.<Site>comparingInt(site -> site.span().start())
-            .thenComparingInt(site -> site.span().end());
+            .thenComparingInt(site -> site.span().end())
+            .thenComparingInt(site -> site instanceof final Site.FieldName field && field.shorthand() ? 1 : 0);
 
     /**
      * The index of a file the model did not read.
@@ -81,6 +85,12 @@ final class SiteIndex {
      * Spans of the key, section, item, quantity-type and unit name sites in their declarations.
      */
     private final Set<Span> names;
+
+    /**
+     * The declarations of fields, methods, variants, locals and section functions by their identity.
+     */
+    @NotNull
+    private final Map<Object, Site> declared;
 
     /**
      * Masked ranges of the file.
@@ -104,14 +114,29 @@ final class SiteIndex {
                       @Nullable final XiniDocument document) {
         this.sites = sites;
         final Set<Span> spans = new HashSet<>();
+        final Map<Object, Site> members = new HashMap<>();
         for (final Site site : sites) {
             if (site instanceof Site.KeyName || site instanceof Site.SectionName || site instanceof Site.ItemName
                     || site instanceof final Site.QuantityName quantity && quantity.isDeclaration()
                     || site instanceof final Site.UnitName unit && unit.isDeclaration()) {
                 spans.add(site.span());
             }
+            final boolean declares = switch (site) {
+                case Site.FieldName field -> field.declaration();
+                case Site.MethodName method -> method.declaration();
+                case Site.VariantName variant -> variant.declaration();
+                case Site.LocalName local -> local.declaration();
+                case Site.CallName call -> call.declaration();
+                default -> false;
+            };
+            final Object target = !declares ? null
+                    : site instanceof final Site.CallName call ? call.key() : XiniReferences.nominal(site);
+            if (target != null) {
+                members.putIfAbsent(target, site);
+            }
         }
         this.names = Set.copyOf(spans);
+        this.declared = Map.copyOf(members);
         this.secrets = secrets;
         this.document = document;
     }
@@ -314,6 +339,9 @@ final class SiteIndex {
             if (span.start() > offset) {
                 break;
             }
+            if (site instanceof final Site.KeyValue value && this.insideScript(value, offset)) {
+                continue;
+            }
             if (offset < span.end()) {
                 if (inside == null || span.length() < inside.span().length() && !callsKey(site, inside)
                         || callsKey(inside, site)) {
@@ -324,6 +352,37 @@ final class SiteIndex {
             }
         }
         return inside != null ? inside : touching;
+    }
+
+    /**
+     * Reports whether an offset lies inside the script that computes a value, where the key has nothing to say: the
+     * value answers only on the delimiters of a computed value.
+     *
+     * @param value the value of a key
+     * @param offset the offset
+     * @return whether a script stands at the offset
+     */
+    private boolean insideScript(@NotNull final Site.KeyValue value, final int offset) {
+        final Span span = value.span();
+        final String text = this.document == null ? "" : this.document.text();
+        if (text.startsWith("${", span.start())) {
+            // written text decides, so a preprocessor name inside and a script without its closing brace count too
+            final boolean closed = span.end() - 1 > span.start() + 1 && text.charAt(span.end() - 1) == '}';
+            return offset >= span.start() + 2 && (!closed || offset < span.end() - 1);
+        }
+        return value.declaration().value() instanceof XiniValue.Script;
+    }
+
+    /**
+     * Returns the site that declares a field, method, variant, local or function of a section.
+     *
+     * @param target the identity as {@link XiniReferences#nominal(Site)} gives it, or the path of a
+     *               section function
+     * @return the site, or {@code null} when this file does not declare it
+     */
+    @Nullable
+    Site declared(@NotNull final Object target) {
+        return this.declared.get(target);
     }
 
     /**

@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.Span;
 import org.junit.jupiter.api.DisplayName;
@@ -94,6 +95,20 @@ class CheckReportsTest {
                 "script nested deeper than 256", "type exceeds a structural limit", "broken contract");
         assertThat(all.get(4).severity().name()).isEqualTo("WARNING");
         assertThat(all.get(8).severity().name()).isEqualTo("BUG");
+    }
+
+    @Test
+    @DisplayName("an unused variable is tagged as unnecessary and an unused value is not")
+    void onlyUnusedVariablesAreUnnecessary() {
+        final Diagnostics sink = Diagnostics.create();
+        final CheckReports reports = new CheckReports(sink);
+
+        reports.unused(SPAN, "value");
+        reports.unusedVariable(SPAN, "x");
+
+        final List<Diagnostic> all = sink.snapshot().all();
+        assertThat(all.get(0).tags()).isEmpty();
+        assertThat(all.get(1).tags()).containsExactly(DiagnosticTag.UNNECESSARY);
     }
 
     @Test

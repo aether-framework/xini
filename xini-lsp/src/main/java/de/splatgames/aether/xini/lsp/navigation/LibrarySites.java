@@ -30,14 +30,11 @@ import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.green.GreenTrivia;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.lsp.internal.XiniHighlighting;
-import de.splatgames.aether.xini.model.library.LibraryPart;
-import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
-import de.splatgames.aether.xini.script.type.BuiltinSignature;
-import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeParamListView;
@@ -54,9 +51,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Finds the names in one text of the standard library and what each of them names.
@@ -67,8 +61,9 @@ import java.util.stream.Collectors;
  * and the names in documentation comments such as {@code [List::push]}. The marks of an attribute such as
  * {@code #[intrinsic]} are listed as well, so that they get a color.
  *
- * <p>An editor can open a library address with a changed text. The names declared in such a text lead nowhere, and
- * one that is written wrongly is left out. Nothing here throws because of a text.
+ * <p>Where a name is declared depends on the document: {@link ShippedLibrary} answers for a library address and
+ * {@link SourceLibrary} for a source file of the library. A name that is written wrongly is left out. Nothing here
+ * throws because of a text.
  *
  * <h2>Thread safety</h2>
  * Immutable and thread-safe.
@@ -90,32 +85,34 @@ final class LibrarySites {
     private static final int LIBRARY = HighlightModifier.DEFAULT_LIBRARY.mask();
 
     /**
-     * Version that an attribute in front of a declaration states.
-     */
-    @NotNull
-    private static final Pattern STABLE =
-            Pattern.compile("#\\[stable\\(version = \"1\\.(0|[1-9][0-9]{0,3})\"\\)]");
-
-    /**
-     * Every declaration that has a signature, by the place of its name.
-     */
-    @NotNull
-    private static final @Unmodifiable Map<Place, BuiltinSignature> SIGNATURES = BuiltinSignatures.standard()
-            .all().stream().collect(Collectors.toUnmodifiableMap(
-                    signature -> Place.of(signature.declaration()), Function.identity()));
-
-    /**
      * Names in the order of the text, disjoint.
      */
     @NotNull
     private final @Unmodifiable List<Name> names;
 
     /**
+     * Where the names are declared.
+     */
+    @NotNull
+    private final LibraryNames library;
+
+    /**
+     * The document with its tree.
+     */
+    @NotNull
+    private final LibraryDocument document;
+
+    /**
      * Keeps the names of one text.
      *
+     * @param document the document with its tree
+     * @param library where the names are declared
      * @param names the names in any order, disjoint
      */
-    private LibrarySites(@NotNull final List<Name> names) {
+    private LibrarySites(@NotNull final LibraryDocument document, @NotNull final LibraryNames library,
+                         @NotNull final List<Name> names) {
+        this.document = document;
+        this.library = library;
         this.names = names.stream().sorted(Comparator.comparingInt(name -> name.range().start())).toList();
     }
 
@@ -123,15 +120,20 @@ final class LibrarySites {
      * Reads the names of the document of a request.
      *
      * @param context context of the request
-     * @return the names, or {@code null} when the document has no library address
+     * @return the names, or {@code null} when the document is no text of the library
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
     static LibrarySites of(@NotNull final FeatureContext context) {
-        if (!LibraryDocuments.isLibrary(context.path())) {
+        final LibraryDocument document = LibraryDocument.of(context);
+        if (document == null) {
             return null;
         }
-        return new LibrarySites(new Reader(context).read(context.syntax().tree().root()));
+        final String folder = document.folder();
+        final LibraryNames library = folder == null
+                ? new ShippedLibrary(document.source(), context.text().asString())
+                : new SourceLibrary(context, document, folder);
+        return new LibrarySites(document, library, new Reader(context, library).read(document.root()));
     }
 
     /**
@@ -179,7 +181,7 @@ final class LibrarySites {
         if (name == null || name.target() == null || name.isDeclaration()) {
             return List.of();
         }
-        final NavigationTarget target = NavigationLoad.library(context, name.target());
+        final NavigationTarget target = this.library.target(context, name.target());
         return target == null ? List.of() : List.of(target);
     }
 
@@ -192,8 +194,7 @@ final class LibrarySites {
     @Nullable
     Hover hover(final int offset) {
         final Name name = this.at(offset);
-        final String text = name == null || name.target() == null ? null
-                : NavigationLoad.libraryHover(name.target(), name.minor());
+        final String text = name == null || name.target() == null ? null : this.library.hover(name.target());
         return text == null ? null : new Hover(name.range(), Markup.markdown(text));
     }
 
@@ -208,9 +209,9 @@ final class LibrarySites {
     void paint(@NotNull final FeatureContext context, @Nullable final TextRange range,
                @NotNull final HighlightSink sink) {
         final Cancellation cancellation = context.cancellation();
-        final SyntaxNode root = context.syntax().tree().root();
+        final SyntaxNode root = this.document.root();
         SyntaxPaint.paint(root, range, XiniHighlighting.CLASSIFIER,
-                SecretView.ofSyntax(context.unit().id(), root, cancellation), List.of(), sink, cancellation);
+                SecretView.ofSyntax(this.document.unit().id(), root, cancellation), List.of(), sink, cancellation);
         int steps = 0;
         for (final Name name : this.names) {
             if (++steps % POLL_INTERVAL == 0) {
@@ -229,12 +230,11 @@ final class LibrarySites {
      * @param kind its token kind
      * @param modifiers its token modifiers
      * @param target the declaration that it names, or {@code null} for a name that only has a color
-     * @param minor minor version of the language that added the target, {@code 0} without a target
      * @author Erik Pförtner
      * @since 0.2.0
      */
     record Name(@NotNull TextRange range, @NotNull HighlightKind kind, int modifiers,
-                @Nullable BuiltinDeclaration target, int minor) {
+                @Nullable BuiltinDeclaration target) {
 
         /**
          * Returns whether the name is written where it is declared.
@@ -243,28 +243,6 @@ final class LibrarySites {
          */
         boolean isDeclaration() {
             return (this.modifiers & HighlightModifier.DECLARATION.mask()) != 0;
-        }
-    }
-
-    /**
-     * The place of a declared name.
-     *
-     * @param source the text
-     * @param name the range of the name
-     * @author Erik Pförtner
-     * @since 0.2.0
-     */
-    private record Place(@NotNull ResourceId source, @NotNull TextRange name) {
-
-        /**
-         * Returns the place of a declaration.
-         *
-         * @param declaration the declaration
-         * @return its place
-         */
-        @NotNull
-        private static Place of(@NotNull final BuiltinDeclaration declaration) {
-            return new Place(declaration.source(), declaration.name());
         }
     }
 
@@ -300,9 +278,10 @@ final class LibrarySites {
         private final ResourceId source;
 
         /**
-         * Whether the text is the one that the library has under this address.
+         * Where the names are declared.
          */
-        private final boolean unchanged;
+        @NotNull
+        private final LibraryNames library;
 
         /**
          * Names so far.
@@ -332,12 +311,12 @@ final class LibrarySites {
          * Starts a walk.
          *
          * @param context context of the request
+         * @param library where the names are declared
          */
-        private Reader(@NotNull final FeatureContext context) {
+        private Reader(@NotNull final FeatureContext context, @NotNull final LibraryNames library) {
             this.cancellation = context.cancellation();
             this.source = context.path().resource();
-            final LibraryPart part = LibraryTexts.find(this.source);
-            this.unchanged = part != null && part.text().equals(context.text().asString());
+            this.library = library;
         }
 
         /**
@@ -437,6 +416,7 @@ final class LibrarySites {
                         this.declared(token, parent));
                 case TYPE_ALIAS_DECL, ENUM_DECL, STRUCT_DECL ->
                         this.declare(token, HighlightKind.TYPE, 0, this.declared(token, parent));
+                case FIELD_DECL -> this.declare(token, XiniSemanticTokens.FIELD, 0, null);
                 case VARIANT -> {
                     final SyntaxNode owner = enclosing(parent, XiniKind.ENUM_DECL);
                     this.declare(token, HighlightKind.ENUM_MEMBER, 0,
@@ -486,7 +466,7 @@ final class LibrarySites {
             }
             final String name = text.equals("Self") ? this.receiver(token.parent()) : text;
             this.add(token, HighlightKind.TYPE, LIBRARY,
-                    name == null ? null : BuiltinSignatures.standard().typeDeclaration(name));
+                    name == null ? null : this.library.type(name));
         }
 
         /**
@@ -552,7 +532,6 @@ final class LibrarySites {
          * @param reference the name
          */
         private void reference(@NotNull final Reference reference) {
-            final BuiltinSignatures table = BuiltinSignatures.standard();
             int end = 0;
             while (end < reference.text().length() && "<(".indexOf(reference.text().charAt(end)) < 0) {
                 end++;
@@ -561,23 +540,20 @@ final class LibrarySites {
             final int separator = path.lastIndexOf("::");
             final String name = separator < 0 ? path : path.substring(separator + 2);
             final String owner = separator < 0 ? "" : path.substring(0, separator);
-            final BuiltinDeclaration type = table.typeDeclaration(separator < 0 ? name : owner);
-            final BuiltinDeclaration variant = table.constructorDeclaration(name);
-            final BuiltinSignature signature = table.find((separator < 0 ? "prelude" : owner) + '.' + name);
-            final BuiltinDeclaration quantity = owner.equals("quantity") || owner.equals("duration")
-                    || owner.equals("size") ? table.quantityMember(name) : null;
+            final BuiltinDeclaration type = this.library.type(separator < 0 ? name : owner);
+            final BuiltinDeclaration variant = this.library.variant(name);
+            LibraryNames.Member member = this.library.member(separator < 0 ? LibraryNames.PRELUDE : owner, name);
+            if (member == null && (owner.equals("duration") || owner.equals("size"))) {
+                member = this.library.member("quantity", name);
+            }
             final HighlightKind kind;
             final BuiltinDeclaration target;
             if (separator < 0 && this.functions.containsKey(name)) {
                 kind = HighlightKind.FUNCTION;
                 target = this.functions.get(name);
-            } else if (signature != null) {
-                kind = switch (signature.form()) {
-                    case FUNCTION -> HighlightKind.FUNCTION;
-                    case METHOD -> HighlightKind.METHOD;
-                    case CONSTANT -> HighlightKind.VARIABLE;
-                };
-                target = signature.declaration();
+            } else if (member != null) {
+                kind = member.kind();
+                target = member.declaration();
             } else if (separator < 0 && type != null) {
                 kind = HighlightKind.TYPE;
                 target = type;
@@ -585,20 +561,17 @@ final class LibrarySites {
                     && type.range().equals(variant.range()))) {
                 kind = HighlightKind.ENUM_MEMBER;
                 target = variant;
-            } else if (quantity != null) {
-                kind = name.equals("count") ? HighlightKind.METHOD : HighlightKind.VARIABLE;
-                target = quantity;
             } else {
                 return;
             }
             if (separator >= 0) {
                 this.names.add(new Name(TextRange.of(reference.start(), reference.start() + separator),
-                        HighlightKind.TYPE, LIBRARY, type, type == null ? 0 : minor(type)));
+                        HighlightKind.TYPE, LIBRARY, type));
             }
             final int start = reference.start() + path.length() - name.length();
             this.names.add(new Name(TextRange.of(start, start + name.length()), kind,
                     kind == HighlightKind.VARIABLE ? LIBRARY | HighlightModifier.READONLY.mask() : LIBRARY,
-                    target, minor(target)));
+                    target));
         }
 
         /**
@@ -610,7 +583,7 @@ final class LibrarySites {
          */
         @Nullable
         private BuiltinDeclaration declared(@NotNull final SyntaxToken name, @NotNull final SyntaxNode declaration) {
-            return this.unchanged ? new BuiltinDeclaration(this.source, declaration.range(), name.range()) : null;
+            return this.library.own(new BuiltinDeclaration(this.source, declaration.range(), name.range()));
         }
 
         /**
@@ -636,7 +609,7 @@ final class LibrarySites {
          */
         private void add(@NotNull final SyntaxToken token, @NotNull final HighlightKind kind, final int modifiers,
                          @Nullable final BuiltinDeclaration target) {
-            this.names.add(new Name(token.range(), kind, modifiers, target, target == null ? 0 : minor(target)));
+            this.names.add(new Name(token.range(), kind, modifiers, target));
         }
 
         /**
@@ -670,23 +643,6 @@ final class LibrarySites {
                 owner = owner.parent();
             }
             return owner;
-        }
-
-        /**
-         * Returns the version that added a declaration.
-         *
-         * @param declaration a declaration of the library
-         * @return the minor version of the language
-         */
-        private static int minor(@NotNull final BuiltinDeclaration declaration) {
-            final BuiltinSignature known = SIGNATURES.get(Place.of(declaration));
-            final LibraryPart part = LibraryTexts.find(declaration.source());
-            if (known != null || part == null) {
-                return known == null ? 0 : known.minor();
-            }
-            final Matcher version = STABLE.matcher(part.text())
-                    .region(declaration.range().start(), declaration.name().start());
-            return version.find() ? Integer.parseInt(version.group(1)) : 0;
         }
     }
 }

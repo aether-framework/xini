@@ -37,12 +37,14 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Writes the texts of the standard library and what the language server knows about them into a directory.
@@ -67,6 +69,9 @@ import java.util.stream.Collectors;
  * h <start> <end> <id>                     a name and its description, which stands above
  * f <start> <end>                          a folding range
  * }</pre>
+ *
+ * <p>A run first removes the two directories it writes, so that a file of an earlier export, such as one of a text
+ * that the library no longer has, does not stay. Nothing else in the directory is touched.
  *
  * <p>The records {@code t}, {@code l} and {@code h} are ascending and disjoint. The files are UTF-8 with the line end
  * {@code \n}, and two runs write the same bytes.
@@ -142,6 +147,8 @@ public final class LibraryExport {
             }
             host.apply(change.build());
             final Analysis analysis = host.snapshot();
+            clear(directory.resolve(TEXTS));
+            clear(directory.resolve(INDEX));
             for (final LibraryPart part : parts) {
                 final String path = part.resource().canonical().substring(SCHEME);
                 save(directory.resolve(TEXTS).resolve(path + ".xini"), part.text());
@@ -158,6 +165,24 @@ public final class LibraryExport {
                 .map(module -> "xini:" + module.getKey() + '\t' + XiniServer.SERVER_VERSION + '\t'
                         + module.getValue() + '\n')
                 .collect(Collectors.joining()));
+    }
+
+    /**
+     * Removes a directory of an earlier export with everything in it, so that a file of a text that the library no
+     * longer has does not stay behind. Only the two directories of the export are cleared, never their parent.
+     *
+     * @param folder one of the two directories
+     * @throws IOException if a file cannot be removed
+     */
+    private static void clear(@NotNull final Path folder) throws IOException {
+        if (!Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(folder)) {
+            for (final Path each : walk.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(each);
+            }
+        }
     }
 
     /**

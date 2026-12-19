@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -116,7 +117,7 @@ public final class XiniReferences implements ReferencesProvider {
                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                                       final boolean includeDeclaration) {
         Objects.requireNonNull(context, "context");
-        if (LibraryDocuments.isLibrary(context.path())) {
+        if (LibraryDocuments.isLibraryDocument(context)) {
             return List.of();
         }
         try (NavigationLoad own = NavigationLoad.open(context)) {
@@ -234,6 +235,10 @@ public final class XiniReferences implements ReferencesProvider {
             case Site.ItemName name -> name.item();
             case Site.QuantityName name -> name.alias() != null ? new AliasTarget(name.file(), name.alias())
                     : new QuantityTarget(name.declaration().resource(), name.declaration().name());
+            case Site.FieldName field -> new FieldTarget(field.owner(), field.variant(), field.name());
+            case Site.MethodName method -> new MethodTarget(method.owner(), method.name());
+            case Site.VariantName variant -> new VariantTarget(variant.item(), variant.name());
+            case Site.LocalName local -> new LocalTarget(local.file(), local.binding());
             case Site.UnitName unit -> new UnitTarget(unit.declaration().resource(), unit.declaration().name(),
                     unit.unit().name());
             default -> null;
@@ -268,6 +273,10 @@ public final class XiniReferences implements ReferencesProvider {
             case final XiniSymbol.Item item -> homes.add(item.file());
             case final QuantityTarget quantity -> homes.add(quantity.resource());
             case final UnitTarget unit -> homes.add(unit.resource());
+            case final FieldTarget field -> homes.add(field.owner().file());
+            case final MethodTarget method -> homes.add(method.owner().file());
+            case final VariantTarget variant -> homes.add(variant.owner().file());
+            case final LocalTarget local -> homes.add(local.resource());
             default -> {
                 // no other targets are built
             }
@@ -335,7 +344,9 @@ public final class XiniReferences implements ReferencesProvider {
                 }
             }
             case final PathTarget path -> {
-                for (final Declaration declaration : load.occurrences(path.path())) {
+                final List<Declaration> keys = new ArrayList<>(load.occurrences(path.path()));
+                keys.addAll(load.locals(path.path()));
+                for (final Declaration declaration : keys) {
                     if (++count % POLL_INTERVAL == 0) {
                         load.cancellation().checkCancelled();
                     }
@@ -397,6 +408,14 @@ public final class XiniReferences implements ReferencesProvider {
             case Site.QuantityName name -> !name.isDeclaration() && target.equals(nominal(name))
                     && (includeDeclaration || !name.span().equals(name.alias()));
             case Site.UnitName unit -> !unit.isDeclaration() && target.equals(nominal(unit));
+            case Site.FieldName field -> (includeDeclaration || !field.declaration())
+                    && target.equals(nominal(field));
+            case Site.MethodName method -> (includeDeclaration || !method.declaration())
+                    && target.equals(nominal(method));
+            case Site.VariantName variant -> (includeDeclaration || !variant.declaration())
+                    && target.equals(nominal(variant));
+            case Site.LocalName local -> (includeDeclaration || !local.declaration())
+                    && target.equals(nominal(local));
             default -> false;
         };
     }
@@ -483,6 +502,51 @@ public final class XiniReferences implements ReferencesProvider {
      * @since 0.1.0
      */
     private record UnitTarget(@NotNull ResourceId resource, @NotNull String quantity, @NotNull String unit) {
+    }
+
+    /**
+     * A field of a struct or of an enum variant as the thing being searched.
+     *
+     * @param owner the struct or enum
+     * @param variant the name of the variant, or {@code null} for a struct
+     * @param name the name of the field
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record FieldTarget(@NotNull XiniSymbol.Item owner, @Nullable String variant, @NotNull String name) {
+    }
+
+    /**
+     * A method or associated function as the thing being searched.
+     *
+     * @param owner the struct or enum
+     * @param name the name of the method
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record MethodTarget(@NotNull XiniSymbol.Item owner, @NotNull String name) {
+    }
+
+    /**
+     * An enum variant as the thing being searched.
+     *
+     * @param owner the enum
+     * @param name the name of the variant
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record VariantTarget(@NotNull XiniSymbol.Item owner, @NotNull String name) {
+    }
+
+    /**
+     * A parameter or local variable as the thing being searched.
+     *
+     * @param resource the file whose script binds the local
+     * @param binding the start offset of the first name that binds it
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record LocalTarget(@NotNull ResourceId resource, int binding) {
     }
 
     /**

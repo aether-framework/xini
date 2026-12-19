@@ -74,6 +74,21 @@ outline and **Go to Definition** of other XINI documents, also for a name in a c
 References and formatting give nothing there. When the server does not run, or has no text for the address, the document
 holds a comment that says so.
 
+The sources of the library in this repository, `xini-model/src/main/stdlib`, are ordinary files that you can edit. The
+file `.xini-library` in that folder tells the server to read them as library files: they have the same colours, hovers,
+outline and **Go to Definition**, which stays in the folder, and real mistakes are marked: an unknown type, an unknown
+attribute, a module that the tree does not have, a key or a section, a function without a body that is no
+`#[intrinsic]`, a name declared twice, and a link in a comment that names nothing.
+
+A file below the marker is a library file only if its header has `#module xini...` and its text has the word `secret`
+nowhere. Every other file there is an ordinary XINI file with the checks of one, so a file with a secret never gets the
+reading of a library file. The library has no secrets.
+
+The server knows the files of the folder that the extension ships and every open document of the folder. A new file that
+is closed, and that no open file shows, is not known to the others until you open it; the host gives the server no list
+of a directory. Restart the server after you create or delete the marker. It has no effect on a program that loads XINI
+files.
+
 ## Fallback grammar limits
 
 The TextMate grammar colours line by line and knows text blocks. It cannot tell that a line starting with `[` inside an
@@ -85,6 +100,9 @@ override the grammar once the server runs.
 The server marks the units of quantity types, such as `t` in `20t`, with the token type `unit`. The extension declares
 that type with the super type `enumMember`, so every theme colours units like enum members, and a theme or an
 `editor.semanticTokenColorCustomizations` rule for `unit` takes precedence.
+
+The fields of structs and enum variants have the token type `field` with the super type `variable`, so a theme colours
+them like variables and not like keys, which are `property` tokens.
 
 ## Package for local installation
 

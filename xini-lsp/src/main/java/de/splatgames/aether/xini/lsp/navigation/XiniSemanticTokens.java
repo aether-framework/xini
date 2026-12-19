@@ -50,10 +50,10 @@ import java.util.Objects;
  * parameter a {@code parameter} and a local binding a {@code variable}, where declared and where used. Declaration
  * sites carry the {@code declaration} modifier, units of built-in types {@code defaultLibrary}. Keys, sections and
  * modifiers keep the tokens of the syntax pass, as do attributes such as {@code @deprecated}, which are one
- * {@code decorator}. A key read through {@code self} or {@code root} is a {@code property} on the key's name; a struct
- * field has no token. Nothing is emitted inside a masked range, a secret script or an inactive branch, which the
- * diagnostics already grey. Only the load of the requesting document is read. A text of the standard library is no
- * configuration file; its names come from its own syntax tree.
+ * {@code decorator}. A key read through {@code self} or {@code root} is a {@code property} on the key's name; a field
+ * is a {@link #FIELD} token, except in a shorthand, where the name keeps the kind of the local it stands for.
+ * Nothing is emitted inside a masked range, a secret script or an inactive branch, which the diagnostics already grey.
+ * Only the load of the requesting document is read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -80,10 +80,17 @@ public final class XiniSemanticTokens implements HighlightProvider {
     public static final HighlightKind WILDCARD = HighlightKind.custom("wildcard", HighlightKind.VARIABLE);
 
     /**
+     * The token kind of a field of a struct or enum variant, shown as a variable by clients without it, so that it
+     * never looks like a key.
+     */
+    @NotNull
+    public static final HighlightKind FIELD = HighlightKind.custom("field", HighlightKind.VARIABLE);
+
+    /**
      * The custom kinds the provider emits, for the language's legend.
      */
     @NotNull
-    public static final List<HighlightKind> KINDS = List.of(UNIT, MODULE, WILDCARD);
+    public static final List<HighlightKind> KINDS = List.of(UNIT, MODULE, WILDCARD, FIELD);
 
     /**
      * The shared stateless instance.
@@ -213,6 +220,8 @@ public final class XiniSemanticTokens implements HighlightProvider {
                 case CONSTRUCTOR -> HighlightKind.ENUM_MEMBER;
             };
             case Site.CallName call -> call.method() ? HighlightKind.METHOD : HighlightKind.FUNCTION;
+            case Site.MethodName method -> method.method() ? HighlightKind.METHOD : HighlightKind.FUNCTION;
+            case Site.FieldName field -> field.shorthand() ? null : FIELD;
             case Site.ModulePart _ -> MODULE;
             case Site.Wildcard _ -> WILDCARD;
             case Site.KeyName _, Site.KeyValue _, Site.SectionName _, Site.IncludePath _ -> null;
@@ -274,6 +283,8 @@ public final class XiniSemanticTokens implements HighlightProvider {
             case Site.VariantName variant -> variant.declaration() ? HighlightModifier.DECLARATION.mask() : 0;
             case Site.LocalName local -> local.declaration() ? HighlightModifier.DECLARATION.mask() : 0;
             case Site.CallName call -> call.declaration() ? HighlightModifier.DECLARATION.mask() : 0;
+            case Site.FieldName field -> field.declaration() ? HighlightModifier.DECLARATION.mask() : 0;
+            case Site.MethodName method -> method.declaration() ? HighlightModifier.DECLARATION.mask() : 0;
             default -> 0;
         };
     }

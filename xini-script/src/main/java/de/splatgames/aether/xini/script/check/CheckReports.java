@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -510,22 +511,37 @@ final class CheckReports {
      */
     void unused(@NotNull final Span span, @NotNull final String what) {
         if (this.reserveWarning()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.UNUSED,
-                            XiniScriptCodes.UNUSED.message(Arg.text("what", what)))
-                    .primary(span, null).build());
+            this.diagnostics.emit(unusedReport(span, what).build());
         }
+    }
+
+    /**
+     * Starts the report {@code XINI2801}.
+     *
+     * @param span span of the value or declaration
+     * @param what phrase after {@code unused}
+     * @return the open report
+     */
+    @NotNull
+    private static Diagnostic.Builder unusedReport(@NotNull final Span span, @NotNull final String what) {
+        return Diagnostic.builder(XiniScriptCodes.UNUSED, XiniScriptCodes.UNUSED.message(Arg.text("what", what)))
+                .primary(span, null);
     }
 
     /**
      * Reports {@code XINI2801} for a local that is never read.
      *
-     * <p>The name of a local of a {@code secret} script is a part of the secret and is masked.
+     * <p>The report carries {@link DiagnosticTag#UNNECESSARY}, so an editor greys the name. The name of a local of a
+     * {@code secret} script is a part of the secret and is masked.
      *
-     * @param span span of the declaration
+     * @param span span of the name in the declaration
      * @param name local name
      */
     void unusedVariable(@NotNull final Span span, @NotNull final String name) {
-        this.unused(span, "variable `" + this.name(name) + "`");
+        if (this.reserveWarning()) {
+            this.diagnostics.emit(unusedReport(span, "variable `" + this.name(name) + "`")
+                    .tag(DiagnosticTag.UNNECESSARY).build());
+        }
     }
 
     /**

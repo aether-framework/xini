@@ -407,6 +407,7 @@ experimental public final class de.splatgames.aether.xini.script.check.CheckEnvi
     public method isMasked(): boolean
     public method masked(): CheckEnvironment
     public method minor(): int
+    public method moduleOf(de.splatgames.aether.nodes.source.ResourceId): @Nullable java.lang.String
     public static method of(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.script.name.ScriptScopes, de.splatgames.aether.xini.script.type.TypeTable, de.splatgames.aether.xini.model.condition.XiniSymbols, TypeAnnotations, de.splatgames.aether.nodes.diagnostic.report.Diagnostics, de.splatgames.aether.nodes.control.Budget): CheckEnvironment
     public method quantitiesInScope(): java.util.List<de.splatgames.aether.xini.script.type.CheckType>
     public method scopes(): de.splatgames.aether.xini.script.name.ScriptScopes
@@ -416,6 +417,7 @@ experimental public final class de.splatgames.aether.xini.script.check.CheckEnvi
     public method withConfiguration(ConfigurationFacts): CheckEnvironment
     public method withExterns(de.splatgames.aether.xini.script.type.ExternDeclarations): CheckEnvironment
     public method withMinor(int): CheckEnvironment
+    public method withModules(java.util.function.Function<de.splatgames.aether.nodes.source.ResourceId, java.lang.String>): CheckEnvironment
 
 experimental public record de.splatgames.aether.xini.script.check.CheckedBody @ApiStatus.Experimental
     component body
