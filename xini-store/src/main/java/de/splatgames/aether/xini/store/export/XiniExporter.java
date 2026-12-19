@@ -458,6 +458,11 @@ public final class XiniExporter {
                         return unit.describe() + ", which more than one unit type of the written file declares";
                     }
                 }
+                case final ScriptReference.Minor minor -> {
+                    if (minor.minor() != document.versionMinor()) {
+                        return minor.describe() + ", while the written header tells " + document.versionMinor();
+                    }
+                }
                 case final ScriptReference.Item item -> {
                     return item.describe() + ", which a flattened export does not carry";
                 }

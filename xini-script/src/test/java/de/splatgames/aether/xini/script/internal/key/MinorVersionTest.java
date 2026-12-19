@@ -49,6 +49,12 @@ class MinorVersionTest {
                 impl Own { fn to_string(self) -> int { self.x } fn type_name() -> int { 1 } }
                 struct Field { to_string: int }
                 enum E { A, B(int) }
+                struct G { x: int }
+                impl G { fn to_string(self) -> string { "g" } }
+                struct NoSelf { x: int }
+                impl NoSelf { fn to_string() -> string { "n" } }
+                struct Extra { x: int }
+                impl Extra { fn to_string(self, a: int) -> string { "e" } }
             }
             """;
 
@@ -138,6 +144,20 @@ class MinorVersionTest {
     void notDisplayable(@NotNull final String expression, @NotNull final String help) {
         assertThat(verdict(NEWER, expression)).startsWith("XINI2316 ").endsWith("convert it explicitly | " + help);
         assertThat(verdict(KeyLoads.ALLOW, expression)).startsWith("XINI2316 ").endsWith("; convert it explicitly");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a declared type gets the to_string help only when that call exists and gives a string")
+    @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
+            { let o = G { x: 1 }; "\\{o}" } ~ XINI2316 `G` is not displayable; convert it explicitly \
+            | write `o.to_string()`
+            { let o = Own { x: 1 }; "\\{o}" } ~ XINI2316 `Own` is not displayable; convert it explicitly
+            { let o = NoSelf { x: 1 }; "\\{o}" } ~ XINI2316 `NoSelf` is not displayable; convert it explicitly
+            { let o = Extra { x: 1 }; "\\{o}" } ~ XINI2316 `Extra` is not displayable; convert it explicitly
+            { let o = P { x: 1 }; "\\{o}" } ~ XINI2316 `P` is not displayable; convert it explicitly
+            """)
+    void helpOnlyForACallThatExists(@NotNull final String expression, @NotNull final String verdict) {
+        assertThat(verdict(NEWER, expression)).isEqualTo(verdict);
     }
 
     @Test

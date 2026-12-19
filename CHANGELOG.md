@@ -18,6 +18,11 @@ change what is marked experimental; each such change is listed here with the ste
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 
+📜 **Scripts**
+
+- `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1.0`
+  behaves as before.
+
 ### 🔄 Changed
 
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE

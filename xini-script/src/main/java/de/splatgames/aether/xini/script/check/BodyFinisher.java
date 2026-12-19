@@ -28,10 +28,12 @@ import de.splatgames.aether.xini.script.hir.LocalId;
 import de.splatgames.aether.xini.script.hir.ValueVariant;
 import de.splatgames.aether.xini.script.hir.UnaryOperator;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeMembers;
 import de.splatgames.aether.xini.script.type.TypeRules;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.script.type.TypeVerdict;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -123,6 +125,30 @@ final class BodyFinisher {
         this.members = Objects.requireNonNull(members, "members");
         this.matches = Objects.requireNonNull(matches, "matches");
         this.budget = Objects.requireNonNull(budget, "budget");
+    }
+
+    /**
+     * Keeps the help that recommends {@code to_string()} only where that call works.
+     *
+     * <p>A declared type has no built-in {@code to_string}; the call exists when its implementation declares a
+     * method of that name with the receiver as its only parameter and a {@code string} result.
+     *
+     * @param type the type of the interpolated value
+     * @param help the help found when the value was met, or {@code null}
+     * @return the help, or {@code null} when the recommended call does not exist or does not give a string
+     */
+    @Nullable
+    private String textHelp(@NotNull final CheckType type, @Nullable final String help) {
+        final XiniSymbol.Item declaration = type.declaration();
+        if (help == null || declaration == null) {
+            return help;
+        }
+        if (!(this.members instanceof final TypeTable table)) {
+            return null;
+        }
+        final TypeTable.MethodType method = table.method(declaration, "to_string");
+        return method != null && method.hasSelf() && method.signature().parameterTypes().size() == 1
+                && CheckType.STRING.equals(method.signature().result()) ? help : null;
     }
 
     /**
@@ -252,7 +278,8 @@ final class BodyFinisher {
             }
             case DISPLAYABLE -> {
                 if (type.form() != CheckType.Form.NEVER && !TypeRules.isDisplayable(type)) {
-                    this.reports.notDisplayable(check.span(), this.inference.show(type), check.help());
+                    this.reports.notDisplayable(check.span(), this.inference.show(type),
+                            this.textHelp(type, check.help()));
                 }
             }
             case RANGE -> {

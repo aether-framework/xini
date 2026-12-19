@@ -733,8 +733,9 @@ public final class CheckType {
     /**
      * Returns the bounded spelling of {@link #name()} with other texts for the types that a file declares.
      *
-     * <p>The function is asked for every struct, enum and quantity type in the term, once per occurrence. All other
-     * parts are written as {@code name()} writes them.
+     * <p>The function is asked for every struct or enum and for every quantity type that a file declares, once per
+     * occurrence. All other parts, the built-in quantity types among them, are written as {@code name()} writes
+     * them.
      *
      * @param names text for a term that is a declared type or a quantity type
      * @return type name with the supplied texts

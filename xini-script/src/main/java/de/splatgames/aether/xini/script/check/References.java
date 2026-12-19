@@ -214,8 +214,11 @@ final class References {
             return new ScriptReference.Unsupported("alias `" + name + "` made by a use declaration");
         }
         if (symbol instanceof final XiniSymbol.Constant constant) {
-            return constant.origin() == XiniSymbols.Origin.FILE
-                    ? new ScriptReference.Unsupported("preprocessor symbol `" + name + "` defined in a file") : null;
+            if (constant.origin() == XiniSymbols.Origin.FILE) {
+                return new ScriptReference.Unsupported("preprocessor symbol `" + name + "` defined in a file");
+            }
+            return constant.origin() == XiniSymbols.Origin.BUILT_IN && "xini.minor".equals(name)
+                    ? new ScriptReference.Minor(this.environment.minor()) : null;
         }
         if (!(symbol instanceof final XiniSymbol.Item item)) {
             return new ScriptReference.Unsupported("name `" + name + "` of a kind that is not known");
