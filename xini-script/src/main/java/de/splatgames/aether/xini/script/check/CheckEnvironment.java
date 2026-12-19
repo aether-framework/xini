@@ -47,6 +47,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 
 /**
  * Bundles everything a type checker needs to know about the file and the load around one body.
@@ -114,6 +115,10 @@ public final class CheckEnvironment {
      * Minor version of the language that the file uses.
      */
     private final int minor;
+    /**
+     * Name of the module of a file, which {@code null} says is none.
+     */
+    @NotNull private final Function<ResourceId, String> modules;
 
     /**
      * Stores the components.
@@ -130,13 +135,15 @@ public final class CheckEnvironment {
      * @param externs host functions and capabilities that the file declares
      * @param quantities the cache of the quantity types in scope
      * @param minor minor version of the language that the file uses
+     * @param modules the name of the module of a file, or {@code null} for a file without one
      */
     private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
                              @NotNull final TypeAnnotations annotations, @NotNull final Diagnostics diagnostics,
                              @NotNull final Budget budget, @NotNull final ConfigurationFacts configuration,
                              final boolean masked, @NotNull final ExternDeclarations externs,
-                             @NotNull final AtomicReference<Scoped> quantities, final int minor) {
+                             @NotNull final AtomicReference<Scoped> quantities, final int minor,
+                             @NotNull final Function<ResourceId, String> modules) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -149,6 +156,7 @@ public final class CheckEnvironment {
         this.externs = externs;
         this.quantities = quantities;
         this.minor = minor;
+        this.modules = modules;
     }
 
     /**
@@ -173,7 +181,7 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(types, "types"), Objects.requireNonNull(symbols, "symbols"),
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
-                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0);
+                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null);
     }
 
     /**
@@ -189,7 +197,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities, this.minor);
+                this.masked, this.externs, this.quantities, this.minor, this.modules);
     }
 
     /**
@@ -217,7 +225,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withExterns(@NotNull final ExternDeclarations externs) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked,
-                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor);
+                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules);
     }
 
     /**
@@ -232,7 +240,7 @@ public final class CheckEnvironment {
     public CheckEnvironment masked() {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, true, this.externs,
-                this.quantities, this.minor);
+                this.quantities, this.minor, this.modules);
     }
 
     /**
@@ -253,7 +261,39 @@ public final class CheckEnvironment {
             throw new IllegalArgumentException("minor must not be negative: " + minor);
         }
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor);
+                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor,
+                this.modules);
+    }
+
+    /**
+     * Returns an environment that can tell the module of the files of the load.
+     *
+     * <p>An environment made by {@link #of} knows no module. The checker asks for it where a result names a type
+     * together with its module, which an export has to know, because it does not write the module.
+     *
+     * @param modules gives the {@code #module} name of a file, or {@code null} for a file without one
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code modules} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withModules(@NotNull final Function<ResourceId, String> modules) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.minor, Objects.requireNonNull(modules, "modules"));
+    }
+
+    /**
+     * Returns the name of the module of a file.
+     *
+     * @param file the file
+     * @return the module name, or {@code null} if the file has none or the environment does not know it
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public String moduleOf(@NotNull final ResourceId file) {
+        return this.modules.apply(Objects.requireNonNull(file, "file"));
     }
 
     /**

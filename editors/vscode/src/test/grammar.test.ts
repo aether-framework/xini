@@ -398,13 +398,13 @@ test('ties the scanner to the Oniguruma reading: ASCII classes and an appended l
     deepStrictEqual(scan('; noteé'), [[SEMI_COMMENT, '; noteé']]);
 });
 
-test('colours the attributes and documentation comments of library texts', () => {
-    const attribute = 'storage.modifier.attribute.xini';
+test('colours the documentation comments of library texts and no attribute of a user file', () => {
     const documentation = 'comment.line.documentation.xini';
 
-    deepStrictEqual(scan('    #[intrinsic]'), [[attribute, '#[intrinsic]']]);
-    deepStrictEqual(scan('#[stable(version = "1.1")]'), [[attribute, '#[stable(version = "1.1")]']]);
-    deepStrictEqual(scan('#![stable(version = "1.0")]'), [[attribute, '#![stable(version = "1.0")]']]);
+    deepStrictEqual(scan('    #[intrinsic]'), [['invalid.illegal.reserved-attribute.xini', '#[intrinsic]']]);
+    deepStrictEqual(scan('#[stable(version = "1.1")]'), [
+        ['invalid.illegal.reserved-attribute.xini', '#[stable(version = "1.1")]']
+    ]);
     deepStrictEqual(scan('//! Methods of `List<T>`, from 5s.'), [
         [documentation, '//! Methods of `List<T>`, from 5s.']
     ]);
