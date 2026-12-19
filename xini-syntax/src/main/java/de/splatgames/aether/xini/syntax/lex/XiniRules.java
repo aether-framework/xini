@@ -158,7 +158,22 @@ final class XiniRules implements LevelRules {
      * Script token rules shared by computed values and item regions.
      */
     @NotNull
-    private final ScriptRules scripts = new ScriptRules();
+    private final ScriptRules scripts;
+
+    /**
+     * Whether the forms of library files are accepted.
+     */
+    private final boolean library;
+
+    /**
+     * Creates the rules of one XINI-level lexer.
+     *
+     * @param library whether the forms of library files are accepted
+     */
+    XiniRules(final boolean library) {
+        this.scripts = new ScriptRules(library);
+        this.library = library;
+    }
 
     /**
      * Scans one XINI-level token according to the active frame.
@@ -288,6 +303,10 @@ final class XiniRules implements LevelRules {
         if (current == '#') {
             return this.hash(cx);
         }
+        if (this.inLibraryHeader(cx) && cx.lookingAt("//!")) {
+            cx.eatWhile(LINE_BODY);
+            return XiniKind.LINE_COMMENT;
+        }
         this.leaveHeader(cx);
         if (current == '[') {
             cx.advance();
@@ -315,6 +334,9 @@ final class XiniRules implements LevelRules {
             cx.push(kind == XiniKind.KW_IF || kind == XiniKind.KW_ELIF
                     ? new XiniMode.Condition(false) : new XiniMode.Directive(kind));
             return kind;
+        }
+        if (this.inLibraryHeader(cx) && cx.text().startsWith("#![", cx.tokenStart())) {
+            return XiniKind.HASH_COMMENT;
         }
         if (this.attribute(cx, end)) {
             return XiniKind.HASH_COMMENT;
@@ -358,6 +380,16 @@ final class XiniRules implements LevelRules {
                 .build());
         cx.flag(TokenFlags.MALFORMED);
         return true;
+    }
+
+    /**
+     * Reports whether a line start lies in the header of a library file.
+     *
+     * @param cx active lexer context at a line start
+     * @return whether the file documentation and the file attributes may stand here
+     */
+    private boolean inLibraryHeader(@NotNull final LexContext cx) {
+        return this.library && cx.mode() instanceof XiniMode.Line(final boolean header) && header;
     }
 
     /**

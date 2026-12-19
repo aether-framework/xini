@@ -155,7 +155,7 @@ public final class XiniLanguage {
     /**
      * Newest supported marker minor version.
      */
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /**
      * Number of tokens between cancellation polls in the marker-comment pass.
@@ -191,6 +191,14 @@ public final class XiniLanguage {
     private static final XiniLanguage XINI_WHEN_HEADER_ALLOWS = new XiniLanguage(
             XiniLevel.XINI, XiniParseOptions.defaults().withScriptStructure(ScriptStructure.WHEN_HEADER_ALLOWS),
             buildXini(SyntaxLimits.defaults(), ScriptStructure.WHEN_HEADER_ALLOWS));
+
+    /**
+     * Shared XINI-level language for the files of the standard library.
+     */
+    @NotNull
+    private static final XiniLanguage XINI_LIBRARY = new XiniLanguage(
+            XiniLevel.XINI, XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED),
+            buildLibrary(SyntaxLimits.defaults()));
 
     /**
      * Language level parsed by this instance.
@@ -300,6 +308,27 @@ public final class XiniLanguage {
         }
         return new XiniLanguage(XiniLevel.XINI, checked,
                 buildXini(checked.limits(), checked.scriptStructure()));
+    }
+
+    /**
+     * Returns the shared language for the files of the standard library.
+     *
+     * <p>It parses like {@link #xini(XiniParseOptions)} with default limits and structured scripts, and additionally
+     * accepts the forms that only library files use: {@code #[name]} and {@code #[name(key = "text")]} before a
+     * declaration, type parameters with bounds on functions, implementations, types and enumerations, a {@code where}
+     * clause behind a function head, functions without a body, types without a right side, constants without a value,
+     * constants and {@code mut self} in an implementation, {@code Self}, an implementation for any type, and
+     * {@code //!} and {@code #![...]} lines before the first section or key. Every other language instance keeps
+     * rejecting them. {@link #options()} does not tell the two apart.
+     *
+     * @return the shared library language
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    @Contract(pure = true)
+    public static XiniLanguage library() {
+        return XINI_LIBRARY;
     }
 
     /**
@@ -479,6 +508,9 @@ public final class XiniLanguage {
     @Override
     @Contract(pure = true)
     public String toString() {
+        if (this == XINI_LIBRARY) {
+            return "XiniLanguage[xini, library]";
+        }
         return this.level == XiniLevel.XINI
                 ? "XiniLanguage[xini]"
                 : "XiniLanguage[ini, profile=" + this.options.profile().id() + ']';
@@ -531,7 +563,6 @@ public final class XiniLanguage {
     @NotNull
     private static Language buildXini(@NotNull final SyntaxLimits limits,
                                       @NotNull final ScriptStructure structure) {
-        final XiniLexer lexer = XiniLexer.xini();
         final Function<Parser, XiniGrammar> grammar =
                 switch (structure) {
                     case OPAQUE -> XiniGrammar.xini(
@@ -541,6 +572,33 @@ public final class XiniLanguage {
                     case WHEN_HEADER_ALLOWS -> XiniGrammar.xiniWhenHeaderAllows(
                             limits.maxConditionalNesting(), limits.maxConditionNesting());
                 };
+        return buildXini(limits, XiniLexer.xini(), grammar);
+    }
+
+    /**
+     * Builds the language for the files of the standard library.
+     *
+     * @param limits bounded frontend limits
+     * @return the configured immutable framework language
+     */
+    @NotNull
+    private static Language buildLibrary(@NotNull final SyntaxLimits limits) {
+        return buildXini(limits, XiniLexer.library(),
+                XiniGrammar.xiniLibrary(limits.maxConditionalNesting(), limits.maxConditionNesting()));
+    }
+
+    /**
+     * Combines one XINI-level lexer and grammar with the diagnostic catalogue.
+     *
+     * @param limits bounded frontend limits
+     * @param lexer XINI-level lexer
+     * @param grammar factory of the matching grammar
+     * @return the configured immutable framework language
+     */
+    @NotNull
+    private static Language buildXini(@NotNull final SyntaxLimits limits,
+                                      @NotNull final XiniLexer lexer,
+                                      @NotNull final Function<Parser, XiniGrammar> grammar) {
         return Language.builder(NAME, XiniKind.VOCABULARY, lexer.lexer())
                 .tree(XiniKind.FILE, grammar, XiniGrammar::file)
                 .triviaPolicy(TriviaPolicy.sameLine())

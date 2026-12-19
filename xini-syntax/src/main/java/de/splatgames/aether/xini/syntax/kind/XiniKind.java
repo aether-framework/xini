@@ -1233,7 +1233,40 @@ public enum XiniKind implements KindDeclaration {
     /**
      * Marks a function type.
      */
-    FUNCTION_TYPE(KindSpec.node());
+    FUNCTION_TYPE(KindSpec.node()),
+
+    // Forms of library files
+
+    /**
+     * Marks the number sign that begins a library attribute.
+     *
+     * @since 0.2.0
+     */
+    HASH(KindSpec.token().withDisplay("`#`")),
+    /**
+     * Marks one library attribute of the form {@code #[name]}.
+     *
+     * @since 0.2.0
+     */
+    LIBRARY_ATTRIBUTE(KindSpec.node()),
+    /**
+     * Marks one list of declared type parameters.
+     *
+     * @since 0.2.0
+     */
+    TYPE_PARAM_LIST(KindSpec.node()),
+    /**
+     * Marks one declared type parameter with its optional bound.
+     *
+     * @since 0.2.0
+     */
+    TYPE_PARAM(KindSpec.node()),
+    /**
+     * Marks one {@code where} clause behind a function head.
+     *
+     * @since 0.2.0
+     */
+    WHERE_CLAUSE(KindSpec.node());
 
     /**
      * Binds every declaration constant to one registry in declaration order.

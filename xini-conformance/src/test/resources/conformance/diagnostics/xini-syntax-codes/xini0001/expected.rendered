@@ -1,4 +1,4 @@
-error[XINI0001]: unsupported XINI version `2`; this library supports up to `1`
+error[XINI0001]: unsupported XINI version `2`; this library supports up to `1.1`
  --> mem:/app.xini:1:1
   |
 1 | #xini 2

@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.syntax.view.AstView;
 import de.splatgames.aether.nodes.syntax.view.ViewType;
 import de.splatgames.aether.xini.syntax.internal.NodeAccess;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -67,6 +68,18 @@ public record ParamListView(@NotNull SyntaxNode syntax) implements AstView {
     @Contract(pure = true)
     public SyntaxToken selfToken() {
         return NodeAccess.firstToken(this.syntax, XiniKind.KINDS.setOf(XiniKind.SELF));
+    }
+
+    /**
+     * Reports whether a library method takes its receiver as {@code mut self}.
+     *
+     * @return whether {@code mut} stands before {@code self}, {@code false} in every file that is not a library file
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @Contract(pure = true)
+    public boolean isMutSelf() {
+        return NodeAccess.firstToken(this.syntax, XiniKind.KINDS.setOf(XiniKind.MUT)) != null;
     }
 
     /**

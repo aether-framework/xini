@@ -17,6 +17,15 @@ x = 1
 scripts none deny HEADER_SILENT
 x = 1
 ===
+marker-minor-one
+:ok
+===
+#xini 1.1
+x = 1
+---
+scripts none deny HEADER_SILENT
+x = 1
+===
 no-marker
 :ok
 ===

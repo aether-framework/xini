@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.lex.ModeStack;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -164,13 +165,24 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * Identity-stable XINI-level lexer.
      */
     @NotNull
-    private static final XiniLexer XINI_LEXER = new XiniLexer();
+    private static final XiniLexer XINI_LEXER = new XiniLexer(false);
+
+    /**
+     * Identity-stable XINI-level lexer that also accepts the forms of library files.
+     */
+    @NotNull
+    private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true);
 
     /**
      * Loader profile represented by an INI-level instance, or {@code null} at XINI level.
      */
     @Nullable
     private final XiniProfile profile;
+
+    /**
+     * Whether the forms of library files are accepted.
+     */
+    private final boolean library;
 
     /**
      * Precomputed token rules selected by the language level.
@@ -191,16 +203,20 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      */
     private XiniLexer(@NotNull final XiniProfile profile) {
         this.profile = profile;
+        this.library = false;
         this.rules = new IniRules(profile.lexicalRules());
         this.lexer = Lexer.of(XiniKind.KINDS, this);
     }
 
     /**
-     * Creates the one immutable XINI-level lexer and its framework adapter.
+     * Creates one immutable XINI-level lexer and its framework adapter.
+     *
+     * @param library whether the forms of library files are accepted
      */
-    private XiniLexer() {
+    private XiniLexer(final boolean library) {
         this.profile = null;
-        this.rules = new XiniRules();
+        this.library = library;
+        this.rules = new XiniRules(library);
         this.lexer = Lexer.of(XiniKind.KINDS, this);
     }
 
@@ -236,6 +252,23 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     @Contract(pure = true)
     public static XiniLexer xini() {
         return XINI_LEXER;
+    }
+
+    /**
+     * Returns the shared XINI-level lexer for the files of the standard library.
+     *
+     * <p>Outside the forms below it scans exactly like {@link #xini()}. In a script, {@code #} directly before
+     * {@code [} is one {@link XiniKind#HASH} token. Before the first section or key, a line that starts with
+     * {@code //!} is a line comment and a line that starts with {@code #![} is a hash comment without a diagnostic.
+     *
+     * @return the one shared library lexer
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    @Contract(pure = true)
+    public static XiniLexer library() {
+        return LIBRARY_LEXER;
     }
 
     /**
@@ -307,6 +340,9 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     @Override
     @Contract(pure = true)
     public String toString() {
-        return this.profile == null ? "XiniLexer[xini]" : "XiniLexer[ini, profile=" + this.profile.id() + "]";
+        if (this.profile != null) {
+            return "XiniLexer[ini, profile=" + this.profile.id() + "]";
+        }
+        return this.library ? "XiniLexer[xini, library]" : "XiniLexer[xini]";
     }
 }

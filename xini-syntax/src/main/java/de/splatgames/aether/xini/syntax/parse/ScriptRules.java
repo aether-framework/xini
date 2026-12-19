@@ -308,10 +308,14 @@ final class ScriptRules extends ParserBase<XiniKind> {
      */
     private void attributes() {
         final int start = this.parser().currentIndex();
-        while (this.context.kind() == XiniKind.AT) {
+        while (this.context.kind() == XiniKind.AT || this.context.kind() == XiniKind.HASH) {
             this.context.poll(this.parser().currentIndex() - start);
             final int before = this.parser().position();
-            this.attribute();
+            if (this.context.kind() == XiniKind.HASH) {
+                this.libraryAttribute();
+            } else {
+                this.attribute();
+            }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
@@ -371,6 +375,92 @@ final class ScriptRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Parses one library attribute of the form {@code #[name]} or {@code #[name(key = "text", ...)]}.
+     *
+     * <p>The lexer produces the number sign only directly before a left bracket.
+     */
+    private void libraryAttribute() {
+        final Marker attribute = this.open();
+        this.bump();
+        final int closer = this.context.closer(this.parser().currentIndex());
+        if (this.context.kind() != XiniKind.L_BRACKET || closer < 0) {
+            this.context.expected("an attribute that ends with `]`", null);
+            this.complete(attribute, XiniKind.LIBRARY_ATTRIBUTE);
+            if (this.context.kind() == XiniKind.L_BRACKET) {
+                this.consumeErrorToken();
+            }
+            return;
+        }
+        this.bump();
+        final int previous = this.context.narrow(closer);
+        if (this.context.kind() == XiniKind.IDENT) {
+            this.bump();
+            if (this.context.kind() == XiniKind.L_PAREN
+                    && this.context.closer(this.parser().currentIndex()) >= 0) {
+                this.libraryArguments();
+            }
+            if (!this.context.atBound()) {
+                this.context.expected("`]`", null);
+                this.context.skipTo(closer);
+            }
+        } else {
+            this.context.expected("an attribute name", null);
+            this.context.skipTo(closer);
+        }
+        this.context.widen(previous);
+        this.bump();
+        this.complete(attribute, XiniKind.LIBRARY_ATTRIBUTE);
+    }
+
+    /**
+     * Parses the matched argument list of one library attribute.
+     */
+    private void libraryArguments() {
+        final int closer = this.context.closer(this.parser().currentIndex());
+        this.bump();
+        final int previous = this.context.narrow(closer);
+        final int start = this.parser().currentIndex();
+        while (!this.context.atBound()) {
+            this.context.poll(this.parser().currentIndex() - start);
+            this.libraryArgument(closer);
+            if (this.context.kind() == XiniKind.COMMA) {
+                this.bump();
+            } else if (!this.context.atBound()) {
+                this.context.expected("`,` or `)`", null);
+                this.skipToComma(closer);
+            }
+        }
+        this.context.widen(previous);
+        this.bump();
+    }
+
+    /**
+     * Parses one named plain-string argument of a library attribute.
+     *
+     * @param closer raw closer of the argument list
+     */
+    private void libraryArgument(final int closer) {
+        if (this.context.kind() != XiniKind.IDENT) {
+            this.context.expected("an argument name", null);
+            this.skipToComma(closer);
+            return;
+        }
+        this.bump();
+        if (this.context.kind() != XiniKind.EQUALS) {
+            this.context.expected("`=`", null);
+            this.skipToComma(closer);
+            return;
+        }
+        this.bump();
+        if (this.context.kind() == XiniKind.STRING) {
+            this.bump();
+        } else {
+            this.context.expected("a plain string", null);
+            this.skipToComma(closer);
+        }
+    }
+
+    /**
      * Parses one function declaration or implementation method.
      *
      * @param declaration open declaration marker
@@ -382,14 +472,22 @@ final class ScriptRules extends ParserBase<XiniKind> {
         this.bump();
         this.requiredName();
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
-            this.genericParameters();
+            this.typeParameters();
         }
         this.parameterList(method);
         if (this.context.kind() == XiniKind.ARROW) {
             this.bump();
             this.types.type();
         }
-        this.reservedWhere();
+        if (this.context.library()) {
+            this.whereClause();
+            if (this.context.kind() == XiniKind.SEMI) {
+                this.bump();
+                return this.complete(declaration, XiniKind.FN_DECL);
+            }
+        } else {
+            this.reservedWhere();
+        }
         final int saved = this.blocks.enterBody(true);
         try {
             if (this.context.kind() == XiniKind.L_BRACE
@@ -400,7 +498,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.expressions.expression();
                 this.itemSemicolon();
             } else {
-                this.context.expected("a block or `=`", null);
+                this.context.expected(this.context.library() ? "a block, `=` or `;`" : "a block or `=`", null);
             }
         } finally {
             this.blocks.restoreContext(saved);
@@ -442,7 +540,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
         this.bump();
         this.requiredName();
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
-            this.genericParameters();
+            this.typeParameters();
         }
         if (this.context.kind() != XiniKind.L_BRACE
                 || this.context.closer(this.parser().currentIndex()) < 0) {
@@ -489,6 +587,10 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.context.expected("`:`", "a constant needs a type");
         }
         this.types.type();
+        if (this.context.library() && this.context.kind() == XiniKind.SEMI) {
+            this.bump();
+            return this.complete(declaration, XiniKind.CONST_DECL);
+        }
         if (this.context.kind() == XiniKind.EQUALS) {
             this.bump();
         } else {
@@ -515,7 +617,11 @@ final class ScriptRules extends ParserBase<XiniKind> {
         this.bump();
         this.requiredName();
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
-            this.genericParameters();
+            this.typeParameters();
+        }
+        if (this.context.library() && this.context.kind() == XiniKind.SEMI) {
+            this.bump();
+            return this.complete(declaration, XiniKind.TYPE_ALIAS_DECL);
         }
         if (this.context.kind() == XiniKind.EQUALS) {
             this.bump();
@@ -528,7 +634,9 @@ final class ScriptRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Parses one inherent implementation and its method declarations.
+     * Parses one inherent implementation and its member declarations.
+     *
+     * <p>In a library file the receiver is any type; everywhere else it is one name.
      *
      * @param declaration open declaration marker
      * @return completed implementation declaration
@@ -537,11 +645,15 @@ final class ScriptRules extends ParserBase<XiniKind> {
     private CompletedMarker implDeclaration(@NotNull final Marker declaration) {
         this.bump();
         if (this.context.kind() == XiniKind.LT) {
-            this.genericParameters();
+            this.typeParameters();
         }
-        this.requiredName();
-        if (this.context.kind() == XiniKind.LT) {
-            this.genericParameters();
+        if (this.context.library()) {
+            this.types.type();
+        } else {
+            this.requiredName();
+            if (this.context.kind() == XiniKind.LT) {
+                this.genericParameters();
+            }
         }
         if (this.context.kind() == XiniKind.FOR) {
             final int index = this.parser().currentIndex();
@@ -575,7 +687,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Parses one method member of an implementation.
+     * Parses one member of an implementation: a method, or in a library file also a constant.
      */
     private void methodItem() {
         final Marker method = this.open();
@@ -588,8 +700,10 @@ final class ScriptRules extends ParserBase<XiniKind> {
         }
         if (this.context.kind() == XiniKind.FN) {
             this.functionDeclaration(method, true);
+        } else if (this.context.library() && this.context.kind() == XiniKind.CONST) {
+            this.constDeclaration(method);
         } else {
-            this.context.expected("`fn`", null);
+            this.context.expected(this.context.library() ? "`fn` or `const`" : "`fn`", null);
             this.skipItem();
             this.complete(method, XiniKind.ERROR);
         }
@@ -789,12 +903,18 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (method && first && this.context.kind() == XiniKind.MUT
                     && this.context.kindAt(this.context.next(this.parser().currentIndex())) == XiniKind.SELF) {
-                final int mut = this.parser().currentIndex();
-                this.reportReservedPhrase(mut, "mut self", "return a new value instead; methods take `self` by value");
-                final Marker error = this.open();
-                this.bump();
-                this.bump();
-                this.complete(error, XiniKind.ERROR);
+                if (this.context.library()) {
+                    this.bump();
+                    this.bump();
+                } else {
+                    final int mut = this.parser().currentIndex();
+                    this.reportReservedPhrase(mut, "mut self",
+                            "return a new value instead; methods take `self` by value");
+                    final Marker error = this.open();
+                    this.bump();
+                    this.bump();
+                    this.complete(error, XiniKind.ERROR);
+                }
             } else if (this.context.kind() == XiniKind.SELF) {
                 this.context.expected("a parameter name",
                         "`self` is the first parameter of a method in an `impl` block");
@@ -977,6 +1097,18 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 .label(Label.primary(this.context.span(start)))
                 .help("write the concrete type")
                 .build());
+        this.context.skipTo(this.genericEnd(start));
+    }
+
+    /**
+     * Finds the end of one angle-bracketed list without parsing it.
+     *
+     * <p>The scan stops behind the matching closer, before the next part of a declaration, or at its fixed token limit.
+     *
+     * @param start raw index of the opening angle bracket
+     * @return exclusive raw end of the list
+     */
+    private int genericEnd(final int start) {
         int cursor = start;
         int depth = 0;
         int count = 0;
@@ -999,7 +1131,115 @@ final class ScriptRules extends ParserBase<XiniKind> {
             cursor = this.context.next(cursor);
             count++;
         }
-        this.context.skipTo(cursor);
+        return cursor;
+    }
+
+    /**
+     * Parses the type parameters of a library declaration, or rejects them as reserved in every other file.
+     */
+    private void typeParameters() {
+        if (!this.context.library()) {
+            this.genericParameters();
+            return;
+        }
+        final int start = this.parser().currentIndex();
+        final int end = this.genericEnd(start);
+        final Marker parameters = this.open();
+        this.bump();
+        this.typeParameter();
+        while (this.context.kind() == XiniKind.COMMA) {
+            this.context.poll(this.parser().currentIndex() - start);
+            this.bump();
+            this.typeParameter();
+        }
+        if (this.context.kind() == XiniKind.GT) {
+            this.bump();
+        } else {
+            this.context.expected("`,` or `>`", null);
+            this.context.skipTo(end);
+        }
+        this.complete(parameters, XiniKind.TYPE_PARAM_LIST);
+    }
+
+    /**
+     * Parses one type parameter and its optional bound.
+     */
+    private void typeParameter() {
+        if (this.context.kind() != XiniKind.IDENT) {
+            this.context.expected("a type parameter name", null);
+            this.complete(this.open(), XiniKind.ERROR);
+            return;
+        }
+        final Marker parameter = this.open();
+        this.context.name();
+        if (this.context.kind() == XiniKind.COLON) {
+            this.bump();
+            this.bound();
+        }
+        this.complete(parameter, XiniKind.TYPE_PARAM);
+    }
+
+    /**
+     * Parses the name of one bound.
+     *
+     * @return whether a name was present
+     */
+    private boolean bound() {
+        if (this.context.kind() == XiniKind.IDENT) {
+            this.context.name();
+            return true;
+        }
+        this.context.expected("a bound", null);
+        this.complete(this.open(), XiniKind.ERROR);
+        return false;
+    }
+
+    /**
+     * Parses the optional {@code where} clause behind the head of a library function.
+     */
+    private void whereClause() {
+        if (this.context.kind() != XiniKind.IDENT
+                || !this.parser().tokens().textEquals(this.parser().currentIndex(), "where")) {
+            return;
+        }
+        final Marker clause = this.open();
+        this.bump();
+        if (this.context.kind() == XiniKind.IDENT) {
+            this.context.name();
+            if (this.context.kind() == XiniKind.COLON) {
+                this.bump();
+                if (!this.bound()) {
+                    this.context.skipTo(this.clauseEnd());
+                }
+            } else {
+                this.context.expected("`:`", null);
+                this.context.skipTo(this.clauseEnd());
+            }
+        } else {
+            this.context.expected("a type parameter name", null);
+            this.context.skipTo(this.clauseEnd());
+        }
+        this.complete(clause, XiniKind.WHERE_CLAUSE);
+    }
+
+    /**
+     * Finds the token behind a malformed clause: a function body, a semicolon or the next declaration.
+     *
+     * @return raw index of that token, or the active bound
+     */
+    private int clauseEnd() {
+        int cursor = this.parser().currentIndex();
+        final int start = cursor;
+        while (this.context.kindAt(cursor) != XiniKind.EOF) {
+            this.context.poll(cursor - start);
+            final XiniKind kind = this.context.kindAt(cursor);
+            if (kind == XiniKind.EQUALS || kind == XiniKind.L_BRACE || kind == XiniKind.SEMI || startsItemKind(kind)) {
+                return cursor;
+            }
+            final int closer = this.context.closer(cursor);
+            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
+        }
+        return cursor;
     }
 
     /**
@@ -1292,7 +1532,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
      */
     private static boolean startsItemKind(@NotNull final XiniKind kind) {
         return switch (kind) {
-            case AT, PUB, FN, STRUCT, ENUM, CONST, TYPE, IMPL, USE, EXTERN -> true;
+            case AT, HASH, PUB, FN, STRUCT, ENUM, CONST, TYPE, IMPL, USE, EXTERN -> true;
             default -> false;
         };
     }
