@@ -45,13 +45,14 @@ import java.util.Objects;
  * literal; a quantity type's name is a {@code type} token where it is declared and where it annotates a key or a
  * script; a key read is a {@code property}, a section read a {@code namespace}; a script item has the kind of what it
  * declares. A built-in type name such as {@code int} or {@code List} is a {@code type} token with
- * {@code defaultLibrary}; an enum variant is an {@code enumMember}, a parameter a {@code parameter} and a local
- * binding a {@code variable}, where declared and where used. Declaration sites carry the {@code declaration}
- * modifier, units of built-in types {@code defaultLibrary}. Keys, sections and modifiers keep the tokens of the
- * syntax pass, as do attributes such as {@code @deprecated}, which are one {@code decorator}. A key read through
- * {@code self} or {@code root} is a {@code property} on the key's name; a struct field has no token. Nothing is
- * emitted inside a masked range, a secret script or an inactive branch, which the diagnostics already grey.
- * Only the load of the requesting document is read.
+ * {@code defaultLibrary}, and so are a built-in {@code function}, {@code method}, constant, which is a read-only
+ * {@code variable}, and constructor, which is an {@code enumMember}; an enum variant is an {@code enumMember}, a
+ * parameter a {@code parameter} and a local binding a {@code variable}, where declared and where used. Declaration
+ * sites carry the {@code declaration} modifier, units of built-in types {@code defaultLibrary}. Keys, sections and
+ * modifiers keep the tokens of the syntax pass, as do attributes such as {@code @deprecated}, which are one
+ * {@code decorator}. A key read through {@code self} or {@code root} is a {@code property} on the key's name; a struct
+ * field has no token. Nothing is emitted inside a masked range, a secret script or an inactive branch, which the
+ * diagnostics already grey. Only the load of the requesting document is read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -198,7 +199,13 @@ public final class XiniSemanticTokens implements HighlightProvider {
             case Site.ItemName name -> item(name.item().kind());
             case Site.VariantName _ -> HighlightKind.ENUM_MEMBER;
             case Site.LocalName local -> local.parameter() ? HighlightKind.PARAMETER : HighlightKind.VARIABLE;
-            case Site.BuiltInType _ -> HighlightKind.TYPE;
+            case Site.BuiltInType type -> type.annotation() ? null : HighlightKind.TYPE;
+            case Site.BuiltInName name -> switch (name.kind()) {
+                case FUNCTION -> HighlightKind.FUNCTION;
+                case METHOD -> HighlightKind.METHOD;
+                case CONSTANT -> HighlightKind.VARIABLE;
+                case CONSTRUCTOR -> HighlightKind.ENUM_MEMBER;
+            };
             case Site.CallName call -> call.method() ? HighlightKind.METHOD : HighlightKind.FUNCTION;
             case Site.ModulePart _ -> MODULE;
             case Site.Wildcard _ -> WILDCARD;
@@ -255,6 +262,9 @@ public final class XiniSemanticTokens implements HighlightProvider {
             case Site.ItemUse use -> use.item().kind() == ItemKind.CONST
                     ? HighlightModifier.READONLY.mask() : 0;
             case Site.BuiltInUnit _, Site.BuiltInType _ -> HighlightModifier.DEFAULT_LIBRARY.mask();
+            case Site.BuiltInName name -> name.kind() == Site.BuiltInName.Kind.CONSTANT
+                    ? HighlightModifier.combine(HighlightModifier.DEFAULT_LIBRARY, HighlightModifier.READONLY)
+                    : HighlightModifier.DEFAULT_LIBRARY.mask();
             case Site.VariantName variant -> variant.declaration() ? HighlightModifier.DECLARATION.mask() : 0;
             case Site.LocalName local -> local.declaration() ? HighlightModifier.DECLARATION.mask() : 0;
             case Site.CallName call -> call.declaration() ? HighlightModifier.DECLARATION.mask() : 0;

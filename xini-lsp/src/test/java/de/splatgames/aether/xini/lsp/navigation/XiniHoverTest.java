@@ -105,6 +105,19 @@ final class XiniHoverTest {
     }
 
     @Test
+    @DisplayName("names of built-ins in an INI-level file are plain text")
+    void iniLevelBuiltInNamesAreText() {
+        final String text = "[s]\nk: u16 = max(1, 2)\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open("file:///w/a.ini", text)) {
+            for (int offset = 0; offset <= text.length(); offset++) {
+                final Hover hover = hover(fixture, offset);
+                assertThat(hover == null ? MarkupKind.PLAINTEXT : hover.contents().kind()).as("offset %d", offset)
+                        .isEqualTo(MarkupKind.PLAINTEXT);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("a key at INI level is text")
     void iniLevelKeyIsText() {
         try (XiniAnalysis fixture = XiniAnalysis.open("file:///w/a.ini", "[s]\nk = 1\n")) {

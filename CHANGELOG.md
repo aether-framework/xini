@@ -8,6 +8,16 @@ change what is marked experimental; each such change is listed here with the ste
 
 ## [Unreleased]
 
+### ✨ Added
+
+🖊️ **Editors**
+
+- *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
+  it. The declarations open as read-only documents.
+- Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
+  behind a key, such as `port: u16`, answer too, also in files without scripts.
+- Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
+
 ### 🔄 Changed
 
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE

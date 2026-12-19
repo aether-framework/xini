@@ -20,6 +20,8 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.SecretKeyMasking;
 import de.splatgames.aether.xini.model.entry.FileEntries;
@@ -143,8 +145,41 @@ final class SiteIndex {
         final List<Site> merged = new ArrayList<>(built.sites);
         merged.addAll(ScriptSites.of(load, file, document, entries, secrets));
         merged.addAll(QuantitySites.of(load, file, document, entries, secrets, ambiguous));
+        merged.addAll(annotations(load, file, document, secrets));
         merged.sort(ORDER);
         return new SiteIndex(List.copyOf(merged), secrets, document);
+    }
+
+    /**
+     * Finds the built-in types in the key annotations of a file that stand in no inactive branch.
+     *
+     * @param load the load of the provider call
+     * @param file the file
+     * @param document the parsed file
+     * @param secrets masked ranges of the file
+     * @return the sites in written order
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private static List<Site> annotations(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                          @NotNull final XiniDocument document, @NotNull final SecretView secrets) {
+        final List<Site> found = BuiltInSites.annotations(document.syntax().root(), secrets, file,
+                load.cancellation());
+        final List<TextRange> inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
+        if (found.isEmpty() || inactive.isEmpty()) {
+            return found;
+        }
+        final List<Site> active = new ArrayList<>(found.size());
+        int next = 0;
+        for (final Site site : found) {
+            while (next < inactive.size() && inactive.get(next).end() <= site.span().start()) {
+                next++;
+            }
+            if (next == inactive.size() || inactive.get(next).start() >= site.span().end()) {
+                active.add(site);
+            }
+        }
+        return active;
     }
 
     /**

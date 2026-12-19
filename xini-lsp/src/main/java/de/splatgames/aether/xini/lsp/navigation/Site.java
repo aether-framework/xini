@@ -26,6 +26,7 @@ import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,7 +47,7 @@ import java.util.Objects;
 sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Site.IncludePath, Site.KeyRead,
         Site.SectionRead, Site.ItemUse, Site.ItemName, Site.QuantityName, Site.UnitName, Site.BuiltInUnit,
         Site.VariantName, Site.LocalName, Site.KeyWrite, Site.BuiltInType, Site.CallName, Site.ModulePart,
-        Site.Wildcard {
+        Site.Wildcard, Site.BuiltInName {
 
     /**
      * Returns the model span of the site's token.
@@ -408,15 +409,17 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
     }
 
     /**
-     * An unqualified type name in a script that names a type the language defines, such as {@code int} or
-     * {@code List}.
+     * An unqualified type name that names a type the language defines, such as {@code int} or {@code List}.
      *
+     * @param declaration where the library declares the type
+     * @param annotation whether the name stands in the annotation of a key rather than in a script
      * @param span the span of the name token
-     * @param file the file whose script holds the name
+     * @param file the file that holds the name
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record BuiltInType(@NotNull Span span, @NotNull ResourceId file) implements Site {
+    record BuiltInType(@NotNull BuiltinDeclaration declaration, boolean annotation, @NotNull Span span,
+                       @NotNull ResourceId file) implements Site {
 
         /**
          * Checks the components.
@@ -425,8 +428,66 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
          */
         @SuppressWarnings("RequireJavadocComplete")
         public BuiltInType {
+            Objects.requireNonNull(declaration, "declaration");
             Objects.requireNonNull(span, "span");
             Objects.requireNonNull(file, "file");
+        }
+    }
+
+    /**
+     * A name in a script that the standard library declares, such as {@code max}, {@code len} or {@code Some}.
+     *
+     * @param kind what the name is
+     * @param declaration where the library declares the name
+     * @param minor the minor version of the language that added the name
+     * @param span the span of the name token
+     * @param file the file whose script holds the name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record BuiltInName(@NotNull Kind kind, @NotNull BuiltinDeclaration declaration, int minor, @NotNull Span span,
+                       @NotNull ResourceId file) implements Site {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public BuiltInName {
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(declaration, "declaration");
+            Objects.requireNonNull(span, "span");
+            Objects.requireNonNull(file, "file");
+        }
+
+        /**
+         * What a built-in name is.
+         *
+         * @author Erik Pförtner
+         * @since 0.2.0
+         */
+        enum Kind {
+
+            /**
+             * A function, called by its name alone or behind the name of a capability.
+             */
+            FUNCTION,
+
+            /**
+             * A method of a built-in type or of a quantity type.
+             */
+            METHOD,
+
+            /**
+             * A constant behind the name of its type.
+             */
+            CONSTANT,
+
+            /**
+             * A variant of a built-in enum, in an expression or a pattern.
+             */
+            CONSTRUCTOR
         }
     }
 

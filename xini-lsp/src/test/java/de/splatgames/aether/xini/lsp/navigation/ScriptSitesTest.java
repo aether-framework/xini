@@ -146,6 +146,40 @@ final class ScriptSitesTest {
     }
 
     @Test
+    @DisplayName("nested built-in calls are walked up to the parser's limit, and beyond it without an exception")
+    void deepBuiltInNestingIsWalked() {
+        for (final int depth : new int[] {120, 500}) {
+            final String text = "#xini 1\n#scripts allow\nb = ${ " + "max(".repeat(depth) + "1"
+                    + ", 1)".repeat(depth) + " }\n";
+            try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+                final Hover first = hover(fixture, text.indexOf("max("));
+                final Hover last = hover(fixture, text.lastIndexOf("max("));
+                if (depth == 120) {
+                    assertThat(first).isNotNull();
+                    assertThat(last).isNotNull();
+                    assertThat(last.contents()).isEqualTo(first.contents());
+                }
+                assertThat(fixture.analysis().diagnostics(fixture.file(), Cancellation.none()))
+                        .noneMatch(diagnostic -> diagnostic.toString().contains("PROVIDER_FAILED"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a value that the checker wraps into an optional value writes no built-in name")
+    void insertedConstructorIsNoSite() {
+        final String text = "#xini 1\n#scripts allow\nscript { fn f(y: int) -> int? { let x: int? = y; x } }\n"
+                + "a: int? = ${ 5 }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            for (int offset = 0; offset < text.length(); offset++) {
+                final Hover hover = hover(fixture, offset);
+                assertThat(hover == null ? "" : hover.contents().value()).as("offset %d", offset)
+                        .doesNotContain("enum Option");
+            }
+        }
+    }
+
+    @Test
     @DisplayName("a document without a site gives no hover and no references, at 0 and at the end")
     void noSiteGivesNothing() {
         final String[] texts = {"", "#xini 1\n#scripts allow\n", "#xini 1\n#scripts allow\nscript { }\n"};

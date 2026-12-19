@@ -39,8 +39,9 @@ import java.util.Objects;
  *
  * <p>A key name goes to the occurrence it overrides, the next lower one of its chain, and has none when it is the
  * lowest; a section path goes to the other headers of the same path; an include path goes to the start of the file it
- * entered; a quantity type's name and a unit go to their declaration. Values, built-in units and refused includes have
- * none. Only the load of the requesting document is read.
+ * entered; a quantity type's name and a unit go to their declaration. A built-in function, method, constant,
+ * constructor or type goes to its declaration in the standard library. Values, built-in units and refused includes have
+ * none. Only the load of the requesting document and the library are read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -84,6 +85,7 @@ public final class XiniDefinition implements DefinitionProvider {
                 return List.of();
             }
             final List<FileRange> targets = new ArrayList<>();
+            NavigationTarget library = null;
             switch (site) {
                 case Site.KeyName name -> {
                     final List<Declaration> lower = load.lower(name.declaration());
@@ -139,13 +141,16 @@ public final class XiniDefinition implements DefinitionProvider {
                 case Site.BuiltInUnit _ -> {
                     // A built-in unit has no declaration in any file.
                 }
-                case Site.VariantName _, Site.LocalName _, Site.BuiltInType _, Site.CallName _, Site.ModulePart _,
-                     Site.Wildcard _ -> {
-                    // Variants, locals, built-in types, call names, module paths and wildcards are not navigation
-                    // targets yet.
+                case Site.BuiltInName name -> library = load.library(name.declaration());
+                case Site.BuiltInType type -> library = load.library(type.declaration());
+                case Site.VariantName _, Site.LocalName _, Site.CallName _, Site.ModulePart _, Site.Wildcard _ -> {
+                    // Variants, locals, call names, module paths and wildcards are not navigation targets yet.
                 }
             }
             final List<NavigationTarget> result = new ArrayList<>();
+            if (library != null) {
+                result.add(library);
+            }
             for (final FileRange target : targets) {
                 if (target != null) {
                     result.add(NavigationTarget.of(target.file(), target.range()));
