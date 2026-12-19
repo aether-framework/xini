@@ -1,0 +1,5 @@
+#xini 1.1
+#include 'base.xini'
+#scripts allow
+[t]
+a = ${ [1].to_string() }

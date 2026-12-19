@@ -257,8 +257,10 @@ experimental public interface de.splatgames.aether.xini.runtime.builtin.BuiltinC
     public method maxLength(de.splatgames.aether.nodes.runtime.frame.Frame): int
     public method result(): de.splatgames.aether.xini.script.type.CheckType
     public method span(): de.splatgames.aether.nodes.source.Span
+    public default method text(): de.splatgames.aether.xini.runtime.value.StructuralText
     public method type(int): de.splatgames.aether.xini.script.type.CheckType
     public method typeArgument(): @Nullable de.splatgames.aether.xini.script.type.CheckType
+    public default method typeName(): java.lang.String
 
 experimental public sealed interface de.splatgames.aether.xini.runtime.builtin.BuiltinCode permits BuiltinCode$OfLong, BuiltinCode$OfDouble, BuiltinCode$OfBoolean, BuiltinCode$OfObject, BuiltinCode$OfChange @ApiStatus.Experimental
 
@@ -342,6 +344,7 @@ experimental public enum de.splatgames.aether.xini.runtime.builtin.BuiltinCost$S
     constant FLATTENED
     constant KEYED_SORT
     constant CALL
+    constant VALUES
     public method charge(long): long
     public method formula(): java.lang.String
     public static method valueOf(java.lang.String): BuiltinCost$Steps
@@ -401,6 +404,7 @@ experimental public interface de.splatgames.aether.xini.runtime.compile.CompileS
     public method function(de.splatgames.aether.xini.script.name.XiniSymbol$Item): de.splatgames.aether.xini.script.hir.HirFunction
     public default method keyFunction(de.splatgames.aether.xini.script.name.ConfigurationTarget$Key): @Nullable de.splatgames.aether.xini.script.CheckedScript
     public method method(de.splatgames.aether.xini.script.hir.MethodRef): de.splatgames.aether.xini.script.hir.HirMethod
+    public default method shapes(): de.splatgames.aether.xini.runtime.value.ValueShapes
     public method variantName(de.splatgames.aether.xini.script.name.XiniSymbol$Item, int): java.lang.String
     public method variants(): de.splatgames.aether.xini.runtime.value.VariantTypes
 
@@ -882,6 +886,18 @@ experimental public record de.splatgames.aether.xini.runtime.value.SectionRef @A
     public method path(): de.splatgames.aether.xini.model.path.XiniPath
     public method toString(): java.lang.String
 
+experimental public final class de.splatgames.aether.xini.runtime.value.StructuralText @ApiStatus.Experimental
+    public method write(de.splatgames.aether.nodes.runtime.ExecutionContext, java.lang.Object, int): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.runtime.value.StructuralTexts @ApiStatus.Experimental
+    public constructor()
+    public method of(de.splatgames.aether.xini.script.type.CheckType, ValueShapes): StructuralText
+    public static method typeName(de.splatgames.aether.xini.script.type.CheckType, ValueShapes): java.lang.String
+
+experimental public interface de.splatgames.aether.xini.runtime.value.ValueShapes @ApiStatus.Experimental
+    public method moduleOf(de.splatgames.aether.xini.script.type.CheckType): @Nullable java.lang.String
+    public method variants(de.splatgames.aether.xini.script.name.XiniSymbol$Item): java.util.List<de.splatgames.aether.xini.script.type.TypeTable$Variant>
+
 experimental public final class de.splatgames.aether.xini.runtime.value.Values
     public static method compare(de.splatgames.aether.nodes.runtime.ExecutionContext, de.splatgames.aether.xini.model.type.XiniType, java.lang.Object, java.lang.Object): int
     public static method compareCharged(de.splatgames.aether.nodes.runtime.ExecutionContext, de.splatgames.aether.xini.model.type.XiniType, java.lang.Object, java.lang.Object): int
@@ -890,6 +906,7 @@ experimental public final class de.splatgames.aether.xini.runtime.value.Values
     public static method depth(java.lang.Object): int
     public static method equal(de.splatgames.aether.nodes.runtime.ExecutionContext, java.lang.Object, java.lang.Object): boolean
     public static method fromModel(@Nullable de.splatgames.aether.xini.model.value.XiniValue, de.splatgames.aether.xini.model.type.XiniType, VariantTypes): java.lang.Object
+    public static method leastTextLength(java.lang.Object): long
     public static method text(de.splatgames.aether.xini.model.type.XiniType, java.lang.Object): java.lang.String
     public static method toModel(de.splatgames.aether.nodes.runtime.ExecutionContext, java.lang.Object, de.splatgames.aether.xini.model.type.XiniType, VariantTypes): @Nullable de.splatgames.aether.xini.model.value.XiniValue
     public static method weight(java.lang.Object): long

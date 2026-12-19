@@ -1,0 +1,16 @@
+#xini 1.1
+v = ${xini.version}
+m = ${xini.minor}
+i = ${xini.impl}
+j = ${java.version}
+f = ${os.family}
+n = ${os.name}
+a = ${os.arch}
+#if defined(file.name) || defined(xini.patch)
+x = 1
+#endif
+#if xini.minor >= 1
+y = 1
+#else
+z = 1
+#endif

@@ -78,7 +78,7 @@ final class BuiltinTypingTest {
             numeric.try_to ~ n.$<u8>() ~ u8? ~ n.$<u8>(1) ~ XINI2305 ~ n.$<duration>() ~ XINI2321
             numeric.saturating_to ~ x.$<u8>() ~ u8 ~ x.$<u8>(1) ~ XINI2305 ~ x.$<double>() ~ XINI2321
             numeric.rounding_to ~ n.$<float>() ~ float ~ n.$<float>(1) ~ XINI2305 ~ n.$<int>() ~ XINI2321
-            displayable.to_string ~ t.$() ~ string ~ t.$(1) ~ XINI2305 ~ ss.$() ~ XINI2209
+            displayable.to_string ~ t.$() ~ string ~ t.$(1) ~ XINI2305 ~ t.$<int>() ~ XINI2208
             char.is_alphabetic is_digit is_alphanumeric is_whitespace is_ascii ~ c.$() ~ boolean ~ c.$(1) ~ XINI2305 ~ \
             s.$() ~ XINI2209
             char.to_upper to_lower ~ c.$() ~ char ~ c.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
@@ -166,6 +166,12 @@ final class BuiltinTypingTest {
             offsetdatetime.offset_seconds ~ od.$() ~ int ~ od.$(1) ~ XINI2305 ~ dt.$() ~ XINI2209
             period.years months days ~ pe.$() ~ int ~ pe.$(1) ~ XINI2305 ~ da.$() ~ XINI2209
             """;
+    /*
+     * the same columns for the built-ins that need version 1.1
+     */
+    private static final String NEWER = """
+            Any.to_string type_name ~ ss.$() ~ string ~ ss.$(1) ~ XINI2305 ~ n.$<int>() ~ XINI2208
+            """;
 
     /**
      * Uses of one built-in.
@@ -193,7 +199,7 @@ final class BuiltinTypingTest {
     @NotNull
     private static List<Use> uses() {
         final List<Use> result = new ArrayList<>();
-        for (final String row : ROWS.split("\n")) {
+        for (final String row : (ROWS + NEWER).split("\n")) {
             final String[] cells = row.split(" ~ ");
             assertThat(cells).as(row).hasSize(7);
             final String receiver = cells[0].substring(0, cells[0].indexOf('.'));
@@ -207,7 +213,7 @@ final class BuiltinTypingTest {
 
     @NotNull
     private static CheckSupport.Outcome check(@NotNull final String use) {
-        return CheckSupport.body(PARAMETERS, "int", "let mut ml = [1]; let mut mm = [\"a\": 1.5]; let v = " + use
+        return CheckSupport.newer("", PARAMETERS, "int", "let mut ml = [1]; let mut mm = [\"a\": 1.5]; let v = " + use
                 + "; 0");
     }
 

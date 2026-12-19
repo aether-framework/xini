@@ -104,7 +104,7 @@ public final class PackageGraphs {
                         edge("profile", "internal"), edge("kind", "internal"), edge("diagnostic", "internal"))));
         graphs.add(graph("xini-model", true,
                 List.of(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
-                        "diagnostic"),
+                        "diagnostic", "library"),
                 edges(
                         edge(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
                                 "diagnostic"),
@@ -151,8 +151,9 @@ public final class PackageGraphs {
                         edge("internal", "wire", "diagnostic"))));
         graphs.add(graph("xini-cli", false, List.of(".", "diagnostic", "internal"), Map.of()));
         graphs.add(graph("xini-lsp", true, List.of(".", "analysis", "diagnostic", "internal", "navigation"),
-                edges(edge(".", "analysis", "diagnostic", "internal", "navigation"), edge("analysis", "diagnostic"),
-                        edge("internal", "diagnostic"), edge("navigation", "analysis", "internal"))));
+                edges(edge(".", "analysis", "diagnostic", "internal", "navigation"),
+                        edge("analysis", "diagnostic", "internal"), edge("internal", "diagnostic"),
+                        edge("navigation", "analysis", "internal"))));
         return List.copyOf(graphs);
     }
 

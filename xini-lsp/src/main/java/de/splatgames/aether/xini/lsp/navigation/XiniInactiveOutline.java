@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.internal.XiniOutline;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import org.jetbrains.annotations.ApiStatus;
@@ -69,7 +70,9 @@ public final class XiniInactiveOutline implements SymbolProvider {
     @NotNull
     @Override
     public List<DocumentSymbol> symbols(@NotNull final FeatureContext context) {
-        Objects.requireNonNull(context, "context");
+        if (LibraryDocuments.isLibraryDocument(Objects.requireNonNull(context, "context"))) {
+            return XiniOutline.INSTANCE.symbols(context, List.of());
+        }
         final XiniEditorLoad load = XiniEditorLoad.open(context);
         final List<TextRange> inactive = new ArrayList<>();
         if (load.isLoaded()) {

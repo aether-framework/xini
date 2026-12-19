@@ -21,6 +21,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.backend.CompiledFunction;
 import de.splatgames.aether.xini.runtime.backend.CompiledScript;
 import de.splatgames.aether.xini.runtime.value.CallOutcome;
+import de.splatgames.aether.xini.runtime.value.StructuralTexts;
 import de.splatgames.aether.xini.script.check.CheckedBody;
 import de.splatgames.aether.xini.script.check.TypeChecker;
 import de.splatgames.aether.xini.script.hir.HirExpr;
@@ -236,7 +237,7 @@ class ClosureBackendTest {
                 + " let marker_c = || marker_x + \"marker-literal\"; marker_c() }");
         final ClosureBackend backend = ClosureBackend.create(program);
         final CompiledFunction function = backend.compileFunction(program.item("marker_f"));
-        final Linker linker = new Linker(program, new HashMap<>());
+        final Linker linker = new Linker(program, new HashMap<>(), new StructuralTexts());
         final Target target = linker.target(program.item("marker_f"));
         linker.link();
         final Closure closure = new Closure(new Closure.Form(target.unit(), new int[0], new int[0], new int[0],

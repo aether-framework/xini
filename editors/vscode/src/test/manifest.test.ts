@@ -169,13 +169,15 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(properties['xini.trace.server'].default, 'off');
     match(properties['xini.trace.server'].description ?? '', /verbose trace contains the text of open files/);
     equal(manifest.activationEvents?.includes('*') ?? false, false);
+    ok(manifest.activationEvents?.includes('onFileSystem:xini') ?? false, 'a restored library tab activates it');
 });
 
-test('manifest contributes the unit token type with its enum member fallback', () => {
+test('manifest contributes the unit and field token types with their fallbacks', () => {
     const manifest = readJson<Manifest>('package.json');
 
     deepStrictEqual(manifest.contributes.semanticTokenTypes, [
-        { id: 'unit', superType: 'enumMember', description: 'A unit of a quantity type.' }
+        { id: 'unit', superType: 'enumMember', description: 'A unit of a quantity type.' },
+        { id: 'field', superType: 'variable', description: 'A field of a struct or enum variant.' }
     ]);
 });
 

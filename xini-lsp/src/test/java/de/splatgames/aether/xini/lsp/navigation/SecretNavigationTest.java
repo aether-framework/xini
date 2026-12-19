@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.FileRange;
+import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
@@ -46,6 +47,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.List;
@@ -112,6 +115,27 @@ final class SecretNavigationTest {
             assertThat(hover).isNotNull();
             assertThat(hover.contents().value()).contains("value: ***").doesNotContain("40");
             assertThat(hover(fixture.analysis(), fixture.file(), 48)).isNull();
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a built-in name inside a secret value or body answers nothing")
+    @ValueSource(strings = {
+            "secret a: int = ${ max(1, 2) }\n",
+            "[s]\nsecret fn f() -> int = max(1, 2)\n",
+            "[s]\nsecret check c = max(1, 2) > 0\n",
+            "secret [s]\na: int = ${ max(1, 2) }\n",
+            "[s]\nsecret t: int = 1\nmut fn f() { self.t = max(1, 2); }\n"})
+    void builtInNameInSecret(@NotNull final String lines) {
+        final String text = "#xini 1\n#scripts allow\n" + lines;
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final int caret = text.indexOf("max") + 1;
+            assertThat(hover(fixture.analysis(), fixture.file(), caret)).isNull();
+            assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), caret), Cancellation.none()))
+                    .isEmpty();
+            assertThat(fixture.analysis().highlights(fixture.file(), null, Cancellation.none()))
+                    .noneMatch(token -> token.start() == text.indexOf("max")
+                            && token.has(HighlightModifier.DEFAULT_LIBRARY));
         }
     }
 

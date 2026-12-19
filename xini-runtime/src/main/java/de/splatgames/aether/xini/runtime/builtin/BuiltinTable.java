@@ -57,7 +57,7 @@ public final class BuiltinTable {
     @NotNull
     private static final List<BuiltinFunction> STANDARD_ROWS = Stream.of(
             PreludeRows.rows(), IntegerRows.rows(), FloatRows.rows(), ConversionRows.rows(), CharRows.rows(),
-            UnitRows.rows(), TemporalRows.rows(), StringRows.rows(), TextRows.rows(), ListRows.rows(),
+            UnitRows.rows(), TemporalRows.rows(), StringRows.rows(), TextRows.rows(), AnyRows.rows(), ListRows.rows(),
             OutcomeRows.rows(), MapRows.rows(), ChangeRows.rows(), FunctionRows.rows(), SectionRows.rows())
             .flatMap(List::stream).toList();
 

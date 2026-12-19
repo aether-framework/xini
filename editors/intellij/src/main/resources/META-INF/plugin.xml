@@ -22,12 +22,17 @@
         diagnostics, semantic highlighting that takes its colours from the Java colours of the colour scheme, with
         colours of its own for GitHub Dark (Material) (adjustable under Settings | Editor | Color Scheme | XINI),
         document structure, folding, hover, go to declaration, find usages, highlighting of the name under the caret
-        and formatting for <code>*.xini</code> files. The server does not provide completion, rename or code actions.
+        and formatting for <code>*.xini</code> files. The modules of the XINI library are listed under External
+        Libraries, with colours, documentation and navigation. The server does not provide completion, rename or code actions.
         Other files, such as <code>*.ini</code>, are served when they are mapped to the XINI file type.
     ]]></description>
     <idea-version since-build="262"/>
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.lsp</depends>
+    <projectListeners>
+        <listener class="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"
+                  topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+    </projectListeners>
     <extensions defaultExtensionNs="com.intellij">
         <fileType name="XINI"
                   implementationClass="de.splatgames.aether.xini.intellij.XiniFileType"
@@ -37,5 +42,15 @@
                 implementation="de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider"/>
         <colorSettingsPage implementation="de.splatgames.aether.xini.intellij.XiniColorSettingsPage"/>
         <additionalTextAttributes scheme="GitHub Dark (Material)" file="colorSchemes/XiniGitHubDarkMaterial.xml"/>
+        <additionalLibraryRootsProvider implementation="de.splatgames.aether.xini.intellij.XiniLibraryRootsProvider"/>
+        <postStartupActivity implementation="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Search"/>
+        <syntaxHighlighter key="XINI"
+                           factoryClass="de.splatgames.aether.xini.intellij.XiniLibraryHighlighterProvider"/>
+        <psi.referenceContributor language="TEXT"
+                                  implementation="de.splatgames.aether.xini.intellij.XiniLibraryReferences"/>
+        <platform.backend.documentation.targetProvider
+                implementation="de.splatgames.aether.xini.intellij.XiniLibraryDocumentation"/>
+        <lang.foldingBuilder language="TEXT"
+                             implementationClass="de.splatgames.aether.xini.intellij.XiniLibraryFolding"/>
     </extensions>
 </idea-plugin>

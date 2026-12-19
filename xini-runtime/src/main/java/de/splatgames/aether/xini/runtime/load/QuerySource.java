@@ -20,12 +20,15 @@ import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.compile.CompileSource;
+import de.splatgames.aether.xini.runtime.value.ValueShapes;
 import de.splatgames.aether.xini.runtime.value.VariantTypes;
 import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.ItemRef;
@@ -44,6 +47,7 @@ import de.splatgames.aether.xini.script.type.KeyFacts;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -319,6 +323,18 @@ final class QuerySource implements CompileSource {
     }
 
     /**
+     * Returns the fields and modules of declared types, read when a compilation asks for them.
+     *
+     * @return view of this source, usable while the source is bound
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public ValueShapes shapes() {
+        return new Declarations(this);
+    }
+
+    /**
      * Returns the layouts read before the first compilation.
      *
      * @return immutable lookup by declared name
@@ -400,6 +416,56 @@ final class QuerySource implements CompileSource {
          */
         @NotNull
         <K, V> V get(@NotNull final QueryDef<K, V> query, @NotNull final K key);
+    }
+
+    /**
+     * Answers what the structural text of a value and the name of its type need.
+     *
+     * @param source the source, bound while it is asked
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Declarations(@NotNull QuerySource source) implements ValueShapes {
+
+        /**
+         * Returns the variants of a struct or an enum from the type table of the load.
+         *
+         * @param declaration accepted {@code struct} or {@code enum} item
+         * @return one entry for a struct, else every variant in declared order
+         * @throws IllegalArgumentException if the load has no such type
+         */
+        @NotNull
+        @Unmodifiable
+        @Override
+        public List<TypeTable.Variant> variants(@NotNull final XiniSymbol.Item declaration) {
+            final TypeTable table = this.source.reader().get(XiniScriptQueries.TYPE_TABLE, this.source.load);
+            final TypeTable.StructType struct = table.struct(declaration);
+            if (struct != null) {
+                return List.of(new TypeTable.Variant(declaration.name().text(), TypeTable.Form.STRUCT,
+                        struct.fields()));
+            }
+            final TypeTable.EnumType choice = table.enumType(declaration);
+            if (choice == null) {
+                throw new IllegalArgumentException("no type of the load: " + declaration.name().text());
+            }
+            return choice.variants();
+        }
+
+        /**
+         * Returns the module of the file that declares a type, from the header of that file.
+         *
+         * @param type atom
+         * @return module name, or {@code null} if the type has no file or the file no module
+         */
+        @Nullable
+        @Override
+        public String moduleOf(@NotNull final CheckType type) {
+            final XiniSymbol.Item declaration = type.declaration();
+            final ResourceId file = declaration == null ? type.origin() : declaration.file();
+            final ModuleName module = file == null ? null : this.source.reader().get(XiniModelQueries.HEADER,
+                    this.source.file(file)).moduleName();
+            return module == null ? null : module.text();
+        }
     }
 
     /**

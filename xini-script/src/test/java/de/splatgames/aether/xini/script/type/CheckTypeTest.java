@@ -43,6 +43,19 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 class CheckTypeTest {
 
     @Test
+    @DisplayName("the texts of declared and quantity types can be supplied, all other parts stay")
+    void nameWithSuppliedTexts() {
+        final CheckType point = CheckType.declared(new XiniSymbol.Item(Name.of("Point"), ItemKind.STRUCT,
+                ResourceId.parse("mem:/t.xini")));
+        final CheckType type = CheckType.mapOf(CheckType.STRING, CheckType.optionalOf(CheckType.listOf(point)));
+
+        assertThat(type.name(part -> "shop::" + part.name())).isEqualTo("Map<string, List<shop::Point>?>");
+        assertThat(CheckType.INT.name(part -> "never asked")).isEqualTo("int");
+        assertThatNullPointerException().isThrownBy(() -> type.name(part -> null));
+        assertThatNullPointerException().isThrownBy(() -> CheckType.INT.name(null));
+    }
+
+    @Test
     @DisplayName("aliases share canonical diagnostic spellings")
     void canonicalizesAliases() {
         assertThat(List.of(CheckType.builtIn("i32").name(), CheckType.builtIn("int").name(),

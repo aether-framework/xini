@@ -1,0 +1,75 @@
+#xini 1.1
+#module xini.prelude
+//! Days of the calendar.
+
+script {
+    /// A day of the calendar, without a time or a zone. It is written without quotes as year, month and day, from
+    /// `0000-01-01` to `9999-12-31`.
+    ///
+    /// A script has no form of its own for a date; it reads one from a key.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// start: date = 2026-12-19
+    /// end: date = 2027-01-06
+    /// valid = ${ self.start < self.end } # true
+    /// ```
+    #[intrinsic]
+    pub type date;
+
+    impl date {
+        /// Returns the year.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: date = 2026-12-19
+        /// result = ${ self.x.year() } # 2026
+        /// ```
+        ///
+        /// @return the year
+        #[intrinsic]
+        fn year(self) -> int;
+
+        /// Returns the month, from `1` to `12`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: date = 2026-12-19
+        /// result = ${ self.x.month() } # 12
+        /// ```
+        ///
+        /// @return the month
+        #[intrinsic]
+        fn month(self) -> int;
+
+        /// Returns the day of the month, from `1` to `31`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: date = 2026-12-19
+        /// result = ${ self.x.day() } # 19
+        /// ```
+        ///
+        /// @return the day of the month
+        #[intrinsic]
+        fn day(self) -> int;
+    }
+}

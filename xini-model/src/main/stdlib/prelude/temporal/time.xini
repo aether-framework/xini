@@ -1,0 +1,92 @@
+#xini 1.1
+#module xini.prelude
+//! Times of the day.
+
+script {
+    /// A time of the day, without a day or a zone. It is written without quotes, such as `08:30`, `08:30:15` or
+    /// `08:30:15.5`, with at most nine digits after the point.
+    ///
+    /// A script has no form of its own for a time; it reads one from a key.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// open: time = 08:30
+    /// close: time = 17:00
+    /// valid = ${ self.open < self.close } # true
+    /// ```
+    #[intrinsic]
+    pub type time;
+
+    impl time {
+        /// Returns the hour, from `0` to `23`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: time = 08:30:15.5
+        /// result = ${ self.x.hour() } # 8
+        /// ```
+        ///
+        /// @return the hour
+        #[intrinsic]
+        fn hour(self) -> int;
+
+        /// Returns the minute, from `0` to `59`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: time = 08:30:15.5
+        /// result = ${ self.x.minute() } # 30
+        /// ```
+        ///
+        /// @return the minute
+        #[intrinsic]
+        fn minute(self) -> int;
+
+        /// Returns the second, from `0` to `59`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: time = 08:30:15.5
+        /// result = ${ self.x.second() } # 15
+        /// ```
+        ///
+        /// @return the second
+        #[intrinsic]
+        fn second(self) -> int;
+
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: time = 08:30:15.5
+        /// result = ${ self.x.nanosecond() } # 500000000
+        /// ```
+        ///
+        /// @return the part of the second in nanoseconds
+        #[intrinsic]
+        fn nanosecond(self) -> int;
+    }
+}

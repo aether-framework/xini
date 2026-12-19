@@ -1,0 +1,7 @@
+error[XINI2301]: mismatched types: expected int, found string
+ --> mem:/input.xini:4:12
+  |
+4 | a = ${ [1, "a"].to_string() }
+  |            ^^^
+
+error: aborting due to 1 previous error

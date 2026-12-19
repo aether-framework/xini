@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.runtime.compile;
 
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.runtime.value.ValueShapes;
 import de.splatgames.aether.xini.runtime.value.VariantTypes;
 import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.hir.HirFunction;
@@ -150,5 +151,20 @@ public interface CompileSource {
     @Nullable
     default CheckedScript keyFunction(@NotNull final ConfigurationTarget.Key key) {
         return null;
+    }
+
+    /**
+     * Returns the fields and modules of the declared types, which a value does not carry itself.
+     *
+     * <p>The backend asks while it compiles {@code to_string} or {@code type_name}, and keeps what it has read for all
+     * of its compilations. A source that does not answer cannot compile these two methods.
+     *
+     * @return declarations of the load, the same for the whole life of a backend
+     * @throws IllegalArgumentException if this source knows no declarations, which is the default
+     * @since 0.2.0
+     */
+    @NotNull
+    default ValueShapes shapes() {
+        throw new IllegalArgumentException("the source does not describe the types of values");
     }
 }

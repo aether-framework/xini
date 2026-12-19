@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeNames;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.type.FunctionTypeView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
 import de.splatgames.aether.xini.syntax.view.script.type.ParenTypeView;
@@ -220,10 +221,17 @@ final class TypeLowering {
         }
         final FunctionTypeView function = (FunctionTypeView) view;
         final TypeView returnType = function.returnType();
-        if (returnType == null) {
-            return CheckType.ERROR;
+        // no `->` means a function without a result, like a declaration without one; a `->` without a type was
+        // already reported by the parser and stays silent here
+        final CheckType returned;
+        if (returnType != null) {
+            returned = result(returnType, lowered);
+        } else if (function.syntax().token(XiniKind.ARROW.kind()) != null) {
+            returned = CheckType.ERROR;
+        } else {
+            returned = CheckType.UNIT;
         }
-        return CheckType.functionOf(this.results(function.parameters(), lowered), result(returnType, lowered));
+        return CheckType.functionOf(this.results(function.parameters(), lowered), returned);
     }
 
     /**
@@ -506,7 +514,9 @@ final class TypeLowering {
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.UNKNOWN_TYPE,
                         XiniScriptCodes.UNKNOWN_TYPE.message(Arg.code("name", name)))
                 .primary(span, null);
-        final String builtInHint = TypeNames.hint(name);
+        final String builtInHint = name.equals("Any")
+                ? "`Any` only declares what all types share; use `Value` for a value whose type is not known"
+                : TypeNames.hint(name);
         if (builtInHint != null) {
             builder.help(builtInHint);
         } else if (!suggestions.isEmpty()) {

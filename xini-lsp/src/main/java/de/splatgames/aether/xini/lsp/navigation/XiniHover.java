@@ -39,13 +39,15 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Describes the key, section, include, script item, quantity type or unit under the caret in plain text.
+ * Describes the key, section, include, script item, quantity type or unit under the caret in plain text, and a
+ * built-in name in Markdown.
  *
  * <p>A key shows its path and type, its value as written, its effective modifiers, where it is declared and the
  * occurrences it overrides; a section its path, modifiers and place; an include path the file it names or why it
  * failed; a quantity type its base type and units; a unit its factor, or in a literal the literal's count in base
- * units. A secret key shows {@code ***} as its value, and no hover starts inside a masked range. Only the load of the
- * requesting document is read.
+ * units. A built-in function, method, constant, constructor or type shows its declaration and its documentation from
+ * the standard library. A secret key shows {@code ***} as its value, and no hover starts inside a masked range. Only
+ * the load of the requesting document and the library are read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -79,6 +81,10 @@ public final class XiniHover implements HoverProvider {
     public Hover hover(@NotNull final FeatureContext context,
                        @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
         Objects.requireNonNull(context, "context");
+        final LibrarySites sites = LibrarySites.of(context);
+        if (sites != null) {
+            return sites.hover(offset);
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return null;
@@ -105,8 +111,15 @@ public final class XiniHover implements HoverProvider {
                 }
                 case Site.ItemUse use -> load.itemHover(use.item());
                 case Site.ItemName name -> load.itemHover(name.item());
-                case Site.VariantName variant -> load.itemHover(variant.item());
-                case Site.LocalName _, Site.BuiltInType _, Site.CallName _, Site.ModulePart _, Site.Wildcard _ -> null;
+                case Site.VariantName variant -> load.variantHover(variant);
+                case Site.BuiltInName name -> NavigationLoad.libraryHover(name.declaration(), name.minor());
+                case Site.BuiltInType type -> NavigationLoad.libraryHover(type.declaration(), 0);
+                case Site.FieldName field -> load.fieldHover(field);
+                case Site.MethodName method -> load.methodHover(method);
+                case Site.LocalName local -> HoverText.local(local, load.written(local));
+                case Site.ModulePart part -> HoverText.module(part);
+                case Site.CallName call -> call(load, call);
+                case Site.Wildcard _ -> null;
                 case Site.QuantityName name -> {
                     final Integer line = load.line(name.declaration().resource(), name.declaration().nameSpan());
                     yield line == null ? null : HoverText.quantity(name.declaration(), line);
@@ -114,8 +127,31 @@ public final class XiniHover implements HoverProvider {
                 case Site.UnitName unit -> HoverText.unit(unit);
                 case Site.BuiltInUnit unit -> HoverText.builtInUnit(unit);
             };
-            return text == null ? null : new Hover(range, Markup.plaintext(text));
+            if (text == null) {
+                return null;
+            }
+            final boolean library = site instanceof Site.BuiltInName || site instanceof Site.BuiltInType;
+            return new Hover(range, library ? Markup.markdown(text) : Markup.plaintext(text));
         }
+    }
+
+    /**
+     * Describes the function or check that a section declares.
+     *
+     * @param load the navigation load
+     * @param call the site of the name
+     * @return the text, or {@code null} for a call that the checker does not resolve
+     */
+    @Nullable
+    private static String call(@NotNull final NavigationLoad load, @NotNull final Site.CallName call) {
+        if (!call.declaration()) {
+            return null;
+        }
+        if (call.key() == null) {
+            final Integer line = load.line(call.file(), call.span());
+            return line == null ? null : HoverText.item("check", load.written(call), null, call.file(), line);
+        }
+        return load.functionHover(call.key(), call);
     }
 
     /**
@@ -129,7 +165,11 @@ public final class XiniHover implements HoverProvider {
     @Nullable
     private static String read(@NotNull final NavigationLoad load, @NotNull final ConfigurationTarget.Key target) {
         final List<Declaration> targets = load.readTargets(target);
-        return targets.isEmpty() ? "key " + target.path() : key(load, targets.getFirst());
+        if (!targets.isEmpty()) {
+            return key(load, targets.getFirst());
+        }
+        final Site function = load.function(target);
+        return function == null ? "key " + target.path() : load.functionHover(target.path(), function);
     }
 
     /**

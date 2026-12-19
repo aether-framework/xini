@@ -39,8 +39,9 @@ import java.util.Objects;
  *
  * <p>A key name goes to the occurrence it overrides, the next lower one of its chain, and has none when it is the
  * lowest; a section path goes to the other headers of the same path; an include path goes to the start of the file it
- * entered; a quantity type's name and a unit go to their declaration. Values, built-in units and refused includes have
- * none. Only the load of the requesting document is read.
+ * entered; a quantity type's name and a unit go to their declaration. A built-in function, method, constant,
+ * constructor or type goes to its declaration in the standard library, also from a text of the library itself. Values,
+ * built-in units and refused includes have none. Only the load of the requesting document and the library are read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -75,6 +76,10 @@ public final class XiniDefinition implements DefinitionProvider {
     public List<NavigationTarget> definition(@NotNull final FeatureContext context,
                                              @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
         Objects.requireNonNull(context, "context");
+        final LibrarySites sites = LibrarySites.of(context);
+        if (sites != null) {
+            return sites.definition(context, offset);
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return List.of();
@@ -84,6 +89,7 @@ public final class XiniDefinition implements DefinitionProvider {
                 return List.of();
             }
             final List<FileRange> targets = new ArrayList<>();
+            NavigationTarget library = null;
             switch (site) {
                 case Site.KeyName name -> {
                     final List<Declaration> lower = load.lower(name.declaration());
@@ -139,13 +145,27 @@ public final class XiniDefinition implements DefinitionProvider {
                 case Site.BuiltInUnit _ -> {
                     // A built-in unit has no declaration in any file.
                 }
-                case Site.VariantName _, Site.LocalName _, Site.BuiltInType _, Site.CallName _, Site.ModulePart _,
-                     Site.Wildcard _ -> {
-                    // Variants, locals, built-in types, call names, module paths and wildcards are not navigation
-                    // targets yet.
+                case Site.BuiltInName name -> library = NavigationLoad.library(context, name.declaration());
+                case Site.BuiltInType type -> library = NavigationLoad.library(context, type.declaration());
+                case Site.FieldName _, Site.MethodName _, Site.VariantName _, Site.LocalName _ -> {
+                    final Site declaration = load.declared(site);
+                    if (declaration != null && !declaration.span().equals(site.span())) {
+                        targets.add(load.load().locate(declaration.span()));
+                    }
+                }
+                case Site.ModulePart part -> {
+                    if (part.target() != null) {
+                        targets.add(load.start(part.target()));
+                    }
+                }
+                case Site.CallName _, Site.Wildcard _ -> {
+                    // The name of a section function or check is the definition; a wildcard names nothing.
                 }
             }
             final List<NavigationTarget> result = new ArrayList<>();
+            if (library != null) {
+                result.add(library);
+            }
             for (final FileRange target : targets) {
                 if (target != null) {
                     result.add(NavigationTarget.of(target.file(), target.range()));
@@ -166,6 +186,10 @@ public final class XiniDefinition implements DefinitionProvider {
                              @NotNull final List<FileRange> targets) {
         for (final Declaration occurrence : load.readTargets(target)) {
             targets.add(load.name(occurrence.resource(), occurrence.keySpan()));
+        }
+        final Site function = targets.isEmpty() ? load.function(target) : null;
+        if (function != null) {
+            targets.add(load.load().locate(function.span()));
         }
     }
 }

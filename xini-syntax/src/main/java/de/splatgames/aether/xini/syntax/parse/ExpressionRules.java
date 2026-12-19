@@ -337,10 +337,24 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     ExpressionRules(@NotNull final Parser parser, @NotNull final LineContext line,
                     final int maxConditionNesting) {
+        this(parser, line, maxConditionNesting, false);
+    }
+
+    /**
+     * Creates expression rules that optionally accept the declaration forms of library files.
+     *
+     * @param parser parser to drive
+     * @param line shared physical-line state
+     * @param maxConditionNesting configured condition nesting limit
+     * @param library whether the forms of library files are accepted
+     * @throws NullPointerException if {@code parser} or {@code line} is {@code null}
+     */
+    ExpressionRules(@NotNull final Parser parser, @NotNull final LineContext line,
+                    final int maxConditionNesting, final boolean library) {
         super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
         this.line = Objects.requireNonNull(line, "line");
         this.maxConditionNesting = Math.min(maxConditionNesting, parser.options().maxNesting() - 1);
-        this.context = new ScriptContext(parser, line);
+        this.context = new ScriptContext(parser, line, library);
         this.patterns = new PatternRules(parser, this.context);
         this.scriptTypes = new ScriptTypeRules(parser, this.context);
         this.blocks = new BlockRules(parser, this.context, this, this.patterns, this.scriptTypes);

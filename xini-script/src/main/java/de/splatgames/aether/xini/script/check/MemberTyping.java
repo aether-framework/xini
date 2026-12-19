@@ -352,7 +352,9 @@ final class MemberTyping {
     // ---------------------------------------------------------------------------------------- method calls
 
     /**
-     * Types a method call. The methods of a struct or an enum are found here, those of other types are built in.
+     * Types a method call. The methods that a struct or an enum declares are found here, all others are built in.
+     *
+     * <p>A declared method hides a built-in one of the same name, also when it has no {@code self}.
      *
      * @param view the call
      * @param span its span
@@ -388,10 +390,13 @@ final class MemberTyping {
         }
         final String name = ScriptIdentifiers.normalize(token.text());
         final TypeTable.MethodType method = this.types.method(owner, name);
+        if (method == null && this.checker.builtins().hasMethod(type, name)) {
+            return this.checker.builtins().method(this, view, token, receiver, type, span);
+        }
         if (method == null || !method.hasSelf()) {
             this.checker.inferAll(arguments, 0);
             if (method == null) {
-                this.reports.noMember(token.span(), name, this.inference.show(type));
+                this.checker.builtins().reportMissing(token, name, type);
             } else {
                 this.reports.wrongKind(token.span(), "method", "associated function", name);
             }

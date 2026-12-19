@@ -350,6 +350,7 @@ experimental public final class de.splatgames.aether.xini.store.export.ExportDoc
     public method runsScript(): boolean
     public method sections(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
     public method toString(): java.lang.String
+    public method versionMinor(): int
 
 experimental public final class de.splatgames.aether.xini.store.export.ExportEntry @ApiStatus.Experimental
     public method content(): ExportContent

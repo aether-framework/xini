@@ -172,6 +172,8 @@ class ItemChecksTest {
     @Test
     @DisplayName("the methods that a path can end on are the built-in methods of a section")
     void sectionMethods() {
-        assertThat(ReadCollector.SECTION_METHODS).containsExactlyInAnyOrder("keys", "sections", "has", "get");
+        assertThat(ReadCollector.sectionMethods(0)).containsExactlyInAnyOrder("keys", "sections", "has", "get");
+        assertThat(ReadCollector.sectionMethods(1)).containsExactlyInAnyOrder("keys", "sections", "has", "get",
+                "to_string", "type_name");
     }
 }

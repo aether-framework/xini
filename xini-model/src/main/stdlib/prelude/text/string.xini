@@ -1,0 +1,448 @@
+#xini 1.1
+#module xini.prelude
+//! Text.
+
+script {
+    /// A text: a sequence of Unicode characters that never changes.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// host: string = "example.org"
+    /// url = ${ "https://\{self.host}" } # "https://example.org"
+    /// ```
+    #[intrinsic]
+    pub type string;
+
+    impl string {
+        /// Returns the number of characters.
+        ///
+        /// A character is a Unicode scalar value. Some emoji count as several: `"👍"` has the length 1, `"👍🏽"` the
+        /// length 2.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.len() } # 5
+        /// ```
+        ///
+        /// @return the number of characters
+        #[intrinsic]
+        fn len(self) -> int;
+
+        /// Returns whether the text has no characters.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = ""
+        /// result = ${ self.s.is_empty() } # true
+        /// ```
+        ///
+        /// @return `true` for `""`
+        #[intrinsic]
+        fn is_empty(self) -> bool;
+
+        /// Returns the character at position `i`, or `None` when the text has no such position.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.char_at(1).unwrap_or("?") } # "e"
+        /// ```
+        ///
+        /// @param i the position, counted from `0`
+        /// @return the character, or `None`
+        #[intrinsic]
+        fn char_at(self, i: int) -> char?;
+
+        /// Returns the characters as a list.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + elements of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.chars().len() } # 5
+        /// ```
+        ///
+        /// @return a new list of the characters, in order
+        #[intrinsic]
+        fn chars(self) -> List<char>;
+
+        /// Returns the characters from position `start` up to, but not including, position `end`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.substring(1, 3) } # "el"
+        /// ```
+        ///
+        /// @param start the position of the first character taken
+        /// @param end the position after the last character taken
+        /// @return the part of the text
+        /// @trap XINI3004 when `end` lies outside `0` to the length, or `start` outside `0` to `end`
+        #[intrinsic]
+        fn substring(self, start: int, end: int) -> string;
+
+        /// Returns whether the text contains `s`. Every text contains `""`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.contains("ell") } # true
+        /// ```
+        ///
+        /// @param s the text to look for
+        /// @return `true` when `s` occurs
+        #[intrinsic]
+        fn contains(self, s: string) -> bool;
+
+        /// Returns whether the text begins with `s`. Every text begins with `""`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.starts_with("He") } # true
+        /// ```
+        ///
+        /// @param s the text to look for
+        /// @return `true` when `s` stands at the start
+        #[intrinsic]
+        fn starts_with(self, s: string) -> bool;
+
+        /// Returns whether the text ends with `s`. Every text ends with `""`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.ends_with("lo") } # true
+        /// ```
+        ///
+        /// @param s the text to look for
+        /// @return `true` when `s` stands at the end
+        #[intrinsic]
+        fn ends_with(self, s: string) -> bool;
+
+        /// Returns the position at which `s` occurs first, or `None` when it does not occur.
+        ///
+        /// `""` is found at position `0`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.find("l").unwrap_or(-1) } # 2
+        /// ```
+        ///
+        /// @param s the text to look for
+        /// @return the position, counted from `0`, or `None`
+        #[intrinsic]
+        fn find(self, s: string) -> int?;
+
+        /// Returns whether the whole text matches `pattern`.
+        ///
+        /// In a pattern `*` stands for any text, `?` for one character and `[a-z_]` for one of the listed characters.
+        /// `[*]` matches a star itself. Upper and lower case differ, and `*` matches `/` and the empty text as well.
+        ///
+        /// Cost: steps (1 + units of the text) * (1 + units of the pattern); allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "api.example.org"
+        /// result = ${ self.s.matches_glob("*.example.org") } # true
+        /// ```
+        ///
+        /// @param pattern the pattern
+        /// @return `true` when the whole text matches
+        /// @trap XINI3009 when the pattern is malformed, such as `[` without `]` or `[z-a]`, or negates a class, as
+        /// `[!a]` and `[^a]` do
+        #[intrinsic]
+        fn matches_glob(self, pattern: string) -> bool;
+
+        /// Returns the text with every occurrence of `from` replaced by `to`.
+        ///
+        /// It searches from left to right and goes on behind each match, so `"aaa".replace("aa", "b")` gives `"ba"`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.replace("l", "L") } # "HeLLo"
+        /// ```
+        ///
+        /// @param from the text to look for
+        /// @param to the text to put in its place
+        /// @return the new text
+        /// @trap XINI3009 when `from` is empty
+        #[intrinsic]
+        fn replace(self, from: string, to: string) -> string;
+
+        /// Returns the text without white space at both ends.
+        ///
+        /// White space is every character for which [char::is_whitespace] is `true`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "  a b  "
+        /// result = ${ self.s.trim() } # "a b"
+        /// ```
+        ///
+        /// @return the text without white space at its ends
+        /// @see char::is_whitespace
+        #[intrinsic]
+        fn trim(self) -> string;
+
+        /// Returns the text without the white space at its start.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "  a  "
+        /// result = ${ self.s.trim_start() } # "a  "
+        /// ```
+        ///
+        /// @return the text without white space at its start
+        /// @see string::trim
+        #[intrinsic]
+        fn trim_start(self) -> string;
+
+        /// Returns the text without the white space at its end.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "  a  "
+        /// result = ${ self.s.trim_end() } # "  a"
+        /// ```
+        ///
+        /// @return the text without white space at its end
+        /// @see string::trim
+        #[intrinsic]
+        fn trim_end(self) -> string;
+
+        /// Returns the text in upper case, by the rules of Unicode and not of a language.
+        ///
+        /// The result can be longer: `"ß"` becomes `"SS"`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.to_upper() } # "HELLO"
+        /// ```
+        ///
+        /// @return the text in upper case
+        #[intrinsic]
+        fn to_upper(self) -> string;
+
+        /// Returns the text in lower case, by the rules of Unicode and not of a language.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "Hello"
+        /// result = ${ self.s.to_lower() } # "hello"
+        /// ```
+        ///
+        /// @return the text in lower case
+        #[intrinsic]
+        fn to_lower(self) -> string;
+
+        /// Returns the text `n` times in a row.
+        ///
+        /// Cost: steps 1 + result length; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "ab"
+        /// result = ${ self.s.repeat(3) } # "ababab"
+        /// ```
+        ///
+        /// @param n how often
+        /// @return the repeated text, `""` for `0`
+        /// @trap XINI3009 when `n` is negative
+        #[intrinsic]
+        fn repeat(self, n: int) -> string;
+
+        /// Puts `fill` in front of the text until it has `n` characters.
+        ///
+        /// A text that is long enough stays as it is.
+        ///
+        /// Cost: steps 1 + result length; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "7"
+        /// result = ${ self.s.pad_start(3, "0") } # "007"
+        /// ```
+        ///
+        /// @param n the length to reach
+        /// @param fill the character to add
+        /// @return a text of at least `n` characters
+        #[intrinsic]
+        fn pad_start(self, n: int, fill: char) -> string;
+
+        /// Puts `fill` behind the text until it has `n` characters.
+        ///
+        /// A text that is long enough stays as it is.
+        ///
+        /// Cost: steps 1 + result length; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "7"
+        /// result = ${ self.s.pad_end(3, ".") } # "7.."
+        /// ```
+        ///
+        /// @param n the length to reach
+        /// @param fill the character to add
+        /// @return a text of at least `n` characters
+        #[intrinsic]
+        fn pad_end(self, n: int, fill: char) -> string;
+
+        /// Cuts the text at every `sep` and returns the parts without it.
+        ///
+        /// Two separators in a row give an empty part between them, and one at the start or end an empty part there. An
+        /// empty text gives one empty part.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + elements + UTF-16 length of the elements.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "a,b,,c"
+        /// result = ${ self.s.split(",") } # ["a", "b", "", "c"]
+        /// ```
+        ///
+        /// @param sep the text to cut at
+        /// @return a new list with at least one part
+        /// @trap XINI3009 when `sep` is empty
+        #[intrinsic]
+        fn split(self, sep: string) -> List<string>;
+
+        /// Returns the lines of the text, without their line breaks.
+        ///
+        /// A line ends with `\n` or `\r\n`. A line break at the end of the text starts no further line, and an empty
+        /// text has no lines.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + elements + UTF-16 length of the elements.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "a\nb"
+        /// result = ${ self.s.lines() } # ["a", "b"]
+        /// ```
+        ///
+        /// @return a new list of the lines
+        #[intrinsic]
+        fn lines(self) -> List<string>;
+
+        /// Reads the text as a value of the type `R`.
+        ///
+        /// `R` is an integer type, `float`, `double`, `bool`, `char`, `duration`, `size` or a quantity type. The text
+        /// must be written as a file would write it for a key of that type, a character without quotes. Nothing is
+        /// trimmed or repaired, and a number outside the range of `R` gives `Err`. So does a text of more than 4096
+        /// UTF-16 units.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 2 + UTF-16 length of an error.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// s: string = "8080"
+        /// result = ${ self.s.parse<int>().unwrap_or(0) } # 8080
+        /// ```
+        ///
+        /// @return `Ok` with the value, or `Err` with the reason
+        #[intrinsic]
+        fn parse<R: parsable>(self) -> Result<R, string>;
+    }
+}

@@ -31,8 +31,9 @@ import java.util.Objects;
  * it knows and leaves any other type uncoloured. Units therefore take the colour of a static {@code enumMember}, the type the
  * server names as their fallback, with the modifier {@code static}: the colour of an enum constant, distinct from
  * the colour of key reads. The server's other custom types are {@code module}, a name of the module path in front
- * of {@code ::}, which falls back to {@code namespace}, and {@code wildcard}, a {@code _} in a script, which falls
- * back to {@code variable}; {@link XiniColors} gives both their own keys. The client's own token-type list only
+ * of {@code ::}, which falls back to {@code namespace}, {@code wildcard}, a {@code _} in a script, and {@code field},
+ * a field of a struct or enum variant, which both fall back to {@code variable}; {@link XiniColors} gives each its own
+ * key. The client's own token-type list only
  * advertises the types in the client capabilities, so the custom types are appended there and their positions do not
  * matter.
  *
@@ -88,10 +89,22 @@ final class XiniTokenTypes {
     static final String WILDCARD_FALLBACK = "variable";
 
     /**
+     * Semantic token type the server assigns to a field of a struct or enum variant.
+     */
+    @NotNull
+    static final String FIELD = "field";
+
+    /**
+     * Standard token type whose colour fields take where no XINI key applies; {@code property} is the colour of keys.
+     */
+    @NotNull
+    static final String FIELD_FALLBACK = "variable";
+
+    /**
      * The custom token types in the order they are appended.
      */
     @NotNull
-    private static final @Unmodifiable List<String> CUSTOM = List.of(UNIT, MODULE, WILDCARD);
+    private static final @Unmodifiable List<String> CUSTOM = List.of(UNIT, MODULE, WILDCARD, FIELD);
 
     /**
      * Prevents construction of the stateless token-type functions.
@@ -103,8 +116,8 @@ final class XiniTokenTypes {
      * Returns the standard token types followed by the custom XINI types that are not already among them.
      *
      * @param standard token types the platform client advertises, in its order
-     * @return an unmodifiable copy of {@code standard} with {@code unit}, {@code module} and {@code wildcard}
-     *         appended where not already present
+     * @return an unmodifiable copy of {@code standard} with {@code unit}, {@code module}, {@code wildcard} and
+     *         {@code field} appended where not already present
      * @throws NullPointerException if {@code standard} or one of its elements is {@code null}
      */
     @NotNull
@@ -125,7 +138,7 @@ final class XiniTokenTypes {
      *
      * @param tokenType token type from the server's legend
      * @return {@code enumMember} for {@code unit}, {@code namespace} for {@code module}, {@code variable} for
-     *         {@code wildcard}, otherwise {@code tokenType} itself
+     *         {@code wildcard} and {@code field}, otherwise {@code tokenType} itself
      * @throws NullPointerException if {@code tokenType} is {@code null}
      */
     @NotNull
@@ -135,6 +148,7 @@ final class XiniTokenTypes {
             case UNIT -> UNIT_FALLBACK;
             case MODULE -> MODULE_FALLBACK;
             case WILDCARD -> WILDCARD_FALLBACK;
+            case FIELD -> FIELD_FALLBACK;
             default -> tokenType;
         };
     }

@@ -694,11 +694,27 @@ final class CheckSupport {
                 load.evaluator().get(XiniScriptQueries.SCOPES, load.key()),
                 load.evaluator().get(XiniScriptQueries.TYPE_TABLE, load.key()), symbols,
                 load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, fileKey), diagnostics, budget)
-                .withExterns(load.evaluator().get(XiniScriptQueries.EXTERN_DECLARATIONS, fileKey));
+                .withExterns(load.evaluator().get(XiniScriptQueries.EXTERN_DECLARATIONS, fileKey))
+                .withMinor(load.evaluator().get(XiniModelQueries.HEADER, fileKey).versionMinor());
         return new Prepared(source, declaration.symbol(), view, diagnostics, environment,
                 load.evaluator().accumulated(XiniScriptQueries.SCRIPT_SYNTAX, fileKey, Accumulator.DIAGNOSTICS)
                         .stream().filter(item -> item.severity() == Severity.ERROR)
                         .map(item -> Objects.requireNonNull(item.code(), "code").id()).toList());
+    }
+
+    /**
+     * Checks a function of a file with the marker {@code #xini 1.1}.
+     *
+     * @param declarations item declarations placed before the function
+     * @param parameters the parameter list without parentheses
+     * @param result the result type
+     * @param body the statements and tail of the body
+     * @return the outcome
+     */
+    @NotNull
+    static Outcome newer(@NotNull final String declarations, @NotNull final String parameters,
+                         @NotNull final String result, @NotNull final String body) {
+        return run(wrap(declarations, parameters, result, body).replace("#xini 1\n", "#xini 1.1\n"), NAME);
     }
 
     /**

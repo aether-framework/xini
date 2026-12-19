@@ -22,6 +22,9 @@
     "Programming Languages"
   ],
   "main": "./out/extension.js",
+  "activationEvents": [
+    "onFileSystem:xini"
+  ],
   "contributes": {
     "languages": [
       {
@@ -48,6 +51,11 @@
         "id": "unit",
         "superType": "enumMember",
         "description": "A unit of a quantity type."
+      },
+      {
+        "id": "field",
+        "superType": "variable",
+        "description": "A field of a struct or enum variant."
       }
     ],
     "configuration": {

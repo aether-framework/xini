@@ -82,10 +82,10 @@ public interface ExportSink {
      * Returns the flattened-XINI sink.
      *
      * <p>The text is a XINI file that loads to the same paths, types and values without includes, symbols or
-     * conditionals: a {@code #xini 1} header, one {@code unit} declaration per quantity type in use, the keys that lie
-     * before the first section, then one block per section. Each key carries its modifiers, its type annotation and
-     * its value in the canonical spelling. A value that has no spelling in a file, such as a named type, is refused
-     * with {@code XINI4103}.
+     * conditionals: a {@code #xini 1} header, or that of a newer minor version when a script text needs it, one
+     * {@code unit} declaration per quantity type in use, the keys that lie before the first section,
+     * then one block per section. Each key carries its modifiers, its type annotation and its value in the canonical
+     * spelling. A value that has no spelling in a file, such as a named type, is refused with {@code XINI4103}.
      *
      * @return the flattened-XINI sink
      */

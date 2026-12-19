@@ -355,6 +355,33 @@ public final class XiniSymbols {
     }
 
     /**
+     * Replaces the minor language version that the built-in symbol {@code xini.minor} tells.
+     *
+     * <p>A table describes minor version 0 until a file names another one. All other symbols stay as they are, and a
+     * host definition of {@code xini.minor} still hides the built-in one.
+     *
+     * @param minor minor version that the header of the file names
+     * @return a table with that version, or this table if it already has it
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    @NotNull
+    @Contract(pure = true)
+    public XiniSymbols withMinor(@Range(from = 0, to = Integer.MAX_VALUE) final int minor) {
+        if (minor < 0) {
+            throw new IllegalArgumentException("minor must not be negative: " + minor);
+        }
+        final SymbolValue version = SymbolValue.ofLong(minor);
+        if (version.equals(this.builtIns.get("xini.minor"))) {
+            return this;
+        }
+        final Map<String, SymbolValue> replaced = new TreeMap<>(this.builtIns);
+        replaced.put("xini.minor", version);
+        return new XiniSymbols(this.file, this.undefined, this.host, this.overridable, replaced);
+    }
+
+    /**
      * Creates a mutable host-layer builder retaining this table's host grants and pinned platform.
      *
      * <p>File definitions and removals are intentionally omitted because builders describe host input.

@@ -1,0 +1,606 @@
+#xini 1.1
+#module xini.prelude
+//! The eight integer types. Arithmetic never mixes two of them; [numeric::to] converts from one to another.
+
+script {
+    /// A whole number from -128 to 127.
+    ///
+    /// Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: i8 = 7
+    /// next = ${ self.x + 1 } # 8
+    /// ```
+    #[intrinsic]
+    pub type i8;
+
+    /// A whole number from -32,768 to 32,767.
+    ///
+    /// Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: i16 = 7
+    /// next = ${ self.x + 1 } # 8
+    /// ```
+    #[intrinsic]
+    pub type i16;
+
+    /// A whole number from -2,147,483,648 to 2,147,483,647.
+    ///
+    /// Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: int = 7
+    /// next = ${ self.x + 1 } # 8
+    /// ```
+    #[intrinsic]
+    pub type int;
+
+    /// A whole number from -9,223,372,036,854,775,808 to 9,223,372,036,854,775,807.
+    ///
+    /// Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: long = 7
+    /// next = ${ self.x + 1 } # 8L
+    /// ```
+    #[intrinsic]
+    pub type long;
+
+    /// A whole number from 0 to 255.
+    ///
+    /// Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: u8 = 7
+    /// next = ${ self.x + 1 } # 8
+    /// ```
+    #[intrinsic]
+    pub type u8;
+
+    /// A whole number from 0 to 65,535.
+    ///
+    /// Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: u16 = 7
+    /// next = ${ self.x + 1 } # 8
+    /// ```
+    #[intrinsic]
+    pub type u16;
+
+    /// A whole number from 0 to 4,294,967,295.
+    ///
+    /// Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: u32 = 7
+    /// next = ${ self.x + 1 } # 8
+    /// ```
+    #[intrinsic]
+    pub type u32;
+
+    /// A whole number from 0 to 18,446,744,073,709,551,615.
+    ///
+    /// Arithmetic that leaves the range traps with `XINI3001`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// x: u64 = 7
+    /// next = ${ self.x + 1 } # 8
+    /// ```
+    #[intrinsic]
+    pub type u64;
+
+    /// The width name of `int`; both names mean the same type.
+    pub type i32 = int;
+
+    /// The width name of `long`; both names mean the same type.
+    pub type i64 = long;
+
+    impl<T: integer> T {
+        /// The smallest value of the type.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ int::MIN } # -2147483648
+        /// ```
+        #[intrinsic]
+        const MIN: Self;
+
+        /// The largest value of the type.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ u16::MAX } # 65535
+        /// ```
+        #[intrinsic]
+        const MAX: Self;
+
+        /// The number of bits of the type.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ u16::BITS } # 16
+        /// ```
+        #[intrinsic]
+        const BITS: u32;
+
+        /// Returns the value without its sign.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = -7
+        /// result = ${ self.n.abs() } # 7
+        /// ```
+        ///
+        /// @return the absolute value
+        /// @trap XINI3001 for the smallest value of a signed type, whose absolute value the type cannot hold
+        #[intrinsic]
+        fn abs(self) -> Self;
+
+        /// Returns `-1` for a negative number, `0` for zero and `1` for a positive number.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = -7
+        /// result = ${ self.n.signum() } # -1
+        /// ```
+        ///
+        /// @return the sign as a number
+        #[intrinsic]
+        fn signum(self) -> Self;
+
+        /// Returns the value raised to the power `exp`.
+        ///
+        /// The exponent `0` gives `1`, also for the value `0`.
+        ///
+        /// Cost: steps 1 + bits of the exponent; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 2
+        /// result = ${ self.n.pow(10) } # 1024
+        /// ```
+        ///
+        /// @param exp the exponent
+        /// @return the power
+        /// @trap XINI3001 when the result leaves the range of the type
+        /// @see integer::checked_pow
+        #[intrinsic]
+        fn pow(self, exp: u32) -> Self;
+
+        /// Divides and rounds down, toward the smaller number.
+        ///
+        /// The operator `/` rounds toward zero instead: `-7 / 2` is `-3`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = -7
+        /// result = ${ self.n.div_floor(2) } # -4
+        /// ```
+        ///
+        /// @param other the divisor
+        /// @return the quotient, rounded down
+        /// @trap XINI3002 when `other` is `0`
+        /// @trap XINI3001 for the smallest value of a signed type divided by `-1`
+        #[intrinsic]
+        fn div_floor(self, other: Self) -> Self;
+
+        /// Returns the remainder that belongs to [integer::div_floor]. It is `0` or has the sign of `other`.
+        ///
+        /// The operator `%` gives a remainder with the sign of the dividend instead: `-7 % 3` is `-1`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = -7
+        /// result = ${ self.n.rem_floor(3) } # 2
+        /// ```
+        ///
+        /// @param other the divisor
+        /// @return the remainder
+        /// @trap XINI3002 when `other` is `0`
+        #[intrinsic]
+        fn rem_floor(self, other: Self) -> Self;
+
+        /// Returns the sum, or `None` when it leaves the range of the type.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: u8 = 250
+        /// result = ${ self.n.checked_add(10).is_none() } # true
+        /// ```
+        ///
+        /// @param other the number to add
+        /// @return the sum, or `None`
+        #[intrinsic]
+        fn checked_add(self, other: Self) -> Self?;
+
+        /// Returns the difference, or `None` when it leaves the range of the type.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: u8 = 3
+        /// result = ${ self.n.checked_sub(5).is_none() } # true
+        /// ```
+        ///
+        /// @param other the number to subtract
+        /// @return the difference, or `None`
+        #[intrinsic]
+        fn checked_sub(self, other: Self) -> Self?;
+
+        /// Returns the product, or `None` when it leaves the range of the type.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: u8 = 100
+        /// result = ${ self.n.checked_mul(3).is_none() } # true
+        /// ```
+        ///
+        /// @param other the number to multiply by
+        /// @return the product, or `None`
+        #[intrinsic]
+        fn checked_mul(self, other: Self) -> Self?;
+
+        /// Returns the quotient, rounded toward zero, or `None` when `other` is `0` or the quotient leaves the range
+        /// of the type.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 7
+        /// result = ${ self.n.checked_div(0).unwrap_or(-1) } # -1
+        /// ```
+        ///
+        /// @param other the divisor
+        /// @return the quotient, or `None`
+        #[intrinsic]
+        fn checked_div(self, other: Self) -> Self?;
+
+        /// Returns the remainder, with the sign of the dividend, or `None` when `other` is `0`.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 7
+        /// result = ${ self.n.checked_rem(4).unwrap_or(-1) } # 3
+        /// ```
+        ///
+        /// @param other the divisor
+        /// @return the remainder, or `None`
+        #[intrinsic]
+        fn checked_rem(self, other: Self) -> Self?;
+
+        /// Returns the number with the other sign, or `None` when the type cannot hold it.
+        ///
+        /// For an unsigned type only `0` has a result.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 7
+        /// result = ${ self.n.checked_neg().unwrap_or(0) } # -7
+        /// ```
+        ///
+        /// @return the negated number, or `None`
+        #[intrinsic]
+        fn checked_neg(self) -> Self?;
+
+        /// Returns the value raised to the power `exp`, or `None` when the result leaves the range of the type.
+        ///
+        /// Cost: steps 1 + bits of the exponent; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 10
+        /// result = ${ self.n.checked_pow(10).is_none() } # true
+        /// ```
+        ///
+        /// @param exp the exponent
+        /// @return the power, or `None`
+        #[intrinsic]
+        fn checked_pow(self, exp: u32) -> Self?;
+
+        /// Returns the value with its bits moved `n` places to the left, or `None` when `n` is not smaller than the
+        /// number of bits.
+        ///
+        /// Bits that leave the type are lost.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 1
+        /// result = ${ self.n.checked_shl(4).unwrap_or(0) } # 16
+        /// ```
+        ///
+        /// @param n the number of places
+        /// @return the moved value, or `None`
+        #[intrinsic]
+        fn checked_shl(self, n: u32) -> Self?;
+
+        /// Returns the value with its bits moved `n` places to the right, or `None` when `n` is not smaller than the
+        /// number of bits.
+        ///
+        /// A signed type keeps its sign.
+        ///
+        /// Cost: steps 1; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 16
+        /// result = ${ self.n.checked_shr(2).unwrap_or(0) } # 4
+        /// ```
+        ///
+        /// @param n the number of places
+        /// @return the moved value, or `None`
+        #[intrinsic]
+        fn checked_shr(self, n: u32) -> Self?;
+
+        /// Returns how many bits are set.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// flags: u8 = 0b0000_1100
+        /// result = ${ self.flags.count_ones() } # 2
+        /// ```
+        ///
+        /// @return the number of set bits
+        #[intrinsic]
+        fn count_ones(self) -> u32;
+
+        /// Returns how many bits are not set.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// flags: u8 = 0b0000_1100
+        /// result = ${ self.flags.count_zeros() } # 6
+        /// ```
+        ///
+        /// @return the number of bits that are not set
+        #[intrinsic]
+        fn count_zeros(self) -> u32;
+
+        /// Returns how many bits above the highest set bit are not set.
+        ///
+        /// For `0` this is the number of bits of the type.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// flags: u8 = 0b0000_1100
+        /// result = ${ self.flags.leading_zeros() } # 4
+        /// ```
+        ///
+        /// @return the number of leading zero bits
+        #[intrinsic]
+        fn leading_zeros(self) -> u32;
+
+        /// Returns how many bits below the lowest set bit are not set.
+        ///
+        /// For `0` this is the number of bits of the type.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// flags: u8 = 0b0000_1100
+        /// result = ${ self.flags.trailing_zeros() } # 2
+        /// ```
+        ///
+        /// @return the number of trailing zero bits
+        #[intrinsic]
+        fn trailing_zeros(self) -> u32;
+
+        /// Moves the bits `n` places to the left. Bits that leave on the left come back on the right.
+        ///
+        /// Any `n` is allowed; a full turn changes nothing.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// b: u8 = 0b1000_0001
+        /// result = ${ self.b.rotate_left(1) } # 3
+        /// ```
+        ///
+        /// @param n the number of places
+        /// @return the rotated value
+        #[intrinsic]
+        fn rotate_left(self, n: u32) -> Self;
+
+        /// Moves the bits `n` places to the right. Bits that leave on the right come back on the left.
+        ///
+        /// Any `n` is allowed; a full turn changes nothing.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// b: u8 = 0b0000_0011
+        /// result = ${ self.b.rotate_right(1) } # 129
+        /// ```
+        ///
+        /// @param n the number of places
+        /// @return the rotated value
+        #[intrinsic]
+        fn rotate_right(self, n: u32) -> Self;
+
+        /// Returns the value with its bytes in reverse order.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: u16 = 0x1234
+        /// result = ${ self.n.swap_bytes() == 0x3412 } # true
+        /// ```
+        ///
+        /// @return the value with reversed bytes
+        #[intrinsic]
+        fn swap_bytes(self) -> Self;
+
+        /// Writes the number in the number system with the base `radix`, with lower-case letters and no prefix.
+        ///
+        /// Cost: steps 1; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 255
+        /// result = ${ self.n.to_string_radix(16) } # "ff"
+        /// ```
+        ///
+        /// @param radix the base, from `2` to `36`
+        /// @return the digits, with `-` for a negative number
+        /// @trap XINI3009 when `radix` is not in `2` to `36`
+        #[intrinsic]
+        fn to_string_radix(self, radix: int) -> string;
+
+        /// Converts to another integer type and keeps only the bits that fit.
+        ///
+        /// Use it for bit patterns. For a number [numeric::to] or [numeric::saturating_to] is the better choice.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 300
+        /// result = ${ self.n.wrapping_to<u8>() } # 44
+        /// ```
+        ///
+        /// @return the low bits as a value of `R`
+        #[intrinsic]
+        fn wrapping_to<R: integer>(self) -> R;
+    }
+}

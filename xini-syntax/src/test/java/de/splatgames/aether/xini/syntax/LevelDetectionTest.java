@@ -89,7 +89,7 @@ final class LevelDetectionTest {
             assertThat(diagnostic.anchorSpan().start()).isZero();
             assertThat(diagnostic.anchorSpan().end()).isEqualTo(7);
             assertThat(diagnostic.message().toPlainString())
-                    .isEqualTo("unsupported XINI version `2`; this library supports up to `1`");
+                    .isEqualTo("unsupported XINI version `2`; this library supports up to `1.1`");
         });
         assertThat(malformed.diagnostics(unit.id())).singleElement().satisfies(diagnostic -> {
             assertThat(diagnostic.code().id()).isEqualTo("XINI0002");
@@ -101,6 +101,21 @@ final class LevelDetectionTest {
             assertThat(diagnostic.anchorSpan().start()).isZero();
             assertThat(diagnostic.anchorSpan().end()).isEqualTo(17);
         });
+    }
+
+    /**
+     * Accepts the highest supported minor version and rejects the next one.
+     */
+    @Test
+    @DisplayName("version 1.1 is supported and version 1.2 is not")
+    void highestMinorVersion() {
+        final SourceUnit highest = SourceUnit.standalone(SourceText.of("a.ini", "#xini 1.1\n"));
+        final SourceUnit next = SourceUnit.standalone(SourceText.of("a.ini", "#xini 1.2\n"));
+
+        assertThat(XiniLanguage.detectLevel(highest.text(), null, "a.ini").level()).isEqualTo(XiniLevel.XINI);
+        assertThat(XiniLanguage.detectLevel(highest.text(), null, "a.ini").diagnostics(highest.id())).isEmpty();
+        assertThat(XiniLanguage.detectLevel(next.text(), null, "a.ini").diagnostics(next.id())).singleElement()
+                .satisfies(diagnostic -> assertThat(diagnostic.code().id()).isEqualTo("XINI0001"));
     }
 
     @Test
@@ -142,7 +157,7 @@ final class LevelDetectionTest {
                 .containsExactly("XINI0002");
         assertThat(XiniLanguage.detectLevel(unsupportedUnit.text(), null, "a.ini").diagnostics(unsupportedUnit.id()))
                 .singleElement().satisfies(diagnostic -> assertThat(diagnostic.message().toPlainString())
-                        .isEqualTo("unsupported XINI version `1.4`; this library supports up to `1`"));
+                        .isEqualTo("unsupported XINI version `1.4`; this library supports up to `1.1`"));
     }
 
     @Test

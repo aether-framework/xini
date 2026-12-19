@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -183,6 +184,28 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
         checkLimits(maxConditionalNesting, maxConditionNesting);
         return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
                 ItemRules.SCRIPTS_WHEN_HEADER_ALLOWS);
+    }
+
+    /**
+     * Returns a XINI grammar factory for the files of the standard library.
+     *
+     * <p>Every script body is structured, and the declaration forms that only library files use are accepted.
+     *
+     * @param maxConditionalNesting maximum number of open conditional groups, from 1 through 512
+     * @param maxConditionNesting maximum parenthesis and prefix nesting in one condition, from 1 through 512
+     * @return an immutable factory that creates one grammar per parser
+     * @throws IllegalArgumentException if either limit lies outside 1 through 512
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    @Contract(pure = true)
+    public static Function<Parser, XiniGrammar> xiniLibrary(
+            @Range(from = 1, to = 512) final int maxConditionalNesting,
+            @Range(from = 1, to = 512) final int maxConditionNesting) {
+        checkLimits(maxConditionalNesting, maxConditionNesting);
+        return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
+                ItemRules.SCRIPTS_LIBRARY);
     }
 
     /**
