@@ -272,16 +272,33 @@ public final class BuiltinSignatures {
     }
 
     /**
-     * Finds a free function.
+     * Finds a free function of the first minor version, as {@link #member(CheckType, String)} does for methods.
      *
      * @param name the function name
-     * @return the function, or {@code null} when there is none of this name
+     * @return the function, or {@code null} when there is none of this name in minor version 0
      * @throws NullPointerException if {@code name} is {@code null}
      */
     @Nullable
     public BuiltinSignature function(@NotNull final String name) {
-        return this.callables.getOrDefault(BuiltinSignature.Receiver.PRELUDE, Map.of())
+        return this.function(name, 0);
+    }
+
+    /**
+     * Finds a free function up to a minor version.
+     *
+     * @param name the function name
+     * @param minor minor version of the language that the file uses
+     * @return the function, or {@code null} when there is none of this name up to that version
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @Nullable
+    public BuiltinSignature function(@NotNull final String name, final int minor) {
+        requireMinor(minor);
+        final BuiltinSignature signature = this.callables.getOrDefault(BuiltinSignature.Receiver.PRELUDE, Map.of())
                 .get(Objects.requireNonNull(name, "name"));
+        return signature != null && signature.minor() <= minor ? signature : null;
     }
 
     /**

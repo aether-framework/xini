@@ -1954,6 +1954,7 @@ experimental public final class de.splatgames.aether.xini.script.type.BuiltinSig
     public method declarationOf(CheckType): @Nullable BuiltinDeclaration
     public method find(java.lang.String): @Nullable BuiltinSignature
     public method function(java.lang.String): @Nullable BuiltinSignature
+    public method function(java.lang.String, int): @Nullable BuiltinSignature
     public method functions(int): java.util.List<BuiltinSignature>
     public method member(CheckType, java.lang.String): @Nullable BuiltinSignature
     public method member(CheckType, java.lang.String, int): @Nullable BuiltinSignature

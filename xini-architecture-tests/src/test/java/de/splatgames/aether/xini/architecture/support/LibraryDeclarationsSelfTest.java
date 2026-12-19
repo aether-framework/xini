@@ -120,6 +120,22 @@ class LibraryDeclarationsSelfTest {
     }
 
     @Test
+    @DisplayName("a range does not take in the line of the declaration before it, nor a comment bar")
+    void keepsRangesApart() {
+        final LibraryPart part = part("prelude", """
+                    #[intrinsic] pub fn a();
+                    pub fn b();
+                    //// ---
+                    /// Doc.
+                    pub fn c();
+                """);
+        final List<Declared> read = LibraryDeclarations.read(List.of(part));
+
+        assertThat(read).extracting(declared -> cut(part, declared.range()))
+                .containsExactly("#[intrinsic] pub fn a();", "pub fn b();", "/// Doc.\n    pub fn c();");
+    }
+
+    @Test
     @DisplayName("a range runs from the first doc or attribute line to the last mark, and holds the name")
     void readsRanges() {
         final LibraryPart part = part("prelude", """

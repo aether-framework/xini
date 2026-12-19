@@ -430,7 +430,9 @@ public final class LibraryDeclarations {
         while (line > 0) {
             final int previous = text.lastIndexOf('\n', line - 2) + 1;
             final String content = text.substring(previous, line).stripLeading();
-            if (!content.startsWith("///") && !content.startsWith("#[")) {
+            final String trimmed = content.stripTrailing();
+            final boolean doc = content.startsWith("///") && !content.startsWith("////");
+            if (!doc && !(content.startsWith("#[") && trimmed.endsWith("]"))) {
                 break;
             }
             result = line - content.length();

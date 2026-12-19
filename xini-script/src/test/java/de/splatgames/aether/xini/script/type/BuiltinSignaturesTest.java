@@ -340,6 +340,21 @@ class BuiltinSignaturesTest {
     }
 
     @Test
+    @DisplayName("a function of a later minor version is found only with that minor")
+    void functionsFollowTheirMinor() {
+        final BuiltinSignatures table = new BuiltinSignatures(List.of(
+                new BuiltinRow(new BuiltinDeclaration(ResourceId.parse("xini:prelude/test"), TextRange.of(0, 9),
+                        TextRange.of(4, 8)), 1, BuiltinRow.Kind.FUNCTION, "prelude.fresh() -> int")));
+
+        assertThat(table.function("fresh")).isNull();
+        assertThat(table.function("fresh", 0)).isNull();
+        assertThat(table.function("fresh", 1)).isNotNull();
+        assertThat(table.functions(0)).isEmpty();
+        assertThat(table.functions(1)).hasSize(1);
+        assertThat(table.preludeNames()).doesNotContain("fresh");
+    }
+
+    @Test
     @DisplayName("a row of another kind than its text stops the table")
     void rejectsOtherKinds() {
         for (final BuiltinRow row : List.of(row(BuiltinRow.Kind.FUNCTION, "List.len() -> int"),

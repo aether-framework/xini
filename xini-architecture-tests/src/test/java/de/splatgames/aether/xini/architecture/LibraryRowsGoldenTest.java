@@ -159,14 +159,26 @@ class LibraryRowsGoldenTest {
         for (final CapabilityFunction function : CapabilityFunction.values()) {
             assertPointsAt(function.declaration(), function.functionName(), "fn ");
         }
-        for (final String name : List.of("int", "i32", "never", "List", "Section", "Any")) {
-            assertPointsAt(table.typeDeclaration(name), name, "type ");
+        final List<Declared> declared = LibraryDeclarations.read(LibraryTexts.parts());
+        for (final Declared each : declared) {
+            final String name = each.id().substring(each.id().lastIndexOf('.') + 1);
+            switch (each.kind()) {
+                case TYPE, ALIAS -> assertPointsAt(table.typeDeclaration(name), name, "type ");
+                case ENUM -> assertPointsAt(table.typeDeclaration(name), name, "enum ");
+                case VARIANT -> assertPointsAt(table.constructorDeclaration(name), name, "");
+                default -> {
+                }
+            }
         }
-        for (final String name : List.of("Option", "Result", "Value")) {
-            assertPointsAt(table.typeDeclaration(name), name, "enum ");
-        }
-        for (final String name : List.of("Some", "None", "Ok", "Err", "Bool", "Other")) {
-            assertPointsAt(table.constructorDeclaration(name), name, "");
+        assertThat(declared).extracting(Declared::kind).contains(Kind.TYPE, Kind.ALIAS, Kind.ENUM, Kind.VARIANT);
+        for (final Declared one : declared) {
+            for (final Declared two : declared) {
+                final boolean nested = two.kind() == Kind.VARIANT || one.kind() == Kind.VARIANT;
+                if (one != two && one.part() == two.part() && !nested) {
+                    assertThat(one.range().start() >= two.range().end() || two.range().start() >= one.range().end())
+                            .as(one.id() + " and " + two.id()).isTrue();
+                }
+            }
         }
         assertPointsAt(table.quantityMember("count"), "count", "fn ");
         for (final String name : List.of("ZERO", "MIN", "MAX")) {
