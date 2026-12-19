@@ -104,6 +104,10 @@ final class BuiltinTyping {
      * Checks that wait for the literal variables.
      */
     @NotNull private final List<Deferred> deferred;
+    /**
+     * Minor version of the language that the file uses. It decides which functions and methods exist.
+     */
+    private final int minor;
 
     /**
      * Stores the collaborators.
@@ -114,17 +118,19 @@ final class BuiltinTyping {
      * @param inference type solver
      * @param scopes visible locals
      * @param deferred checks that wait for the literal variables
+     * @param minor minor version of the language that the file uses
      * @throws NullPointerException if an argument is {@code null}
      */
     BuiltinTyping(@NotNull final TypeChecker checker, @NotNull final TypeMembers types,
                   @NotNull final CheckReports reports, @NotNull final Inference inference,
-                  @NotNull final LocalScopes scopes, @NotNull final List<Deferred> deferred) {
+                  @NotNull final LocalScopes scopes, @NotNull final List<Deferred> deferred, final int minor) {
         this.checker = Objects.requireNonNull(checker, "checker");
         this.types = Objects.requireNonNull(types, "types");
         this.reports = Objects.requireNonNull(reports, "reports");
         this.inference = Objects.requireNonNull(inference, "inference");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
         this.deferred = Objects.requireNonNull(deferred, "deferred");
+        this.minor = minor;
     }
 
     /**
@@ -141,13 +147,13 @@ final class BuiltinTyping {
     // ------------------------------------------------------------------------------------------- functions
 
     /**
-     * Reports whether a name is a function that every script can call.
+     * Reports whether a name is a function that every script of this version can call.
      *
      * @param name the normalised name
      * @return {@code true} for a name such as {@code min}; {@code false} for a constructor such as {@code Some}
      */
-    static boolean isFunction(@NotNull final String name) {
-        return SIGNATURES.function(name) != null;
+    boolean isFunction(@NotNull final String name) {
+        return SIGNATURES.function(name, this.minor) != null;
     }
 
     /**
@@ -164,7 +170,8 @@ final class BuiltinTyping {
     Draft function(@NotNull final String name, @NotNull final Span nameSpan, @NotNull final List<ExprView> arguments,
                    @NotNull final Span span, @NotNull final Expectation<CheckType> expected) {
         this.checker.step();
-        final BuiltinSignature signature = Objects.requireNonNull(SIGNATURES.function(name), "signature");
+        final BuiltinSignature signature = Objects.requireNonNull(SIGNATURES.function(name, this.minor),
+                "signature");
         final Map<String, CheckType> variables = new HashMap<>();
         this.open(signature, variables);
         final Draft node = Draft.of(Draft.Kind.CALL_BUILTIN, span, CheckType.ERROR);
@@ -271,7 +278,7 @@ final class BuiltinTyping {
         pending.add(view);
         while (!pending.isEmpty()) {
             this.checker.step();
-            final List<ExprView> inner = ends(pending.removeLast());
+            final List<ExprView> inner = this.ends(pending.removeLast());
             if (inner == null) {
                 text = true;
             } else if (inner.isEmpty()) {
@@ -290,7 +297,7 @@ final class BuiltinTyping {
      * @return the expressions, empty when the expression is not looked into, or {@code null} for a string literal
      */
     @Nullable
-    private static List<ExprView> ends(@NotNull final ExprView view) {
+    private List<ExprView> ends(@NotNull final ExprView view) {
         final List<ExprView> ends = new ArrayList<>();
         switch (view) {
             case final LiteralExprView literal -> {
@@ -313,7 +320,8 @@ final class BuiltinTyping {
             case final CallExprView call -> {
                 final String name = call.callee() instanceof final NameExprView callee
                         ? PathTyping.plainName(callee) : null;
-                final BuiltinSignature signature = name == null ? null : SIGNATURES.function(name);
+                final BuiltinSignature signature = name == null ? null
+                        : SIGNATURES.function(name, this.minor);
                 if (signature != null && signature.result() instanceof SignatureType.Variable) {
                     ends.addAll(call.arguments());
                 }
@@ -329,7 +337,33 @@ final class BuiltinTyping {
     // --------------------------------------------------------------------------------------------- methods
 
     /**
-     * Types a method call on a value whose type has no declaration.
+     * Reports whether a type has a built-in method in this version.
+     *
+     * @param type the type, which is no variable, no error and not {@code never}
+     * @param name the normalised name
+     * @return {@code true} if {@link #method} finds the name
+     */
+    boolean hasMethod(@NotNull final CheckType type, @NotNull final String name) {
+        return SIGNATURES.member(type, name, this.minor) != null;
+    }
+
+    /**
+     * Reports a called method that does not exist, with the version of the language that has it, if one does.
+     *
+     * @param token the name of the method
+     * @param name the normalised name
+     * @param type the type of the receiver
+     */
+    void reportMissing(@NotNull final SyntaxToken token, @NotNull final String name, @NotNull final CheckType type) {
+        final BuiltinSignature newer = SIGNATURES.member(type, name, Integer.MAX_VALUE);
+        this.reports.noMember(token.span(), name, this.inference.show(type),
+                newer == null ? null : "raise the header to `#xini 1." + newer.minor() + "`");
+    }
+
+    /**
+     * Types a call of a built-in method.
+     *
+     * <p>A struct or an enum comes here only for a method that all types share and that it does not declare itself.
      *
      * @param members typing of places, which decides whether a local can be changed
      * @param view the call
@@ -352,7 +386,7 @@ final class BuiltinTyping {
         if (name.equals("count") && UnitOperators.baseUnit(type) != null) {
             return this.count(view, token, receiver, type, span);
         }
-        final BuiltinSignature signature = SIGNATURES.member(type, name);
+        final BuiltinSignature signature = SIGNATURES.member(type, name, this.minor);
         final CheckType argument = this.typeArgument(view, token, name, type, signature);
         if (signature == null || argument.hasError()) {
             this.checker.inferAll(arguments, 0);
@@ -477,7 +511,7 @@ final class BuiltinTyping {
                 return CheckType.ERROR;
             }
         } else if (!conversion) {
-            this.reports.noMember(token.span(), name, this.inference.show(type));
+            this.reportMissing(token, name, type);
             return CheckType.ERROR;
         } else if (written.isEmpty()) {
             // no type argument would help, so the missing one is not the mistake
@@ -798,7 +832,7 @@ final class BuiltinTyping {
         if (signature != null) {
             return valueOf(type, name);
         }
-        if (type != null && SIGNATURES.member(type, name) != null) {
+        if (type != null && SIGNATURES.member(type, name, this.minor) != null) {
             this.reports.wrongKind(token.span(), "value", "method", name);
         } else {
             this.reports.noMember(token.span(), name, typeName);

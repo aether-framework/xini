@@ -82,7 +82,7 @@ public final class ItemChecks {
         return new ReadCollector(key.file().resource(), null, found.receiver(),
                 found.symbol().kind() == ItemKind.CONST, context.get(KeyQueries.KEY_TABLE, key.file().load()),
                 context.get(XiniScriptQueries.SCOPES, key.file().load()), context.diagnostics(),
-                KeyChecks.budget(context)).collect(found.view().syntax());
+                KeyChecks.budget(context), CheckEnvironments.minor(context, key.file())).collect(found.view().syntax());
     }
 
     /**

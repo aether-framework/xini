@@ -66,6 +66,10 @@ public final class LoadedXiniFile implements XiniFile {
     @NotNull
     private final XiniLevel level;
     /**
+     * Minor version of the language, zero at INI level.
+     */
+    private final int versionMinor;
+    /**
      * Script mode requested by this file.
      */
     @NotNull
@@ -106,6 +110,7 @@ public final class LoadedXiniFile implements XiniFile {
      * @param image loaded image
      * @param root whether the image is the root
      * @param level detected language level
+     * @param versionMinor minor version of the language, zero at INI level
      * @param requestedScriptMode mode requested by the file
      * @param scriptMode mode effective for the file
      * @param module exact valid module name, or {@code null}
@@ -115,14 +120,16 @@ public final class LoadedXiniFile implements XiniFile {
      * @throws IllegalArgumentException if an includer is not a loaded descriptor
      */
     public LoadedXiniFile(@NotNull final XiniFileImage image, final boolean root, @NotNull final XiniLevel level,
-                   @NotNull final ScriptMode requestedScriptMode, @NotNull final ScriptMode scriptMode,
-                   @Nullable final String module, @NotNull final List<XiniFile> includedFrom) {
+                   final int versionMinor, @NotNull final ScriptMode requestedScriptMode,
+                   @NotNull final ScriptMode scriptMode, @Nullable final String module,
+                   @NotNull final List<XiniFile> includedFrom) {
         Objects.requireNonNull(image, "image");
         this.resource = image.resource();
         this.name = image.text().name();
         this.path = image.origin() == OriginKind.FILE ? image.resource().toPath() : null;
         this.root = root;
         this.level = Objects.requireNonNull(level, "level");
+        this.versionMinor = versionMinor;
         this.requestedScriptMode = Objects.requireNonNull(requestedScriptMode, "requestedScriptMode");
         this.scriptMode = Objects.requireNonNull(scriptMode, "scriptMode");
         this.module = module;
@@ -192,6 +199,17 @@ public final class LoadedXiniFile implements XiniFile {
     }
 
     /**
+     * Returns the minor version of the language.
+     *
+     * @return the retained minor version
+     * @since 0.2.0
+     */
+    @Override
+    public int versionMinor() {
+        return this.versionMinor;
+    }
+
+    /**
      * Returns the exact valid module name declared by this file.
      *
      * @return the retained name, or {@code null} when unnamed
@@ -258,6 +276,7 @@ public final class LoadedXiniFile implements XiniFile {
         return this == other || (other instanceof final LoadedXiniFile that
                 && this.root == that.root && this.resource.equals(that.resource) && this.name.equals(that.name)
                 && Objects.equals(this.path, that.path) && this.level == that.level
+                && this.versionMinor == that.versionMinor
                 && this.requestedScriptMode == that.requestedScriptMode && this.scriptMode == that.scriptMode
                 && Objects.equals(this.module, that.module) && this.contentHash.equals(that.contentHash)
                 && this.includerResources.equals(that.includerResources));
@@ -284,6 +303,7 @@ public final class LoadedXiniFile implements XiniFile {
         result = 31 * result + Objects.hashCode(this.path);
         result = 31 * result + Boolean.hashCode(this.root);
         result = 31 * result + this.level.name().hashCode();
+        result = 31 * result + this.versionMinor;
         result = 31 * result + this.requestedScriptMode.name().hashCode();
         result = 31 * result + this.scriptMode.name().hashCode();
         result = 31 * result + Objects.hashCode(this.module);

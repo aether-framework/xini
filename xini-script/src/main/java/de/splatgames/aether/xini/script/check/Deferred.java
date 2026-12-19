@@ -41,11 +41,13 @@ import java.util.Objects;
  * @param type the type to check, possibly a variable at registration time
  * @param span the span of the operation, key or value
  * @param bound the bound for {@link Kind#BOUND}, otherwise {@code null}
+ * @param help the help for {@link Kind#DISPLAYABLE}, if the version of the language has one, otherwise {@code null}
  * @author Erik Pförtner
  * @since 0.1.0
  */
 record Deferred(@NotNull Kind kind, @Nullable BinaryOperator binary, @Nullable UnaryOperator unary,
-                @NotNull CheckType type, @NotNull Span span, @Nullable BuiltinSignature.Bound bound) {
+                @NotNull CheckType type, @NotNull Span span, @Nullable BuiltinSignature.Bound bound,
+                @Nullable String help) {
 
     /**
      * Names the check to run.
@@ -115,7 +117,7 @@ record Deferred(@NotNull Kind kind, @Nullable BinaryOperator binary, @Nullable U
      */
     Deferred(@NotNull final Kind kind, @Nullable final BinaryOperator binary, @Nullable final UnaryOperator unary,
              @NotNull final CheckType type, @NotNull final Span span) {
-        this(kind, binary, unary, type, span, null);
+        this(kind, binary, unary, type, span, null, null);
     }
 
     /**
@@ -130,6 +132,6 @@ record Deferred(@NotNull Kind kind, @Nullable BinaryOperator binary, @Nullable U
     @NotNull
     static Deferred of(@NotNull final BuiltinSignature.Bound bound, @NotNull final CheckType type,
                        @NotNull final Span span) {
-        return new Deferred(Kind.BOUND, null, null, type, span, Objects.requireNonNull(bound, "bound"));
+        return new Deferred(Kind.BOUND, null, null, type, span, Objects.requireNonNull(bound, "bound"), null);
     }
 }

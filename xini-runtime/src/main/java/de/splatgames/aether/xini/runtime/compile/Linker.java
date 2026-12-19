@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.runtime.compile;
 
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.runtime.value.StructuralTexts;
 import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirFunction;
@@ -66,6 +67,12 @@ final class Linker {
     private final Map<Record, Target> published;
 
     /**
+     * Writers of structural texts, shared by all compilations of the backend.
+     */
+    @NotNull
+    private final StructuralTexts texts;
+
+    /**
      * Functions first reached by this compilation, by the same keys.
      */
     @NotNull
@@ -82,10 +89,24 @@ final class Linker {
      *
      * @param source supplier of functions, constants and layouts
      * @param published linked functions of the backend, changed only by {@link #publish()}
+     * @param texts writers of structural texts of the backend
      */
-    Linker(@NotNull final CompileSource source, @NotNull final Map<Record, Target> published) {
+    Linker(@NotNull final CompileSource source, @NotNull final Map<Record, Target> published,
+           @NotNull final StructuralTexts texts) {
         this.source = source;
         this.published = published;
+        this.texts = texts;
+    }
+
+    /**
+     * Returns the writers of structural texts.
+     *
+     * @return the writers of the backend
+     * @since 0.2.0
+     */
+    @NotNull
+    StructuralTexts texts() {
+        return this.texts;
     }
 
     /**

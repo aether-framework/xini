@@ -110,6 +110,10 @@ public final class CheckEnvironment {
      * so that a file with many keys computes the list once; empty before the first request.
      */
     @NotNull private final AtomicReference<Scoped> quantities;
+    /**
+     * Minor version of the language that the file uses.
+     */
+    private final int minor;
 
     /**
      * Stores the components.
@@ -125,13 +129,14 @@ public final class CheckEnvironment {
      * @param masked whether the body belongs to a secret key
      * @param externs host functions and capabilities that the file declares
      * @param quantities the cache of the quantity types in scope
+     * @param minor minor version of the language that the file uses
      */
     private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
                              @NotNull final TypeAnnotations annotations, @NotNull final Diagnostics diagnostics,
                              @NotNull final Budget budget, @NotNull final ConfigurationFacts configuration,
                              final boolean masked, @NotNull final ExternDeclarations externs,
-                             @NotNull final AtomicReference<Scoped> quantities) {
+                             @NotNull final AtomicReference<Scoped> quantities, final int minor) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -143,6 +148,7 @@ public final class CheckEnvironment {
         this.masked = masked;
         this.externs = externs;
         this.quantities = quantities;
+        this.minor = minor;
     }
 
     /**
@@ -167,7 +173,7 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(types, "types"), Objects.requireNonNull(symbols, "symbols"),
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
-                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>());
+                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0);
     }
 
     /**
@@ -183,7 +189,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities);
+                this.masked, this.externs, this.quantities, this.minor);
     }
 
     /**
@@ -211,7 +217,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withExterns(@NotNull final ExternDeclarations externs) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked,
-                Objects.requireNonNull(externs, "externs"), this.quantities);
+                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor);
     }
 
     /**
@@ -226,7 +232,28 @@ public final class CheckEnvironment {
     public CheckEnvironment masked() {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, true, this.externs,
-                this.quantities);
+                this.quantities, this.minor);
+    }
+
+    /**
+     * Returns an environment for a file that uses another minor version of the language.
+     *
+     * <p>An environment made by {@link #of} checks for minor version 0. The version decides which built-in functions
+     * and methods exist: {@code to_string} of a list, for example, needs {@code #xini 1.1}. Only the file that contains
+     * the body counts. A function that the body calls is checked under the version of its own file.
+     *
+     * @param minor the minor version that the header of the file names
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withMinor(final int minor) {
+        if (minor < 0) {
+            throw new IllegalArgumentException("minor must not be negative: " + minor);
+        }
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor);
     }
 
     /**
@@ -317,6 +344,16 @@ public final class CheckEnvironment {
     @NotNull
     public ExternDeclarations externs() {
         return this.externs;
+    }
+
+    /**
+     * Returns the minor version of the language that the file uses.
+     *
+     * @return the version, 0 unless the caller supplied another
+     * @since 0.2.0
+     */
+    public int minor() {
+        return this.minor;
     }
 
     /**

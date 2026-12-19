@@ -57,6 +57,7 @@ class BuiltinCostTest {
                 () -> assertThat(BuiltinCost.Steps.PRODUCT.charge(6L)).isEqualTo(7L),
                 () -> assertThat(BuiltinCost.Steps.PRODUCT.charge(Long.MAX_VALUE)).isEqualTo(Long.MAX_VALUE),
                 () -> assertThat(BuiltinCost.Steps.WALKED.charge(Long.MAX_VALUE)).isEqualTo(Long.MAX_VALUE),
+                () -> assertThat(BuiltinCost.Steps.VALUES.charge(3L)).isEqualTo(4L),
                 () -> assertThat(BuiltinCost.Steps.CALLED.charge(0L)).isEqualTo(1L),
                 () -> assertThat(BuiltinCost.Steps.CALLED.charge(5L)).isEqualTo(6L),
                 () -> assertThat(BuiltinCost.Steps.FLATTENED.charge(5L)).isEqualTo(6L),
@@ -101,7 +102,7 @@ class BuiltinCostTest {
     }
 
     @Test
-    @DisplayName("all hundred and twenty cost rows have non-blank distinct text")
+    @DisplayName("all hundred and thirty-two cost rows have non-blank distinct text")
     void describesAllCombinations() {
         final Set<String> rows = new HashSet<>();
         for (final BuiltinCost.Steps steps : BuiltinCost.Steps.values()) {
@@ -112,6 +113,6 @@ class BuiltinCostTest {
             }
         }
 
-        assertThat(rows).hasSize(120);
+        assertThat(rows).hasSize(132);
     }
 }

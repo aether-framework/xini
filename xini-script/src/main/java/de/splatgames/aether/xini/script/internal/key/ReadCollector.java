@@ -58,6 +58,7 @@ import de.splatgames.aether.xini.syntax.view.script.expression.ParenExprView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -92,12 +93,6 @@ import java.util.stream.Collectors;
 @ApiStatus.Internal
 public final class ReadCollector {
 
-    /**
-     * Methods of a section, which a path does not consume as a segment.
-     */
-    public static final Set<String> SECTION_METHODS = BuiltinSignatures.standard().all().stream()
-            .filter(row -> row.receiver() == BuiltinSignature.Receiver.SECTION)
-            .map(BuiltinSignature::name).collect(Collectors.toUnmodifiableSet());
     /**
      * Most diagnostics reported for one body.
      */
@@ -148,6 +143,14 @@ public final class ReadCollector {
      */
     @NotNull private final Budget budget;
     /**
+     * Minor version of the language that the file uses.
+     */
+    private final int minor;
+    /**
+     * Methods that a section has in this version, which a path does not consume as a segment.
+     */
+    @NotNull private final Set<String> methods;
+    /**
      * Nodes still to visit, the next one first.
      */
     @NotNull private final ArrayDeque<SyntaxNode> open = new ArrayDeque<>();
@@ -187,11 +190,13 @@ public final class ReadCollector {
      * @param scopes items and modules
      * @param diagnostics report sink
      * @param budget budget stepped for every node
+     * @param minor minor version of the language that the file uses
      * @throws NullPointerException if an argument other than {@code section} is {@code null}
+     * @throws IllegalArgumentException if {@code minor} is negative
      */
     public ReadCollector(@NotNull final ResourceId file, @Nullable final XiniPath section, final boolean receiver,
                   final boolean constant, @NotNull final KeyTable table, @NotNull final ScriptScopes scopes,
-                  @NotNull final Diagnostics diagnostics, @NotNull final Budget budget) {
+                  @NotNull final Diagnostics diagnostics, @NotNull final Budget budget, final int minor) {
         this.file = Objects.requireNonNull(file, "file");
         this.section = section;
         this.receiver = receiver;
@@ -200,6 +205,22 @@ public final class ReadCollector {
         this.scopes = Objects.requireNonNull(scopes, "scopes");
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.budget = Objects.requireNonNull(budget, "budget");
+        this.minor = minor;
+        this.methods = sectionMethods(minor);
+    }
+
+    /**
+     * Returns the names of the methods that a section has in a minor version.
+     *
+     * @param minor the minor version of the file
+     * @return the immutable names
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @NotNull
+    public static @Unmodifiable Set<String> sectionMethods(final int minor) {
+        return BuiltinSignatures.standard().members(CheckType.SECTION, minor).stream()
+                .map(BuiltinSignature::name).collect(Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -575,7 +596,7 @@ public final class ReadCollector {
             return;
         }
         final boolean method = named == links.size() && named > 0 && links.getLast().form() == Form.METHOD
-                && SECTION_METHODS.contains(links.getLast().name());
+                && this.methods.contains(links.getLast().name());
         final int wanted = method ? named - 1 : named;
         if (matched < wanted) {
             this.missing(only, links, segments, hit, whole);
@@ -664,6 +685,10 @@ public final class ReadCollector {
                 final List<String> path = new ArrayList<>(segments.subList(0, hit.length()));
                 path.add(near);
                 help = "`" + shown(path) + "` exists";
+            } else if (hit.length() == segments.size() - 1 && links.getLast().form() == Form.METHOD) {
+                final BuiltinSignature newer = BuiltinSignatures.standard().member(CheckType.SECTION,
+                        segments.getLast(), Integer.MAX_VALUE);
+                help = newer == null ? null : "raise the header to `#xini 1." + newer.minor() + "`";
             }
         }
         this.report(links.get(unknown).span(), null, help, XiniScriptCodes.KEY_NOT_FOUND,

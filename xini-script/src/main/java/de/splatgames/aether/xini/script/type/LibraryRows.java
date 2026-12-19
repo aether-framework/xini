@@ -124,8 +124,8 @@ final class LibraryRows {
 0 94 830 810 815 variant Value.Other
 @xini:prelude/core/any
 1 71 830 826 829 type Any
-1 886 1667 1641 1650 method Any.to_string() -> string
-1 1677 2169 2143 2152 method Any.type_name() -> string
+1 886 1809 1783 1792 method Any.to_string() -> string
+1 1819 2487 2461 2470 method Any.type_name() -> string
 @xini:prelude/core/assertions
 0 218 830 798 804 fn prelude.assert(cond: bool, msg: string) -> ()
 0 836 1293 1266 1270 fn prelude.fail(msg: string) -> never

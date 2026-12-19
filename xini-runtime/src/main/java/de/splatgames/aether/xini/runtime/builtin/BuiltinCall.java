@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.runtime.code.LongCode;
 import de.splatgames.aether.nodes.runtime.code.ObjectCode;
 import de.splatgames.aether.nodes.runtime.frame.Frame;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.runtime.value.StructuralText;
 import de.splatgames.aether.xini.script.type.CheckType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -168,4 +169,28 @@ public interface BuiltinCall {
      * @return largest allowed length
      */
     int maxLength(@NotNull final Frame frame);
+
+    /**
+     * Returns the writer of the structural text of the first argument, by its static type.
+     *
+     * @return writer for the carriers that {@link #asValue} yields
+     * @throws UnsupportedOperationException if this kind of call has no such argument
+     * @since 0.2.0
+     */
+    @NotNull
+    default StructuralText text() {
+        throw new UnsupportedOperationException("the call has no value to write");
+    }
+
+    /**
+     * Returns the name of the static type of the first argument, with the modules of declared types.
+     *
+     * @return the name, such as {@code List<shop::Euro>}
+     * @throws UnsupportedOperationException if this kind of call has no such argument
+     * @since 0.2.0
+     */
+    @NotNull
+    default String typeName() {
+        throw new UnsupportedOperationException("the call has no value with a type");
+    }
 }

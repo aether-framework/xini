@@ -15,6 +15,7 @@ member de.splatgames.aether.xini.load.XiniLoader$Builder#executor(Lde/splatgames
 member de.splatgames.aether.xini.load.XiniLoader$Builder#host(Lde/splatgames/aether/xini/host/XiniHostOptions;)Lde/splatgames/aether/xini/load/XiniLoader$Builder;
 member de.splatgames.aether.xini.load.XiniLoader$Builder#scripts(Lde/splatgames/aether/xini/runtime/host/ScriptPolicy;)Lde/splatgames/aether/xini/load/XiniLoader$Builder;
 member de.splatgames.aether.xini.load.XiniLoader$Builder#writePolicy(Lde/splatgames/aether/xini/store/XiniWritePolicy;)Lde/splatgames/aether/xini/load/XiniLoader$Builder;
+member de.splatgames.aether.xini.model.XiniFile#versionMinor()I
 member de.splatgames.aether.xini.syntax.profile.XiniProfile#keyIdentity(Ljava/lang/String;)Ljava/lang/String;
 member de.splatgames.aether.xini.syntax.profile.XiniProfile#lexicalRules()Lde/splatgames/aether/xini/syntax/profile/LexicalRules;
 member de.splatgames.aether.xini.syntax.profile.XiniProfile#sectionIdentity(Ljava/lang/String;)Ljava/lang/String;

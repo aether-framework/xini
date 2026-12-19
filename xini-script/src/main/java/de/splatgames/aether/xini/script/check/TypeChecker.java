@@ -295,7 +295,7 @@ public final class TypeChecker {
         this.literals = new LiteralTyping(this.reports, this.inference, this.budget, environment::quantitiesInScope,
                 environment::spelling, environment::poisonedDeclares, this.references::unit);
         this.builtins = new BuiltinTyping(this, environment.types(), this.reports, this.inference, this.scopes,
-                this.deferred);
+                this.deferred, environment.minor());
         this.units = new UnitOperators(this.reports, this.inference);
         this.data = new DataTyping(this, environment, this.reports, this.inference, this.literals, this.deferred);
         this.flow = new FlowTyping(this, environment, this.reports, this.inference, this.scopes, this.deferred);

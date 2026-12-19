@@ -11,6 +11,7 @@ stable public interface de.splatgames.aether.xini.model.XiniFile @ApiStatus.NonE
     public method path(): @Nullable java.nio.file.Path
     public method requestedScriptMode(): de.splatgames.aether.xini.model.header.ScriptMode
     public method scriptMode(): de.splatgames.aether.xini.model.header.ScriptMode
+    public method versionMinor(): int @ApiStatus.Experimental
 
 stable public final class de.splatgames.aether.xini.model.XiniOrigin
     public method column(): int
@@ -135,6 +136,7 @@ experimental public final class de.splatgames.aether.xini.model.condition.XiniSy
     public method toBuilder(): XiniSymbols$Builder
     public method toString(): java.lang.String
     public method withFileDefinitions(java.util.Map<java.lang.String, SymbolValue>, java.util.Set<java.lang.String>): XiniSymbols
+    public method withMinor(int): XiniSymbols
 
 experimental public static final class de.splatgames.aether.xini.model.condition.XiniSymbols$Builder @ApiStatus.Experimental
     public method build(): XiniSymbols
@@ -418,7 +420,7 @@ experimental public final class de.splatgames.aether.xini.model.entry.ResolvedEn
     public method value(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
     public method winner(): KeyProvenance
 
-experimental public sealed interface de.splatgames.aether.xini.model.entry.ScriptReference permits ScriptReference$Key, ScriptReference$Quantity, ScriptReference$Unit, ScriptReference$Item, ScriptReference$Unsupported @ApiStatus.Experimental
+experimental public sealed interface de.splatgames.aether.xini.model.entry.ScriptReference permits ScriptReference$Key, ScriptReference$Quantity, ScriptReference$Unit, ScriptReference$Item, ScriptReference$Minor, ScriptReference$Unsupported @ApiStatus.Experimental
     public method describe(): java.lang.String
 
 experimental public record de.splatgames.aether.xini.model.entry.ScriptReference$Item implements ScriptReference @ApiStatus.Experimental
@@ -437,6 +439,15 @@ experimental public record de.splatgames.aether.xini.model.entry.ScriptReference
     public final method equals(java.lang.Object): boolean
     public final method hashCode(): int
     public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.entry.ScriptReference$Minor implements ScriptReference @ApiStatus.Experimental
+    component minor
+    public constructor(int)
+    public method describe(): java.lang.String
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method minor(): int
     public final method toString(): java.lang.String
 
 experimental public record de.splatgames.aether.xini.model.entry.ScriptReference$Quantity implements ScriptReference @ApiStatus.Experimental

@@ -259,6 +259,11 @@ loops with `break` values, `continue`, closures that capture by copy, and interp
 with the rejection of the others. `script/match` covers each pattern form, arm order and guards, the exhaustiveness
 rows with and without a catch-all, unreachable arms, and in its directory case the witnesses that `XINI2401` names.
 
+`script/any` covers `to_string()` and `type_name()`, which every value has in files of version 1.1: the structural text
+of each kind of value, an own method that wins, the name of a type with its module, the receivers whose type is open,
+what a call charges with the limits at and one below the cost, a `secret` result, and the help in a file of version 1.0,
+also when files of both versions include each other.
+
 `script/traps` covers each runtime trap with its code and key chain, `?` in its contexts, that no construct swallows a
 trap, and the masking of a trap in a `secret` body. `script/evaluation` covers laziness, memo hits, which outcomes are
 kept, and invalidation through static, dynamic and membership reads after a file is replaced. `script/budgets` covers

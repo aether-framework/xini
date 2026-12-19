@@ -406,6 +406,7 @@ experimental public final class de.splatgames.aether.xini.script.check.CheckEnvi
     public method file(): de.splatgames.aether.nodes.source.ResourceId
     public method isMasked(): boolean
     public method masked(): CheckEnvironment
+    public method minor(): int
     public static method of(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.script.name.ScriptScopes, de.splatgames.aether.xini.script.type.TypeTable, de.splatgames.aether.xini.model.condition.XiniSymbols, TypeAnnotations, de.splatgames.aether.nodes.diagnostic.report.Diagnostics, de.splatgames.aether.nodes.control.Budget): CheckEnvironment
     public method quantitiesInScope(): java.util.List<de.splatgames.aether.xini.script.type.CheckType>
     public method scopes(): de.splatgames.aether.xini.script.name.ScriptScopes
@@ -414,6 +415,7 @@ experimental public final class de.splatgames.aether.xini.script.check.CheckEnvi
     public method types(): de.splatgames.aether.xini.script.type.TypeTable
     public method withConfiguration(ConfigurationFacts): CheckEnvironment
     public method withExterns(de.splatgames.aether.xini.script.type.ExternDeclarations): CheckEnvironment
+    public method withMinor(int): CheckEnvironment
 
 experimental public record de.splatgames.aether.xini.script.check.CheckedBody @ApiStatus.Experimental
     component body
@@ -2016,6 +2018,7 @@ experimental public final class de.splatgames.aether.xini.script.type.CheckType
     public static method listOf(CheckType): CheckType
     public static method mapOf(CheckType, CheckType): CheckType
     public method name(): java.lang.String
+    public method name(java.util.function.Function<? super CheckType, java.lang.String>): java.lang.String
     public static method of(de.splatgames.aether.xini.model.type.XiniType): CheckType
     public static method optionalOf(CheckType): CheckType
     public method origin(): @Nullable de.splatgames.aether.nodes.source.ResourceId

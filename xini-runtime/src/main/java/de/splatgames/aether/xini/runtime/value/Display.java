@@ -104,21 +104,7 @@ final class Display {
         while (offset < text.length() && result.length() <= MAX_UNITS) {
             final int codePoint = text.codePointAt(offset);
             offset += Character.charCount(codePoint);
-            switch (codePoint) {
-                case '\\' -> result.append("\\\\");
-                case '"' -> result.append("\\\"");
-                case '\n' -> result.append("\\n");
-                case '\r' -> result.append("\\r");
-                case '\t' -> result.append("\\t");
-                default -> {
-                    if (Character.isISOControl(codePoint)) {
-                        result.append("\\u{").append(Integer.toHexString(codePoint).toUpperCase(Locale.ROOT))
-                                .append('}');
-                    } else {
-                        result.appendCodePoint(codePoint);
-                    }
-                }
-            }
+            appendEscaped(result, codePoint);
         }
         if (offset == text.length()) {
             result.append('"');
@@ -126,6 +112,42 @@ final class Display {
             result.append("...");
         }
         return result.toString();
+    }
+
+    /**
+     * Appends one character as a string literal of the language writes it.
+     *
+     * @param result text to append to
+     * @param codePoint character, or one half of a pair of surrogates, which is appended as it is
+     */
+    static void appendEscaped(@NotNull final StringBuilder result, final int codePoint) {
+        switch (codePoint) {
+            case '\\' -> result.append("\\\\");
+            case '"' -> result.append("\\\"");
+            case '\n' -> result.append("\\n");
+            case '\r' -> result.append("\\r");
+            case '\t' -> result.append("\\t");
+            default -> {
+                if (Character.isISOControl(codePoint)) {
+                    result.append("\\u{").append(Integer.toHexString(codePoint).toUpperCase(Locale.ROOT)).append('}');
+                } else {
+                    result.appendCodePoint(codePoint);
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the number of UTF-16 code units that {@link #appendEscaped} writes for one code unit.
+     *
+     * @param unit code unit
+     * @return length of the escape, or 1
+     */
+    static int escapedLength(final char unit) {
+        return switch (unit) {
+            case '\\', '"', '\n', '\r', '\t' -> 2;
+            default -> !Character.isISOControl(unit) ? 1 : unit < 0x10 ? 5 : 6;
+        };
     }
 
     /**

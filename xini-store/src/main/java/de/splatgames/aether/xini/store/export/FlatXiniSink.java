@@ -43,8 +43,9 @@ import java.util.Objects;
  *
  * <h2>Layout</h2>
  * Lines end with {@code \n}, the text ends with one line feed, and one empty line precedes every block after the
- * header. The blocks are, in order: the header ({@code #xini 1}, and {@code #scripts allow} when the document holds
- * the text of a script that runs, {@code #scripts text} when it holds script text that nothing runs); one
+ * header. The blocks are, in order: the header ({@code #xini 1}, or {@code #xini 1.1} and so on when a script text
+ * comes from a file of that version, and {@code #scripts allow} when the document holds the text of a script that
+ * runs, {@code #scripts text} when it holds script text that nothing runs); one
  * {@code unit} declaration per quantity type in use, in order of first use, each with the units in declaration order
  * and the factors as counts of the base unit; the keys that lie before the first section; and one block per
  * section, which gathers all keys of the section even when they were interleaved with other sections in the
@@ -112,7 +113,7 @@ final class FlatXiniSink implements ExportSink {
         final int limit = document.options().maxLength();
         final Out out = new Out(new ExportBudget(limit));
         try {
-            out.line("#xini 1");
+            out.line(document.versionMinor() == 0 ? "#xini 1" : "#xini 1." + document.versionMinor());
             if (document.runsScript()) {
                 out.line("#scripts allow");
             } else if (document.hasScript()) {
