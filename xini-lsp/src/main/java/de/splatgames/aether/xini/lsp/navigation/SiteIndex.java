@@ -363,12 +363,14 @@ final class SiteIndex {
      * @return whether a script stands at the offset
      */
     private boolean insideScript(@NotNull final Site.KeyValue value, final int offset) {
-        if (!(value.declaration().value() instanceof XiniValue.Script)) {
-            return false;
-        }
         final Span span = value.span();
-        final boolean computed = this.document == null || this.document.text().startsWith("${", span.start());
-        return !computed || offset >= span.start() + 2 && offset < span.end() - 1;
+        final String text = this.document == null ? "" : this.document.text();
+        if (text.startsWith("${", span.start())) {
+            // written text decides, so a preprocessor name inside and a script without its closing brace count too
+            final boolean closed = span.end() - 1 > span.start() + 1 && text.charAt(span.end() - 1) == '}';
+            return offset >= span.start() + 2 && (!closed || offset < span.end() - 1);
+        }
+        return value.declaration().value() instanceof XiniValue.Script;
     }
 
     /**

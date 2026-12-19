@@ -107,7 +107,7 @@ public final class XiniHover implements HoverProvider {
                 }
                 case Site.ItemUse use -> load.itemHover(use.item());
                 case Site.ItemName name -> load.itemHover(name.item());
-                case Site.VariantName variant -> load.itemHover(variant.item());
+                case Site.VariantName variant -> load.variantHover(variant);
                 case Site.BuiltInName name -> load.libraryHover(name.declaration(), name.minor());
                 case Site.BuiltInType type -> load.libraryHover(type.declaration(), 0);
                 case Site.FieldName field -> load.fieldHover(field);

@@ -39,14 +39,13 @@ import java.util.Objects;
  *
  * <p>Editors ask at every move of the caret, so only the sites of the requesting document are read; no other open
  * document is searched, unlike the references. A key, a section, a script item, a quantity type, a unit, an enum
- * variant, a parameter and a local variable are marked. Where a name is declared or assigned it is a write, anywhere
- * else a read. In a script path such as {@code root.server.port} the sections and the key are marked one by one. A path
- * of another file, such as {@code app.base::root.server.port}, names that file's own key, and an alias that a
- * {@code use} item introduces is a name of its own.
+ * variant, a field, a method, a parameter and a local variable are marked. Where a name is declared or assigned it is
+ * a write, anywhere else a read. In a script path such as {@code root.server.port} the sections and the key are marked
+ * one by one. A path of another file, such as {@code app.base::root.server.port}, names that file's own key, and an
+ * alias that a {@code use} item introduces is a name of its own.
  *
- * <p>The parts of a section header such as {@code [a.b]} are one name. Fields and methods of structs and symbols of
- * the preprocessor are not marked, and neither are names in the scripts of a file that does not allow them, because
- * such scripts are not analysed.
+ * <p>The parts of a section header such as {@code [a.b]} are one name. Symbols of the preprocessor are not marked,
+ * and neither are names in the scripts of a file that does not allow them, because such scripts are not analysed.
  *
  * <p>Values, keywords, literals and comments mark nothing. Neither does a name inside an element with a syntax error,
  * because a recovered name may be wrong; the names around it are marked as far as they resolve. Only names become

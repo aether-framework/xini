@@ -359,6 +359,30 @@ final class HoverText {
     }
 
     /**
+     * Describes a variant of an enum with its payload.
+     *
+     * @param signature the variant as written, such as {@code Shape::Circle(float)}
+     * @param enumName the written name of the enum
+     * @param documentation the documentation of the variant, or {@code null} for a variant without one
+     * @param file the file of the enum
+     * @param line the one-based line of the variant
+     * @return the hover text
+     * @throws NullPointerException if a required argument is {@code null}
+     */
+    @NotNull
+    static String variant(@NotNull final String signature, @NotNull final String enumName,
+                          @Nullable final String documentation, @NotNull final ResourceId file, final int line) {
+        Objects.requireNonNull(signature, "signature");
+        Objects.requireNonNull(enumName, "enumName");
+        Objects.requireNonNull(file, "file");
+        final StringBuilder result = new StringBuilder("variant ").append(signature);
+        line(result, documentation == null ? "" : documentation);
+        line(result, "in enum " + enumName);
+        line(result, "defined in " + shown(file) + ", line " + line);
+        return cap(result);
+    }
+
+    /**
      * Describes a parameter or a local variable.
      *
      * @param local the site of the name

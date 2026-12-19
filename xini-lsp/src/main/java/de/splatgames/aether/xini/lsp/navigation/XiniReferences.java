@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -338,7 +339,9 @@ public final class XiniReferences implements ReferencesProvider {
                 }
             }
             case final PathTarget path -> {
-                for (final Declaration declaration : load.occurrences(path.path())) {
+                final List<Declaration> keys = new ArrayList<>(load.occurrences(path.path()));
+                keys.addAll(load.locals(path.path()));
+                for (final Declaration declaration : keys) {
                     if (++count % POLL_INTERVAL == 0) {
                         load.cancellation().checkCancelled();
                     }

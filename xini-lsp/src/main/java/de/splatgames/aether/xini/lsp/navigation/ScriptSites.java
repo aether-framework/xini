@@ -68,6 +68,7 @@ import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.KeyFacts;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
@@ -141,9 +142,18 @@ final class ScriptSites {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
-     * Largest number of sites of one file; more are left out.
+     * Largest number of sites of one file; more are left out. A site is a few words of memory (about 150 bytes with its
+     * span and its place in the set), so the limit costs about 150 MB at most, while a site covers at least two
+     * characters of text: it answers every file up to about two megabytes completely, far beyond what the editors
+     * open.
      */
-    static final int MAX_SITES = 100_000;
+    static final int MAX_SITES = 1_000_000;
+
+    /**
+     * Number of sites from which only declarations and types are still taken; the rest of {@link #MAX_SITES} is
+     * reserved for them, so that a full collection loses uses and never a declaration or a type.
+     */
+    static final int MAX_USES = 750_000;
 
     /**
      * Length of the slashes that start a documentation comment.
@@ -217,9 +227,9 @@ final class ScriptSites {
     private final PathNames pathNames;
 
     /**
-     * Finds the sites of fields and methods.
+     * Finds the sites of fields and methods, or {@code null} when the checker gave no type table.
      */
-    @NotNull
+    @Nullable
     private final MemberSites members;
 
     /**
@@ -393,8 +403,8 @@ final class ScriptSites {
         this.inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
         this.tokens = tree == null ? List.of() : this.tokensOf(tree);
         this.pathNames = new PathNames(tree == null ? null : tree.root(), document.unit().id(), this.cancellation);
-        this.members = new MemberSites(this.evaluator.get(XiniScriptQueries.TYPE_TABLE, load.key()), this.pathNames,
-                file);
+        final TypeTable table = this.guarded(() -> this.evaluator.get(XiniScriptQueries.TYPE_TABLE, load.key()));
+        this.members = table == null ? null : new MemberSites(table, this.pathNames, file);
     }
 
     /**
@@ -917,8 +927,9 @@ final class ScriptSites {
         }
         final int binding = this.sharedBindings.getOrDefault(start, start);
         final TypeView annotation = parameter ? new ParamView(node).type() : null;
+        final String checked = this.typesByBinding.get(binding);
         this.add(new Site.LocalName(parameter || this.closureParameterStarts.contains(start), true, false, binding,
-                annotation == null ? this.typesByBinding.get(binding) : textOf(this.document,
+                checked != null || annotation == null ? checked : textOf(this.document,
                 annotation.syntax().span()), name.span(), this.file));
     }
 
@@ -951,7 +962,7 @@ final class ScriptSites {
      * @return the lines without their slashes, or {@code null} when no such comment stands there
      */
     @Nullable
-    private static String documentation(@NotNull final SyntaxNode node) {
+    static String documentation(@NotNull final SyntaxNode node) {
         final SyntaxToken first = node.firstToken();
         if (first == null) {
             return null;
@@ -1535,7 +1546,7 @@ final class ScriptSites {
         }
         for (final PendingPlace place : this.pendingPlaces) {
             final CheckType type = this.localTypes.get(place.local());
-            if (type != null) {
+            if (type != null && this.members != null) {
                 this.members.changed(type, place.path(), place.span()).forEach(this::add);
             }
         }
@@ -1596,7 +1607,9 @@ final class ScriptSites {
      */
     private void expression(@NotNull final HirExpr node, @NotNull final ArrayDeque<Object> open) {
         this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.file));
-        this.members.of(node).forEach(this::add);
+        if (this.members != null) {
+            this.members.of(node).forEach(this::add);
+        }
         switch (node) {
             case final HirExpr.Call call -> {
                 this.use(call.function(), call.span());
@@ -1756,7 +1769,9 @@ final class ScriptSites {
             this.otherPatternStarts.add(node.span().start());
         }
         this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.file));
-        this.members.of(node).forEach(this::add);
+        if (this.members != null) {
+            this.members.of(node).forEach(this::add);
+        }
         switch (node) {
             case final HirPattern.Struct struct -> {
                 this.struct(struct.declaration(), struct.span());
@@ -1933,7 +1948,7 @@ final class ScriptSites {
      */
     private void variant(@NotNull final XiniSymbol.Item item, final int index, @NotNull final Span span) {
         final PathNames.ItemName name = this.pathNames.item(span);
-        final String variant = name == null ? null : this.members.variantName(item, index);
+        final String variant = name == null || this.members == null ? null : this.members.variantName(item, index);
         if (variant != null) {
             this.add(new Site.VariantName(item, variant, false, name.token().span(), this.file));
         }
@@ -2020,9 +2035,28 @@ final class ScriptSites {
      * @param site the site
      */
     private void add(@NotNull final Site site) {
-        if (this.found.size() < MAX_SITES) {
+        final int size = this.found.size();
+        if (size < MAX_USES || size < MAX_SITES && !isUse(site)) {
             this.found.add(site);
         }
+    }
+
+    /**
+     * Reports whether a site is a use of a name, which yields to declarations and types when the collection fills up.
+     *
+     * @param site a site
+     * @return whether the site is a use
+     */
+    private static boolean isUse(@NotNull final Site site) {
+        return switch (site) {
+            case final Site.LocalName local -> !local.declaration();
+            case final Site.VariantName variant -> !variant.declaration();
+            case final Site.CallName call -> !call.declaration();
+            case final Site.MethodName method -> !method.declaration();
+            case final Site.FieldName field -> !field.declaration();
+            case Site.KeyRead _, Site.KeyWrite _ -> true;
+            default -> false;
+        };
     }
 
     /**

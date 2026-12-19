@@ -23,7 +23,11 @@ import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
+import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
@@ -84,6 +88,16 @@ final class ScriptNameSweepTest {
             "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB");
 
     /**
+     * The end of a path that starts at the root of the configuration.
+     */
+    private static final Pattern ROOT_PATH = Pattern.compile("(?:\\b|::)(?:root|self|super)(?:\\.\\w+)*\\.$");
+
+    /**
+     * A field pattern or literal that names a field and binds or reads the local of the same name.
+     */
+    private static final Pattern SHORTHAND = Pattern.compile("[{,]\\s*\\w+\\s*[,}]");
+
+    /**
      * Modules in front of the functions of the application.
      */
     private static final Set<String> HOST_MODULES = Set.of("host", "clock", "random", "env");
@@ -93,6 +107,17 @@ final class ScriptNameSweepTest {
      */
     private static final Set<String> SYMBOLS = Set.of("xini", "version", "os", "name", "family", "TOKEN", "OPEN",
             "ENV");
+
+    /**
+     * Documents with an error that the walk left out, in the run under test.
+     */
+    private static final AtomicInteger SKIPPED = new AtomicInteger();
+
+    /**
+     * Number of documents with an error that the corpus holds on purpose, such as the cases of the
+     * diagnostics; a rise means that a document the walk used to ask has dropped out.
+     */
+    private static final int MAX_SKIPPED = 709;
 
     /**
      * Every form in which a script writes the name of a field, a method or an associated function.
@@ -139,6 +164,7 @@ final class ScriptNameSweepTest {
     void everyNameAnswers() throws IOException {
         final Map<String, List<String>> missing = Collections.synchronizedMap(new TreeMap<>());
         final AtomicInteger asked = new AtomicInteger();
+        SKIPPED.set(0);
         final Path root = root();
         walk("forms", "forms.xini", Map.of("forms.xini", FORMS), missing, asked);
         assertThat(asked.get()).as("names of the fixture").isGreaterThan(100);
@@ -180,6 +206,8 @@ final class ScriptNameSweepTest {
         missing.forEach((lacks, places) -> report.add("\n" + lacks + " " + places.size() + " times, such as "
                 + String.join("\n    ", places.subList(0, Math.min(places.size(), 40)))));
         assertThat(report).isEmpty();
+        assertThat(SKIPPED.get()).as("documents with an error, left out").isLessThanOrEqualTo(MAX_SKIPPED);
+
     }
 
     /**
@@ -210,8 +238,10 @@ final class ScriptNameSweepTest {
                     .toList();
             if (!errors.isEmpty()) {
                 assertThat(label.equals("forms") ? errors : List.of()).as("errors of the fixture").isEmpty();
+                SKIPPED.incrementAndGet();
                 return;
             }
+            final List<TextRange> secrets = secretRanges(analysis, file);
             final Map<Integer, HighlightToken> tokens = new HashMap<>();
             for (final HighlightToken token : analysis.highlights(file, null, Cancellation.none())) {
                 tokens.put(token.start(), token);
@@ -235,11 +265,21 @@ final class ScriptNameSweepTest {
                         || text.startsWith("${", hover.range().start())) {
                     lacks.add("hover");
                 }
-                if ((colour == null || !colour.has(HighlightModifier.DECLARATION))
-                        && analysis.definition(position, Cancellation.none()).isEmpty()) {
+                final boolean declaration = colour != null && colour.has(HighlightModifier.DECLARATION);
+                final List<NavigationTarget> targets = analysis.definition(position, Cancellation.none());
+                if (!declaration && targets.isEmpty()) {
                     lacks.add("definition");
                 }
-                if (!lacks.isEmpty() && reason(lacks, token.text(), text, start) == null) {
+                final boolean secret = secrets.stream().anyMatch(range -> range.start() <= start
+                        && start < range.end());
+                if (lacks.isEmpty() && !secret) {
+                    final String wrong = check(analysis, file, text, token.text(), position, declaration, targets);
+                    if (wrong != null) {
+                        lacks.add(wrong);
+                    }
+                }
+                if (!lacks.isEmpty() && (secret && lacks.size() >= 3 ? "secret" : reason(lacks, token.text(), text,
+                        start)) == null) {
                     final int line = text.lastIndexOf('\n', start) + 1;
                     missing.computeIfAbsent(lacks + " " + token.parent().kind().name(),
                             _ -> Collections.synchronizedList(new ArrayList<>()))
@@ -275,16 +315,14 @@ final class ScriptNameSweepTest {
             if (HOST_MODULES.contains(name) && (after.startsWith("::") || before.endsWith("extern "))) {
                 return "the application provides these functions, so no file declares the module";
             }
-            return (after.startsWith(".") || before.endsWith("root.")) && !text.contains("[" + name + "]")
-                    ? "a section that is only written as part of a longer path has no header" : null;
+            return ROOT_PATH.matcher(before).find() && !text.contains("[" + name + "]")
+                    ? "a section that is only written as part of a longer path from root has no header" : null;
         }
         if (lacks.size() < 3) {
             return null;
         }
-        final int body = Math.max(before.lastIndexOf("secret fn"), before.lastIndexOf("secret mut fn"));
         final Matcher write = Pattern.compile("self\\.(\\w+) = ").matcher(line);
-        if (line.contains("secret ") || body >= 0 && !before.substring(body).contains("\n}")
-                || write.find() && text.contains("secret " + write.group(1) + " ")) {
+        if (write.find() && text.contains("secret " + write.group(1) + " ")) {
             return "nothing in a secret script or in a value for a secret key answers";
         }
         if (before.lastIndexOf("#if false") > before.lastIndexOf("#endif")) {
@@ -295,6 +333,80 @@ final class ScriptNameSweepTest {
         }
         return SYMBOLS.contains(name) || Pattern.compile("(?m)^#define [\\w.]*\\b" + name + "\\b").matcher(text).find()
                 ? "a symbol of the conditional directives, which a script only reads" : null;
+    }
+
+    /**
+     * Finds the ranges of the elements that carry the modifier {@code secret}, by the syntax.
+     *
+     * @param analysis the analysis
+     * @param file the document
+     * @return the ranges
+     */
+    @NotNull
+    private static List<TextRange> secretRanges(@NotNull final Analysis analysis, @NotNull final FileId file) {
+        final List<TextRange> ranges = new ArrayList<>();
+        for (final SyntaxNode node : analysis.parse(file, Cancellation.none()).tree().root().descendants()) {
+            for (final SyntaxToken token : node.tokens()) {
+                if (token.text().equals("secret")) {
+                    SyntaxNode owner = node;
+                    while (owner.parent() != null && owner.kind().name().contains("MODIFIER")) {
+                        owner = owner.parent();
+                    }
+                    ranges.add(owner.range());
+                    break;
+                }
+            }
+        }
+        return ranges;
+    }
+
+    /**
+     * Checks that the definition of a name leads to the name and that every place of the name finds the same
+     * references.
+     *
+     * @param analysis the analysis
+     * @param file the document
+     * @param text the text of the document
+     * @param name the written name
+     * @param position the place of the name
+     * @param declaration whether the name declares itself
+     * @param targets the definitions
+     * @return what is wrong, or {@code null}
+     */
+    @Nullable
+    private static String check(@NotNull final Analysis analysis, @NotNull final FileId file,
+                                @NotNull final String text, @NotNull final String name,
+                                @NotNull final FilePosition position, final boolean declaration,
+                                @NotNull final List<NavigationTarget> targets) {
+        final int start = position.offset();
+        final String line = text.substring(text.lastIndexOf('\n', start) + 1, text.indexOf('\n', start));
+        final boolean exempt = name.equals("self") || line.contains(" as ") || line.contains("use ")
+                || SHORTHAND.matcher(line).find();
+        FilePosition home = position;
+        if (!declaration && !targets.isEmpty()) {
+            final NavigationTarget target = targets.getFirst();
+            if (!target.file().equals(file)) {
+                return null;
+            }
+            final TextRange focus = target.focusRange();
+            final String written = text.substring(focus.start(), focus.end());
+            if (written.isEmpty()) {
+                // a module leads to the start of its file
+                return null;
+            }
+            if (!written.equals(name) && !exempt && !Set.of(written.split("[.:]+")).contains(name)) {
+                return "target " + written;
+            }
+            home = new FilePosition(file, focus.start());
+        }
+        if (exempt) {
+            return null;
+        }
+        final Set<TextRange> own = analysis.references(position, true, Cancellation.none()).stream()
+                .map(FileRange::range).collect(java.util.stream.Collectors.toSet());
+        final Set<TextRange> declared = analysis.references(home, true, Cancellation.none()).stream()
+                .map(FileRange::range).collect(java.util.stream.Collectors.toSet());
+        return own.equals(declared) ? null : "references differ";
     }
 
     /**

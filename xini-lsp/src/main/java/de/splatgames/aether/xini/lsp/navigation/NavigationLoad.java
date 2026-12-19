@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
@@ -40,6 +41,7 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.script.ScriptSyntax;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
@@ -306,6 +308,19 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Returns the {@code local} definitions of a path, which stay out of the chain of occurrences.
+     *
+     * @param path the key path
+     * @return the definitions in rank order
+     */
+    @NotNull
+    @Unmodifiable
+    List<Declaration> locals(@NotNull final XiniPath path) {
+        return this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN, new KeyRef(this.load.key(), path))
+                .locals();
+    }
+
+    /**
      * Returns the occurrences a declaration overrides, nearest first.
      *
      * @param declaration a declaration of the load
@@ -463,7 +478,9 @@ final class NavigationLoad implements AutoCloseable {
         }
         final Site declaration = this.declared(field);
         final Integer line = declaration == null ? null : this.line(declaration.file(), declaration.span());
-        if (owner == null || line == null) {
+        if (owner == null || line == null
+                || field.declaration() && !declaration.span().equals(field.span())) {
+            // a repeated declaration of a name has no type of its own in the table, so it answers nothing
             return null;
         }
         for (final TypeTable.Field candidate : fields) {
@@ -473,6 +490,68 @@ final class NavigationLoad implements AutoCloseable {
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the hover text of an enum variant: the variant with its payload and documentation, and its enum.
+     *
+     * @param variant the site of the variant's name
+     * @return the text, or {@code null} when no loaded file declares the variant
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String variantHover(@NotNull final Site.VariantName variant) {
+        final TypeTable.EnumType type = this.types().enumType(variant.item());
+        final String owner = ScriptSites.nameOf(this.load, variant.item());
+        final Site declaration = this.declared(variant);
+        final Integer line = declaration == null ? null : this.line(declaration.file(), declaration.span());
+        if (type == null || owner == null || line == null) {
+            return this.itemHover(variant.item());
+        }
+        for (final TypeTable.Variant candidate : type.variants()) {
+            if (candidate.name().equals(variant.name())) {
+                return HoverText.variant(owner + "::" + candidate.name() + payload(candidate), owner,
+                        this.variantDocumentation(declaration), declaration.file(), line);
+            }
+        }
+        return this.itemHover(variant.item());
+    }
+
+    /**
+     * Writes the payload of a variant as a script declares it.
+     *
+     * @param variant the variant
+     * @return the empty text, the types in parentheses or the fields in braces
+     */
+    @NotNull
+    private static String payload(@NotNull final TypeTable.Variant variant) {
+        final List<String> parts = new ArrayList<>();
+        for (final TypeTable.Field field : variant.fields()) {
+            parts.add(variant.form() == TypeTable.Form.STRUCT ? field.name() + ": " + field.type().name()
+                    : field.type().name());
+        }
+        return switch (variant.form()) {
+            case UNIT -> "";
+            case TUPLE -> "(" + String.join(", ", parts) + ")";
+            case STRUCT -> " { " + String.join(", ", parts) + " }";
+        };
+    }
+
+    /**
+     * Reads the documentation comment in front of the variant that a site declares.
+     *
+     * @param declaration the declaring site
+     * @return the documentation, or {@code null} when the variant has none
+     */
+    @Nullable
+    private String variantDocumentation(@NotNull final Site declaration) {
+        final ScriptSyntax syntax = this.load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
+                new FileKey(this.load.key(), declaration.file()));
+        if (syntax.tree() == null) {
+            return null;
+        }
+        final SyntaxToken name = syntax.tree().root().tokenAtOffset(declaration.span().start()).right();
+        return name == null || name.parent() == null ? null : ScriptSites.documentation(name.parent());
     }
 
     /**
