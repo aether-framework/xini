@@ -220,10 +220,10 @@ final class TypeLowering {
         }
         final FunctionTypeView function = (FunctionTypeView) view;
         final TypeView returnType = function.returnType();
-        if (returnType == null) {
-            return CheckType.ERROR;
-        }
-        return CheckType.functionOf(this.results(function.parameters(), lowered), result(returnType, lowered));
+        // no `->` means a function without a result, like a declaration without one; a `->` without a type was
+        // already reported by the parser
+        return CheckType.functionOf(this.results(function.parameters(), lowered),
+                returnType == null ? CheckType.UNIT : result(returnType, lowered));
     }
 
     /**

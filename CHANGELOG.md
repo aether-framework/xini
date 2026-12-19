@@ -8,6 +8,11 @@ change what is marked experimental; each such change is listed here with the ste
 
 ## [Unreleased]
 
+### 🐛 Fixed
+
+- A function type without a result, such as `fn(int)`, no longer ends in the internal error `XINI3026` when a function
+  returns it or a script stores it in a variable, a list, a field or an optional.
+
 ### 🔄 Changed
 
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
