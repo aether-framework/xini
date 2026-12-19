@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
@@ -55,7 +56,8 @@ import java.util.Set;
  * the declaring file of the site, so an open file that includes the document contributes its reads and overriding
  * declarations and one that does not contributes nothing. At most {@link #MAX_CANDIDATES} other documents are loaded
  * to find them. Declaration sites are listed only when the client asks for them. The result holds at most {@link
- * #MAX_REFERENCES} ranges; the host sorts them and removes duplicates.
+ * #MAX_REFERENCES} ranges; the host sorts them and removes duplicates. A text of
+ * the standard library has none.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -115,6 +117,9 @@ public final class XiniReferences implements ReferencesProvider {
                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                                       final boolean includeDeclaration) {
         Objects.requireNonNull(context, "context");
+        if (LibraryDocuments.isLibraryDocument(context)) {
+            return List.of();
+        }
         try (NavigationLoad own = NavigationLoad.open(context)) {
             if (own == null) {
                 return List.of();

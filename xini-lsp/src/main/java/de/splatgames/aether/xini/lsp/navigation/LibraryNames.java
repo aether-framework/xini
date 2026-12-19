@@ -1,0 +1,119 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.navigation;
+
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
+import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Tells where the names of the standard library are declared, for the document of one request.
+ *
+ * <p>A text at a library address asks the library as it is shipped. A source file of the library asks the current texts
+ * of the same source tree, because an edit moves declarations and adds new ones.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ * @see LibrarySites
+ */
+interface LibraryNames {
+
+    /**
+     * Owner of the free functions of the prelude.
+     */
+    @NotNull
+    String PRELUDE = "prelude";
+
+    /**
+     * Finds a type.
+     *
+     * @param name the name as written, which can be an alias
+     * @return its declaration, or {@code null}
+     */
+    @Nullable
+    BuiltinDeclaration type(@NotNull final String name);
+
+    /**
+     * Finds an enum variant.
+     *
+     * @param name the name of the variant
+     * @return its declaration with the range of the whole enum, or {@code null}
+     */
+    @Nullable
+    BuiltinDeclaration variant(@NotNull final String name);
+
+    /**
+     * Finds a function, a method or a constant.
+     *
+     * @param owner the type, the group of types, or {@link #PRELUDE} for a free function
+     * @param name the name of the member
+     * @return the member, or {@code null}
+     */
+    @Nullable
+    Member member(@NotNull final String owner, @NotNull final String name);
+
+    /**
+     * Returns the declaration that a name in the document of the request makes.
+     *
+     * @param declaration the declaration as the document has it
+     * @return the same declaration, or {@code null} when the library does not have this text
+     */
+    @Nullable
+    BuiltinDeclaration own(@NotNull final BuiltinDeclaration declaration);
+
+    /**
+     * Returns the version that added a declaration.
+     *
+     * @param declaration a declaration of this library
+     * @return the minor version of the language
+     */
+    int minor(@NotNull final BuiltinDeclaration declaration);
+
+    /**
+     * Describes a declaration as at its use in a configuration file.
+     *
+     * @param declaration a declaration of this library
+     * @return Markdown, or {@code null} when its text is gone
+     */
+    @Nullable
+    String hover(@NotNull final BuiltinDeclaration declaration);
+
+    /**
+     * Locates a declaration in the files of the host.
+     *
+     * @param context context of the request
+     * @param declaration a declaration of this library
+     * @return the target, or {@code null} when the host has no equal text
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    NavigationTarget target(@NotNull final FeatureContext context, @NotNull final BuiltinDeclaration declaration);
+
+    /**
+     * A function, a method or a constant of the library.
+     *
+     * @param kind its token kind
+     * @param declaration where it is declared
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Member(@NotNull HighlightKind kind, @NotNull BuiltinDeclaration declaration) {
+    }
+}

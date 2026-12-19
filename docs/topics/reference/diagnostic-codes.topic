@@ -410,6 +410,8 @@
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7200"><code>XINI7200</code></a></td><td>Hint</td><td>inactive conditional branch</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7201"><code>XINI7201</code></a></td><td>Info</td><td>diagnostics omitted</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7202"><code>XINI7202</code></a></td><td>Hint</td><td>unused name</td><td><a href="tooling-diagnostics.topic"/></td></tr>
+            <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7203"><code>XINI7203</code></a></td><td>Error</td><td>problem in a source file of the standard library</td><td><a href="tooling-diagnostics.topic"/></td></tr>
+            <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7204"><code>XINI7204</code></a></td><td>Warning</td><td>documentation link without a declaration</td><td><a href="tooling-diagnostics.topic"/></td></tr>
         </table>
     </chapter>
     <seealso>

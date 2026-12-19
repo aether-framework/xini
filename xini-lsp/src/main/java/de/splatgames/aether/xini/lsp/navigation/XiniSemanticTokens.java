@@ -123,6 +123,11 @@ public final class XiniSemanticTokens implements HighlightProvider {
                           @NotNull final HighlightSink sink) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(sink, "sink");
+        final LibrarySites library = LibrarySites.of(context);
+        if (library != null) {
+            library.paint(context, range, sink);
+            return;
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             final Cancellation cancellation = context.cancellation();
             if (load == null) {

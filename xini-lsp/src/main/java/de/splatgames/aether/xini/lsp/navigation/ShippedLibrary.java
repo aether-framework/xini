@@ -1,0 +1,207 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.navigation;
+
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
+import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import de.splatgames.aether.xini.script.type.BuiltinSignature;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.Map;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * The library as it is shipped, read from the table of the built-ins.
+ *
+ * <p>An editor can open a library address with a changed text. The names declared in such a text are then not those of
+ * the library and have no declaration.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class ShippedLibrary implements LibraryNames {
+
+    /**
+     * Version that an attribute in front of a declaration states.
+     */
+    @NotNull
+    private static final Pattern STABLE =
+            Pattern.compile("#\\[stable\\(version = \"1\\.(0|[1-9][0-9]{0,3})\"\\)]");
+
+    /**
+     * Every declaration that has a signature, by the place of its name.
+     */
+    @NotNull
+    private static final @Unmodifiable Map<Place, BuiltinSignature> SIGNATURES = BuiltinSignatures.standard()
+            .all().stream().collect(Collectors.toUnmodifiableMap(
+                    signature -> Place.of(signature.declaration()), Function.identity()));
+
+    /**
+     * Whether the document has the text that the library has under its address.
+     */
+    private final boolean unchanged;
+
+    /**
+     * Prepares the answers for one document.
+     *
+     * @param source address of the document
+     * @param text its text
+     */
+    ShippedLibrary(@NotNull final ResourceId source, @NotNull final String text) {
+        final LibraryPart part = LibraryTexts.find(source);
+        this.unchanged = part != null && part.text().equals(text);
+    }
+
+    /**
+     * Finds a type in the table.
+     *
+     * @param name the name as written
+     * @return its declaration, or {@code null}
+     */
+    @Nullable
+    @Override
+    public BuiltinDeclaration type(@NotNull final String name) {
+        return BuiltinSignatures.standard().typeDeclaration(name);
+    }
+
+    /**
+     * Finds an enum variant in the table.
+     *
+     * @param name the name of the variant
+     * @return its declaration, or {@code null}
+     */
+    @Nullable
+    @Override
+    public BuiltinDeclaration variant(@NotNull final String name) {
+        return BuiltinSignatures.standard().constructorDeclaration(name);
+    }
+
+    /**
+     * Finds a function, a method or a constant in the table.
+     *
+     * @param owner the type or group
+     * @param name the name of the member
+     * @return the member, or {@code null}
+     */
+    @Nullable
+    @Override
+    public Member member(@NotNull final String owner, @NotNull final String name) {
+        final BuiltinSignature signature = BuiltinSignatures.standard().find(owner + '.' + name);
+        if (signature != null) {
+            return new Member(switch (signature.form()) {
+                case FUNCTION -> HighlightKind.FUNCTION;
+                case METHOD -> HighlightKind.METHOD;
+                case CONSTANT -> HighlightKind.VARIABLE;
+            }, signature.declaration());
+        }
+        final BuiltinDeclaration quantity = owner.equals("quantity")
+                ? BuiltinSignatures.standard().quantityMember(name) : null;
+        return quantity == null ? null
+                : new Member(name.equals("count") ? HighlightKind.METHOD : HighlightKind.VARIABLE, quantity);
+    }
+
+    /**
+     * Returns a declaration of the document when its text is that of the library.
+     *
+     * @param declaration the declaration
+     * @return the same declaration, or {@code null}
+     */
+    @Nullable
+    @Override
+    public BuiltinDeclaration own(@NotNull final BuiltinDeclaration declaration) {
+        return this.unchanged ? declaration : null;
+    }
+
+    /**
+     * Returns the version of a declaration from the table, or from its attribute when the table has no signature.
+     *
+     * @param declaration the declaration
+     * @return the minor version
+     */
+    @Override
+    public int minor(@NotNull final BuiltinDeclaration declaration) {
+        final BuiltinSignature known = SIGNATURES.get(Place.of(declaration));
+        final LibraryPart part = LibraryTexts.find(declaration.source());
+        if (known != null || part == null) {
+            return known == null ? 0 : known.minor();
+        }
+        final Matcher version = STABLE.matcher(part.text())
+                .region(declaration.range().start(), declaration.name().start());
+        return version.find() ? Integer.parseInt(version.group(1)) : 0;
+    }
+
+    /**
+     * Describes a declaration from the shipped text.
+     *
+     * @param declaration the declaration
+     * @return Markdown, or {@code null}
+     */
+    @Nullable
+    @Override
+    public String hover(@NotNull final BuiltinDeclaration declaration) {
+        return NavigationLoad.libraryHover(declaration, this.minor(declaration));
+    }
+
+    /**
+     * Locates a declaration at its library address.
+     *
+     * @param context context of the request
+     * @param declaration the declaration
+     * @return the target, or {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    @Override
+    public NavigationTarget target(@NotNull final FeatureContext context,
+                                   @NotNull final BuiltinDeclaration declaration) {
+        return NavigationLoad.library(context, declaration);
+    }
+
+    /**
+     * The place of a declared name.
+     *
+     * @param source the text
+     * @param name the range of the name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Place(@NotNull ResourceId source, @NotNull TextRange name) {
+
+        /**
+         * Returns the place of a declaration.
+         *
+         * @param declaration the declaration
+         * @return its place
+         */
+        @NotNull
+        private static Place of(@NotNull final BuiltinDeclaration declaration) {
+            return new Place(declaration.source(), declaration.name());
+        }
+    }
+}

@@ -18,6 +18,8 @@ experimental public enum de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes i
     constant INACTIVE_BRANCH
     constant DIAGNOSTICS_OMITTED
     constant UNUSED_NAME
+    constant LIBRARY_SOURCE_PROBLEM
+    constant LIBRARY_LINK_UNRESOLVED
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec

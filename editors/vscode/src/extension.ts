@@ -31,7 +31,7 @@ import {
     ServerOptions
 } from 'vscode-languageclient/node';
 
-import { LIBRARY_SCHEME, SendRequest, libraryText } from './library';
+import { DOCUMENT_SELECTOR, LIBRARY_SCHEME, SendRequest, libraryText } from './library';
 import {
     LANGUAGE_ID,
     configurationString,
@@ -61,9 +61,8 @@ export async function activate(context: ExtensionContext): Promise<void> {
 /**
  * Opens library addresses as XINI documents, which VS Code never lets the user change.
  *
- * The language is set when a document opens. A failure to set it is ignored, because the address has no file
- * extension. The client does not select the scheme, so the server is asked for the text and nothing else, and the
- * grammar alone colours it.
+ * The language is set when a document opens, because its address has no file extension; a failure to set it is ignored.
+ * The client selects the scheme, so the server answers colours, hovers and definitions for the document.
  *
  * @param context disposal registrations
  * @param starting completes once the server runs or has failed to start
@@ -102,7 +101,7 @@ function registerLibraryTexts(context: ExtensionContext, starting: Promise<void>
 }
 
 /**
- * Starts the XINI language server for saved and untitled XINI documents.
+ * Starts the XINI language server for saved and untitled XINI documents and the texts of the library.
  * Location and configuration failures leave the grammar active and offer settings; connection failures retain the client's
  * single connection error.
  *
@@ -146,10 +145,7 @@ async function startServer(context: ExtensionContext): Promise<void> {
         args: ['-jar', jar.path, '--stdio']
     };
     const clientOptions: LanguageClientOptions = {
-        documentSelector: [
-            { scheme: 'file', language: LANGUAGE_ID },
-            { scheme: 'untitled', language: LANGUAGE_ID }
-        ]
+        documentSelector: DOCUMENT_SELECTOR
     };
     const startedClient = new LanguageClient(
         LANGUAGE_ID,

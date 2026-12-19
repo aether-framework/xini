@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.lsp.internal;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.LoadedFile;
+import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.model.library.LibraryPart;
@@ -60,7 +61,7 @@ public final class LibraryDocuments {
      * Scheme of the library addresses, with its colon.
      */
     @NotNull
-    private static final String PREFIX = "xini:";
+    static final String PREFIX = "xini:";
 
     /**
      * Prevents construction of the namespace.
@@ -107,6 +108,33 @@ public final class LibraryDocuments {
      */
     @Contract(pure = true)
     public static boolean isLibrary(@NotNull final VfsPath path) {
-        return Objects.requireNonNull(path, "path").value().startsWith(PREFIX);
+        return isLibraryName(Objects.requireNonNull(path, "path").value());
+    }
+
+    /**
+     * Returns whether the document of a request holds a text of the library: one at a library address, or a source
+     * file of the library below a folder with the marker {@value LibraryDocument#MARKER}.
+     *
+     * <p>No check of ordinary configuration files applies to such a document.
+     *
+     * @param context context of the request
+     * @return whether the document is read by the rules of library files
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    public static boolean isLibraryDocument(@NotNull final FeatureContext context) {
+        return LibraryDocument.isLibrary(Objects.requireNonNull(context, "context"));
+    }
+
+    /**
+     * Returns whether the name of a source text is a library address, whether or not the library has a text for it.
+     *
+     * @param name name of a source text, such as {@code xini:clock}
+     * @return whether the name starts with the scheme {@code xini}
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    @Contract(pure = true)
+    public static boolean isLibraryName(@NotNull final String name) {
+        return Objects.requireNonNull(name, "name").startsWith(PREFIX);
     }
 }

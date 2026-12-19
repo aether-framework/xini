@@ -17,12 +17,20 @@
 import { deepStrictEqual, equal } from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { SendRequest, libraryText } from '../library';
+import { DOCUMENT_SELECTOR, SendRequest, libraryText } from '../library';
 
 /** Answers every request with one fixed result. */
 function answering(result: unknown): () => Promise<SendRequest> {
     return () => Promise.resolve(() => Promise.resolve(result));
 }
+
+test('the client reports files, unsaved documents and library texts to the server', () => {
+    deepStrictEqual(DOCUMENT_SELECTOR, [
+        { scheme: 'file', language: 'xini' },
+        { scheme: 'untitled', language: 'xini' },
+        { scheme: 'xini', language: 'xini' }
+    ]);
+});
 
 test('asks the server for the address and shows the text of the answer', async () => {
     const sent: unknown[] = [];

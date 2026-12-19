@@ -69,3 +69,5 @@ XINI7153	none	raised only when the migrated file reads differently from its inpu
 XINI7200	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/analysis/EditorSemanticsTest.java#branchNotTakenIsOneHint
 XINI7201	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/analysis/EditorSemanticsTest.java#boundKeepsErrorsFirstAndCountsTheRest
 XINI7202	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/analysis/UnusedNamesTest.java#unusedFunctionIsGreyed
+XINI7203	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/navigation/LibrarySourceCheckTest.java#mistakesAreReported
+XINI7204	module	xini-lsp/src/test/java/de/splatgames/aether/xini/lsp/navigation/LibrarySourceCheckTest.java#mistakesAreReported

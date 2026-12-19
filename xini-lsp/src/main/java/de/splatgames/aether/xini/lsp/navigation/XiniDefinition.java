@@ -40,8 +40,8 @@ import java.util.Objects;
  * <p>A key name goes to the occurrence it overrides, the next lower one of its chain, and has none when it is the
  * lowest; a section path goes to the other headers of the same path; an include path goes to the start of the file it
  * entered; a quantity type's name and a unit go to their declaration. A built-in function, method, constant,
- * constructor or type goes to its declaration in the standard library. Values, built-in units and refused includes have
- * none. Only the load of the requesting document and the library are read.
+ * constructor or type goes to its declaration in the standard library, also from a text of the library itself. Values,
+ * built-in units and refused includes have none. Only the load of the requesting document and the library are read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -76,6 +76,10 @@ public final class XiniDefinition implements DefinitionProvider {
     public List<NavigationTarget> definition(@NotNull final FeatureContext context,
                                              @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
         Objects.requireNonNull(context, "context");
+        final LibrarySites sites = LibrarySites.of(context);
+        if (sites != null) {
+            return sites.definition(context, offset);
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return List.of();
@@ -141,8 +145,8 @@ public final class XiniDefinition implements DefinitionProvider {
                 case Site.BuiltInUnit _ -> {
                     // A built-in unit has no declaration in any file.
                 }
-                case Site.BuiltInName name -> library = load.library(name.declaration());
-                case Site.BuiltInType type -> library = load.library(type.declaration());
+                case Site.BuiltInName name -> library = NavigationLoad.library(context, name.declaration());
+                case Site.BuiltInType type -> library = NavigationLoad.library(context, type.declaration());
                 case Site.FieldName _, Site.MethodName _, Site.VariantName _, Site.LocalName _ -> {
                     final Site declaration = load.declared(site);
                     if (declaration != null && !declaration.span().equals(site.span())) {

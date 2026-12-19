@@ -1,0 +1,2 @@
+This folder holds the sources of the XINI standard library. The language server looks for this file and reads the
+.xini files below this folder as library files, not as configuration files. Nothing else reads it.

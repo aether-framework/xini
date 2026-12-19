@@ -85,6 +85,9 @@
             <a href="connect-an-editor-to-the-language-server.topic" anchor="features">what the server offers</a>
             lists every feature. VS Code shows diagnostics in the <control>Problems</control> view and the outline in
             the <control>Outline</control> view.</p>
+        <p><control>Go to Definition</control> on a type, function or method that XINI brings along opens the text
+            that declares it. The text is read-only, and its names have colors, hovers and definitions too.
+            <control>Find All References</control> gives nothing there.</p>
         <p>Until the server runs, and wherever it cannot start, a built-in grammar colors comments, directives,
             sections, strings and numbers. The server marks units as <code>unit</code>, which themes color like
             enum members. A rule for <code>unit</code> in <code>editor.semanticTokenColorCustomizations</code> sets

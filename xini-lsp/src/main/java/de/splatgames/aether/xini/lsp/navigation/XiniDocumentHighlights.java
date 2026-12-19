@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import org.jetbrains.annotations.ApiStatus;
@@ -50,7 +51,7 @@ import java.util.Objects;
  * <p>Values, keywords, literals and comments mark nothing. Neither does a name inside an element with a syntax error,
  * because a recovered name may be wrong; the names around it are marked as far as they resolve. Only names become
  * sites, so no text of a secret value is ever marked. The result holds at most {@link XiniReferences#MAX_REFERENCES}
- * ranges.
+ * ranges. A text of the standard library has none.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -91,6 +92,9 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
     public List<DocumentHighlight> documentHighlights(@NotNull final FeatureContext context,
                                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
         Objects.requireNonNull(context, "context");
+        if (LibraryDocuments.isLibraryDocument(context)) {
+            return List.of();
+        }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return List.of();
