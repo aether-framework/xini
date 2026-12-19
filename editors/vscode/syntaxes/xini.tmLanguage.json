@@ -52,15 +52,6 @@
       }
     },
     {
-      "comment": "The two attributes of library texts. Any other file may not use them, which the language server reports.",
-      "match": "^[ \\t]*(#!?\\[(?:intrinsic|stable\\([^()]*\\))\\])[ \\t]*$",
-      "captures": {
-        "1": {
-          "name": "storage.modifier.attribute.xini"
-        }
-      }
-    },
-    {
       "comment": "An attribute opener at line start is reserved for a later language version, like a reserved directive name.",
       "match": "^[ \\t]*(#!?\\[.*)$",
       "captures": {

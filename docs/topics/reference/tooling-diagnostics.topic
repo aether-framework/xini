@@ -5,8 +5,8 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tooling-diagnostics" title="Tooling diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI7000 to XINI7203 that this area can report.</link-summary>
-    <p>The chapters explain 29 codes from <code>XINI7000</code> to <code>XINI7203</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <link-summary>The codes XINI7000 to XINI7204 that this area can report.</link-summary>
+    <p>The chapters explain 30 codes from <code>XINI7000</code> to <code>XINI7204</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI7000: formatting kept regions with syntax errors unchanged" id="XINI7000">
         <secondary-label ref="info"/>
         <p>This code carries information and needs no action.</p>
@@ -136,12 +136,17 @@
         <p>The editor showed only the first thousand diagnostics of one check and omitted the rest. Errors are kept before warnings, warnings before information and hints, and the message states how many diagnostics of the check were not shown. The count covers every file of the check, the included files as well as the root document.</p>
         <p>The file itself may be fine apart from the reported problems; the limit protects the editor, not the configuration. Fix the errors that are shown, or load the file outside the editor, where this limit does not apply, to see every diagnostic. Once fewer diagnostics remain, the omitted ones appear in the editor again at their places.</p>
     </chapter>
-    <chapter title="XINI7202: problem in a source file of the standard library" id="XINI7202">
+    <chapter title="XINI7202: unused name" id="XINI7202">
+        <secondary-label ref="hint"/>
+        <p>The editor marks a name in a script that nothing uses, so the client can grey it: a function, method, constant, type alias, struct, enum, quantity type, import or parameter. A function that only calls itself is unused, and so is one that only unused functions call. A public item of a file with <code>#module</code> is never marked, because another file may use it, and neither is a key, a section function or a check, because the application reads them.</p>
+        <p>This hint is not a problem in the file and never appears outside the editor. Remove the declaration, or begin its name with <code>_</code> to keep it without the mark. While the file has an error, no name is marked. The parameters of an <code>open</code> or <code>override</code> function are never marked, because another definition prescribes them. Nothing is marked inside an item that carries <code>@allow("unused")</code>. A file with <code>#scripts deny</code> or without that line gets no mark inside <code>script {}</code>, because its scripts are not checked.</p>
+    </chapter>
+    <chapter title="XINI7203: problem in a source file of the standard library" id="XINI7203">
         <secondary-label ref="error"/>
         <p>A source file of the standard library holds something that the library cannot have. The editor reads a file below a folder with the file <code>.xini-library</code> as a library file when its header names a module of the namespace <code>xini</code>. A library file holds one <code>script</code> block and nothing else: a key or a section outside of it is wrong, and so is a function that has neither a body nor the attribute <code>#[intrinsic]</code>.</p>
         <p>Move the key or the section into a <code>script</code> block as a declaration, or write the body of the function, or mark it as <code>#[intrinsic]</code> when the runtime provides it. The check reads the files of the library only and never runs for a file of your program.</p>
     </chapter>
-    <chapter title="XINI7203: documentation link without a declaration" id="XINI7203">
+    <chapter title="XINI7204: documentation link without a declaration" id="XINI7204">
         <secondary-label ref="warning"/>
         <p>A documentation link in a source file of the standard library names no declaration. The text between the brackets of a link such as <code>[List::push]</code> or <code>[fail()]</code> has to be the name of a type, a function, a method, a constant or a variant that the files of the library declare.</p>
         <p>Correct the name, or declare what it names. The link is only a warning, because the documentation is still readable without it; the hover of the declaration shows the text as written.</p>

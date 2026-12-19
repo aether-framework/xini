@@ -130,7 +130,7 @@ final class ScriptParsingConformanceTest {
     @Test
     @DisplayName("the parsing group holds its corpora")
     void layout() {
-        assertThat(ScriptGroups.layout(ScriptGroups.root().resolve("parsing"), 492, 0, Set.of("tree", "diagnostics")))
+        assertThat(ScriptGroups.layout(ScriptGroups.root().resolve("parsing"), 497, 0, Set.of("tree", "diagnostics")))
                 .isEmpty();
     }
 

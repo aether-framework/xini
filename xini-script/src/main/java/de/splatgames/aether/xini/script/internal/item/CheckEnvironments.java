@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
+import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -88,7 +89,12 @@ public final class CheckEnvironments {
         final QuantityTypes quantities = context.get(XiniModelQueries.QUANTITY_TYPES, key);
         return of(file, scopes, types, symbols, quantities, diagnostics, budget)
                 .withExterns(context.get(XiniScriptQueries.EXTERN_DECLARATIONS, key))
-                .withMinor(minor(context, key));
+                .withMinor(minor(context, key))
+                .withModules(declaring -> {
+                    final ModuleName named = context.get(XiniModelQueries.HEADER,
+                            new FileKey(load, declaring)).moduleName();
+                    return named == null ? null : named.text();
+                });
     }
 
     /**

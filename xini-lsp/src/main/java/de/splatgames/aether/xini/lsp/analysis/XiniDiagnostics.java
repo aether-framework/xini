@@ -45,6 +45,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -66,16 +67,17 @@ import java.util.Set;
  * <p>A text of the XINI library, opened under its {@code xini:} address, is not checked: it declares functions without
  * bodies, which no configuration may do, and the user cannot change it.
  *
- * <p>Four things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
+ * <p>Five things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
  * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
  * of the host that will load the file, and a configuration is not wrong because the editor lacks them; symbols set in
  * the editor settings (see {@link EditorSymbols}) are seen. When the load writes a {@code secret} and one of the
  * diagnostics of the check fails it, hidden ones included, every shown diagnostic of the check is published in the
  * summary form of {@link SecretSummaries}, the rule the library applies when it renders such a load, because a message
  * can quote secret text that no mask of the source covers. The body of every branch not taken in the root document is
- * one {@code XINI7200} hint tagged {@link DiagnosticTag#UNNECESSARY}, which clients grey. And one check publishes at
- * most {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first, followed by one {@code XINI7201} at the start of
- * the root that counts the rest, over every file of the check.
+ * one {@code XINI7200} hint tagged {@link DiagnosticTag#UNNECESSARY}, which clients grey. A name in the root document
+ * that nothing uses is greyed by one {@code XINI7202} hint with the same tag, unless the document has an error or the
+ * check is summarised. And one check publishes at most {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first,
+ * followed by one {@code XINI7201} at the start of the root that counts the rest, over every file of the check.
  *
  * <p>Each open file is checked as its own root: a {@code secret} written by a root summarises the diagnostics of that
  * root's check, but not the check of an included file that is open too, which publishes what a load of that file alone
@@ -160,12 +162,13 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         collected.addAll(load.evaluator().accumulated(
                 XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
         final List<Diagnostic> filtered = new ArrayList<>(collected.size());
+        final List<Span> allowed = hasUnused(collected) ? UnusedNames.allowedItems(load) : List.of();
         int count = 0;
         for (final Diagnostic diagnostic : collected) {
             if (count++ % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            if (!isHidden(diagnostic.code())) {
+            if (!isHidden(diagnostic.code()) && !isAllowed(diagnostic, allowed)) {
                 filtered.add(diagnostic);
             }
         }
@@ -179,10 +182,12 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                 }
                 shown.add(summary(diagnostic));
             }
+            shown.addAll(inactiveHints(load));
         } else {
             shown = filtered;
+            shown.addAll(inactiveHints(load));
+            shown.addAll(UnusedNames.hints(load, filtered));
         }
-        shown.addAll(inactiveHints(load));
         final List<Diagnostic> kept = bound(shown, cancellation);
         count = 0;
         for (final Diagnostic diagnostic : kept) {
@@ -195,6 +200,51 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
             diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
                     XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", shown.size() - kept.size()))).build());
         }
+    }
+
+    /**
+     * Reports whether a diagnostic is the warning {@code XINI2801}.
+     *
+     * @param diagnostic the diagnostic
+     * @return whether it is the warning about an unused value or variable
+     */
+    private static boolean isUnused(@NotNull final Diagnostic diagnostic) {
+        return "XINI2801".equals(String.valueOf(diagnostic.code()));
+    }
+
+    /**
+     * Reports whether any diagnostic is the warning {@code XINI2801}.
+     *
+     * @param diagnostics the diagnostics
+     * @return whether one is
+     */
+    private static boolean hasUnused(@NotNull final Collection<Diagnostic> diagnostics) {
+        for (final Diagnostic diagnostic : diagnostics) {
+            if (isUnused(diagnostic)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether {@code @allow("unused")} silences a diagnostic.
+     *
+     * @param diagnostic the diagnostic
+     * @param allowed the items that carry the attribute
+     * @return whether it is {@code XINI2801} inside one of the items
+     */
+    private static boolean isAllowed(@NotNull final Diagnostic diagnostic, @NotNull final List<Span> allowed) {
+        if (allowed.isEmpty() || !isUnused(diagnostic) || diagnostic.labels().isEmpty()) {
+            return false;
+        }
+        final Span span = diagnostic.labels().getFirst().span();
+        for (final Span item : allowed) {
+            if (item.contains(span)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -160,7 +160,7 @@ final class LibrarySourceTreeTest {
             assertThat(codes(fixture)).contains("ERROR XINI1501", "ERROR XINI2004");
         }
         try (XiniAnalysis fixture = open(ROOT + "prelude/a/b/c/foo.xini", text, tree())) {
-            assertThat(codes(fixture)).containsExactly("ERROR XINI1500", "ERROR XINI7202");
+            assertThat(codes(fixture)).containsExactly("ERROR XINI1500", "ERROR XINI7203");
         }
         try (XiniAnalysis fixture = open(ROOT + "notes.ini", "a = 1\n", tree())) {
             assertThat(fixture.analysis().symbols(fixture.file(), Cancellation.NONE)).hasSize(1);

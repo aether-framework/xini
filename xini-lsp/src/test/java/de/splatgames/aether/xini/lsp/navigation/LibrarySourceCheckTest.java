@@ -88,13 +88,13 @@ final class LibrarySourceCheckTest {
                 new String[] {clock.replace("#[intrinsic]\n    pub fn now",
                         "#[stable(since = \"1.0\")]\n    pub fn now"), "ERROR XINI2116"},
                 new String[] {clock.replace("#module xini.clock", "#module xini.nope"), "ERROR XINI1500"},
-                new String[] {clock.replace(script, "a = 1\n" + script), "ERROR XINI7202"},
-                new String[] {clock.replace(script, "[s]\n" + script), "ERROR XINI7202"},
-                new String[] {clock + "b =\n", "ERROR XINI7202"},
-                new String[] {clock.replace("#[intrinsic]\n    ", ""), "ERROR XINI7202"},
+                new String[] {clock.replace(script, "a = 1\n" + script), "ERROR XINI7203"},
+                new String[] {clock.replace(script, "[s]\n" + script), "ERROR XINI7203"},
+                new String[] {clock + "b =\n", "ERROR XINI7203"},
+                new String[] {clock.replace("#[intrinsic]\n    ", ""), "ERROR XINI7203"},
                 new String[] {clock.replace("pub fn unix_millis()", "pub fn now()"), "ERROR XINI2203"},
                 new String[] {clock.replace("/// Returns the current date and time in UTC. The",
-                        "/// Returns [no_such_thing] in UTC. The"), "WARNING XINI7203"});
+                        "/// Returns [no_such_thing] in UTC. The"), "WARNING XINI7204"});
         for (final String[] each : cases) {
             assertThat(each[0]).isNotEqualTo(clock);
             try (XiniAnalysis fixture = open(CLOCK, each[0])) {

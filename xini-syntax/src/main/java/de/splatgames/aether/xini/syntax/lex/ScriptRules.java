@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.lex.LexContext;
 import de.splatgames.aether.nodes.lex.TextChecks;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
@@ -172,6 +173,9 @@ final class ScriptRules {
             cx.advance();
             return XiniKind.HASH;
         }
+        if (current == '#' && (cx.peek(1) == '[' || (cx.peek(1) == '!' && cx.peek(2) == '['))) {
+            return this.reservedAttribute(cx);
+        }
         if (current == '#') {
             cx.eatWhile(LINE_BODY);
             final Diagnostic diagnostic = Diagnostic.builder(XiniScriptSyntaxCodes.HASH_IN_SCRIPT,
@@ -195,6 +199,52 @@ final class ScriptRules {
                 cx.tokenStart(), cx.tokenStart() + Character.charCount(codePoint));
         cx.flag(TokenFlags.MALFORMED);
         return XiniKind.ERROR_TOKEN;
+    }
+
+    /**
+     * Scans an attribute written as {@code #[...]} or {@code #![...]} in a script of an ordinary file.
+     *
+     * <p>The whole attribute is one comment token flagged malformed, with one diagnostic, so that the item behind it
+     * is read as if the attribute were not there. An attribute that is not closed on its line ends at the
+     * line end. Brackets inside it nest, and a string inside it may hold a bracket.
+     *
+     * @param cx active lexer context at the number sign
+     * @return the comment token that stands for the attribute
+     */
+    @NotNull
+    private XiniKind reservedAttribute(@NotNull final LexContext cx) {
+        final String text = cx.text();
+        int position = cx.offset() + (cx.peek(1) == '!' ? 3 : 2);
+        int depth = 1;
+        while (position < text.length() && depth > 0) {
+            final char next = text.charAt(position);
+            if (next == '\n' || next == '\r') {
+                break;
+            }
+            if (next == '"') {
+                position++;
+                while (position < text.length() && text.charAt(position) != '"' && text.charAt(position) != '\n'
+                        && text.charAt(position) != '\r') {
+                    position += text.charAt(position) == '\\' ? 2 : 1;
+                }
+                position = Math.min(position, text.length());
+                if (position < text.length() && text.charAt(position) == '"') {
+                    position++;
+                }
+                continue;
+            }
+            depth += next == '[' ? 1 : next == ']' ? -1 : 0;
+            position++;
+        }
+        position = Math.min(position, text.length());
+        cx.advance(position - cx.offset());
+        cx.report(Diagnostic.builder(XiniSyntaxCodes.RESERVED_ATTRIBUTE, XiniSyntaxCodes.RESERVED_ATTRIBUTE.message())
+                .primary(cx.unit().span(cx.tokenStart(), cx.offset()), null)
+                .help("write an attribute of a script as `@deprecated(\"...\")`, `@allow(\"...\")` or `@volatile`, "
+                        + "or write a comment as `// ...`")
+                .build());
+        cx.flag(TokenFlags.MALFORMED);
+        return XiniKind.LINE_COMMENT;
     }
 
     /**

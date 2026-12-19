@@ -42,7 +42,7 @@ final class XiniLspCodesTest {
     void matchesLockFile() {
         CodeSpaceVerifier.assertValid(XiniLspCodes.class,
                 Path.of("src/test/resources/aether-codes/XINI/XiniLspCodes.codes"),
-                new CodeRange(7200, 7203, "language server"));
+                new CodeRange(7200, 7204, "language server"));
     }
 
     @Test
@@ -50,11 +50,12 @@ final class XiniLspCodesTest {
     void declaresStableMetadata() {
         assertAll(
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::id)
-                        .containsExactly("XINI7200", "XINI7201", "XINI7202", "XINI7203"),
+                        .containsExactly("XINI7200", "XINI7201", "XINI7202", "XINI7203", "XINI7204"),
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::defaultSeverity)
-                        .containsExactly(Severity.HINT, Severity.INFO, Severity.ERROR, Severity.WARNING),
+                        .containsExactly(Severity.HINT, Severity.INFO, Severity.HINT, Severity.ERROR,
+                                Severity.WARNING),
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::summary)
-                        .containsExactly("inactive conditional branch", "diagnostics omitted",
+                        .containsExactly("inactive conditional branch", "diagnostics omitted", "unused name",
                                 "problem in a source file of the standard library",
                                 "documentation link without a declaration"),
                 () -> assertThat(XiniLspCodes.values()).allSatisfy(code -> {
@@ -65,13 +66,15 @@ final class XiniLspCodesTest {
     }
 
     @Test
-    @DisplayName("every template renders as fixed source-free text")
+    @DisplayName("every template renders as its fixed text")
     void rendersTemplates() {
         assertAll(
                 () -> assertThat(XiniLspCodes.INACTIVE_BRANCH.message().toPlainString())
                         .isEqualTo("this branch is inactive under the current symbols"),
                 () -> assertThat(XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", 500)).toPlainString())
                         .isEqualTo("diagnostics of this check not shown: 500"),
+                () -> assertThat(XiniLspCodes.UNUSED_NAME.message(Arg.text("what", "function `f`")).toPlainString())
+                        .isEqualTo("unused function `f`"),
                 () -> assertThat(XiniLspCodes.LIBRARY_SOURCE_PROBLEM.message(Arg.text("problem", "a fixed text"))
                         .toPlainString()).isEqualTo("a fixed text"),
                 () -> assertThat(XiniLspCodes.LIBRARY_LINK_UNRESOLVED.message(Arg.text("link", "List::nope"))
@@ -86,9 +89,11 @@ final class XiniLspCodesTest {
                         .startsWith("# XINI7200"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.DIAGNOSTICS_OMITTED))
                         .startsWith("# XINI7201"),
-                () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.LIBRARY_SOURCE_PROBLEM))
+                () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.UNUSED_NAME))
                         .startsWith("# XINI7202"),
+                () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.LIBRARY_SOURCE_PROBLEM))
+                        .startsWith("# XINI7203"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.LIBRARY_LINK_UNRESOLVED))
-                        .startsWith("# XINI7203"));
+                        .startsWith("# XINI7204"));
     }
 }
