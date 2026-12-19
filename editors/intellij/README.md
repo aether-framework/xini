@@ -47,8 +47,11 @@ mvn -B -pl xini-lsp -am package -DskipTests
 Then test and build the plugin from this directory:
 
 ```text
-./gradlew test buildPlugin
+./gradlew test ideCheck buildPlugin
 ```
+
+The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
+`build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
 
 The installable archive is `build/distributions/xini-intellij-0.1.0.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
@@ -123,9 +126,16 @@ the caret, and whole-file or selection reformatting. The server does not provide
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
-file. The build packs the texts from `xini-model/src/main/stdlib` into the plugin jar, below `xini-library/`, so they
-belong to the version of the plugin, also when `XINI_SERVER_JAR` selects another server. The marker `.xini-library` is not packed. These files are not sent to the
-server and are shown without colours, because the colours come from the server. An address without a text opens nothing.
+file. In a project with a XINI file, the library modules are listed under **External Libraries**.
+
+The build runs the bundled server once (`exportLibrary`), which writes the texts and an index of their colours, links,
+documentation and foldable parts. Both are packed into the plugin jar, below `xini-library/` and `xini-library-index/`,
+so they belong to the version of the plugin, also when `XINI_SERVER_JAR` selects another server. The IDE asks a language
+server only about files of the project, so these files are never sent to it: the plugin answers from the index. Find
+usages and the structure view do not cover them. An address without a text opens nothing. The colour element types
+of these texts are registered for plain text and are not released when the plugin is unloaded; installing or updating
+the plugin therefore asks for a restart of the IDE. A XINI file that is created, copied, moved or renamed into a
+project later also brings the library entries.
 
 Semantic highlighting relies on the file keeping the plain-text language; the XINI file type is a plain file type for
 that reason.
