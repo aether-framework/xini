@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.FieldSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Objects;
@@ -181,6 +182,48 @@ final class LibraryParseTest {
                 .isEqualTo(ScriptParseSupport.parse("k = 1\n//! late\n").diagnostics()).isNotEmpty();
         assertThat(ScriptParseSupport.library("#[stable]\nk = 1\n").diagnostics())
                 .containsExactly("XINI0052@0..2");
+    }
+
+    /**
+     * Reports a file attribute that is not one complete line as an ordinary file does.
+     *
+     * @param line header line
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"#![x", "#![stable(version=\"1.0\")] junk", "#![]", "#![a(b]", "#![a b]", "#![a] ; c"})
+    @DisplayName("a malformed file attribute keeps the diagnostic of an ordinary file")
+    void malformedFileAttribute(@NotNull final String line) {
+        final String source = line + "\nk = 1\n";
+
+        assertThat(ScriptParseSupport.library(source).diagnostics())
+                .isEqualTo(ScriptParseSupport.parse(source).diagnostics()).isNotEmpty();
+        assertThat(ScriptParseSupport.library("#![a]  \t\n#![b(c = \"d\")]\nk = 1\n").diagnostics()).isEmpty();
+    }
+
+    /**
+     * Rejects a null escape before a digit like the model does.
+     */
+    @Test
+    @DisplayName("an attribute argument with a null escape before a digit is malformed")
+    void nulBeforeDigit() {
+        final LibraryAttributeView attribute = view("#[a(b = \"x\\01\", c = \"\\0\", d = \"\\\\01\")] type T;",
+                LibraryAttributeView.TYPE);
+
+        assertThat(attribute.argument("b")).isNull();
+        assertThat(attribute.argument("c")).isEqualTo("\0");
+        assertThat(attribute.argument("d")).isEqualTo("\\01");
+    }
+
+    /**
+     * Keeps the parameters on both sides of a damaged one.
+     */
+    @Test
+    @DisplayName("a damaged type parameter does not lose the ones behind it")
+    void typeParameterRecovery() {
+        final TypeAliasDeclView type = view("type T<A B, C: x y, D: List<E>, F>;", TypeAliasDeclView.TYPE);
+
+        assertThat(Objects.requireNonNull(type.typeParameters()).parameters())
+                .extracting(TypeParam::name).containsExactly("A", "C", "D", "F");
     }
 
     /**
@@ -423,6 +466,9 @@ final class LibraryParseTest {
             'impl<T> T { pub fn f(); }' | XINI2100@21..24
             'impl<T> T { fn f(x: T, mut self); }' | XINI2100@32..35
             'struct S<T> { x: T }' | XINI2108@17..18
+            'enum E { #[a] V }' | XINI2100@18..19
+            'struct S { #[a] x: int }' | XINI2100@20..21
+            'fn f(#[a] x: int);' | XINI2100@14..15
             """)
     @DisplayName("malformed library forms are reported and recovered")
     void malformedForms(@NotNull final String item, @NotNull final String expected) {

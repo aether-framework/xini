@@ -335,7 +335,7 @@ final class XiniRules implements LevelRules {
                     ? new XiniMode.Condition(false) : new XiniMode.Directive(kind));
             return kind;
         }
-        if (this.inLibraryHeader(cx) && cx.text().startsWith("#![", cx.tokenStart())) {
+        if (this.inLibraryHeader(cx) && closedFileAttribute(cx.text(), cx.tokenStart(), end)) {
             return XiniKind.HASH_COMMENT;
         }
         if (this.attribute(cx, end)) {
@@ -349,6 +349,34 @@ final class XiniRules implements LevelRules {
                     cx.tokenStart(), DirectiveNames.nearMissEnd(cx.text(), cx.tokenStart(), end));
         }
         return XiniKind.HASH_COMMENT;
+    }
+
+    /**
+     * Tells whether a line is one complete file attribute, {@code #![name]} or {@code #![name(...)]}, with nothing but
+     * blanks behind it.
+     *
+     * @param text complete source text
+     * @param start offset of the number sign
+     * @param end exclusive physical-line end
+     * @return whether the line has the closed form
+     */
+    private static boolean closedFileAttribute(@NotNull final String text, final int start, final int end) {
+        if (!text.startsWith("#![", start)) {
+            return false;
+        }
+        int last = end;
+        while (last > start && (text.charAt(last - 1) == ' ' || text.charAt(last - 1) == '\t')) {
+            last--;
+        }
+        int index = start + 3;
+        final int nameStart = index;
+        while (index < last && (Character.isLetterOrDigit(text.charAt(index)) || text.charAt(index) == '_')) {
+            index++;
+        }
+        if (index == nameStart || text.charAt(last - 1) != ']') {
+            return false;
+        }
+        return index == last - 1 || text.charAt(index) == '(' && text.charAt(last - 2) == ')';
     }
 
     /**

@@ -318,8 +318,11 @@ public final class XiniLanguage {
      * declaration, type parameters with bounds on functions, implementations, types and enumerations, a {@code where}
      * clause behind a function head, functions without a body, types without a right side, constants without a value,
      * constants and {@code mut self} in an implementation, {@code Self}, an implementation for any type, and
-     * {@code //!} and {@code #![...]} lines before the first section or key. Every other language instance keeps
-     * rejecting them. {@link #options()} does not tell the two apart.
+     * {@code //!} and {@code #![...]} lines before the first section or key. The declaration forms are accepted
+     * inside {@code script { }} only; an attribute before an enumeration variant, a struct field or a parameter is an
+     * error, and type parameters on {@code struct} stay reserved. A {@code #![...]} line is accepted only as one
+     * complete attribute with nothing but blanks behind it. Every other language instance keeps rejecting them.
+     * {@link #options()} does not tell the two apart.
      *
      * @return the shared library language
      * @since 0.2.0

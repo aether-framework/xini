@@ -54,7 +54,8 @@ public record LibraryAttributeView(@NotNull SyntaxNode syntax) implements AstVie
             ViewType.of(XiniKind.LIBRARY_ATTRIBUTE.kind(), LibraryAttributeView::new);
 
     /**
-     * Escapes of a one-line string; the configuration strings of the model are decoded by the same table.
+     * Escapes of a one-line string. The model decodes its configuration strings with the same table, kept in
+     * {@code QuotedText.ESCAPES}; the two copies are changed together because this module cannot read the model.
      */
     @NotNull
     private static final EscapeSyntax ESCAPES = EscapeSyntax.none()
@@ -151,10 +152,38 @@ public record LibraryAttributeView(@NotNull SyntaxNode syntax) implements AstVie
         if (spelling.length() < 2 || spelling.charAt(spelling.length() - 1) != '"') {
             return null;
         }
+        if (nulBeforeDigit(spelling)) {
+            return null;
+        }
         final boolean[] malformed = {false};
         final String text = Escapes.decode(spelling, 1, spelling.length() - 1, ESCAPES,
                 (start, end, problem) -> malformed[0] = true);
         return malformed[0] ? null : text;
+    }
+
+    /**
+     * Finds a null escape that an ASCII digit follows, which the model rejects in its strings as well.
+     *
+     * <p>This repeats {@code QuotedText.indexOfNulBeforeDigit} of the model, which this module cannot read.
+     *
+     * @param spelling token text including its quotation marks
+     * @return whether such an escape occurs
+     */
+    private static boolean nulBeforeDigit(@NotNull final String spelling) {
+        int index = 1;
+        final int end = spelling.length() - 1;
+        while (index < end) {
+            if (spelling.charAt(index) != '\\') {
+                index++;
+                continue;
+            }
+            if (index + 2 < end && spelling.charAt(index + 1) == '0'
+                    && spelling.charAt(index + 2) >= '0' && spelling.charAt(index + 2) <= '9') {
+                return true;
+            }
+            index += Math.min(2, end - index);
+        }
+        return false;
     }
 
     /**

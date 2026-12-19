@@ -1147,18 +1147,57 @@ final class ScriptRules extends ParserBase<XiniKind> {
         final Marker parameters = this.open();
         this.bump();
         this.typeParameter();
-        while (this.context.kind() == XiniKind.COMMA) {
-            this.context.poll(this.parser().currentIndex() - start);
-            this.bump();
-            this.typeParameter();
-        }
-        if (this.context.kind() == XiniKind.GT) {
-            this.bump();
-        } else {
-            this.context.expected("`,` or `>`", null);
-            this.context.skipTo(end);
+        boolean reported = false;
+        while (true) {
+            final XiniKind kind = this.context.kind();
+            if (kind == XiniKind.COMMA) {
+                this.context.poll(this.parser().currentIndex() - start);
+                this.bump();
+                this.typeParameter();
+            } else if (kind == XiniKind.GT) {
+                this.bump();
+                break;
+            } else if (this.parser().currentIndex() >= end || kind == XiniKind.EOF) {
+                if (!reported) {
+                    this.context.expected("`,` or `>`", null);
+                }
+                break;
+            } else {
+                if (!reported) {
+                    this.context.expected("`,` or `>`", null);
+                    reported = true;
+                }
+                this.skipToSeparator(end);
+            }
         }
         this.complete(parameters, XiniKind.TYPE_PARAM_LIST);
+    }
+
+    /**
+     * Skips the tokens of a damaged type parameter up to the next separator of the list.
+     *
+     * <p>Nested angle brackets stay inside the skipped part, so the closer of the list is found again.
+     *
+     * @param end exclusive raw end of the list
+     */
+    private void skipToSeparator(final int end) {
+        final Marker error = this.open();
+        int depth = 0;
+        int distance = 0;
+        while (this.parser().currentIndex() < end && this.context.kind() != XiniKind.EOF) {
+            final XiniKind kind = this.context.kind();
+            if (depth == 0 && (kind == XiniKind.COMMA || kind == XiniKind.GT)) {
+                break;
+            }
+            if (kind == XiniKind.LT) {
+                depth++;
+            } else if (kind == XiniKind.GT) {
+                depth--;
+            }
+            this.context.poll(distance++);
+            this.bump();
+        }
+        this.complete(error, XiniKind.ERROR);
     }
 
     /**
