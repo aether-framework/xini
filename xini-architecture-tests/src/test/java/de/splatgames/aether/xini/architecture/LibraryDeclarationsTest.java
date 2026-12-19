@@ -25,8 +25,10 @@ import de.splatgames.aether.xini.architecture.support.LibraryComment.Line;
 import de.splatgames.aether.xini.architecture.support.LibraryDeclarations;
 import de.splatgames.aether.xini.architecture.support.LibraryDeclarations.Declared;
 import de.splatgames.aether.xini.architecture.support.LibraryDeclarations.Kind;
+import de.splatgames.aether.xini.architecture.support.LibraryExampleCode;
 import de.splatgames.aether.xini.architecture.support.LibraryLinks;
 import de.splatgames.aether.xini.architecture.support.LibrarySources;
+import de.splatgames.aether.xini.architecture.support.LibraryTrapCalls;
 import de.splatgames.aether.xini.architecture.support.ListingFile;
 import de.splatgames.aether.xini.architecture.support.Repository;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
@@ -40,6 +42,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -47,6 +50,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -77,6 +81,31 @@ class LibraryDeclarationsTest {
      */
     private static final String PENDING =
             "xini-architecture-tests/src/test/resources/closed-world/pending-builtins.txt";
+
+    /**
+     * Reviewed list of the calls that provoke each trap.
+     */
+    private static final String TRAPS = "xini-architecture-tests/src/test/resources/closed-world/library-traps.txt";
+
+    /**
+     * Limits of the host. The module text states them once, so no declaration names one in a {@code @trap}.
+     */
+    private static final Set<String> LIMITS = Set.of("XINI3011", "XINI3012", "XINI3013", "XINI3015");
+
+    /**
+     * Attributes that the library knows.
+     */
+    private static final Set<String> ATTRIBUTES = Set.of("intrinsic", "stable");
+
+    /**
+     * Attribute in a line of code, outer or inner, with its name.
+     */
+    private static final Pattern ATTRIBUTE = Pattern.compile("#!?\\[\\s*([A-Za-z_0-9]*)");
+
+    /**
+     * Stage mark of a whole module.
+     */
+    private static final Pattern MODULE_STABLE = Pattern.compile("#!\\[stable\\(version = \"1\\.[0-9]+\"\\)]");
 
     /**
      * Modules whose declarations have their bodies in Java.
@@ -146,6 +175,22 @@ class LibraryDeclarationsTest {
     void standInTheirParts() {
         final List<LibraryPart> parts = parts();
         assertThat(placement(parts, LibraryDeclarations.read(parts), HOMES)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("every module has one stage mark, in its first part")
+    void areStable() {
+        assertThat(stability(parts())).isEmpty();
+    }
+
+    @Test
+    @Timeout(120)
+    @DisplayName("every stated trap has a call that ends with its code, and every call a trap")
+    void trapsAreProvoked() {
+        final Repository repository = Repository.current();
+        final ListingFile rows = ListingFile.read(repository, TRAPS);
+        assertThat(rows).as(TRAPS).isNotNull();
+        assertThat(traps(parts(), rows.entries())).isEmpty();
     }
 
     @Test
@@ -293,9 +338,24 @@ class LibraryDeclarationsTest {
         final List<Declared> own = declared.stream().filter(each -> each.part().equals(part)).toList();
         int start = 0;
         int number = 1;
+        boolean header = true;
         for (final String written : part.text().split("\n", -1)) {
             final String line = written.strip();
             final int offset = start + written.indexOf(line);
+            if (line.startsWith("//!") && !header) {
+                findings.add(part.resource().canonical(), number,
+                        "this `//!` line stands below the header, where no tool reads it");
+            }
+            header &= line.isEmpty() || line.startsWith("#") || line.startsWith("//!");
+            if (!line.startsWith("//")) {
+                final Matcher attribute = ATTRIBUTE.matcher(line);
+                while (attribute.find()) {
+                    if (!ATTRIBUTES.contains(attribute.group(1))) {
+                        findings.add(part.resource().canonical(), number,
+                                "`" + attribute.group(1) + "` is no attribute of the library");
+                    }
+                }
+            }
             final boolean mark = line.startsWith("#[intrinsic");
             if (mark && !line.equals("#[intrinsic]")) {
                 findings.add(part.resource().canonical(), number, "`#[intrinsic]` takes no argument and stands alone");
@@ -308,6 +368,84 @@ class LibraryDeclarationsTest {
             start += written.length() + 1;
             number++;
         }
+    }
+
+    /**
+     * Checks that each module states its stage once, in its first part.
+     *
+     * @param parts parts to check, in the order of the library
+     * @return the findings
+     */
+    @NotNull
+    private static List<String> stability(@NotNull final List<LibraryPart> parts) {
+        final Findings findings = Findings.create();
+        final Map<String, List<LibraryPart>> modules = new LinkedHashMap<>();
+        parts.forEach(part -> modules.computeIfAbsent(part.module(), module -> new ArrayList<>()).add(part));
+        modules.forEach((module, own) -> {
+            int marks = 0;
+            for (final LibraryPart part : own) {
+                int number = 1;
+                for (final String written : part.text().split("\n", -1)) {
+                    final String line = written.strip();
+                    if (line.startsWith("#![stable")) {
+                        marks++;
+                        if (!MODULE_STABLE.matcher(line).matches()) {
+                            findings.add(part.resource().canonical(), number,
+                                    "the stage mark of the module is `#![stable(version = \"1.N\")]`");
+                        } else if (part != own.getFirst()) {
+                            findings.add(part.resource().canonical(), number,
+                                    "the stage mark of " + module + " belongs to its first part");
+                        }
+                    }
+                    number++;
+                }
+            }
+            if (marks != 1) {
+                findings.add(own.getFirst().resource().canonical(), 0,
+                        "module " + module + " has " + marks + " stage marks and needs one");
+            }
+        });
+        return findings.list();
+    }
+
+    /**
+     * Runs the call of every row and compares the stated traps with the rows.
+     *
+     * @param parts parts to check
+     * @param rows rows of the list, each {@code id | code | call} with further files behind
+     * @return the findings
+     */
+    @NotNull
+    private static List<String> traps(@NotNull final List<LibraryPart> parts,
+                                      @NotNull final List<ListingFile.Entry> rows) {
+        final Findings findings = Findings.create();
+        final Set<String> provoked = new LinkedHashSet<>();
+        for (final ListingFile.Entry row : rows) {
+            final String[] columns = row.text().split(" \\| ");
+            if (columns.length < 3) {
+                findings.add(TRAPS, row.line(), "a row is `id | code | call`");
+                continue;
+            }
+            provoked.add(columns[0] + ' ' + columns[1]);
+            final String end = LibraryTrapCalls.end(columns[2], List.of(columns).subList(3, columns.length)
+                    .toArray(new String[0]));
+            if (!end.equals(columns[1])) {
+                findings.add(TRAPS, row.line(), columns[0] + ": the call ends with `" + end + "`, not with "
+                        + columns[1]);
+            }
+        }
+        final Set<String> stated = new LinkedHashSet<>();
+        for (final LibraryComment comment : LibraryComment.read(parts, LibraryDeclarations.read(parts))) {
+            for (final String code : comment.doc().traps().keySet()) {
+                stated.add(comment.subject() + ' ' + code);
+                if (!provoked.contains(comment.subject() + ' ' + code)) {
+                    report(findings, comment, "states `@trap " + code + "` and has no row in " + TRAPS);
+                }
+            }
+        }
+        provoked.stream().filter(key -> !stated.contains(key)).forEach(key -> findings.add(TRAPS, 0,
+                key.split(" ")[0] + " has a row for " + key.split(" ")[1] + ", which its text does not state"));
+        return findings.list();
     }
 
     /**
@@ -407,6 +545,9 @@ class LibraryDeclarationsTest {
                     yield '`' + key.strip() + "` has no text";
                 }
                 // The explanation of a code is a resource of the module that reports it.
+                if (name.equals("trap") && LIMITS.contains(words[0])) {
+                    yield '`' + words[0] + "` is a limit of the host, which the module states once";
+                }
                 yield name.equals("trap") && (!CODE.matcher(words[0]).matches()
                         || LibraryDeclarationsTest.class.getResource(
                                 "/META-INF/aether-nodes/explain/XINI/" + words[0] + ".md") == null)
@@ -436,6 +577,9 @@ class LibraryDeclarationsTest {
             final String stated = comment.doc().cost();
             final Declared declared = comment.declared();
             missing.remove(id);
+            if (declared != null) {
+                costParagraphs(comment, findings);
+            }
             if (declared == null || declared.kind() != Kind.FUNCTION && declared.kind() != Kind.METHOD) {
                 if (stated != null) {
                     report(findings, comment, "is not called and states a cost");
@@ -462,6 +606,50 @@ class LibraryDeclarationsTest {
         }
         missing.forEach(id -> findings.add(ROWS, 0, id + " has no declaration"));
         return findings.list();
+    }
+
+    /**
+     * Checks that the cost is one paragraph of its own, before the first example, and ends with a period.
+     *
+     * @param comment comment to check
+     * @param findings list that takes the findings
+     */
+    private static void costParagraphs(@NotNull final LibraryComment comment, @NotNull final Findings findings) {
+        final List<String> paragraphs = new ArrayList<>();
+        boolean example = false;
+        boolean late = false;
+        StringBuilder current = null;
+        for (final Line line : comment.lines()) {
+            final boolean starts = !line.code() && line.text().startsWith("Cost:");
+            final boolean continues = current != null && !line.code() && !line.text().isEmpty()
+                    && !line.text().startsWith("@");
+            if (current != null && !continues) {
+                paragraphs.add(current.toString());
+                current = null;
+            }
+            if (starts) {
+                late |= example;
+                current = new StringBuilder(line.text());
+            } else if (continues) {
+                current.append(' ').append(line.text());
+            }
+            example |= line.code();
+        }
+        if (current != null) {
+            paragraphs.add(current.toString());
+        }
+        if (paragraphs.size() > 1) {
+            report(findings, comment, "states its cost in " + paragraphs.size() + " paragraphs");
+        }
+        if (paragraphs.isEmpty() && comment.doc().cost() != null) {
+            report(findings, comment, "has a cost that is no paragraph of its own");
+        }
+        if (late) {
+            report(findings, comment, "states its cost behind the first example, which ends what a tool reads");
+        }
+        if (paragraphs.stream().anyMatch(paragraph -> !paragraph.endsWith("."))) {
+            report(findings, comment, "ends its cost without a period");
+        }
     }
 
     /**
@@ -514,7 +702,9 @@ class LibraryDeclarationsTest {
     }
 
     /**
-     * Checks that the examples exist, parse as ordinary files and show their declaration.
+     * Checks that the examples exist, parse as ordinary files and show their declaration. Of a function, a method and
+     * a constant the code of the example calls it; of a type or an enum nothing is decided, because its name stands in
+     * type positions, patterns and literals that no search of the text tells from a word in a comment.
      *
      * @param parts parts to check
      * @return the findings
@@ -530,11 +720,14 @@ class LibraryDeclarationsTest {
             if (declared != null && declared.kind() != Kind.ALIAS && comment.doc().examples().isEmpty()) {
                 report(findings, comment, "has no example");
             }
+            for (final Line line : comment.lines()) {
+                final String info = line.opens() ? line.text().substring(3).strip() : "xini";
+                if (!info.isEmpty() && !info.equals("xini")) {
+                    findings.add(place, line.number(), "`" + info + "` is no plain example");
+                }
+            }
             for (final LibraryDoc.Example example : comment.doc().examples()) {
                 final int fence = LibraryComment.lineAt(comment.part(), example.range().start());
-                if (!example.info().isEmpty() && !example.info().equals("xini")) {
-                    findings.add(place, fence, "`" + example.info() + "` is no plain example");
-                }
                 if (!example.text().matches("(?s)#xini 1(\\.[0-9]+)?\n.*")) {
                     findings.add(place, fence, "an example is a whole file and begins with `#xini`");
                 }
@@ -544,12 +737,10 @@ class LibraryDeclarationsTest {
                             .filter(unit -> unit == '\n').count();
                     findings.add(place, fence + 1L + line, "the parser reports " + diagnostic.code().id());
                 }
-                if (declared != null && Set.of(Kind.FUNCTION, Kind.METHOD, Kind.CONSTANT).contains(declared.kind())) {
-                    final String name = declared.id().substring(
-                            Math.max(declared.id().lastIndexOf('.'), declared.id().lastIndexOf(':')) + 1);
-                    if (!Pattern.compile("\\b" + name + "\\b").matcher(example.text()).find()) {
-                        findings.add(place, fence, "the example does not use " + declared.id());
-                    }
+                if (declared != null
+                        && !LibraryExampleCode.uses(declared.kind(), declared.id(),
+                        LibraryExampleCode.of(example.text()))) {
+                    findings.add(place, fence, "the example does not use " + declared.id());
                 }
             }
         }
@@ -737,6 +928,10 @@ class LibraryDeclarationsTest {
                 "/// @param a the number, not [0, 1]  | /// ```                     | without an end",
                 "XINI3001                             | XINI2999                    | `XINI2999` is no diagnostic",
                 "XINI3001                             | AN0001                      | `AN0001` is no diagnostic",
+                "XINI3001                             | XINI3011                    | `XINI3011` is a limit",
+                "XINI3001                             | XINI3012                    | `XINI3012` is a limit",
+                "XINI3001                             | XINI3013                    | `XINI3013` is a limit",
+                "XINI3001                             | XINI3015                    | `XINI3015` is a limit",
                 "/// @see xini.prelude::int           | /// @return twice           | `@return` is written twice",
                 "/// @see xini.prelude::int           | /// @trap XINI3001 twice    | `@trap XINI3001` is written",
                 "/// @see xini.prelude::int           | /// @param a twice          | `@param a` is written twice",
@@ -751,6 +946,16 @@ class LibraryDeclarationsTest {
             assertThat(GOOD).contains(good);
             assertThat(docs(this.library("prelude/a/b", GOOD.replace(good, bad))))
                     .anyMatch(finding -> finding.contains(message));
+        }
+
+        @Test
+        @DisplayName("reports a code block that is no plain example, and an example that is missing")
+        void reportsOtherFences() {
+            final String text = GOOD.replace("/// ```xini", "/// ```text");
+
+            assertThat(examples(this.library("prelude/a/b", text))).containsExactly(
+                    "xini:prelude/a/b:11: `text` is no plain example",
+                    "xini:prelude/a/b:23: prelude.f: has no example");
         }
 
         @Test
@@ -801,6 +1006,110 @@ class LibraryDeclarationsTest {
                             + "`steps 1; allocation 0`");
         }
 
+        @Test
+        @DisplayName("reports a `//!` line below the header and an attribute that the library does not know")
+        void reportsStrayHeadersAndAttributes() {
+            final LibraryPart part = new LibraryPart(ResourceId.parse("xini:clock"), "clock",
+                    "#xini 1.1\n#module xini.clock\n#![stable(version = \"1.0\")]\n//! Header.\n\nscript {\n"
+                            + "//! Lost.\n/// F.\n#[deprecated]\n#[stable(version = \"1.1\")] #[intrinsic]\n"
+                            + "pub fn f();\n}\n");
+
+            assertThat(placement(List.of(part), LibraryDeclarations.read(List.of(part)), Map.of("clock", "xini:clock")))
+                    .containsExactly(
+                            "xini:clock:7: this `//!` line stands below the header, where no tool reads it",
+                            "xini:clock:9: `deprecated` is no attribute of the library");
+        }
+
+        @Test
+        @DisplayName("reports a module without a stage mark, with two, with a bad one, or with it in a later part")
+        void reportsWrongStageMarks() {
+            final String mark = "#![stable(version = \"1.0\")]\n";
+            final String head = "#xini 1.1\n#module xini.clock\n";
+            final LibraryPart first = new LibraryPart(ResourceId.parse("xini:clock"), "clock", head + mark);
+            final LibraryPart second = new LibraryPart(ResourceId.parse("xini:clock/more"), "clock", head + mark);
+
+            assertThat(stability(List.of(first))).isEmpty();
+            assertThat(stability(List.of(new LibraryPart(first.resource(), "clock", head)))).containsExactly(
+                    "xini:clock: module clock has 0 stage marks and needs one");
+            assertThat(stability(List.of(first, second))).containsExactlyInAnyOrder(
+                    "xini:clock/more:3: the stage mark of clock belongs to its first part",
+                    "xini:clock: module clock has 2 stage marks and needs one");
+            assertThat(stability(List.of(new LibraryPart(first.resource(), "clock",
+                    head + "#![stable(version = 1.0)]\n")))).containsExactly(
+                    "xini:clock:3: the stage mark of the module is `#![stable(version = \"1.N\")]`");
+            assertThat(stability(List.of(new LibraryPart(first.resource(), "clock",
+                    head + "#![stable]\n")))).hasSize(1);
+        }
+
+        @ParameterizedTest
+        @DisplayName("reports a cost that is not one paragraph with its period before the first example")
+        @CsvSource(delimiter = '|', value = {
+                "/// Cost: steps 1 +\\n/// n; allocation 0                          | ends its cost without a period",
+                "/// Cost: steps 1 + n; allocation 0.\\n///\\n/// Cost: steps 1; allocation 0. | in 2 paragraphs",
+                "/// Cost: steps 1 + n; allocation 0.                               | ok"})
+        void reportsBadCostParagraphs(@NotNull final String cost, @NotNull final String message) {
+            final String text = GOOD.replace("/// Cost: steps 1 +\n/// n; allocation 0.\n",
+                    cost.replace("\\n", "\n") + "\n");
+
+            final List<String> findings = costs(this.library("prelude/a/b", text),
+                    Map.of("prelude.f", "steps: 1 + n; allocation: 0"), Set.of());
+            if (message.equals("ok")) {
+                assertThat(findings).isEmpty();
+            } else {
+                assertThat(findings).anyMatch(finding -> finding.contains(message));
+            }
+        }
+
+        @Test
+        @DisplayName("reports a cost behind the first example")
+        void reportsLateCosts() {
+            final String text = GOOD.replace("/// Cost: steps 1 +\n/// n; allocation 0.\n///\n", "")
+                    .replace("/// @param a", "/// Cost: steps 1 + n; allocation 0.\n///\n/// @param a");
+
+            assertThat(costs(this.library("prelude/a/b", text), Map.of("prelude.f", "steps: 1 + n; allocation: 0"),
+                    Set.of())).anyMatch(finding -> finding.contains("behind the first example"));
+        }
+
+        @Test
+        @DisplayName("reports a cost that stands in an example only")
+        void reportsCostInsideExamples() {
+            final String text = GOOD.replace("/// Cost: steps 1 +\n/// n; allocation 0.\n///\n", "")
+                    .replace("/// ```xini\n", "/// ```xini\n/// Cost: steps 1 + n; allocation 0.\n");
+
+            assertThat(costs(this.library("prelude/a/b", text), Map.of("prelude.f", "steps: 1 + n; allocation: 0"),
+                    Set.of())).anyMatch(finding -> finding.contains("states the cost `null`"));
+        }
+
+        @Test
+        @DisplayName("runs every trap and compares the table with the texts in both directions")
+        void comparesTraps() {
+            final String trap = "/// F.\n/// @trap XINI3009 when `lo` is greater\n#[intrinsic] pub fn clamp();";
+            final ListingFile.Entry clamp = new ListingFile.Entry(1, "prelude.clamp | XINI3009 | clamp(1, 3, 2)");
+
+            assertThat(traps(this.library("prelude/a/b", trap), List.of(clamp))).isEmpty();
+            assertThat(traps(this.library("prelude/a/b", trap.replace("XINI3009", "XINI3001")), List.of(clamp)))
+                    .anyMatch(finding -> finding.contains("prelude.clamp: states `@trap XINI3001` and has no row"))
+                    .anyMatch(finding -> finding.contains("has a row for XINI3009, which its text does not state"));
+            assertThat(traps(this.library("prelude/a/b", trap.replace("/// @trap XINI3009 when `lo` is greater\n",
+                    "")), List.of(clamp))).singleElement().asString()
+                    .contains("has a row for XINI3009, which its text does not state");
+            assertThat(traps(this.library("prelude/a/b", trap), List.of())).singleElement().asString()
+                    .contains("states `@trap XINI3009` and has no row");
+            assertThat(traps(this.library("prelude/a/b", trap), List.of(new ListingFile.Entry(7,
+                    "prelude.clamp | XINI3009 | clamp(1, 2, 3)")))).singleElement().asString()
+                    .endsWith(":7: prelude.clamp: the call ends with `value`, not with XINI3009");
+        }
+
+        @Test
+        @DisplayName("provokes the trap of a host clock and of a computed key that cannot run")
+        void runsHostTraps() {
+            assertThat(LibraryTrapCalls.end("#xini 1\\n#scripts allow\\nscript { extern clock; }\\n[a]\\n"
+                    + "v = ${ clock::now() }")).isEqualTo("XINI3018");
+            assertThat(LibraryTrapCalls.end("#xini 1\\n#scripts allow\\n#include 'base.xini'\\n"
+                            + "v: long = ${ match root.get(\"k\") { Some(Value::Int(n)) => n, _ => 0L } }",
+                    "base.xini=#xini 1\\nk: int = ${ 1 }")).isEqualTo("XINI3019");
+        }
+
         @ParameterizedTest
         @DisplayName("reports a link that leads nowhere, in whatever form it is written")
         @CsvSource(delimiter = '|', value = {
@@ -848,7 +1157,6 @@ class LibraryDeclarationsTest {
         @ParameterizedTest
         @DisplayName("reports an example that is no ordinary file or does not show its declaration")
         @CsvSource(delimiter = '|', value = {
-                "/// ```xini           | /// ```text             | 23: prelude.f: has no example",
                 "/// ```xini           | /// ```xini,ignore      | 11: `xini,ignore` is no plain example",
                 "/// #xini 1           | /// # a comment         | 11: an example is a whole file and begins with",
                 "${ f(1) }             | ${ g(1) }               | 11: the example does not use prelude.f",

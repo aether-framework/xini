@@ -1,0 +1,44 @@
+# One call per trap that a library text states with @trap: the id of the declaration, the code, and what a file does to
+# provoke it. The call is an expression for `v = ${ ... }` in a file that allows scripts and has the clock, the random
+# source and the other capabilities granted. A text that begins with `#xini` is a whole file, with \n for a line break;
+# a further column `name=text` adds a file of that name for an include. The call must end with exactly that code.
+# Every @trap of the library has a row here and every row a @trap. The limits XINI3011, XINI3012, XINI3013 and XINI3015
+# are the host's and are stated once in the module text, so no @trap names them.
+clock::now | XINI3018 | #xini 1\n#scripts allow\nscript { extern clock; }\n[a]\nv = ${ clock::now() }
+clock::unix_millis | XINI3018 | #xini 1\n#scripts allow\nscript { extern clock; }\n[a]\nv = ${ clock::unix_millis() }
+random::next_int | XINI3009 | #xini 1\n#scripts allow\nscript { extern random; }\n[a]\nv = ${ random::next_int(0) }
+Option.unwrap | XINI3007 | let x: int? = None; x.unwrap()
+Option.expect | XINI3007 | let x: int? = None; x.expect("m")
+Result.unwrap | XINI3007 | "x".parse<int>().unwrap()
+Result.expect | XINI3007 | "x".parse<int>().expect("m")
+integer.abs | XINI3001 | int::MIN.abs()
+integer.pow | XINI3001 | 10.pow(10)
+integer.div_floor | XINI3002 | 7.div_floor(0)
+integer.div_floor | XINI3001 | int::MIN.div_floor(-1)
+integer.rem_floor | XINI3002 | 7.rem_floor(0)
+integer.to_string_radix | XINI3009 | 7.to_string_radix(1)
+integer.to_string_radix | XINI3009 | 7.to_string_radix(37)
+numeric.to | XINI3006 | 70000.to<u16>()
+numeric.to | XINI3006 | 2.5.to<int>()
+Section.get | XINI3010 | #xini 1\n#scripts allow\n[a]\nv: long = ${ match root.get("a.v") { Some(Value::Int(n)) => n, _ => 0L } }
+Section.get | XINI3019 | #xini 1\n#scripts allow\n#include 'base.xini'\nv: long = ${ match root.get("k") { Some(Value::Int(n)) => n, _ => 0L } } | base.xini=#xini 1\nk: int = ${ 1 }
+Section.get | XINI3020 | #xini 1\n#scripts allow\n[db]\nsecret pw = "x"\nfn size() -> int = match root.get("db.pw") { Some(Value::Text(t)) => t.len(), _ => 0 }\n[probe]\nv: int = ${ root.db.size() }
+prelude.assert | XINI3009 | assert(false, "m"); 1
+prelude.fail | XINI3009 | if true { fail("m") } else { 1 }
+prelude.todo | XINI3009 | if true { todo() } else { 1 }
+prelude.unreachable | XINI3009 | if true { unreachable() } else { 1 }
+prelude.clamp | XINI3009 | clamp(1, 3, 2)
+string.substring | XINI3004 | "abc".substring(2, 1)
+string.substring | XINI3004 | "abc".substring(0, 4)
+string.matches_glob | XINI3009 | "a".matches_glob("[a")
+string.matches_glob | XINI3009 | "a".matches_glob("[!a]")
+string.replace | XINI3009 | "a".replace("", "b")
+string.repeat | XINI3009 | "a".repeat(-1)
+string.split | XINI3009 | "a".split("")
+List.take | XINI3009 | [1].take(-1)
+List.skip | XINI3009 | [1].skip(-1)
+List.slice | XINI3004 | [1].slice(0, 2)
+List.sum | XINI3001 | [int::MAX, 1].sum()
+List.product | XINI3001 | [int::MAX, 2].product()
+List.insert | XINI3004 | let mut x = [1]; x.insert(2, 1); x
+List.remove | XINI3004 | let mut x = [1]; x.remove(1); x

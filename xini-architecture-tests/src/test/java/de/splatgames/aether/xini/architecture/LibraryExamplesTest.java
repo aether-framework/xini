@@ -22,6 +22,9 @@ import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.architecture.support.Findings;
 import de.splatgames.aether.xini.architecture.support.LibraryComment;
 import de.splatgames.aether.xini.architecture.support.LibraryDeclarations;
+import de.splatgames.aether.xini.architecture.support.LibraryDeclarations.Declared;
+import de.splatgames.aether.xini.architecture.support.LibraryDeclarations.Kind;
+import de.splatgames.aether.xini.architecture.support.LibraryExampleCode;
 import de.splatgames.aether.xini.architecture.support.LibrarySources;
 import de.splatgames.aether.xini.architecture.support.ListingFile;
 import de.splatgames.aether.xini.architecture.support.Repository;
@@ -39,6 +42,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +50,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -66,9 +71,14 @@ class LibraryExamplesTest {
             "xini-architecture-tests/src/test/resources/closed-world/pending-builtins.txt";
 
     /**
-     * Line that names a section.
+     * Line that names a section, with a comment behind it as the language allows.
      */
-    private static final Pattern SECTION = Pattern.compile("\\[(.+)]");
+    private static final Pattern SECTION = Pattern.compile("\\[([^\\]]+)]\\s*(?:#.*)?");
+
+    /**
+     * Line that grants the scripts of an example to run.
+     */
+    private static final Pattern ALLOW = Pattern.compile("(?m)^#scripts allow\\s*$");
 
     /**
      * Computed key with the value that its comment states.
@@ -106,8 +116,23 @@ class LibraryExamplesTest {
         assertThat(outcome.findings()).isEmpty();
         assertThat(outcome.evaluated()).isGreaterThan(200);
         assertThat(outcome.analysed()).isEqualTo(6);
-        assertThat(outcome.skipped() == 0).as("only a pending built-in is skipped")
-                .isEqualTo(pending.entries().isEmpty());
+        assertThat(outcome.skipped()).as("only the examples of a pending built-in wait")
+                .containsExactlyInAnyOrderElementsOf(waiting(pending.entries().stream()
+                        .map(ListingFile.Entry::text).toList()));
+    }
+
+    /**
+     * Names the examples that wait while some built-ins are pending: those of the built-ins and the examples of their
+     * types, which show the members. A pending {@code Any.to_string} holds up {@code Any.to_string} and {@code Any}.
+     *
+     * @param pending ids of the built-ins without an implementation
+     * @return the ids of the declarations whose examples wait
+     */
+    @NotNull
+    private static List<String> waiting(@NotNull final List<String> pending) {
+        return pending.stream().flatMap(id -> id.indexOf('.') < 0 ? Stream.of(id)
+                : Stream.of(id, id.substring(0, id.indexOf('.'))))
+                .distinct().toList();
     }
 
     /**
@@ -122,16 +147,19 @@ class LibraryExamplesTest {
         final Findings findings = Findings.create();
         int evaluated = 0;
         int analysed = 0;
-        int skipped = 0;
-        for (final LibraryComment comment : LibraryComment.read(parts, LibraryDeclarations.read(parts))) {
+        final List<String> skipped = new ArrayList<>();
+        final List<Declared> declared = LibraryDeclarations.read(parts);
+        for (final LibraryComment comment : LibraryComment.read(parts, declared)) {
             final String subject = comment.subject();
-            // The example of a type shows a member, which is pending under the name of the type.
-            final boolean waits = pending.stream().anyMatch(id -> id.equals(subject) || id.startsWith(subject + "."));
             for (final LibraryDoc.Example example : comment.doc().examples()) {
+                // An example waits for its own declaration, or for a pending member that its type shows in its code.
+                final String code = LibraryExampleCode.of(example.text());
+                final boolean waits = pending.contains(subject) || pending.stream().anyMatch(
+                        id -> id.startsWith(subject + '.') && LibraryExampleCode.uses(kindOf(id, declared), id, code));
                 final String place = comment.part().resource().canonical();
                 final int line = LibraryComment.lineAt(comment.part(), example.range().start()) + 1;
                 if (waits) {
-                    skipped++;
+                    skipped.add(subject);
                 } else if (comment.part().module().equals("prelude")) {
                     evaluated++;
                     evaluate(place, line, example.text(), findings);
@@ -145,6 +173,19 @@ class LibraryExamplesTest {
     }
 
     /**
+     * Finds the kind of a pending built-in.
+     *
+     * @param id id of the built-in
+     * @param declared declarations of the library
+     * @return its kind, or that of a method when nothing is declared under the id
+     */
+    @NotNull
+    private static Kind kindOf(@NotNull final String id, @NotNull final List<Declared> declared) {
+        return declared.stream().filter(each -> each.id().equals(id)).map(Declared::kind).findFirst()
+                .orElse(Kind.METHOD);
+    }
+
+    /**
      * Type-checks an example without running it.
      *
      * @param place part that holds the example
@@ -154,6 +195,17 @@ class LibraryExamplesTest {
      */
     private static void analyse(@NotNull final String place, final int line, @NotNull final String text,
                                 @NotNull final Findings findings) {
+        if (!ALLOW.matcher(text).find()) {
+            findings.add(place, line, "the example of a capability needs `#scripts allow`");
+        }
+        int number = line;
+        for (final String written : text.split("\n")) {
+            if (COMPUTED.matcher(written).matches()) {
+                findings.add(place, number, "a capability gives another value each time and states none: `" + written
+                        + '`');
+            }
+            number++;
+        }
         for (final XiniDiagnostic diagnostic
                 : AUDITOR.audit(XiniSource.text("example.xini", text)).analysisDiagnostics()) {
             if (diagnostic.severity() == XiniDiagnostic.Severity.ERROR) {
@@ -204,6 +256,8 @@ class LibraryExamplesTest {
             final Matcher header = SECTION.matcher(written);
             if (header.matches()) {
                 section = header.group(1);
+            } else if (written.startsWith("[")) {
+                findings.add(place, number, "a section header that this test cannot read: `" + written + '`');
             } else if (written.contains("${")) {
                 computed = true;
                 final Matcher key = COMPUTED.matcher(written);
@@ -230,11 +284,12 @@ class LibraryExamplesTest {
      * @param findings mistakes of the examples
      * @param evaluated number of evaluated examples
      * @param analysed number of examples that were only type-checked
-     * @param skipped number of examples that wait for an implementation
+     * @param skipped ids of the declarations whose examples wait for an implementation
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Outcome(@NotNull List<String> findings, int evaluated, int analysed, int skipped) {
+    private record Outcome(@NotNull List<String> findings, int evaluated, int analysed,
+                           @NotNull List<String> skipped) {
     }
 
     /**
@@ -252,7 +307,7 @@ class LibraryExamplesTest {
             final List<LibraryPart> parts = library("prelude",
                     "a = ${ 1 + 1 } # 2\nb: long = ${ 3L } # 3L\n[other]\na = ${ \"x\" } # \"x\"");
 
-            assertThat(run(parts, Set.of())).isEqualTo(new Outcome(List.of(), 1, 0, 0));
+            assertThat(run(parts, Set.of())).isEqualTo(new Outcome(List.of(), 1, 0, List.of()));
         }
 
         @Test
@@ -284,22 +339,51 @@ class LibraryExamplesTest {
         @DisplayName("a capability example is type-checked without its grant and never run")
         void analysesCapabilities() {
             assertThat(run(library("clock", "a = ${ clock::now() }\nscript { extern clock; }"), Set.of()))
-                    .isEqualTo(new Outcome(List.of(), 0, 1, 0));
+                    .isEqualTo(new Outcome(List.of(), 0, 1, List.of()));
             assertThat(run(library("clock", "n: int = 0\na = ${ 1 / self.n }"), Set.of()))
-                    .isEqualTo(new Outcome(List.of(), 0, 1, 0));
+                    .isEqualTo(new Outcome(List.of(), 0, 1, List.of()));
             assertThat(run(library("clock", "a = ${ 1 + true }"), Set.of()).findings())
                     .singleElement().asString().startsWith("xini:clock:11: XINI2");
         }
 
         @Test
-        @DisplayName("an example waits only while its declaration or a member of its type is pending")
+        @DisplayName("an example waits only while its declaration is pending or its code calls a pending one")
         void skipsPendingExamples() {
             final List<LibraryPart> parts = library("prelude", "a = ${ 1 } # 2");
 
-            assertThat(run(parts, Set.of("T.f"))).isEqualTo(new Outcome(List.of(), 0, 0, 1));
-            assertThat(run(parts, Set.of("T"))).isEqualTo(new Outcome(List.of(), 0, 0, 1));
-            assertThat(run(parts, Set.of("Text.f")).findings()).hasSize(1);
-            assertThat(run(parts, Set.of()).findings()).hasSize(1);
+            assertThat(run(parts, Set.of("T"))).isEqualTo(new Outcome(List.of(), 0, 0, List.of("T")));
+            assertThat(run(parts, Set.of("T.f")).findings()).as("a type of a pending member").hasSize(1);
+            assertThat(run(parts, Set.of("Text")).findings()).hasSize(1);
+            assertThat(run(library("prelude", "a = ${ 1.f() } # 2"), Set.of("T.f")))
+                    .isEqualTo(new Outcome(List.of(), 0, 0, List.of("T")));
+        }
+
+        @Test
+        @DisplayName("a key, a comment or a call of another name is no call of a pending member")
+        void readsOnlyCode() {
+            assertThat(run(library("prelude", "f = 1\n# 1.f()\na = ${ 1 } # 1"), Set.of("T.f")))
+                    .isEqualTo(new Outcome(List.of(), 1, 0, List.of()));
+            assertThat(run(library("prelude", "a = ${ 1.fx() } # 1"), Set.of("T.f")).skipped()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a section header with a comment starts its section")
+        void readsHeadersWithComments() {
+            assertThat(run(library("prelude", "a = ${ 1 } # 1\n[other] # second\na = ${ 2 } # 2"), Set.of()))
+                    .isEqualTo(new Outcome(List.of(), 1, 0, List.of()));
+        }
+
+        @Test
+        @DisplayName("a capability example needs its grant to run and states no value")
+        void demandsGrantsAndNoValues() {
+            final LibraryPart part = library("clock", "a = ${ clock::now() }\nscript { extern clock; }").getFirst();
+            final LibraryPart denied = new LibraryPart(part.resource(), part.module(),
+                    part.text().replace("/// #scripts allow\n", "///\n"));
+
+            assertThat(run(List.of(denied), Set.of()).findings())
+                    .containsExactly("xini:clock:7: the example of a capability needs `#scripts allow`");
+            assertThat(run(library("clock", "a = ${ 1 } # 1"), Set.of()).findings()).singleElement().asString()
+                    .contains("xini:clock:11: a capability gives another value each time and states none");
         }
 
         /**
