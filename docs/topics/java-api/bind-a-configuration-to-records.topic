@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="bind-a-configuration-to-records" title="Bind a configuration to records">
-    <link-summary>Fill a record of your application, nested records included, from one section in a single call.</link-summary>
+    <link-summary id="summary">Fill a record of your application, nested records included, from one section in a single call.</link-summary>
+    <web-summary rel="summary"/>
     <p>Fill a <code>Server</code> record of your application from the section <code>[server]</code> in one call,
         with its sub-sections as nested records.</p>
     <chapter title="Before you start" id="before-you-start">

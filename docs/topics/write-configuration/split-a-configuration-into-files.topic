@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="split-a-configuration-into-files" title="Split a configuration into files">
-    <link-summary>Move sections into files of their own and include them, so the application still loads one file.</link-summary>
+    <link-summary id="summary">Move sections into files of their own and include them, so the application still loads one file.</link-summary>
+    <web-summary rel="summary"/>
     <p>Move the database and gameplay settings of <path>server.xini</path> into files of their own and include them.
         The application still loads <path>server.xini</path> and sees every key of the three files.</p>
     <p>Before you start, make sure you have the following:</p>

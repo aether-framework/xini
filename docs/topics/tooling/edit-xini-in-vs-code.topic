@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="edit-xini-in-vs-code" title="Edit XINI files in VS Code">
-    <link-summary>Install the XINI extension from its file and get errors, colors, navigation and formatting in VS Code.</link-summary>
+    <link-summary id="summary">Install the XINI extension from its file and get errors, colors, navigation and formatting in VS Code.</link-summary>
+    <web-summary rel="summary"/>
     <p>Install the XINI extension to see errors, colors, an outline and navigation in <path>.xini</path> files. The
         extension starts the XINI language server, which runs on Java.</p>
     <p>Before you start, make sure you have the following:</p>

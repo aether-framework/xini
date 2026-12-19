@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="configuration-problems-and-fixes" title="Configuration problems and fixes">
-    <link-summary>Match the first line of a XINI report to its cause, fix the line it points at, and check again.</link-summary>
+    <link-summary id="summary">Match the first line of a XINI report to its cause, fix the line it points at, and check again.</link-summary>
+    <web-summary rel="summary"/>
     <p>Find the message that a load or the check prints after the code, then follow its row to the fix. The
         entries hold for XINI files: <path>.xini</path> files and files that start with <code>#xini 1</code>.</p>
     <table>

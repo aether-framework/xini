@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="work-with-sections" title="Work with sections">
-    <link-summary>Read the keys of one section with short paths, walk its sub-sections and list what it holds.</link-summary>
+    <link-summary id="summary">Read the keys of one section with short paths, walk its sub-sections and list what it holds.</link-summary>
+    <web-summary rel="summary"/>
     <p>Take the view of one section, such as <code>[world]</code>, and read its keys and sub-sections with paths
         relative to it.</p>
     <chapter title="Before you start" id="before-you-start">

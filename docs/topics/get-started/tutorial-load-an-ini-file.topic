@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tutorial-load-an-ini-file" title="Load the INI file of an application">
-    <link-summary>Create a Java program that reads the plain INI file of a game server and prints its settings, without changing a byte of the file.</link-summary>
+    <link-summary id="summary">Create a Java program that reads the plain INI file of a game server and prints its settings, without changing a byte of the file.</link-summary>
+    <web-summary rel="summary"/>
     <p>Read the settings of the game server <code>harbor</code> from its plain INI file with a Java program that
         prints them. Part 1 of seven creates the directory <path>config/</path> and the class
         <code>HarborTutorial</code>, which the next parts grow. The following output is the result.</p>

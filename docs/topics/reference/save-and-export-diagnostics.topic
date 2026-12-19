@@ -5,7 +5,8 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="save-and-export-diagnostics" title="Save and export diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary>The codes XINI4000 to XINI4106 that this area can report.</link-summary>
+    <link-summary id="summary">Save and export diagnostics from XINI4000 to XINI4106: what each code means and what to do when it appears.</link-summary>
+    <web-summary rel="summary"/>
     <p>The chapters explain 30 codes from <code>XINI4000</code> to <code>XINI4106</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI4000: key or section is read-only" id="XINI4000">
         <secondary-label ref="error"/>

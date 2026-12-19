@@ -4,8 +4,9 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="run-scripts-in-an-isolated-process" title="Run scripts in an isolated process">
     <primary-label ref="experimental"/>
-    <link-summary>Compute the scripts of a configuration in separate worker processes with their own memory and time
+    <link-summary id="summary">Compute the scripts of a configuration in separate worker processes with their own memory and time
         limits.</link-summary>
+    <web-summary rel="summary"/>
     <p>Compute the scripts of a configuration in separate Java processes. A script that hangs or runs out of memory
         then costs one value and never your application.</p>
     <chapter title="Before you start" id="before-you-start">

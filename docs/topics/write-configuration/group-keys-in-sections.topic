@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="group-keys-in-sections" title="Group keys in sections">
-    <link-summary>Nest TLS and limit settings under a server section with dotted headers such as [server.tls].</link-summary>
+    <link-summary id="summary">Nest TLS and limit settings under a server section with dotted headers such as [server.tls].</link-summary>
+    <web-summary rel="summary"/>
     <p>Nest the Transport Layer Security (TLS) settings of a server under <code>[server]</code> with a dotted
         <tooltip term="header">header</tooltip> such as <code>[server.tls]</code>. Each key then has one full
         <tooltip term="path">path</tooltip>, such as <code>server.tls.cert</code>.</p>

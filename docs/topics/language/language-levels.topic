@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="language-levels" title="Language levels and INI-1">
-    <link-summary>Find out whether a file is read as INI or XINI, and what the INI-1 profile guarantees.</link-summary>
+    <link-summary id="summary">Find out whether a file is read as INI or XINI, and what the INI-1 profile guarantees.</link-summary>
+    <web-summary rel="summary"/>
     <p>
         Every file is read at one of two <tooltip term="language level">language levels</tooltip>: INI or XINI.
         Each entry names the rule, the result and the <tooltip term="conformance case">conformance case</tooltip>

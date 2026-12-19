@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="use-the-command-line-tool" title="Check and convert files on the command line">
-    <link-summary>Check configuration files in a build, explain a diagnostic code and export values to JSON.</link-summary>
+    <link-summary id="summary">Check configuration files in a build, explain a diagnostic code and export values to JSON.</link-summary>
+    <web-summary rel="summary"/>
     <p>Check XINI and INI files in a build, look up a diagnostic code and export values to JSON. Every command runs
         from one jar and needs only Java.</p>
     <p>Before you start, make sure you have the following:</p>

@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="load-a-configuration" title="Load a configuration">
-    <link-summary>Load a file, text or in-memory files into a configuration, and get the load errors as data.</link-summary>
+    <link-summary id="summary">Load a file, text or in-memory files into a configuration, and get the load errors as data.</link-summary>
+    <web-summary rel="summary"/>
     <p>Load a XINI or INI file into a configuration and read one value from it. The load fails with the list of every
         error, or it returns a configuration that you read by <tooltip term="path">path</tooltip>.</p>
     <chapter title="Before you start" id="before-you-start">

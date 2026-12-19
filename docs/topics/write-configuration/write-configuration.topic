@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="write-configuration" title="User guide">
-    <link-summary>Write and maintain XINI files: typed values, units, secrets, sections, includes and environments.</link-summary>
+    <link-summary id="summary">Write and maintain XINI files: typed values, units, secrets, sections, includes and environments.</link-summary>
+    <web-summary rel="summary"/>
     <section-starting-page>
         <title>User guide</title>
         <description>Write and maintain configuration files, from a plain INI file to typed, checked XINI.</description>

@@ -462,9 +462,21 @@ resume.
 | Related pages | `<seealso>` with categories from `c.list` |
 | Hub | `<section-starting-page>`; reading lists on "Choose your path" are `<links>` groups of two to seven links and do not count as cards |
 | Hover and card text | `<link-summary>`, `<card-summary>` |
+| Text below the title in search results and shared links | `<web-summary>` |
 | File names, UI labels, keys | `<path>`, `<control>`, `<shortcut>` |
 
 Every page carries a `<link-summary>` of one sentence. `[gate]`
+
+The site is public and meant to be found. Every page also has a search description that says what the reader gets: 70 to
+160 characters of plain text that no other page has. `[gate]` Write it once, as the link summary, and reuse it:
+
+```xml
+<link-summary id="summary">Read a key as an int, a duration, an enum, a list or a map, with or without a fallback.</link-summary>
+<web-summary rel="summary"/>
+```
+
+Describe the page as it is. Do not collect keywords. `[review]` The address the site is published at stands in `web-root` of
+`docs/cfg/buildprofiles.xml` and nowhere else; the canonical links, the shared addresses and `sitemap.xml` follow it.
 
 ### 12.3 Elements not to use
 

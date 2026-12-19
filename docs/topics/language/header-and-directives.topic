@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="header-and-directives" title="Header and directives">
-    <link-summary>Every directive a XINI file can carry, where it stands, and which names are reserved.</link-summary>
+    <link-summary id="summary">Every directive a XINI file can carry, where it stands, and which names are reserved.</link-summary>
+    <web-summary rel="summary"/>
     <p>The <tooltip term="header">header</tooltip> holds the directive lines at the top of a XINI file. Each entry
         gives a directive, its form and the conformance cases of <code>header/</code> that show it.</p>
     <chapter title="Directive catalogue" id="catalogue">

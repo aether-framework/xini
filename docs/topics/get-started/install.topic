@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="install" title="Add XINI to a project">
-    <link-summary>Add the one dependency that XINI needs to a Maven or Gradle build and check that it works.</link-summary>
+    <link-summary id="summary">Add the one dependency that XINI needs to a Maven or Gradle build and check that it works.</link-summary>
+    <web-summary rel="summary"/>
     <p>Add XINI to a Java build with one dependency and confirm that your program finds it. You need Java %java% or
         later and a Maven or Gradle build.</p>
     <p>Before you start, make sure you have the following:</p>

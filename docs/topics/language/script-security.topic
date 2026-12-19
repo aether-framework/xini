@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="script-security" title="Script security">
-    <link-summary>Look up when a script runs, what it can reach, how it writes, and how it handles secret keys.</link-summary>
+    <link-summary id="summary">Look up when a script runs, what it can reach, how it writes, and how it handles secret keys.</link-summary>
+    <web-summary rel="summary"/>
     <show-structure for="chapter" depth="2"/>
     <p>Each entry is one rule, the code a breach reports, and the
         <tooltip term="conformance case">conformance case</tooltip> that proves it. A bare id is a case of

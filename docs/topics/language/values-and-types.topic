@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="values-and-types" title="Values and types">
-    <link-summary>Look up which type a XINI value gets from its spelling or its declaration, and which code a mistake reports.</link-summary>
+    <link-summary id="summary">Look up which type a XINI value gets from its spelling or its declaration, and which code a mistake reports.</link-summary>
+    <web-summary rel="summary"/>
     <p>A XINI value gets its type from its spelling, or from the type you declare in front of it. Each entry names
         the form, what it reads as, and the <tooltip term="conformance case">conformance case</tooltip> that proves
         it. Case names refer to the corpus files in <code>core/</code> of the conformance suite.</p>

@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="change-and-save-a-configuration" title="Change and save a configuration">
-    <link-summary>Change values while your application runs and write them back without losing comments or layout.</link-summary>
+    <link-summary id="summary">Change values while your application runs and write them back without losing comments or layout.</link-summary>
+    <web-summary rel="summary"/>
     <p>Change a value while your application runs and write it back into its file, with every comment and blank line
         kept.</p>
     <chapter title="Before you start" id="before-you-start">

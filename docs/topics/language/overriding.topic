@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="overriding" title="Overriding">
-    <link-summary>The rules that decide whether a later file can replace a key defined in a file it includes.</link-summary>
+    <link-summary id="summary">The rules that decide whether a later file can replace a key defined in a file it includes.</link-summary>
+    <web-summary rel="summary"/>
     <show-structure for="chapter" depth="2"/>
     <p>A file ranks higher than the files it includes, and its definition of a <tooltip term="path">path</tooltip>
         replaces theirs when every lower definition permits it. The decision table pairs both.</p>

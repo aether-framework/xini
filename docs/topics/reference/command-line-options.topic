@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="command-line-options" title="Command-line options">
-    <link-summary>Look up every command, option, default and exit status of the xini command line.</link-summary>
+    <link-summary id="summary">Look up every command, option, default and exit status of the xini command line.</link-summary>
+    <web-summary rel="summary"/>
     <p>Look up every command, option and exit status of the <code>xini</code> command line. Each row gives the
         spelling, the value it takes and what it does.</p>
     <chapter title="Commands" id="commands">

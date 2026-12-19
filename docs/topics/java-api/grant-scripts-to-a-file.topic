@@ -3,7 +3,8 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="grant-scripts-to-a-file" title="Grant scripts to a file">
-    <link-summary>Let the computed values of a configuration file run, for every file or only for trusted ones.</link-summary>
+    <link-summary id="summary">Let the computed values of a configuration file run, for every file or only for trusted ones.</link-summary>
+    <web-summary rel="summary"/>
     <p>Let the computed values of a configuration file run when your application loads it. A script runs only when the
         file asks for scripts and your <tooltip term="loader">loader</tooltip> grants them.</p>
     <chapter title="Before you start" id="before-you-start">
