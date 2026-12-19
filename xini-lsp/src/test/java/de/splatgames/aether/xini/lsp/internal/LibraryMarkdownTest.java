@@ -19,9 +19,16 @@ package de.splatgames.aether.xini.lsp.internal;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
+import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -83,7 +90,7 @@ final class LibraryMarkdownTest {
 
                 - `XINI3004` when there is no such position
 
-                **See also** `List::len`, the list of `methods`
+                **See also** `List::len`, `the list of [methods]`
 
                 Since XINI 1.1, declared in `xini:prelude/collections/list`""");
     }
@@ -122,6 +129,69 @@ final class LibraryMarkdownTest {
                 `List` and [link](target) and [List][0] and [two words]
 
                 Since XINI 1.0, declared in `xini:prelude/collections/list`""");
+    }
+
+    @Test
+    @DisplayName("calls, generic types, spans over lines, escapes and indented code are handled")
+    void markdownCodeIsKept() {
+        final LibraryDoc doc = doc("""
+                /// See [min()], [fail()] and [List<T>].
+                /// A ``[List] ` [List]`` and `a
+                /// [List] b` and \\[List] stay.
+                ///
+                ///     [List] indented
+                ///     [List]
+                ///
+                /// @see List<T>
+                /// @see a `b` [c]
+                """);
+
+        assertThat(LibraryMarkdown.hover("x", doc, 0, SOURCE)).isEqualTo("""
+                ```xini
+                x
+                ```
+
+                See `min()`, `fail()` and `List<T>`.
+                A ``[List] ` [List]`` and `a
+                [List] b` and \\[List] stay.
+
+                    [List] indented
+                    [List]
+
+                **See also** `List<T>`, ``a `b` [c]``
+
+                Since XINI 1.0, declared in `xini:prelude/collections/list`""");
+    }
+
+    @Test
+    @DisplayName("no text of the library keeps a name in square brackets outside code")
+    void libraryTextsHaveNoRawNames() {
+        final Pattern raw = Pattern.compile("\\[[A-Za-z_][A-Za-z0-9_]*+(?:::[A-Za-z_][A-Za-z0-9_]*+)*+(?:\\(\\))?]");
+        final Pattern code = Pattern.compile("```.*?```|`[^`]*+`", Pattern.DOTALL);
+        int checked = 0;
+        for (final LibraryPart part : LibraryTexts.parts()) {
+            final List<String> comment = new ArrayList<>();
+            final List<String> lines = new ArrayList<>(List.of(part.text().split("\n", -1)));
+            lines.add("");
+            for (final String line : lines) {
+                final String trimmed = line.strip();
+                if (trimmed.startsWith("///") || trimmed.startsWith("//!")) {
+                    comment.add(trimmed.startsWith("///") ? trimmed : "///" + trimmed.substring(3));
+                    continue;
+                }
+                if (!comment.isEmpty()) {
+                    final String text = String.join("\n", comment) + "\nfn x();\n";
+                    final String markdown = LibraryMarkdown.hover("x", LibraryDoc.of(text,
+                            TextRange.of(text.length() - "fn x();\n".length(), text.length() - 1)), 0, SOURCE);
+                    final String outside = code.matcher(markdown).replaceAll("");
+                    assertThat(raw.matcher(outside).results().map(MatchResult::group))
+                            .as(part.resource().canonical()).isEmpty();
+                    checked++;
+                    comment.clear();
+                }
+            }
+        }
+        assertThat(checked).isGreaterThan(100);
     }
 
     @Test

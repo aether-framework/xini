@@ -57,19 +57,22 @@ public final class LibraryMarkdown {
      * Name of a library declaration, with the type or module that holds it.
      */
     @NotNull
-    private static final String NAME = "[A-Za-z_][A-Za-z0-9_]*+(?:::[A-Za-z_][A-Za-z0-9_]*+)*+";
+    private static final String NAME = "[A-Za-z_][A-Za-z0-9_]*+(?:::[A-Za-z_][A-Za-z0-9_]*+)*+"
+            + "(?:<[A-Za-z0-9_:,<>? ]*>)?(?:\\(\\))?";
 
     /**
-     * A complete text that is one name.
+     * A backslash escape, a code span of any number of backticks (it may span lines), or a name in square brackets
+     * that is no part of an ordinary Markdown link.
      */
     @NotNull
-    private static final Pattern WHOLE_NAME = Pattern.compile(NAME);
+    private static final Pattern CODE_OR_NAME = Pattern.compile(
+            "\\\\.|(`++)(?s:.+?)(?<!`)\\1(?!`)|\\[(" + NAME + ")](?![\\[(:])");
 
     /**
-     * A code span, or a name in square brackets that is no part of an ordinary Markdown link.
+     * A line that an indented code block may start with or continue with.
      */
     @NotNull
-    private static final Pattern CODE_OR_NAME = Pattern.compile("`[^`]*+`|\\[(" + NAME + ")](?![\\[(:])");
+    private static final Pattern INDENTED = Pattern.compile("(?: {4}|\t).*+");
 
     /**
      * The marks that open or close a fenced block, and the text after them.
@@ -129,12 +132,31 @@ public final class LibraryMarkdown {
         if (!doc.see().isEmpty()) {
             final List<String> references = new ArrayList<>(doc.see().size());
             for (final String reference : doc.see()) {
-                references.add(WHOLE_NAME.matcher(reference).matches() ? "`" + reference + "`" : names(reference));
+                references.add(span(reference));
             }
             blocks.add("**See also** " + String.join(", ", references));
         }
         blocks.add("Since XINI 1." + minor + ", declared in `" + source.canonical() + "`");
         return String.join("\n\n", blocks);
+    }
+
+    /**
+     * Renders a text as one code span, whatever it contains.
+     *
+     * @param text the text
+     * @return a code span with a mark longer than any run of backticks in the text
+     */
+    @NotNull
+    private static String span(@NotNull final String text) {
+        int longest = 0;
+        int run = 0;
+        for (int i = 0; i < text.length(); i++) {
+            run = text.charAt(i) == '`' ? run + 1 : 0;
+            longest = Math.max(longest, run);
+        }
+        final String mark = "`".repeat(longest + 1);
+        final String pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+        return mark + pad + text + pad + mark;
     }
 
     /**
@@ -151,7 +173,10 @@ public final class LibraryMarkdown {
     }
 
     /**
-     * Adapts a description line by line and keeps the text of its fenced blocks.
+     * Adapts a description paragraph by paragraph and keeps the text of its fenced and indented code blocks.
+     *
+     * <p>A paragraph is adapted as a whole, so that a code span over two lines stays one. A line indented by four
+     * blanks after a blank line or another such line is code, as in Markdown outside a list.
      *
      * @param markdown description of the documentation
      * @return adapted Markdown
@@ -159,26 +184,57 @@ public final class LibraryMarkdown {
     @NotNull
     private static String description(@NotNull final String markdown) {
         final List<String> lines = new ArrayList<>();
+        final List<String> paragraph = new ArrayList<>();
         String open = "";
+        boolean codeAllowed = true;
         for (final String line : markdown.split("\n", -1)) {
             final Matcher fence = FENCE.matcher(line);
-            if (!fence.matches()) {
-                lines.add(open.isEmpty() ? names(line) : line);
+            if (!open.isEmpty() || fence.matches()) {
+                flush(paragraph, lines);
+                codeAllowed = false;
+                if (!fence.matches()) {
+                    lines.add(line);
+                    continue;
+                }
+                final String marks = fence.group(1);
+                final boolean bare = fence.group(2).isBlank();
+                if (open.isEmpty()) {
+                    open = marks;
+                    lines.add(bare ? line.stripTrailing() + LANGUAGE : line);
+                } else {
+                    if (bare && marks.startsWith(open)) {
+                        open = "";
+                    }
+                    lines.add(line);
+                }
                 continue;
             }
-            final String marks = fence.group(1);
-            final boolean bare = fence.group(2).isBlank();
-            if (open.isEmpty()) {
-                open = marks;
-                lines.add(bare ? line.stripTrailing() + LANGUAGE : line);
-            } else {
-                if (bare && marks.startsWith(open)) {
-                    open = "";
-                }
+            if (line.isBlank()) {
+                flush(paragraph, lines);
                 lines.add(line);
+                codeAllowed = true;
+            } else if (codeAllowed && paragraph.isEmpty() && INDENTED.matcher(line).matches()) {
+                lines.add(line);
+            } else {
+                paragraph.add(line);
+                codeAllowed = false;
             }
         }
+        flush(paragraph, lines);
         return String.join("\n", lines);
+    }
+
+    /**
+     * Adapts the lines of one paragraph and moves them to the result.
+     *
+     * @param paragraph lines of the paragraph, emptied by the call
+     * @param lines the result
+     */
+    private static void flush(@NotNull final List<String> paragraph, @NotNull final List<String> lines) {
+        if (!paragraph.isEmpty()) {
+            lines.addAll(List.of(names(String.join("\n", paragraph)).split("\n", -1)));
+            paragraph.clear();
+        }
     }
 
     /**
@@ -200,13 +256,13 @@ public final class LibraryMarkdown {
     /**
      * Turns the names in square brackets of one line into code spans.
      *
-     * @param line Markdown outside a fenced block
+     * @param line Markdown outside a code block
      * @return the line with its code spans and links unchanged
      */
     @NotNull
     private static String names(@NotNull final String line) {
         return CODE_OR_NAME.matcher(line).replaceAll((@NotNull final MatchResult match) -> {
-            final String name = match.group(1);
+            final String name = match.group(2);
             return Matcher.quoteReplacement(name == null ? match.group() : "`" + name + "`");
         });
     }

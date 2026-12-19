@@ -16,11 +16,14 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.IncorrectOperationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -89,6 +92,17 @@ class XiniLibraryTextsTest {
         assertFalse(file.isWritable());
         assertThrows(IncorrectOperationException.class, () -> file.getOutputStream(this, 0, 0));
         assertFalse(XiniClientDescriptor.supports(file));
+    }
+
+    @Test
+    @DisplayName("the client descriptor finds a library address itself and no other address")
+    void descriptorFindsLibraryFiles() {
+        final VirtualFile other = XiniLibraryFile.find("xini:env");
+        final Function<String, VirtualFile> platform = (final String uri) -> other;
+
+        assertSame(XiniLibraryFile.find("xini:clock"), XiniClientDescriptor.find("xini:clock", platform));
+        assertNull(XiniClientDescriptor.find("xini:nothing", platform));
+        assertSame(other, XiniClientDescriptor.find("file:///w/a.xini", platform));
     }
 
     @Test

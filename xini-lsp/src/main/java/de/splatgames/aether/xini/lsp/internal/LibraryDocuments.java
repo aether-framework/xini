@@ -75,7 +75,9 @@ public final class LibraryDocuments {
      * Returns a loader that answers library addresses itself and leaves every other path to another loader.
      *
      * <p>A library address without a text is absent. The other loader is never asked for it, so nothing outside the
-     * library can stand in for a text of the library.
+     * library can stand in for a text of the library. The framework consults the text of an open editor buffer before
+     * any loader, so a client that opens an {@code xini:} address with another text replaces the library text for the
+     * analysis of this session; {@link #REQUEST} always answers the text of the library itself.
      *
      * @param next loader of every path that is no library address
      * @return a loader as safe for concurrent use as {@code next}

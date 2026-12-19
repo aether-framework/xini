@@ -36,6 +36,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Describes the project-wide XINI language client and its server process.
@@ -125,7 +126,23 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @Override
     @Nullable
     public VirtualFile findFileByUri(@NotNull final String fileUri) {
-        return XiniLibraryTexts.isLibrary(fileUri) ? XiniLibraryFile.find(fileUri) : super.findFileByUri(fileUri);
+        return find(fileUri, super::findFileByUri);
+    }
+
+    /**
+     * Finds the file of an address: a library address by the texts of the plugin, every other address by the platform.
+     *
+     * @param fileUri address of the file
+     * @param platform finds the file of an address that is no library address
+     * @return the file, or {@code null} when there is none
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Nullable
+    static VirtualFile find(@NotNull final String fileUri,
+                            @NotNull final Function<String, VirtualFile> platform) {
+        Objects.requireNonNull(fileUri, "fileUri");
+        Objects.requireNonNull(platform, "platform");
+        return XiniLibraryTexts.isLibrary(fileUri) ? XiniLibraryFile.find(fileUri) : platform.apply(fileUri);
     }
 
     /**

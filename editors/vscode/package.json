@@ -22,6 +22,9 @@
     "Programming Languages"
   ],
   "main": "./out/extension.js",
+  "activationEvents": [
+    "onFileSystem:xini"
+  ],
   "contributes": {
     "languages": [
       {
