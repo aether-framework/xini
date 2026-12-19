@@ -240,3 +240,71 @@ script {
 ---
 error XINI2613 4:16
 error XINI2613 4:24
+===
+hash-attribute-before-type
+:error
+===
+#xini 1
+#scripts allow
+script {
+    #[intrinsic]
+    struct Point { x: int }
+}
+
+---
+error XINI0052 4:5
+===
+hash-attribute-before-function
+:error
+===
+#xini 1
+#scripts allow
+script {
+    #[stable(since = "1")]
+    fn f() -> int { 1 }
+}
+
+---
+error XINI0052 4:5
+===
+hash-attribute-in-impl
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct Point { x: int }
+    impl Point {
+        #![intrinsic]
+        fn get(self) -> int { self.x }
+    }
+}
+
+---
+error XINI0052 6:9
+===
+hash-attribute-unclosed
+:error
+===
+#xini 1
+#scripts allow
+script {
+    #[intrinsic
+    fn f() -> int { 1 }
+}
+
+---
+error XINI0052 4:5
+===
+hash-comment-attempt-in-script
+:error
+===
+#xini 1
+#scripts allow
+script {
+    # a comment
+    fn f() -> int { 1 }
+}
+
+---
+error XINI2004 4:5

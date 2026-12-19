@@ -147,16 +147,19 @@ class MinorVersionTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @DisplayName("a declared type gets the to_string help only when that call exists and gives a string")
+    @DisplayName("a declared type gets the to_string help unless its own method of that name hides the call")
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
             { let o = G { x: 1 }; "\\{o}" } ~ XINI2316 `G` is not displayable; convert it explicitly \
+            | write `o.to_string()`
+            { let o = P { x: 1 }; "\\{o}" } ~ XINI2316 `P` is not displayable; convert it explicitly \
+            | write `o.to_string()`
+            { let o = E::A; "\\{o}" } ~ XINI2316 `E` is not displayable; convert it explicitly \
             | write `o.to_string()`
             { let o = Own { x: 1 }; "\\{o}" } ~ XINI2316 `Own` is not displayable; convert it explicitly
             { let o = NoSelf { x: 1 }; "\\{o}" } ~ XINI2316 `NoSelf` is not displayable; convert it explicitly
             { let o = Extra { x: 1 }; "\\{o}" } ~ XINI2316 `Extra` is not displayable; convert it explicitly
-            { let o = P { x: 1 }; "\\{o}" } ~ XINI2316 `P` is not displayable; convert it explicitly
             """)
-    void helpOnlyForACallThatExists(@NotNull final String expression, @NotNull final String verdict) {
+    void helpUnlessAnOwnMethodHidesTheCall(@NotNull final String expression, @NotNull final String verdict) {
         assertThat(verdict(NEWER, expression)).isEqualTo(verdict);
     }
 

@@ -392,6 +392,9 @@ final class BuiltinTyping {
             this.checker.inferAll(arguments, 0);
             return this.dropped(variables, span);
         }
+        if (name.equals("type_name")) {
+            this.checker.references().typeName(type, span);
+        }
         variables.putAll(signature.receiver().bind(type));
         this.open(signature, variables);
         final Draft node = Draft.of(signature.isMutating() ? Draft.Kind.UPDATE_BUILTIN : Draft.Kind.CALL_BUILTIN, span,

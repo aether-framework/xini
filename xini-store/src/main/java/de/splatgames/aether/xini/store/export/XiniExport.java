@@ -50,8 +50,11 @@ import java.util.Objects;
  *   <li>{@link Computed#SOURCE} exists for flattened XINI only: JSON has no way to carry a script. A key whose
  *       script takes something from files that the flattened file does not supply again, such as a {@code fn},
  *       {@code const}, {@code struct}, {@code enum}, a {@code local} key or an alias, cannot be written as source and
- *       is refused with {@code XINI4106}. JSON has no comments either, so origin comments exist for flattened XINI
- *       only.</li>
+ *       is refused with {@code XINI4106}. So is a script that reads {@code xini.minor}, when the written header names
+ *       another minor version, and a script whose {@code type_name()} names a type of a module, because the export
+ *       writes no module name and the call would give another text. A script whose {@code type_name()} is about
+ *       built-in types or about types of files without a module stays exportable. JSON has no comments either, so
+ *       origin comments exist for flattened XINI only.</li>
  *   <li>JSON is laid out by the Aether Nodes JSON writer, which offers compact output and two-space indentation and
  *       nothing in between; {@link #withIndent(int)} accepts 0 and 2 for JSON and is not available for flattened
  *       XINI.</li>

@@ -365,6 +365,7 @@ public final class XiniSymbols {
      * @throws IllegalArgumentException if {@code minor} is negative
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     @NotNull
     @Contract(pure = true)
     public XiniSymbols withMinor(@Range(from = 0, to = Integer.MAX_VALUE) final int minor) {

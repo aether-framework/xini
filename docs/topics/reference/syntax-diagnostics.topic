@@ -156,7 +156,7 @@
     </chapter>
     <chapter title="XINI0052: reserved attribute line" id="XINI0052">
         <secondary-label ref="error"/>
-        <p>A line that starts with <code>#[</code> or <code>#![</code> is reserved. A later XINI version gives attributes of the form <code>#[name(...)]</code> before a declaration and <code>#![name(...)]</code> for a whole file a meaning. Reserving the spelling now keeps an existing file from changing meaning silently when that version arrives.</p>
+        <p>A line that starts with <code>#[</code> or <code>#![</code> is reserved. A later XINI version gives attributes of the form <code>#[name(...)]</code> before a declaration and <code>#![name(...)]</code> for a whole file a meaning. The same spelling inside a <code>script { }</code> block is reported with this code over the whole attribute, and the item behind it is read as if the attribute were not there. A script takes the attributes <code>@deprecated("...")</code>, <code>@allow("...")</code> and <code>@volatile</code>. Reserving the spelling now keeps an existing file from changing meaning silently when that version arrives.</p>
         <p>Remove the line, or add a blank after the number sign to keep it as an ordinary comment. The line does not define configuration data. A commented-out <code>[section]</code> header or list element is written <code># [..]</code> or <code>;[..]</code>, not <code>#[..]</code>. At INI level the line is a comment and is never reported. <code># [x]</code>, <code>;[x]</code> and a <code>#[</code> inside a value are ordinary text.</p>
         <code-block lang="plain text"><![CDATA[#[derive(x)]]]></code-block>
     </chapter>
@@ -479,7 +479,7 @@ workers = 4]]></code-block>
     </chapter>
     <chapter title="XINI2004: number sign in a script" id="XINI2004">
         <secondary-label ref="error"/>
-        <p>A hash character is not valid as a comment opener inside a script. Script comments use slash-based forms, while hash comments belong to the surrounding configuration language. The rest of the script line is retained as one erroneous token to avoid misleading follow-up errors.</p>
+        <p>A hash character is not valid as a comment opener inside a script. Script comments use slash-based forms, while hash comments belong to the surrounding configuration language. A <code>#[</code> or <code>#![</code> is not a comment attempt but a reserved attribute and is reported as <code>XINI0052</code>. The rest of the script line is retained as one erroneous token to avoid misleading follow-up errors.</p>
         <code-block lang="plain text"><![CDATA[value = ${ 1 # explanation }]]></code-block>
         <p>Replace the hash comment with <code>// explanation</code> or a block comment. If the comment belongs after the computed value, first close the script region and then place the configuration comment outside it.</p>
     </chapter>
