@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
@@ -167,10 +168,10 @@ public final class XiniReferences implements ReferencesProvider {
     @Nullable
     private static Object target(@NotNull final NavigationLoad load, @Nullable final Site site) {
         return switch (site) {
-            case Site.KeyName name -> declared(false, name.declaration().path(), name.declaration().resource());
-            case Site.KeyValue value -> declared(false, value.declaration().path(), value.declaration().resource());
-            case Site.KeyRead read -> key(load, read.target());
-            case Site.KeyWrite write -> key(load, write.target());
+            case Site.KeyName name -> declared(name.declaration());
+            case Site.KeyValue value -> declared(value.declaration());
+            case Site.KeyRead read -> key(load, read.target(), site.file());
+            case Site.KeyWrite write -> key(load, write.target(), site.file());
             case Site.CallName call -> call.key() == null ? null : declared(false, call.key(), call.file());
             case Site.SectionName name -> declared(true, name.section().path(), name.section().resource());
             case Site.SectionRead read -> {
@@ -179,8 +180,9 @@ public final class XiniReferences implements ReferencesProvider {
                     files.add(section.resource());
                 }
                 final ResourceId file = read.definingFile();
-                yield file == null ? new PathTarget(true, read.target().path(), true, Set.copyOf(files), true)
-                        : new PathTarget(true, read.target().path(), files.equals(Set.of(file)), Set.of(file), false);
+                yield file == null ? new PathTarget(true, read.target().path(), true, Set.copyOf(files), true, false)
+                        : new PathTarget(true, read.target().path(), files.equals(Set.of(file)), Set.of(file), false,
+                                false);
             }
             case null -> null;
             default -> nominal(site);
@@ -198,7 +200,21 @@ public final class XiniReferences implements ReferencesProvider {
     @NotNull
     private static PathTarget declared(final boolean section, @NotNull final XiniPath path,
                                        @NotNull final ResourceId file) {
-        return new PathTarget(section, path, true, Set.of(file), true);
+        return new PathTarget(section, path, true, Set.of(file), true, false);
+    }
+
+    /**
+     * Returns the target of a key that a file declares. A {@code local} key is the key of its own file alone: a key
+     * of the same name in another file is another key, and so is the local key of another file.
+     *
+     * @param declaration the declaration under the caret
+     * @return the target
+     */
+    @NotNull
+    private static PathTarget declared(@NotNull final Declaration declaration) {
+        return declaration.effectiveModifiers().contains(XiniModifier.LOCAL)
+                ? new PathTarget(false, declaration.path(), true, Set.of(declaration.resource()), false, true)
+                : declared(false, declaration.path(), declaration.resource());
     }
 
     /**
@@ -209,15 +225,24 @@ public final class XiniReferences implements ReferencesProvider {
      *
      * @param load the requesting document's load
      * @param key the key the script names
+     * @param site the file of the script; a key that only it declares {@code local} is that local key
      * @return the target
      */
     @NotNull
-    private static PathTarget key(@NotNull final NavigationLoad load, @NotNull final ConfigurationTarget.Key key) {
+    private static PathTarget key(@NotNull final NavigationLoad load, @NotNull final ConfigurationTarget.Key key,
+                                  @NotNull final ResourceId site) {
         final List<Declaration> occurrences = load.occurrences(key.path());
+        if (occurrences.isEmpty() && (key.definingFile() == null || key.definingFile().equals(site))) {
+            for (final Declaration local : load.locals(key.path())) {
+                if (local.resource().equals(site)) {
+                    return new PathTarget(false, key.path(), true, Set.of(site), false, true);
+                }
+            }
+        }
         final Set<ResourceId> winner = occurrences.isEmpty() ? Set.of() : Set.of(occurrences.getLast().resource());
         final ResourceId file = key.definingFile();
-        return file == null ? new PathTarget(false, key.path(), true, winner, true)
-                : new PathTarget(false, key.path(), winner.contains(file), Set.of(file), false);
+        return file == null ? new PathTarget(false, key.path(), true, winner, true, false)
+                : new PathTarget(false, key.path(), winner.contains(file), Set.of(file), false, false);
     }
 
     /**
@@ -317,7 +342,8 @@ public final class XiniReferences implements ReferencesProvider {
         int count = 0;
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();
-            if (resource == null) {
+            if (resource == null || target instanceof final PathTarget path && path.local()
+                    && !path.files().contains(resource)) {
                 continue;
             }
             for (final Site site : load.index(resource).all()) {
@@ -344,8 +370,8 @@ public final class XiniReferences implements ReferencesProvider {
                 }
             }
             case final PathTarget path -> {
-                final List<Declaration> keys = new ArrayList<>(load.occurrences(path.path()));
-                keys.addAll(load.locals(path.path()));
+                final List<Declaration> keys = new ArrayList<>(path.local() ? load.locals(path.path())
+                        : load.occurrences(path.path()));
                 for (final Declaration declaration : keys) {
                     if (++count % POLL_INTERVAL == 0) {
                         load.cancellation().checkCancelled();
@@ -428,11 +454,13 @@ public final class XiniReferences implements ReferencesProvider {
      * @param plain whether paths without a module are references
      * @param files the files whose qualified paths are references
      * @param every whether the declarations of every file are listed, not only those of {@code files}
+     * @param local whether the target is the {@code local} key of one file, which only that file's declaration names
      * @author Erik Pförtner
      * @since 0.1.0
      */
     private record PathTarget(boolean section, @NotNull XiniPath path, boolean plain,
-                              @NotNull @Unmodifiable Set<ResourceId> files, boolean every) {
+                              @NotNull @Unmodifiable Set<ResourceId> files, boolean every,
+                              boolean local) {
 
         /**
          * Reports whether a path in a script is a reference.

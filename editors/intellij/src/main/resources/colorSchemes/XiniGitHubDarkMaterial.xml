@@ -21,6 +21,11 @@
             <option name="FOREGROUND" value="ffab70"/>
         </value>
     </option>
+    <option name="XINI_TYPE_PARAMETER">
+        <value>
+            <option name="FOREGROUND" value="ffab70"/>
+        </value>
+    </option>
     <option name="XINI_FIELD" baseAttributes="INSTANCE_FIELD_ATTRIBUTES"/>
     <option name="XINI_ENUM" baseAttributes="STATIC_FINAL_FIELD_ATTRIBUTES"/>
     <option name="XINI_FUNCTION_CALL" baseAttributes="METHOD_DECLARATION_ATTRIBUTES"/>

@@ -50,7 +50,7 @@ class PackedLibraryTest {
     /**
      * Token types that XINI shows in the colour of plain text.
      */
-    private static final Set<String> PLAIN_TYPES = Set.of("typeParameter");
+    private static final Set<String> PLAIN_TYPES = Set.of();
 
     @Test
     @DisplayName("lists the four modules, each with its place")

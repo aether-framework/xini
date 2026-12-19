@@ -64,12 +64,14 @@ public final class LibraryMarkdown {
             + "(?:<[A-Za-z0-9_:,<>? ]*>)?(?:\\(\\))?";
 
     /**
-     * A backslash escape, a code span of any number of backticks (it may span lines), or a name in square brackets
-     * that is no part of an ordinary Markdown link.
+     * A backslash escape, a code span of any number of backticks (it may span lines), the box of a task list item, or
+     * a name in square brackets that is no part of an ordinary Markdown link: not the text of an inline or reference
+     * link or a definition, and not the label of a reference link.
      */
     @NotNull
     private static final Pattern CODE_OR_NAME = Pattern.compile(
-            "\\\\.|(`++)(?s:.+?)(?<!`)\\1(?!`)|\\[(" + NAME + ")](?![\\[(:])");
+            "\\\\.|(`++)(?s:.+?)(?<!`)\\1(?!`)|(?m:^[ \\t]{0,3}[-*+][ \\t]++)\\[[ xX]](?=[ \\t])"
+                    + "|(?<!])\\[(" + NAME + ")](?![\\[(:])");
 
     /**
      * A line that an indented code block may start with or continue with.

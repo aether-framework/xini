@@ -89,7 +89,7 @@ class XiniColorSchemeTest {
                 .collect(Collectors.toSet());
         assertTrue(known.containsAll(options.keySet()), options.keySet().toString());
         assertEquals(Set.of("XINI_KEY", "XINI_PARAMETER", "XINI_ENUM", "XINI_FUNCTION_CALL", "XINI_METHOD_CALL",
-                "XINI_MODULE", "XINI_DECORATOR", "XINI_FIELD"), options.keySet());
+                "XINI_MODULE", "XINI_DECORATOR", "XINI_FIELD", "XINI_TYPE_PARAMETER"), options.keySet());
     }
 
     /**
@@ -100,6 +100,7 @@ class XiniColorSchemeTest {
     void keysAndParametersAreOrange() {
         assertEquals("ffab70", foreground(options.get("XINI_KEY")));
         assertEquals("ffab70", foreground(options.get("XINI_PARAMETER")));
+        assertEquals("ffab70", foreground(options.get("XINI_TYPE_PARAMETER")));
     }
 
     /**

@@ -104,6 +104,47 @@ final class LibrarySourceCheckTest {
     }
 
     @Test
+    @DisplayName("misspelled bounds, constants, attributes and repeated names are reported")
+    void declarationMistakesAreReported() {
+        final List<String[]> cases = List.of(
+                new String[] {"pub fn f<T: ordd>(a: T) -> T { a }", "ERROR XINI2202"},
+                new String[] {"pub fn f<T>(a: T) -> T where T: ordd { a }", "ERROR XINI2202"},
+                new String[] {"pub const A: int = 1;\npub const A: int = 2;", "ERROR XINI2203"},
+                new String[] {"#[stable]\npub fn f() -> int { 1 }", "ERROR XINI7203"},
+                new String[] {"#[stable(version = \"one\")]\npub fn f() -> int { 1 }", "ERROR XINI7203"},
+                new String[] {"#[stable(version = 1)]\npub fn f() -> int { 1 }", "ERROR XINI7203"},
+                new String[] {"#[intrinsic]\npub fn f() -> int { 1 }", "ERROR XINI7203"},
+                new String[] {"pub struct P { a: int, a: int }", "ERROR XINI2203"},
+                new String[] {"pub fn f(a: int, a: int) -> int { a }", "ERROR XINI2203"},
+                new String[] {"pub struct Q { a: int }\nimpl Q { pub fn m() -> int { 1 } }\n"
+                        + "impl Q { pub fn m() -> int { 2 } }", "ERROR XINI2203"});
+        for (final String[] each : cases) {
+            try (XiniAnalysis fixture = open(CLOCK, "#xini 1.1\n#module xini.clock\nscript {\n" + each[0]
+                    + "\n}\n")) {
+                assertThat(messages(fixture)).as(each[0]).anyMatch(message -> message.startsWith(each[1] + ' '));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a link to a constant or a field, and Markdown that is no link, give no warning")
+    void validLinksAreSilent() {
+        final String text = "#xini 1.1\n#module xini.clock\nscript {\n"
+                + "    pub const LIMIT: int = 1;\n"
+                + "    /// A point. See [LIMIT], [P::a] and [P::b].\n"
+                + "    ///\n"
+                + "    /// - [x] done\n"
+                + "    /// - [ ] open\n"
+                + "    ///\n"
+                + "    /// Read [the text][reference] or [another](url), see [other]: below.\n"
+                + "    pub struct P { a: int, b: int }\n"
+                + "}\n";
+        try (XiniAnalysis fixture = open(CLOCK, text)) {
+            assertThat(messages(fixture)).noneMatch(message -> message.contains("XINI7204"));
+        }
+    }
+
+    @Test
     @DisplayName("a file in a marked folder without the module line of the library is an ordinary file")
     void fileWithoutModuleIsOrdinary() {
         final String text = "#xini 1\n[s]\nk = 1\nb =\n";

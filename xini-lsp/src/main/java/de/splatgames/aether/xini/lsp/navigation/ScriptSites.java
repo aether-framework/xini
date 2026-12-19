@@ -150,8 +150,9 @@ final class ScriptSites {
     static final int MAX_SITES = 1_000_000;
 
     /**
-     * Number of sites from which only declarations and types are still taken; the rest of {@link #MAX_SITES} is
-     * reserved for them, so that a full collection loses uses and never a declaration or a type.
+     * Number of sites from which the uses of locals, variants, calls, methods, fields and keys are no longer taken;
+     * the rest of {@link #MAX_SITES} is reserved for every other site, declarations and types among them, so that a
+     * full collection loses those uses and never a declaration or a type.
      */
     static final int MAX_USES = 750_000;
 

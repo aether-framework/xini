@@ -17,15 +17,22 @@
 package de.splatgames.aether.xini.intellij;
 
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.newvfs.events.VFileCopyEvent;
+import com.intellij.testFramework.LightVirtualFile;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Queue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -82,5 +89,59 @@ class XiniLibraryPresenceTest {
         assertThrows(IllegalStateException.class, presence::show);
 
         assertEquals(2, lookups.get());
+    }
+
+    @Test
+    @DisplayName("a search below a folder runs in the background and shows the library only when it finds a file")
+    void folderSearchRunsInTheBackground() {
+        final Queue<Runnable> queue = new ArrayDeque<>();
+        final AtomicInteger searches = new AtomicInteger();
+        final AtomicInteger lookups = new AtomicInteger();
+        final XiniLibraryPresence presence = new XiniLibraryPresence(project(), queue::add, () -> {
+            lookups.incrementAndGet();
+            return List.of();
+        });
+
+        presence.showWhen(() -> {
+            searches.incrementAndGet();
+            return false;
+        });
+        assertEquals(0, searches.get());
+        queue.remove().run();
+        assertEquals(1, searches.get());
+        assertEquals(0, lookups.get());
+
+        presence.showWhen(() -> {
+            searches.incrementAndGet();
+            return true;
+        });
+        assertEquals(1, searches.get());
+        queue.remove().run();
+        assertEquals(2, searches.get());
+        queue.remove().run();
+        assertEquals(1, lookups.get());
+    }
+
+    @Test
+    @DisplayName("a copy event names the file that the copy created, and its folder is found by it")
+    void copyEventsUseTheCreatedFile() {
+        final LightVirtualFile created = new LightVirtualFile("copy") {
+            @Override
+            public boolean isDirectory() {
+                return true;
+            }
+        };
+        final LightVirtualFile parent = new LightVirtualFile("parent") {
+            @Override
+            public VirtualFile findChild(final String name) {
+                return "copy".equals(name) ? created : null;
+            }
+        };
+        final VFileCopyEvent event = new VFileCopyEvent(this, new LightVirtualFile("original.xini"), parent, "copy");
+
+        assertSame(created, XiniLibraryPresence.Arrival.arrived(event));
+        assertSame(created, XiniLibraryPresence.Arrival.folder(event));
+        assertTrue(XiniLibraryPresence.Arrival.arrives(
+                new VFileCopyEvent(this, created, parent, "copy.xini")));
     }
 }

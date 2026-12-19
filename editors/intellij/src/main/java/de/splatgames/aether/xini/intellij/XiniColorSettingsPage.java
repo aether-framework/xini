@@ -71,6 +71,7 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             new AttributesDescriptor("Script//Module path", XiniColors.MODULE),
             new AttributesDescriptor("Script//Built-in type", XiniColors.BUILTIN_TYPE),
             new AttributesDescriptor("Script//Quantity type and type alias", XiniColors.TYPE),
+            new AttributesDescriptor("Script//Type parameter", XiniColors.TYPE_PARAMETER),
             new AttributesDescriptor("Script//Struct", XiniColors.STRUCT),
             new AttributesDescriptor("Script//Enum", XiniColors.ENUM),
             new AttributesDescriptor("Script//Enum variant", XiniColors.ENUM_MEMBER),
@@ -103,6 +104,7 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             Map.entry("localVariable", XiniColors.LOCAL_VARIABLE),
             Map.entry("builtinType", XiniColors.BUILTIN_TYPE),
             Map.entry("type", XiniColors.TYPE),
+            Map.entry("typeParameter", XiniColors.TYPE_PARAMETER),
             Map.entry("struct", XiniColors.STRUCT),
             Map.entry("enum", XiniColors.ENUM),
             Map.entry("enumMember", XiniColors.ENUM_MEMBER));
@@ -129,6 +131,10 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             <enumMember>Creative</enumMember> }
                 <keyword>struct</keyword> <struct>Slot</struct> { <field>size</field><operator>:</operator> \
             <builtinType>int</builtinType>, <field>mode</field><operator>:</operator> <enum>Mode</enum> }
+                <keyword>fn</keyword> <functionDeclaration>first</functionDeclaration>\
+            <operator><</operator><typeParameter>T</typeParameter><operator>></operator>(<parameter>items</parameter>\
+            <operator>:</operator> <builtinType>List</builtinType><operator><</operator><typeParameter>T</typeParameter>\
+            <operator>></operator>) <operator>-></operator> <typeParameter>T</typeParameter>;
 
                 <comment>// Half the cores.</comment>
                 <decorator>@allow</decorator>(<string>"unused"</string>)

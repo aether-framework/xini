@@ -181,6 +181,7 @@ language defaults.
 | constant, declared or read | `variable` + `readonly` | `XINI_CONSTANT` | Constant (static final field) | a `const` is a constant |
 | built-in type (`int`, `string`, `List` ...) | `type` + `defaultLibrary` | `XINI_BUILTIN_TYPE` | Keyword | Java's primitive types are keywords |
 | quantity type, type alias | `type` | `XINI_TYPE` | Class name | |
+| type parameter (`T`), declared or used | `typeParameter` | `XINI_TYPE_PARAMETER` | Type parameter | |
 | struct | `struct` | `XINI_STRUCT` | Record name | a struct is a record of named values |
 | enum | `enum` | `XINI_ENUM` | Enum name | |
 | enum variant, declared or used | `enumMember` | `XINI_ENUM_MEMBER` | Constant (static final field) | |

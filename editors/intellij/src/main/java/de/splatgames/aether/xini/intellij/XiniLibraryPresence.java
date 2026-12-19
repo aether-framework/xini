@@ -28,6 +28,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.AdditionalLibraryRootsListener;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.startup.ProjectActivity;
+import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.BulkFileListener;
 import com.intellij.openapi.vfs.newvfs.events.VFileCopyEvent;
@@ -47,10 +48,12 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Decides when a project shows the XINI library and holds the entries it shows.
@@ -174,6 +177,22 @@ public final class XiniLibraryPresence implements Disposable {
     }
 
     /**
+     * Shows the library when a search finds a XINI file. The search runs in the background, so that a folder with
+     * many files never holds up the thread that announces the change; it does nothing once the library is shown.
+     *
+     * @param search tells whether a XINI file exists; it may wait for the disk
+     * @throws NullPointerException if {@code search} is {@code null}
+     */
+    void showWhen(@NotNull final BooleanSupplier search) {
+        Objects.requireNonNull(search, "search");
+        this.executor.execute(() -> {
+            if (!this.requested.get() && search.getAsBoolean()) {
+                this.show();
+            }
+        });
+    }
+
+    /**
      * Looks the files of the modules up and hands them to the project.
      */
     private void load() {
@@ -237,14 +256,20 @@ public final class XiniLibraryPresence implements Disposable {
     }
 
     /**
-     * Watches the file system for a XINI file that arrives after the search: a new, copied, moved or renamed one.
-     * Stops looking at files once the library is shown. It only compares names, so it is cheap on any thread, and the
-     * lookup itself runs in the background.
+     * Watches the file system for a XINI file that arrives after the search: a new, copied, moved or renamed one, or a
+     * folder that arrives the same way and holds one. Stops looking at files once the library is shown. It only
+     * compares names and looks at the kind of a file, so it is cheap on any thread; the lookup, and the search below a
+     * folder, run in the background.
      *
      * @author Erik Pförtner
      * @since 0.2.0
      */
     public static final class Arrival implements BulkFileListener {
+
+        /**
+         * Largest number of files that the search below a folder looks at.
+         */
+        private static final int MAX_VISITED = 100_000;
 
         /**
          * Project that listens.
@@ -277,11 +302,63 @@ public final class XiniLibraryPresence implements Disposable {
                 return;
             }
             for (final VFileEvent event : events) {
-                if (arrives(event) && this.inProject(event)) {
+                if (arrives(event) && this.inProject(arrived(event))) {
                     presence.show();
                     return;
                 }
+                final VirtualFile folder = folder(event);
+                if (folder != null && this.inProject(folder)) {
+                    presence.showWhen(() -> this.holdsXini(folder));
+                }
             }
+        }
+
+        /**
+         * Returns the file that a change brings into existence: the copy for a copy, the file itself for any other.
+         *
+         * @param event change to look at
+         * @return the file, or {@code null} when it is not there (any more)
+         */
+        @Nullable
+        static VirtualFile arrived(@NotNull final VFileEvent event) {
+            return event instanceof VFileCopyEvent copy ? copy.findCreatedFile() : event.getFile();
+        }
+
+        /**
+         * Returns the folder that a change brings into existence under its name.
+         *
+         * @param event change to look at
+         * @return the folder that was created, copied, moved or renamed, or {@code null} for any other change
+         */
+        @Nullable
+        static VirtualFile folder(@NotNull final VFileEvent event) {
+            final boolean arrives = event instanceof VFileCreateEvent || event instanceof VFileCopyEvent
+                    || event instanceof VFileMoveEvent
+                    || event instanceof VFilePropertyChangeEvent change && change.isRename();
+            if (!arrives || event.getPath().endsWith(".xini")) {
+                return null;
+            }
+            final VirtualFile file = arrived(event);
+            return file != null && file.isDirectory() ? file : null;
+        }
+
+        /**
+         * Tells whether a folder of the project holds a XINI file at any depth. Runs in the background.
+         *
+         * @param folder the folder
+         * @return {@code true} when a file of the project below it has a XINI name
+         */
+        private boolean holdsXini(@NotNull final VirtualFile folder) {
+            final ProjectFileIndex index = ProjectFileIndex.getInstance(this.project);
+            final AtomicBoolean found = new AtomicBoolean();
+            final AtomicInteger visited = new AtomicInteger();
+            ReadAction.run(() -> VfsUtilCore.iterateChildrenRecursively(folder, index::isInProject, file -> {
+                if (!file.isDirectory() && file.getName().endsWith(".xini")) {
+                    found.set(true);
+                }
+                return !found.get() && visited.incrementAndGet() < MAX_VISITED && !this.project.isDisposed();
+            }));
+            return found.get();
         }
 
         /**
@@ -302,13 +379,12 @@ public final class XiniLibraryPresence implements Disposable {
         }
 
         /**
-         * Tells whether the file of a change belongs to the project.
+         * Tells whether the file that a change brought belongs to the project.
          *
-         * @param event change to look at
+         * @param file the file, or {@code null}
          * @return {@code true} when the file is part of the project
          */
-        private boolean inProject(@NotNull final VFileEvent event) {
-            final VirtualFile file = event.getFile();
+        private boolean inProject(@Nullable final VirtualFile file) {
             return file != null && ProjectFileIndex.getInstance(this.project).isInProject(file);
         }
     }

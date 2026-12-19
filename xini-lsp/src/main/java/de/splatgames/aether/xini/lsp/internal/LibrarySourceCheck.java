@@ -41,9 +41,11 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.FieldDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.LibraryAttributeView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.StructDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeAliasDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeParamListView;
@@ -58,6 +60,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * Checks the declarations of a source file of the standard library.
@@ -93,6 +96,12 @@ final class LibrarySourceCheck {
     @NotNull
     private static final Map<String, Set<String>> ATTRIBUTES = Map.of("intrinsic", Set.of(), "stable",
             Set.of("version"));
+
+    /**
+     * The version that {@code #[stable]} states.
+     */
+    @NotNull
+    private static final Pattern VERSION = Pattern.compile("1\\.(0|[1-9][0-9]{0,3})");
 
     /**
      * The dependency on the open documents, which the check reads. A document that opens or closes changes the
@@ -136,6 +145,7 @@ final class LibrarySourceCheck {
         new Walker(cancellation).declarations(document.root(), moduleOf(document.source()), own, items);
         final Names tree = new Names();
         tree.add(own);
+        tree.bounds.clear();
         final Names others = new Names();
         final Set<ResourceId> covered = new HashSet<>();
         covered.add(document.source());
@@ -259,6 +269,12 @@ final class LibrarySourceCheck {
         private final Set<String> members = new HashSet<>();
 
         /**
+         * Names of constants that no owner has.
+         */
+        @NotNull
+        private final Set<String> constants = new HashSet<>();
+
+        /**
          * Names of functions that no owner has.
          */
         @NotNull
@@ -292,6 +308,7 @@ final class LibrarySourceCheck {
             this.variants.addAll(other.variants);
             this.members.addAll(other.members);
             this.functions.addAll(other.functions);
+            this.constants.addAll(other.constants);
             this.bounds.addAll(other.bounds);
             this.byKey.putAll(other.byKey);
         }
@@ -362,6 +379,10 @@ final class LibrarySourceCheck {
                         this.put(names, items, module, "", "F", new FnDeclView(node).nameToken());
                         names.functions.add(name(new FnDeclView(node).nameToken()));
                     }
+                    case CONST_DECL -> {
+                        this.put(names, items, module, "", "C", new ConstDeclView(node).nameToken());
+                        names.constants.add(name(new ConstDeclView(node).nameToken()));
+                    }
                     case TYPE_ALIAS_DECL -> {
                         this.put(names, items, module, "", "T", new TypeAliasDeclView(node).nameToken());
                         names.types.add(name(new TypeAliasDeclView(node).nameToken()));
@@ -381,6 +402,9 @@ final class LibrarySourceCheck {
                         final StructDeclView view = new StructDeclView(node);
                         this.put(names, items, module, "", "T", view.nameToken());
                         names.types.add(name(view.nameToken()));
+                        for (final FieldDeclView field : view.fields()) {
+                            names.members.add(name(view.nameToken()) + '.' + name(field.nameToken()));
+                        }
                     }
                     case IMPL_DECL -> this.members(new ImplDeclView(node), module, names, items);
                     default -> {
@@ -776,6 +800,7 @@ final class LibrarySourceCheck {
                     }
                     case LIBRARY_ATTRIBUTE -> this.attribute(new LibraryAttributeView(node));
                     case FN_DECL -> this.function(new FnDeclView(node));
+                    case STRUCT_DECL -> this.fields(new StructDeclView(node));
                     case TYPE_REFERENCE -> {
                         this.reference(node);
                     }
@@ -801,6 +826,13 @@ final class LibrarySourceCheck {
             if (arguments == null) {
                 this.reporter.attribute(name.range(), name.text());
                 return;
+            }
+            if (name.text().equals("stable")) {
+                final String version = attribute.argument("version");
+                if (version == null || !VERSION.matcher(version).matches()) {
+                    this.reporter.problem(name.range(),
+                            "#[stable] has to state the version as version = \"1.N\", such as \"1.1\"");
+                }
             }
             for (SyntaxToken token = name.nextToken(); token != null
                     && token.range().end() <= attribute.syntax().range().end(); token = token.nextToken()) {
@@ -833,7 +865,17 @@ final class LibrarySourceCheck {
          */
         private void function(@NotNull final FnDeclView function) {
             final SyntaxToken name = function.nameToken();
-            if (name == null || name.range().isEmpty() || function.block() != null || function.expression() != null) {
+            if (name == null || name.range().isEmpty()) {
+                return;
+            }
+            this.parameters(function);
+            if (function.block() != null || function.expression() != null) {
+                for (final LibraryAttributeView attribute : function.libraryAttributes()) {
+                    if (attribute.nameToken() != null && attribute.nameToken().text().equals("intrinsic")) {
+                        this.reporter.problem(attribute.nameToken().range(),
+                                "a function with a body cannot be #[intrinsic]; the runtime provides it");
+                    }
+                }
                 return;
             }
             for (final LibraryAttributeView attribute : function.libraryAttributes()) {
@@ -851,6 +893,39 @@ final class LibrarySourceCheck {
             }
             this.reporter.problem(name.range(),
                     "a function without a body has to be marked #[intrinsic]");
+        }
+
+        /**
+         * Reports the parameters of a function that repeat a name.
+         *
+         * @param function the function
+         */
+        private void parameters(@NotNull final FnDeclView function) {
+            if (function.parameters() == null) {
+                return;
+            }
+            final Set<String> seen = new HashSet<>();
+            for (final ParamView parameter : function.parameters().parameters()) {
+                final SyntaxToken name = parameter.nameToken();
+                if (name != null && !name.range().isEmpty() && !seen.add(name.text())) {
+                    this.reporter.duplicate(name.range(), name.text());
+                }
+            }
+        }
+
+        /**
+         * Reports the fields of a struct that repeat a name.
+         *
+         * @param struct the struct
+         */
+        private void fields(@NotNull final StructDeclView struct) {
+            final Set<String> seen = new HashSet<>();
+            for (final FieldDeclView field : struct.fields()) {
+                final SyntaxToken name = field.nameToken();
+                if (name != null && !name.range().isEmpty() && !seen.add(name.text())) {
+                    this.reporter.duplicate(name.range(), name.text());
+                }
+            }
         }
 
         /**
@@ -1014,7 +1089,8 @@ final class LibrarySourceCheck {
             final String name = separator < 0 ? path : path.substring(separator + 2);
             final String owner = separator < 0 ? "" : path.substring(0, separator);
             if (separator < 0) {
-                return this.tree.functions.contains(name) || this.tree.types.contains(name)
+                return this.tree.functions.contains(name) || this.tree.constants.contains(name)
+                        || this.tree.types.contains(name)
                         || this.tree.variants.contains(name) || this.tree.members.contains("prelude." + name);
             }
             return this.tree.members.contains(owner + '.' + name)
