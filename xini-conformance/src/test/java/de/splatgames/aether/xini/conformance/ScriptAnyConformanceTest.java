@@ -43,7 +43,7 @@ final class ScriptAnyConformanceTest {
     @Test
     @DisplayName("the group holds its corpora and its directory cases")
     void layout() {
-        assertThat(ScriptGroups.layout(ScriptGroups.root().resolve("any"), 15, 13, KINDS)).isEmpty();
+        assertThat(ScriptGroups.layout(ScriptGroups.root().resolve("any"), 15, 16, KINDS)).isEmpty();
     }
 
     @Test

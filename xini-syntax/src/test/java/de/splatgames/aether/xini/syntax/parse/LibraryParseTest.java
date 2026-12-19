@@ -144,7 +144,7 @@ final class LibraryParseTest {
             'fn f<U>(self, f: fn(T) -> U);' | XINI2108@13..14 XINI2100@17..21 XINI2100@37..38
             'fn c(self) where T: a;' | XINI2100@14..18 XINI2105@20..25 XINI2100@31..31
             'fn z() -> List<(T, U)>;' | XINI2100@31..32
-            '#[a(x = "1")] impl int { const C: Self; }' | XINI2004@9..10 XINI2001@0..6
+            '#[a(x = "1")] impl int { const C: Self; }' | XINI0052@9..22 XINI2100@34..39
             'fn count(self) -> Q::Base;' | XINI2100@18..22 XINI2100@34..35
             'impl<T: numeric> T { const MIN: Self; const BITS: u32; }' | XINI2108@13..14 XINI2100@30..35 XINI2100@47..52
             'impl<Q: quantity> Q { fn to<R: u32>(self) -> R; }' | XINI2108@13..14 XINI2108@36..37 XINI2100@55..56
@@ -153,8 +153,8 @@ final class LibraryParseTest {
             'pub fn max<T: ord>(a: T, b: T) -> T;' | XINI2108@19..20 XINI2100@44..45
             'pub fn debug<T: data>(x: T);' | XINI2108@21..22 XINI2100@36..37
             'pub fn flatten<T>(x: List<Option<List<T>>>) -> List<T>;' | XINI2108@23..24 XINI2100@63..64
-            '#[intrinsic] pub type int;' | XINI2004@9..10 XINI2001@0..6
-            '#[stable(version = "1.1")] #[intrinsic] pub fn now() -> long;' | XINI2004@9..10 XINI2001@0..6
+            '#[intrinsic] pub type int;' | XINI0052@9..21 XINI2100@34..35
+            '#[stable(since = "1")] #[intrinsic] pub fn n() -> long;' | XINI0052@9..31 XINI0052@32..44 XINI2100@63..64
             'pub fn twice<T: numeric>(x: T) -> T where T: numeric { x + x }' | XINI2108@21..22 XINI2105@45..50
             'pub fn same<T>(x: T) -> T = x;' | XINI2108@20..21
             'pub const LIMIT: int;' | XINI2100@29..30
