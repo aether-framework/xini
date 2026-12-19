@@ -21,6 +21,9 @@ change what is marked experimental; each such change is listed here with the ste
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
   The parameters of `open` and `override` functions keep their colour.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
+- Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
+  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+- Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 
 📜 **Scripts**
 

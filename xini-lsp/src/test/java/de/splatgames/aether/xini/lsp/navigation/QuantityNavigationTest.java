@@ -250,10 +250,11 @@ final class QuantityNavigationTest {
             assertHover(fixture, 128, TextRange.of(127, 130), "unit min of duration");
             assertHover(fixture, 94, TextRange.of(92, 97),
                     "unit Ticks: long\nunits: t = 1, sec = 20 t\ndefined in a.xini, line 3");
-            final Hover receiver = hover(fixture, 70);
-            assertThat(receiver).isNotNull();
-            assertThat(receiver.range()).isEqualTo(TextRange.of(66, 77));
-            assertThat(receiver.contents().value()).startsWith("key a: Ticks\n");
+            assertThat(hover(fixture, 70)).as("the key around a script says nothing about a number in it").isNull();
+            final Hover around = hover(fixture, 66);
+            assertThat(around).isNotNull();
+            assertThat(around.range()).isEqualTo(TextRange.of(66, 77));
+            assertThat(around.contents().value()).startsWith("key a: Ticks\n");
         }
     }
 

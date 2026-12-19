@@ -143,8 +143,19 @@ public final class XiniDefinition implements DefinitionProvider {
                 }
                 case Site.BuiltInName name -> library = load.library(name.declaration());
                 case Site.BuiltInType type -> library = load.library(type.declaration());
-                case Site.VariantName _, Site.LocalName _, Site.CallName _, Site.ModulePart _, Site.Wildcard _ -> {
-                    // Variants, locals, call names, module paths and wildcards are not navigation targets yet.
+                case Site.FieldName _, Site.MethodName _, Site.VariantName _, Site.LocalName _ -> {
+                    final Site declaration = load.declared(site);
+                    if (declaration != null && !declaration.span().equals(site.span())) {
+                        targets.add(load.load().locate(declaration.span()));
+                    }
+                }
+                case Site.ModulePart part -> {
+                    if (part.target() != null) {
+                        targets.add(load.start(part.target()));
+                    }
+                }
+                case Site.CallName _, Site.Wildcard _ -> {
+                    // The name of a section function or check is the definition; a wildcard names nothing.
                 }
             }
             final List<NavigationTarget> result = new ArrayList<>();
@@ -171,6 +182,10 @@ public final class XiniDefinition implements DefinitionProvider {
                              @NotNull final List<FileRange> targets) {
         for (final Declaration occurrence : load.readTargets(target)) {
             targets.add(load.name(occurrence.resource(), occurrence.keySpan()));
+        }
+        final Site function = targets.isEmpty() ? load.function(target) : null;
+        if (function != null) {
+            targets.add(load.load().locate(function.span()));
         }
     }
 }

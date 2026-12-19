@@ -228,7 +228,7 @@ final class BuiltInSites {
                                              @NotNull final Predicate<String> imported,
                                              @NotNull final ResourceId file) {
         final PathNames.ItemName path = names.item(span);
-        if (path == null || path.module().size() != 1) {
+        if (path == null || path.module().isEmpty() || path.module().size() != 1 && type.origin() == null) {
             return null;
         }
         final String written = ScriptIdentifiers.normalize(path.module().getFirst().text());
