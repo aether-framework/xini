@@ -162,14 +162,14 @@ final class PathNames {
             case NAME_PATTERN -> item(new NamePatternView(node));
             case BINDING_PATTERN -> {
                 final SyntaxToken name = node.firstToken();
-                yield name == null ? null : new ItemName(name, List.of(), false);
+                yield name == null ? null : new ItemName(name, List.of(), false, null);
             }
             case STRUCT_PATTERN -> item(new StructPatternView(node).name());
             case TUPLE_STRUCT_PATTERN -> item(new TupleStructPatternView(node).name());
             case FIELD_INIT -> {
                 final FieldInitView field = new FieldInitView(node);
                 final SyntaxToken name = field.isShorthand() ? field.nameToken() : null;
-                yield name == null ? null : new ItemName(name, List.of(), false);
+                yield name == null ? null : new ItemName(name, List.of(), false, null);
             }
             default -> null;
         };
@@ -228,7 +228,8 @@ final class PathNames {
         if (names.isEmpty() || !names.getLast().kind().equals(XiniKind.IDENT.kind())) {
             return null;
         }
-        return new ItemName(names.getLast(), module, qualified || names.size() > 1);
+        return new ItemName(names.getLast(), module, qualified || names.size() > 1,
+                names.size() > 1 ? names.get(names.size() - 2) : null);
     }
 
     /**
@@ -348,10 +349,14 @@ final class PathNames {
      * @param token the name token
      * @param module the parts of the module before {@code ::}; empty for a name of the own file
      * @param qualified whether a module or an owner stands before the name
+     * @param owner the name directly before the last one when the path has more than one name after the module, such
+     * as {@code Small} of {@code duration::Small::MAX}; {@code null} when the module part is all that stands before
+     * the name
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record ItemName(@NotNull SyntaxToken token, @NotNull @Unmodifiable List<SyntaxToken> module, boolean qualified) {
+    record ItemName(@NotNull SyntaxToken token, @NotNull @Unmodifiable List<SyntaxToken> module, boolean qualified,
+                    @Nullable SyntaxToken owner) {
     }
 
     /**

@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Finds the names of one file that the standard library declares.
@@ -121,13 +122,14 @@ final class BuiltInSites {
      *
      * @param node the checked expression
      * @param names the paths of the file's scripts
+     * @param imported tells whether a normalised name is bound by a {@code use} item of the file
      * @param file the file
      * @return the site, or {@code null} when the expression writes no built-in name
      * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
     static Site.BuiltInName of(@NotNull final HirExpr node, @NotNull final PathNames names,
-                               @NotNull final ResourceId file) {
+                               @NotNull final Predicate<String> imported, @NotNull final ResourceId file) {
         Objects.requireNonNull(node, "node");
         Objects.requireNonNull(names, "names");
         Objects.requireNonNull(file, "file");
@@ -143,7 +145,8 @@ final class BuiltInSites {
                     && binary.left().type().origin() != null
                     ? site(Site.BuiltInName.Kind.METHOD, BuiltinSignatures.standard().quantityMember(COUNT), 0, COUNT,
                             names.method(binary.span()), file) : null;
-            case final HirExpr.Literal literal -> constant(literal.type(), literal.span(), names, file);
+            case final HirExpr.Literal literal -> constant(literal.type(), literal.span(), names,
+                    imported, file);
             case final HirExpr.OptionalOf optional -> optional.value() != null
                     && optional.value().span().equals(optional.span()) ? null
                     : constructor(optional.value() == null ? "None" : "Some", optional.span(), names, file);
@@ -158,18 +161,20 @@ final class BuiltInSites {
      *
      * @param node the checked pattern
      * @param names the paths of the file's scripts
+     * @param imported tells whether a normalised name is bound by a {@code use} item of the file
      * @param file the file
      * @return the site, or {@code null} when the pattern writes no built-in name
      * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
     static Site.BuiltInName of(@NotNull final HirPattern node, @NotNull final PathNames names,
-                               @NotNull final ResourceId file) {
+                               @NotNull final Predicate<String> imported, @NotNull final ResourceId file) {
         Objects.requireNonNull(node, "node");
         Objects.requireNonNull(names, "names");
         Objects.requireNonNull(file, "file");
         return switch (node) {
-            case final HirPattern.Literal literal -> constant(literal.type(), literal.span(), names, file);
+            case final HirPattern.Literal literal -> constant(literal.type(), literal.span(), names,
+                    imported, file);
             case final HirPattern.OptionalOf optional -> optional.value() != null
                     && optional.value().span().equals(optional.span()) ? null
                     : constructor(optional.value() == null ? "None" : "Some", optional.span(), names, file);
@@ -206,25 +211,30 @@ final class BuiltInSites {
      * Finds the name of a constant that a built-in type or a quantity type owns, such as {@code MAX} of
      * {@code int::MAX}.
      *
-     * <p>The checker replaces such a path by its value. The owner decides the declaration when it is a built-in type;
-     * behind any other name, such as a type alias, the type of the value does.
+     * <p>The checker replaces such a path by its value. The owner decides the declaration when it is written as a
+     * built-in type that no {@code use} item rebinds and no further name stands between it and the constant, as in
+     * {@code duration::Small::MAX}; behind any other name, such as a type alias, the type of the value does.
      *
      * @param type the type of the value
      * @param span the span of the value
      * @param names the paths of the file's scripts
+     * @param imported tells whether a normalised name is bound by a {@code use} item of the file
      * @param file the file
      * @return the site, or {@code null} when the value is not written as such a path
      */
     @Nullable
     private static Site.BuiltInName constant(@NotNull final CheckType type, @NotNull final Span span,
-                                             @NotNull final PathNames names, @NotNull final ResourceId file) {
+                                             @NotNull final PathNames names,
+                                             @NotNull final Predicate<String> imported,
+                                             @NotNull final ResourceId file) {
         final PathNames.ItemName path = names.item(span);
         if (path == null || path.module().size() != 1) {
             return null;
         }
+        final String written = ScriptIdentifiers.normalize(path.module().getFirst().text());
         final BuiltinSignatures library = BuiltinSignatures.standard();
         final String name = ScriptIdentifiers.normalize(path.token().text());
-        final CheckType owner = CheckType.builtIn(ScriptIdentifiers.normalize(path.module().getFirst().text()));
+        final CheckType owner = path.owner() != null || imported.test(written) ? null : CheckType.builtIn(written);
         if (owner == null && type.origin() != null) {
             return site(Site.BuiltInName.Kind.CONSTANT, library.quantityMember(name), 0, name, path.token(), file);
         }
