@@ -46,6 +46,8 @@ FORBIDDEN_CONFIG_KEYS = {
     "searchAlgoliaId", "searchAlgoliaApiKey", "searchAlgoliaIndexName", "feedbackUrl", "versionsService",
 }
 BASE_RE = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._-]+)*")
+SITE_NAME = "XINI"
+STRUCTURED_DATA_CONTEXT = "http://schema.org"
 LANDING_PAGE = "index.html"
 START_PAGE = "home.html"
 LANDING_REFRESH = f"0; url={START_PAGE}"
@@ -67,6 +69,8 @@ class SiteHtml(HTMLParser):
         self.csp_values: list[str] = []
         self.dns_prefetch_values: list[str] = []
         self.robots: list[str] = []
+        self.titles: list[str] = []
+        self.structured_data: list[str] = []
         self.anchors: list[str] = []
         self.style_blocks: list[str] = []
         self._open_tags: list[str] = []
@@ -80,8 +84,13 @@ class SiteHtml(HTMLParser):
             self.csp_values.append(values.get("content") or "")
         if lowered == "meta" and (values.get("http-equiv") or "").lower() == DNS_PREFETCH_NAME:
             self.dns_prefetch_values.append(values.get("content") or "")
-        if lowered == "meta" and (values.get("name") or "").lower() == "robots":
+        # A directive can address one search engine by its name, so the name of the element does not matter.
+        if lowered == "meta" and values.get("name") is not None:
             self.robots.append(values.get("content") or "")
+        if lowered == "title" and "head" in self._open_tags:
+            self.titles.append("")
+        if lowered == "script" and (values.get("type") or "").lower() == "application/ld+json":
+            self.structured_data.append("")
         if lowered == "a" and values.get("href") is not None:
             self.anchors.append(values["href"] or "")
 
@@ -117,8 +126,14 @@ class SiteHtml(HTMLParser):
         ]
 
     def handle_data(self, data: str) -> None:
-        if self._open_tags and self._open_tags[-1] == "style":
+        if not self._open_tags:
+            return
+        if self._open_tags[-1] == "style":
             self.style_blocks.append(data)
+        if self._open_tags[-1] == "title" and "head" in self._open_tags:
+            self.titles[-1] += data
+        if self._open_tags[-1] == "script" and (self.tags[-1][1].get("type") or "").lower() == "application/ld+json":
+            self.structured_data[-1] += data
 
 
 def repository_root() -> Path:
@@ -373,11 +388,46 @@ def replace_expected(text: str, old: str, new: str, count: int, name: str) -> st
     return text.replace(old, new)
 
 
+def hub_links(value: object) -> list[tuple[str, str, str]]:
+    """Return address, title and description of every card and link in the data of a hub page, in their order."""
+    if isinstance(value, list):
+        return [link for item in value for link in hub_links(item)]
+    if not isinstance(value, dict):
+        return []
+    if "url" in value:
+        return [(str(value["url"]), str(value.get("title") or ""), str(value.get("description") or ""))]
+    return [link for item in value.values() for link in hub_links(item)]
+
+
+def hub_data(site: Path, page: SiteHtml) -> dict[str, object] | None:
+    """Return the data a hub page draws its cards from, or nothing for every other page."""
+    names = [values.get("data-topic") for tag, values in page.tags if tag == "body" and values.get("data-topic")]
+    if not names:
+        return None
+    data = load_json(site / str(names[0]))
+    if not isinstance(data, dict):
+        raise ValueError(f"{names[0]} is not an object")
+    return data
+
+
+def static_hub_text(data: dict[str, object]) -> str:
+    """Return the text and the links of a hub page for readers without scripts; a script draws the cards."""
+    items = "".join(
+        f'<li><a href="{escape(url)}">{escape(title)}</a>{": " if description else ""}{escape(description)}</li>'
+        for url, title, description in hub_links(data)
+    )
+    return (
+        f'<noscript><h1>{escape(str(data["title"]))}</h1><p>{escape(str(data["subtitle"]))}</p>'
+        f"<ul>{items}</ul></noscript>"
+    )
+
+
 def finish_metadata(site: Path, base: str) -> None:
     """Correct the page addresses, repeat the description for shared links, and drop the empty metadata.
 
     The builder puts the instance path and the version between the web root and the file name, where nothing is
-    published. It writes the description into one element and leaves the copies for shared links empty.
+    published. It writes the description into one element and leaves the copies for shared links empty. Only the head
+    is changed, because the text of a page can quote the same markup. A hub page also gets its text without scripts.
     """
     version_prefix = re.compile(re.escape(base) + r"//[^/\s\"<]+/")
     sitemap = site / "sitemap.xml"
@@ -386,15 +436,17 @@ def finish_metadata(site: Path, base: str) -> None:
     )
     for path in topic_pages(site):
         text = version_prefix.sub(base + "/", path.read_text(encoding="utf-8"))
-        descriptions = parse_html(path).named_metadata("description")
+        parsed = parse_html(path)
+        descriptions = parsed.named_metadata("description")
         if len(descriptions) != 1:
             raise ValueError(f"{path.name}: expected one description, found {len(descriptions)}")
         # A description that is wrapped in the topic keeps its line break and indentation in the page.
         description = " ".join(descriptions[0].split())
         attribute = escape(description, quote=True)
-        text, described = re.subn(
+        head, head_end, body = text.partition("</head>")
+        head, described = re.subn(
             r'<meta name="description" content="[^"]*">',
-            lambda _: f'<meta name="description" content="{attribute}">', text,
+            lambda _: f'<meta name="description" content="{attribute}">', head,
         )
         if described != 1:
             raise ValueError(f"{path.name}: the description element has an unexpected form")
@@ -405,7 +457,10 @@ def finish_metadata(site: Path, base: str) -> None:
             ('"description": "",', f'"description": {data},'),
             # The site has no preview image, so a shared link uses the small card, and nothing names an empty image.
             ('"summary_large_image"', '"summary"'),
-            ('<meta property="og:site_name" content="XINI Help">', '<meta property="og:site_name" content="XINI">'),
+            ('<meta property="og:site_name" content="XINI Help">',
+             f'<meta property="og:site_name" content="{SITE_NAME}">'),
+            ('    "@type": "WebSite",\n', f'    "@context": "{STRUCTURED_DATA_CONTEXT}",\n    "@type": "WebSite",\n'),
+            ('    "name": "XINI Help"\n', f'    "name": "{SITE_NAME}"\n'),
             ('    "image": "",\n', ""),
             ('<meta name="image" content="">', ""),
             ('<meta property="og:image" content="">', ""),
@@ -413,8 +468,11 @@ def finish_metadata(site: Path, base: str) -> None:
             ('<meta name="twitter:site" content="">', ""),
             ('<meta name="twitter:creator" content="">', ""),
         ):
-            text = replace_expected(text, old, new, 1, path.name)
-        path.write_text(text, encoding="utf-8", newline="\n")
+            head = replace_expected(head, old, new, 1, path.name)
+        hub = hub_data(site, parsed)
+        if hub is not None:
+            body = replace_expected(body, "</body>", static_hub_text(hub) + "</body>", 1, path.name)
+        path.write_text(head + head_end + body, encoding="utf-8", newline="\n")
 
 
 def patch_vendor_files(site: Path, csp_tag: str, base: str) -> None:
@@ -687,6 +745,66 @@ def check_descriptions(site: Path) -> list[tuple[str, str]]:
     return findings
 
 
+def check_titles(site: Path) -> list[tuple[str, str]]:
+    """Require one title per topic page, the same for shared links, and the name of the site."""
+    findings: list[tuple[str, str]] = []
+    for path in topic_pages(site):
+        parsed = parse_html(path)
+        if len(parsed.titles) != 1 or not parsed.titles[0].strip():
+            findings.append(("site-title", f"{path.name} needs one title that is not empty: {parsed.titles}"))
+        for name, expected in (
+            ("og:title", parsed.titles), ("twitter:title", parsed.titles), ("og:site_name", [SITE_NAME]),
+        ):
+            if parsed.named_metadata(name) != expected:
+                findings.append((
+                    "site-title", f"{path.name} has {name} {parsed.named_metadata(name)}, expected {expected}",
+                ))
+    return findings
+
+
+def check_structured_data(site: Path, base: str) -> list[tuple[str, str]]:
+    """Require the two schema.org blocks of every topic page, for the page and for the site, with exact values."""
+    findings: list[tuple[str, str]] = []
+    for path in topic_pages(site):
+        parsed = parse_html(path)
+        expected = [
+            {
+                "@context": STRUCTURED_DATA_CONTEXT, "@type": "WebPage",
+                "@id": f"{base}/{path.name}#webpage", "url": f"{base}/{path.name}",
+                "name": "".join(parsed.titles), "description": "".join(parsed.named_metadata("description")),
+                "inLanguage": "en-US",
+            },
+            {
+                "@context": STRUCTURED_DATA_CONTEXT, "@type": "WebSite",
+                "@id": f"{base}/#website", "url": f"{base}/", "name": SITE_NAME,
+            },
+        ]
+        try:
+            actual = [json.loads(block) for block in parsed.structured_data]
+        except json.JSONDecodeError as error:
+            findings.append(("site-structured-data", f"{path.name} has structured data that is not JSON: {error}"))
+            continue
+        if actual != expected:
+            findings.append(("site-structured-data", f"{path.name} has {actual}, expected {expected}"))
+    return findings
+
+
+def check_hub_text(site: Path) -> list[tuple[str, str]]:
+    """Require every link of a hub page in the page itself, where it can be read without running a script."""
+    findings: list[tuple[str, str]] = []
+    for path in topic_pages(site):
+        parsed = parse_html(path)
+        try:
+            data = hub_data(site, parsed)
+        except ValueError as error:
+            findings.append(("site-hub-text", f"{path.name}: {error}"))
+            continue
+        missing = sorted({url for url, _, _ in hub_links(data)} - set(parsed.anchors))
+        if missing:
+            findings.append(("site-hub-text", f"{path.name} shows links only with a script: {missing}"))
+    return findings
+
+
 def check_addresses(site: Path, base: str) -> list[tuple[str, str]]:
     """Require the published address of each page as its canonical link and its shared address."""
     findings: list[tuple[str, str]] = []
@@ -794,6 +912,9 @@ def run_site_checks(
     findings.extend(check_config(site))
     findings.extend(check_robots(site))
     findings.extend(check_descriptions(site))
+    findings.extend(check_titles(site))
+    findings.extend(check_structured_data(site, base))
+    findings.extend(check_hub_text(site))
     findings.extend(check_addresses(site, base))
     findings.extend(check_sitemap(site, base))
     findings.extend(check_landing(site, base))
@@ -940,15 +1061,36 @@ def self_test() -> int:
             raise AssertionError(f"space-prefixed external link was accepted: {link_findings}")
 
         for number, (file, old, new, expected) in enumerate((
-            ("home.html", '<meta name="description"', '<meta name="other"', "site-description"),
+            ("home.html", '<meta name="description"', '<meta name="other"', "site-description site-structured-data"),
             ("home.html", 'property="og:description" content="Read', 'property="og:description" content="Write', "site-description"),
             ("home.html", "</head>", '<meta property="og:image" content=""></head>', "site-description"),
+            ("home.html", 'name="twitter:description" content="Read', 'name="twitter:description" content="Write', "site-description"),
+            ("home.html", "<title>Sample | XINI</title>", "<title></title>", "site-title site-structured-data"),
+            ("home.html", "<title>Sample | XINI</title>", "", "site-title site-structured-data"),
+            ("home.html", "</title>", "</title><title>Second</title>", "site-title site-structured-data"),
+            ("home.html", 'property="og:title" content="Sample', 'property="og:title" content="Other', "site-title"),
+            ("home.html", 'name="twitter:title" content="Sample', 'name="twitter:title" content="Other', "site-title"),
+            ("home.html", 'property="og:site_name" content="XINI"', 'property="og:site_name" content="XINI Help"', "site-title"),
+            ("home.html", '"name": "XINI"}', '"name": "XINI Help"}', "site-structured-data"),
+            ("home.html", '"name": "Sample | XINI"', '"name": "Sample"', "site-structured-data"),
+            ("home.html", '"description": "Read', '"description": "Write', "site-structured-data"),
+            ("home.html", f'"url": "{published}/home.html"', f'"url": "{published}/gone.html"', "site-structured-data"),
+            ("home.html", f'"@id": "{published}/home.html#webpage"', '"@id": "#webpage"', "site-structured-data"),
+            ("home.html", '{"@context": "http://schema.org", "@type": "WebSite"', '{"@type": "WebSite"', "site-structured-data"),
+            ("home.html", '"name": "XINI"}', '"name": "XINI",}', "site-structured-data"),
+            ("home.html", "<body>", '<body data-topic="starting-page-home.json">', "site-hub-text"),
             ("home.html", f'rel="canonical" href="{published}/', f'rel="canonical" href="{published}/0.1.0/', "site-address"),
             ("home.html", f'og:url" content="{published}/', 'og:url" content="/', "site-address"),
             ("home.html", "</head>", '<meta name="robots" content="nofollow, NOINDEX"></head>', "site-robots"),
+            ("home.html", "</head>", '<meta name="googlebot" content="noindex"></head>', "site-robots"),
+            ("home.html", "</head>", '<meta name="bingbot" content="none"></head>', "site-robots"),
             ("home.html", "</head>", '<meta http-equiv="refresh" content="0; url=home.html"></head>', "site-origin-html"),
             ("sitemap.xml", "/home.html", "/gone.html", "site-sitemap"),
             ("sitemap.xml", "</urlset>", "", "site-sitemap"),
+            ("sitemap.xml", "</urlset>", f"<url><loc>{published}/gone.html</loc></url></urlset>", "site-sitemap"),
+            ("sitemap.xml", "</urlset>", f"<url><loc>{published}/home.html</loc></url></urlset>", "site-sitemap"),
+            ("index.html", f'rel="canonical" href="{published}/home.html"', f'rel="canonical" href="{published}/gone.html"', "site-landing"),
+            ("index.html", "</body>", '<script src="static/xini-search.js"></script></body>', "site-landing"),
             ("index.html", '<meta http-equiv="refresh" content="0; url=home.html">', "", "site-landing"),
         )):
             found_case = base / f"site-fail-findable-{number}"
@@ -959,8 +1101,50 @@ def self_test() -> int:
                 raise AssertionError(f"fixture {file} does not hold {old!r} once")
             changed.write_text(before.replace(old, new), encoding="utf-8")
             case_findings = fixture_checks(root, found_case / "site", found_case / "report.json", csp_content, {"home.html"})
-            if {check for check, _ in case_findings} != {expected}:
+            if {check for check, _ in case_findings} != set(expected.split()):
                 raise AssertionError(f"{file} with {new!r}: expected only {expected}, got {case_findings}")
+
+        sample = "Read one tested value of a sample file and see which type the reader gives to it."
+        for text in ("Read one value.", f"{sample} {sample}"):
+            length_case = base / f"site-fail-description-{len(text)}"
+            copy_fixture(fixture_root / "site-pass", length_case)
+            length_page = length_case / "site/home.html"
+            length_page.write_text(length_page.read_text(encoding="utf-8").replace(sample, text), encoding="utf-8")
+            length_findings = fixture_checks(root, length_case / "site", length_case / "report.json", csp_content, {"home.html"})
+            if [check for check, _ in length_findings] != ["site-description"]:
+                raise AssertionError(f"a description of {len(text)} characters was accepted: {length_findings}")
+        untitled_case = base / "site-fail-untitled"
+        copy_fixture(fixture_root / "site-pass", untitled_case)
+        untitled_page = untitled_case / "site/home.html"
+        untitled_page.write_text(untitled_page.read_text(encoding="utf-8").replace("Sample | XINI", ""), encoding="utf-8")
+        if [check for check, _ in check_titles(untitled_case / "site")] != ["site-title"]:
+            raise AssertionError("a page whose titles are all empty was accepted")
+        repeated_case = base / "site-fail-repeated-description"
+        copy_fixture(fixture_root / "site-pass", repeated_case)
+        for file in ("home.html", "sitemap.xml"):
+            text = (repeated_case / "site" / file).read_text(encoding="utf-8")
+            if file == "sitemap.xml":
+                entry = f"<url><loc>{published}/home.html</loc></url>"
+                text = text.replace(entry, entry + entry.replace("home.html", "second.html"))
+            else:
+                text, file = text.replace(f"{published}/home.html", f"{published}/second.html"), "second.html"
+            (repeated_case / "site" / file).write_text(text, encoding="utf-8")
+        repeated_findings = fixture_checks(root, repeated_case / "site", repeated_case / "report.json", csp_content, {"home.html"})
+        if [(check, "has the description of home.html" in message) for check, message in repeated_findings] != [("site-description", True)]:
+            raise AssertionError(f"a repeated description was accepted: {repeated_findings}")
+
+        # A page as the builder writes it, whose text quotes the metadata that is corrected in the head.
+        raw_case = base / "raw-metadata"
+        copy_fixture(fixture_root / "raw-metadata", raw_case)
+        finish_metadata(raw_case / "site", published)
+        raw_findings = [
+            *check_descriptions(raw_case / "site"), *check_titles(raw_case / "site"), *check_hub_text(raw_case / "site"),
+            *check_structured_data(raw_case / "site", published), *check_addresses(raw_case / "site", published),
+            *check_sitemap(raw_case / "site", published),
+        ]
+        raw_text = (raw_case / "site/hub.html").read_text(encoding="utf-8")
+        if raw_findings or '<code>    "description": "",</code>' not in raw_text or "<p>Pick a sample.</p>" not in raw_text:
+            raise AssertionError(f"the metadata of a built page was not finished: {raw_findings}\n{raw_text}")
 
         lock = base / "lock"
         with lock.open("a+b") as first, lock.open("a+b") as second:
