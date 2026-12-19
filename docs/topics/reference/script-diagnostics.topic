@@ -45,7 +45,7 @@
     <chapter title="XINI2209: member that a type does not have" id="XINI2209">
         <secondary-label ref="error"/>
         <p>A field, variant, tuple position or method is read from a type that does not declare it. Structs have the fields and methods of their declaration, enums have their variants and methods, and a tuple has the positions <code>0</code> up to one less than its length. After an integer, a name can also be a unit: <code>30.sec</code> counts thirty <code>sec</code>, and a name that is neither a member nor a unit of a type in scope reports this error as well.</p>
-        <p>Correct the spelling, or use a member the type declares. For a unit, import the quantity type that declares it with <code>use</code>. The fields of an enum variant are read by matching on the value, and the values of a map are read with an index.</p>
+        <p><code>to_string()</code> and <code>type_name()</code> are members of every value only in a file with <code>#xini 1.1</code>; in a file with <code>#xini 1</code> they are unknown, and the diagnostic suggests raising the header. Correct the spelling, or use a member the type declares. For a unit, import the quantity type that declares it with <code>use</code>. The fields of an enum variant are read by matching on the value, and the values of a map are read with an index.</p>
         <p>For example: <code>struct Server { port: int }</code> has no field <code>cores</code>, so <code>server.cores</code> reports this error.</p>
     </chapter>
     <chapter title="XINI2210: enum variant without its enum" id="XINI2210">
@@ -163,7 +163,7 @@
     <chapter title="XINI2316: value without a text form" id="XINI2316">
         <secondary-label ref="error"/>
         <p>An interpolation holds a value that has no text form. Numbers, <code>bool</code>, <code>char</code>, <code>string</code>, <code>duration</code>, <code>size</code>, quantities, temporal values, <code>path</code> and <code>uri</code> can stand inside <code>\{</code> and <code>}</code>. Lists, maps, tuples, optional values, results, structs, enums and functions cannot, because more than one reasonable text exists for each of them.</p>
-        <p>Interpolate the parts you want to show, or convert the value to a string first.</p>
+        <p>Interpolate the parts you want to show, or convert the value to a string first. In a file with <code>#xini 1.1</code> every value has <code>to_string()</code> for that; a file with <code>#xini 1</code> does not, and the diagnostic suggests raising the header.</p>
         <p>For example: <code>"ports: \{ports}"</code> reports this error when <code>ports</code> is a list, and <code>"first: \{ports[0]}"</code> is accepted.</p>
     </chapter>
     <chapter title="XINI2317: constant that is not constant" id="XINI2317">

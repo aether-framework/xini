@@ -24,7 +24,7 @@
             <tr><td>Any other extension or none</td><td>INI</td><td><code>default</code></td><td><code>level/other-extension</code>, <code>level/no-extension</code></td></tr>
         </table>
         <p>The marker beats the extension, so this file named <path>settings.ini</path> is a XINI file. The other
-            lines of a XINI header are described in <a href="header-and-directives.topic">Header and directives</a>.</p>
+            lines of a XINI <tooltip term="header">header</tooltip> are described in <a href="header-and-directives.topic">Header and directives</a>.</p>
         <code-block lang="ini" src="samples/lg-levels-marker-beats-ini-extension.ini"/>
         <p>
             The level expectation of the case lists file, level, reason, marker
@@ -59,12 +59,12 @@
     <chapter title="Marker line" id="marker">
         <p>
             The marker is <code>#xini</code>, one or more blanks and the version. A version has one or two parts of
-            at most four digits each. Version <code>1</code> and <code>1.0</code> are supported, and extra blanks
-            around the version are allowed.
+            at most four digits each. Versions <code>1</code>, <code>1.0</code> and <code>1.1</code> are supported, and
+            extra blanks around the version are allowed. <code>#xini 1</code> and <code>#xini 1.0</code> mean the same.
         </p>
         <table>
             <tr><td>You wrote</td><td>Result</td><td>Case</td></tr>
-            <tr><td><code>#xini 1</code>, <code>#xini 1.0</code></td><td>Valid marker</td><td><code>level/marker-xini</code>, <code>level/version-1-0</code>, <code>level/version-blanks</code></td></tr>
+            <tr><td><code>#xini 1</code>, <code>#xini 1.0</code>, <code>#xini 1.1</code></td><td>Valid marker</td><td><code>level/marker-xini</code>, <code>level/version-1-0</code>, <code>level/version-1-1</code>, <code>level/version-blanks</code></td></tr>
             <tr id="unsupported-version"><td><code>#xini 2</code>, <code>#xini 1.4</code>, <code>#xini 9999</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0001"><code>XINI0001</code></a>, unsupported version</td><td><code>level/version-2</code>, <code>level/version-1-4</code>, <code>level/version-1-9</code>, <code>level/version-9999</code></td></tr>
             <tr id="malformed-marker"><td><code>#xini</code>, <code>#xini 0</code>, <code>#xini 01</code>, <code>#xini 10000</code>, <code>#xini 1 ; comment</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0002"><code>XINI0002</code></a>, malformed</td><td><code>level/version-bare</code>, <code>level/version-0</code>, <code>level/version-01</code>, <code>level/marker-version-10000</code>, <code>level/version-trailing-comment</code></td></tr>
             <tr><td><code>#xini=1</code>, <code>#xini: 1</code>, <code>#xinifoo</code></td><td>No marker</td><td><code>level/marker-equals-xini</code>, <code>level/marker-colon-xini</code>, <code>level/marker-glued-word</code></td></tr>
@@ -81,6 +81,20 @@
             <code>level/version-1-dot</code>, <code>level/version-one</code>, <code>level/marker-plus</code>,
             <code>level/marker-paren</code>, <code>level/marker-nbsp</code> and <code>level/marker-sub</code>. A
             malformed or unsupported marker never adds <code>XINI0005</code>.
+        </p>
+    </chapter>
+    <chapter title="Version 1.1" id="version-1-1">
+        <p>
+            Version 1.1 gives every value in a script the methods <code>to_string()</code> and <code>type_name()</code>,
+            and the built-in symbol <code>xini.minor</code> is <code>1</code> in such a file. Everything else stays
+            as it is. A file with <code>#xini 1</code> or <code>#xini 1.0</code> behaves as before: there, the two
+            methods are unknown and the error <a href="script-diagnostics.topic" anchor="XINI2209"><code>XINI2209</code></a>
+            suggests raising the header.
+        </p>
+        <p>
+            Raise the header to <code>#xini 1.1</code> when a script needs one of the two methods. The version of a
+            file counts for the scripts it contains. A condition such as <code>#if xini.minor &gt;= 1</code> changes
+            its result when the header is raised.
         </p>
     </chapter>
     <chapter title="Marker outside its position" id="marker-position">

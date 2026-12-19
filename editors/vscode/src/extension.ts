@@ -61,8 +61,9 @@ export async function activate(context: ExtensionContext): Promise<void> {
 /**
  * Opens library addresses as XINI documents, which VS Code never lets the user change.
  *
- * The language is set when a document opens, a failure to set it is ignored, because its address has no file extension. The client does not select the
- * scheme, so the server is asked for the text and nothing else, and the grammar alone colours it.
+ * The language is set when a document opens. A failure to set it is ignored, because the address has no file
+ * extension. The client does not select the scheme, so the server is asked for the text and nothing else, and the
+ * grammar alone colours it.
  *
  * @param context disposal registrations
  * @param starting completes once the server runs or has failed to start

@@ -136,7 +136,7 @@ experimental public final class de.splatgames.aether.xini.model.condition.XiniSy
     public method toBuilder(): XiniSymbols$Builder
     public method toString(): java.lang.String
     public method withFileDefinitions(java.util.Map<java.lang.String, SymbolValue>, java.util.Set<java.lang.String>): XiniSymbols
-    public method withMinor(int): XiniSymbols
+    public method withMinor(int): XiniSymbols @ApiStatus.Experimental
 
 experimental public static final class de.splatgames.aether.xini.model.condition.XiniSymbols$Builder @ApiStatus.Experimental
     public method build(): XiniSymbols
