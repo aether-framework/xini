@@ -1,0 +1,350 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.model.library;
+
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SequencedMap;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
+
+/**
+ * Verifies the reading of library doc comments.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+class LibraryDocTest {
+
+    /**
+     * A part with every element a doc comment can have.
+     */
+    @NotNull
+    private static final String PART = """
+            #xini 1.1
+            #module xini.prelude
+            #![stable(version = "1.0")]
+            //! Methods of
+            //! numbers.
+
+            // not part of the file doc
+            //!
+            //! Second paragraph.
+            script {
+                //! not a header line
+                /// Returns the larger
+                /// of two values.
+                ///
+                /// More text.
+                ///
+                /// Cost: steps 1 + n; allocation 1 +
+                /// fields.
+                ///
+                /// ```xini
+                /// #xini 1
+                ///   @param inside an example
+                ///
+                /// a = 1
+                /// ```
+                ///
+                /// @param a the first
+                /// value
+                /// @param b the second value
+                // a plain comment
+                /// @return the larger value
+                /// @trap XINI3001 when it
+                ///
+                /// overflows
+                /// @trap XINI3002 never
+                /// @see min
+                /// @see List::max
+                #[stable(version = "1.1")]
+                #[intrinsic]
+                pub fn max<T: ord>(a: T, b: T) -> T;
+
+                /// Either.
+                #[intrinsic]
+                pub enum Either<T> {
+                    Left(T),
+                    Right(T),
+                }
+
+                fn bare();
+            }
+            """;
+
+    @Test
+    @DisplayName("a doc comment splits into description, cost, tags and examples")
+    void readsEveryElement() {
+        final LibraryDoc doc = LibraryDoc.of(PART, rangeOf("    /// Returns", "-> T;"));
+
+        assertThat(doc.summary()).isEqualTo("Returns the larger of two values.");
+        assertThat(doc.cost()).isEqualTo("steps 1 + n; allocation 1 + fields");
+        assertThat(doc.parameters()).containsExactly(entry("a", "the first value"), entry("b", "the second value"));
+        assertThat(doc.returns()).isEqualTo("the larger value");
+        assertThat(doc.traps()).containsExactly(entry("XINI3001", "when it overflows"), entry("XINI3002", "never"));
+        assertThat(doc.see()).containsExactly("min", "List::max");
+        assertThat(doc.markdown()).isEqualTo("""
+                Returns the larger
+                of two values.
+
+                More text.
+
+                Cost: steps 1 + n; allocation 1 +
+                fields.
+
+                ```xini
+                #xini 1
+                  @param inside an example
+
+                a = 1
+                ```""");
+    }
+
+    @Test
+    @DisplayName("an example is a complete file whose range covers both fences")
+    void readsExamples() {
+        final LibraryDoc doc = LibraryDoc.of(PART, rangeOf("    /// Returns", "-> T;"));
+
+        assertThat(doc.examples()).singleElement().satisfies(example -> {
+            assertThat(example.info()).isEqualTo("xini");
+            assertThat(example.text()).isEqualTo("#xini 1\n  @param inside an example\n\na = 1\n");
+            assertThat(PART.substring(example.range().start(), example.range().end()))
+                    .startsWith("```xini\n    /// #xini 1\n").endsWith("/// a = 1\n    /// ```");
+        });
+    }
+
+    @Test
+    @DisplayName("ranges count UTF-16 code units of the part")
+    void rangesCountCodeUnits() {
+        final String text = "/// \uD83D\uDC4D\n/// ```\n/// a\n/// ```\nfn f();\n";
+
+        assertThat(LibraryDoc.of(text, TextRange.of(0, text.length() - 1)).examples())
+                .containsExactly(new LibraryDoc.Example("", "a\n", TextRange.of(11, 28)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"    /// Returns", "    /// More", "    // a plain", "    #[stable(",
+            "    #[intrinsic]\n    pub fn",
+            "    pub fn", "pub fn", "max<"})
+    @DisplayName("the range may begin anywhere in the leading lines or at the declaration")
+    void acceptsAnyStart(@NotNull final String start) {
+        final TextRange range = rangeOf(start, "-> T;");
+
+        assertThat(LibraryDoc.of(PART, range)).isEqualTo(LibraryDoc.of(PART, rangeOf("    /// Returns", "-> T;")));
+    }
+
+    @Test
+    @DisplayName("the file doc is made of the inner doc lines of the header")
+    void readsTheFileDoc() {
+        final LibraryDoc doc = LibraryDoc.file(PART);
+
+        assertThat(doc.markdown()).isEqualTo("Methods of\nnumbers.\n\nSecond paragraph.");
+        assertThat(doc.summary()).isEqualTo("Methods of numbers.");
+        assertThat(doc.cost()).isNull();
+        assertThat(doc.returns()).isNull();
+    }
+
+    @Test
+    @DisplayName("a declaration or a file without a doc comment gives an empty doc")
+    void readsNothing() {
+        final LibraryDoc empty = new LibraryDoc("", "", null, Collections.emptyNavigableMap(), null,
+                Collections.emptyNavigableMap(), List.of(), List.of());
+
+        assertThat(LibraryDoc.of(PART, rangeOf("fn bare", ";"))).isEqualTo(empty);
+        assertThat(LibraryDoc.of("", TextRange.empty(0))).isEqualTo(empty);
+        assertThat(LibraryDoc.file("")).isEqualTo(empty);
+        assertThat(LibraryDoc.file("[a]\n//! late\n")).isEqualTo(empty);
+        assertThat(LibraryDoc.of("/// far\n\nfn f();", TextRange.of(9, 16))).isEqualTo(empty);
+        assertThat(LibraryDoc.of("//// four\nfn f();", TextRange.of(10, 17))).isEqualTo(empty);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"# Title", "- item", "* item", "+ item", "1. item", "> quote", "| a | b |",
+            "```\n/// x\n/// ```"})
+    @DisplayName("a description that begins with another block has no summary")
+    void summaryNeedsAParagraph(@NotNull final String first) {
+        final String text = "/// " + first + "\n///\n/// Text.\nfn f();";
+
+        final LibraryDoc doc = LibraryDoc.of(text, TextRange.empty(0));
+
+        assertThat(doc.summary()).isEmpty();
+        assertThat(doc.markdown()).endsWith("\n\nText.");
+    }
+
+    @Test
+    @DisplayName("a list, a heading or a fence ends the summary without a blank line")
+    void otherBlocksEndTheSummary() {
+        assertThat(LibraryDoc.of("/// Text:\n/// - item\nfn f();", TextRange.empty(0)).summary()).isEqualTo("Text:");
+        assertThat(LibraryDoc.of("/// Text:\n/// ```\n/// ```\nfn f();", TextRange.empty(0)).summary())
+                .isEqualTo("Text:");
+        assertThat(LibraryDoc.of("/// A #[mark] and\n/// #[other].\nfn f();", TextRange.empty(0)).summary())
+                .isEqualTo("A #[mark] and #[other].");
+    }
+
+    @Test
+    @DisplayName("only blocks marked as XINI or not marked are examples")
+    void selectsExamplesByInfo() {
+        final String text = """
+                /// ```text
+                /// no
+                /// ```
+                /// ~~~ xini,fails=XINI1143
+                /// ```
+                /// ~~~
+                /// ````
+                /// b
+                /// ```
+                /// ````
+                ///  ```xinix
+                ///  ```
+                ///   ```
+                ///   indented
+                ///     more
+                ///  less
+                ///   ```
+                fn f();
+                """;
+
+        assertThat(LibraryDoc.of(text, TextRange.empty(0)).examples())
+                .extracting(LibraryDoc.Example::info, LibraryDoc.Example::text)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("xini,fails=XINI1143", "```\n"),
+                        org.assertj.core.groups.Tuple.tuple("", "b\n```\n"),
+                        org.assertj.core.groups.Tuple.tuple("", "indented\n  more\nless\n"));
+    }
+
+    @Test
+    @DisplayName("an example without a closing fence runs to the end of the comment")
+    void readsAnOpenExample() {
+        final LibraryDoc doc = LibraryDoc.of("/// ```\n/// a\n/// @return x\nfn f();", TextRange.empty(0));
+
+        assertThat(doc.returns()).isNull();
+        assertThat(doc.examples())
+                .containsExactly(new LibraryDoc.Example("", "a\n@return x\n", TextRange.of(4, 27)));
+    }
+
+    @Test
+    @DisplayName("repeated, unknown and incomplete tags do not disturb the others")
+    void toleratesOddTags() {
+        final LibraryDoc doc = LibraryDoc.of("""
+                /// Mail a@b.
+                /// @Return no tag
+                /// @ no tag
+                /// @param
+                /// @since 1
+                /// later
+                /// @param x first
+                /// @param x second
+                /// @param y
+                /// @return one
+                /// @return two
+                /// @trap XINI3001
+                fn f();
+                """, TextRange.empty(0));
+
+        assertThat(doc.summary()).isEqualTo("Mail a@b. @Return no tag @ no tag");
+        assertThat(doc.parameters()).containsExactly(entry("x", "first"), entry("y", ""));
+        assertThat(doc.returns()).isEqualTo("one");
+        assertThat(doc.traps()).containsExactly(entry("XINI3001", ""));
+    }
+
+    @Test
+    @DisplayName("the head is the declaration without comments, attributes and final semicolon")
+    void cutsTheHead() {
+        assertThat(LibraryDoc.head(PART, rangeOf("    /// Returns", "-> T;")))
+                .isEqualTo("pub fn max<T: ord>(a: T, b: T) -> T");
+        assertThat(LibraryDoc.head(PART, rangeOf("pub fn", "-> T;"))).isEqualTo("pub fn max<T: ord>(a: T, b: T) -> T");
+        assertThat(LibraryDoc.head(PART, rangeOf("/// Either", "\n    }")))
+                .isEqualTo("pub enum Either<T> {\n    Left(T),\n    Right(T),\n}");
+        assertThat(LibraryDoc.head(PART, rangeOf("/// Either", "#[intrinsic]"))).isEmpty();
+        assertThat(LibraryDoc.head("", TextRange.empty(0))).isEmpty();
+        assertThat(LibraryDoc.head("fn f()", TextRange.of(0, 6))).isEqualTo("fn f()");
+    }
+
+    @Test
+    @DisplayName("null and ranges behind the text are rejected")
+    void rejectsBadArguments() {
+        assertThatThrownBy(() -> LibraryDoc.of(null, TextRange.empty(0))).isInstanceOf(NullPointerException.class)
+                .hasMessage("text");
+        assertThatThrownBy(() -> LibraryDoc.of("", null)).isInstanceOf(NullPointerException.class)
+                .hasMessage("declaration");
+        assertThatThrownBy(() -> LibraryDoc.file(null)).isInstanceOf(NullPointerException.class).hasMessage("text");
+        assertThatThrownBy(() -> LibraryDoc.head(null, TextRange.empty(0))).isInstanceOf(NullPointerException.class)
+                .hasMessage("text");
+        assertThatThrownBy(() -> LibraryDoc.head("", null)).isInstanceOf(NullPointerException.class)
+                .hasMessage("declaration");
+        assertThatThrownBy(() -> LibraryDoc.of("abc", TextRange.of(0, 4)))
+                .isInstanceOf(IndexOutOfBoundsException.class);
+        assertThatThrownBy(() -> LibraryDoc.head("abc", TextRange.of(4, 4)))
+                .isInstanceOf(IndexOutOfBoundsException.class);
+        assertThatThrownBy(() -> new LibraryDoc.Example(null, "", TextRange.empty(0)))
+                .isInstanceOf(NullPointerException.class).hasMessage("info");
+    }
+
+    @Test
+    @DisplayName("the collections are copies that keep their order and cannot be changed")
+    void copiesCollections() {
+        final SequencedMap<String, String> parameters = new LinkedHashMap<>(Map.of("z", "1"));
+        parameters.put("a", "2");
+        final LibraryDoc doc = new LibraryDoc("", "Text.", null, parameters, null, new LinkedHashMap<>(), List.of(),
+                List.of());
+        parameters.clear();
+
+        assertThat(doc.parameters()).containsExactly(entry("z", "1"), entry("a", "2"));
+        assertThatThrownBy(() -> doc.parameters().pollFirstEntry()).isInstanceOf(UnsupportedOperationException.class);
+        assertThat(doc).hasToString("LibraryDoc[\"Text.\", 2 parameters, 0 traps, 0 examples]");
+    }
+
+    @Test
+    @DisplayName("a declaration without a stated cost has none")
+    void costIsOptional() {
+        final LibraryPart clock = LibraryTexts.find(ResourceId.parse("xini:clock"));
+
+        assertThat(clock).isNotNull();
+        final LibraryDoc doc = LibraryDoc.of(clock.text(), TextRange.empty(clock.text().indexOf("pub fn now")));
+        assertThat(doc.cost()).isNull();
+        assertThat(doc.summary()).isEqualTo("Returns the current date and time in UTC. The offset is always `0`.");
+        assertThat(doc.traps()).containsExactly(entry("XINI3018", "when the clock of the host fails"));
+        assertThat(doc.examples()).singleElement().extracting(LibraryDoc.Example::info).isEqualTo("");
+    }
+
+    /**
+     * Finds a range of the shared part by its first and its last characters.
+     *
+     * @param first text the range begins with
+     * @param last text the range ends with, at or behind the beginning
+     * @return the range
+     */
+    @NotNull
+    private static TextRange rangeOf(@NotNull final String first, @NotNull final String last) {
+        final int start = PART.indexOf(first);
+        return TextRange.of(start, PART.indexOf(last, start) + last.length());
+    }
+}

@@ -104,7 +104,7 @@ public final class PackageGraphs {
                         edge("profile", "internal"), edge("kind", "internal"), edge("diagnostic", "internal"))));
         graphs.add(graph("xini-model", true,
                 List.of(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
-                        "diagnostic"),
+                        "diagnostic", "library"),
                 edges(
                         edge(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
                                 "diagnostic"),
