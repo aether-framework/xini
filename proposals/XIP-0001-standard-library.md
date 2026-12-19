@@ -118,9 +118,10 @@ The proposal has a core and parts that build on it.
    XINI source: a signature with documentation comments, and for a body the attribute `#[intrinsic]`, which binds the
    declaration to its reviewed Java implementation. Methods of built-in types are declared in `impl` blocks of those
    types.
-2. **The prelude module.** The declarations stand in the prelude module `xini:prelude`, compiled into the jar and
-   always loaded. Every file sees it without an include, at every language version, so a `#xini 1` file that calls
-   `max` keeps working, and the call now resolves to a declaration that an editor opens. The three capability
+2. **The prelude module.** The declarations stand in the prelude module `xini:prelude`, compiled into the jar and always
+   loaded. It is one module made of many small files, sorted into folders by what they work on, as a Java package is
+   made of many classes. Every file sees it without an include, at every language version, so a `#xini 1` file that
+   calls `max` keeps working, and the call now resolves to a declaration that an editor opens. The three capability
    modules `xini:clock`, `xini:random` and `xini:env` declare the capability functions the same way.
 3. **The reviewed list holds.** The set of intrinsics equals the reviewed list. Only the prelude and the capability
    modules may declare an intrinsic, which a build test checks; no other library module and no user file can.
@@ -130,9 +131,9 @@ The proposal has a core and parts that build on it.
 4. **Two data declarations**, `enum` and restricted `type`. Like the `unit` declaration of version 1.0 they are data:
    they run nothing and mean the same in a `deny`, a `text` and an `allow` file. The library needs them to state
    `LogLevel`, `Port` and the other types in XINI. Any file at version 1.1 may use them.
-4. **Prefixed include requests**: `xini:<module>` for the standard library, and prefixes that a host registers in
+5. **Prefixed include requests**: `xini:<module>` for the standard library, and prefixes that a host registers in
    Java.
-5. **The standard library**: `xini:types` and `xini:checks`, the presets, and the unit modules, with the version of
+6. **The standard library**: `xini:types` and `xini:checks`, the presets, and the unit modules, with the version of
    each member and the rule that gates each member by the version the file declares. Their functions are written in
    XINI and call the prelude. `xini:temperature` is a nice-to-have: it can be cut from 0.2.0 without touching
    anything else of this proposal. `xini:units` is an extra too, except for `Ratio`, on which `xini.types::Percent`
@@ -151,8 +152,8 @@ The prelude module is the standard prelude of XINI: a module of XINI source, com
 loaded and that every file sees without an include. It plays the part of Rust's prelude and of `java.lang`. It holds
 the declaration of every name that a script of 0.1.0 reaches without a declaration of its own.
 
-- **Identity.** `xini:prelude`, module name `xini.prelude`, origin `OriginKind.LIBRARY`. Its text is a string constant
-  of `xini-model` with a compiled SHA-256 hash, like every library module (see Resolution of library modules).
+- **Identity.** `xini:prelude`, module name `xini.prelude`, origin `OriginKind.LIBRARY`. It consists of parts, as Files
+  of a library module specifies: one module for every file that uses it, many files for the person who reads it.
 - **Always loaded.** The prelude is parsed and checked once per JVM, before the first load at XINI level, and the
   result is shared by every later load. Every file at XINI level sees it, at version 1.0 as at
   1.1, whatever its script mode and whatever the host configured. No method of the Java API turns it off, replaces it
@@ -172,9 +173,20 @@ the declaration of every name that a script of 0.1.0 reaches without a declarati
   of the calling script: it runs in the calling file's mode, under that file's grant and budget, exactly as a
   built-in call does in 0.1.0. Items of a `deny` or a `text` file do not exist (6.8 of the script chapter); the
   prelude is not such a file, and its items exist for every file whose scripts run.
-- **Layout.** The module is one text, ordered by receiver: free functions and constructors, then `impl` blocks for
-  `integer`, `float`, `numeric`, `char`, `string`, `displayable`, `List<T>`, `Map<K, V>`, `T?`, `Result<T, E>`,
-  `duration`, `size`, the temporal types, quantity types and `Section`.
+- **Layout.** Eight folders, named after what their declarations work on. Each receiver has its own part:
+
+  | Folder | Parts | Declares |
+  |---|---|---|
+  | `core/` | `comparison`, `assertions`, `display` | `min`, `max`, `clamp`; `assert`, `fail`, `todo`, `unreachable`, `debug`; `to_string` |
+  | `numeric/` | `integer`, `float`, `conversion` | the methods and constants of the integer and float types; `to`, `try_to`, `saturating_to`, `rounding_to` |
+  | `text/` | `string`, `char` | the methods of `string` and `char` |
+  | `collections/` | `list`, `map` | the methods of `List<T>` and `Map<K, V>` |
+  | `outcome/` | `option`, `result` | `Some` and `None` with the methods of `T?`; `Ok` and `Err` with the methods of `Result<T, E>` |
+  | `quantity/` | `quantity`, `duration`, `size` | the members of every quantity type; the methods, constants and units of `duration` and `size` |
+  | `temporal/` | `date`, `time`, `datetime`, `offsetdatetime`, `period` | the methods of the date and time types |
+  | `config/` | `section` | the methods of `Section` |
+
+  A new built-in joins the part of its receiver. A new receiver gets a part of its own.
 
 **Math in the prelude.** Basic math belongs to the prelude: everything up to about the complexity of `clamp`. Of
 today's built-ins that is `min`, `max` and `clamp`; on integers `abs`, `signum`, `pow`, `div_floor`, `rem_floor` and
@@ -201,6 +213,78 @@ in 0.1.0. The qualifiers `clock`, `random` and `env` stay reserved; they now nam
 
 This document calls the prelude and the three capability modules the **intrinsic modules**.
 
+### Files of a library module
+
+A library module is one name for the file that uses it and a folder of small files for the person who reads it, as
+`java.lang` is one package and many source files. Nobody has to find `sorted` in a text of several thousand lines,
+and nobody has to know which file declares it.
+
+- **Parts.** The files of a module are its **parts**. A part is named by its path in the module's folder without the
+  extension: `collections/list` is a part of `xini:prelude`. Folder and file names match `[a-z][a-z0-9_]*`.
+- **`module.xini`.** The root part stands directly in the module's folder and is the only file there. It holds what
+  concerns the whole module: its file doc (XIP-0005), its inner stage attribute (XIP-0004), its `#scripts` request and
+  its includes. Every other part lies in a folder named after its topic, at most two folders deep. No folder of
+  the library is a flat list of files.
+- **Header of a part.** Each part begins with the module's `#xini` line and its `#module` line, so that a part read on
+  its own says where it belongs, as a `package` line does. A part other than `module.xini` has no `#scripts` line
+  and no include. It has a file doc of its own, and a stage attribute only when its stage differs from the module's.
+- **One namespace.** The parts together form one module. A declaration sees every other declaration of the module
+  without a qualifier, in whatever part it stands, and `pub` decides only what other modules see. A name is declared
+  once in the module. The parts are read in the order `module.xini`, then by path, and no meaning depends on it.
+- **A part is not addressable.** A file includes a module, never a part: `xini:types/network/port` is `XINI1420` with
+  the help "include the module: `xini:types`". Moving a declaration to another part changes no file that uses it, so
+  the layout is free to grow and is no part of the compatibility promise.
+- **Identity of a part.** Diagnostics, the language server and the documentation name the part they mean by the
+  opaque identity `xini:<module-id>/<part>`, for example `xini:prelude/collections/list`.
+- **Small modules.** A module of one topic is a single file: the three capability modules and each edition of a
+  preset. It stands in a folder of its kind, and its identity is the module's.
+- **Library only.** A user's module stays one file; two files with one `#module` name keep their 0.1.0 error.
+
+The sources lie in the XINI repository below `xini-model/src/main/stdlib`, which is no resource folder:
+
+```text
+stdlib/
+  prelude/
+    module.xini
+    core/          comparison.xini  assertions.xini  display.xini
+    numeric/       integer.xini  float.xini  conversion.xini
+    text/          string.xini  char.xini
+    collections/   list.xini  map.xini
+    outcome/       option.xini  result.xini
+    quantity/      quantity.xini  duration.xini  size.xini
+    temporal/      date.xini  time.xini  datetime.xini  offsetdatetime.xini  period.xini
+    config/        section.xini
+  capability/      clock.xini  random.xini  env.xini
+  types/
+    module.xini
+    logging/       log_level.xini
+    network/       port.xini  host.xini  url.xini
+    numeric/       percent.xini
+    version/       semver.xini
+  checks/
+    module.xini
+    network/       ports.xini
+    numeric/       ordered.xini
+    collections/   non_empty.xini
+  units/
+    module.xini
+    measure/       length.xini  mass.xini
+    transfer/      data_rate.xini  byte_rate.xini
+    numeric/       ratio.xini
+  temperature/
+    module.xini
+    scales/        celsius.xini  fahrenheit.xini  kelvin.xini
+    conversion/    celsius.xini  fahrenheit.xini  kelvin.xini
+  presets/
+    http_server/   1.1.xini
+    logging/       1.1.xini
+```
+
+Where this document shows the text of a module of several parts in one block, it shows the module's declarations
+together; the folder tree above says which part holds each.
+
+A build test checks every rule of this section.
+
 ### Intrinsic declarations
 
 ```
@@ -212,24 +296,31 @@ type-params     = "<" type-param { "," type-param } ">" ;
 type-param      = name [ ":" bound ] ;
 where-clause    = "where" name ":" bound ;
 bound           = "any" | "numeric" | "integer" | "float" | "ord" | "data" | "equal" | "cast" | "parsable"
-                | "string" | "u32" ;
+                | "string" | "u32" | "displayable" | "quantity" ;
 ```
 
 `attribute-line`, `param-list`, `type`, `name` and `enum-body` are the productions of the language chapters and of
-XIP-0004. The bounds are exactly the bounds of the reviewed table (`BuiltinSignature.Bound`).
+XIP-0004. The bounds are exactly the bounds of the reviewed table (`BuiltinSignature.Bound`),
+and the two receiver groups `displayable` and `quantity`.
 
 - **The attribute.** `#[intrinsic]` takes no argument. It says that the declaration has no body in XINI and that its
   body is the reviewed Java implementation whose id is the declaration's receiver and name (`List.find`,
-  `prelude.max`, `integer: MAX`). It is data in the sense of XIP-0004: it runs nothing, changes no value and
+  `prelude.max`, `integer: MAX`). The build test derives the id and compares it, so writing it out
+  would only repeat it. It is data in the sense of XIP-0004: it runs nothing, changes no value and
   transforms nothing; it tells the checker where the body is. It joins the built-in attributes of XIP-0004 with the
   row: parameters none; targets a `fn`, `const` or `enum` item, a method or an associated constant of an `impl`
   block; who may write it, the intrinsic modules.
 - **A body-less declaration.** The item ends with `;` where a body would stand. Without `#[intrinsic]` a `fn` without
   a body stays the syntax error it is in 0.1.0. An intrinsic with a body fails the build test of the intrinsic
   modules; no other file can write `#[intrinsic]`, so the case has no diagnostic.
-- **Documentation.** Each declaration carries `///` comments: what it does, every trap with its code, its cost row as
-  the reviewed list states it, and an example. The language server shows them; the documentation site is generated
-  from them.
+- **Documentation.** Each declaration carries a doc comment in the structure of XIP-0005: a summary, what else a
+  caller must know, the "Cost:" paragraph with its row of the reviewed list, an example, then `@param` for each
+  parameter, `@return` when it returns a value and one `@trap` per trap of its own. The limits every script has
+  (`XINI3011` to `XINI3013`, `XINI3015`) are stated once, in the file doc of `module.xini`. The language server shows
+  the docs; the documentation site is generated from them.
+- **Examples state their result.** Each key that an example computes ends with a comment that holds its value,
+  `used = ${ max(self.workers, 2) } # 2`. A build test evaluates every example of the intrinsic modules and compares.
+  The functions are pure, so this test needs no host; the examples of the capability modules are analysed only.
 - **Forms only the intrinsic modules have.** Type parameters with bounds, `where` clauses, `Self`, associated
   constants, `mut self` receivers, `impl` blocks of built-in types and generic enums are reserved in user files
   (`XINI2108`, `XINI2208` and the other codes of 0.1.0, unchanged). The intrinsic modules need them to state the
@@ -252,56 +343,102 @@ script {
   They stay the only variants written unqualified. `T?` stays the one spelling of an optional type; `Option<T>` in a
   user file remains an unknown type, as in 0.1.0.
 
-An excerpt of the prelude:
+The part `core/comparison` with one of its three functions:
 
 ```xini
 #xini 1.1
 #module xini.prelude
-#![stable(version = "1.0")]
+//! Comparing values: [min()], [max()] and [clamp()].
 
 script {
     /// Returns the larger of `a` and `b`, or `a` when they are equal.
     ///
-    /// Both arguments have the same ordered type. On floats a `NaN` argument gives `NaN`.
+    /// On floats a `NaN` argument gives `NaN`.
+    ///
     /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 1
+    /// used = ${ max(self.workers, 2) } # 2
+    /// ```
+    ///
+    /// @param a the first value
+    /// @param b the second value
+    /// @return the larger value
+    /// @see List::max
     #[intrinsic]
     pub fn max<T: ord>(a: T, b: T) -> T;
+}
+```
 
-    /// Returns `x` limited to the range `lo` to `hi`.
-    ///
-    /// Traps with `XINI3009` when `lo > hi`.
-    /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
-    #[intrinsic]
-    pub fn clamp<T: ord>(x: T, lo: T, hi: T) -> T;
+The part `collections/list` with two of its 31 methods:
 
+```xini
+#xini 1.1
+#module xini.prelude
+//! Methods of `List<T>`.
+
+script {
     impl<T> List<T> {
-        /// Returns the first element for which `p` is `true`, or `None`.
+        /// Returns the first element for which `p` is `true`, or `None` when there is none.
         ///
         /// Calls `p` for the elements in order and stops at the first match.
+        ///
         /// Cost: steps 1 + elements walked + function calls; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// ports: List<int> = [80, 8080, 9090]
+        /// open = ${ self.ports.find(|p| p >= 1024).unwrap_or(0) } # 8080
+        /// ```
+        ///
+        /// @param p the condition
+        /// @return the first matching element, or `None`
+        /// @see List::filter
         #[intrinsic]
         fn find(self, p: fn(T) -> bool) -> T?;
 
-        /// Appends `x` to the list held by a `mut` binding or a part of one.
+        /// Appends `x` to the list that a `mut` binding holds.
+        ///
+        /// Cost: steps 1; allocation min(16, 1 + size) per container on the path.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// ports: List<int> = [80, 443]
+        /// more = ${ let mut xs = self.ports; xs.push(8080); xs } # [80, 443, 8080]
+        /// ```
+        ///
+        /// @param x the element to append
+        /// @see List::concat
         #[intrinsic]
         fn push(mut self, x: T);
-
-        /// Returns whether the list holds an element equal to `x`.
-        #[intrinsic]
-        fn contains(self, x: T) -> bool where T: equal;
     }
+}
+```
 
+An associated constant, from the part `numeric/integer`; the doc is shortened here:
+
+```xini
+script {
     impl<T: integer> T {
         /// The largest value of the integer type.
         #[intrinsic]
         const MAX: Self;
-
-        /// Returns `self + other`, or `None` when the sum overflows the type.
-        #[intrinsic]
-        fn checked_add(self, other: Self) -> Self?;
     }
 }
 ```
+
+The examples above were evaluated with XINI 0.1.0 and give the values in their comments.
 
 The cost lines are those of the reviewed list `builtins.txt`; a build test compares the cost line of every
 declaration with its row there.
@@ -335,6 +472,9 @@ inherent `impl` of the script chapter, 6.6). The head names the receiver:
   the unit `name` in the user's `unit` declaration, which is already a declaration the editor opens. The built-in
   units of `duration` and `size` resolve to their rows in the prelude's `impl duration` and `impl size`, documented
   there as postfix units.
+- **The base type of a quantity.** `count()` returns the base type of its receiver, which the declaration names
+  `Q::Base`: `impl<Q: quantity> Q { fn count(self) -> Q::Base; }`. Like `Self`, the form exists in the intrinsic
+  modules only.
 - **No dispatch is added.** A method call `x.name(args)` looks `name` up among the prelude's methods for the static
   type of `x`, then in the inherent `impl` of a user type, as the script chapter (5.8) says for built-in methods. No
   receiver sees two methods of one name, which the reviewed table already guarantees.
@@ -368,20 +508,25 @@ The constructors `Some`, `None`, `Ok`, `Err` are a fixed list of `BuiltinSignatu
 types are special cases of the checker. With this proposal, the build tests check:
 
 1. **Only the intrinsic modules declare intrinsics.** Every library module is parsed; `#[intrinsic]` outside
-   `xini:prelude`, `xini:clock`, `xini:random` and `xini:env` fails the build. A user file that writes `#[intrinsic]`
-   gets `XINI8016` (reserved to the standard library) with the help "only the prelude of XINI declares intrinsics";
-   a user's `#module xini.prelude` is `XINI1501` as before.
+   `xini:prelude`, `xini:clock`, `xini:random` and `xini:env` fails the build. A user file that enables
+   `syntax.attributes` and writes `#[intrinsic]` gets `XINI8016` (reserved to the standard library) with the help "only
+   the prelude of XINI declares intrinsics"; a user's `#module xini.prelude` is `XINI1501` as before.
 2. **The intrinsics equal the reviewed list.** The ids of all `#[intrinsic]` declarations equal the rows of
    `builtin-signatures.txt`, the capability list, the four constructors and the four quantity members, no more and no
    fewer. The constructors and the quantity members become reviewed rows of their own; their behaviour is that of
    0.1.0.
 3. **Each signature equals its row**, compared as types after parsing, not as text.
-4. **Each intrinsic has its implementation and its cost row**, as `BuiltinCompletenessTest` and `ClosedWorldTest`
+4. **Each declaration stands in the part of its receiver**, as the folder table of the prelude says, so a reviewer
+   finds it without a search.
+5. **Each intrinsic has its implementation and its cost row**, as `BuiltinCompletenessTest` and `ClosedWorldTest`
    check today, now keyed by the declarations.
 
-Adding an intrinsic therefore takes a change of the reviewed list, of the prelude text and of the Java table
-together, each visible in review. A library module that needs a new primitive cannot declare it; it asks for a new
-prelude member through a XIP.
+The two `format` facets of restricted types are no intrinsics: they are checks of the type system, like the syntax
+check of `uri`, and no script can call them. Another format needs a XIP.
+
+Adding an intrinsic therefore takes a change of the reviewed list, of the prelude and of the Java table together, each
+visible in review. A library module that needs a new primitive cannot declare it; it asks for a new prelude member
+through a XIP.
 
 ### Language version 1.1
 
@@ -498,7 +643,7 @@ facet-name   = "min" | "max" | "min_len" | "max_len" | "one_of" | "glob" | "sche
   load share a fixed budget of 16,777,216 steps. A check that would exceed it is not made: the load fails with
   `XINI1144` at the key it stopped at.
 - **Computed values.** A computed value of a restricted type is checked when it is evaluated, under the same
-  facets. A failure there is the trap `XINI3027`, with the same masking for a `secret` key. Its steps are charged to
+  facets. A failure there is the trap `XINI3029`, with the same masking for a `secret` key. Its steps are charged to
   the evaluation's budget, like every step of a script.
 - **Element and option types.** A restricted type and a data enum can be the element type of `List<T>` and the value
   type of `Map<string, T>`, and can be made optional with `T?`, as a quantity type can. Each element is checked on
@@ -531,6 +676,7 @@ request keeps the rules of 0.1.0. The cases:
 |---|---|
 | `xini:units` | the library module `units` |
 | `xini:unit` | `XINI1418` unknown library module, help "did you mean `xini:units`?" |
+| `xini:types/network/port`, `xini:prelude/core/display` | `XINI1420`, with the help "include the module: `xini:types`"; a part is not addressable |
 | `xini:prelude`, `xini:clock`, `xini:random`, `xini:env` | the warning `XINI1422`; the include does nothing, because the module is always loaded |
 | `XINI:units`, `Xini:units`, `xini:units.xini`, `xini:/units`, `xini:units/x`, `xini:` | `XINI1420` malformed library request |
 | `acme:db/base.xini`, with `acme` registered | the file `db/base.xini` below the root registered for `acme` |
@@ -554,7 +700,8 @@ request keeps the rules of 0.1.0. The cases:
   1.1 (probed: `#if false` around `#include 'acme:db.xini'`, `#include 'xini:nope'` and `#include 'XINI:units'`
   loads clean in 0.1.0).
 - **Identity.** A named library module has the identity `xini:<module-id>`; a preset edition has
-  `xini:<module-id>@<version>` (see Versions of library members). Both are opaque. A host file has the hierarchical
+  `xini:<module-id>@<version>` (see Versions of library members); a part of a module has `xini:<module-id>/<part>`
+  (see Files of a library module). All are opaque. A host file has the hierarchical
   identity `<prefix>:/<rest>`, so that `ScriptCeiling.withBelow(ResourceId.parse("acme:/db/"), mode)` reaches it. A
   relative request inside a host file resolves against that identity and stays under its prefix.
 - **Layers.** A prefixed request is a lower layer like any include. The rank rules of 0.1.0 apply unchanged: the
@@ -562,28 +709,31 @@ request keeps the rules of 0.1.0. The cases:
 
 ### Resolution of library modules
 
-- **Compiled texts.** The text of every library module is a string constant of an internal class of `xini-model`,
-  together with its SHA-256 hash and its versions. The library performs no resource lookup: no class loader, no file
+- **Compiled texts.** The text of every part is a string constant of an internal class of `xini-model`, together with
+  its SHA-256 hash and the versions of its members. The class is generated from the `.xini` sources and committed; a
+  build test fails when the two differ, so no build plugin is needed. A part has at most 65,535 bytes of UTF-8, the
+  limit of one constant; a larger one is divided. The library performs no resource lookup: no class loader, no file
   system, no context class loader and no resolver of the host is asked for `xini:`. A request that is not in the
   table is `XINI1418` and reaches nothing.
-- **Integrity.** Before the first parse in a JVM, the loader computes the SHA-256 hash of each module text it needs
-  and compares it with the compiled hash. A mismatch is the load error `XINI1421`, which names the module. The load
-  fails; there is no fallback to another copy and no retry.
+- **Integrity.** Before the first parse in a JVM, the loader computes the SHA-256 hash of every part of the modules it
+  needs and compares it with the compiled hash. A mismatch is the load error `XINI1421`, which names the module. The
+  load fails; there is no fallback to another copy and no retry.
 - **What the hash guarantees.** It guarantees that the text parsed is the text the XINI build produced, which keeps a
   defect of packaging (a truncated or altered constant pool, a shaded copy) from loading silently. It does not defend
   against code placed ahead of XINI on the class path: such code can replace any class of XINI, the resolver and the
   hash check included. The supply-chain guarantee is the XINI jar itself, verified as any dependency is.
 - **No host control.** A host cannot register the prefix `xini` (the Java API refuses it), nor change, shadow or add
   library modules. No method enables, disables or replaces the library.
-- **Budgets.** A library module is parsed per load like other files and counted against the include budgets of the
-  load (depth, files, requests, bytes) like any other file. The included modules of 0.2.0 total less than 16 KiB.
-  The intrinsic modules are the exception: they are parsed once per JVM, are part of no load's include graph and
-  count against no budget (see The prelude module).
+- **Budgets.** A library module is parsed per load like other files and counted against the include budgets of the load
+  (depth, files, requests, bytes) as one file with the bytes of all its parts. The included modules of 0.2.0 total less
+  than 16 KiB. The intrinsic modules are the exception: they are parsed once per JVM, are part of no load's include
+  graph and count against no budget (see The prelude module).
 - **Origin.** A library module has the origin `OriginKind.LIBRARY`. It is never a write target and is never saved. The
-  audit lists an included library module among `XiniAudit.files()` like every file: `name()` is its identity,
-  `path()` is `null`, `contentHash()` is the SHA-256 hash of its text, `module()` is its module name or `null` for a
-  preset. The intrinsic modules are not listed: they are part of XINI, like the type table, and listing them would
-  change the audit of every 0.1.0 file.
+  audit lists an included library module once among `XiniAudit.files()`: `name()` is its identity, `path()` is `null`,
+  `contentHash()` is the SHA-256 hash of its text, or for a module of several parts the hash of one line
+  `<part> <SHA-256 of its text in hexadecimal>` per part in reading order, each ended by U+000A; `module()` is its
+  module name or `null` for a preset. The intrinsic modules are not listed: they are part of XINI, like the type table,
+  and listing them would change the audit of every 0.1.0 file.
 - **Module texts include only the library.** A library module includes other modules with `xini:` requests only. A
   build test parses every module and fails on any other request; because the texts are compiled constants checked
   by their hash, no load can meet a library module that breaks the rule, and the condition has no diagnostic.
@@ -594,7 +744,7 @@ request keeps the rules of 0.1.0. The cases:
 
 | Module | Kind | Contents |
 |---|---|---|
-| `xini:prelude` | named, `xini.prelude`, always loaded | every built-in function, method, constructor and constant (see The prelude module) |
+| `xini:prelude` | named, `xini.prelude`, always loaded, parts in eight folders | every built-in function, method, constructor and constant (see The prelude module) |
 | `xini:clock`, `xini:random`, `xini:env` | named, always loaded, reached through their capability | the capability functions |
 | `xini:types` | named, `xini.types` | `LogLevel`, `Port`, `Host`, `Url`, `Percent`, `Semver` |
 | `xini:checks` | named, `xini.checks` | check functions for use in `check` entries |
@@ -602,6 +752,9 @@ request keeps the rules of 0.1.0. The cases:
 | `xini:logging` | preset | section `[log]` |
 | `xini:units` | named, `xini.units` | quantity types `Length`, `Mass`, `DataRate`, `ByteRate`, `Ratio` |
 | `xini:temperature` | named, `xini.temperature`, nice-to-have | quantity types `Celsius`, `Fahrenheit`, `Kelvin`; conversion functions |
+
+The module names are flat because each is a topic of its own and a file writes them by hand; the files behind them are
+in folders (see Files of a library module).
 
 The intrinsic modules are the core and are specified above. The other modules build on them: their functions are
 written in XINI and call the prelude like any user file. `xini:types`, `xini:checks` and the presets come first;
@@ -858,14 +1011,14 @@ A library module is a file. Its scripts follow the rules of every file, and the 
   member of an unfinished feature follows the lifecycle of XIP-0003 instead.
 - **Library modules among themselves.** A module may use only members whose version is at most its own `#xini`. A
   build test checks every module against the member table.
-- **The intrinsic modules.** Every member of the prelude and of the capability modules exists since 0.1.0 and has
-  the version `1.0`, so every file sees it. Their stage attributes (XIP-0004) state it: `#![stable(version = "1.0")]`
-  on each module. A prelude member added later carries a later version, or enters as a member of an unfinished
-  feature (XIP-0003); it follows the rules of every member: a file that calls it, as a function, a method or a
-  constant, at a lower version gets `XINI0008` at the name, with the help to raise the header. Until the file
-  declares that version the name is not in scope for it, so a new free function never collides with an item of an
-  older file; a method name added to a built-in type never collides with a user `impl`, which built-in types do not
-  take. A file that raises its header and then collides gets the error of the collision at the item, and
+- **The intrinsic modules.** Every member of the prelude and of the capability modules exists since 0.1.0 and has the
+  version `1.0`, so every file sees it. Their stage attributes (XIP-0004) state it: `#![stable(version = "1.0")]` in the
+  `module.xini` of the prelude and in each capability module. A prelude member added later carries a later version, or
+  enters as a member of an unfinished feature (XIP-0003); it follows the rules of every member: a file that calls it, as
+  a function, a method or a constant, at a lower version gets `XINI0008` at the name, with the help to raise the header.
+  Until the file declares that version the name is not in scope for it, so a new free function never collides with an
+  item of an older file; a method name added to a built-in type never collides with a user `impl`, which built-in types
+  do not take. A file that raises its header and then collides gets the error of the collision at the item, and
   `xini migrate` refuses the raise (`XINI7162`).
 - **0.2.0.** Every member and edition of the included modules is at version 1.1; every member of the intrinsic
   modules is at version 1.0. The rules have no visible effect until a later version adds
@@ -893,7 +1046,7 @@ it can only pass on; everything else is a clear error, never silent misbehaviour
 - **A restricted type of a newer file appears as its base type.** In the older file, as in every file, a value of
   `xini.types::Port` is a `u16`, and the script does with it what `u16` allows. This image loses nothing: the facets
   were checked where the value was made, at load for a literal (`XINI1143`) and at evaluation for a computed value
-  (`XINI3027`). A result that the older file writes to a key declared with the restricted type is checked against
+  (`XINI3029`). A result that the older file writes to a key declared with the restricted type is checked against
   its facets again, as every value of that key is. Writing the name `Port` in the older file is `XINI0008`.
 - **A data enum of a newer file is opaque.** A script of the older file may take a value of the enum over, pass it on
   and compare it with `==` and `!=` against another value of the same enum. A `match` on it, a variant written in
@@ -1022,11 +1175,11 @@ signature table of the checker is generated from the intrinsic modules, and each
 /**
  * Where a built-in function, method, constant or constructor is declared.
  *
- * @param module the identity of the intrinsic module that declares it, such as {@code xini:prelude}
- * @param range  the range of the declaration in the module text, from its first attribute line to its {@code ;}
+ * @param source the identity of the text that declares it, such as {@code xini:prelude/collections/list}
+ * @param range  the range of the declaration in that text, from its first doc or attribute line to its {@code ;}
  * @since 0.2.0
  */
-public record BuiltinDeclaration(@NotNull ResourceId module, @NotNull TextRange range) {
+public record BuiltinDeclaration(@NotNull ResourceId source, @NotNull TextRange range) {
 }
 
 /**
@@ -1080,9 +1233,10 @@ facets are checked by the language before the schema runs. The audit has no new 
 Built-in names first, because they are the reason for the core:
 
 - **Definition.** Go to definition on a built-in function (`max`), a method (`.find`), an associated constant
-  (`u16::MAX`), a constructor (`Some`) or a capability function (`clock::now`) opens the intrinsic module as a
-  read-only document with its identity (`xini:prelude`, `xini:clock`) at the declaration that the checker resolved
-  the name to. A method resolves by the static type of its receiver, so `.len()` on a list and on a string open two
+  (`u16::MAX`), a constructor (`Some`) or a capability function (`clock::now`) opens the part that declares it as a
+  read-only document with its identity (`xini:prelude/collections/list`, `xini:clock`) at the declaration that the
+  checker resolved the name to. The reader sees the neighbours of `.find` in one file of moderate length, not the whole
+  prelude. A method resolves by the static type of its receiver, so `.len()` on a list and on a string open two
   different declarations.
 - **Hover** shows the signature as declared, with the receiver's type arguments bound (`find(self, p: fn(int) ->
   bool) -> int?`), the `///` documentation, the cost line and the version the member arrived in.
@@ -1101,8 +1255,8 @@ For the library modules:
 - After `#include '` the server completes `xini:` and the module ids the file's version allows, each with its version
   and a one-line summary.
 - Hover over a library name (`xini.types::Port`) shows its declaration, its facets and the version it arrived in.
-- Go to definition opens the library module as a read-only document with its identity (`xini:types`,
-  `xini:http_server@1.1`).
+- Go to definition on a member opens the part that declares it (`xini:types/network/port`), and on an include request
+  the `module.xini` (`xini:types/module`) or the single file (`xini:http_server@1.1`), as a read-only document.
 - `XINI0008`, and `XINI1417` at version 1.0, offer the quick fix "raise the header to `#xini 1.1`" (or the version
   the member needs). It applies the edit of `xini migrate`, including its proof; when the proof fails, the quick fix
   is not offered.
@@ -1126,10 +1280,10 @@ topic.
 | `XINI1417` | includes | the include prefix `xini:` is reserved for the XINI standard library | at version 1.0 in 0.2.0, also "the standard library needs `#xini 1.1`" |
 | `XINI1418` | includes | unknown standard library module `xini:{id}` | "did you mean `xini:{close}`?" when one is close |
 | `XINI1419` | includes | unknown include prefix `{prefix}:` | "a host registers prefixes with `XiniLoader.Builder.includePrefix`"; the case and URL helps of the request table |
-| `XINI1420` | includes | malformed standard library request `{text}` | "write `xini:` and a module id in lower case, without an extension" |
+| `XINI1420` | includes | malformed standard library request `{text}` | "write `xini:` and a module id in lower case, without an extension"; for a part: "include the module: `xini:{id}`" |
 | `XINI1421` | includes | standard library module `xini:{id}` failed its integrity check | "the XINI jar is damaged; replace it" |
 | `XINI1422` | includes | `xini:{id}` is always loaded; the include does nothing (lint `prelude-include`, warning) | "remove the include"; for a capability module: "declare `extern {id}` instead" |
-| `XINI3027` | execution | computed value of `{path}` does not satisfy `{facet}` of `{type}` (masked for a `secret` key as `XINI1143`) | the facet as declared |
+| `XINI3029` | execution | computed value of `{path}` does not satisfy `{facet}` of `{type}` (masked for a `secret` key as `XINI1143`) | the facet as declared |
 | `XINI7160` | command line | `{file}` has errors and was not migrated | "run `xini check {file}`" |
 | `XINI7161` | command line | cannot migrate `{file}` from version {m} to version {n} | the supported versions |
 | `XINI7162` | command line | migrating `{file}` to `#xini {n}` would change it: {detail} | "edit the lines named, then run the command again" |
@@ -1143,10 +1297,13 @@ declaration.
 `XINI0001` stays in `xini-syntax` (`XiniSyntaxCodes`). `XINI0008` is raised by the model, which resolves names; it
 is declared by `XiniSyntaxCodes` of `xini-syntax`, the enum of the version block, which every layer can reach.
 `XINI1131` and `XINI1140` are raised by the syntax layer (`XiniTypeSyntaxCodes`), the other type codes by the model
-(`XiniTypeCodes`), the include codes by the model's loader (`XiniIncludeCodes`), `XINI3027` by the runtime
+(`XiniTypeCodes`), the include codes by the model's loader (`XiniIncludeCodes`), `XINI3029` by the runtime
 (`XiniRuntimeCodes`) and the command-line codes by `XiniCliCodes`. `XINI1133` to `XINI1139` stay free for quantity
 types. The existing codes keep their meaning; only the texts of `XINI0001`, `XINI1131` and `XINI1417` gain the parts
 named above.
+
+`XINI3027` and `XINI3028` are not free: 0.1.0 uses the first, and XIP-0002 intends the second. Any other number that is
+taken when this is built moves to the next free number of the same block, with the message above.
 
 ## Versioning
 
@@ -1282,16 +1439,16 @@ named above.
   them as to every file. A library function runs only as the callee of a script in a file that requested `allow` and
   that the host granted, and only when the host's ceiling also leaves the library module at `allow`; otherwise the
   call is `XINI2504`. Data parts and facets work in every mode, because they are not scripts.
-- **Supply chain.** Library modules are string constants compiled into `xini-model`, checked against compiled SHA-256
-  hashes before the first parse; a mismatch fails the load (`XINI1421`) and nothing else is tried. No resource
-  lookup, no class loader and no host resolver is involved, so no same-named resource on the class path is ever read.
-  The hash protects against a damaged artifact; the XINI jar itself is the trust anchor, as for every class of XINI. A
-  host cannot register `xini`.
+- **Supply chain.** The parts of library modules are string constants compiled into `xini-model`, checked against
+  compiled SHA-256 hashes before the first parse; a mismatch fails the load (`XINI1421`) and nothing else is tried. No
+  resource lookup, no class loader and no host resolver is involved, so no same-named resource on the class path is ever
+  read. The hash protects against a damaged artifact; the XINI jar itself is the trust anchor, as for every class of
+  XINI. A host cannot register `xini`.
 - **Host prefixes.** A prefix reaches only the class-path package or memory set the host registered. A request cannot
   climb above its root. The prefix grants no script mode.
 - **Secrets.** The library declares no `secret` key and reads none. A user's `check` that passes a `secret` key to a
   library function is a script that reads a secret, so the rules of 0.1.0 apply: it is declared `secret`, and its
-  result and diagnostics are masked. A facet failure on a `secret` key (`XINI1143`, `XINI3027`) names only the path
+  result and diagnostics are masked. A facet failure on a `secret` key (`XINI1143`, `XINI3029`) names only the path
   and the type: not the value, its length, the failed facet or any part of its shape.
 - **Limits.** Library modules count against the include budgets of the load. Facet checks have fixed bounds: a `glob`
   pattern has at most 256 Unicode scalar values, a value matched against it at most 4,096, a `one_of` at most 256
@@ -1318,13 +1475,15 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `prelude/always-loaded/include` | `#include 'xini:prelude'` at 1.1 is the warning `XINI1422` and changes nothing; at 1.0 it is `XINI1417` |
 | `prelude/always-loaded/host-ceiling` | `scriptsForModule("xini.prelude", DENY)` with the load ceiling `allow`: `max(1, 2)` is `2` |
 | `prelude/intrinsic/user-file` | `#[intrinsic]` in a user file is `XINI8016`; `#module xini.prelude` in a user file is `XINI1501` |
+| `prelude/parts/not-addressable` | `#include 'xini:prelude/core/display'` and `#include 'xini:types/network/port'` are `XINI1420` with the help naming the module |
+| `prelude/parts/one-namespace` | with a test module of two parts, a declaration of one part uses a private declaration of the other; another file sees only the `pub` ones |
 | `prelude/version/member-gate` | with a test prelude member at 1.2, a call in a 1.1 file is `XINI0008`; a user `fn` of the same name in a 1.1 file loads |
 | `stdlib/resolve/include-units` | `#xini 1.1` with `#include 'xini:units'` loads; `xini.units::Length` resolves |
 | `stdlib/resolve/unknown-module` | `xini:unit` is `XINI1418` with the help `xini:units` |
 | `stdlib/resolve/malformed-request` | `XINI:units`, `Xini:units`, `xini:units.xini`, `xini:/units`, `xini:units/x`, `xini:` are each `XINI1420` |
 | `stdlib/resolve/optional-unknown` | `#include? 'xini:nope'` is `XINI1418`, not skipped |
 | `stdlib/resolve/no-file-system` | a file named `xini:units` or `units` beside the root is never read for `xini:units` |
-| `stdlib/resolve/audit` | the audit lists `xini:units` with `path()` `null` and its hash, origin `LIBRARY` |
+| `stdlib/resolve/audit` | the audit lists `xini:units` once, with `path()` `null` and its hash, origin `LIBRARY`, and none of its parts |
 | `stdlib/version/v10-reserved` | `#xini 1` with `#include 'xini:units'` is `XINI1417` with the help `#xini 1.1` |
 | `stdlib/version/v11-marker` | `#xini 1.1` alone loads (was `XINI0001`) |
 | `stdlib/version/v12-marker` | `#xini 1.2` and `#xini 2` are `XINI0001` naming `1.1` |
@@ -1335,7 +1494,7 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `stdlib/version/mixed-both-directions` | a 1.0 root includes a 1.1 file that declares `enum Mode` and includes a 1.0 file; each file loads under its own version; the 1.0 root overrides a `Mode` key with a variant and loads; its `port = 0` over a key the 1.1 file types `xini.types::Port` is `XINI1143`; an `enum` line in the 1.0 root is `XINI1300` while the same line in the 1.1 file loads |
 | `stdlib/version/mixed-names-newer` | a 1.0 file names, each in its own case, members of an included 1.1 user file (a quantity type and a data enum in annotations, a `pub fn` in a call, the module in a `use`) and `xini.types::Port`: each is `XINI0008` at the name with the help "raise the header to `#xini 1.1`"; a 1.1 file naming the members of a 1.0 include loads |
 | `stdlib/version/cross-pass-through` | host grants `allow`; a 1.1 user file declares `pub unit Euro` and computes `shop.total`; a 1.0 file with `price = ${ root.shop.total }` and `has_fees = ${ root.shop.total > root.shop.subtotal }` loads, `order.price` reads as `2499cent` of `shop::Euro`; in the 1.0 file, each in its own case, `${ let t: shop::Euro = root.shop.total; t }`, `${ root.shop.total + 1euro }`, `${ root.shop.total + root.shop.subtotal }` and a call of a `pub fn` of `shop` are `XINI0008` with the help "raise the header to `#xini 1.1`" |
-| `stdlib/version/cross-restricted-base` | host grants `allow`; a 1.0 file includes a 1.1 file with `port: xini.types::Port = 8080`; `next = ${ root.server.port + 1 }` in the 1.0 file loads and reads as `8081` of type `u16`; `admin: xini.types::Port = 8081` in the 1.0 file is `XINI0008`; a 1.0 override `port = ${ 0 }` of the `Port` key traps `XINI3027` |
+| `stdlib/version/cross-restricted-base` | host grants `allow`; a 1.0 file includes a 1.1 file with `port: xini.types::Port = 8080`; `next = ${ root.server.port + 1 }` in the 1.0 file loads and reads as `8081` of type `u16`; `admin: xini.types::Port = 8081` in the 1.0 file is `XINI0008`; a 1.0 override `port = ${ 0 }` of the `Port` key traps `XINI3029` |
 | `stdlib/version/cross-opaque-enum` | host grants `allow`; a 1.1 include declares `log.level` and `audit.level` as `xini.types::LogLevel`; in a 1.0 file `same = ${ root.log.level == root.audit.level }` and `copy = ${ root.log.level }` load, `copy` reads through `getEnum`; `${ match root.log.level { _ => 1 } }` and `${ root.log.level == xini.types::LogLevel::INFO }` are each `XINI0008` |
 | `stdlib/version/cross-deny-reads` | host silent (`deny`); a 1.0 file includes a 1.1 file with a `LogLevel`, a `Port` and a `xini.units::Length` key and overrides `level = DEBUG`; the load has no diagnostic, and the host reads `DEBUG` through `getEnum`, the port through `getInt` and the length through the quantity accessor |
 | `stdlib/version/inactive-branch` | at 1.1, `enum` and `type` lines in an inactive branch after a section are `XINI1716` warnings; inactive prefixed includes are not checked |
@@ -1365,13 +1524,14 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `core/declarations/element-types` | `List<Port>`, `Map<string, LogLevel>` and `Port?` check each element; a failure is labelled at the element |
 | `core/declarations/facet-limits` | a 257-scalar `glob` pattern is `XINI1142`; a 4,097-scalar value fails `glob`; a load past the budget is `XINI1144` |
 | `core/declarations/secret-facet` | a `secret` key failing `min_len` gets `XINI1143` without facet, value or length |
-| `core/declarations/computed-facet` | an `allow` file whose computed `Port` key yields 0 traps `XINI3027` |
+| `core/declarations/computed-facet` | an `allow` file whose computed `Port` key yields 0 traps `XINI3029` |
 | `core/declarations/v10-unchanged` | the `enum` and `type` lines at version 1.0 keep `XINI1300` |
 
 The build tests of the intrinsic modules are not conformance cases, because they check the jar, not a file: only the
 intrinsic modules declare `#[intrinsic]`; the intrinsics equal the reviewed list; each signature equals its row;
 each intrinsic has its implementation and its cost row; every item of the prelude is an intrinsic without a body;
-the table generated from the prelude equals the 0.1.0 table.
+the table generated from the prelude equals the 0.1.0 table; every rule of Files of a library module holds; the compiled
+constants equal the sources; every example of the prelude gives the value in its comment.
 
 No `INI-1` case changes. The `migrate` command is tested in `xini-cli`, among others with the two counter-examples of
 the version contract: a file whose `#if xini.minor == 0` selects a section is refused with `XINI7162`, and a file
@@ -1393,7 +1553,7 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
   modules of the jar may write. An attribute of XIP-0004 states the same and reserves nothing. Rejected.
 - **An argument naming the Java id** (`#[intrinsic("List.find")]`). Explicit, but it repeats what the `impl` head and
   the name already say, more than 200 times, and can disagree with them. The build test derives the id and compares
-  it with the reviewed list. Kept as an open question.
+  it with the reviewed list. Rejected.
 - **One `impl` per concrete type instead of bounded receivers.** Declaring `abs` for each of the eight integer types
   would turn one reviewed row into eight declarations and make the list harder to review. Rejected for
   `impl<T: integer> T`.
@@ -1425,6 +1585,14 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
   the intrinsic modules: an explicit include keeps every library name of a file traceable to an include line of the
   file or of a file it includes, and a file without the include is unchanged. The prelude is the exception because
   0.1.0 scripts already use its names without an include; it adds no name a 0.1.0 script did not have.
+- **One text for the prelude.** The first draft of this proposal. More than 200 declarations with their docs are
+  several thousand lines in one file; go-to-definition on `find` would land in the middle of them, and every review of
+  a new built-in would open the same file. Rejected for parts in folders.
+- **One always-loaded module per folder** (`xini:prelude.collections`). Each would be a name that a file could try to
+  include and that could change when the layout changes. Rejected: the division serves the reader, so it is not part of
+  the language.
+- **Parts side by side in one folder.** Twenty files in one list, and more with each release, hide what belongs
+  together. Rejected for folders by topic.
 - **One module `xini:std`.** Rejected: small modules keep the visible set and the load budgets small, and let a version
   gate a whole module.
 - **Frozen modules** (a shipped module never changes; new things come only as new modules). Rejected: every new unit
@@ -1452,7 +1620,8 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
   prelude: a member enters by its version.
 - **Java `java.lang`.** "Every compilation unit implicitly imports every public type name declared in the predefined
   package `java.lang`" ([JLS 7.3](https://docs.oracle.com/javase/specs/jls/se25/html/jls-7.html#jls-7.3)). XINI takes
-  the one implicit module with real declarations; it avoids importing anything beyond it.
+  the one implicit module with real declarations, and one package of many source files; it avoids importing anything
+  beyond it.
 - **Dhall.** The Prelude is imported by URL and protected by an appended SHA-256 hash, and an implementation "MUST fail
   and alert the user if hash verification fails" ([imports][imports]). XINI takes the hash check and the failure without
   fallback, and makes them internal. It avoids network imports and a hash in every file.
@@ -1482,53 +1651,27 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
 
 ## Open questions
 
-1. **Where the line of basic math falls.** Default: the prelude holds every built-in of 0.1.0, the thirteen heavier
-   float methods included, plus any later function of about the complexity of `clamp` (`min`, `max`, `abs`,
-   rounding and the like). Heavier math that arrives later - `hypot`, `cbrt`, statistics - is a member of a library
-   module `xini:math` that a file includes. A function of 0.1.0 never leaves the prelude, because a `#xini 1` file
-   must keep reaching it without an include and the script language has no re-exports.
-2. **Do `#xini 1` files get the declarations in the editor?** Their names resolve to the prelude in every case, but
-   the language server could limit itself to the 0.1.0 behaviour for them. Default: yes, a `#xini 1` file gets
-   definition, hover, completion and semantic tokens from the prelude exactly as a `#xini 1.1` file, and the prelude
-   opens read-only.
-3. **One prelude text or several.** The prelude holds more than 200 declarations with documentation. Default: one
-   module `xini:prelude`, ordered by receiver. Several always-loaded texts (`xini:prelude` with one text per
-   receiver group) would shorten each file but add module ids that a file could try to include.
-4. **An explicit id on `#[intrinsic]`.** Default: no argument; the id is the receiver of the `impl` head and the
-   name, and the build test derives and compares it. `#[intrinsic("List.find")]` remains possible if a review finds
-   the derivation unclear.
-5. **The result type of `count()` on a quantity type.** The receiver group `quantity` has a base type that the
-   declaration must name. Default: `impl<Q: quantity> Q { fn count(self) -> Q::Base; }`, with `Q::Base` written only
-   in the prelude, as `Self` is.
-6. **Dependency on XIP-0004.** `#[intrinsic]` and the stage attributes of the intrinsic modules use the attribute
-   syntax of XIP-0004. Default: both proposals land in 0.2.0; the intrinsic modules are parsed with attribute forms
-   on whatever the state of the feature `syntax.attributes`, as XIP-0004 already provides for library modules, so the
-   core does not wait for the feature to become stable.
-7. **Do library checks run without the file's `allow`?** The intent is that library checks and types work in a file
+1. **Do library checks run without the file's `allow`?** The intent is that library checks and types work in a file
    without `allow`, under fixed limits, while no script runs unless the file requests `allow` and the host grants it.
    This proposal meets both: validation of library types is facets, which are data, run in every mode and have fixed
    limits; library functions (the check functions and the temperature conversions) are scripts and need the calling
    file's `allow` and the host's grant, with the host's ceiling applying to the library module too. Default: as
    specified. The owner confirms that this is the intended reading.
-8. **Do the two `format` facets count as intrinsics?** They are type-system checks like those of `uri`, not
-   functions, and have no declaration in the prelude. Default: they are not intrinsics, and no other format is added
-   without a XIP.
-9. **Short names for library types.** Annotations need `xini.types::Port` because `use` is a script item. Default: no
-   alias form at version 1.1. A data-level alias is a candidate for a later XIP.
-10. **Ounces.** An ounce is not a whole number of micrograms. Default: absent. Mass could move to a nanogram base in a
-    new type.
-11. **Versioning of host-prefix modules.** Host modules are not gated per member. Default: not gated. A host member
-    table in the format of the library's is possible later.
-12. **Presets in export.** Does `xini export` show a preset value as a default or as a value? Default: as a value with
-    the origin `library`, as for a value from any included file. Flattened XINI output keeps the library's `#include`
-    lines and declares the highest version among the files of the load.
-13. **Schema templates.** `XiniSchema.toTemplate()` writes the `unit` declaration of a default's quantity type. For a
-    library type it would copy the library's declaration. Default: it writes `#xini 1.1`, the `#include` of the
-    library module and the qualified annotation instead.
-14. **Code numbers.** Other stages are adding codes at the same time, among them command-line codes. Default: the
-    numbers above; a number that is taken when this is built moves to the next free number of the same block, with
-    the messages above.
-15. **Prior art not yet checked against a primary source.** Kotlin's `@SinceKotlin` with `-api-version`, Terraform's
-    provider-defined functions, Android API levels with lint `NewApi`, and nixpkgs `lib` with
-    `mkRenamedOptionModule` look like close matches for the version gate, host prefixes and migration data. They are
-    left out of Prior art until a primary source has been read.
+
+The other questions of the draft are settled, and the design above states the answers:
+
+- **Basic math.** Every built-in of 0.1.0 stays in the prelude, the thirteen heavier float methods included; heavier
+  functions that arrive later go to `xini:math`.
+- **`#xini 1` files in the editor** get definition, hover, completion and semantic tokens from the prelude.
+- **One prelude text or several:** one module, many parts, in folders.
+- **`#[intrinsic]`** takes no argument, and `count()` returns `Q::Base`.
+- **XIP-0004 and XIP-0005** land in 0.2.0 together with this proposal. The modules of the library are parsed with
+  attributes on, whatever the state of the feature `syntax.attributes`.
+- **The two `format` facets** are no intrinsics.
+- **Short names for library types** do not come with version 1.1; XIP-0021 covers them.
+- **Ounces** stay absent: an ounce is no whole number of micrograms.
+- **Modules behind a host prefix** are not gated per member.
+- **Presets in `xini export`** appear as values with the origin `library`, as from any included file. Flattened XINI
+  output keeps the library's `#include` lines and declares the highest version among the files of the load.
+- **`XiniSchema.toTemplate()`** writes `#xini 1.1`, the `#include` of the library module and the qualified annotation
+  for a library type; it does not copy the declaration.
