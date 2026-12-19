@@ -33,6 +33,7 @@ import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
@@ -61,6 +62,9 @@ import java.util.Set;
  *
  * <p>A diagnostic anchored in an included file is published on that file; the host unions the contributions of every
  * open document that includes it and removes equal ones. A document that does not resolve yields no diagnostics.
+ *
+ * <p>A text of the XINI library, opened under its {@code xini:} address, is not checked: it declares functions without
+ * bodies, which no configuration may do, and the user cannot change it.
  *
  * <p>Four things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
  * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
@@ -136,6 +140,9 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         Objects.requireNonNull(diagnostics, "diagnostics");
         final Cancellation cancellation = context.cancellation();
         cancellation.checkCancelled();
+        if (LibraryDocuments.isLibrary(context.path())) {
+            return;
+        }
         final XiniEditorLoad load = XiniEditorLoad.open(context);
         if (!load.isLoaded()) {
             return;

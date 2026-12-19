@@ -121,6 +121,12 @@ The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlig
 breadcrumbs, folding, quick documentation on hover, go to declaration, find usages, the occurrences of the name under
 the caret, and whole-file or selection reformatting. The server does not provide completion, rename or code actions.
 
+The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
+names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
+file. The build packs the texts from `xini-model/src/main/stdlib` into the plugin jar, below `xini-library/`, so they
+belong to the version of the plugin, also when `XINI_SERVER_JAR` selects another server. These files are not sent to the
+server and are shown without colours, because the colours come from the server. An address without a text opens nothing.
+
 Semantic highlighting relies on the file keeping the plain-text language; the XINI file type is a plain file type for
 that reason.
 

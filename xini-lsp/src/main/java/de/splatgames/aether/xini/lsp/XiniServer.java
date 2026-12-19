@@ -17,11 +17,21 @@
 package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.lsp.LanguageServer;
 import de.splatgames.aether.nodes.lsp.LspLauncher;
+import de.splatgames.aether.nodes.lsp.LspRequestContext;
+import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
+import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
+import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -85,6 +95,11 @@ public final class XiniServer {
      * <p>The supplied registration is retained by the built server. The server identity is always
      * {@value #SERVER_NAME} version {@value #SERVER_VERSION}.
      *
+     * <p>The builder reads files from disk and the texts of the XINI library from {@code xini:} addresses, and it
+     * answers the request {@code xini/libraryText} with the text of such an address, or with {@code null} when the
+     * address names none. A caller that sets another file loader has to answer {@code xini:} addresses itself;
+     * otherwise a declaration of the library has no place an editor can open.
+     *
      * @param features immutable language registration
      * @return a new server builder
      * @throws NullPointerException if {@code features} is {@code null}
@@ -93,7 +108,33 @@ public final class XiniServer {
     @Contract("_ -> new")
     public static LanguageServer.Builder builder(@NotNull final LanguageFeatures features) {
         return LanguageServer.builder(Objects.requireNonNull(features, "features"))
-                .serverInfo(SERVER_NAME, SERVER_VERSION);
+                .serverInfo(SERVER_NAME, SERVER_VERSION)
+                .fileLoader(LibraryDocuments.over(DiskFileLoader.strict()))
+                .request(LibraryDocuments.REQUEST, LspTextDocumentIdentifier.CODEC, LspTextDocumentItem.CODEC,
+                        (@NotNull final LspTextDocumentIdentifier document,
+                         @NotNull final LspRequestContext context) -> libraryText(document.uri()));
+    }
+
+    /**
+     * Answers one request for a text of the XINI library.
+     *
+     * <p>An address that is malformed, that has another scheme or that names no text of the library has no answer. No
+     * such request fails, because an editor may ask for an address it has kept from another version of the server.
+     *
+     * @param uri requested address
+     * @return the text as an unedited document, or {@code null} when the library has none for the address
+     */
+    @Nullable
+    private static LspTextDocumentItem libraryText(@NotNull final String uri) {
+        final VfsPath path;
+        try {
+            path = DocumentUris.toPath(uri);
+        } catch (final IllegalArgumentException malformed) {
+            return null;
+        }
+        final LibraryPart part = LibraryDocuments.isLibrary(path) ? LibraryTexts.find(path.resource()) : null;
+        return part == null ? null : new LspTextDocumentItem(
+                path.value(), XiniLanguageFeatures.LANGUAGE_ID, 0, part.text());
     }
 
     /**

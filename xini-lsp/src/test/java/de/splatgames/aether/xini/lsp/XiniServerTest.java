@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.lsp.protocol.structure.LspSelectionRangeParams
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import org.jetbrains.annotations.NotNull;
@@ -113,6 +114,31 @@ final class XiniServerTest {
     }
 
     /**
+     * Requests library texts by address, with addresses that name nothing among them.
+     */
+    @Test
+    @DisplayName("server answers a library address with its text and any other address with null")
+    void serverAnswersLibraryAddresses() {
+        try (LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(30))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+
+            final LspTextDocumentItem item = LspTextDocumentItem.CODEC.decode(client.request("xini/libraryText",
+                    LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock"))));
+            assertThat(item.uri()).isEqualTo("xini:clock");
+            assertThat(item.languageId()).isEqualTo("xini");
+            assertThat(item.version()).isZero();
+            assertThat(item.text()).startsWith("#xini 1.1\n#module xini.clock\n").contains("pub fn now()");
+            assertThat(libraryText(client, "XINI:clock")).contains("#module xini.clock");
+
+            for (final String address : List.of("xini:nothing", "xini:", "xini:prelude/../clock", URI, "", "no uri",
+                    "%", "file://[", "untitled:Untitled-1")) {
+                assertThat(libraryText(client, address)).as(address).isEqualTo("null");
+            }
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    /**
      * Verifies a null feature registration is rejected by parameter name.
      */
     @Test
@@ -137,6 +163,19 @@ final class XiniServerTest {
         final String version = parent.substring(versionStart, parent.indexOf("</version>", versionStart));
 
         assertThat(XiniServer.SERVER_VERSION).isEqualTo(version.strip().replace("-SNAPSHOT", ""));
+    }
+
+    /**
+     * Sends a library-text request and renders its canonical protocol value.
+     *
+     * @param client initialized test client
+     * @param uri requested address
+     * @return canonical JSON text
+     */
+    @NotNull
+    private static String libraryText(@NotNull final LspTestClient client, @NotNull final String uri) {
+        return client.request("xini/libraryText",
+                LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier(uri))).toString();
     }
 
     /**

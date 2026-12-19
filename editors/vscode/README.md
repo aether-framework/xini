@@ -65,6 +65,14 @@ server setting.
 text of open files, secrets included; leave it `off` unless you are diagnosing the server. The extension itself never
 reads, logs, or echoes document values.
 
+## Library texts
+
+The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
+names them by addresses such as `xini:prelude/collections/list`, and the extension opens such an address as a read-only
+document. It asks the server for the text with the request `xini/libraryText`. The document is coloured by the grammar
+alone; the server sends neither diagnostics nor hovers for it. When the server does not run, or has no text for the
+address, the document holds a comment that says so.
+
 ## Fallback grammar limits
 
 The TextMate grammar colours line by line and knows text blocks. It cannot tell that a line starting with `[` inside an

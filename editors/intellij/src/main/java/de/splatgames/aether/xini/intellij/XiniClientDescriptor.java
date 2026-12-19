@@ -83,6 +83,8 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     /**
      * Tests whether the XINI language server handles a file, by its extension and its name-based file-type mapping.
      *
+     * <p>A text of the XINI library is never served: the server holds the text itself and has nothing to say about it.
+     *
      * @param file file considered by the LSP client manager or opened in the editor
      * @return {@code true} when the extension is {@code xini} in any ASCII case, or when the file name is mapped to the
      *         XINI file type
@@ -90,6 +92,9 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      */
     static boolean supports(@NotNull final VirtualFile file) {
         Objects.requireNonNull(file, "file");
+        if (file instanceof XiniLibraryFile) {
+            return false;
+        }
         final boolean associated = FileTypeRegistry.getInstance().getFileTypeByFileName(file.getNameSequence())
                 == XiniFileType.INSTANCE;
         return XiniFiles.supports(file.getExtension(), associated);
@@ -105,6 +110,22 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @Override
     public boolean isSupportedFile(@NotNull final VirtualFile file) {
         return supports(file);
+    }
+
+    /**
+     * Finds the file a location of the server points to, in the project's environment or in the XINI library.
+     *
+     * <p>A declaration of the library has an address with the scheme {@code xini}, which opens as a read-only file. An
+     * address the library has no text for gives no file, and the IDE then offers no target.
+     *
+     * @param fileUri address sent by the language server
+     * @return the file, or {@code null} when there is none
+     * @throws NullPointerException if {@code fileUri} is {@code null}
+     */
+    @Override
+    @Nullable
+    public VirtualFile findFileByUri(@NotNull final String fileUri) {
+        return XiniLibraryTexts.isLibrary(fileUri) ? XiniLibraryFile.find(fileUri) : super.findFileByUri(fileUri);
     }
 
     /**

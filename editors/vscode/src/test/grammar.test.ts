@@ -226,6 +226,7 @@ test('colours a directive name and its quoted argument', () => {
 test('marks a line that starts with an attribute opener as reserved', () => {
     deepStrictEqual(scan('#[x]'), [['invalid.illegal.reserved-attribute.xini', '#[x]']]);
     deepStrictEqual(scan('  #![x]'), [['invalid.illegal.reserved-attribute.xini', '#![x]']]);
+    deepStrictEqual(scan('#[intrinsics]'), [['invalid.illegal.reserved-attribute.xini', '#[intrinsics]']]);
     deepStrictEqual(scan('# [x]'), [['comment.line.number-sign.xini', '# [x]']]);
 });
 
@@ -395,4 +396,18 @@ test('starts a quoted string only at the start of a value', () => {
 test('ties the scanner to the Oniguruma reading: ASCII classes and an appended line feed', () => {
     deepStrictEqual(textsOf('x = 1٣t', UNIT), []);
     deepStrictEqual(scan('; noteé'), [[SEMI_COMMENT, '; noteé']]);
+});
+
+test('colours the attributes and documentation comments of library texts', () => {
+    const attribute = 'storage.modifier.attribute.xini';
+    const documentation = 'comment.line.documentation.xini';
+
+    deepStrictEqual(scan('    #[intrinsic]'), [[attribute, '#[intrinsic]']]);
+    deepStrictEqual(scan('#[stable(version = "1.1")]'), [[attribute, '#[stable(version = "1.1")]']]);
+    deepStrictEqual(scan('#![stable(version = "1.0")]'), [[attribute, '#![stable(version = "1.0")]']]);
+    deepStrictEqual(scan('//! Methods of `List<T>`, from 5s.'), [
+        [documentation, '//! Methods of `List<T>`, from 5s.']
+    ]);
+    deepStrictEqual(scan('    /// [demo] # 443'), [[documentation, '/// [demo] # 443']]);
+    deepStrictEqual(textsOf('a = /// x', documentation), []);
 });
