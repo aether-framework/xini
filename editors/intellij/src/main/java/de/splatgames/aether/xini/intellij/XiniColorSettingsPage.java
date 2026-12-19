@@ -67,6 +67,7 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             new AttributesDescriptor("Script//Parameter", XiniColors.PARAMETER),
             new AttributesDescriptor("Script//Local variable", XiniColors.LOCAL_VARIABLE),
             new AttributesDescriptor("Script//Wildcard (_)", XiniColors.WILDCARD),
+            new AttributesDescriptor("Script//Field", XiniColors.FIELD),
             new AttributesDescriptor("Script//Module path", XiniColors.MODULE),
             new AttributesDescriptor("Script//Built-in type", XiniColors.BUILTIN_TYPE),
             new AttributesDescriptor("Script//Quantity type and type alias", XiniColors.TYPE),
@@ -95,6 +96,7 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             Map.entry("functionCall", XiniColors.FUNCTION_CALL),
             Map.entry("methodCall", XiniColors.METHOD_CALL),
             Map.entry("wildcard", XiniColors.WILDCARD),
+            Map.entry("field", XiniColors.FIELD),
             Map.entry("module", XiniColors.MODULE),
             Map.entry("constant", XiniColors.CONSTANT),
             Map.entry("parameter", XiniColors.PARAMETER),
@@ -125,8 +127,8 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             <builtinType>int</builtinType> <operator>=</operator> <number>1024</number>;
                 <keyword>enum</keyword> <enum>Mode</enum> { <enumMember>Survival</enumMember>, \
             <enumMember>Creative</enumMember> }
-                <keyword>struct</keyword> <struct>Slot</struct> { size<operator>:</operator> \
-            <builtinType>int</builtinType>, mode<operator>:</operator> <enum>Mode</enum> }
+                <keyword>struct</keyword> <struct>Slot</struct> { <field>size</field><operator>:</operator> \
+            <builtinType>int</builtinType>, <field>mode</field><operator>:</operator> <enum>Mode</enum> }
 
                 <comment>// Half the cores.</comment>
                 <decorator>@allow</decorator>(<string>"unused"</string>)

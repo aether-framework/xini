@@ -85,6 +85,9 @@ The server marks the units of quantity types, such as `t` in `20t`, with the tok
 that type with the super type `enumMember`, so every theme colours units like enum members, and a theme or an
 `editor.semanticTokenColorCustomizations` rule for `unit` takes precedence.
 
+The fields of structs and enum variants have the token type `field` with the super type `variable`, so a theme colours
+them like variables and not like keys, which are `property` tokens.
+
 ## Package for local installation
 
 Build the server first (see above). Then, in `editors/vscode`:

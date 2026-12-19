@@ -24,8 +24,6 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.XiniSymbol;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -184,10 +182,6 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
                                  @NotNull final ResourceId document) {
         return switch (site) {
             case Site.KeyValue _ -> null;
-            case Site.LocalName local -> new LocalTarget(local.binding());
-            case Site.VariantName variant -> variant.span().end() > context.text().length() ? null
-                    : new VariantTarget(variant.item(), ScriptIdentifiers.normalize(context.text()
-                    .slice(variant.span().start(), variant.span().end())));
             case Site.KeyName name -> new PathTarget(false, name.declaration().path(), null);
             case Site.KeyRead read -> path(false, read.target().path(), read.target().definingFile(), document);
             case Site.KeyWrite write -> path(false, write.target().path(), write.target().definingFile(), document);
@@ -247,6 +241,8 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
             case Site.UnitName unit -> unit.isDeclaration();
             case Site.VariantName variant -> variant.declaration();
             case Site.LocalName local -> local.declaration() || local.assigned();
+            case Site.FieldName field -> field.declaration() || field.assigned();
+            case Site.MethodName method -> method.declaration();
             default -> false;
         };
     }
@@ -261,26 +257,5 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
      * @since 0.1.0
      */
     private record PathTarget(boolean section, @NotNull XiniPath path, @Nullable ResourceId definingFile) {
-    }
-
-    /**
-     * A parameter or local variable of the document.
-     *
-     * @param binding the start offset of the first name that binds it
-     * @author Erik Pförtner
-     * @since 0.1.0
-     */
-    private record LocalTarget(int binding) {
-    }
-
-    /**
-     * A variant of an enum.
-     *
-     * @param item the enum
-     * @param name the variant's normalised name
-     * @author Erik Pförtner
-     * @since 0.1.0
-     */
-    private record VariantTarget(@NotNull XiniSymbol.Item item, @NotNull String name) {
     }
 }

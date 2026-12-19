@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
@@ -33,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Pins the line between struct fields and locals: a name that binds or reads a local is a {@code variable}, a struct
- * field's name has no token, and a key read through {@code self} or {@code root} of the configuration is a
+ * field's name is a {@code field}, and a key read through {@code self} or {@code root} of the configuration is a
  * {@code property}.
  *
  * @author Erik Pförtner
@@ -102,30 +103,30 @@ final class FieldAndBindingTokenTest {
      * Verifies that the long form names a field and binds a local.
      */
     @Test
-    @DisplayName("in { hearts: h } the field has no token and h is a local")
+    @DisplayName("in { hearts: h } hearts is a field and h is a local")
     void longFormBinding() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, RULES)) {
             final List<HighlightToken> tokens = highlights(fixture);
-            assertThat(on(tokens, RULES, "hearts: h", 0)).isEmpty();
+            assertThat(on(tokens, RULES, "hearts: h", 0)).isEqualTo("field");
             assertThat(on(tokens, RULES, "h }", 0)).isEqualTo("variable+declaration");
             assertThat(on(tokens, RULES, "h, _", 0)).isEqualTo("variable");
         }
     }
 
     /**
-     * Verifies that a struct field has no token where the struct or the enum declares it and where a method reads
+     * Verifies that a field has a token of its own where the struct or the enum declares it and where a method reads
      * it through {@code self}, and that a shorthand literal reads the local of its name.
      */
     @Test
-    @DisplayName("struct fields have no token, the local in a shorthand literal does")
-    void structFieldsStayPlain() {
+    @DisplayName("fields have their own token, a shorthand literal has the one of the local")
+    void fieldsHaveTheirOwnToken() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, RULES)) {
             final List<HighlightToken> tokens = highlights(fixture);
-            assertThat(on(tokens, RULES, "hearts: int", 0)).isEmpty();
-            assertThat(on(tokens, RULES, "pvp: boolean", 0)).isEmpty();
-            assertThat(on(tokens, RULES, "max_health: int", 0)).isEmpty();
-            assertThat(on(tokens, RULES, "max_health / 2", 0)).isEmpty();
-            assertThat(on(tokens, RULES, "pvp {", 0)).isEmpty();
+            assertThat(on(tokens, RULES, "hearts: int", 0)).isEqualTo("field+declaration");
+            assertThat(on(tokens, RULES, "pvp: boolean", 0)).isEqualTo("field+declaration");
+            assertThat(on(tokens, RULES, "max_health: int", 0)).isEqualTo("field+declaration");
+            assertThat(on(tokens, RULES, "max_health / 2", 0)).isEqualTo("field");
+            assertThat(on(tokens, RULES, "pvp {", 0)).isEqualTo("field");
             assertThat(on(tokens, RULES, "hearts }\n            }", 0)).isEqualTo("variable");
         }
     }
@@ -167,14 +168,49 @@ final class FieldAndBindingTokenTest {
             assertThat(on(tokens, text, "x + y", 0)).isEqualTo("variable");
             assertThat(on(tokens, text, "x, .. }", 0)).isEqualTo("variable+declaration");
             assertThat(on(tokens, text, "x } }\n    fn deep", 0)).isEqualTo("variable");
-            assertThat(on(tokens, text, "inner: P {", 0)).isEmpty();
-            assertThat(on(tokens, text, "y: q", 0)).isEmpty();
+            assertThat(on(tokens, text, "inner: P {", 0)).isEqualTo("field");
+            assertThat(on(tokens, text, "y: q", 0)).isEqualTo("field");
             assertThat(on(tokens, text, "q, ..", 0)).isEqualTo("variable+declaration");
             assertThat(on(tokens, text, "n } =>", 0)).isEqualTo("variable+declaration");
             assertThat(on(tokens, text, "q + n", 0)).isEqualTo("variable");
-            assertThat(on(tokens, text, "x: 1", 0)).isEmpty();
-            assertThat(on(tokens, text, "y: 2", 0)).isEmpty();
-            assertThat(on(tokens, text, "x }\n}", 0)).isEmpty();
+            assertThat(on(tokens, text, "x: 1", 0)).isEqualTo("field");
+            assertThat(on(tokens, text, "y: 2", 0)).isEqualTo("field");
+            assertThat(on(tokens, text, "x }\n}", 0)).isEqualTo("field");
+        }
+    }
+
+    /**
+     * Verifies that every name a function binds itself is a local, also when it changes or shadows a parameter, and
+     * that only the parameters are parameters.
+     */
+    @Test
+    @DisplayName("let, let mut, for, closures, patterns and templates use the colour of locals")
+    void localsOfEveryKind() {
+        final String text = "#xini 1\n#scripts allow\nscript {\n"
+                + "    fn f(n: int) -> string {\n"
+                + "        let mut n = n;\n"
+                + "        n += 1;\n"
+                + "        for step in 0..3 { n += step; }\n"
+                + "        let sums = [1, 2].map(|part| { let twice = part * 2; twice + n });\n"
+                + "        match sums.first() { Some(first) => \"\\{first} of \\{n}\", _ => \"\" }\n"
+                + "    }\n}\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            assertThat(fixture.analysis().diagnostics(fixture.file(), Cancellation.none())
+                    .stream().filter(one -> one.diagnostic().severity() == Severity.ERROR)).isEmpty();
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "n: int", 0)).isEqualTo("parameter+declaration");
+            assertThat(on(tokens, text, "n = n;", 0)).isEqualTo("variable+declaration");
+            assertThat(on(tokens, text, "n;", 0)).isEqualTo("parameter");
+            assertThat(on(tokens, text, "n += 1", 0)).isEqualTo("variable");
+            assertThat(on(tokens, text, "step in", 0)).isEqualTo("variable+declaration");
+            assertThat(on(tokens, text, "n += step", 0)).isEqualTo("variable");
+            assertThat(on(tokens, text, "step; }", 0)).isEqualTo("variable");
+            assertThat(on(tokens, text, "part|", 0)).isEqualTo("parameter+declaration");
+            assertThat(on(tokens, text, "twice =", 0)).isEqualTo("variable+declaration");
+            assertThat(on(tokens, text, "twice + n", 0)).isEqualTo("variable");
+            assertThat(on(tokens, text, "first) =>", 0)).isEqualTo("variable+declaration");
+            assertThat(on(tokens, text, "first} of", 0)).isEqualTo("variable");
+            assertThat(on(tokens, text, "n}\"", 0)).isEqualTo("variable");
         }
     }
 

@@ -43,10 +43,13 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -361,6 +364,15 @@ final class NavigationLoad implements AutoCloseable {
                 found.add(occurrence);
             }
         }
+        if (found.isEmpty() && target.definingFile() != null) {
+            // a local key belongs to its file only and is absent from the keys of the load
+            for (final Declaration local : this.load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
+                    new FileKey(this.load.key(), target.definingFile())).declarations()) {
+                if (local.path().equals(target.path())) {
+                    found.add(local);
+                }
+            }
+        }
         if (found.isEmpty()) {
             return found;
         }
@@ -368,6 +380,140 @@ final class NavigationLoad implements AutoCloseable {
         ordered.add(found.getLast());
         ordered.addAll(found.subList(0, found.size() - 1));
         return ordered;
+    }
+
+    /**
+     * Returns the site that declares the section function a read names.
+     *
+     * @param target the key the read names
+     * @return the declaring site, or {@code null} when no file of the load declares such a function
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    Site function(@NotNull final ConfigurationTarget.Key target) {
+        Site found = null;
+        for (final XiniDocument file : this.load.graph().documents()) {
+            this.cancellation().checkCancelled();
+            final ResourceId resource = file.unit().resource();
+            if (resource != null && (target.definingFile() == null || target.definingFile().equals(resource))) {
+                final Site declaration = this.index(resource).declared(target.path());
+                found = declaration == null ? found : declaration;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Returns the hover text of a section function: its type and its place.
+     *
+     * @param path the path of the function
+     * @param declaration the site that declares it
+     * @return the text, or {@code null} when the document is not loaded
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String functionHover(@NotNull final XiniPath path, @NotNull final Site declaration) {
+        final Integer line = this.line(declaration.file(), declaration.span());
+        final CheckType type = this.load.evaluator().get(XiniScriptQueries.KEY_FACTS,
+                new KeyDefinition(new FileKey(this.load.key(), declaration.file()), path)).type();
+        return line == null ? null : HoverText.item("function", path.toString(),
+                type.hasError() ? null : type.name(), declaration.file(), line);
+    }
+
+    /**
+     * Returns the site that declares the field, method, variant or local that a site names.
+     *
+     * @param site the site of the name
+     * @return the declaring site, or {@code null} when no loaded file declares it or the site names something else
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    Site declared(@NotNull final Site site) {
+        final ResourceId owner = switch (site) {
+            case Site.FieldName field -> field.owner().file();
+            case Site.MethodName method -> method.owner().file();
+            case Site.VariantName variant -> variant.item().file();
+            case Site.LocalName local -> local.file();
+            default -> null;
+        };
+        final Object target = owner == null ? null : XiniReferences.nominal(site);
+        return target == null ? null : this.index(owner).declared(target);
+    }
+
+    /**
+     * Returns the hover text of a field: its type, the struct or variant around it, its documentation and its place.
+     *
+     * @param field the site of the field's name
+     * @return the text, or {@code null} when no loaded file declares the field
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String fieldHover(@NotNull final Site.FieldName field) {
+        final TypeTable types = this.types();
+        final String owner = ScriptSites.nameOf(this.load, field.owner());
+        final List<TypeTable.Field> fields;
+        if (field.variant() == null) {
+            final TypeTable.StructType struct = types.struct(field.owner());
+            fields = struct == null ? List.of() : struct.fields();
+        } else {
+            final TypeTable.EnumType type = types.enumType(field.owner());
+            fields = type == null ? List.of() : type.variants().stream()
+                    .filter(variant -> variant.name().equals(field.variant()))
+                    .findFirst().map(TypeTable.Variant::fields).orElse(List.of());
+        }
+        final Site declaration = this.declared(field);
+        final Integer line = declaration == null ? null : this.line(declaration.file(), declaration.span());
+        if (owner == null || line == null) {
+            return null;
+        }
+        for (final TypeTable.Field candidate : fields) {
+            if (candidate.name().equals(field.name())) {
+                return HoverText.field(field, owner, candidate.type().name(),
+                        ((Site.FieldName) declaration).documentation(), line);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the hover text of a method or associated function: its signature and its place.
+     *
+     * @param method the site of the name
+     * @return the text, or {@code null} when no loaded file declares the method
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String methodHover(@NotNull final Site.MethodName method) {
+        final TypeTable.MethodType type = this.types().method(method.owner(), method.name());
+        final String owner = ScriptSites.nameOf(this.load, method.owner());
+        final Site declaration = this.declared(method);
+        final Integer line = declaration == null ? null : this.line(declaration.file(), declaration.span());
+        return type == null || owner == null || line == null ? null
+                : HoverText.item(type.hasSelf() ? "method" : "associated function", owner + "::" + method.name(),
+                type.signature().toString(), declaration.file(), line);
+    }
+
+    /**
+     * Returns the types that the scripts of the load declare.
+     *
+     * @return the type table
+     */
+    @NotNull
+    private TypeTable types() {
+        return this.load.evaluator().get(XiniScriptQueries.TYPE_TABLE, this.load.key());
+    }
+
+    /**
+     * Returns the text that a site covers.
+     *
+     * @param site a site of the requested document
+     * @return the written text, or an empty text when the document does not reach that far
+     */
+    @NotNull
+    String written(@NotNull final Site site) {
+        final XiniDocument read = this.load.graph().find(site.file());
+        return read == null || site.span().end() > read.text().length() ? ""
+                : read.text().substring(site.span().start(), site.span().end());
     }
 
     /**
@@ -453,10 +599,11 @@ final class NavigationLoad implements AutoCloseable {
             return null;
         }
         final FunctionSignature signature = item.kind() == ItemKind.FN || item.kind() == ItemKind.EXTERN_FN
-                ? this.load.evaluator().get(XiniScriptQueries.TYPE_TABLE, this.load.key()).signature(item)
+                ? this.types().signature(item)
                 : null;
         final int line = file.unit().text().lines().lineOf(declaration.nameSpan().start()) + 1;
-        return HoverText.item(item.kind().phrase(), name, signature, item.file(), line);
+        return HoverText.item(item.kind().phrase(), name,
+                signature == null ? null : signature.toString(), item.file(), line);
     }
 
     /**

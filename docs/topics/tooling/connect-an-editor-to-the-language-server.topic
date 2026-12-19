@@ -61,15 +61,18 @@
             <tr>
                 <td>Hover</td>
                 <td>The type, value, modifiers and origin of a key; a <code>secret</code> key shows
-                    <code>***</code>.</td>
+                    <code>***</code>. In a script, the type of a field, parameter or local variable, the signature
+                    of a method, and the documentation of a field.</td>
             </tr>
             <tr>
                 <td>Go to definition</td>
-                <td>From a key to the entry it overrides, and from an include that loaded to its file.</td>
+                <td>From a key to the entry it overrides, and from an include that loaded to its file. In a
+                    script, from a field, method, variant, local variable or module to its declaration.</td>
             </tr>
             <tr>
                 <td>Find usages</td>
-                <td>Script reads and assignments of keys, reads of sections, uses of units and <tooltip term="quantity type">quantity types</tooltip>.</td>
+                <td>Script reads and assignments of keys, reads of sections, uses of units and <tooltip term="quantity type">quantity types</tooltip>,
+                    and uses of fields, methods, variants and local variables.</td>
             </tr>
             <tr>
                 <td>Highlight occurrences</td>
@@ -97,8 +100,7 @@
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
             <li>Completion, including unit names; planned for version 0.2</li>
-            <li>Usages and highlights of struct fields, methods, <code>#define</code> symbols and names in denied
-                scripts</li>
+            <li>Usages and highlights of <code>#define</code> symbols and names in denied scripts</li>
             <li>Rename</li>
             <li>Code actions and quick fixes</li>
             <li>Inlay hints</li>

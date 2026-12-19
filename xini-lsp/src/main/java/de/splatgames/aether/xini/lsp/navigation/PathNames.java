@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.syntax.view.script.expression.IndexExprView;
 import de.splatgames.aether.xini.syntax.view.script.statement.LetStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.MethodCallExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
+import de.splatgames.aether.xini.syntax.view.script.pattern.FieldPatternView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.NamePatternView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ParenExprView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.PatternView;
@@ -47,6 +48,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -298,8 +300,7 @@ final class PathNames {
         if (node == null) {
             return null;
         }
-        ExprView place = node.kind().equals(XiniKind.ASSIGN_STMT.kind()) ? new AssignStmtView(node).place()
-                : node.kind().equals(XiniKind.METHOD_CALL_EXPR.kind()) ? new MethodCallExprView(node).receiver() : null;
+        ExprView place = changed(node);
         while (place != null) {
             switch (place) {
                 case final FieldExprView field -> place = field.receiver();
@@ -315,6 +316,118 @@ final class PathNames {
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the name of the field that an access names, such as {@code x} of {@code zone.at.x}.
+     *
+     * @param span the span of the access
+     * @return the name, or {@code null} when no access by a plain name has this span
+     * @throws NullPointerException if {@code span} is {@code null}
+     */
+    @Nullable
+    SyntaxToken field(@NotNull final Span span) {
+        final SyntaxNode node = this.nodes.get(Objects.requireNonNull(span, "span"));
+        return node == null || !node.kind().equals(XiniKind.FIELD_EXPR.kind()) ? null
+                : plainName(new FieldExprView(node));
+    }
+
+    /**
+     * Returns the names of the fields that a literal or pattern with named fields writes, in written order.
+     *
+     * @param span the span of the literal or pattern
+     * @return the names; empty when no such node has this span
+     * @throws NullPointerException if {@code span} is {@code null}
+     */
+    @NotNull
+    @Unmodifiable
+    List<Member> members(@NotNull final Span span) {
+        final SyntaxNode node = this.nodes.get(Objects.requireNonNull(span, "span"));
+        if (node == null) {
+            return List.of();
+        }
+        final List<Member> members = new ArrayList<>();
+        if (node.kind().equals(XiniKind.STRUCT_EXPR.kind())) {
+            for (final FieldInitView field : new StructExprView(node).fields()) {
+                member(members, field.nameToken(), field.isShorthand());
+            }
+        } else if (node.kind().equals(XiniKind.STRUCT_PATTERN.kind())) {
+            for (final FieldPatternView field : new StructPatternView(node).fields()) {
+                member(members, field.nameToken(), field.isShorthand());
+            }
+        }
+        return List.copyOf(members);
+    }
+
+    /**
+     * Adds the name of one field unless recovery left it out.
+     *
+     * @param members the names collected so far
+     * @param name the name token, or {@code null} under recovery
+     * @param shorthand whether the name also stands for the value
+     */
+    private static void member(@NotNull final List<Member> members, @Nullable final SyntaxToken name,
+                               final boolean shorthand) {
+        if (name != null && name.kind().equals(XiniKind.IDENT.kind())) {
+            members.add(new Member(name, shorthand));
+        }
+    }
+
+    /**
+     * Returns the links of the place that an assignment or an updating call changes, from the local outwards, such as
+     * {@code at} and {@code x} of {@code zone.at.x = 1}.
+     *
+     * @param span the span of the statement or call
+     * @return one entry for each field and index; {@code null} for an index and for a position in a tuple
+     * @throws NullPointerException if {@code span} is {@code null}
+     */
+    @NotNull
+    List<@Nullable SyntaxToken> links(@NotNull final Span span) {
+        final SyntaxNode node = this.nodes.get(Objects.requireNonNull(span, "span"));
+        final ArrayList<@Nullable SyntaxToken> links = new ArrayList<>();
+        ExprView place = node == null ? null : changed(node);
+        while (place != null) {
+            switch (place) {
+                case final FieldExprView field -> {
+                    links.add(plainName(field));
+                    place = field.receiver();
+                }
+                case final IndexExprView index -> {
+                    links.add(null);
+                    place = index.receiver();
+                }
+                case final ParenExprView paren -> place = paren.inner();
+                default -> place = null;
+            }
+        }
+        Collections.reverse(links);
+        return links;
+    }
+
+    /**
+     * Returns the place that a statement or call changes.
+     *
+     * @param node the assignment or method call
+     * @return the place, or {@code null} for any other node and under recovery
+     */
+    @Nullable
+    private static ExprView changed(@NotNull final SyntaxNode node) {
+        if (node.kind().equals(XiniKind.ASSIGN_STMT.kind())) {
+            return new AssignStmtView(node).place();
+        }
+        return node.kind().equals(XiniKind.METHOD_CALL_EXPR.kind()) ? new MethodCallExprView(node).receiver() : null;
+    }
+
+    /**
+     * Returns the name of an access that names its field with an identifier.
+     *
+     * @param access the access
+     * @return the name, or {@code null} for every other form
+     */
+    @Nullable
+    private static SyntaxToken plainName(@NotNull final FieldExprView access) {
+        final SyntaxToken name = access.form() == FieldExprView.Form.NAME ? access.nameToken() : null;
+        return name != null && name.kind().equals(XiniKind.IDENT.kind()) ? name : null;
     }
 
     /**
@@ -357,6 +470,17 @@ final class PathNames {
      */
     record ItemName(@NotNull SyntaxToken token, @NotNull @Unmodifiable List<SyntaxToken> module, boolean qualified,
                     @Nullable SyntaxToken owner) {
+    }
+
+    /**
+     * The name of a field in a literal or pattern.
+     *
+     * @param token the name token
+     * @param shorthand whether the name also stands for the value, as in {@code Point { x }}
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Member(@NotNull SyntaxToken token, boolean shorthand) {
     }
 
     /**
