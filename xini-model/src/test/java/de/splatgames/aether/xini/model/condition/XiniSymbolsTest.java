@@ -115,6 +115,41 @@ class XiniSymbolsTest {
     }
 
     @Test
+    @DisplayName("another minor version replaces only the built-in number and survives a builder")
+    void minorVersionReplacesOnlyTheBuiltIn() {
+        final XiniSymbols symbols = XiniSymbols.of("Linux", "x", 25);
+        final XiniSymbols newer = symbols.withMinor(1);
+
+        assertAll(
+                () -> assertThat(newer.find("xini.minor")).isEqualTo(SymbolValue.ofLong(1)),
+                () -> assertThat(newer.originOf("xini.minor")).isEqualTo(XiniSymbols.Origin.BUILT_IN),
+                () -> assertThat(newer.names()).isEqualTo(symbols.names()),
+                () -> assertThat(newer.find("xini.version")).isEqualTo(SymbolValue.ofLong(1)),
+                () -> assertThat(symbols.find("xini.minor")).isEqualTo(SymbolValue.ofLong(0)),
+                () -> assertThat(newer).isNotEqualTo(symbols),
+                () -> assertThat(newer.withMinor(0)).isEqualTo(symbols),
+                () -> assertThat(newer.withMinor(1)).isSameAs(newer),
+                () -> assertThat(newer.toBuilder().define("A", 1L).build().find("xini.minor"))
+                        .isEqualTo(SymbolValue.ofLong(1)),
+                () -> assertThatIllegalArgumentException().isThrownBy(() -> symbols.withMinor(-1)));
+    }
+
+    @Test
+    @DisplayName("a minor version that the host or the file defines hides the number of the header")
+    void minorVersionKeepsTheOtherLayers() {
+        final XiniSymbols host = XiniSymbols.of("Linux", "x", 25).toBuilder()
+                .define("xini.minor", 7L).overridable("xini.minor").build();
+        final XiniSymbols file = host.withFileDefinitions(Map.of("A", SymbolValue.ofLong(2L)), Set.of("os.name"));
+
+        assertAll(
+                () -> assertThat(host.withMinor(1).find("xini.minor")).isEqualTo(SymbolValue.ofLong(7)),
+                () -> assertThat(host.withMinor(1).originOf("xini.minor")).isEqualTo(XiniSymbols.Origin.HOST),
+                () -> assertThat(host.withMinor(1).isOverridable("xini.minor")).isTrue(),
+                () -> assertThat(file.withMinor(1).find("A")).isEqualTo(SymbolValue.ofLong(2)),
+                () -> assertThat(file.withMinor(1).find("os.name")).isNull());
+    }
+
+    @Test
     @DisplayName("invalid arguments fail before a table is built")
     void invalidArgumentsFailEarly() {
         final XiniSymbols symbols = XiniSymbols.of("Linux", "x", 25);

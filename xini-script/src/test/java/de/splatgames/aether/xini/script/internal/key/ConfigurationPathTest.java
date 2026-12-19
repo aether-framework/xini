@@ -244,7 +244,7 @@ class ConfigurationPathTest {
         final Diagnostics diagnostics = Diagnostics.create();
 
         final ReadSet reads = new ReadCollector(loads.load().key().root(), null, true, false, loads.table(),
-                loads.scopes(), diagnostics, Budget.builder().build())
+                loads.scopes(), diagnostics, Budget.builder().build(), 0)
                 .collect(Objects.requireNonNull(script.node(), "node"));
 
         assertThat(reads.sites()).extracting(site -> loads.text("root.xini", site.span()))
@@ -260,7 +260,7 @@ class ConfigurationPathTest {
         final Diagnostics diagnostics = Diagnostics.create();
 
         final ReadSet reads = new ReadCollector(loads.load().key().root(), null, false, false, loads.table(),
-                loads.scopes(), diagnostics, Budget.builder().build())
+                loads.scopes(), diagnostics, Budget.builder().build(), 0)
                 .collect(Objects.requireNonNull(script.node(), "node"));
 
         assertThat(reads.sites()).hasSize(1);
@@ -277,7 +277,7 @@ class ConfigurationPathTest {
         final KeyScript script = loads.keyScript("root.xini", "v");
 
         assertThatThrownBy(() -> new ReadCollector(loads.load().key().root(), null, false, false, loads.table(),
-                loads.scopes(), Diagnostics.create(), Budget.builder().cancellation(() -> true).build())
+                loads.scopes(), Diagnostics.create(), Budget.builder().cancellation(() -> true).build(), 0)
                 .collect(Objects.requireNonNull(script.node(), "node"))).isInstanceOf(CancelledException.class);
     }
 

@@ -257,7 +257,7 @@ final class PathTyping {
                 this.reports.wrongArgumentCount(span, name, 1, 0);
                 return Draft.error(span);
             }
-            if (BuiltinTyping.isFunction(name)) {
+            if (this.checker.builtins().isFunction(name)) {
                 this.reports.wrongKind(span, "value", "built-in function", name);
                 return Draft.error(span);
             }
@@ -467,7 +467,7 @@ final class PathTyping {
         if (name != null && (DataTyping.isConstructor(name) || name.equals("None")) && this.isUndeclared(name)) {
             return this.data.constructor(name, calleeSpan, arguments, span, expected);
         }
-        if (name != null && BuiltinTyping.isFunction(name) && this.isUndeclared(name)) {
+        if (name != null && this.checker.builtins().isFunction(name) && this.isUndeclared(name)) {
             return this.checker.builtins().function(name, calleeSpan, arguments, span, expected);
         }
         if (this.externs.isHostPath(nameView.qualifier(), nameView.names())) {

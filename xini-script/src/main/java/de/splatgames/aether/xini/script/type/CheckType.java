@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Represents every type term used by script checking and unification.
@@ -726,6 +727,23 @@ public final class CheckType {
      */
     @NotNull
     public String name() {
+        return this.name(type -> Objects.requireNonNull(type.atom, "atom").name());
+    }
+
+    /**
+     * Returns the bounded spelling of {@link #name()} with other texts for the types that a file declares.
+     *
+     * <p>The function is asked for every struct, enum and quantity type in the term, once per occurrence. All other
+     * parts are written as {@code name()} writes them.
+     *
+     * @param names text for a term that is a declared type or a quantity type
+     * @return type name with the supplied texts
+     * @throws NullPointerException if {@code names} is {@code null} or returns {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public String name(@NotNull final Function<? super CheckType, String> names) {
+        Objects.requireNonNull(names, "names");
         final StringBuilder result = new StringBuilder();
         final ArrayDeque<Object> pending = new ArrayDeque<>();
         pending.push(this);
@@ -742,7 +760,7 @@ public final class CheckType {
                 break;
             }
             nodes++;
-            appendNameTask(current, pending, result);
+            appendNameTask(current, pending, result, names);
         }
         return result.toString();
     }
@@ -870,11 +888,14 @@ public final class CheckType {
      * @param type node to emit
      * @param pending remaining output tasks
      * @param result output buffer
+     * @param names text for declared and quantity types
      */
     private static void appendNameTask(@NotNull final CheckType type, @NotNull final ArrayDeque<Object> pending,
-                                       @NotNull final StringBuilder result) {
+                                       @NotNull final StringBuilder result,
+                                       @NotNull final Function<? super CheckType, String> names) {
         switch (type.form) {
-            case ATOM -> result.append(type.atom.name());
+            case ATOM -> result.append(type.declaration == null && type.origin == null ? type.atom.name()
+                    : Objects.requireNonNull(names.apply(type), "name"));
             case UNIT -> result.append("()");
             case NEVER -> result.append("never");
             case SECTION -> result.append("Section");

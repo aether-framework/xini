@@ -673,11 +673,30 @@ final class CheckReports {
      * @param type display name of the type that lacks it
      */
     void noMember(@NotNull final Span span, @NotNull final String name, @NotNull final String type) {
+        this.noMember(span, name, type, null);
+    }
+
+    /**
+     * Reports {@code XINI2209} with a help.
+     *
+     * <p>In a secret script the help is left out, because it tells something about the name.
+     *
+     * @param span span of the member name
+     * @param name the member name as written
+     * @param type display name of the type that lacks it
+     * @param help how to get the member, or {@code null}
+     */
+    void noMember(@NotNull final Span span, @NotNull final String name, @NotNull final String type,
+                  @Nullable final String help) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.NO_MEMBER,
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NO_MEMBER,
                             XiniScriptCodes.NO_MEMBER.message(Arg.text("what", "field or method"),
                                     Arg.code("name", bounded(name)), Arg.type("type", type)))
-                    .primary(span, null).build());
+                    .primary(span, null);
+            if (help != null && !this.masked) {
+                builder.help(help);
+            }
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -778,14 +797,21 @@ final class CheckReports {
     /**
      * Reports {@code XINI2316}.
      *
+     * <p>In a secret script the help is left out, because it writes the expression back.
+     *
      * @param span span of the interpolated expression
      * @param type display name of its type
+     * @param help how to get a text from the value, or {@code null}
      */
-    void notDisplayable(@NotNull final Span span, @NotNull final String type) {
+    void notDisplayable(@NotNull final Span span, @NotNull final String type, @Nullable final String help) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.NOT_DISPLAYABLE,
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NOT_DISPLAYABLE,
                             XiniScriptCodes.NOT_DISPLAYABLE.message(Arg.type("type", type)))
-                    .primary(span, null).build());
+                    .primary(span, null);
+            if (help != null && !this.masked) {
+                builder.help(help);
+            }
+            this.diagnostics.emit(builder.build());
         }
     }
 

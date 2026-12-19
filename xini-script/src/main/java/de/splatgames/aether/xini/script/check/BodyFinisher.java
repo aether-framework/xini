@@ -252,7 +252,7 @@ final class BodyFinisher {
             }
             case DISPLAYABLE -> {
                 if (type.form() != CheckType.Form.NEVER && !TypeRules.isDisplayable(type)) {
-                    this.reports.notDisplayable(check.span(), this.inference.show(type));
+                    this.reports.notDisplayable(check.span(), this.inference.show(type), check.help());
                 }
             }
             case RANGE -> {

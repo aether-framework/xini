@@ -28,6 +28,8 @@ import de.splatgames.aether.xini.model.support.ProcessorTime;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -59,6 +61,25 @@ class IncludeReaderTest {
         final var lines = reader.scan(document, Cancellation.NONE);
 
         assertThat(lines).extracting(line -> line.request()).doesNotContain("hidden.xini");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a condition on the minor version decides about an include by the marker of the file")
+    @CsvSource({"#xini 1, old.xini", "#xini 1.0, old.xini", "#xini 1.1, new.xini"})
+    void minorVersionDecidesAboutAnInclude(@NotNull final String marker, @NotNull final String expected) {
+        final XiniDocument document = XiniDocument.parse("input.xini", marker + """
+
+                #if xini.minor >= 1
+                #include 'new.xini'
+                #else
+                #include 'old.xini'
+                #endif
+                """);
+        final IncludeReader reader = new IncludeReader(options());
+
+        final var lines = reader.scan(document, Cancellation.NONE);
+
+        assertThat(lines).extracting(line -> line.request()).containsExactly(expected);
     }
 
     @Test
