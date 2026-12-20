@@ -3,17 +3,17 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="home" title="XINI configuration files for Java">
-    <link-summary id="summary">XINI is a configuration format for Java that keeps every plain INI file valid and adds types, units, includes
-        and safe scripts.</link-summary>
+    <link-summary id="summary">XINI is a configuration format for Java that builds on INI: add types, units and includes, and
+        scripts that run only when you allow them.</link-summary>
     <web-summary rel="summary"/>
     <section-starting-page>
         <title>XINI</title>
-        <description>Read typed, checked configuration from INI files in Java, and keep every plain INI file valid.</description>
+        <description>Start from the INI format you know, add types, units and includes, and allow scripts only where you want them.</description>
         <spotlight>
             <a href="diagnostic-codes.topic" type="search"
                summary="Find every diagnostic code, its severity, summary, and explanation.">Diagnostic codes</a>
             <a href="glossary.topic" type="learn"
-               summary="Look up the terms that XINI files and the Java API use.">Glossary</a>
+               summary="Look up the terms that the XINI documentation uses.">Glossary</a>
         </spotlight>
         <primary>
             <title>Find your way</title>
