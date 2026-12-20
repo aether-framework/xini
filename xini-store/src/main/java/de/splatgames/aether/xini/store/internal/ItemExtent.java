@@ -36,8 +36,14 @@ import java.util.Objects;
  * Splits the source extent and attached trivia of one entry or section header.
  *
  * <p>Offsets use the owning tree's UTF-16 coordinates. A leading byte-order mark is never carried by a removable
- * extent. Instances retain only offsets, indentation, a terminator and the target kind; value text is never retained.
- * The type is immutable and thread-safe.
+ * extent. Instances retain only offsets, indentation, a terminator, the attached comment lines and the target kind;
+ * value text is never retained.
+ *
+ * <p>A documentation comment at the data level belongs to its item alone: above another item it would document that
+ * one, and above nothing it is an error. So the documentation lines of the attached block leave with the item whatever
+ * happens to the other comments. Documentation of the file belongs to no item and ends an attached block.
+ *
+ * <p>The type is immutable and thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -120,6 +126,23 @@ public final class ItemExtent {
     private final String terminator;
 
     /**
+     * Start of the first documentation line of the attached block, or the item's line start without one.
+     */
+    private final int documentationStart;
+
+    /**
+     * Documentation lines of the attached block with their terminators, or the empty string.
+     */
+    @NotNull
+    private final String documentation;
+
+    /**
+     * Other comment lines of the attached block from its first documentation line on, with their terminators.
+     */
+    @NotNull
+    private final String plainComments;
+
+    /**
      * Stores a completed split.
      *
      * @param kind accepted target kind
@@ -136,12 +159,16 @@ public final class ItemExtent {
      * @param blankLinesAbove directly preceding blank-line count
      * @param indentation exact horizontal indentation
      * @param terminator exact line terminator
+     * @param documentationStart start of the first attached documentation line
+     * @param documentation attached documentation lines
+     * @param plainComments other attached lines behind that start
      */
     private ItemExtent(@NotNull final XiniKind kind, final boolean lineItem, final int carriedStart,
                        final int attachedStart, final int lineStart, final int start, final int end,
                        final int commentStart, final int commentEnd, final int terminatorStart, final int lineEnd,
                        final int blankLinesAbove, @NotNull final String indentation,
-                       @NotNull final String terminator) {
+                       @NotNull final String terminator, final int documentationStart,
+                       @NotNull final String documentation, @NotNull final String plainComments) {
         this.kind = kind;
         this.lineItem = lineItem;
         this.carriedStart = carriedStart;
@@ -156,6 +183,9 @@ public final class ItemExtent {
         this.blankLinesAbove = blankLinesAbove;
         this.indentation = indentation;
         this.terminator = terminator;
+        this.documentationStart = documentationStart;
+        this.documentation = documentation;
+        this.plainComments = plainComments;
     }
 
     /**
@@ -187,7 +217,7 @@ public final class ItemExtent {
         if (first == null || last == null) {
             final int offset = fullRange.start();
             return new ItemExtent(kind, false, offset, offset, offset, offset, offset,
-                    -1, -1, offset, offset, 0, "", "");
+                    -1, -1, offset, offset, 0, "", "", offset, "", "");
         }
 
         final Leading leading = splitLeading(first, fullRange.start());
@@ -198,7 +228,8 @@ public final class ItemExtent {
         return new ItemExtent(kind, lineItem, leading.carriedStart(), leading.attachedStart(), leading.lineStart(),
                 range.start(), range.end(), trailing.commentStart(), trailing.commentEnd(),
                 trailing.terminatorStart(), fullRange.end(), leading.blankLinesAbove(),
-                leading.indentation(), trailing.terminator());
+                leading.indentation(), trailing.terminator(), leading.documentationStart(),
+                leading.documentation(), leading.plainComments());
     }
 
     /**
@@ -322,6 +353,19 @@ public final class ItemExtent {
     }
 
     /**
+     * Returns the documentation lines of the attached block, each with its indentation and its terminator.
+     *
+     * <p>The text may repeat the value of a secret item, so it goes back into the file and nowhere else.
+     *
+     * @return exact lines in source order, or the empty string
+     */
+    @NotNull
+    @Contract(pure = true)
+    public String documentation() {
+        return this.documentation;
+    }
+
+    /**
      * Reports whether trailing trivia contains a same-line comment.
      *
      * @return {@code true} when comment offsets are present
@@ -366,8 +410,11 @@ public final class ItemExtent {
     /**
      * Creates the deletion selected by a comment-retention mode.
      *
+     * <p>Attached documentation lines leave in every mode. The other comment lines between them and the item are the
+     * replacement text of a mode that keeps comments.
+     *
      * @param mode retention mode
-     * @return source deletion, or {@code null} when the malformed item does not own a complete line
+     * @return source change, or {@code null} when the malformed item does not own a complete line
      * @throws NullPointerException if {@code mode} is {@code null}
      */
     @Nullable
@@ -379,25 +426,32 @@ public final class ItemExtent {
         }
         final int removalStart;
         final int removalEnd;
+        String kept = this.plainComments;
         switch (mode) {
             case ATTACHED -> {
                 removalStart = this.attachedStart;
                 removalEnd = this.lineEnd;
+                kept = "";
             }
             case SAME_LINE -> {
-                removalStart = this.lineStart;
+                removalStart = this.documentationStart;
                 removalEnd = this.lineEnd;
             }
             case NONE -> {
-                removalStart = this.hasSameLineComment() ? this.start : this.lineStart;
                 removalEnd = this.hasSameLineComment() ? this.commentStart : this.lineEnd;
+                if (this.hasSameLineComment() && this.documentation.isEmpty()) {
+                    removalStart = this.start;
+                } else {
+                    removalStart = this.documentationStart;
+                    kept = this.hasSameLineComment() ? kept + this.indentation : kept;
+                }
             }
             default -> throw new AssertionError(mode);
         }
         if (removalStart == removalEnd) {
             return null;
         }
-        return TextChange.of(removalStart, removalEnd - removalStart, "");
+        return TextChange.of(removalStart, removalEnd - removalStart, kept);
     }
 
     /**
@@ -434,21 +488,28 @@ public final class ItemExtent {
         boolean blank = true;
         boolean comment = false;
         boolean barrier = false;
+        boolean documentation = false;
+        final StringBuilder text = new StringBuilder();
         for (; index < trivia.size(); index++) {
             final SyntaxTrivia piece = trivia.get(index);
+            text.append(piece.text());
             if (isKind(piece, XiniKind.NEWLINE)) {
                 final LineKind lineKind = barrier ? LineKind.BARRIER : comment ? LineKind.COMMENT
                         : blank ? LineKind.BLANK : LineKind.BARRIER;
-                lines.add(new TriviaLine(lineStart, piece.range().end(), lineKind));
+                lines.add(new TriviaLine(lineStart, piece.range().end(), lineKind,
+                        documentation, text.toString()));
                 lineStart = piece.range().end();
                 blank = true;
                 comment = false;
                 barrier = false;
+                documentation = false;
+                text.setLength(0);
             } else if (isKind(piece, XiniKind.WHITESPACE)) {
                 // Horizontal blanks preserve the current line category.
             } else if (isComment(piece)) {
                 blank = false;
                 comment = true;
+                documentation |= isKind(piece, XiniKind.DOC_LINE);
             } else {
                 blank = false;
                 barrier = true;
@@ -465,10 +526,19 @@ public final class ItemExtent {
             }
         }
         int attachedStart = lineStart;
+        int documentationStart = lineStart;
         int lineIndex = lines.size() - 1;
         while (lineIndex >= 0 && lines.get(lineIndex).kind() == LineKind.COMMENT) {
             attachedStart = lines.get(lineIndex).start();
+            documentationStart = lines.get(lineIndex).documentation() ? attachedStart : documentationStart;
             lineIndex--;
+        }
+        final StringBuilder documented = new StringBuilder();
+        final StringBuilder plain = new StringBuilder();
+        for (final TriviaLine line : lines.subList(lineIndex + 1, lines.size())) {
+            if (line.start() >= documentationStart) {
+                (line.documentation() ? documented : plain).append(line.text());
+            }
         }
         int blankLinesAbove = 0;
         while (lineIndex >= 0 && lines.get(lineIndex).kind() == LineKind.BLANK) {
@@ -476,7 +546,8 @@ public final class ItemExtent {
             lineIndex--;
         }
         return new Leading(carriedStart, attachedStart, lineStart, blankLinesAbove,
-                indentation.toString(), indentationOnly, !lines.isEmpty());
+                indentation.toString(), indentationOnly, !lines.isEmpty(), documentationStart,
+                documented.toString(), plain.toString());
     }
 
     /**
@@ -562,14 +633,14 @@ public final class ItemExtent {
     }
 
     /**
-     * Tests whether a trivia piece belongs to the XINI comment set.
+     * Tests whether a trivia piece is a comment that can belong to an item, so documentation of the file is none.
      *
      * @param piece trivia piece
-     * @return whether the piece is a comment
+     * @return whether the piece is a comment of an item
      */
     private static boolean isComment(@NotNull final SyntaxTrivia piece) {
         return XiniKindSets.COMMENTS.registry().equals(piece.kind().registry())
-                && XiniKindSets.COMMENTS.contains(piece.kind());
+                && XiniKindSets.COMMENTS.contains(piece.kind()) && !isKind(piece, XiniKind.INNER_DOC_LINE);
     }
 
     /**
@@ -599,10 +670,13 @@ public final class ItemExtent {
      * @param start inclusive line start
      * @param end exclusive line end
      * @param kind line classification
+     * @param documentation whether the line documents the item below it
+     * @param text exact line with its terminator
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record TriviaLine(int start, int end, @NotNull LineKind kind) {
+    private record TriviaLine(int start, int end, @NotNull LineKind kind, boolean documentation,
+                              @NotNull String text) {
     }
 
     /**
@@ -615,11 +689,15 @@ public final class ItemExtent {
      * @param indentation exact final trivia tail
      * @param indentationOnly whether that tail contains only horizontal whitespace
      * @param hasCompleteLine whether leading trivia contains a line terminator
+     * @param documentationStart start of the first attached documentation line
+     * @param documentation attached documentation lines
+     * @param plainComments other attached lines behind that start
      * @author Erik Pförtner
      * @since 0.1.0
      */
     private record Leading(int carriedStart, int attachedStart, int lineStart, int blankLinesAbove,
-                           @NotNull String indentation, boolean indentationOnly, boolean hasCompleteLine) {
+                           @NotNull String indentation, boolean indentationOnly, boolean hasCompleteLine,
+                           int documentationStart, @NotNull String documentation, @NotNull String plainComments) {
     }
 
     /**

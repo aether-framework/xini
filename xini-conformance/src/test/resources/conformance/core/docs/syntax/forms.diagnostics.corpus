@@ -1,0 +1,48 @@
+===
+four-slashes
+:error
+===
+#xini 1.1
+//// d
+k = 1
+---
+error XINI0029 2:1
+error XINI0023 2:6
+===
+two-slashes
+:error
+===
+#xini 1.1
+// d
+k = 1
+---
+error XINI0029 2:1
+error XINI0023 2:4
+===
+control-character
+:error
+===
+#xini 1.1
+/// ab
+k = 1
+---
+error XINI0011 2:6
+===
+element-without-quotes
+:error
+===
+#xini 1.1
+k = [
+///host,
+2
+]
+---
+error XINI0100 3:1
+===
+list-on-one-line
+:error
+===
+#xini 1.1
+k = [ ///a ]
+---
+error XINI1011 2:7

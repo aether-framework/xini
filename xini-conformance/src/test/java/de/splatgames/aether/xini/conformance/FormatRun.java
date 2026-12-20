@@ -257,7 +257,8 @@ final class FormatRun {
      */
     @NotNull
     private XiniParse parse(@NotNull final XiniLevel level, @NotNull final String text) {
-        return XiniLanguage.of(level, this.options.parseOptions()).parse(unit(this.name, text));
+        return XiniLanguage.of(level, XiniSyntax.versioned(this.options.parseOptions(), text))
+                .parse(unit(this.name, text));
     }
 
     /**

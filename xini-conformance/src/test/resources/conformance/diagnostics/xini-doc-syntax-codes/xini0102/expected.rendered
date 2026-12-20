@@ -1,0 +1,7 @@
+error[XINI0102]: a doc comment documents one member, and `many` shares its line
+ --> mem:/input.xini:4:10
+  |
+4 |   t = 1, many = 20t
+  |          ^^^^
+  |
+  | = help: put `many` on its own line after the doc comment

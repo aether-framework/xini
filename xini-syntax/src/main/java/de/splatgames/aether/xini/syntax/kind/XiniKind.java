@@ -438,6 +438,14 @@ public enum XiniKind implements KindDeclaration {
      * Marks a script documentation comment.
      */
     DOC_COMMENT(KindSpec.docComment()),
+    /**
+     * Marks a documentation line before a declaration of a configuration file.
+     */
+    DOC_LINE(KindSpec.docComment()),
+    /**
+     * Marks a line of the file documentation in the header of a configuration file.
+     */
+    INNER_DOC_LINE(KindSpec.docComment()),
 
     // Item keywords
 

@@ -166,13 +166,20 @@ final class XiniRules implements LevelRules {
     private final boolean library;
 
     /**
+     * Whether documentation comments are recognized at the data level.
+     */
+    private final boolean docs;
+
+    /**
      * Creates the rules of one XINI-level lexer.
      *
      * @param library whether the forms of library files are accepted
+     * @param docs whether documentation comments are recognized at the data level
      */
-    XiniRules(final boolean library) {
+    XiniRules(final boolean library, final boolean docs) {
         this.scripts = new ScriptRules(library);
         this.library = library;
+        this.docs = docs;
     }
 
     /**
@@ -307,6 +314,10 @@ final class XiniRules implements LevelRules {
             cx.eatWhile(LINE_BODY);
             return XiniKind.LINE_COMMENT;
         }
+        final XiniKind doc = this.docLine(cx, current);
+        if (doc != null) {
+            return doc;
+        }
         this.leaveHeader(cx);
         if (current == '[') {
             cx.advance();
@@ -315,6 +326,32 @@ final class XiniRules implements LevelRules {
         }
         cx.push(new XiniMode.Key());
         return this.key(cx, current);
+    }
+
+    /**
+     * Scans a documentation line when one starts at the current character.
+     *
+     * <p>The caller guarantees that nothing but blanks precedes the character on its line.
+     *
+     * @param cx active lexer context
+     * @param current first UTF-16 unit
+     * @return the declaration of the consumed line, or {@code null} when nothing was consumed
+     */
+    @Nullable
+    private XiniKind docLine(@NotNull final LexContext cx, final int current) {
+        if (!this.docs || current != '/' || cx.peek(1) != '/') {
+            return null;
+        }
+        final XiniKind kind;
+        if (cx.peek(2) == '!') {
+            kind = XiniKind.INNER_DOC_LINE;
+        } else if (cx.peek(2) == '/' && cx.peek(3) != '/') {
+            kind = XiniKind.DOC_LINE;
+        } else {
+            return null;
+        }
+        cx.eatWhile(LINE_BODY);
+        return kind;
     }
 
     /**
@@ -388,12 +425,7 @@ final class XiniRules implements LevelRules {
      */
     private boolean attribute(@NotNull final LexContext cx, final int end) {
         final int start = cx.tokenStart();
-        int before = start;
-        while (before > 0 && (cx.text().charAt(before - 1) == ' ' || cx.text().charAt(before - 1) == '\t')) {
-            before--;
-        }
-        final boolean afterMark = before == 1 && cx.text().charAt(0) == 0xFEFF;
-        if (before > 0 && !afterMark && cx.text().charAt(before - 1) != '\n' && cx.text().charAt(before - 1) != '\r') {
+        if (!startsLine(cx.text(), start)) {
             return false;
         }
         final int open = start + 1;
@@ -408,6 +440,22 @@ final class XiniRules implements LevelRules {
                 .build());
         cx.flag(TokenFlags.MALFORMED);
         return true;
+    }
+
+    /**
+     * Tells whether nothing but blanks, or a byte-order mark and blanks, precedes an offset on its line.
+     *
+     * @param text complete source text
+     * @param offset offset of the first non-blank character to test
+     * @return whether the offset starts the content of its line
+     */
+    private static boolean startsLine(@NotNull final String text, final int offset) {
+        int before = offset;
+        while (before > 0 && isBlank(text.charAt(before - 1))) {
+            before--;
+        }
+        return before == 0 || text.charAt(before - 1) == '\n' || text.charAt(before - 1) == '\r'
+                || before == 1 && text.charAt(0) == 0xFEFF;
     }
 
     /**
@@ -978,6 +1026,12 @@ final class XiniRules implements LevelRules {
             }
             return current == ']' ? XiniKind.R_BRACKET : XiniKind.R_BRACE;
         }
+        if (this.docs && current == '/' && startsLine(cx.text(), cx.tokenStart())) {
+            final XiniKind doc = this.docLine(cx, current);
+            if (doc != null) {
+                return doc;
+            }
+        }
         cx.eatWhile(ELEMENT_RUN);
         return XiniKind.BARE_VALUE;
     }
@@ -1348,7 +1402,8 @@ final class XiniRules implements LevelRules {
      */
     @Nullable
     private static String textFlowConstruct(@NotNull final LexMode startMode, @NotNull final XiniKind kind) {
-        if (kind == XiniKind.HASH_COMMENT || kind == XiniKind.SEMI_COMMENT) {
+        if (kind == XiniKind.HASH_COMMENT || kind == XiniKind.SEMI_COMMENT
+                || kind == XiniKind.DOC_LINE || kind == XiniKind.INNER_DOC_LINE) {
             return "a comment";
         }
         if (kind == XiniKind.ERROR_TOKEN && startMode instanceof XiniMode.Condition) {

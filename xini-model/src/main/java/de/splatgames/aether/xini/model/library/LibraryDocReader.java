@@ -369,6 +369,7 @@ final class LibraryDocReader {
         final List<String> see = new ArrayList<>();
         final List<LibraryDoc.Author> authors = new ArrayList<>();
         String returns = null;
+        String since = null;
         for (final Tag tag : this.tags) {
             final String text = tag.text().toString();
             switch (tag.name()) {
@@ -382,13 +383,14 @@ final class LibraryDocReader {
                     }
                 }
                 case "return" -> returns = returns == null ? text : returns;
+                case "since" -> since = since == null ? text : since;
                 default -> {
                     // An unknown tag has no place in the result.
                 }
             }
         }
-        return new LibraryDoc(this.markdown(), this.summary, this.cost, parameters, returns, traps, see, authors,
-                this.examples);
+        return new LibraryDoc(this.markdown(), this.summary, this.cost, parameters, returns, traps, see, since,
+                authors, this.examples);
     }
 
     /**

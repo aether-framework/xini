@@ -106,14 +106,16 @@ class XiniLexerTest {
     }
 
     /**
-     * Distinguishes the two shared XINI-level lexers.
+     * Distinguishes the shared XINI-level lexers.
      */
     @Test
-    @DisplayName("the library lexer is one shared instance of its own")
+    @DisplayName("the library lexer and the documentation lexer are shared instances of their own")
     void libraryLexerIsShared() {
         assertThat(XiniLexer.library()).isSameAs(XiniLexer.library()).isNotSameAs(XiniLexer.xini());
         assertThat(XiniLexer.library()).hasToString("XiniLexer[xini, library]");
         assertThat(XiniLexer.xini()).hasToString("XiniLexer[xini]");
+        assertThat(XiniLexer.xiniDocs()).isSameAs(XiniLexer.xiniDocs()).isNotSameAs(XiniLexer.xini());
+        assertThat(XiniLexer.xiniDocs()).hasToString("XiniLexer[xini, docs]");
     }
 
     @Test

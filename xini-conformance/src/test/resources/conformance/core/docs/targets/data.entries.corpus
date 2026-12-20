@@ -1,0 +1,49 @@
+===
+without-docs
+:ok
+===
+#xini 1.1
+host: string = a
+secret pin = 1234
+read-only [server]
+port = 8080
+hosts = [1, 2]
+---
+host : string = string a
+pin {secret} = ***
+server.port {read-only} = int 8080
+server.hosts {read-only} = List<int> [1, 2]
+section server {read-only}
+===
+with-docs
+:ok
+===
+#xini 1.1
+//! The file.
+/// The host.
+host: string = a
+/// The pin.
+secret pin = 1234
+/// The server.
+read-only [server]
+/// The port.
+port = 8080
+/// The hosts.
+hosts = [1, 2]
+---
+host : string = string a
+pin {secret} = ***
+server.port {read-only} = int 8080
+server.hosts {read-only} = List<int> [1, 2]
+section server {read-only}
+===
+plain-comment-between
+:ok
+===
+#xini 1.1
+/// a
+; note
+/// b
+k = 1
+---
+k = int 1

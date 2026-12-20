@@ -158,6 +158,30 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             """;
 
     /**
+     * Text of a file in the project whose configuration is documented.
+     */
+    @NotNull
+    private static final String CONFIGURATION = """
+            #xini 1.1
+            //! Settings of the **shop**.
+            //!
+            //! @author Ada Example <https://example.org/ada>
+
+            /// Where the shop listens.
+            [server]
+            /// Port of the shop, see [other] and <img src="https://example.org/x.png">.
+            ///
+            /// @since 2.1
+            port: int = 8080
+            // no documentation
+            /// Opens [a script](javascript:alert(1)).
+            hosts = [
+                "a",
+                "b"
+            ]
+            """;
+
+    /**
      * Number of expectations that did not hold.
      */
     private int failures;
@@ -207,6 +231,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final Path xini = createProject(directory.resolve("xini"));
         Files.writeString(Files.createDirectories(xini.resolve("config")).resolve("app.xini"), APP);
         final Path documented = Files.writeString(xini.resolve("config/documented.xini"), DOCUMENTED);
+        final Path configuration = Files.writeString(xini.resolve("config/configuration.xini"), CONFIGURATION);
         final Path legacy = Files.writeString(xini.resolve("config/legacy.ini"), "/// Text.\na = 1\n");
         final Path prelude = Files.createDirectories(xini.resolve("sources/prelude"));
         Files.writeString(xini.resolve("sources/.xini-library"), "");
@@ -241,6 +266,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkList(project, client);
         this.checkLibraryComments(project, client);
         this.checkOwnComments(project, documented, legacy, part);
+        this.checkConfiguration(project, configuration);
         this.checkOwnFile(project, client, app);
         for (final Path source : sources) {
             this.checkOwnFile(project, client,
@@ -489,8 +515,13 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     private void checkLinks(@NotNull final Project project, @NotNull final VirtualFile file) throws Exception {
         final Pattern address = Pattern.compile("psi_element://[^\"]++");
         final List<String> seen = new ArrayList<>();
+        final List<String> dead = new ArrayList<>();
         final int[] good = new int[1];
         read(() -> {
+            // The IDE stops a read action for a write action and starts it again from the beginning.
+            seen.clear();
+            dead.clear();
+            good[0] = 0;
             for (final InlineDocumentation item : items(PsiManager.getInstance(project).findFile(file))) {
                 final String html = item.renderText();
                 final Matcher link = address.matcher(html == null ? "" : html);
@@ -500,13 +531,16 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                     if (target != null && target.getNavigatable() instanceof final OpenFileDescriptor place
                             && place.getOffset() > 0 && target.computeDocumentation() != null) {
                         good[0]++;
+                    } else {
+                        dead.add(link.group() + " " + target + " " + (target == null ? null : target.getNavigatable()
+                                + " " + target.computeDocumentation()));
                     }
                 }
             }
             return null;
         });
         this.expect("every link of the documentation leads to a declaration",
-                good[0] > 0 && good[0] == seen.size(), good[0] + " of " + seen);
+                good[0] > 0 && good[0] == seen.size(), good[0] + " of " + seen.size() + ", not " + dead);
     }
 
     /**
@@ -563,6 +597,37 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("a source of the prelude takes the version of its module for the file only",
                 library.size() == 2 && library.getFirst().contains("XINI 1.0")
                         && !library.getLast().contains("Since:"), library);
+    }
+
+    /**
+     * Checks the documentation of a file, a section and keys, in the rendered view and in the hover.
+     *
+     * @param project project of the file
+     * @param configuration the file
+     * @throws Exception if the IDE or the server cannot answer
+     */
+    private void checkConfiguration(@NotNull final Project project, @NotNull final Path configuration)
+            throws Exception {
+        final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(configuration);
+        final Editor editor = openEditor(project, file);
+        final List<String> texts = rendered(project, editor, file);
+        this.expect("the comments of the file, the section and both keys are rendered", texts.size() == 4, texts);
+        this.expect("the comment of the file names its author, with a link",
+                texts.getFirst().contains("<b>shop</b>") && texts.getFirst().contains("Author:")
+                        && texts.getFirst().contains("href=\"https://example.org/ada\""), texts);
+        this.expect("a comment of a key shows HTML as text and its names without a link",
+                texts.get(2).contains("&lt;img") && !texts.get(2).contains("<img")
+                        && !texts.get(2).contains("href") && texts.get(2).contains("2.1"), texts);
+        this.expect("an address of another kind is no link", !texts.getLast().contains("href"), texts);
+        this.checkToggle(project, editor, file);
+
+        final PsiFile source = read(() -> PsiManager.getInstance(project).findFile(file));
+        for (final String[] entry : new String[][]{{"[server]", "Where the shop listens."},
+                {"port:", "Port of the shop"}, {"hosts", "Opens "}}) {
+            final String hover = documentation(source, CONFIGURATION.indexOf(entry[0]) + 1, "Lsp");
+            this.expect("the hover of " + entry[0] + " has its documentation", hover.contains(entry[1])
+                    && !hover.contains("href=\"javascript") && !hover.contains("<img"), hover);
+        }
     }
 
     /**
@@ -759,10 +824,25 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      */
     @NotNull
     private static String documentation(@NotNull final PsiFile file, final int offset) throws Exception {
+        return documentation(file, offset, "XiniLibraryDocumentation");
+    }
+
+    /**
+     * Returns the documentation that some providers offer at an offset.
+     *
+     * @param file file of the editor
+     * @param offset offset in the file
+     * @param name beginning of the simple class names of the providers
+     * @return the documentation, or an empty text
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private static String documentation(@NotNull final PsiFile file, final int offset, @NotNull final String name)
+            throws Exception {
         return read(() -> {
             final StringBuilder text = new StringBuilder();
             for (final DocumentationTargetProvider provider : DocumentationTargetProvider.EP_NAME.getExtensionList()) {
-                if (provider.getClass().getSimpleName().equals("XiniLibraryDocumentation")) {
+                if (provider.getClass().getSimpleName().startsWith(name)) {
                     for (final DocumentationTarget target : provider.documentationTargets(file, offset)) {
                         text.append(target.computeDocumentation());
                     }

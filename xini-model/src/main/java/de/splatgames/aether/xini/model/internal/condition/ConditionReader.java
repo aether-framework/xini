@@ -388,7 +388,7 @@ public final class ConditionReader {
                 ? TextRange.empty(branch.syntax().range().start()) : directive.syntax().range();
         return ConditionResult.of(directiveRange,
                 TextRange.of(ConditionalRegions.bodyStart(document, branch, directive, cancellation),
-                        branch.syntax().range().end()), branch.branchKind(), outcome, group, parent);
+                        ConditionalRegions.bodyEnd(branch)), branch.branchKind(), outcome, group, parent);
     }
 
     /**

@@ -176,7 +176,8 @@ final class ToolingConformanceTest {
     private static boolean parseHasErrors(@NotNull final String input) {
         final boolean xini = input.startsWith("#xini");
         return XiniLanguage.of(xini ? XiniLevel.XINI : XiniLevel.INI,
-                XiniFormatOptions.defaults().parseOptions().withProfile(XiniProfile.INI_1))
+                XiniSyntax.versioned(XiniFormatOptions.defaults().parseOptions().withProfile(XiniProfile.INI_1),
+                        input))
                 .parse(SourceUnit.standalone(SourceText.of(xini ? "input.xini" : "input.ini", input))).hasErrors();
     }
 

@@ -88,6 +88,8 @@ class ExportSecretTest {
         fixtures.put("section.xini", "#xini 1\nsecret [db]\npassword = \"" + MARKER + "\"\n");
         fixtures.put("failed.xini", "#xini 1\nsecret s = \"" + MARKER + "\"\n[broken\n");
         fixtures.put("script.xini", "#xini 1\n#scripts allow\nsecret k = ${ \"" + MARKER + "\" + 1 }\n");
+        fixtures.put("doc.xini", "#xini 1.1\n//! file " + MARKER + "\n/// pw " + MARKER
+                + "\nsecret s = \"" + MARKER + "\"\nk = 1\n");
         fixtures.put("plain.ini", "[s]\nk = v\n");
         for (final Map.Entry<String, String> fixture : fixtures.entrySet()) {
             Files.writeString(directory.resolve(fixture.getKey()), fixture.getValue());

@@ -67,6 +67,11 @@ final class LineContext {
     private final Parser parser;
 
     /**
+     * Whether the source belongs to the standard library.
+     */
+    private final boolean library;
+
+    /**
      * Significant position at which the current line began.
      */
     private int lineStart;
@@ -108,7 +113,19 @@ final class LineContext {
      * @throws NullPointerException if {@code parser} is {@code null}
      */
     LineContext(@NotNull final Parser parser) {
+        this(parser, false);
+    }
+
+    /**
+     * Creates line state for one event parser and tells whether it reads a library source.
+     *
+     * @param parser parser to observe and report through
+     * @param library whether the source belongs to the standard library
+     * @throws NullPointerException if {@code parser} is {@code null}
+     */
+    LineContext(@NotNull final Parser parser, final boolean library) {
         this.parser = Objects.requireNonNull(parser, "parser");
+        this.library = library;
         this.lineStart = parser.position();
         this.reportedAt = -1;
     }
@@ -421,6 +438,21 @@ final class LineContext {
                 : String.format(Locale.ROOT, "U+%04X", codePoint);
         this.report(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
                 XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", display)), this.span(this.index()));
+    }
+
+    /**
+     * Tells whether the current stray text starts a line that a newer language version reads as documentation.
+     *
+     * <p>With documentation comments on, such a line is trivia and never arrives here. Library sources have their own
+     * rules for documentation, so a version would not help there.
+     *
+     * @return whether the hint about the version helps
+     */
+    boolean startsDocLine() {
+        final String token = this.text(this.index());
+        return !this.library
+                && (this.parser.tokens().flags(this.index()) & TokenFlags.AT_LINE_START) != 0
+                && (token.startsWith("//!") || token.startsWith("///") && !token.startsWith("////"));
     }
 
     /**

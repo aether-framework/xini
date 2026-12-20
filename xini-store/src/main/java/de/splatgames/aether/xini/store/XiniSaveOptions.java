@@ -305,6 +305,9 @@ public final class XiniSaveOptions {
      * experimental type from stable API. At INI level a semicolon or hash after a value belongs to the value, so
      * {@link #NONE} has the same effect as {@link #SAME_LINE}. Constants are immutable and thread-safe.
      *
+     * <p>Documentation lines above the entry, written {@code ///}, always leave with it: above the next entry they
+     * would document that one.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */

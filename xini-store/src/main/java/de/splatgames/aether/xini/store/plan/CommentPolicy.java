@@ -27,6 +27,9 @@ import org.jetbrains.annotations.ApiStatus;
  * value is part of that value rather than a same-line comment, so {@link #NONE} has the same effect as
  * {@link #SAME_LINE}. Constants are immutable and thread-safe.
  *
+ * <p>Documentation lines above the entry, written {@code ///}, always leave with it: above the next entry they would
+ * document that one.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  */

@@ -23,6 +23,9 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 
@@ -509,6 +512,34 @@ class TreeEditsTest {
             final SyntaxTree tree = EditSupport.parse("app.xini", "#xini 1\n#include \"a\"\nk = 1\n");
             assertThat(TreeEdits.startOfBody(tree)).isEqualTo(21);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            //! f~k = 1~                                | 6
+            #xini 1.1~//! f~//! g~k = 1~                | 22
+            #xini 1.1~//! f~#module m~//! g~; c~k = 1~  | 32
+            #xini 1.1~//! f~#module m~; c~k = 1~        | 26
+            #xini 1.1~//! f~[s]~                        | 16
+            #xini 1.1~//! f                             | 15
+            #xini 1.1~k = 1~//! f~                      | 10
+            """)
+    @DisplayName("the body starts behind the last line that documents the file")
+    void startOfBodyFollowsFileDocumentation(@NotNull final String text, final int expected) {
+        assertThat(TreeEdits.startOfBody(EditSupport.parseDocs(text.replace('~', '\n')))).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("a new comment block keeps the documentation lines unchanged below it")
+    void replacesCommentsAroundDocumentation() {
+        final SyntaxTree tree = EditSupport.parseDocs("# old\n/// d\n; old\n  /// e\nk = 1\nj = 2\n");
+        final TreeEdits replace = TreeEdits.on(tree);
+        assertThat(replace.replaceComments(EditSupport.entry(tree, 0), List.of("# new"), "\n")).isTrue();
+        assertThat(replace.finish().text()).isEqualTo("# new\n/// d\n  /// e\nk = 1\nj = 2\n");
+
+        final TreeEdits clear = TreeEdits.on(tree);
+        assertThat(clear.replaceComments(EditSupport.entry(tree, 0), List.of(), "\n")).isTrue();
+        assertThat(clear.finish().text()).isEqualTo("/// d\n  /// e\nk = 1\nj = 2\n");
     }
 
     /**
