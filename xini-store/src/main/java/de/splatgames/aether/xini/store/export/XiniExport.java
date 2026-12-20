@@ -53,7 +53,9 @@ import java.util.Objects;
  *       is refused with {@code XINI4106}. So is a script that reads {@code xini.minor}, when the written header names
  *       another minor version, and a script whose {@code type_name()} names a type of a module, because the export
  *       writes no module name and the call would give another text. A script whose {@code type_name()} is about
- *       built-in types or about types of files without a module stays exportable. JSON has no comments either, so
+ *       built-in types or about types of files without a module stays exportable. A script that names a built-in type
+ *       without its path, as {@code List<int>}, is refused as well when the written file declares a unit type of that
+ *       name. JSON has no comments either, so
  *       origin comments exist for flattened XINI only.</li>
  *   <li>JSON is laid out by the Aether Nodes JSON writer, which offers compact output and two-space indentation and
  *       nothing in between; {@link #withIndent(int)} accepts 0 and 2 for JSON and is not available for flattened

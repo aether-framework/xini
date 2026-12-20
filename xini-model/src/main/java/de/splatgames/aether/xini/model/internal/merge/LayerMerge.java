@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.internal.entry.ConformanceStep;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.internal.entry.ScriptItemPaths;
+import de.splatgames.aether.xini.model.internal.entry.TypeAnnotations;
 import de.splatgames.aether.xini.model.internal.modifier.LoadProtection;
 import de.splatgames.aether.xini.model.internal.modifier.OverrideReports;
 import de.splatgames.aether.xini.model.internal.modifier.OverrideRules;
@@ -291,6 +292,42 @@ final class LayerMerge {
     }
 
     /**
+     * Chooses the resolver that knows the type an occurrence has to conform to.
+     *
+     * <p>The type belongs to the file that declares it, which is not always the file of the occurrence. When neither
+     * the annotation nor the occurrence is in a file of version 1.1 or later, the resolver of the occurrence answers.
+     *
+     * @param context active query context
+     * @param load containing load
+     * @param expected declared type of the path
+     * @param occurrence occurrence to conform
+     * @param own resolver of the file of the occurrence
+     * @return the resolver to use
+     */
+    @NotNull
+    private static TypeResolver typeResolver(@NotNull final QueryContext context, @NotNull final LoadKey load,
+                                             @NotNull final DeclaredType expected,
+                                             @NotNull final Declaration occurrence, @NotNull final TypeResolver own) {
+        final Declaration site = expected.site();
+        if (site == null || expected.type() == null) {
+            return own;
+        }
+        final FileKey siteFile = new FileKey(load, site.resource());
+        if (context.get(XiniModelQueries.HEADER, siteFile).versionMinor() < TypeAnnotations.RANKED_SINCE
+                && context.get(XiniModelQueries.HEADER, new FileKey(load, occurrence.resource())).versionMinor()
+                < TypeAnnotations.RANKED_SINCE) {
+            return own;
+        }
+        final ResourceId origin = ModelProviders.scriptOrigin(site,
+                context.get(ModelQueries.NAMEABLE_QUANTITIES, siteFile));
+        if (origin == null || origin.equals(occurrence.resource())) {
+            return own;
+        }
+        final TypeResolver declaring = context.inputOrNull(XiniModelQueries.TYPE_RESOLVER, new FileKey(load, origin));
+        return declaring == null ? TypeResolver.NONE : declaring;
+    }
+
+    /**
      * Builds one path's cross-file declaration chain.
      *
      * @param context active query context
@@ -407,7 +444,8 @@ final class LayerMerge {
                 expected = localType;
             }
             final Declaration conformedOccurrence = ConformanceStep.apply(context.diagnostics(), documents.get(index),
-                    occurrence, symbolReferences.get(index), expected, resolvers.get(index),
+                    occurrence, symbolReferences.get(index), expected,
+                    typeResolver(context, reference.load(), expected, occurrence, resolvers.get(index)),
                     context.cancellation(), deferredUnits.get(index), deferredFindingsTruncated.get(index),
                     deferredElementMismatches.get(index), quantities.get(index), reportCounter);
             if (!(deferredUnits.get(index) && conformedOccurrence.value() == null)) {

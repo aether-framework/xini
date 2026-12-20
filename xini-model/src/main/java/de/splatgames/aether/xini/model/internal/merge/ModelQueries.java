@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.model.internal.merge;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.xini.model.internal.header.FileGrants;
 import de.splatgames.aether.xini.model.internal.modifier.LoadProtection;
+import de.splatgames.aether.xini.model.internal.entry.ScriptTypeNames;
 import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
@@ -67,6 +68,17 @@ public final class ModelQueries {
     @NotNull
     public static final QueryDef<FileKey, FileGrants> GRANTS =
             QueryDef.of("xini.model.grants", ModelProviders::grants);
+
+    /**
+     * Names of the types that the script blocks of one file declare, export and import.
+     *
+     * <p>The provider demands the document, the header and the active items, and never the script mode, because the
+     * names mean the same in every mode. It reports nothing. Only an annotation with a name that is no primitive type
+     * demands the query, so a file of plain data never does.
+     */
+    @NotNull
+    public static final QueryDef<FileKey, ScriptTypeNames> SCRIPT_TYPE_NAMES =
+            QueryDef.of("xini.model.scriptTypeNames", ModelProviders::scriptTypeNames);
 
     /**
      * Prevents construction.

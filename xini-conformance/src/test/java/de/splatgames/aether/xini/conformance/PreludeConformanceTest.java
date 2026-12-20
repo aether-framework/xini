@@ -42,7 +42,8 @@ final class PreludeConformanceTest {
     /**
      * Kinds of the group.
      */
-    private static final Set<String> KINDS = Set.of(ExecutionSnapshots.RESULTS, ScriptSnapshots.DIAGNOSTICS);
+    private static final Set<String> KINDS =
+            Set.of(ExecutionSnapshots.RESULTS, ScriptSnapshots.DIAGNOSTICS, ScriptSnapshots.TYPES);
 
     /**
      * Start of the secret values in the inputs.
@@ -66,7 +67,7 @@ final class PreludeConformanceTest {
     @Test
     @DisplayName("the groups hold their corpora and their directory cases and skip none")
     void layout() {
-        assertThat(ScriptGroups.layout(root().resolve("names"), 49, 16, KINDS)).isEmpty();
+        assertThat(ScriptGroups.layout(root().resolve("names"), 67, 22, KINDS)).isEmpty();
         assertThat(ScriptGroups.layout(root().resolve("units"), 2, 2, KINDS)).isEmpty();
         assertThat(SkippedCases.below(root())).isEmpty();
     }

@@ -1047,6 +1047,7 @@ experimental public record de.splatgames.aether.xini.model.query.OpenPermit @Api
 
 experimental public final class de.splatgames.aether.xini.model.query.XiniModelQueries @ApiStatus.Experimental
     public static final field ACTIVE_ITEMS: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.condition.ActiveItems>
+    public static final field ANNOTATION_NAMES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.type.AnnotationNames>
     public static final field DECLARATION_CHAIN: de.splatgames.aether.nodes.pipeline.query.QueryDef<KeyRef, de.splatgames.aether.xini.model.modifier.DeclarationChain>
     public static final field DECLARED_TYPE: de.splatgames.aether.nodes.pipeline.query.QueryDef<KeyRef, de.splatgames.aether.xini.model.entry.DeclaredType>
     public static final field DOCUMENT: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.load.XiniDocument>
@@ -1128,6 +1129,27 @@ experimental public final class de.splatgames.aether.xini.model.source.XiniFileI
     public method size(): long
     public method text(): de.splatgames.aether.nodes.source.text.SourceText
     public method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.type.AnnotationNames @ApiStatus.Experimental
+    component meanings
+    public static final field NONE: AnnotationNames
+    public static final field PRELUDE: java.lang.String = "xini.prelude"
+    public constructor(java.util.Map<java.lang.String, AnnotationNames$Meaning>)
+    public final method equals(java.lang.Object): boolean
+    public method find(java.lang.String): @Nullable AnnotationNames$Meaning
+    public final method hashCode(): int
+    public method meanings(): java.util.Map<java.lang.String, AnnotationNames$Meaning>
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.type.AnnotationNames$Meaning @ApiStatus.Experimental
+    component module
+    component name
+    public constructor(@Nullable java.lang.String, java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method module(): @Nullable java.lang.String
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
 
 experimental public record de.splatgames.aether.xini.model.type.QuantityDeclaration @ApiStatus.Experimental
     component resource

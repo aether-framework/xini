@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniValueCodes;
@@ -104,6 +105,8 @@ public final class TypeReports {
      * @param laterType type resolved at the later occurrence
      * @param laterQuantity quantity declaration named at the later occurrence, or {@code null}
      * @param siteFile unit name of the file that holds the first occurrence
+     * @param siteOrigin file whose scripts declare the type of the first occurrence, or {@code null}
+     * @param laterOrigin file whose scripts declare the type of the later occurrence, or {@code null}
      * @throws NullPointerException if a non-nullable argument is {@code null}
      */
     public static void declaredTypeDiffers(@NotNull final Diagnostics diagnostics, @NotNull final Declaration site,
@@ -111,7 +114,8 @@ public final class TypeReports {
                                     @Nullable final QuantityDeclaration siteQuantity,
                                     @NotNull final Declaration later, @NotNull final XiniType laterType,
                                     @Nullable final QuantityDeclaration laterQuantity,
-                                    @NotNull final String siteFile) {
+                                    @NotNull final String siteFile, @Nullable final ResourceId siteOrigin,
+                                    @Nullable final ResourceId laterOrigin) {
         Objects.requireNonNull(diagnostics, "diagnostics");
         final Span laterSpan = Objects.requireNonNull(later.typeSpan(), "later.typeSpan");
         final Span siteSpan = Objects.requireNonNull(site.typeSpan(), "site.typeSpan");
@@ -130,6 +134,10 @@ public final class TypeReports {
                     + ModelReports.bounded(laterQuantity.name()) + "` of "
                     + ModelReports.displayName(laterQuantity.resource())
                     + " are two unit declarations; a type is its declaration");
+        } else if (siteOrigin != null && laterOrigin != null && siteType.equals(laterType)) {
+            builder = builder.note("`" + siteType.name() + "` in " + ModelReports.displayName(siteOrigin) + " and `"
+                    + laterType.name() + "` in " + ModelReports.displayName(laterOrigin)
+                    + " are two types; a type is its declaration");
         }
         diagnostics.emit(builder.build());
     }

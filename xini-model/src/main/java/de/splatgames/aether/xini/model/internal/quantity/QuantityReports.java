@@ -24,6 +24,7 @@ import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
+import de.splatgames.aether.xini.model.internal.entry.TypeAnnotations;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,14 +70,23 @@ final class QuantityReports {
      * @param span declaration-name span
      * @param name normalized quantity name
      * @param reason fixed reservation reason
+     * @param newer whether a file of a newer version of the language may take the name
      * @throws NullPointerException if an argument is {@code null}
      */
+    @SuppressWarnings("CheckReturnValue")
     static void nameReserved(@NotNull final Diagnostics diagnostics, @NotNull final Span span,
-                             @NotNull final String name, @NotNull final String reason) {
+                             @NotNull final String name, @NotNull final String reason, final boolean newer) {
         Objects.requireNonNull(diagnostics, "diagnostics");
-        diagnostics.report(XiniTypeCodes.QUANTITY_NAME_RESERVED, Objects.requireNonNull(span, "span"),
-                Arg.type("name", ModelReports.bounded(Objects.requireNonNull(name, "name"))),
-                Arg.text("reason", Objects.requireNonNull(reason, "reason")));
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.QUANTITY_NAME_RESERVED,
+                XiniTypeCodes.QUANTITY_NAME_RESERVED.message(
+                        Arg.type("name", ModelReports.bounded(Objects.requireNonNull(name, "name"))),
+                        Arg.text("reason", Objects.requireNonNull(reason, "reason"))))
+                .primary(Objects.requireNonNull(span, "span"), null);
+        if (newer) {
+            builder.help("raise the header to `#xini 1." + TypeAnnotations.RANKED_SINCE
+                    + "`, where a file may use this name");
+        }
+        diagnostics.emit(builder.build());
     }
 
     /**

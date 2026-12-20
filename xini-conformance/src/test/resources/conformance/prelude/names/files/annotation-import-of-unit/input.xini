@@ -1,0 +1,8 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+script { use m::List; use m::make as Map; }
+[t]
+a: List = 2n
+b: xini.prelude::List<List> = [3n]
+c: Map<string, int> = {x = 1}

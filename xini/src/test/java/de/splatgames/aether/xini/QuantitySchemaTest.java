@@ -89,10 +89,18 @@ class QuantitySchemaTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"a::Ticks", "int", "List", "Map", "1x", "", "bad name"})
+    @ValueSource(strings = {"a::Ticks", "int", "1x", "", "bad name"})
     @DisplayName("a quantity key needs a name a quantity type can have")
     void aQuantityKeyNeedsAValidName(@NotNull final String name) {
         assertThatThrownBy(() -> XiniKey.ofQuantity("delay", name)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("a quantity key reads a unit that the file names like a type of the prelude")
+    void aQuantityKeyTakesANameOfThePrelude() {
+        final XiniConfig config = Xini.parse("#xini 1.1\nunit List: long { n = 1 }\ndelay: List = 3n\n");
+
+        assertThat(config.get(XiniKey.ofQuantity("delay", "List")).count()).isEqualTo(3L);
     }
 
     @Test

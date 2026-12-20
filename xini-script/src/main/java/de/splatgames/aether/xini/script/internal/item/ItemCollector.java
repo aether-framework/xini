@@ -78,6 +78,9 @@ import java.util.Objects;
  * <p>The collector preserves rejected declarations for tooling, but only accepted declarations participate in duplicate
  * detection. It retains no initializer, symbol, host, or attribute argument value.
  *
+ * <p>Which types a file declares is decided a second time in the model, by {@code ScriptTypeReader}, because the keys
+ * of a file need the names where no script runs. A change of the rules here belongs there as well.
+ *
  * <h2>Thread safety</h2>
  * One mutable collector is confined to a provider invocation. The resulting {@link ScriptItems} is immutable.
  *

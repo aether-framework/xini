@@ -486,7 +486,7 @@ public final class XiniType {
     /**
      * Creates a quantity type over a sized integer type.
      *
-     * @param name a non-built-in NFC script identifier other than {@code List} or {@code Map}
+     * @param name an NFC script identifier that is no primitive type
      * @param baseType one of the eight non-optional sized integer types
      * @param units units in the order written; exactly one has factor one
      * @return a new quantity type retaining unit order
@@ -500,7 +500,7 @@ public final class XiniType {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(baseType, "baseType");
         Objects.requireNonNull(units, "units");
-        if (!isTypeName(name) || builtIn(name) != null || "List".equals(name) || "Map".equals(name)) {
+        if (!isTypeName(name) || builtIn(name) != null) {
             throw new IllegalArgumentException(preview(name) + " cannot name a quantity type");
         }
         if (!isSizedInteger(baseType)) {

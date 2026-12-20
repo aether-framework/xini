@@ -1,0 +1,7 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+script { enum Level { Low, High } use m::Level as Other; }
+[t]
+a: Level = X
+b: Other = Low

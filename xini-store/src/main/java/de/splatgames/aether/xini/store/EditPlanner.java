@@ -50,6 +50,7 @@ import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.model.type.TypeResolver;
@@ -105,6 +106,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Plans policy-controlled source changes against one successfully loaded model state.
@@ -953,7 +955,8 @@ public final class EditPlanner {
                 return refused(path, XiniWritability.WRITABLE,
                         diagnostic(XiniWriteCodes.QUANTITY_TYPE_UNNAMED, arguments, null, null, null));
             }
-            quantityAnnotation = TypeSpelling.spell(revealed.type(), ignored -> name);
+            quantityAnnotation = TypeSpelling.spell(revealed.type(), ignored -> name,
+                    this.hiddenTypes(target.resource()));
             spellingType = revealed.type();
         }
         final Spelling spelling = LiteralRespeller.respell(null,
@@ -1901,6 +1904,23 @@ public final class EditPlanner {
     }
 
     /**
+     * Finds the names of built-in types that mean another type in one target file.
+     *
+     * @param target target resource
+     * @return test for a name that the file declares or imports
+     */
+    @NotNull
+    private Predicate<String> hiddenTypes(@NotNull final ResourceId target) {
+        final AnnotationNames names = this.evaluator.get(XiniModelQueries.ANNOTATION_NAMES,
+                new FileKey(this.load, target));
+        return name -> {
+            final AnnotationNames.Meaning meaning = names.find(name);
+            return meaning != null
+                    && !(AnnotationNames.PRELUDE.equals(meaning.module()) && name.equals(meaning.name()));
+        };
+    }
+
+    /**
      * Builds one stable entry anchor from a declaration span.
      *
      * @param document owning document
@@ -2315,7 +2335,8 @@ public final class EditPlanner {
                 Diagnostic.builder(XiniWriteCodes.TYPE_MISMATCH, XiniWriteCodes.TYPE_MISMATCH.message(arguments))
                         .help(name == null ? advice : advice + ": `"
                                 + bounded(ItemNames.key(path.last(), XiniLevel.XINI), MAX_FILE_DISPLAY) + ": "
-                                + bounded(TypeSpelling.spell(type, ignored -> name), MAX_HOST_TEXT) + " = ...`")
+                                + bounded(TypeSpelling.spell(type, ignored -> name, this.hiddenTypes(resource)),
+                                        MAX_HOST_TEXT) + " = ...`")
                         .build());
     }
 

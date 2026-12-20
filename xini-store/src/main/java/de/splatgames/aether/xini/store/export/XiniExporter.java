@@ -41,6 +41,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Exports a resolved configuration as JSON or as flattened XINI.
@@ -435,6 +436,10 @@ public final class XiniExporter {
                 && needs.entry().origin().file().scriptMode() != ScriptMode.ALLOW) {
             return "its file shows scripts as text, while the document runs the scripts of other keys";
         }
+        final String hidden = hiddenName(needs, document);
+        if (hidden != null) {
+            return "it uses the built-in type " + hidden + ", and the written file declares a unit type of that name";
+        }
         for (final ScriptReference reference : needs.references()) {
             switch (reference) {
                 case final ScriptReference.Key key -> {
@@ -469,6 +474,34 @@ public final class XiniExporter {
                 case final ScriptReference.Unsupported unsupported -> {
                     return unsupported.describe();
                 }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds a built-in type that a script names without its path and that a unit type of the written file hides.
+     *
+     * <p>The text of a script is copied, never changed, so the name would mean the unit type. A script that takes the
+     * unit type itself from its file is fine, because a name has one meaning in a file. A word in a string or a
+     * comment counts as well, which refuses more than it must and never writes a text that means something else.
+     *
+     * @param needs the key
+     * @param document the document
+     * @return the name, or {@code null} when the script means the same in the written file
+     */
+    @Nullable
+    private static String hiddenName(@NotNull final SourceNeeds needs, @NotNull final ExportDocument document) {
+        if (!(needs.written().content() instanceof final ExportContent.Source source)) {
+            return null;
+        }
+        for (final String name : document.hiddenNames()) {
+            final boolean own = needs.references().stream().anyMatch(reference ->
+                    reference instanceof final ScriptReference.Quantity quantity
+                            && quantity.type().nonOptional().name().equals(name));
+            if (!own && Pattern.compile("(?<![\\p{L}\\p{M}\\p{N}_])(?<!xini\\.prelude::)" + name
+                    + "(?![\\p{L}\\p{M}\\p{N}_])").matcher(source.body()).find()) {
+                return name;
             }
         }
         return null;
