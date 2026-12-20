@@ -175,10 +175,9 @@ script {
 #module xini.prelude
 //! Values whose type is known only at run time.
 //!
-//! [Section::get] returns one in a `Some`, or `None` for a missing key, because the name of the key is not known
-//! when the file loads. A `match` finds out
-//! which type it holds. A key that the script names directly, as in `self.port`, has its own type and needs none of \
-this.
+//! [Section::get] returns one in a `Some`, or `None` for a missing key, because the name of the key is not known when
+//! the file loads. A `match` finds out which type it holds. A key that the script names directly, as in `self.port`,
+//! has its own type and needs none of this.
 //!
 //! @author Erik Pförtner
 

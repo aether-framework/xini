@@ -19,6 +19,20 @@ a.same = boolean false
 a.larger_offset = int 3600
 a.smaller_offset = int 0
 ===
+offsetdatetime-order-goes-by-the-moment
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+early: offsetdatetime = 2026-12-19T09:30:00+05:00
+late: offsetdatetime = 2026-12-19T08:30:00Z
+less = ${ self.early < self.late }
+larger_offset = ${ max(self.early, self.late).offset_seconds() }
+---
+a.less = boolean true
+a.larger_offset = int 0
+===
 checked-shl-loses-bits
 :ok
 ===

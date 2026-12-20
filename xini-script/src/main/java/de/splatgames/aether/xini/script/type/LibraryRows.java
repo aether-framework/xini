@@ -180,42 +180,42 @@ final class LibraryRows {
 0 10970 11428 11404 11413 method float.is_finite() -> bool
 0 11438 11883 11857 11868 method float.is_infinite() -> bool
 @xini:prelude/numeric/integer
-0 747 1044 1041 1043 type i8
-0 1050 1355 1351 1354 type i16
-0 1361 1680 1676 1679 type int
-0 1686 2032 2027 2031 type long
-0 2038 2332 2329 2331 type u8
-0 2338 2637 2633 2636 type u16
-0 2643 2949 2945 2948 type u32
-0 2955 3274 3270 3273 type u64
-0 3280 3363 3353 3356 alias i32 = int
-0 3369 3454 3443 3446 alias i64 = long
-0 3489 3745 3735 3738 const integer: const MIN: Self
-0 3755 4004 3994 3997 const integer: const MAX: Self
-0 4014 4262 4252 4256 const integer: const BITS: u32
-0 4272 4769 4751 4754 method integer.abs() -> Self
-0 4779 5219 5198 5204 method integer.signum() -> Self
-0 5229 5875 5847 5850 method integer.pow(exp: u32) -> Self
-0 5885 6577 6540 6549 method integer.div_floor(other: Self) -> Self
-0 6587 7257 7220 7229 method integer.rem_floor(other: Self) -> Self
-0 7267 7780 7740 7751 method integer.checked_add(other: Self) -> Self?
-0 7790 8319 8279 8290 method integer.checked_sub(other: Self) -> Self?
-0 8329 8857 8817 8828 method integer.checked_mul(other: Self) -> Self?
-0 8867 9445 9405 9416 method integer.checked_div(other: Self) -> Self?
-0 9455 9987 9947 9958 method integer.checked_rem(other: Self) -> Self?
-0 9997 10546 10519 10530 method integer.checked_neg() -> Self?
-0 10556 11120 11083 11094 method integer.checked_pow(exp: u32) -> Self?
-0 11130 12115 12080 12091 method integer.checked_shl(n: u32) -> Self?
-0 12125 12762 12727 12738 method integer.checked_shr(n: u32) -> Self?
-0 12772 13187 13163 13173 method integer.count_ones() -> u32
-0 13197 13631 13606 13617 method integer.count_zeros() -> u32
-0 13641 14173 14146 14159 method integer.leading_zeros() -> u32
-0 14183 14717 14689 14703 method integer.trailing_zeros() -> u32
-0 14727 15316 15282 15293 method integer.rotate_left(n: u32) -> Self
-0 15326 15920 15885 15897 method integer.rotate_right(n: u32) -> Self
-0 15930 16374 16349 16359 method integer.swap_bytes() -> Self
-0 16384 17044 17000 17015 method integer.to_string_radix(radix: int) -> string
-0 17054 17641 17606 17617 method integer.wrapping_to<R: integer>() -> R
+0 754 1051 1048 1050 type i8
+0 1057 1362 1358 1361 type i16
+0 1368 1687 1683 1686 type int
+0 1693 2039 2034 2038 type long
+0 2045 2339 2336 2338 type u8
+0 2345 2644 2640 2643 type u16
+0 2650 2956 2952 2955 type u32
+0 2962 3281 3277 3280 type u64
+0 3287 3370 3360 3363 alias i32 = int
+0 3376 3461 3450 3453 alias i64 = long
+0 3496 3752 3742 3745 const integer: const MIN: Self
+0 3762 4011 4001 4004 const integer: const MAX: Self
+0 4021 4269 4259 4263 const integer: const BITS: u32
+0 4279 4776 4758 4761 method integer.abs() -> Self
+0 4786 5226 5205 5211 method integer.signum() -> Self
+0 5236 5882 5854 5857 method integer.pow(exp: u32) -> Self
+0 5892 6584 6547 6556 method integer.div_floor(other: Self) -> Self
+0 6594 7264 7227 7236 method integer.rem_floor(other: Self) -> Self
+0 7274 7787 7747 7758 method integer.checked_add(other: Self) -> Self?
+0 7797 8326 8286 8297 method integer.checked_sub(other: Self) -> Self?
+0 8336 8864 8824 8835 method integer.checked_mul(other: Self) -> Self?
+0 8874 9452 9412 9423 method integer.checked_div(other: Self) -> Self?
+0 9462 9994 9954 9965 method integer.checked_rem(other: Self) -> Self?
+0 10004 10553 10526 10537 method integer.checked_neg() -> Self?
+0 10563 11127 11090 11101 method integer.checked_pow(exp: u32) -> Self?
+0 11137 12122 12087 12098 method integer.checked_shl(n: u32) -> Self?
+0 12132 12769 12734 12745 method integer.checked_shr(n: u32) -> Self?
+0 12779 13194 13170 13180 method integer.count_ones() -> u32
+0 13204 13638 13613 13624 method integer.count_zeros() -> u32
+0 13648 14180 14153 14166 method integer.leading_zeros() -> u32
+0 14190 14724 14696 14710 method integer.trailing_zeros() -> u32
+0 14734 15323 15289 15300 method integer.rotate_left(n: u32) -> Self
+0 15333 15927 15892 15904 method integer.rotate_right(n: u32) -> Self
+0 15937 16381 16356 16366 method integer.swap_bytes() -> Self
+0 16391 17051 17007 17022 method integer.to_string_radix(radix: int) -> string
+0 17061 17648 17613 17624 method integer.wrapping_to<R: integer>() -> R
 @xini:prelude/outcome/option
 0 325 797 770 776 enum Option
 0 325 797 782 786 variant Option.Some
@@ -275,15 +275,15 @@ final class LibraryRows {
 0 2897 3308 3288 3294 method datetime.second() -> int
 0 3318 3805 3781 3791 method datetime.nanosecond() -> int
 @xini:prelude/temporal/offsetdatetime
-0 371 1322 1307 1321 type offsetdatetime
-0 1358 1757 1739 1743 method offsetdatetime.year() -> int
-0 1767 2186 2167 2172 method offsetdatetime.month() -> int
-0 2196 2633 2616 2619 method offsetdatetime.day() -> int
-0 2643 3057 3039 3043 method offsetdatetime.hour() -> int
-0 3067 3490 3470 3476 method offsetdatetime.minute() -> int
-0 3500 3923 3903 3909 method offsetdatetime.second() -> int
-0 3933 4432 4408 4418 method offsetdatetime.nanosecond() -> int
-0 4442 4930 4902 4916 method offsetdatetime.offset_seconds() -> int
+0 366 1315 1300 1314 type offsetdatetime
+0 1351 1750 1732 1736 method offsetdatetime.year() -> int
+0 1760 2179 2160 2165 method offsetdatetime.month() -> int
+0 2189 2626 2609 2612 method offsetdatetime.day() -> int
+0 2636 3050 3032 3036 method offsetdatetime.hour() -> int
+0 3060 3483 3463 3469 method offsetdatetime.minute() -> int
+0 3493 3916 3896 3902 method offsetdatetime.second() -> int
+0 3926 4425 4401 4411 method offsetdatetime.nanosecond() -> int
+0 4435 4923 4895 4909 method offsetdatetime.offset_seconds() -> int
 @xini:prelude/temporal/period
 0 319 881 874 880 type period
 0 909 1360 1341 1346 method period.years() -> int
