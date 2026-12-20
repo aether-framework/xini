@@ -287,6 +287,42 @@ final class DocViewTest {
     }
 
     @Test
+    @DisplayName("a secret in text the parser could not read hides every documentation of the load")
+    void secretInUnreadText() {
+        final String broken = "/// D MARKERq7\na = 1\nx = [1,\nsecret k = \"MARKERq7\"\n";
+        final String text = "#xini 1.1\n" + broken;
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            assertThat(value(fixture, text, "a = ")).doesNotContain("MARKER");
+        }
+        final String root = "#xini 1.1\n#include \"b.xini\"\n/// D MARKERq7\nr = 1\n";
+        final MapFileLoader disk = new MapFileLoader().put(INCLUDED, "#xini 1.1\nx = [1,\nsecret k = \"MARKERq7\"\n");
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, root, XiniLanguageFeatures.create(), disk)) {
+            assertThat(value(fixture, root, "r = ")).doesNotContain("MARKER");
+        }
+    }
+
+    @Test
+    @DisplayName("hover follows the edits that add, change and remove a documentation and a secret")
+    void afterEdits() {
+        final String plain = "#xini 1.1\n/// About MARKERq7.\nk = 1\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, plain)) {
+            assertThat(value(fixture, plain, "k = ")).contains("About MARKERq7");
+            final String secret = plain + "secret s = \"MARKERq7\"\n";
+            fixture.update(secret, List.of());
+            assertThat(value(fixture, secret, "k = ")).endsWith(SecretTexts.NOTE);
+            final String changed = "#xini 1.1\n/// About nothing.\nk = 1\nsecret s = \"MARKERq7\"\n";
+            fixture.update(changed, List.of());
+            assertThat(value(fixture, changed, "k = ")).contains("About nothing").doesNotContain("MARKER");
+            final String removed = "#xini 1.1\nk = 1\nsecret s = \"MARKERq7\"\n";
+            fixture.update(removed, List.of());
+            assertThat(value(fixture, removed, "k = ")).doesNotContain("About");
+            final String again = "#xini 1.1\n/// About MARKERq7.\nk = 1\n";
+            fixture.update(again, List.of());
+            assertThat(value(fixture, again, "k = ")).contains("About MARKERq7");
+        }
+    }
+
+    @Test
     @DisplayName("a short secret hides the documentation of its own key only, and only as a whole word")
     void shortSecrets() {
         final String text = "#xini 1.1\n/// The pin 123, not 1234, is true.\nsecret pin = 123\nsecret b = true\n\n"

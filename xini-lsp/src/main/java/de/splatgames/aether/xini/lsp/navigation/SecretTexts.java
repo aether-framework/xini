@@ -98,12 +98,6 @@ final class SecretTexts {
     private static final Set<String> WORDS = Set.of("true", "false", "none");
 
     /**
-     * An inserted expression in a text value.
-     */
-    @NotNull
-    private static final Pattern INSERT = Pattern.compile("\\\\\\{[^}]*+}|\\$\\{[^}]*+}");
-
-    /**
      * An escape in a quoted text that stands for another character.
      */
     @NotNull
@@ -167,7 +161,7 @@ final class SecretTexts {
         final Set<String> pieces = new HashSet<>();
         for (final String value : written) {
             cancellation.checkCancelled();
-            collect(value, pieces);
+            collect(value, pieces, cancellation);
         }
         this.values = new HashSet<>();
         this.words = new HashSet<>();
@@ -372,8 +366,8 @@ final class SecretTexts {
     }
 
     /**
-     * Reports whether the part of a file that the parser could not read holds the word {@code secret}, which could
-     * make any value there secret.
+     * Reports whether the part of a file that the parser could not read holds the word {@code secret}, in an error
+     * or swallowed as a value, which could make any value there secret.
      *
      * @param document the file
      * @param cancellation request cancellation, polled while the tokens are walked
@@ -387,8 +381,10 @@ final class SecretTexts {
                 cancellation.checkCancelled();
             }
             final boolean unread = XiniKind.of(token.kind()) == XiniKind.ERROR_TOKEN
-                    || token.parent() != null && XiniKind.of(token.parent().kind()) == XiniKind.ERROR;
-            if (unread && token.text().contains("secret")) {
+                    || (token.parent() != null && XiniKind.of(token.parent().kind()) == XiniKind.ERROR);
+            final boolean swallowed = XiniKind.of(token.kind()) == XiniKind.BARE_VALUE
+                    && token.text().equals("secret");
+            if ((unread && token.text().contains("secret")) || swallowed) {
                 return true;
             }
         }
@@ -400,8 +396,10 @@ final class SecretTexts {
      *
      * @param written the value as written
      * @param pieces texts to add to
+     * @param cancellation request cancellation, polled while the value is walked
      */
-    private static void collect(@NotNull final String written, @NotNull final Set<String> pieces) {
+    private static void collect(@NotNull final String written, @NotNull final Set<String> pieces,
+                                @NotNull final Cancellation cancellation) {
         final String value = written.strip();
         number(value, pieces);
         pieces.add(value);
@@ -409,6 +407,9 @@ final class SecretTexts {
         int start = 0;
         int index = 0;
         while (index < value.length()) {
+            if (index % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
             final char unit = value.charAt(index);
             if (unit == '"' || unit == '\'') {
                 final String mark = value.startsWith(String.valueOf(unit).repeat(3), index)
@@ -485,13 +486,44 @@ final class SecretTexts {
      * @param pieces texts to add to
      */
     private static void text(@NotNull final String content, @NotNull final Set<String> pieces) {
-        for (final String part : INSERT.split(content)) {
+        for (final String part : between(content)) {
             for (final String form : List.of(part, unescaped(part))) {
                 pieces.add(form);
                 pieces.addAll(List.of(form.split("\n")));
             }
         }
         pieces.add(content);
+    }
+
+    /**
+     * Cuts a quoted text at its inserted expressions, which open with a dollar sign or a backslash and a curly
+     * bracket and end at the next closing bracket. An opening without a closing is text; and so is every opening after
+     * it, which keeps the cost linear.
+     *
+     * @param content the text between the quotes
+     * @return the parts between the expressions
+     */
+    @NotNull
+    private static List<String> between(@NotNull final String content) {
+        final List<String> parts = new ArrayList<>();
+        int from = 0;
+        int index = 0;
+        while (index < content.length() - 1) {
+            final char first = content.charAt(index);
+            if ((first == '$' || first == '\\') && content.charAt(index + 1) == '{') {
+                final int end = content.indexOf('}', index + 2);
+                if (end < 0) {
+                    break;
+                }
+                parts.add(content.substring(from, index));
+                from = end + 1;
+                index = from;
+            } else {
+                index++;
+            }
+        }
+        parts.add(content.substring(from));
+        return parts;
     }
 
     /**
