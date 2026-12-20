@@ -851,7 +851,7 @@ final class PathTyping {
             return null;
         }
         if (isPrelude(qualifier)) {
-            return this.preludeTarget(names, span, wanted);
+            return this.preludeTarget(qualifier, names, span, wanted);
         }
         if (this.externs.isHostPath(qualifier, names)) {
             this.externs.notCalled(qualifier.getFirst(), names, span, wanted);
@@ -900,22 +900,22 @@ final class PathTyping {
      * <p>Functions and constructors are no targets, because the caller types them before it resolves a path. Here they
      * are names of the wrong kind.
      *
+     * @param qualifier the parts of the path of the module
      * @param names the names behind the module
      * @param span the span of the whole path
      * @param wanted the kind that the position needs, for a report
      * @return the constant of a built-in type, or {@code null} after a report
      */
     @Nullable
-    private Target preludeTarget(@NotNull final List<SyntaxToken> names, @NotNull final Span span,
-                                 @NotNull final String wanted) {
+    private Target preludeTarget(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names,
+                                 @NotNull final Span span, @NotNull final String wanted) {
         final SyntaxToken token = names.getFirst();
         final String first = ScriptIdentifiers.normalize(token.text());
         final int minor = this.environment.minor();
         if (names.size() == 1) {
             final String member = this.preludeMember(token, span);
             if (member != null) {
-                this.reports.wrongKind(span, wanted, DataTyping.isConstructor(member) || member.equals("None")
-                        ? "constructor" : "built-in function", PreludeNames.path(member));
+                this.reports.wrongKind(span, wanted, memberKind(member), PreludeNames.path(member));
             }
             return null;
         }
@@ -924,7 +924,12 @@ final class PathTyping {
             return null;
         }
         if (!isBuiltInType(first)) {
-            this.reports.nameNotFound(token.span(), first, PreludeNames.SCOPE, null);
+            if (PreludeNames.isVisible(first, minor)) {
+                this.reports.wrongKind(qualifier.getFirst().span().cover(token.span()), "type", memberKind(first),
+                        PreludeNames.path(first));
+            } else {
+                this.reports.nameNotFound(token.span(), first, PreludeNames.SCOPE, null);
+            }
             return null;
         }
         final Target constant = this.constant(CheckType.builtIn(first), first, names.get(1));
@@ -933,6 +938,17 @@ final class PathTyping {
             return null;
         }
         return constant;
+    }
+
+    /**
+     * Names the kind of a value of the library, for a report.
+     *
+     * @param member the name of the member
+     * @return the phrase
+     */
+    @NotNull
+    private static String memberKind(@NotNull final String member) {
+        return DataTyping.isConstructor(member) || member.equals("None") ? "constructor" : "built-in function";
     }
 
     /**

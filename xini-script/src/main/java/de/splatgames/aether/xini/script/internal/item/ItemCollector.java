@@ -213,6 +213,7 @@ public final class ItemCollector {
                 Objects.requireNonNull(cancellation, "cancellation"));
         collector.indexDefinitions(Objects.requireNonNull(syntax.tree(), "syntax.tree"));
         collector.collectBlocks();
+        collector.checkSymbols();
         return ScriptItems.collected(file, collector.declarations, collector.impls, collector.uses,
                 collector.capabilities, collector.preludeUses, collector.allowances);
     }
@@ -509,32 +510,69 @@ public final class ItemCollector {
     }
 
     /**
+     * Emits the warning for every symbol that the file defines under the name of a check function. A declaration of
+     * that name is an error of its own, after which the symbol needs no second report.
+     */
+    private void checkSymbols() {
+        if (this.header.versionMinor() < PreludeNames.RANKED_SINCE) {
+            return;
+        }
+        this.fileDefinitions.forEach((name, span) -> {
+            this.poll();
+            if (PreludeNames.isCheckFunction(name) && this.active.symbols().originOf(name) == XiniSymbols.Origin.FILE
+                    && this.declarations.stream().noneMatch(declaration -> declaration.symbol().name().text()
+                    .equals(name) && declaration.symbol().namespace() == XiniNamespace.VALUE)) {
+                this.checkFunctionHidden(span, name, span);
+            }
+        });
+    }
+
+    /**
      * Records active file-local define sites for symbol-clash labels.
+     *
+     * @param syntax structured syntax tree
+     */
+    private void indexDefinitions(@NotNull final de.splatgames.aether.nodes.syntax.SyntaxTree syntax) {
+        this.fileDefinitions.putAll(definitions(syntax, this.active, this.cancellation));
+    }
+
+    /**
+     * Finds the sites at which a file defines symbols, outside its inactive branches.
      *
      * <p>The same walk exists in {@code QuantityReader.indexDefinitions} of the model module, which cannot be shared
      * across the module boundary; keep both copies in step.
      *
      * @param syntax structured syntax tree
+     * @param active active-item index of the file
+     * @param cancellation cooperative cancellation token
+     * @return the span of the name by the name, in source order
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
-    private void indexDefinitions(@NotNull final de.splatgames.aether.nodes.syntax.SyntaxTree syntax) {
+    @NotNull
+    static Map<String, Span> definitions(@NotNull final de.splatgames.aether.nodes.syntax.SyntaxTree syntax,
+                                         @NotNull final ActiveItems active,
+                                         @NotNull final Cancellation cancellation) {
+        final Map<String, Span> found = new LinkedHashMap<>();
         final ArrayDeque<SyntaxNode> stack = new ArrayDeque<>();
         stack.push(syntax.root());
         int nodes = 0;
         while (!stack.isEmpty()) {
             if ((nodes++ & 0xff) == 0) {
-                this.cancellation.checkCancelled();
+                cancellation.checkCancelled();
             }
             final SyntaxNode node = stack.pop();
             if (XiniKind.of(node.kind()) == XiniKind.DEFINE_DIRECTIVE
-                    && this.active.isActive(node.range().start())) {
+                    && active.isActive(node.range().start())) {
                 final SyntaxToken name = new DefineDirectiveView(node).name();
                 if (name != null) {
-                    this.fileDefinitions.put(name.text(), name.span());
+                    found.put(name.text(), name.span());
                 }
             }
             for (int index = node.elementCount() - 1; index >= 0; index--) {
                 if ((nodes++ & 0xff) == 0) {
-                    this.cancellation.checkCancelled();
+                    cancellation.checkCancelled();
                 }
                 final SyntaxElement element = node.element(index);
                 if (element instanceof final SyntaxNode child) {
@@ -542,6 +580,7 @@ public final class ItemCollector {
                 }
             }
         }
+        return found;
     }
 
     /**

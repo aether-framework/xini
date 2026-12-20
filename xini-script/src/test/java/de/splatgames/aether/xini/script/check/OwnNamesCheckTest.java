@@ -131,6 +131,73 @@ class OwnNamesCheckTest {
         );
     }
 
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "use xini.prelude::clamp as None; | None | write `xini.prelude::None`",
+            "use xini.prelude::clamp as Some; | Some | write `xini.prelude::Some(...)`",
+            "fn Ok() -> int = 1; | Ok | write `xini.prelude::Ok(...)`",
+            "use xini.prelude::clamp as NaN; | NaN | rename the declaration or the import",
+            "fn Infinity() -> int = 1; | Infinity | rename the declaration or the import",
+            "use xini.prelude::clamp as Some; | Some(_) | write `xini.prelude::Some(...)`"})
+    @DisplayName("a word of the language that the file gives another meaning never becomes a variable of a pattern")
+    void hiddenWordInPattern(@NotNull final String own, @NotNull final String pattern, @NotNull final String help) {
+        final CheckSupport.Outcome outcome = CheckSupport.newer(own, "a: float?", "int",
+                "match a { " + pattern + " => 1, _ => 2 }");
+
+        assertAll(
+                () -> assertThat(outcome.codes()).containsExactly("XINI2208"),
+                () -> assertThat(outcome.first("XINI2208").helps()).singleElement().asString().endsWith(help)
+        );
+    }
+
+    @Test
+    @DisplayName("a 1.0 file that declares a word of patterns keeps the variable it had")
+    void olderFileKeepsTheVariable() {
+        assertThat(CheckSupport.bodyWith("fn NaN() -> int = 1;", "a: int", "int", "match a { NaN => NaN }").errors())
+                .isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"larger(_)", "1..=larger", "clamp(_)", "1..=clamp"})
+    @DisplayName("a function of the library in a pattern has the wrong kind and is not called unknown")
+    void libraryFunctionInPattern(@NotNull final String pattern) {
+        assertThat(CheckSupport.newer("use xini.prelude::max as larger;", "a: int", "int",
+                "match a { " + pattern + " => 1, _ => 2 }").codes()).containsExactly("XINI2208");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "nothing | `nothing`",
+            "nothing(_, _) | `nothing`",
+            "xini.prelude::Some | `xini.prelude::Some`",
+            "xini.prelude::Some() | `xini.prelude::Some`",
+            "xini.prelude::None(_) | `xini.prelude::None`",
+            "Some | `Some`"})
+    @DisplayName("a report about a constructor in a pattern names it as the file writes it")
+    void patternNamesTheWrittenWord(@NotNull final String pattern, @NotNull final String written) {
+        final CheckSupport.Outcome outcome = CheckSupport.newer("use xini.prelude::Some as nothing;", "a: int?",
+                "int", "match a { " + pattern + " => 1, _ => 2 }");
+
+        assertAll(
+                () -> assertThat(outcome.codes()).containsExactly("XINI2305"),
+                () -> assertThat(outcome.first("XINI2305").message()).contains(written)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "xini.prelude::clamp::x | built-in function | `xini.prelude::clamp`",
+            "xini.prelude::Some::x | constructor | `xini.prelude::Some`"})
+    @DisplayName("a path that goes through a function of the library does not claim that the function is missing")
+    void pathThroughFunction(@NotNull final String path, @NotNull final String kind, @NotNull final String name) {
+        final CheckSupport.Outcome outcome = CheckSupport.newer("", "", "int", path);
+
+        assertAll(
+                () -> assertThat(outcome.codes()).containsExactly("XINI2208"),
+                () -> assertThat(outcome.first("XINI2208").message()).contains(kind, name)
+        );
+    }
+
     @Test
     @DisplayName("a local that hides a check function is a warning in a 1.1 file only")
     void hiddenByLocals() {

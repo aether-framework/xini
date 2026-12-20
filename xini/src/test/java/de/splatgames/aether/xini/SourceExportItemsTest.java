@@ -326,4 +326,25 @@ class SourceExportItemsTest {
                 () -> assertThat(refusal(ambiguous)).contains("`k`").contains("unit `sec`"),
                 () -> assertThat(again.entry("k").value()).isEqualTo(typed.entry("k").value()));
     }
+
+    @Test
+    @DisplayName("computed keys of a 1.0 and a 1.1 file that call the library load again from one exported file")
+    void roundTripsLibraryCallsOfBothVersions() {
+        final XiniConfig config = load(HEAD + "#include 'new.xini'\n[old]\na: int = ${ clamp(12, 1, 8) }\n"
+                        + "b: int = ${ match Some(3) { Some(n) => max(n, 2), None => 0 } }\n",
+                Map.of("new.xini", "#xini 1.1\n#scripts allow\nscript {\n  fn min(a: int) -> int = a;\n}\n[new]\n"
+                        + "a: int = ${ xini.prelude::clamp(12, 1, 7) }\nb: int = ${ max(4, 2) }\n"
+                        + "c: int = ${ xini.prelude::min(4, 2) }\n"));
+
+        final String text = config.snapshot().export(SOURCE);
+        final XiniConfig again = Xini.loader().scripts(ScriptMode.ALLOW).load(XiniSource.text("flat.xini", text));
+
+        assertAll(
+                () -> assertThat(text).startsWith("#xini 1.1\n"),
+                () -> assertThat(again.getInt("old.a")).isEqualTo(8),
+                () -> assertThat(again.getInt("old.b")).isEqualTo(3),
+                () -> assertThat(again.getInt("new.a")).isEqualTo(7),
+                () -> assertThat(again.getInt("new.b")).isEqualTo(4),
+                () -> assertThat(again.getInt("new.c")).isEqualTo(2));
+    }
 }

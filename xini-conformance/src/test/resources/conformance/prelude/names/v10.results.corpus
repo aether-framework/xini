@@ -12,3 +12,15 @@ c = ${ match 4 { PI => PI } }
 t.a = int 3
 t.b = int 1
 t.c = int 4
+
+===
+number-word-declared-by-the-file
+:ok
+===
+#xini 1
+#scripts allow
+script { fn NaN() -> int = 1; }
+[t]
+a = ${ match 2 { NaN => NaN } }
+---
+t.a = int 2

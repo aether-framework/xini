@@ -46,3 +46,24 @@ script { fn f(todo: int) -> int { let unreachable: int = todo; unreachable } }
 [t]
 a = ${ let assert: int = 1; assert }
 ---
+
+===
+symbol
+:ok
+===
+#xini 1.1
+#scripts allow
+#define assert 1
+#define clamp 1
+script { fn f() -> int = assert; }
+---
+warning XINI2814 3:9
+===
+symbol-in-an-older-file
+:ok
+===
+#xini 1
+#scripts allow
+#define assert 1
+script { fn f() -> int = assert; }
+---

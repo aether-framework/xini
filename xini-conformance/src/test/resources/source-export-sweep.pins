@@ -21,6 +21,7 @@ refused limits/deadline/block	XINI4106 host function _, which a file declares wi
 refused override/grant-by-path	XINI4102
 refused override/required-open-script-override	XINI4102
 refused override/script-double-opt-in	XINI4102
+refused prelude/names/files/function-key-of-another-file	XINI4106 function _, which a flattened export does not carry | XINI4106 key _, whose definition the export does not write
 refused prelude/names/files/include-only	XINI4106 function _, which a flattened export does not carry
 refused prelude/names/files/module-named-prelude	XINI4106 function _, which a flattened export does not carry
 refused prelude/names/files/own-import	XINI4106 alias _ made by a use declaration

@@ -99,6 +99,43 @@ class OwnNamesTest {
     }
 
     @Test
+    @DisplayName("a symbol that hides a check function is a warning in a 1.1 file only")
+    void hiddenBySymbols() {
+        final String text = """
+                #scripts allow
+                #define assert 1
+                #define clamp 1
+                #if false
+                #define fail 1
+                #endif
+                script { fn t() -> int = assert; }
+                """;
+        final ScriptLoads.Load load = ScriptLoads.load("app.xini", "#xini 1.1\n" + text);
+
+        assertAll(
+                () -> assertThat(codes(load)).containsExactly("XINI2814"),
+                () -> assertThat(reports(load).getFirst().anchorSpan().start()).isEqualTo(33),
+                () -> assertThat(codes(ScriptLoads.load("app.xini", "#xini 1.0\n" + text))).isEmpty()
+        );
+    }
+
+    @Test
+    @DisplayName("an import that is named like a symbol of the file points at the definition")
+    void importNamedLikeSymbol() {
+        final String text = "#xini 1.1\n#scripts allow\n#define LIMIT 1\n"
+                + "script { use xini.prelude::max as LIMIT; }\n";
+        final ScriptLoads.Load load = ScriptLoads.load("app.xini", text);
+        final Diagnostic clash = reports(load).getFirst();
+
+        assertAll(
+                () -> assertThat(codes(load)).containsExactly("XINI2203"),
+                () -> assertThat(clash.labels()).filteredOn(label -> !label.isPrimary()).singleElement()
+                        .satisfies(label -> assertThat(label.span().start()).isEqualTo(text.indexOf("LIMIT"))),
+                () -> assertThat(clash.notes()).noneMatch(note -> note.kind() == NoteKind.NOTE)
+        );
+    }
+
+    @Test
     @DisplayName("imports from the library are bound under their own or another name")
     void importsMembers() {
         final ScriptLoads.Load load = file("1.1", """

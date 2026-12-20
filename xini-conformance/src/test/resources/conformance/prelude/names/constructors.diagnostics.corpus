@@ -11,3 +11,38 @@ b = ${ let o = xini.prelude::Some(1); match o { None => 1, _ => 2 } }
 ---
 error XINI2208 5:49
 error XINI2208 6:49
+
+===
+imported-under-the-name-of-a-word
+:error
+===
+#xini 1.1
+#scripts allow
+script {
+    use xini.prelude::clamp as None;
+    use xini.prelude::max as Some;
+    use xini.prelude::min as NaN;
+    use xini.prelude::clamp as larger;
+    fn f(a: int?) -> int = match a { None => 1, _ => 2 };
+    fn g(a: int?) -> int = match a { Some(_) => 1, _ => 2 };
+    fn h(a: float) -> int = match a { NaN => 1, _ => 2 };
+    fn i(a: int) -> int = match a { larger(_) => 1, 1..=larger => 3, _ => 2 };
+}
+---
+error XINI2208 8:38
+error XINI2208 9:38
+error XINI2208 10:39
+error XINI2208 11:37
+error XINI2208 11:57
+===
+declared-under-the-name-of-a-word
+:error
+===
+#xini 1.1
+#scripts allow
+script {
+    fn Infinity() -> int = 1;
+    fn f(a: float) -> int = match a { Infinity => 1, _ => 2 };
+}
+---
+error XINI2208 5:39

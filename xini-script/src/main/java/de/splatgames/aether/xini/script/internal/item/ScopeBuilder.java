@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ModuleTable;
@@ -186,8 +187,8 @@ public final class ScopeBuilder {
             context.checkCancelled();
             final ScriptItems items = itemsByFile.get(viewer);
             final List<XiniSymbol.Import> acceptedImports = new ArrayList<>();
-            final ImportRules rules = new ImportRules(context, items, minors.getOrDefault(viewer, 0),
-                    declarations.getOrDefault(viewer, List.of()), spans, reports);
+            final ImportRules rules = new ImportRules(context, new FileKey(key, viewer), items,
+                    minors.getOrDefault(viewer, 0), declarations.getOrDefault(viewer, List.of()), spans, reports);
             for (final ScriptItems.UseItem use : items.uses()) {
                 if ((visited++ & 0xff) == 0) {
                     context.checkCancelled();
@@ -474,6 +475,10 @@ public final class ScopeBuilder {
          */
         @NotNull private final QueryContext context;
         /**
+         * Key of the file.
+         */
+        @NotNull private final FileKey file;
+        /**
          * Items of the file.
          */
         @NotNull private final ScriptItems items;
@@ -497,21 +502,28 @@ public final class ScopeBuilder {
          * Span of the last local name that clashed, so that one import is reported once.
          */
         @Nullable private Span clashed;
+        /**
+         * Sites at which the file defines symbols, or {@code null} before the first report that needs one.
+         */
+        @Nullable private Map<String, Span> definitions;
 
         /**
          * Indexes the own names of one file.
          *
          * @param context query context
+         * @param file key of the file
          * @param items items of the file
          * @param minor minor version of the file
          * @param declarations own symbols of the file
          * @param spans name spans by symbol
          * @param reports diagnostic counter of the build
          */
-        private ImportRules(@NotNull final QueryContext context, @NotNull final ScriptItems items, final int minor,
+        private ImportRules(@NotNull final QueryContext context, @NotNull final FileKey file,
+                            @NotNull final ScriptItems items, final int minor,
                             @NotNull final List<XiniSymbol> declarations, @NotNull final Map<XiniSymbol, Span> spans,
                             @NotNull final Counter reports) {
             this.context = context;
+            this.file = file;
             this.items = items;
             this.ranked = minor >= PreludeNames.RANKED_SINCE;
             this.spans = spans;
@@ -583,16 +595,33 @@ public final class ScopeBuilder {
             if (!span.equals(this.clashed) && this.reports.reserve()) {
                 final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.DUPLICATE_DEFINITION,
                         XiniScriptCodes.DUPLICATE_DEFINITION.message(Arg.code("name", name))).primary(span, null);
-                final Span declaration = this.spans.get(symbol);
+                final Span declaration = symbol instanceof XiniSymbol.Constant ? this.definitions().get(name)
+                        : this.spans.get(symbol);
                 if (declaration == null) {
                     builder.note("`" + name + "` is a symbol that this file defines");
                 } else {
-                    builder.secondary(declaration, "declared here");
+                    builder.secondary(declaration, symbol instanceof XiniSymbol.Constant ? "symbol defined here"
+                            : "declared here");
                 }
                 this.context.diagnostics().emit(builder.help("rename the import with `as`").build());
             }
             this.clashed = span;
             return false;
+        }
+
+        /**
+         * Returns the sites at which the file defines symbols, which are read only for a report.
+         *
+         * @return the span of the name by the name
+         */
+        @NotNull
+        private Map<String, Span> definitions() {
+            if (this.definitions == null) {
+                final SyntaxTree tree = this.context.get(XiniScriptQueries.SCRIPT_SYNTAX, this.file).tree();
+                this.definitions = tree == null ? Map.of() : ItemCollector.definitions(tree,
+                        this.context.get(XiniModelQueries.ACTIVE_ITEMS, this.file), this.context.cancellation());
+            }
+            return this.definitions;
         }
     }
 }
