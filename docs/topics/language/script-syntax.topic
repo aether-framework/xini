@@ -251,7 +251,7 @@
             types, such as <code>int</code> and <code>string</code>, stay reserved.</p>
         <p>The type of a key follows the same order, also when the scripts of the file do not run. Beside an own
             <code>struct List</code>, the key <code>ports: List&lt;int&gt;</code> is the error
-            <a href="value-and-type-diagnostics.topic" anchor="XINI1101"><code>XINI1101</code></a>, because the own type
+            <a href="syntax-diagnostics.topic" anchor="XINI1101"><code>XINI1101</code></a>, because the own type
             takes no arguments (<code>annotation.diagnostics#own-type-takes-no-arguments</code>). Write
             <code>ports: xini.prelude::List&lt;int&gt;</code> for a list. Messages use this path too when the plain
             name means a type of the file.</p>
