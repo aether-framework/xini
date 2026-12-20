@@ -76,6 +76,8 @@ final class SyntaxPaint {
      * @param classifier the syntax classifier
      * @param secrets the masked ranges of the file
      * @param inactive the inactive branches of the document, ascending, in the coordinates of its text
+     * @param docs whether the version of the file reads documentation comments; otherwise one in a script is painted
+     *             as any other comment
      * @param sink the emission sink
      * @param cancellation request cancellation
      * @throws NullPointerException if an argument other than {@code range} is {@code null}
@@ -83,8 +85,8 @@ final class SyntaxPaint {
      */
     static void paint(@NotNull final SyntaxNode root, @Nullable final TextRange range,
                       @NotNull final TokenClassifier classifier, @NotNull final SecretView secrets,
-                      @NotNull final List<TextRange> inactive, @NotNull final HighlightSink sink,
-                      @NotNull final Cancellation cancellation) {
+                      @NotNull final List<TextRange> inactive, final boolean docs,
+                      @NotNull final HighlightSink sink, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(classifier, "classifier");
         Objects.requireNonNull(secrets, "secrets");
@@ -101,7 +103,7 @@ final class SyntaxPaint {
                     cancellation.checkCancelled();
                 }
                 final int end = position + trivia.text().length();
-                piece(position, end, trivia.kind(), range, classifier, secrets, sink);
+                piece(position, end, trivia.kind(), range, classifier, secrets, docs, sink);
                 position = end;
             }
             final int tokenEnd = position + green.tokenText().length();
@@ -119,7 +121,7 @@ final class SyntaxPaint {
             } else if (token.kind().equals(XiniKind.AT.kind())) {
                 semantic(position, tokenEnd, HighlightKind.OPERATOR, 0, range, secrets, sink);
             } else {
-                piece(position, tokenEnd, token.kind(), range, classifier, secrets, sink);
+                piece(position, tokenEnd, token.kind(), range, classifier, secrets, docs, sink);
             }
             position = tokenEnd;
             for (final GreenTrivia trivia : green.trailingTrivia()) {
@@ -127,7 +129,7 @@ final class SyntaxPaint {
                     cancellation.checkCancelled();
                 }
                 final int end = position + trivia.text().length();
-                piece(position, end, trivia.kind(), range, classifier, secrets, sink);
+                piece(position, end, trivia.kind(), range, classifier, secrets, docs, sink);
                 position = end;
             }
             token = token.nextToken();
@@ -292,12 +294,19 @@ final class SyntaxPaint {
      * @param range the request range, or {@code null}
      * @param classifier the syntax classifier
      * @param secrets the masked ranges of the file
+     * @param docs whether a documentation comment of a script is painted as one
      * @param sink the emission sink
      */
     private static void piece(final int start, final int end, @NotNull final SyntaxKind kind,
                               @Nullable final TextRange range, @NotNull final TokenClassifier classifier,
-                              @NotNull final SecretView secrets, @NotNull final HighlightSink sink) {
+                              @NotNull final SecretView secrets, final boolean docs,
+                              @NotNull final HighlightSink sink) {
         if (start == end || range != null && (start >= range.end() || end <= range.start())) {
+            return;
+        }
+        if (kind.equals(XiniKind.DOC_LINE.kind()) || kind.equals(XiniKind.INNER_DOC_LINE.kind())
+                || docs && kind.equals(XiniKind.DOC_COMMENT.kind())) {
+            semantic(start, end, HighlightKind.COMMENT, HighlightModifier.DOCUMENTATION.mask(), range, secrets, sink);
             return;
         }
         final HighlightKind highlight = classifier.classify(kind);

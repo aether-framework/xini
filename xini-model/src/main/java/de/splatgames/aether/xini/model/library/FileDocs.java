@@ -37,8 +37,9 @@ import java.util.Objects;
  * <h2>Contract</h2>
  *
  * <p>Only lines that the lexer took as documentation are read, so a tree that was parsed without documentation comments
- * has none, whatever its comments look like. The texts are split into description and tags like those of a library
- * file. The ranges of the examples are positions in the parsed file.
+ * has none, whatever its comments look like. The exception is the tree of a script, where {@code ///} lines are
+ * documentation in every version; a caller that shows them checks the version of the file. The texts are split into
+ * description and tags like those of a library file. The ranges of the examples are positions in the parsed file.
  *
  * <p>The result repeats what the author of the file wrote. A doc comment of a {@code secret} key may contain the value
  * of the key, so a caller that shows the text masks it first.
@@ -89,7 +90,7 @@ public final class FileDocs {
                 emptyLine = true;
             } else if (kind != XiniKind.WHITESPACE) {
                 emptyLine = false;
-                if (kind == XiniKind.DOC_LINE) {
+                if (kind == XiniKind.DOC_LINE || kind == XiniKind.DOC_COMMENT) {
                     lines.add(line(trivia));
                 }
             }

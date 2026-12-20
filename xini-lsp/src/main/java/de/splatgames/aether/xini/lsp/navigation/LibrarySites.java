@@ -211,7 +211,8 @@ final class LibrarySites {
         final Cancellation cancellation = context.cancellation();
         final SyntaxNode root = this.document.root();
         SyntaxPaint.paint(root, range, XiniHighlighting.CLASSIFIER,
-                SecretView.ofSyntax(this.document.unit().id(), root, cancellation), List.of(), sink, cancellation);
+                SecretView.ofSyntax(this.document.unit().id(), root, cancellation), List.of(), true, sink,
+                cancellation);
         int steps = 0;
         for (final Name name : this.names) {
             if (++steps % POLL_INTERVAL == 0) {

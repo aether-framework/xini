@@ -1,0 +1,175 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.internal;
+
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.model.library.LibraryDoc;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+
+/**
+ * Verifies that the documentation of an ordinary file is shown with its form and without anything that acts.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@Timeout(value = 60, unit = TimeUnit.SECONDS)
+final class StrangerMarkdownTest {
+
+    @Test
+    @DisplayName("the documentation of a file has the order of the library and ends with the version")
+    void documentationHasAllParts() {
+        assertThat(LibraryMarkdown.documentation(doc("""
+                /// The **port** of the [List::len] server.
+                ///
+                /// - one `a b`
+                ///
+                /// ```
+                /// port = 8080
+                /// ```
+                /// @param a the `b|c` of <b>
+                /// @return the [site](https://example.org/x)
+                /// @trap XINI3004 when it is wrong
+                /// @see the `docs`
+                /// @since 2.3
+                /// @author Ada *L* <https://example.org/ada>
+                """))).isEqualTo("""
+                The **port** of the `List::len` server.
+
+                - one `a b`
+
+                ```xini
+                port = 8080
+                ```
+
+                **Parameters**
+
+                - `a`: the `b|c` of \\<b>
+
+                **Returns** the [site](<https://example.org/x>)
+
+                **Traps**
+
+                - `XINI3004` when it is wrong
+
+                **See also** `` the `docs` ``
+
+                **Author** [Ada \\*L\\*](<https://example.org/ada>)
+
+                **Since** 2.3""");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("only web and mail addresses are links, and neither HTML nor an image acts")
+    @CsvSource(quoteCharacter = '~', delimiter = ';', value = {
+            "[a](https://x.org/b_(c));[a](<https://x.org/b_(c)>)",
+            "[a](mailto:a@x.org);[a](<mailto:a@x.org>)",
+            "[a](command:run);\\[a](command\\:run)",
+            "[a](javascript:alert(1));\\[a](javascript\\:alert(1))",
+            "[a](JaVaScRiPt:x);\\[a](JaVaScRiPt\\:x)",
+            "[a](file:///etc/passwd);\\[a](file\\:///etc/passwd)",
+            "[a](b.md);\\[a](b.md)",
+            "[a]: command:x;\\[a]: command\\:x",
+            "[a][b];\\[a]`b`",
+            "![a](https://x.org/p.png);[a](<https://x.org/p.png>)",
+            "![a](data:x);\\!\\[a](data\\:x)",
+            "<img src=x>;\\<img src=x>",
+            "<https://x.org>;<https://x.org>",
+            "<command:x>;\\<command\\:x>",
+            "see ftp://x.org now;see ftp\\://x.org now",
+            "see https://x.org now;see https://x.org now",
+            "``a` <img>`;\\`\\`a`<img>`",
+            "`` <img>` ``[List];`` <img>` `` `List`",
+            "| `a | <img>` |;| a \\| \\<img\\> |",
+            "\\`<img>\\`;\\`\\<img>\\`",
+            "[x] no box;`x` no box",
+            "- [x] done;- [x] done"})
+    void nothingActs(@NotNull final String written, @NotNull final String shown) {
+        assertThat(StrangerMarkdown.line(written)).isEqualTo(shown);
+    }
+
+    @Test
+    @DisplayName("an address hidden behind a character reference is no link")
+    void characterReferences() {
+        assertThat(StrangerMarkdown.line("[a](&#106;avascript:x)")).isEqualTo("\\[a](&#106;avascript\\:x)");
+    }
+
+    @Test
+    @DisplayName("a code block ends where its fence says, whatever its text holds and whether it is closed")
+    void codeBlocksAreContained() {
+        assertThat(StrangerMarkdown.description("~~~ sh onload=x\n```\n<img>\n~~~\n<b>\n\n    <i>\n```\n<u>"))
+                .isEqualTo("````sh\n```\n<img>\n````\n\\<b>\n\n```\n<i>\n```\n```xini\n<u>\n```");
+        assertThat(StrangerMarkdown.description("- a ` b\n\n- <img> `")).doesNotContain("\n- <img>");
+        assertThat(StrangerMarkdown.description("``` a`b\n<img>")).isEqualTo("\\`\\`\\` a\\`b\n\\<img>");
+    }
+
+    @Test
+    @DisplayName("a hidden piece is shown as three stars in text, code, names and authors")
+    void hiddenPiecesAreStars() {
+        assertThat(LibraryMarkdown.documentation(doc("""
+                /// a \uE000 b `x \uE000` [c](https://x.org/\uE000)
+                ///
+                ///     \uE000
+                /// @author Ada \uE000
+                """))).isEqualTo("""
+                a \\*\\*\\* b `x ***` \\[c](https://x.org/\\*\\*\\*)
+
+                ```
+                ***
+                ```
+
+                **Author** Ada \\*\\*\\*""");
+    }
+
+    @Test
+    @DisplayName("long texts of one mark are rendered in linear time and without deep recursion")
+    void longTexts() {
+        for (final String piece : new String[] {"`", "[", "![", "<", "a::", "[a](https://x/()", "\\", "` `` ", "(",
+                "a:"}) {
+            final String text = piece.repeat(50_000);
+            assertThat(StrangerMarkdown.line(text)).as(piece).isNotEmpty();
+            assertThat(StrangerMarkdown.description("[" + text + "](https://x/" + text + ")\n" + text)).as(piece)
+                    .isNotEmpty();
+        }
+        assertThat(StrangerMarkdown.line("")).isEmpty();
+        assertThatNullPointerException().isThrownBy(() -> StrangerMarkdown.line(null)).withMessage("text");
+        assertThatNullPointerException().isThrownBy(() -> StrangerMarkdown.description(null)).withMessage("markdown");
+        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.documentation(null)).withMessage("doc");
+    }
+
+    /**
+     * Reads a doc comment.
+     *
+     * @param comment the comment with its marks
+     * @return the documentation
+     */
+    @NotNull
+    private static LibraryDoc doc(@NotNull final String comment) {
+        final String text = comment + "fn f() -> int\n";
+        return LibraryDoc.of(text, TextRange.of(comment.length(),
+                text.length() - 1));
+    }
+}

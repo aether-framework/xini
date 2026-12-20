@@ -20,6 +20,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Arrays;
@@ -133,13 +134,16 @@ class XiniDocCommentsTest {
     }
 
     @Test
-    @DisplayName("reads the comments of the header in a library text only, up to the first other line")
+    @DisplayName("reads the comments of the header in a library text and from version 1.1 on, up to the first other line")
     void readsHeader() {
         final String text = "#xini 1.1\n//! One.\n//!\n\n//! Two.\n#module xini.x\nscript {\n//! no\n}\n";
 
         assertEquals(List.of("//! One.\n//!", "//! Two."), found(text, true));
-        assertEquals(List.of(), found(text));
+        assertEquals(List.of("//! One.\n//!", "//! Two."), found(text));
+        assertEquals(List.of(), found(text.replace("1.1", "1.0")));
         assertEquals(List.of(), found("[a]\n//! no\n", true));
+        assertEquals(List.of(), found("#xini 1.1\n[a]\n//! no = {\n"));
+        assertEquals(List.of("/// Key."), found("#xini 1.1\n/// Key.\n//! no\na = 1\n"));
     }
 
     @Test
@@ -159,6 +163,74 @@ class XiniDocCommentsTest {
                     }
                 }
                 """));
+    }
+
+    @Test
+    @DisplayName("from version 1.1 on, a comment belongs to the section, key, unit, function or name behind it")
+    void findsConfigurationOwners() {
+        assertEquals(List.of("secret [server]", "secret port: int = 8080 # x",
+                "unit Ticks: long {\n  /// One.\n  t = 1,\n  /// Many.\n  /// More.\n  sec = 20t\n}", "t = 1",
+                "sec = 20t", "#define NAME 1", "hosts = [\n  /// no\n  \"a ]\"\n]", "fn f() -> int { 1 }",
+                "fn g() -> int = 2", "fn h() { }"), owners("""
+                #xini 1.1
+                /// Section.
+                secret [server]
+                /// Key.
+                  ; between
+                  secret port: int = 8080 # x \s
+                /// Unit.
+                unit Ticks: long {
+                  /// One.
+                  t = 1,
+                  /// Many.
+                  /// More.
+                  sec = 20t
+                }
+                /// Define.
+                #define NAME 1
+                /// List.
+                hosts = [
+                  /// no
+                  "a ]"
+                ] ; rest
+                /// Function.
+                fn f() -> int { 1 }
+                /// Line.
+                fn g() -> int = 2
+                script {
+                  /// In a script.
+                  fn h() { }
+                }
+                """, false));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\na = 1", " \t\na = 1", "#include \"b.xini\"\na = 1", "#if X\na = 1\n#endif",
+        "#module m", "script { }", "script {\nfn f() { }\n}", "", "/// Second.\n\nb = 1"})
+    @DisplayName("a blank line, a directive, a script and the end of the file take no comment")
+    void findsNoConfigurationOwner(@NotNull final String rest) {
+        assertEquals(List.of("-"), owners("#xini 1.1\n/// Lost.\n" + rest, false));
+        assertEquals(List.of("-"), owners(("#xini 1.1\n/// Lost.\n" + rest).replace("\n", "\r\n"), false));
+    }
+
+    @Test
+    @DisplayName("an ordinary comment that looks like a directive does not separate a comment from its key")
+    void readsPlainComments() {
+        assertEquals(List.of("a = 1"), owners("#xini 1.1\n/// A.\n#includes\n# text\na = 1", false));
+        assertEquals(List.of("-", "b = 2"), owners("#xini 1.1\nunit T {\n/// Lost.\n\na = 1,\n/// B.\nb = 2 }",
+                false));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"#xini 1.1, 1", "#xini\\t2 , 1", "#xini 1.10, 1", "#!/bin/x\\n#xini 1.1, 1", "\uFEFF#xini 1.1, 1",
+        "#xini 1, 0", "#xini 1.0, 0", "#xini, 0", "#xini 1.1 x, 0", "#xini 1.01, 0", "#xini 0.9, 0", "#xini(1.1), 0",
+        "; x\\n#xini 1.1, 0", "#xini 1.1.1, 0"})
+    @DisplayName("the first line decides whether the configuration has documentation comments")
+    void readsVersion(@NotNull final String marker, final int count) {
+        final String start = marker.replace("\\n", "\n").replace("\\t", "\t");
+
+        assertEquals(count, found(start + "\n/// A.\na = 1\n").size());
+        assertEquals(0, found(start + "\n/// A.\na = 1\n", true).size());
     }
 
     @Test
@@ -200,7 +272,10 @@ class XiniDocCommentsTest {
 
         assertEquals(Arrays.asList("1.0", "1.1", null, null), XiniDocComments.scan(text, true, null, () -> { }).stream()
                 .map(XiniDocComments.Comment::since).toList());
-        assertEquals(Arrays.asList(null, null, null), XiniDocComments.scan(text, false, null, () -> { }).stream()
+        assertEquals(Arrays.asList(null, null, null, null), XiniDocComments.scan(text, false, null, () -> { }).stream()
+                .map(XiniDocComments.Comment::since).toList());
+        assertEquals(Arrays.asList(null, null, null), XiniDocComments.scan(text.replace("#xini 1.1", "#xini 1"), false,
+                null, () -> { }).stream()
                 .map(XiniDocComments.Comment::since).toList());
     }
 
@@ -231,9 +306,21 @@ class XiniDocCommentsTest {
         final String text = "\uFEFF#xini 1\n//! H\nunit T: long { t = 1 }\na = \"\\\"\" \nb = [${ 1 }, '''x''']\nscript {\n"
                 + "  /// A \uD83D\uDE00\n  #[x(\"y\")]\n  fn f(a: int) -> string { \"\\{ f(1) } \\\\\" /* /* */ */ }\n"
                 + "  const B = \"\"\"\n \\{ 1 } \"\"\";\n}\ncheck c = 1 < 2\n";
+        checkBeginnings(text, true);
+        checkBeginnings("#xini 1.1\n//! H\n/// D\n#define A 1\n/// U\nunit T: long {\n/// t\n t = 1,\n/// s\n s = 2t }\n"
+                + "/// K\nk = [\n/// no\n{ a = \"\\\"\" } ]\n/// F\nfn f() = ${\n/// v\n1 }\n/// S\n[s] \n/// E", false);
+    }
+
+    /**
+     * Reads every beginning of a text and checks the ranges of what is found.
+     *
+     * @param text complete text
+     * @param library whether the text is read by the rules of the library
+     */
+    private static void checkBeginnings(@NotNull final String text, final boolean library) {
         for (int end = 0; end <= text.length(); end++) {
             final int length = end;
-            for (final XiniDocComments.Comment comment : XiniDocComments.scan(text.substring(0, end), true, null,
+            for (final XiniDocComments.Comment comment : XiniDocComments.scan(text.substring(0, end), library, null,
                     () -> { })) {
                 assertTrue(comment.start() < comment.end() && comment.end() <= length, comment.toString());
                 assertTrue(comment.ownerStart() < 0 || comment.end() < comment.ownerStart()
@@ -327,7 +414,19 @@ class XiniDocCommentsTest {
      */
     @NotNull
     private static List<String> owners(@NotNull final String text) {
-        return XiniDocComments.scan(text, true, null, () -> { }).stream().map(comment -> comment.ownerStart() < 0 ? "-"
+        return owners(text, true);
+    }
+
+    /**
+     * Returns what the comments of a text belong to.
+     *
+     * @param text complete text
+     * @param library whether the text is read by the rules of the library
+     * @return the text of each declaration, {@code -} for none
+     */
+    @NotNull
+    private static List<String> owners(@NotNull final String text, final boolean library) {
+        return XiniDocComments.scan(text, library, null, () -> { }).stream().map(comment -> comment.ownerStart() < 0 ? "-"
                 : text.substring(comment.ownerStart(), comment.ownerEnd())).toList();
     }
 }

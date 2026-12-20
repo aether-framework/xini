@@ -56,6 +56,7 @@ class XiniColorsTest {
             string    |                      | XINI_STRING
             number    |                      | XINI_NUMBER
             comment   |                      | XINI_COMMENT
+            comment   | documentation        | XINI_DOC_COMMENT
             operator  |                      | XINI_OPERATOR
             unit      |                      | XINI_UNIT
             unit      | declaration          | XINI_UNIT
@@ -113,7 +114,7 @@ class XiniColorsTest {
             assertTrue(names.add(key.getExternalName()), "duplicate " + key.getExternalName());
             assertNotNull(key.getFallbackAttributeKey(), key.getExternalName());
         }
-        assertEquals(26, names.size());
+        assertEquals(27, names.size());
     }
 
     @ParameterizedTest(name = "{0} -> {1} -> {2}")
@@ -129,6 +130,7 @@ class XiniColorsTest {
             XINI_NUMBER               | JAVA_NUMBER                   | DEFAULT_NUMBER
             XINI_UNIT                 | STATIC_FINAL_FIELD_ATTRIBUTES | STATIC_FIELD_ATTRIBUTES
             XINI_COMMENT              | JAVA_LINE_COMMENT             | DEFAULT_LINE_COMMENT
+            XINI_DOC_COMMENT          | JAVA_DOC_COMMENT              | DEFAULT_DOC_COMMENT
             XINI_OPERATOR             | JAVA_OPERATION_SIGN           | DEFAULT_OPERATION_SIGN
             XINI_FUNCTION_DECLARATION | METHOD_DECLARATION_ATTRIBUTES | DEFAULT_FUNCTION_DECLARATION
             XINI_FUNCTION_CALL        | METHOD_CALL_ATTRIBUTES        | DEFAULT_FUNCTION_CALL

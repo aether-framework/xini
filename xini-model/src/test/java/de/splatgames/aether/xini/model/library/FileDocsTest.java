@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.xini.syntax.ScriptStructure;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -99,6 +100,16 @@ class FileDocsTest {
         assertThat(function.returns()).isEqualTo("it");
     }
 
+    @Test
+    @DisplayName("a function in a script has the doc lines above it")
+    void readsScriptItems() {
+        final LibraryDoc function = of("#scripts allow\nscript {\n    /// G.\n    /// @return it\n"
+                + "    fn g() -> long { 1 }\n}\n", XiniKind.FN_DECL, 0);
+        assertThat(function).isNotNull();
+        assertThat(function.summary()).isEqualTo("G.");
+        assertThat(function.returns()).isEqualTo("it");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r\n", "\r"})
     @DisplayName("every line end separates doc lines")
@@ -168,7 +179,8 @@ class FileDocsTest {
      */
     @NotNull
     private static SyntaxTree parse(@NotNull final String text) {
-        return XiniLanguage.xini(XiniParseOptions.defaults().withDocComments(true))
+        return XiniLanguage.xini(XiniParseOptions.defaults().withDocComments(true)
+                .withScriptStructure(ScriptStructure.STRUCTURED))
                 .parse(unit(text)).tree();
     }
 

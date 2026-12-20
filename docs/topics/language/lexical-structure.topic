@@ -48,9 +48,10 @@
     <chapter title="Documentation comments" id="documentation-comments">
         <p>In a file with <code>#xini 1.1</code>, a line that starts with <code>///</code> documents the declaration on
             the line after it. That declaration is a key, a section header, a unit, a unit member, a script function
-            or a <code>#define</code>. A line that starts
-            with <code>//!</code> documents the file and stands in the header, before the first key or section, before every
-            <code>///</code> line and outside every <code>#if</code>. Such lines change no value.</p>
+            or a <code>#define</code>.</p>
+        <p>A line that starts with <code>//!</code> documents the file. It stands in the header, before
+            the first key or section, before every <code>///</code> line and outside every <code>#if</code>. Neither
+            form changes a value.</p>
         <code-block lang="ini" src="samples/lg-lexical-documented-file.xini"/>
         <p>The following table lists the rules. Every case is in <code>docs</code>.</p>
         <table>

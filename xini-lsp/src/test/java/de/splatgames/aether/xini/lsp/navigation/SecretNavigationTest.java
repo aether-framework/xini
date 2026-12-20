@@ -89,7 +89,10 @@ final class SecretNavigationTest {
             "#xini 1\nsecret [db]\npw = \"" + MARKER + "\"\n",
             "#xini 1\n#scripts allow\nsecret k = ${ \"" + MARKER + "\" }\n",
             "#xini 1\nsecret password " + MARKER + "\n",
-            "#xini 1\nsecret p = [\"a\", \"" + MARKER + "\"]\nsecret q = p\n");
+            "#xini 1\nsecret p = [\"a\", \"" + MARKER + "\"]\nsecret q = p\n",
+            "#xini 1.1\n//! Never " + MARKER + ".\n#module 'shop.main'\n/// Not " + MARKER + " or *" + MARKER + "*.\n"
+                    + "///\n/// @author " + MARKER + " <https://example.org/" + MARKER + ">\nsecret p = \"" + MARKER
+                    + "\"\n/// As " + MARKER + ".\nq = 1\n");
 
     @Test
     @DisplayName("a secret key shows a mask as value, a plain key its value")

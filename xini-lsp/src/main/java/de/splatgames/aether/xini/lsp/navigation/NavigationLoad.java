@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
@@ -42,6 +43,7 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.ScriptSyntax;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
@@ -224,6 +226,38 @@ final class NavigationLoad implements AutoCloseable {
             this.indexes.broken.put(this.document, broken);
         }
         return broken;
+    }
+
+    /**
+     * Returns the secret values of the load, collecting them on first use.
+     *
+     * @return the texts that no documentation may show
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    SecretTexts secretTexts() {
+        SecretTexts texts = this.indexes.secrets;
+        if (texts == null) {
+            texts = SecretTexts.of(this.load);
+            this.indexes.secrets = texts;
+        }
+        return texts;
+    }
+
+    /**
+     * Hides the secret values of the load in the documentation of a field or variant.
+     *
+     * @param documentation the documentation as written, or {@code null}
+     * @return the text to show, or {@code null} for none
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    private String masked(@Nullable final String documentation) {
+        if (documentation == null) {
+            return null;
+        }
+        final String text = this.secretTexts().mask(documentation, false, this.cancellation());
+        return text == null ? null : text.replace(StrangerMarkdown.HIDDEN, XiniValue.MASK);
     }
 
     /**
@@ -487,7 +521,7 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Field candidate : fields) {
             if (candidate.name().equals(field.name())) {
                 return HoverText.field(field, owner, candidate.type().name(),
-                        ((Site.FieldName) declaration).documentation(), line);
+                        this.masked(((Site.FieldName) declaration).documentation()), line);
             }
         }
         return null;
@@ -512,7 +546,7 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Variant candidate : type.variants()) {
             if (candidate.name().equals(variant.name())) {
                 return HoverText.variant(owner + "::" + candidate.name() + payload(candidate), owner,
-                        this.variantDocumentation(declaration), declaration.file(), line);
+                        this.masked(this.variantDocumentation(declaration)), declaration.file(), line);
             }
         }
         return this.itemHover(variant.item());
@@ -743,6 +777,12 @@ final class NavigationLoad implements AutoCloseable {
          * The elements with a syntax error by file.
          */
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
+
+        /**
+         * The secret values of all files, or {@code null} until they are asked for.
+         */
+        @Nullable
+        private SecretTexts secrets;
 
         /**
          * Creates an empty set of indexes.

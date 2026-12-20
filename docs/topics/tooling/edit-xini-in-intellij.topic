@@ -71,7 +71,10 @@
             <a href="connect-an-editor-to-the-language-server.topic" anchor="features">what the server offers</a>
             lists every feature. The IDE shows the structure in the <control>Structure</control> tool window and the
             breadcrumbs. Reformat code formats the whole file or a selection.</p>
-        <p>The IDE can show the <code>///</code> comments in scripts as formatted text, as it does for Java. Click the icon
+        <p>The IDE can show the <code>///</code> comments in scripts as formatted text, as it does for Java. In a file
+            with <code>#xini 1.1</code>, this covers every
+            <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a>: the
+            <code>//!</code> lines of the file and the <code>///</code> lines of keys, sections and units. Click the icon
             beside a comment to switch between text and rendered view, or turn on
             <control>Render documentation comments</control> under
             <control>Settings | Editor | General | Appearance</control> for all files. The tags <code>@author</code> and
