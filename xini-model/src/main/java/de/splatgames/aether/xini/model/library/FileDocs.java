@@ -1,0 +1,147 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.model.library;
+
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Reads the documentation comments of a file from its syntax tree.
+ *
+ * <h2>Contract</h2>
+ *
+ * <p>Only lines that the lexer took as documentation are read, so a tree that was parsed without documentation comments
+ * has none, whatever its comments look like. The texts are split into description and tags like those of a library
+ * file. The ranges of the examples are positions in the parsed file.
+ *
+ * <p>The result repeats what the author of the file wrote. A doc comment of a {@code secret} key may contain the value
+ * of the key, so a caller that shows the text masks it first.
+ *
+ * <p>The methods report no error and accept the tree of a broken file.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ * @see LibraryDoc
+ */
+@ApiStatus.Internal
+public final class FileDocs {
+
+    /**
+     * Number of characters of a documentation mark.
+     */
+    private static final int MARK_LENGTH = 3;
+
+    /**
+     * Prevents instantiation.
+     */
+    private FileDocs() {
+    }
+
+    /**
+     * Reads the doc comment of a declaration: the {@code ///} lines above its first token that no blank line separates
+     * from it.
+     *
+     * @param declaration node of a property, a section, a unit, a script declaration or a {@code #define}
+     * @return the doc comment, or {@code null} when there is no such line
+     * @throws NullPointerException if {@code declaration} is {@code null}
+     */
+    @Nullable
+    @Contract(pure = true)
+    public static LibraryDoc of(@NotNull final SyntaxNode declaration) {
+        final SyntaxToken first = Objects.requireNonNull(declaration, "declaration").firstToken();
+        if (first == null) {
+            return null;
+        }
+        final List<LibraryDocReader.Line> lines = new ArrayList<>();
+        boolean emptyLine = true;
+        for (final SyntaxTrivia trivia : first.leadingTrivia()) {
+            final XiniKind kind = XiniKind.of(trivia.kind());
+            if (kind == XiniKind.NEWLINE) {
+                if (emptyLine) {
+                    lines.clear();
+                }
+                emptyLine = true;
+            } else if (kind != XiniKind.WHITESPACE) {
+                emptyLine = false;
+                if (kind == XiniKind.DOC_LINE) {
+                    lines.add(line(trivia));
+                }
+            }
+        }
+        return lines.isEmpty() ? null : LibraryDocReader.read(lines);
+    }
+
+    /**
+     * Reads the doc comment of a file: the {@code //!} lines above its first line that is neither a comment nor a
+     * directive.
+     *
+     * @param tree tree of the file
+     * @return the doc comment, or {@code null} when the header has no such line
+     * @throws NullPointerException if {@code tree} is {@code null}
+     */
+    @Nullable
+    @Contract(pure = true)
+    public static LibraryDoc file(@NotNull final SyntaxTree tree) {
+        final List<LibraryDocReader.Line> lines = new ArrayList<>();
+        boolean lineStart = true;
+        for (final SyntaxToken token : Objects.requireNonNull(tree, "tree").root().descendantTokens()) {
+            for (final SyntaxTrivia trivia : token.leadingTrivia()) {
+                final XiniKind kind = XiniKind.of(trivia.kind());
+                lineStart |= kind == XiniKind.NEWLINE;
+                if (kind == XiniKind.INNER_DOC_LINE) {
+                    lines.add(line(trivia));
+                }
+            }
+            if (lineStart && !XiniKindSets.DIRECTIVE_KEYWORDS.contains(token.kind())) {
+                break;
+            }
+            lineStart = false;
+            for (final SyntaxTrivia trivia : token.trailingTrivia()) {
+                lineStart |= XiniKind.of(trivia.kind()) == XiniKind.NEWLINE;
+            }
+        }
+        return lines.isEmpty() ? null : LibraryDocReader.read(lines);
+    }
+
+    /**
+     * Takes the mark and one blank behind it from a documentation line.
+     *
+     * @param trivia documentation line
+     * @return the line for the reader
+     */
+    @NotNull
+    private static LibraryDocReader.Line line(@NotNull final SyntaxTrivia trivia) {
+        final String text = trivia.text();
+        final boolean blank = text.length() > MARK_LENGTH
+                && (text.charAt(MARK_LENGTH) == ' ' || text.charAt(MARK_LENGTH) == '\t');
+        final int content = blank ? MARK_LENGTH + 1 : MARK_LENGTH;
+        return new LibraryDocReader.Line(text.substring(content), trivia.range().start() + content,
+                trivia.range().end());
+    }
+}

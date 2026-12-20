@@ -1108,7 +1108,7 @@ class DiagnosticCodeRegistryTest {
             final DeclaredIds syntax = new DeclaredIds(
                     "xini-syntax/target/classes/de/splatgames/aether/xini/syntax/diagnostic/XiniOtherCodes.class",
                     "xini-syntax", "de.splatgames.aether.xini.syntax.diagnostic.XiniOtherCodes",
-                    List.of("XINI3001", "XINI0100", "AN0001", "XINI12"));
+                    List.of("XINI3001", "XINI0250", "AN0001", "XINI12"));
             final DeclaredIds format = new DeclaredIds(
                     "xini-format/target/classes/de/splatgames/aether/xini/format/diagnostic/XiniFormatCodes.class",
                     "xini-format", "de.splatgames.aether.xini.format.diagnostic.XiniFormatCodes",
@@ -1125,7 +1125,7 @@ class DiagnosticCodeRegistryTest {
                             + "its enum in CodeAllocations",
                     format.relativePath() + ": XINI7300 of " + format.binaryName()
                             + " lies in the block 7300-7999, which xini-format does not raise",
-                    syntax.relativePath() + ": XINI0100 of " + syntax.binaryName() + " lies in no topic block",
+                    syntax.relativePath() + ": XINI0250 of " + syntax.binaryName() + " lies in no topic block",
                     syntax.relativePath() + ": XINI3001 of " + syntax.binaryName()
                             + " lies in the block 3000-3999, which xini-syntax does not raise");
         }

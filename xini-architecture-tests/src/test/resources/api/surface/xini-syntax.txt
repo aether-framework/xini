@@ -102,12 +102,15 @@ experimental public final class de.splatgames.aether.xini.syntax.XiniParse @ApiS
 
 experimental public final class de.splatgames.aether.xini.syntax.XiniParseOptions @ApiStatus.Experimental
     public static method defaults(): XiniParseOptions
+    public method docComments(): boolean
     public method equals(@Nullable java.lang.Object): boolean
+    public method forVersion(LevelDetection): XiniParseOptions
     public method hashCode(): int
     public method limits(): SyntaxLimits
     public method profile(): de.splatgames.aether.xini.syntax.profile.XiniProfile
     public method scriptStructure(): ScriptStructure
     public method toString(): java.lang.String
+    public method withDocComments(boolean): XiniParseOptions
     public method withLimits(SyntaxLimits): XiniParseOptions
     public method withProfile(de.splatgames.aether.xini.syntax.profile.XiniProfile): XiniParseOptions
     public method withScriptStructure(ScriptStructure): XiniParseOptions
@@ -129,6 +132,16 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCode
     public method toString(): java.lang.String
     public static method valueOf(java.lang.String): XiniDirectiveCodes
     public static method values(): XiniDirectiveCodes[]
+
+stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant DANGLING_DOC
+    constant FILE_DOC_OUTSIDE_HEADER
+    constant SHARED_DOC_LINE
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniDocSyntaxCodes
+    public static method values(): XiniDocSyntaxCodes[]
 
 stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
     constant UNKNOWN_MODIFIER
@@ -365,6 +378,8 @@ experimental public enum de.splatgames.aether.xini.syntax.kind.XiniKind implemen
     constant INTERPOLATION_OPEN
     constant INTERPOLATION_CLOSE
     constant DOC_COMMENT
+    constant DOC_LINE
+    constant INNER_DOC_LINE
     constant KW_FN
     constant KW_CHECK
     constant KW_SCRIPT
@@ -633,6 +648,7 @@ experimental public final class de.splatgames.aether.xini.syntax.lex.XiniLexer i
     public method next(de.splatgames.aether.nodes.lex.LexContext): de.splatgames.aether.xini.syntax.kind.XiniKind
     public method toString(): java.lang.String
     public static method xini(): XiniLexer
+    public static method xiniDocs(): XiniLexer @ApiStatus.Internal
 
 experimental public sealed interface de.splatgames.aether.xini.syntax.lex.XiniMode extends de.splatgames.aether.nodes.lex.LexMode permits XiniMode$Line, XiniMode$SectionHeader, XiniMode$Value, XiniMode$Key, XiniMode$Directive, XiniMode$Type, XiniMode$Composite, XiniMode$Trailer, XiniMode$Script, XiniMode$Template, XiniMode$TupleIndex, XiniMode$Condition
 

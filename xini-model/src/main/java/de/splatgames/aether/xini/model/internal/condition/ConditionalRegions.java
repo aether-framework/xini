@@ -23,6 +23,8 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -122,7 +124,7 @@ public final class ConditionalRegions {
                     }
                     final ConditionalBranchView branch = branches.get(index);
                     ranges.add(TextRange.of(bodyStart(document, branch, branch.directive(), cancellation),
-                            branch.syntax().range().end()));
+                            bodyEnd(branch)));
                     visited++;
                 }
                 continue;
@@ -158,7 +160,7 @@ public final class ConditionalRegions {
             return branch.syntax().range().start();
         }
         final String text = document.unit().text().asString();
-        final int end = branch.syntax().range().end();
+        final int end = bodyEnd(branch);
         final int start = directive.syntax().range().end();
         for (int offset = start; offset < end; offset++) {
             if (((offset - start) & 1_023) == 0) {
@@ -170,6 +172,32 @@ public final class ConditionalRegions {
             }
             if (character == '\r') {
                 return offset + 1 < end && text.charAt(offset + 1) == '\n' ? offset + 2 : offset + 1;
+            }
+        }
+        return end;
+    }
+
+    /**
+     * Finds the end of a branch body including the documentation lines before its closing directive.
+     *
+     * <p>Such lines document nothing and belong to the token of the next directive, so the branch node ends before
+     * them. Other comments there stay outside the body.
+     *
+     * @param branch conditional branch
+     * @return end of the last documentation line before the next directive, or the end of the branch node without one
+     */
+    static int bodyEnd(@NotNull final ConditionalBranchView branch) {
+        final SyntaxNode node = branch.syntax();
+        int end = node.range().end();
+        final SyntaxToken last = node.lastToken();
+        final SyntaxToken next = last == null ? null : last.nextToken();
+        if (next == null) {
+            return end;
+        }
+        for (final SyntaxTrivia trivia : next.leadingTrivia()) {
+            final XiniKind kind = XiniKind.of(trivia.kind());
+            if (kind == XiniKind.DOC_LINE || kind == XiniKind.INNER_DOC_LINE) {
+                end = Math.max(end, trivia.range().end());
             }
         }
         return end;

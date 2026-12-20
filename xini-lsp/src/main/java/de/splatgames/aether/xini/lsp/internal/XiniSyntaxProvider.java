@@ -38,7 +38,8 @@ import java.util.Set;
 /**
  * Parses editor documents at the level selected by their marker and URI.
  *
- * <p>The provider keeps one immutable language instance per level and parses the source unit supplied by the IDE host.
+ * <p>The provider keeps one immutable language instance per level, and one more for the versions that have
+ * documentation comments, and parses the source unit supplied by the IDE host.
  * A provider that reports diagnostics emits parse and level-detection diagnostics unchanged except that a
  * missing-delimiter argument is masked when secret-modifier recovery makes the apparent key ambiguous. The registered
  * editor features use a provider that reports nothing, because the XINI model reports the same findings with
@@ -72,6 +73,12 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
     private final XiniLanguage xini;
 
     /**
+     * Configured XINI-level parser of the files whose version has documentation comments.
+     */
+    @NotNull
+    private final XiniLanguage xiniDocs;
+
+    /**
      * Whether parse and level-detection diagnostics are emitted to the host.
      */
     private final boolean reportDiagnostics;
@@ -96,7 +103,8 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
     public XiniSyntaxProvider(@NotNull final XiniParseOptions options, final boolean reportDiagnostics) {
         final XiniParseOptions checked = Objects.requireNonNull(options, "options");
         this.ini = XiniLanguage.of(XiniLevel.INI, checked);
-        this.xini = XiniLanguage.of(XiniLevel.XINI, checked);
+        this.xini = XiniLanguage.of(XiniLevel.XINI, checked.withDocComments(false));
+        this.xiniDocs = XiniLanguage.of(XiniLevel.XINI, checked.withDocComments(true));
         this.reportDiagnostics = reportDiagnostics;
     }
 
@@ -129,7 +137,8 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
 
         final LevelDetection detection = XiniLanguage.detectLevel(text, null, text.name());
         final XiniLanguage language = LibraryDocuments.isLibraryName(text.name()) ? XiniLanguage.library()
-                : detection.level() == XiniLevel.XINI ? this.xini : this.ini;
+                : detection.level() == XiniLevel.INI ? this.ini
+                : this.xini.options().forVersion(detection).docComments() ? this.xiniDocs : this.xini;
         final XiniParse result = language.parse(unit, cancellation);
         if (!this.reportDiagnostics) {
             return new ParsedFile(text, result.tree());

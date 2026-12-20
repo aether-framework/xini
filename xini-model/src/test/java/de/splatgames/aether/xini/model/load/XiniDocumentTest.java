@@ -128,6 +128,24 @@ class XiniDocumentTest {
     }
 
     @Test
+    @DisplayName("an edited version decides anew about documentation comments")
+    void editedVersionDecidesAboutDocumentation() {
+        final XiniDocument old = XiniDocument.parse("app.xini", "#xini 1.0\n/// d\nk = 1\n");
+        final XiniDocument raised = old.withText("#xini 1.1\n/// d\nk = 1\n", Cancellation.NONE);
+        final XiniDocument lowered = raised.withText(old.text(), Cancellation.NONE);
+        final XiniDocument plain = raised.withText("/// d\nk = 1\n", Cancellation.NONE);
+
+        assertAll(
+                () -> assertThat(old.diagnostics().codeIds()).contains("XINI0029"),
+                () -> assertThat(old.options().docComments()).isFalse(),
+                () -> assertThat(raised.diagnostics()).isEmpty(),
+                () -> assertThat(raised.options().docComments()).isTrue(),
+                () -> assertThat(lowered.diagnostics().codeIds()).contains("XINI0029"),
+                () -> assertThat(lowered.options()).isEqualTo(old.options()),
+                () -> assertThat(plain.diagnostics().codeIds()).contains("XINI0029"));
+    }
+
+    @Test
     @DisplayName("edited loaded copies retain source and language choices")
     void retainsLoadedParseChoices() {
         final SourceText text = SourceText.of("app.ini", "[a.b]\r\nk=1\r\n", 3);

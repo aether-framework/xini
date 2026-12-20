@@ -91,10 +91,10 @@ refused security/secrets/computed-secret-text-mode	XINI4102
 refused security/secrets/dynamic-read-fails	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 670
+skipped load-errors 675
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 526
+written 531

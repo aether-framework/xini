@@ -1,0 +1,5 @@
+mem:/input.xini not_attempted
+  3 24+23 
+  7 75+1 c
+  8 77+0 first = true\n
+  10 102+23 

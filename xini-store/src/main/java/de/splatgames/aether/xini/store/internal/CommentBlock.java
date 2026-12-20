@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.store.internal;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
@@ -81,7 +82,7 @@ public final class CommentBlock {
     }
 
     /**
-     * Selects the first directly attached comment's introducer.
+     * Selects the introducer of the first directly attached comment that is no documentation.
      *
      * @param item target item
      * @param extent split source extent
@@ -100,7 +101,8 @@ public final class CommentBlock {
                 continue;
             }
             if (XiniKindSets.COMMENTS.registry().equals(piece.kind().registry())
-                    && XiniKindSets.COMMENTS.contains(piece.kind())) {
+                    && XiniKindSets.COMMENTS.contains(piece.kind())
+                    && !piece.kind().equals(XiniKind.DOC_LINE.kind())) {
                 return piece.text().startsWith("#") ? '#' : ';';
             }
         }

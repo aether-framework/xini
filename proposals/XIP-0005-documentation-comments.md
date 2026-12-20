@@ -102,7 +102,8 @@ write; the reader most needs to know what a key means, which values it takes and
 
 - **Two line forms, one for the whole language.** `///` documents the declaration on the next line; `//!` documents
   the file and stands in its header. Script code has used `///` since 0.1.0; the data level gains both forms at
-  version 1.1. At the data level both are errors at version 1.0, so no valid line changes its meaning.
+  version 1.1. At the data level a file at version 1.0 that holds such a line does not load, so no valid file
+  changes its meaning.
 - **Every declaration can be documented.** Keys, sections, quantity types and their units, data enums and their
   variants, restricted types and their facets, entry-form functions and checks, script items, methods, fields and
   variants, declared attributes, symbols, and the file or module. The intrinsics of the prelude are script items
@@ -734,9 +735,10 @@ maintainer's approval of the row:
   outcome, the standard library needs them from its first day, and the parts most likely to grow - tags, lints, the
   generator - change tools and never a load.
 - **What an older file sees.** A `///` or `//!` line at the data level of a `#xini 1` file is the error it is in
-  0.1.0 (`XINI0029`, `XINI1010` or `XINI1120` by position, probed), now with the added help "documentation comments
-  need `#xini 1.1`". Nothing changes silently. `///` in script code is valid at 1.0 and stays so; the language server
-  shows it, and the documentation check does not run.
+  0.1.0: `XINI0029` in key position, `XINI1011` as an element of a list, `XINI0031` or `XINI1010` in a map, and
+  `XINI1120` in a unit body. `XINI0029` gains a second help, "documentation comments need `#xini 1.1`"; the other
+  codes stay as they are, since their lines stand inside a value or a body. Nothing changes silently. `///` in script
+  code is valid at 1.0 and stays so; the language server shows it, and the documentation check does not run.
 - **The contract of minor versions holds.** Every line that is valid at version 1.0 keeps its meaning at 1.1. The
   data-level forms give meaning only to lines that are errors at 1.0. The one valid 1.0 form this proposal touches is
   `///` in script code: at 1.1 a misplaced one is a warning of the documentation check, never an error, and its text
@@ -751,15 +753,17 @@ maintainer's approval of the row:
 - **Files.** No file that loads in 0.1.0 changes its values, types, diagnostics or effects. At the data level every
   doc line is an error at version 1.0 in every position where it documents something (probed: in the header, before
   a section header, before a key, before a `#define`, after a blank line, inside a unit body, inside a list and a
-  map). After a bare value on the same line, `///` stays part of the value at every version.
+  map). In a list the parser accepts the line as bare text, and the load rejects it with `XINI1011`; `"/// text"` in
+  quotes is an element at every version. After a bare value on the same line, `///` stays part of the value at every
+  version.
 - **`INI-1`.** Untouched. At INI level a `///` or `//!` line is a key without a value (`XINI0022`), as `INI-1` rule 24
   specifies (probed: `//! file`, `[server]`, `/// Port`, `port = 1` gives the keys `"//! file"`, `server."/// Port"`
   and `server.port`). Doc comments exist at XINI level only, and no `INI-1` case changes.
 - **Script code.** The lexer's `DOC_COMMENT` is unchanged. A file at version 1.0 gains no diagnostic.
 - **Host loads.** A host load reports only `XINI0100` to `XINI0102`, in files at version 1.1, which 0.1.0 cannot
   load. The documentation check runs only when the host asks for it.
-- **Outputs.** The help of `XINI0029`, `XINI1010` and `XINI1120` gains the line "documentation comments need
-  `#xini 1.1`" when the offending line starts with `///` or `//!`. The code and severity stay; only the help grows.
+- **Outputs.** `XINI0029` gains a second help, "documentation comments need `#xini 1.1`", when the offending line
+  starts with `///` or `//!`. The code, the severity, the position and the first help stay.
 - **Tools.** Hover becomes Markdown for every file and shows prelude docs at every version. `xini check` reports doc
   lints for files at version 1.1; a 1.1 file that passed `xini check --werror` before its docs were written can fail
   it after. `xini format` indents doc lines.
@@ -807,7 +811,7 @@ diagnostics of the documentation check in the form of `diagnostics`.
 | Group / case | Expectation |
 |---|---|
 | `core/docs/syntax/forms` | `///`, `/// text`, `///text` and `//!` lines give the texts written, without one blank; `////` at the data level is `XINI0029` |
-| `core/docs/syntax/v10` | at version 1.0 each data-level position is the 0.1.0 error with the added help; `b = 8080 /// note` reads the text `8080 /// note` at 1.0 and 1.1 |
+| `core/docs/syntax/v10` | at version 1.0 each data-level position is the 0.1.0 error, `XINI0029` with the added help; `b = 8080 /// note` reads the text `8080 /// note` at 1.0 and 1.1 |
 | `core/docs/targets/data` | a doc comment before a key, a typed declaration, a computed key, a section header, an entry `fn`, a `check`, a `unit`, an `enum`, a `type` and an `attribute` declaration attaches to it |
 | `core/docs/targets/members` | a doc comment before a unit, a variant and a facet alone on the next line attaches to it; a second member on that line is `XINI0102` |
 | `core/docs/targets/symbol` | a doc comment before `#define FAST 1` documents `FAST`; before `#include` it is `XINI0100` |

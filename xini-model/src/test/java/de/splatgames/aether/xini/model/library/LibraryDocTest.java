@@ -175,10 +175,18 @@ class LibraryDocTest {
     }
 
     @Test
+    @DisplayName("the first since tag counts and its wrapped lines are joined")
+    void readsSince() {
+        assertThat(LibraryDoc.file("//! A.\n//! @since 1.2,\n//! in spring\n//! @since 3\n").since())
+                .isEqualTo("1.2, in spring");
+        assertThat(LibraryDoc.file("//! A.\n").since()).isNull();
+    }
+
+    @Test
     @DisplayName("a declaration or a file without a doc comment gives an empty doc")
     void readsNothing() {
         final LibraryDoc empty = new LibraryDoc("", "", null, Collections.emptyNavigableMap(), null,
-                Collections.emptyNavigableMap(), List.of(), List.of(), List.of());
+                Collections.emptyNavigableMap(), List.of(), null, List.of(), List.of());
 
         assertThat(LibraryDoc.of(PART, rangeOf("fn bare", ";"))).isEqualTo(empty);
         assertThat(LibraryDoc.of("", TextRange.empty(0))).isEqualTo(empty);
@@ -453,7 +461,7 @@ class LibraryDocTest {
         final SequencedMap<String, String> parameters = new LinkedHashMap<>(Map.of("z", "1"));
         parameters.put("a", "2");
         final LibraryDoc doc = new LibraryDoc("", "Text.", null, parameters, null, new LinkedHashMap<>(), List.of(),
-                List.of(), List.of());
+                null, List.of(), List.of());
         parameters.clear();
 
         assertThat(doc.parameters()).containsExactly(entry("z", "1"), entry("a", "2"));

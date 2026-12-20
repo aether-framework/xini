@@ -32,13 +32,24 @@ change what is marked experimental; each such change is listed here with the ste
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 
+📝 **Language**
+
+- Files with `#xini 1.1` can document themselves: `///` lines describe the key, section, unit, unit member, script
+  function or `#define` below them, and `//!` lines in the header describe the file. They change no value. Files with
+  `#xini 1` or `#xini 1.0` and plain INI files are read as before; the error `XINI0029` at such a line now also says
+  that documentation comments need `#xini 1.1`.
+- A `///` line that documents nothing is the error `XINI0100`, a `//!` line below the header `XINI0101`, and a `///`
+  line above two unit members on one line `XINI0102`.
+- The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key
+  or a section, its `///` lines go with it, whatever the comment policy says.
+
 📜 **Scripts**
 
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.
-- Nothing else changes with `#xini 1.1`. Interpolating a list, a struct or another value without a text form is still an
-  error, and so are the forms of the standard library files: `#[...]` attributes, `where` clauses, generic
+- Nothing else changes for scripts with `#xini 1.1`. Interpolating a list, a struct or another value without a text form
+  is still an error, and so are the forms of the standard library files: `#[...]` attributes, `where` clauses, generic
   declarations and declarations without a body.
 - The symbol `xini.minor` is `1` in a file with `#xini 1.1`, so `#if xini.minor >= 1` changes its result when you
   raise the header.
