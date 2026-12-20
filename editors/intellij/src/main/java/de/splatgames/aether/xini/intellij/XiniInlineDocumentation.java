@@ -155,7 +155,11 @@ public final class XiniInlineDocumentation implements InlineDocumentationProvide
         final List<Item> items = new ArrayList<>();
         for (final XiniDocComments.Comment comment : XiniDocComments.scan(snapshot, address != null || root != null,
                 inherited, ProgressManager::checkCanceled)) {
-            items.add(new Item(file, snapshot, comment));
+            // A comment without text is no item, so that its source stays visible.
+            if (!XiniDocHtml.render(snapshot, comment, (start, end) -> null, ProgressManager::checkCanceled)
+                    .isEmpty()) {
+                items.add(new Item(file, snapshot, comment));
+            }
         }
         return CachedValueProvider.Result.create(List.copyOf(items), dependencies);
     }

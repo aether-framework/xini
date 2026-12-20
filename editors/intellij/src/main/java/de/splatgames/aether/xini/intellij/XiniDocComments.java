@@ -96,6 +96,12 @@ final class XiniDocComments {
     private int position;
 
     /**
+     * Called at each line and now and then inside a long line; what it throws ends the work.
+     */
+    @NotNull
+    private Runnable checkpoint = () -> { };
+
+    /**
      * End of the last token of a script.
      */
     private int tokenEnd;
@@ -223,6 +229,7 @@ final class XiniDocComments {
      * @param checkpoint called again and again
      */
     private void read(@NotNull final Runnable checkpoint) {
+        this.checkpoint = checkpoint;
         this.skipMark();
         int steps = 0;
         while (this.position < this.text.length()) {
@@ -250,11 +257,11 @@ final class XiniDocComments {
         if (this.lineBreak()) {
             return;
         }
+        this.skipBlanks();
         if (this.header && this.library && this.at("//!")) {
             this.addComment(true);
             return;
         }
-        this.skipBlanks();
         final char first = this.peek(0);
         if (this.position == this.text.length() || isBreak(first)) {
             return;
@@ -447,6 +454,7 @@ final class XiniDocComments {
                 this.frames.removeLast();
                 return;
             } else {
+                this.checkLine();
                 this.position++;
             }
         }
@@ -476,6 +484,8 @@ final class XiniDocComments {
             }
         } else if (this.at("/*")) {
             this.skipBlockComment();
+        } else if (this.at("#![")) {
+            this.skipAttribute();
         } else if (current == '#' && this.peek(1) != '[') {
             this.skipLine();
         } else {
@@ -741,6 +751,41 @@ final class XiniDocComments {
     }
 
     /**
+     * Looks for cancellation when the current character ends a line, inside a block that spans several.
+     */
+    private void checkLine() {
+        if (isBreak(this.peek(0))) {
+            this.checkpoint.run();
+        }
+    }
+
+    /**
+     * Skips an attribute written as {@code #![...]} in a script: up to its closing bracket, or to the end of the line.
+     * Brackets inside nest, and a string inside may hold a bracket.
+     */
+    private void skipAttribute() {
+        this.position += 3;
+        int depth = 1;
+        while (this.position < this.text.length() && depth > 0 && !isBreak(this.peek(0))) {
+            final char next = this.text.charAt(this.position);
+            if (next == '"') {
+                this.position++;
+                while (this.position < this.text.length() && this.peek(0) != '"' && !isBreak(this.peek(0))) {
+                    this.position += this.peek(0) == '\\' ? 2 : 1;
+                }
+                this.position = Math.min(this.position, this.text.length());
+                if (this.position < this.text.length() && this.peek(0) == '"') {
+                    this.position++;
+                }
+                continue;
+            }
+            depth += next == '[' ? 1 : next == ']' ? -1 : 0;
+            this.position++;
+        }
+        this.position = Math.min(this.position, this.text.length());
+    }
+
+    /**
      * Skips spaces and tabs.
      */
     private void skipBlanks() {
@@ -779,6 +824,7 @@ final class XiniDocComments {
                     return;
                 }
             } else {
+                this.checkLine();
                 this.position++;
             }
         }
@@ -831,6 +877,7 @@ final class XiniDocComments {
                 this.position += quotes.length();
                 return;
             }
+            this.checkLine();
             final boolean escape = escapes && this.peek(0) == '\\';
             this.position = Math.min(this.position + (escape ? 2 : 1), this.text.length());
         }
@@ -846,6 +893,7 @@ final class XiniDocComments {
         if (!isBreak(current)) {
             return false;
         }
+        this.checkpoint.run();
         this.position += current == '\r' && this.peek(1) == '\n' ? 2 : 1;
         return true;
     }

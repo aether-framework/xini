@@ -244,6 +244,33 @@ class XiniDocCommentsTest {
     }
 
     @Test
+    @DisplayName("an indented comment of the header is a comment of the header, and its attribute is read")
+    void readsIndentedHeader() {
+        assertEquals(List.of("//! One.\n \t//! Two."), found("#xini 1\n \t//! One.\n \t//! Two.\nscript { }\n", true));
+        final String text = "#xini 1\n\t//! File.\n \t#![stable(version = \"1.4\")]\n//! More.\n";
+        assertEquals("1.4", XiniDocComments.scan(text, true, null, () -> { }).getFirst().since());
+    }
+
+    @Test
+    @DisplayName("an attribute with a number sign and an exclamation mark ends at its bracket in a script")
+    void endsReservedAttribute() {
+        assertEquals(List.of(), found("script {\n  #![a] }\n/// Doc.\nfn g() { }\n", true));
+        assertEquals(List.of(), found("script {\n  #![a(\"]\")] }\n/// Doc.\nfn g() { }\n", true));
+    }
+
+    @Test
+    @DisplayName("looks for cancellation once per line, also inside a long block")
+    void checksEveryLine() {
+        final String lines = "x\n".repeat(100);
+        for (final String block : List.of("/*\n" + lines + "*/", "a = \"\"\"\n" + lines + "\"\"\"",
+                "a = '''\n" + lines + "'''")) {
+            final int[] calls = {0};
+            XiniDocComments.scan("script {\n" + block + "\n}\n", false, null, () -> calls[0]++);
+            assertTrue(calls[0] >= 100, block.substring(0, 3) + " " + calls[0]);
+        }
+    }
+
+    @Test
     @DisplayName("a long text can be cancelled")
     void canBeCancelled() {
         final String text = "script {\n" + "fn f() { 1 }\n".repeat(1000) + "}\n";

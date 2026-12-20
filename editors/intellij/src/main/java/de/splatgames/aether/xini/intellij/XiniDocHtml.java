@@ -90,6 +90,12 @@ final class XiniDocHtml {
     private final StringBuilder html = new StringBuilder();
 
     /**
+     * Called once per block; what it throws ends the work.
+     */
+    @NotNull
+    private Runnable checkpoint = () -> { };
+
+    /**
      * Creates a writer for one comment.
      *
      * @param text text of the file
@@ -132,8 +138,25 @@ final class XiniDocHtml {
     @NotNull
     static String render(@NotNull final CharSequence text, @NotNull final XiniDocComments.Comment comment,
                          @NotNull final Links links) {
+        return render(text, comment, links, () -> { });
+    }
+
+    /**
+     * Writes one comment and looks for cancellation once per block.
+     *
+     * @param text text of the file
+     * @param comment place of the comment in it
+     * @param links source of the addresses of names
+     * @param checkpoint called once per block; what it throws ends the work
+     * @return the HTML, empty for a comment without text
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static String render(@NotNull final CharSequence text, @NotNull final XiniDocComments.Comment comment,
+                         @NotNull final Links links, @NotNull final Runnable checkpoint) {
         final XiniDocHtml writer =
                 new XiniDocHtml(Objects.requireNonNull(text, "text"), Objects.requireNonNull(links, "links"));
+        writer.checkpoint = Objects.requireNonNull(checkpoint, "checkpoint");
         writer.write(writer.lines(comment.start(), comment.end()), comment.since());
         return writer.html.toString();
     }
@@ -191,7 +214,8 @@ final class XiniDocHtml {
             }
             fence = this.fenceAfter(fence, line);
             // The text of a tag is one paragraph, as the language server reads it; only code keeps its empty lines.
-            if (current == description || fence != null || line.start < line.end) {
+            if (current == description || fence != null || line.start < line.end
+                    || current.stream().anyMatch(kept -> this.item(kept) != null)) {
                 current.add(line);
             }
         }
@@ -308,7 +332,7 @@ final class XiniDocHtml {
      * Returns the tag a line begins with.
      *
      * @param line line outside a code block
-     * @return the tag, or {@code null} for other text and for a tag that lacks the name it needs
+     * @return the tag, or {@code null} for other text and for a tag without text, which is text itself
      */
     @Nullable
     private Tag tag(@NotNull final Line line) {
@@ -319,7 +343,7 @@ final class XiniDocHtml {
         for (final Tag tag : Tag.values()) {
             final int end = start + tag.word.length();
             if (end <= line.end && tag.word.contentEquals(this.text.subSequence(start, end))
-                    && (end < line.end ? isBlank(this.text.charAt(end)) : !tag.named)) {
+                    && end < line.end && isBlank(this.text.charAt(end))) {
                 return tag;
             }
         }
@@ -337,6 +361,7 @@ final class XiniDocHtml {
         final List<Line> paragraph = new ArrayList<>();
         int index = 0;
         while (index < lines.size()) {
+            this.checkpoint.run();
             final Line line = lines.get(index);
             final int level = this.headingLevel(line);
             final Item item = depth < MAX_DEPTH ? this.item(line) : null;
@@ -352,7 +377,7 @@ final class XiniDocHtml {
                 this.writeInline(List.of(new Line(this.skipBlanks(line.start, line.end) + level + 1, line.end)));
                 this.html.append("</b></p>");
                 index++;
-            } else if (item != null && (paragraph.isEmpty() || !item.ordered || item.first)) {
+            } else if (item != null && (paragraph.isEmpty() || !item.ordered || item.number == 1)) {
                 this.writeParagraph(paragraph, before);
                 index = this.writeList(lines, index, item, depth);
             } else {
@@ -414,7 +439,7 @@ final class XiniDocHtml {
      */
     private int writeList(@NotNull final List<Line> lines, final int index, @NotNull final Item first,
                           final int depth) {
-        this.html.append(first.ordered ? "<ol>" : "<ul>");
+        this.html.append(first.ordered ? first.number == 1 ? "<ol>" : "<ol start=\"" + first.number + "\">" : "<ul>");
         int next = index;
         Item item = first;
         while (item != null) {
@@ -482,8 +507,9 @@ final class XiniDocHtml {
                 || (at == start ? "-*+" : ".)").indexOf(this.text.charAt(at)) < 0) {
             return null;
         }
-        return new Item(this.skipBlanks(at + 1, line.end), at > start,
-                at == start + 1 && this.text.charAt(start) == '1');
+        final boolean ordered = at > start;
+        return new Item(this.skipBlanks(at + 1, line.end), ordered,
+                ordered ? Integer.parseInt(this.text.subSequence(start, at).toString()) : 0);
     }
 
     /**
@@ -710,37 +736,37 @@ final class XiniDocHtml {
         /**
          * A parameter.
          */
-        PARAM("@param", "Params:", "Params:", true),
+        PARAM("@param", "Params:", "Params:"),
 
         /**
          * The result.
          */
-        RETURN("@return", "Returns:", "Returns:", false),
+        RETURN("@return", "Returns:", "Returns:"),
 
         /**
          * An error the caller may see.
          */
-        THROWS("@throws", "Throws:", "Throws:", true),
+        THROWS("@throws", "Throws:", "Throws:"),
 
         /**
          * A condition that ends the script.
          */
-        TRAP("@trap", "Traps:", "Traps:", true),
+        TRAP("@trap", "Traps:", "Traps:"),
 
         /**
          * A person who has written the file or the declaration.
          */
-        AUTHOR("@author", "Author:", "Authors:", true),
+        AUTHOR("@author", "Author:", "Authors:"),
 
         /**
          * The version that has brought the declaration.
          */
-        SINCE("@since", "Since:", "Since:", false),
+        SINCE("@since", "Since:", "Since:"),
 
         /**
          * Something to read next.
          */
-        SEE("@see", "See also:", "See also:", false);
+        SEE("@see", "See also:", "See also:");
 
         /**
          * The tag as it is written.
@@ -761,24 +787,16 @@ final class XiniDocHtml {
         private final String titles;
 
         /**
-         * Whether the tag needs a name on its line.
-         */
-        private final boolean named;
-
-        /**
          * Creates a tag.
          *
          * @param word the tag as it is written
          * @param title title of the section with one text
          * @param titles title of the section with several texts
-         * @param named whether the tag needs a name on its line
          */
-        Tag(@NotNull final String word, @NotNull final String title, @NotNull final String titles,
-            final boolean named) {
+        Tag(@NotNull final String word, @NotNull final String title, @NotNull final String titles) {
             this.word = word;
             this.title = title;
             this.titles = titles;
-            this.named = named;
         }
     }
 
@@ -798,11 +816,11 @@ final class XiniDocHtml {
      *
      * @param content offset of its text
      * @param ordered whether it has a number
-     * @param first whether the number is one
+     * @param number the number of an ordered item, zero for the others
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Item(int content, boolean ordered, boolean first) {
+    private record Item(int content, boolean ordered, int number) {
     }
 
     /**

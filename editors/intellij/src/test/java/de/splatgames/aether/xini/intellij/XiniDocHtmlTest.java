@@ -49,6 +49,40 @@ class XiniDocHtmlTest {
     }
 
     @Test
+    @DisplayName("keeps the start number of an ordered list, and a number other than one does not begin a list in a paragraph")
+    void keepsStartNumber() {
+        assertTrue(html("/// 3. three\n/// 4. four").contains("<ol start=\"3\"><li>three</li><li>four</li></ol>"));
+        assertTrue(html("/// 1. one").contains("<ol><li>one</li></ol>"));
+        assertEquals("<div class='content'>In the year 2024. was good</div>",
+                html("/// In the year\n/// 2024. was good"));
+        assertTrue(html("/// 2024. was good").contains("<ol start=\"2024\"><li>was good</li></ol>"));
+    }
+
+    @Test
+    @DisplayName("shows a tag without text as text")
+    void showsEmptyTags() {
+        assertEquals("<div class='content'>@return</div>", html("/// @return"));
+        assertEquals("<div class='content'>@since</div>", html("/// @since"));
+        assertEquals("<div class='content'>@param</div>", html("/// @param"));
+    }
+
+    @Test
+    @DisplayName("an empty line ends a list inside a tag")
+    void endsListInTag() {
+        final String shown = html("/// @return\n/// text\n/// - a\n/// - b\n///\n/// after");
+        assertTrue(shown.contains("<li>b</li></ul><p>after</p>"), shown);
+    }
+
+    @Test
+    @DisplayName("looks for cancellation once per block")
+    void checksEveryBlock() {
+        final String text = "/// One.\n///\n/// Two.\n///\n/// Three.\n///\n/// Four.";
+        final int[] calls = {0};
+        XiniDocHtml.render(text, comment(0, text.length(), null), (start, end) -> null, () -> calls[0]++);
+        assertTrue(calls[0] >= 4, "" + calls[0]);
+    }
+
+    @Test
     @DisplayName("shows every character of raw HTML as text")
     void escapes() {
         assertEquals("<div class='content'>&lt;img src=&quot;http://x/y.png&quot;&gt; &amp;amp; &lt;b&gt;</div>",
