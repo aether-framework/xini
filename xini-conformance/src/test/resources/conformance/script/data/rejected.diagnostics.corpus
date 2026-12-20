@@ -108,3 +108,69 @@ optional_in_list = ${ let xs: List<int?> = [None]; xs }
 error XINI2308 4:12
 error XINI2308 5:49
 error XINI2308 6:52
+===
+function-type-arrow-without-type-alias
+:error
+===
+#xini 1
+#scripts allow
+script {
+    type F = fn(int) -> ;
+}
+---
+error XINI2100 4:25
+===
+function-type-arrow-without-type-parameter
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn run(f: fn(int) -> ) { }
+}
+---
+error XINI2100 4:25
+===
+function-type-arrow-without-type-result
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn run() -> fn(int) -> { }
+}
+---
+error XINI2100 4:28
+===
+function-type-arrow-without-type-field
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct T { a: fn(int) -> }
+}
+---
+error XINI2100 4:29
+===
+function-with-a-value-for-function-without-result
+:error
+===
+#xini 1
+#scripts allow
+script { fn k(n: int) -> int { n }  fn run(f: fn(int)) { f(1) } }
+[s]
+a: int = ${ { run(k); 1 } }
+b: int = ${ { run(|n: int| 1); 2 } }
+---
+error XINI2301 5:19
+error XINI2301 6:28
+===
+extern-function-with-a-function-type
+:error
+===
+#xini 1
+#scripts allow
+script { extern fn host(f: fn(int)) -> int; }
+---
+error XINI2615 3:28

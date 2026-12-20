@@ -45,7 +45,7 @@ final class ScriptDataConformanceTest {
     @Test
     @DisplayName("the data group holds its corpora")
     void dataLayout() {
-        assertThat(ScriptGroups.layout(ScriptGroups.root().resolve("data"), 19, 0, KINDS)).isEmpty();
+        assertThat(ScriptGroups.layout(ScriptGroups.root().resolve("data"), 20, 0, KINDS)).isEmpty();
     }
 
     @Test
