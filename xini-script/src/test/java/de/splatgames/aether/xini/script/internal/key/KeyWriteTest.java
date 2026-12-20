@@ -234,7 +234,8 @@ class KeyWriteTest {
                 .satisfies(found -> assertThat(found.code().id()).isEqualTo("XINI2501"));
         final KeyScript script = loads.keyScript("root.xini", "t.v");
         assertThatThrownBy(() -> new ReadCollector(loads.load().key().root(), XiniPath.parse("t"), false, false,
-                loads.table(), loads.scopes(), Diagnostics.create(), Budget.builder().cancellation(() -> true).build())
+                loads.table(), loads.scopes(), Diagnostics.create(),
+                Budget.builder().cancellation(() -> true).build(), 0)
                 .collect(Objects.requireNonNull(script.node(), "node"), true)).isInstanceOf(CancelledException.class);
     }
 }

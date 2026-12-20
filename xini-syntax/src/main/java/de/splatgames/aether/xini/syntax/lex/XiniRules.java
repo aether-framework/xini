@@ -158,7 +158,22 @@ final class XiniRules implements LevelRules {
      * Script token rules shared by computed values and item regions.
      */
     @NotNull
-    private final ScriptRules scripts = new ScriptRules();
+    private final ScriptRules scripts;
+
+    /**
+     * Whether the forms of library files are accepted.
+     */
+    private final boolean library;
+
+    /**
+     * Creates the rules of one XINI-level lexer.
+     *
+     * @param library whether the forms of library files are accepted
+     */
+    XiniRules(final boolean library) {
+        this.scripts = new ScriptRules(library);
+        this.library = library;
+    }
 
     /**
      * Scans one XINI-level token according to the active frame.
@@ -288,6 +303,10 @@ final class XiniRules implements LevelRules {
         if (current == '#') {
             return this.hash(cx);
         }
+        if (this.inLibraryHeader(cx) && cx.lookingAt("//!")) {
+            cx.eatWhile(LINE_BODY);
+            return XiniKind.LINE_COMMENT;
+        }
         this.leaveHeader(cx);
         if (current == '[') {
             cx.advance();
@@ -316,6 +335,9 @@ final class XiniRules implements LevelRules {
                     ? new XiniMode.Condition(false) : new XiniMode.Directive(kind));
             return kind;
         }
+        if (this.inLibraryHeader(cx) && closedFileAttribute(cx.text(), cx.tokenStart(), end)) {
+            return XiniKind.HASH_COMMENT;
+        }
         if (this.attribute(cx, end)) {
             return XiniKind.HASH_COMMENT;
         }
@@ -327,6 +349,34 @@ final class XiniRules implements LevelRules {
                     cx.tokenStart(), DirectiveNames.nearMissEnd(cx.text(), cx.tokenStart(), end));
         }
         return XiniKind.HASH_COMMENT;
+    }
+
+    /**
+     * Tells whether a line is one complete file attribute, {@code #![name]} or {@code #![name(...)]}, with nothing but
+     * blanks behind it.
+     *
+     * @param text complete source text
+     * @param start offset of the number sign
+     * @param end exclusive physical-line end
+     * @return whether the line has the closed form
+     */
+    private static boolean closedFileAttribute(@NotNull final String text, final int start, final int end) {
+        if (!text.startsWith("#![", start)) {
+            return false;
+        }
+        int last = end;
+        while (last > start && (text.charAt(last - 1) == ' ' || text.charAt(last - 1) == '\t')) {
+            last--;
+        }
+        int index = start + 3;
+        final int nameStart = index;
+        while (index < last && (Character.isLetterOrDigit(text.charAt(index)) || text.charAt(index) == '_')) {
+            index++;
+        }
+        if (index == nameStart || text.charAt(last - 1) != ']') {
+            return false;
+        }
+        return index == last - 1 || text.charAt(index) == '(' && text.charAt(last - 2) == ')';
     }
 
     /**
@@ -358,6 +408,16 @@ final class XiniRules implements LevelRules {
                 .build());
         cx.flag(TokenFlags.MALFORMED);
         return true;
+    }
+
+    /**
+     * Reports whether a line start lies in the header of a library file.
+     *
+     * @param cx active lexer context at a line start
+     * @return whether the file documentation and the file attributes may stand here
+     */
+    private boolean inLibraryHeader(@NotNull final LexContext cx) {
+        return this.library && cx.mode() instanceof XiniMode.Line(final boolean header) && header;
     }
 
     /**

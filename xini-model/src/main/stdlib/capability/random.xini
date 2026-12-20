@@ -1,0 +1,59 @@
+#xini 1.1
+#module xini.random
+#![stable(version = "1.0")]
+//! Random numbers.
+//!
+//! A file asks for them with `extern random;`, and the host must grant it. The host chooses a seed, and every
+//! load of the file with the same seed starts the same numbers again. Do not create passwords or keys with it.
+
+script {
+    /// Returns a random `long` from the whole range of the type.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern random; }
+    ///
+    /// [demo]
+    /// id = ${ random::next_long() }
+    /// ```
+    ///
+    /// @return the random number
+    #[intrinsic]
+    pub fn next_long() -> long;
+
+    /// Returns a random `int` from `0` up to, but not including, `bound`.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern random; }
+    ///
+    /// [demo]
+    /// dice = ${ random::next_int(6) + 1 }
+    /// ```
+    ///
+    /// @param bound the number that is never reached
+    /// @return the random number
+    /// @trap XINI3009 when `bound` is not positive
+    #[intrinsic]
+    pub fn next_int(bound: int) -> int;
+
+    /// Returns a random `double` from `0.0` up to, but not including, `1.0`.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern random; }
+    ///
+    /// [demo]
+    /// share = ${ random::next_double() }
+    /// ```
+    ///
+    /// @return the random number
+    #[intrinsic]
+    pub fn next_double() -> double;
+}

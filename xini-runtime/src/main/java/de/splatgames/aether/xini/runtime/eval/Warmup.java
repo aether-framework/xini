@@ -30,9 +30,18 @@ import de.splatgames.aether.xini.runtime.value.CallOutcome;
 import de.splatgames.aether.xini.runtime.value.IntegerKind;
 import de.splatgames.aether.xini.runtime.value.IntegerType;
 import de.splatgames.aether.xini.runtime.value.Integers;
+import de.splatgames.aether.xini.runtime.value.StructuralText;
+import de.splatgames.aether.xini.runtime.value.StructuralTexts;
+import de.splatgames.aether.xini.runtime.value.ValueShapes;
 import de.splatgames.aether.xini.runtime.value.Values;
 import de.splatgames.aether.xini.runtime.value.VariantTypes;
+import de.splatgames.aether.xini.runtime.value.XiniList;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.time.Duration;
 import java.util.List;
@@ -56,6 +65,38 @@ final class Warmup {
      */
     @NotNull
     private static final String STRUCT = "Warm";
+
+    /**
+     * Declarations of a load without declared types.
+     */
+    @NotNull
+    private static final ValueShapes NO_TYPES = new ValueShapes() {
+
+        /**
+         * Returns no variant.
+         *
+         * @param declaration any item
+         * @return empty list
+         */
+        @NotNull
+        @Unmodifiable
+        @Override
+        public List<TypeTable.Variant> variants(@NotNull final XiniSymbol.Item declaration) {
+            return List.of();
+        }
+
+        /**
+         * Returns no module.
+         *
+         * @param type any type
+         * @return {@code null}
+         */
+        @Nullable
+        @Override
+        public String moduleOf(@NotNull final CheckType type) {
+            return null;
+        }
+    };
 
     /**
      * Prevents construction of the warm-up.
@@ -98,9 +139,11 @@ final class Warmup {
         final boolean empty = CallOutcome.nothing() instanceof CallOutcome.Nothing;
         final boolean cancelled = Failures.cancelled(XiniPath.parse("a")).kind() == ScriptFailure.Kind.CANCELLED;
         final boolean written = Values.text(XiniType.DURATION, 1_000_000_000L).equals("1s");
+        final StructuralText writer = new StructuralTexts().of(CheckType.listOf(CheckType.STRING), NO_TYPES);
+        final boolean walked = writer.write(context, XiniList.ofCharged(context, List.of("a")), 8).equals("[\"a\"]");
         final boolean hosted = HostResult.none().kind() == HostResult.Kind.NONE
                 && XiniConversion.convert(XiniValue.of(1), XiniType.LONG) instanceof XiniConversion.Converted;
-        if (wrapped != -128L || !trapped || !begun || !empty || !cancelled || !written || !hosted
+        if (wrapped != -128L || !trapped || !begun || !empty || !cancelled || !written || !walked || !hosted
                 || ScriptStats.none().steps() != 0L) {
             throw new IllegalStateException("the runtime does not work as it is built");
         }

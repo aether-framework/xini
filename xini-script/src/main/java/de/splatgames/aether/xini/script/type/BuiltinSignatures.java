@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.type;
 
+import de.splatgames.aether.xini.model.type.XiniType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -49,7 +51,12 @@ import java.util.TreeSet;
  * <p>The table is the one place that says what is built in. The checker types calls with it, the run time implements
  * its ids, and editors and documentation show its {@linkplain BuiltinSignature#text() written forms}. The constructors
  * {@code Some}, {@code None}, {@code Ok} and {@code Err} are part of the language and have no signature here; only
- * {@link #preludeNames()} names them.
+ * {@link #preludeNames()} and {@link #constructorDeclaration(String)} know them.
+ *
+ * <p>The standard library declares every entry in one of its files, and a {@link BuiltinDeclaration} says where. A
+ * declaration belongs to the {@linkplain BuiltinSignature#minor() minor version} of the language that introduced it.
+ * Lookups with a {@code minor} skip what is newer; {@link #all()}, {@link #find(String)} and the lookups of constants
+ * give every version.
  *
  * <p>Instances are immutable and thread-safe.
  *
@@ -61,157 +68,9 @@ import java.util.TreeSet;
 public final class BuiltinSignatures {
 
     /**
-     * The free functions.
-     */
-    @NotNull private static final String PRELUDE = """
-            prelude.min | max<T: ord>(a: T, b: T) -> T
-            prelude.clamp<T: ord>(x: T, lo: T, hi: T) -> T
-            prelude.fail(msg: string) -> never
-            prelude.todo | unreachable() -> never
-            prelude.assert(cond: bool, msg: string) -> ()
-            prelude.debug<T: data>(x: T) -> ()
-            """;
-    /**
-     * Numbers and the methods shared by all types with a text form.
-     */
-    @NotNull private static final String NUMBERS = """
-            integer: const MIN | MAX: Self
-            integer: const BITS: u32
-            integer.abs | signum | swap_bytes() -> Self
-            integer.pow(exp: u32) -> Self
-            integer.div_floor | rem_floor(other: Self) -> Self
-            integer.checked_add | checked_sub | checked_mul | checked_div | checked_rem(other: Self) -> Self?
-            integer.checked_neg() -> Self?
-            integer.checked_shl | checked_shr(n: u32) -> Self?
-            integer.checked_pow(exp: u32) -> Self?
-            integer.count_ones | count_zeros | leading_zeros | trailing_zeros() -> u32
-            integer.rotate_left | rotate_right(n: u32) -> Self
-            integer.to_string_radix(radix: int) -> string
-            integer.wrapping_to<R: integer>() -> R
-            float.abs | signum | floor | ceil | round | round_even | trunc | sqrt() -> Self
-            float.exp | ln | log2 | log10 | sin | cos | tan | asin | acos | atan() -> Self
-            float.pow(e: Self) -> Self
-            float.atan2(x: Self) -> Self
-            float.is_nan | is_finite | is_infinite() -> bool
-            numeric.to<R: cast>() -> R
-            numeric.try_to<R: cast>() -> R?
-            numeric.saturating_to<R: integer>() -> R
-            numeric.rounding_to<R: float>() -> R
-            displayable.to_string() -> string
-            """;
-    /**
-     * Characters and strings.
-     */
-    @NotNull private static final String TEXT = """
-            char.is_alphabetic | is_digit | is_alphanumeric | is_whitespace | is_ascii() -> bool
-            char.to_upper | to_lower() -> char
-            char.to<R: u32>() -> R
-            char.try_to<R: u32>() -> R?
-            string.len() -> int
-            string.is_empty() -> bool
-            string.chars() -> List<char>
-            string.char_at(i: int) -> char?
-            string.substring(start: int, end: int) -> string
-            string.contains | starts_with | ends_with(s: string) -> bool
-            string.find(s: string) -> int?
-            string.matches_glob(pattern: string) -> bool
-            string.replace(from: string, to: string) -> string
-            string.trim | trim_start | trim_end | to_upper | to_lower() -> string
-            string.repeat(n: int) -> string
-            string.pad_start | pad_end(n: int, fill: char) -> string
-            string.split(sep: string) -> List<string>
-            string.lines() -> List<string>
-            string.parse<R: parsable>() -> Result<R, string>
-            """;
-    /**
-     * Lists and maps.
-     */
-    @NotNull private static final String COLLECTIONS = """
-            List.len() -> int
-            List.is_empty() -> bool
-            List.get(i: int) -> T?
-            List.first | last() -> T?
-            List.contains(x: T) -> bool where T: equal
-            List.index_of(x: T) -> int? where T: equal
-            mut List.push(x: T) -> ()
-            mut List.insert(i: int, x: T) -> ()
-            mut List.remove(i: int) -> ()
-            List.concat(other: List<T>) -> List<T>
-            List.slice(start: int, end: int) -> List<T>
-            List.reverse() -> List<T>
-            List.take | skip(n: int) -> List<T>
-            List.map<U>(f: (T) -> U) -> List<U>
-            List.flat_map<U>(f: (T) -> List<U>) -> List<U>
-            List.filter(p: (T) -> bool) -> List<T>
-            List.fold<U>(init: U, f: (U, T) -> U) -> U
-            List.any | all(p: (T) -> bool) -> bool
-            List.find(p: (T) -> bool) -> T?
-            List.zip<U>(other: List<U>) -> List<(T, U)>
-            List.enumerate() -> List<(int, T)>
-            List.sum | product() -> T where T: numeric
-            List.min | max() -> T? where T: ord
-            List.sorted() -> List<T> where T: ord
-            List.sorted_by_key<U: ord>(f: (T) -> U) -> List<T>
-            List.join(sep: string) -> string where T: string
-            Map.len() -> int
-            Map.is_empty() -> bool
-            Map.get(k: K) -> V?
-            Map.contains_key(k: K) -> bool
-            Map.keys() -> List<K>
-            Map.values() -> List<V>
-            Map.entries() -> List<(K, V)>
-            mut Map.insert(k: K, v: V) -> ()
-            mut Map.remove(k: K) -> ()
-            Map.merge(other: Map<K, V>) -> Map<K, V>
-            Map.map_values<U>(f: (V) -> U) -> Map<K, U>
-            Map.filter(p: (K, V) -> bool) -> Map<K, V>
-            """;
-    /**
-     * Optional values and results.
-     */
-    @NotNull private static final String OUTCOMES = """
-            Option.is_some | is_none() -> bool
-            Option.map<U>(f: (T) -> U) -> U?
-            Option.and_then<U>(f: (T) -> U?) -> U?
-            Option.unwrap_or(d: T) -> T
-            Option.ok_or<U>(e: U) -> Result<T, U>
-            Option.unwrap() -> T
-            Option.expect(msg: string) -> T
-            Result.is_ok | is_err() -> bool
-            Result.map<U>(f: (T) -> U) -> Result<U, E>
-            Result.map_err<U>(f: (E) -> U) -> Result<T, U>
-            Result.and_then<U>(f: (T) -> Result<U, E>) -> Result<U, E>
-            Result.unwrap_or(d: T) -> T
-            Result.ok() -> T?
-            Result.unwrap() -> T
-            Result.expect(msg: string) -> T
-            """;
-    /**
-     * Types with units, points in time and sections.
-     */
-    @NotNull private static final String CONFIGURATION = """
-            duration: const ZERO | MIN | MAX: Self
-            duration.as_nanos | as_millis | as_seconds() -> long
-            size: const ZERO | MIN | MAX: Self
-            size.as_bytes() -> long
-            date.year | month | day() -> int
-            time.hour | minute | second | nanosecond() -> int
-            datetime.year | month | day | hour | minute | second | nanosecond() -> int
-            offsetdatetime.year | month | day | hour | minute | second | nanosecond | offset_seconds() -> int
-            period.years | months | days() -> int
-            Section.keys | sections() -> List<string>
-            Section.has(path: string) -> bool
-            Section.get(path: string) -> Value?
-            """;
-    /**
-     * Constructors that every script can name besides the free functions.
-     */
-    @NotNull private static final @Unmodifiable List<String> CONSTRUCTORS = List.of("Some", "None", "Ok", "Err");
-    /**
      * The signatures of this release.
      */
-    @NotNull private static final BuiltinSignatures STANDARD = parse(String.join("", PRELUDE, NUMBERS, TEXT,
-            COLLECTIONS, OUTCOMES, CONFIGURATION));
+    @NotNull private static final BuiltinSignatures STANDARD = new BuiltinSignatures(BuiltinRows.all());
 
     /**
      * Signatures sorted by id.
@@ -230,24 +89,52 @@ public final class BuiltinSignatures {
      */
     @NotNull private final Map<BuiltinSignature.Receiver, Map<String, BuiltinSignature>> constants;
     /**
+     * Declarations of the types, aliases and enums by written name.
+     */
+    @NotNull private final Map<String, BuiltinDeclaration> types = new HashMap<>();
+    /**
+     * Declarations of the enum variants by their name without the enum.
+     */
+    @NotNull private final Map<String, BuiltinDeclaration> constructors = new HashMap<>();
+    /**
+     * Declarations of what every quantity type has, by name.
+     */
+    @NotNull private final Map<String, BuiltinDeclaration> quantityMembers = new HashMap<>();
+    /**
      * Sorted names of the prelude.
      */
     @NotNull private final @Unmodifiable Set<String> preludeNames;
 
     /**
-     * Indexes the signatures.
+     * Reads and indexes the declarations.
      *
-     * @param signatures signatures in any order
-     * @throws IllegalStateException if two of them have the same id
+     * @param rows declarations in any order
+     * @throws IllegalStateException if a row is malformed, or if two declarations have the same id or name
      */
-    private BuiltinSignatures(@NotNull final List<BuiltinSignature> signatures) {
-        final List<BuiltinSignature> sorted = new ArrayList<>(signatures);
+    BuiltinSignatures(@NotNull final List<BuiltinRow> rows) {
+        final List<BuiltinSignature> sorted = new ArrayList<>();
+        final Set<String> names = new TreeSet<>();
+        for (final BuiltinRow row : rows) {
+            switch (row.kind()) {
+                case FUNCTION, METHOD, CONSTANT -> sorted.add(SignatureParser.parse(row));
+                case TYPE, ALIAS, ENUM -> declare(this.types, row);
+                case VARIANT -> {
+                    declare(this.constructors, row);
+                    if (row.text().startsWith("Option.") || row.text().startsWith("Result.")) {
+                        names.add(row.name());
+                    }
+                }
+                case QUANTITY -> declare(this.quantityMembers, row);
+                case CAPABILITY -> {
+                    // A capability function is found by its module, not here.
+                }
+            }
+        }
         sorted.sort(Comparator.comparing(BuiltinSignature::id));
         this.all = List.copyOf(sorted);
         this.byId = new HashMap<>();
         this.callables = new EnumMap<>(BuiltinSignature.Receiver.class);
         this.constants = new EnumMap<>(BuiltinSignature.Receiver.class);
-        final Set<String> names = new TreeSet<>(CONSTRUCTORS);
         for (final BuiltinSignature signature : this.all) {
             if (this.byId.put(signature.id(), signature) != null) {
                 throw new IllegalStateException("two built-ins have the id " + signature.id());
@@ -255,11 +142,24 @@ public final class BuiltinSignatures {
             (signature.form() == BuiltinSignature.Form.CONSTANT ? this.constants : this.callables)
                     .computeIfAbsent(signature.receiver(), receiver -> new HashMap<>())
                     .put(signature.name(), signature);
-            if (signature.form() == BuiltinSignature.Form.FUNCTION) {
+            if (signature.form() == BuiltinSignature.Form.FUNCTION && signature.minor() == 0) {
                 names.add(signature.name());
             }
         }
         this.preludeNames = Collections.unmodifiableSet(names);
+    }
+
+    /**
+     * Adds the place of a declaration under its name.
+     *
+     * @param index index of the kind
+     * @param row the declaration
+     * @throws IllegalStateException if the index has the name already
+     */
+    private static void declare(@NotNull final Map<String, BuiltinDeclaration> index, @NotNull final BuiltinRow row) {
+        if (index.put(row.name(), row.declaration()) != null) {
+            throw new IllegalStateException("two declarations have the name " + row.name());
+        }
     }
 
     /**
@@ -273,23 +173,7 @@ public final class BuiltinSignatures {
     }
 
     /**
-     * Reads a table from its written rows.
-     *
-     * @param rows one row per line, see {@link SignatureParser}
-     * @return the table
-     * @throws IllegalStateException if a row is malformed or an id occurs twice
-     */
-    @NotNull
-    static BuiltinSignatures parse(@NotNull final String rows) {
-        final List<BuiltinSignature> signatures = new ArrayList<>();
-        for (final String row : rows.lines().toList()) {
-            signatures.addAll(SignatureParser.parse(row));
-        }
-        return new BuiltinSignatures(signatures);
-    }
-
-    /**
-     * Returns all signatures.
+     * Returns all signatures, whatever version introduced them.
      *
      * @return the immutable list, sorted by id in the order of {@link String#compareTo(String)}
      */
@@ -311,7 +195,7 @@ public final class BuiltinSignatures {
     }
 
     /**
-     * Finds a built-in method of a type.
+     * Finds a built-in method of a type in version 1.0 of the language.
      *
      * @param receiver the resolved type of the value the method is called on
      * @param name the method name
@@ -321,8 +205,56 @@ public final class BuiltinSignatures {
      */
     @Nullable
     public BuiltinSignature member(@NotNull final CheckType receiver, @NotNull final String name) {
+        return this.member(receiver, name, 0);
+    }
+
+    /**
+     * Finds a built-in method of a type.
+     *
+     * <p>A method of {@link BuiltinSignature.Receiver#ANY} is found only when no nearer receiver has the name.
+     *
+     * @param receiver the resolved type of the value the method is called on
+     * @param name the method name
+     * @param minor minor version of the language that the file uses
+     * @return the method, or {@code null} when the type has none of this name up to that version; always {@code null}
+     *         for a type variable, {@code never} and the error type
+     * @throws NullPointerException if a reference is {@code null}
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @Nullable
+    public BuiltinSignature member(@NotNull final CheckType receiver, @NotNull final String name, final int minor) {
         return lookUp(this.callables, Objects.requireNonNull(receiver, "receiver"),
-                Objects.requireNonNull(name, "name"));
+                Objects.requireNonNull(name, "name"), requireMinor(minor));
+    }
+
+    /**
+     * Returns the built-in methods of a type.
+     *
+     * @param receiver the resolved type of the value
+     * @param minor minor version of the language that the file uses
+     * @return the immutable methods up to that version, sorted by name; of two methods with one name the one that a
+     *         call finds
+     * @throws NullPointerException if {@code receiver} is {@code null}
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @NotNull
+    public @Unmodifiable List<BuiltinSignature> members(@NotNull final CheckType receiver, final int minor) {
+        return collect(this.callables, Objects.requireNonNull(receiver, "receiver"), requireMinor(minor));
+    }
+
+    /**
+     * Returns the built-in constants of a type.
+     *
+     * @param type the type before the {@code ::}
+     * @return the immutable constants of every version, sorted by name
+     * @throws NullPointerException if {@code type} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public @Unmodifiable List<BuiltinSignature> constants(@NotNull final CheckType type) {
+        return collect(this.constants, Objects.requireNonNull(type, "type"), Integer.MAX_VALUE);
     }
 
     /**
@@ -335,20 +267,126 @@ public final class BuiltinSignatures {
      */
     @Nullable
     public BuiltinSignature constant(@NotNull final CheckType type, @NotNull final String name) {
-        return lookUp(this.constants, Objects.requireNonNull(type, "type"), Objects.requireNonNull(name, "name"));
+        return lookUp(this.constants, Objects.requireNonNull(type, "type"), Objects.requireNonNull(name, "name"),
+                Integer.MAX_VALUE);
     }
 
     /**
-     * Finds a free function.
+     * Finds a free function of the first minor version, as {@link #member(CheckType, String)} does for methods.
      *
      * @param name the function name
-     * @return the function, or {@code null} when there is none of this name
+     * @return the function, or {@code null} when there is none of this name in minor version 0
      * @throws NullPointerException if {@code name} is {@code null}
      */
     @Nullable
     public BuiltinSignature function(@NotNull final String name) {
-        return this.callables.getOrDefault(BuiltinSignature.Receiver.PRELUDE, Map.of())
+        return this.function(name, 0);
+    }
+
+    /**
+     * Finds a free function up to a minor version.
+     *
+     * @param name the function name
+     * @param minor minor version of the language that the file uses
+     * @return the function, or {@code null} when there is none of this name up to that version
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @Nullable
+    public BuiltinSignature function(@NotNull final String name, final int minor) {
+        requireMinor(minor);
+        final BuiltinSignature signature = this.callables.getOrDefault(BuiltinSignature.Receiver.PRELUDE, Map.of())
                 .get(Objects.requireNonNull(name, "name"));
+        return signature != null && signature.minor() <= minor ? signature : null;
+    }
+
+    /**
+     * Returns the free functions.
+     *
+     * @param minor minor version of the language that the file uses
+     * @return the immutable functions up to that version, sorted by name
+     * @throws IllegalArgumentException if {@code minor} is negative
+     * @since 0.2.0
+     */
+    @NotNull
+    public @Unmodifiable List<BuiltinSignature> functions(final int minor) {
+        requireMinor(minor);
+        return this.callables.getOrDefault(BuiltinSignature.Receiver.PRELUDE, Map.of()).values().stream()
+                .filter(signature -> signature.minor() <= minor)
+                .sorted(Comparator.comparing(BuiltinSignature::name)).toList();
+    }
+
+    /**
+     * Finds the declaration of a type by the name a script writes.
+     *
+     * <p>The answer says nothing about whether a file may write the name: {@code Option} and {@code Any} are declared
+     * too. {@link CheckType#isBuiltInName(String)} decides that.
+     *
+     * @param writtenName the name; an alias such as {@code i32} gives the declaration of the alias
+     * @return the declaration, or {@code null} when the library declares no type of this name
+     * @throws NullPointerException if {@code writtenName} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public BuiltinDeclaration typeDeclaration(@NotNull final String writtenName) {
+        return this.types.get(Objects.requireNonNull(writtenName, "writtenName"));
+    }
+
+    /**
+     * Finds the declaration of a type.
+     *
+     * @param type the type; its arguments do not matter
+     * @return the declaration, that of {@code Option} for {@code T?}, or {@code null} for a type that the library does
+     *         not declare, such as a tuple, a function, or a type that a file declares under any name
+     * @throws NullPointerException if {@code type} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public BuiltinDeclaration declarationOf(@NotNull final CheckType type) {
+        final String name = switch (Objects.requireNonNull(type, "type").form()) {
+            case LIST -> "List";
+            case MAP -> "Map";
+            case RESULT -> "Result";
+            case OPTIONAL -> "Option";
+            case SECTION -> "Section";
+            case VALUE -> "Value";
+            case NEVER -> "never";
+            case ATOM -> type.declaration() == null && type.origin() == null
+                    && type.atom().equals(XiniType.builtIn(type.atom().name())) ? type.atom().name() : null;
+            case ERROR, VARIABLE, UNIT, TUPLE, FUNCTION -> null;
+        };
+        return name == null ? null : this.types.get(name);
+    }
+
+    /**
+     * Finds the declaration of a constructor.
+     *
+     * @param name the name without its enum: {@code Some}, {@code None}, {@code Ok}, {@code Err}, or a variant of
+     *        {@code Value} such as {@code Int}
+     * @return the declaration, whose range is that of the enum, or {@code null} when no enum of the library has the
+     *         variant
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public BuiltinDeclaration constructorDeclaration(@NotNull final String name) {
+        return this.constructors.get(Objects.requireNonNull(name, "name"));
+    }
+
+    /**
+     * Finds the declaration of a member that every quantity type has.
+     *
+     * <p>These members have no signature here, because their types depend on the quantity type.
+     *
+     * @param name {@code count}, {@code ZERO}, {@code MIN} or {@code MAX}
+     * @return the declaration, or {@code null} for another name
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public BuiltinDeclaration quantityMember(@NotNull final String name) {
+        return this.quantityMembers.get(Objects.requireNonNull(name, "name"));
     }
 
     /**
@@ -368,18 +406,58 @@ public final class BuiltinSignatures {
      * @param index signatures by receiver and name
      * @param type the type
      * @param name the name
+     * @param minor newest minor version that counts
      * @return the signature, or {@code null}
      */
     @Nullable
     private static BuiltinSignature lookUp(
             @NotNull final Map<BuiltinSignature.Receiver, Map<String, BuiltinSignature>> index,
-            @NotNull final CheckType type, @NotNull final String name) {
+            @NotNull final CheckType type, @NotNull final String name, final int minor) {
         for (final Map.Entry<BuiltinSignature.Receiver, Map<String, BuiltinSignature>> entry : index.entrySet()) {
             final BuiltinSignature signature = entry.getValue().get(name);
-            if (signature != null && entry.getKey().accepts(type)) {
+            if (signature != null && signature.minor() <= minor && entry.getKey().accepts(type)) {
                 return signature;
             }
         }
         return null;
+    }
+
+    /**
+     * Collects everything at the receivers that accept a type.
+     *
+     * @param index signatures by receiver and name
+     * @param type the type
+     * @param minor newest minor version that counts
+     * @return the signatures by name; of two with one name that of the nearer receiver
+     */
+    @NotNull
+    private static @Unmodifiable List<BuiltinSignature> collect(
+            @NotNull final Map<BuiltinSignature.Receiver, Map<String, BuiltinSignature>> index,
+            @NotNull final CheckType type, final int minor) {
+        final Map<String, BuiltinSignature> found = new TreeMap<>();
+        for (final Map.Entry<BuiltinSignature.Receiver, Map<String, BuiltinSignature>> entry : index.entrySet()) {
+            if (entry.getKey().accepts(type)) {
+                for (final BuiltinSignature signature : entry.getValue().values()) {
+                    if (signature.minor() <= minor) {
+                        found.putIfAbsent(signature.name(), signature);
+                    }
+                }
+            }
+        }
+        return List.copyOf(found.values());
+    }
+
+    /**
+     * Checks a minor version.
+     *
+     * @param minor the version
+     * @return the version
+     * @throws IllegalArgumentException if it is negative
+     */
+    private static int requireMinor(final int minor) {
+        if (minor < 0) {
+            throw new IllegalArgumentException("minor must not be negative: " + minor);
+        }
+        return minor;
     }
 }

@@ -66,6 +66,8 @@ class XiniColorsTest {
             method    | declaration          | XINI_FUNCTION_DECLARATION
             module    |                      | XINI_MODULE
             wildcard  |                      | XINI_WILDCARD
+            field     |                      | XINI_FIELD
+            field     | declaration          | XINI_FIELD
             variable  | declaration readonly | XINI_CONSTANT
             variable  | readonly             | XINI_CONSTANT
             variable  |                      | XINI_LOCAL_VARIABLE
@@ -74,6 +76,8 @@ class XiniColorsTest {
             parameter | declaration          | XINI_PARAMETER
             type      |                      | XINI_TYPE
             type      | declaration          | XINI_TYPE
+            typeParameter |                  | XINI_TYPE_PARAMETER
+            typeParameter | declaration      | XINI_TYPE_PARAMETER
             type      | defaultLibrary       | XINI_BUILTIN_TYPE
             struct    | declaration          | XINI_STRUCT
             enum      |                      | XINI_ENUM
@@ -109,13 +113,14 @@ class XiniColorsTest {
             assertTrue(names.add(key.getExternalName()), "duplicate " + key.getExternalName());
             assertNotNull(key.getFallbackAttributeKey(), key.getExternalName());
         }
-        assertEquals(24, names.size());
+        assertEquals(26, names.size());
     }
 
     @ParameterizedTest(name = "{0} -> {1} -> {2}")
     @CsvSource(delimiter = '|', textBlock = """
             XINI_SECTION              | CLASS_NAME_ATTRIBUTES         | DEFAULT_CLASS_NAME
             XINI_KEY                  | INSTANCE_FIELD_ATTRIBUTES     | DEFAULT_INSTANCE_FIELD
+            XINI_FIELD                | INSTANCE_FIELD_ATTRIBUTES     | DEFAULT_INSTANCE_FIELD
             XINI_DIRECTIVE            | ANNOTATION_NAME_ATTRIBUTES    | DEFAULT_METADATA
             XINI_DECORATOR            | ANNOTATION_NAME_ATTRIBUTES    | DEFAULT_METADATA
             XINI_MODIFIER             | JAVA_KEYWORD                  | DEFAULT_KEYWORD
@@ -136,6 +141,7 @@ class XiniColorsTest {
             XINI_ENUM_MEMBER          | STATIC_FINAL_FIELD_ATTRIBUTES | STATIC_FIELD_ATTRIBUTES
             XINI_BUILTIN_TYPE         | JAVA_KEYWORD                  | DEFAULT_KEYWORD
             XINI_PARAMETER            | PARAMETER_ATTRIBUTES          | DEFAULT_PARAMETER
+            XINI_TYPE_PARAMETER       | TYPE_PARAMETER_NAME_ATTRIBUTES | DEFAULT_CLASS_NAME
             XINI_LOCAL_VARIABLE       | LOCAL_VARIABLE_ATTRIBUTES     | DEFAULT_LOCAL_VARIABLE
             """)
     @DisplayName("inherits the colour of the Java element, which inherits the Java plugin's fallback")

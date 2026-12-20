@@ -122,13 +122,14 @@ class NativeDepthTest {
             "{ let mut v = [b]; v[0] = g(); v[0] }", "{ let mut v = [S { x: b }]; v[0].x = g(); v[0].x }",
             "{ let mut v = [1]; v[one() - 1] += one(); v[0] == 2 }",
             "(min(one(), 1) == 1)", "\"a\".contains(\"a\".trim())",
-            "(g().to_string() == \"true\")"})
+            "(g().to_string() == \"true\")", "([g()].to_string() == \"[true]\")",
+            "([g()].type_name() == \"List<boolean>\")"})
     void fitsWhateverTheCheckerAccepts(@NotNull final String shape) {
         int count = 257;
         Program program;
         do {
             count--;
-            program = Program.of("fn yes() -> boolean { true } fn one() -> int { 1 }"
+            program = Program.newer("fn yes() -> boolean { true } fn one() -> int { 1 }"
                     + " fn same(x: boolean) -> boolean { x } fn make() -> fn() -> boolean { yes }"
                     + " struct S { x: boolean } " + Program.methods("S", "fn same(self) -> boolean { self.x }"
                     + " fn both(self, o: boolean) -> boolean { self.x && o }")

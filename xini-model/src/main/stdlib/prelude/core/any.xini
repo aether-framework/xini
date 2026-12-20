@@ -1,0 +1,70 @@
+#xini 1.1
+#module xini.prelude
+//! What all types share.
+
+script {
+    /// What every value has, whatever its type.
+    ///
+    /// A method is looked up at the type of the value first and here last, so a type that has its own `to_string` keeps
+    /// it. `Any` is no type of a variable or a key. For a value whose type is known only at run time there is [Value].
+    ///
+    /// There is no `equals`, because `==` compares values by their content, and no `hashCode`, because a map needs no
+    /// help from its keys. Values never change, so there is nothing to clone.
+    ///
+    /// ```xini
+    /// #xini 1.1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// ports: List<int> = [80, 443]
+    /// text = ${ self.ports.to_string() } # "[80, 443]"
+    /// ```
+    #[stable(version = "1.1")]
+    #[intrinsic]
+    pub type Any;
+
+    #[stable(version = "1.1")]
+    impl Any {
+        /// Returns the value as text.
+        ///
+        /// Numbers, texts and the other types with a text form give that form. Every other value is written with its
+        /// structure, such as `[80, 443]` for a list and `Point { x: 1, y: 2 }` for a struct. The parts of such a value
+        /// show their structure too, so a `to_string` that a script declares for the type of a part is not called. The
+        /// text is meant for people and is not promised to be valid XINI.
+        ///
+        /// Cost: steps 1 + values walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1.1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// hosts: List<string> = ["a", "b"]
+        /// text = ${ self.hosts.to_string() } # "[\"a\", \"b\"]"
+        /// ```
+        ///
+        /// @return the text of the value
+        #[intrinsic]
+        fn to_string(self) -> string;
+
+        /// Returns the name of the type of the value, such as `int` or `List<string>`.
+        ///
+        /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`. Diagnostics
+        /// leave the module out.
+        ///
+        /// Cost: steps 1; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1.1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// ports: List<int> = [80, 443]
+        /// kind = ${ self.ports.type_name() } # "List<int>"
+        /// ```
+        ///
+        /// @return the name of the type
+        #[intrinsic]
+        fn type_name(self) -> string;
+    }
+}

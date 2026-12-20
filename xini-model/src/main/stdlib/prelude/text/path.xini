@@ -1,0 +1,20 @@
+#xini 1.1
+#module xini.prelude
+//! Paths of the file system.
+
+script {
+    /// A path of the file system, kept as written. It is never empty. Nothing checks whether it exists.
+    ///
+    /// Two paths are equal when their texts are: `/srv/app` and `/srv/app/` differ.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// home: path = "/srv/app"
+    /// text = ${ self.home.to_string() } # "/srv/app"
+    /// ```
+    #[intrinsic]
+    pub type path;
+}

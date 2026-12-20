@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.runtime.diagnostic.XiniRuntimeCodes;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniTrap;
 import de.splatgames.aether.xini.runtime.value.CallOutcome;
 import de.splatgames.aether.xini.runtime.value.Charges;
+import de.splatgames.aether.xini.runtime.value.StructuralTexts;
 import de.splatgames.aether.xini.runtime.value.Values;
 import de.splatgames.aether.xini.runtime.value.VariantTypes;
 import de.splatgames.aether.xini.runtime.value.XiniVariant;
@@ -143,6 +144,12 @@ public final class ClosureBackend implements ScriptBackend {
      */
     @NotNull
     private final Map<Record, Target> functions = new HashMap<>();
+
+    /**
+     * Writers of structural texts, which read each declared type of the load once.
+     */
+    @NotNull
+    private final StructuralTexts texts = new StructuralTexts();
 
     /**
      * Whether the thread that holds the lock is compiling.
@@ -411,7 +418,7 @@ public final class ClosureBackend implements ScriptBackend {
             throw new IllegalStateException("a compile source must not call the backend that asks it");
         }
         this.compiling = true;
-        return new Linker(this.source, this.functions);
+        return new Linker(this.source, this.functions, this.texts);
     }
 
     /**

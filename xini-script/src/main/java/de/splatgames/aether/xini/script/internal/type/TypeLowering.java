@@ -514,7 +514,9 @@ final class TypeLowering {
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.UNKNOWN_TYPE,
                         XiniScriptCodes.UNKNOWN_TYPE.message(Arg.code("name", name)))
                 .primary(span, null);
-        final String builtInHint = TypeNames.hint(name);
+        final String builtInHint = name.equals("Any")
+                ? "`Any` only declares what all types share; use `Value` for a value whose type is not known"
+                : TypeNames.hint(name);
         if (builtInHint != null) {
             builder.help(builtInHint);
         } else if (!suggestions.isEmpty()) {

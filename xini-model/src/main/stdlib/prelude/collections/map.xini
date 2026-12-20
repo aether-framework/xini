@@ -1,0 +1,230 @@
+#xini 1.1
+#module xini.prelude
+//! Maps from keys to values.
+
+script {
+    /// Values that are found by a key. Each key occurs once, and the entries keep the order in which they were added.
+    ///
+    /// The keys of a map in a file are texts. In a script they may also be integers, `bool`, characters, durations,
+    /// sizes, quantity types and enums without fields.
+    ///
+    /// Two maps are equal when they have equal entries in the same order.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// limits: Map<string, int> = { web = 100, api = 20 }
+    /// api = ${ self.limits["api"] } # 20
+    /// ```
+    #[intrinsic]
+    pub type Map<K, V>;
+
+    impl<K, V> Map<K, V> {
+        /// Returns the number of entries.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.len() } # 2
+        /// ```
+        ///
+        /// @return the number of entries
+        #[intrinsic]
+        fn len(self) -> int;
+
+        /// Returns whether the map has no entries.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.is_empty() } # false
+        /// ```
+        ///
+        /// @return `true` when the map is empty
+        #[intrinsic]
+        fn is_empty(self) -> bool;
+
+        /// Returns the value of the key `k`, or `None` when the map has no such key.
+        ///
+        /// Use `m[k]` when a missing key is a mistake: it traps where `get` gives `None`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.get("b").unwrap_or(0) } # 2
+        /// ```
+        ///
+        /// @param k the key
+        /// @return the value, or `None`
+        #[intrinsic]
+        fn get(self, k: K) -> V?;
+
+        /// Returns whether the map has the key `k`.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.contains_key("c") } # false
+        /// ```
+        ///
+        /// @param k the key
+        /// @return `true` when the key is there
+        #[intrinsic]
+        fn contains_key(self, k: K) -> bool;
+
+        /// Returns the keys in the order in which they were added.
+        ///
+        /// Cost: steps 1 + result length; allocation 1 + elements of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.keys() } # ["a", "b"]
+        /// ```
+        ///
+        /// @return a new list of the keys
+        #[intrinsic]
+        fn keys(self) -> List<K>;
+
+        /// Returns the values in the order in which their keys were added.
+        ///
+        /// Cost: steps 1 + result length; allocation 1 + elements of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.values() } # [1, 2]
+        /// ```
+        ///
+        /// @return a new list of the values
+        #[intrinsic]
+        fn values(self) -> List<V>;
+
+        /// Returns the entries as pairs of key and value, in the order in which the keys were added.
+        ///
+        /// Cost: steps 1 + result length; allocation 1 + 4 per element of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.entries().map(|e| e.1 * 10) } # [10, 20]
+        /// ```
+        ///
+        /// @return a new list of pairs
+        #[intrinsic]
+        fn entries(self) -> List<(K, V)>;
+
+        /// Returns the entries of both maps. For a key that both have, the value of `other` wins.
+        ///
+        /// A key keeps the place at which it was added first.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + 2 per entry of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.merge(["b": 5, "c": 6]).values() } # [1, 5, 6]
+        /// ```
+        ///
+        /// @param other the map whose values win
+        /// @return a new map with the entries of both
+        #[intrinsic]
+        fn merge(self, other: Map<K, V>) -> Map<K, V>;
+
+        /// Returns a map with the same keys and the results of calling `f` for every value, in order.
+        ///
+        /// Cost: steps 1 + elements walked + function calls; allocation 1 + 2 per entry of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.map_values(|v| v * 10).values() } # [10, 20]
+        /// ```
+        ///
+        /// @param f gives the new value for an old one
+        /// @return a new map with the new values
+        #[intrinsic]
+        fn map_values<U>(self, f: fn(V) -> U) -> Map<K, U>;
+
+        /// Returns the entries for which `p` is `true`, in their order.
+        ///
+        /// Cost: steps 1 + elements walked + function calls; allocation 1 + 2 per entry of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let m = ["a": 1, "b": 2]; m.filter(|k, v| v > 1).keys() } # ["b"]
+        /// ```
+        ///
+        /// @param p the condition on key and value
+        /// @return a new map with the matching entries
+        #[intrinsic]
+        fn filter(self, p: fn(K, V) -> bool) -> Map<K, V>;
+
+        /// Gives the key `k` the value `v` in the map that a `let mut` variable holds.
+        ///
+        /// A key that is already there keeps its place and gets the new value. A new key is added at the end.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation min(16, 1 + size) per container on the path.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let mut m = ["a": 1, "b": 2]; m.insert("c", 3); m.values() } # [1, 2, 3]
+        /// ```
+        ///
+        /// @param k the key
+        /// @param v the value
+        #[intrinsic]
+        fn insert(mut self, k: K, v: V);
+
+        /// Removes the key `k` from the map that a `let mut` variable holds. A key that is not there changes nothing.
+        ///
+        /// Cost: steps 1 + elements or UTF-16 units walked; allocation min(16, 1 + size) per outer container + 1 + 2
+        /// per remaining entry; 0 for an absent key.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// result = ${ let mut m = ["a": 1, "b": 2]; m.remove("a"); m.keys() } # ["b"]
+        /// ```
+        ///
+        /// @param k the key
+        #[intrinsic]
+        fn remove(mut self, k: K);
+    }
+}

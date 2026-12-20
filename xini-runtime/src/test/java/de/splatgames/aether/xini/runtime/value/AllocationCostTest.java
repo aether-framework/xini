@@ -285,12 +285,21 @@ class AllocationCostTest {
             variant              ~ let mut e: E = E::Off; loop { e = E::On(1); }
             tuple                ~ let mut t: (int, int) = (1, 2); loop { t = (3, 4); }
             option               ~ let mut o: int? = None; loop { o = Some(2); }
+            text of a list       ~ let mut s: string = "ab"; loop { s = [1, 2].to_string(); }
+            text of an empty list ~ let l: List<int> = []; let mut s: string = "ab"; loop { s = l.to_string(); }
+            text of a map        ~ let mut s: string = "ab"; loop { s = ["a": 1].to_string(); }
+            text of a unit       ~ let mut s: string = "ab"; loop { s = ().to_string(); }
+            text of a tuple      ~ let mut s: string = "ab"; loop { s = (1, ((), 'a')).to_string(); }
+            text of a struct     ~ let mut s: string = "ab"; loop { s = P { l: 1, r: 2 }.to_string(); }
+            text of a variant    ~ let mut s: string = "ab"; loop { s = E::On(1).to_string(); }
+            text of an option    ~ let mut s: string = "ab"; loop { s = Some("\\n").to_string(); }
+            name of a type       ~ let mut s: string = "ab"; loop { s = ().type_name(); }
             closure              ~ let n: int = 1; loop { let f = |x: int| x + n; f(1); }
             """)
     @DisplayName("a script that allocates until its limit allocates no more memory than its units allow")
     void runsScriptsForTheirCharge(@NotNull final String kind, @NotNull final String statements) {
         final ScriptLimits limits = ScriptLimits.defaults().withMaxSteps(1_000_000L).withMaxAllocationUnits(100_000L);
-        final TestProgram program = new TestProgram().key("a", TestProgram.compiled(
+        final TestProgram program = new TestProgram().key("a", TestProgram.newer(
                 "struct P { l: int, r: int }\nenum E { Off, On(int) }\nfn t() -> int { " + statements + " }"));
         try (InProcessExecutor executor = InProcessExecutor.callerThread(program)) {
             final long bytes = allocated(() -> executor.execute(TestProgram.evaluate("a").withLimits(limits)).single());

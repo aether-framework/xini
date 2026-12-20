@@ -49,6 +49,19 @@ class CapabilityFunctionTest {
     }
 
     @Test
+    @DisplayName("the library declares exactly these functions, each in the file of its module")
+    void equalsTheDeclaredFunctions() {
+        assertThat(BuiltinRows.of(BuiltinRow.Kind.CAPABILITY))
+                .extracting(row -> row.text().substring(0, row.text().indexOf('(')))
+                .containsExactlyInAnyOrder("clock::now", "clock::unix_millis", "random::next_long",
+                        "random::next_int", "random::next_double", "env::get");
+        for (final CapabilityFunction function : CapabilityFunction.values()) {
+            assertThat(function.declaration().source().canonical()).isEqualTo("xini:" + function.module());
+            assertThat(function.declaration().name().length()).isEqualTo(function.functionName().length());
+        }
+    }
+
+    @Test
     @DisplayName("a function is found by its module and its exact name only")
     void findsExactNames() {
         for (final CapabilityFunction function : CapabilityFunction.values()) {

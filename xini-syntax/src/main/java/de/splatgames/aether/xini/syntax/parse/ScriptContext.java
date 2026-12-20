@@ -73,6 +73,11 @@ final class ScriptContext {
     private final LineContext line;
 
     /**
+     * Whether the declaration forms of library files are accepted.
+     */
+    private final boolean library;
+
+    /**
      * Matching raw token indexes relative to {@link #regionStart}, or {@code -1}.
      */
     @NotNull
@@ -116,8 +121,30 @@ final class ScriptContext {
      * @throws NullPointerException if an argument is {@code null}
      */
     ScriptContext(@NotNull final Parser parser, @NotNull final LineContext line) {
+        this(parser, line, false);
+    }
+
+    /**
+     * Creates state that also selects whether the forms of library files are accepted.
+     *
+     * @param parser parser to observe and drive during recovery
+     * @param line shared raw-span adapter
+     * @param library whether the forms of library files are accepted
+     * @throws NullPointerException if {@code parser} or {@code line} is {@code null}
+     */
+    ScriptContext(@NotNull final Parser parser, @NotNull final LineContext line, final boolean library) {
         this.parser = Objects.requireNonNull(parser, "parser");
         this.line = Objects.requireNonNull(line, "line");
+        this.library = library;
+    }
+
+    /**
+     * Reports whether the declaration forms of library files are accepted.
+     *
+     * @return {@code true} only while a library file is parsed
+     */
+    boolean library() {
+        return this.library;
     }
 
     /**

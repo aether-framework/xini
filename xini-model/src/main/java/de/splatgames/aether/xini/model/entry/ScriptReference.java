@@ -40,7 +40,7 @@ import java.util.Objects;
 @ApiStatus.Experimental
 public sealed interface ScriptReference
         permits ScriptReference.Key, ScriptReference.Quantity, ScriptReference.Unit, ScriptReference.Item,
-                ScriptReference.Unsupported {
+                ScriptReference.Minor, ScriptReference.Unsupported {
 
     /**
      * Describes the reference for a message.
@@ -180,6 +180,31 @@ public sealed interface ScriptReference
         @Override
         public String describe() {
             return this.description;
+        }
+    }
+
+    /**
+     * The built-in symbol {@code xini.minor}, which tells the minor version of the file that the script is in.
+     *
+     * <p>A flattened export writes one header for all files, so the symbol keeps its value only where the written
+     * minor version equals the one of the file.
+     *
+     * @param minor the minor version that the script read
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    record Minor(int minor) implements ScriptReference {
+
+        /**
+         * Describes the reference for a message.
+         *
+         * @return the description of the reference
+         */
+        @NotNull
+        @Override
+        public String describe() {
+            return "built-in symbol `xini.minor`, which the file tells as " + this.minor;
         }
     }
 

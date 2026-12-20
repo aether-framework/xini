@@ -220,6 +220,23 @@ final class XiniReferencesTest {
         }
     }
 
+    @Test
+    @DisplayName("a local key of an included file is another key than a key of the same name")
+    void localKeysAreOtherKeys() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(
+                INCLUDER, "#xini 1\n#include 'b.xini'\nx = 2\n", XiniLanguageFeatures.create(),
+                new MapFileLoader().put(INCLUDED, "#xini 1\nlocal x = 1\n"))) {
+            assertThat(references(fixture, 26, true)).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(26, 27)));
+        }
+        try (XiniAnalysis fixture = XiniAnalysis.open(
+                INCLUDED, "#xini 1\nlocal x = 1\n", XiniLanguageFeatures.create(), new MapFileLoader())) {
+            fixture.overlay(INCLUDER, "#xini 1\n#include 'b.xini'\nx = 2\n");
+            assertThat(references(fixture, 14, true)).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(14, 15)));
+        }
+    }
+
     /**
      * Requests references in the fixture's open document.
      *

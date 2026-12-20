@@ -130,7 +130,7 @@ def render(terms: list[Term]) -> str:
         '<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
         '       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"',
         '       id="glossary" title="Glossary">',
-        '    <link-summary id="summary">Look up the terms that XINI files and the Java API use, each with one short '
+        '    <link-summary id="summary">Look up the terms that the XINI documentation uses, each with one short '
         "definition.</link-summary>",
         '    <web-summary rel="summary"/>',
         "    <p>Each definition names one preferred term and the meaning it carries in XINI.</p>",

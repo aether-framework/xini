@@ -327,11 +327,11 @@ final class ScriptTypeRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Consumes one identifier in a type-name position and reserves {@code Self}.
+     * Consumes one identifier in a type-name position and reserves {@code Self} outside library files.
      */
     private void typeName() {
         final int index = this.parser().currentIndex();
-        if (this.parser().tokens().textEquals(index, "Self")) {
+        if (!this.context.library() && this.parser().tokens().textEquals(index, "Self")) {
             this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
                             XiniScriptSyntaxCodes.RESERVED_FOR_LATER.message(Arg.code("word", "Self")))
                     .label(Label.primary(this.context.span(index)))

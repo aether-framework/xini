@@ -36,8 +36,7 @@
     </procedure>
     <chapter title="Fix a server that does not start" id="server-does-not-start">
         <p>When the extension cannot find Java or the server jar, VS Code shows a message that starts with
-            <code>XINI language server not started.</code> and names the cause. A setting of the wrong type is
-            reported the same way. The most
+            <code>XINI language server not started.</code> and names the cause. The most
             frequent cause is an old Java, reported as <code>JAVA is Java 21; the server needs Java 25 or newer.</code>, where
             <code>JAVA</code> is the program that was found.</p>
         <p>The extension looks for Java in the following places, in this order:</p>
@@ -84,13 +83,17 @@
     <chapter title="What the extension shows" id="features">
         <p>The language server checks each open file as the Java library does and never runs a script. The table of
             <a href="connect-an-editor-to-the-language-server.topic" anchor="features">what the server offers</a>
-            lists every feature. VS Code shows diagnostics in the <control>Problems</control> view and the outline in
+            lists every feature. Diagnostics appear in the <control>Problems</control> view and the outline in
             the <control>Outline</control> view.</p>
+        <p><control>Go to Definition</control> on a type, function or method that XINI brings along opens the text
+            that declares it. The text is read-only, with colors, hovers and definitions of its own.</p>
         <p>Until the server runs, and wherever it cannot start, a built-in grammar colors comments, directives,
             sections, strings and numbers. The server marks units as <code>unit</code>, which themes color like
             enum members. A rule for <code>unit</code> in <code>editor.semanticTokenColorCustomizations</code> sets
             another color.</p>
-        <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
+        <note>
+            <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
+        </note>
     </chapter>
     <chapter title="Serve INI files" id="serve-ini-files">
         <p>The extension claims files that end in <path>.xini</path> only, because other programs use

@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.syntax.view.ViewType;
 import de.splatgames.aether.xini.syntax.internal.NodeAccess;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -72,6 +73,36 @@ public record TypeAliasDeclView(@NotNull SyntaxNode syntax) implements ScriptIte
     }
 
     /**
+     * Returns direct library attributes of the form {@code #[name]} in document order.
+     *
+     * <p>Only library files have them.
+     *
+     * @return a fresh unmodifiable attribute list
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    @Contract(value = "-> new", pure = true)
+    public @Unmodifiable List<LibraryAttributeView> libraryAttributes() {
+        return NodeAccess.children(this.syntax, LibraryAttributeView.TYPE);
+    }
+
+    /**
+     * Returns the declared type parameters.
+     *
+     * <p>Only library files have them.
+     *
+     * @return type parameter list, or {@code null} when absent
+     * @since 0.2.0
+     */
+    @Nullable
+    @ApiStatus.Internal
+    @Contract(pure = true)
+    public TypeParamListView typeParameters() {
+        return NodeAccess.child(this.syntax, TypeParamListView.TYPE, 0);
+    }
+
+    /**
      * Reports whether direct public visibility is present.
      *
      * @return whether {@code pub} is present
@@ -95,7 +126,7 @@ public record TypeAliasDeclView(@NotNull SyntaxNode syntax) implements ScriptIte
     /**
      * Returns the alias target type.
      *
-     * @return target type, or {@code null} under recovery
+     * @return target type, or {@code null} under recovery and for a library type without a right side
      */
     @Nullable
     @Contract(pure = true)

@@ -261,7 +261,8 @@ final class TypeCheckerBuiltinTest {
     @Test
     @DisplayName("the collaborators must be present")
     void rejectsNulls() {
-        assertThatNullPointerException().isThrownBy(() -> new BuiltinTyping(null, null, null, null, null, List.of()));
+        assertThatNullPointerException().isThrownBy(() -> new BuiltinTyping(null, null, null, null, null, List.of(),
+                0));
     }
 
     @NotNull

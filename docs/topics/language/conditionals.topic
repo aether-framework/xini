@@ -206,7 +206,7 @@
                 </tr>
                 <tr>
                     <td><code>xini.minor</code></td>
-                    <td>The minor language version, <code>0</code></td>
+                    <td>The minor language version that the header of the file names: <code>0</code> for <code>#xini 1</code> and <code>#xini 1.0</code>, <code>1</code> for <code>#xini 1.1</code></td>
                 </tr>
                 <tr>
                     <td><code>xini.impl</code></td>

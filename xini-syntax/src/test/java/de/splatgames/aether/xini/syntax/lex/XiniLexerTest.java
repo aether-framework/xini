@@ -105,6 +105,17 @@ class XiniLexerTest {
                         "XiniLexer[ini, profile=configparser]");
     }
 
+    /**
+     * Distinguishes the two shared XINI-level lexers.
+     */
+    @Test
+    @DisplayName("the library lexer is one shared instance of its own")
+    void libraryLexerIsShared() {
+        assertThat(XiniLexer.library()).isSameAs(XiniLexer.library()).isNotSameAs(XiniLexer.xini());
+        assertThat(XiniLexer.library()).hasToString("XiniLexer[xini, library]");
+        assertThat(XiniLexer.xini()).hasToString("XiniLexer[xini]");
+    }
+
     @Test
     @DisplayName("each XINI lexer caches its framework adapter")
     void lexerIsCreatedOnce() {

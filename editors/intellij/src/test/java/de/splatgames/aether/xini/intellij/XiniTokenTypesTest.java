@@ -47,10 +47,11 @@ class XiniTokenTypesTest {
     }
 
     @Test
-    @DisplayName("colours module like a namespace and wildcard like a variable")
+    @DisplayName("colours module like a namespace, wildcard and field like a variable")
     void coloursModuleAndWildcard() {
         assertEquals("namespace", XiniTokenTypes.colourType("module"));
         assertEquals("variable", XiniTokenTypes.colourType("wildcard"));
+        assertEquals("variable", XiniTokenTypes.colourType("field"));
         assertEquals(List.of("declaration"), XiniTokenTypes.colourModifiers("module", List.of("declaration")));
     }
 
@@ -82,29 +83,30 @@ class XiniTokenTypesTest {
     }
 
     @Test
-    @DisplayName("appends unit, module and wildcard after the standard token types")
+    @DisplayName("appends unit, module, wildcard and field after the standard token types")
     void appendsUnit() {
-        assertEquals(List.of("type", "unit", "module", "wildcard"), XiniTokenTypes.withCustomTypes(List.of("type")));
+        assertEquals(List.of("type", "unit", "module", "wildcard", "field"),
+                XiniTokenTypes.withCustomTypes(List.of("type")));
     }
 
     @Test
     @DisplayName("keeps the order of the standard token types")
     void keepsOrder() {
-        assertEquals(List.of("namespace", "type", "enumMember", "unit", "module", "wildcard"),
+        assertEquals(List.of("namespace", "type", "enumMember", "unit", "module", "wildcard", "field"),
                 XiniTokenTypes.withCustomTypes(List.of("namespace", "type", "enumMember")));
     }
 
     @Test
     @DisplayName("does not add unit a second time")
     void keepsSingleUnit() {
-        assertEquals(List.of("type", "unit", "keyword", "module", "wildcard"),
+        assertEquals(List.of("type", "unit", "keyword", "module", "wildcard", "field"),
                 XiniTokenTypes.withCustomTypes(List.of("type", "unit", "keyword")));
     }
 
     @Test
     @DisplayName("gives only the custom types for an empty standard list")
     void unitForEmptyList() {
-        assertEquals(List.of("unit", "module", "wildcard"), XiniTokenTypes.withCustomTypes(List.of()));
+        assertEquals(List.of("unit", "module", "wildcard", "field"), XiniTokenTypes.withCustomTypes(List.of()));
     }
 
     @Test
@@ -131,7 +133,7 @@ class XiniTokenTypesTest {
 
         standard.add("keyword");
 
-        assertEquals(List.of("type", "unit", "module", "wildcard"), types);
+        assertEquals(List.of("type", "unit", "module", "wildcard", "field"), types);
     }
 
     @Test

@@ -1,0 +1,9 @@
+error[XINI2202]: unknown type Any
+ --> mem:/input.xini:3:18
+  |
+3 | script { fn f(x: Any) { } }
+  |                  ^^^
+  |
+  | = help: `Any` only declares what all types share; use `Value` for a value whose type is not known
+
+error: aborting due to 1 previous error

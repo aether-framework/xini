@@ -67,7 +67,8 @@ public final class XiniLspIntegrationProvider implements LspIntegrationProvider,
     }
 
     /**
-     * Ensures that a XINI language client exists for a newly opened supported file.
+     * Ensures that a XINI language client exists for a newly opened supported file and that the project shows the
+     * XINI library.
      *
      * @param project project containing the opened file
      * @param file opened file
@@ -82,6 +83,7 @@ public final class XiniLspIntegrationProvider implements LspIntegrationProvider,
         Objects.requireNonNull(clientStarter, "clientStarter");
         if (XiniClientDescriptor.supports(file)) {
             clientStarter.ensureClientStarted(new XiniClientDescriptor(project, this.pluginDirectory));
+            XiniLibraryPresence.of(project).show();
         }
     }
 }

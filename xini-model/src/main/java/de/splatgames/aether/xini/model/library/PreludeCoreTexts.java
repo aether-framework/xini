@@ -1,0 +1,426 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.model.library;
+
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Carries library texts of the module {@code prelude}. Generated from {@code xini-model/src/main/stdlib}, never edited.
+ *
+ * <p>Each text is returned by a method and not held in a constant: the compiler would copy a constant
+ * into every class that names it.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class PreludeCoreTexts {
+
+    /**
+     * Rejects instantiation.
+     *
+     * @throws AssertionError always
+     */
+    private PreludeCoreTexts() {
+        throw new AssertionError("no instances");
+    }
+
+    // @formatter:off
+
+    /**
+     * Returns the text of {@code xini:prelude/core/any}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String anyText() {
+        return """
+#xini 1.1
+#module xini.prelude
+//! What all types share.
+
+script {
+    /// What every value has, whatever its type.
+    ///
+    /// A method is looked up at the type of the value first and here last, so a type that has its own `to_string` keeps
+    /// it. `Any` is no type of a variable or a key. For a value whose type is known only at run time there is [Value].
+    ///
+    /// There is no `equals`, because `==` compares values by their content, and no `hashCode`, because a map needs no
+    /// help from its keys. Values never change, so there is nothing to clone.
+    ///
+    /// ```xini
+    /// #xini 1.1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// ports: List<int> = [80, 443]
+    /// text = ${ self.ports.to_string() } # "[80, 443]"
+    /// ```
+    #[stable(version = "1.1")]
+    #[intrinsic]
+    pub type Any;
+
+    #[stable(version = "1.1")]
+    impl Any {
+        /// Returns the value as text.
+        ///
+        /// Numbers, texts and the other types with a text form give that form. Every other value is written with its
+        /// structure, such as `[80, 443]` for a list and `Point { x: 1, y: 2 }` for a struct. The parts of such a value
+        /// show their structure too, so a `to_string` that a script declares for the type of a part is not called. The
+        /// text is meant for people and is not promised to be valid XINI.
+        ///
+        /// Cost: steps 1 + values walked; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1.1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// hosts: List<string> = ["a", "b"]
+        /// text = ${ self.hosts.to_string() } # "[\\"a\\", \\"b\\"]"
+        /// ```
+        ///
+        /// @return the text of the value
+        #[intrinsic]
+        fn to_string(self) -> string;
+
+        /// Returns the name of the type of the value, such as `int` or `List<string>`.
+        ///
+        /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`. \
+Diagnostics
+        /// leave the module out.
+        ///
+        /// Cost: steps 1; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1.1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// ports: List<int> = [80, 443]
+        /// kind = ${ self.ports.type_name() } # "List<int>"
+        /// ```
+        ///
+        /// @return the name of the type
+        #[intrinsic]
+        fn type_name(self) -> string;
+    }
+}
+""";
+    }
+
+    /**
+     * Returns the text of {@code xini:prelude/core/assertions}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String assertionsText() {
+        return """
+#xini 1.1
+#module xini.prelude
+//! Stopping a script on purpose, and marking a value to look at.
+//!
+//! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected.
+
+script {
+    /// Does nothing when `cond` is `true` and stops the evaluation with `msg` otherwise.
+    ///
+    /// `msg` is computed in every case.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 4
+    /// used = ${ assert(self.workers > 0, "at least one worker"); self.workers } # 4
+    /// ```
+    ///
+    /// @param cond what has to hold
+    /// @param msg the message when it does not
+    /// @trap XINI3009 with the message `msg`, when `cond` is `false`
+    #[intrinsic]
+    pub fn assert(cond: bool, msg: string);
+
+    /// Stops the evaluation with `msg`.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// mode: string = "fast"
+    /// workers = ${ if self.mode == "fast" { 8 } else { fail("unknown mode") } } # 8
+    /// ```
+    ///
+    /// @param msg the message of the error
+    /// @trap XINI3009 always, with the message `msg`
+    #[intrinsic]
+    pub fn fail(msg: string) -> never;
+
+    /// Marks code that is not written yet. Stops the evaluation when it is reached.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// scaling: bool = false
+    /// workers = ${ if self.scaling { todo() } else { 4 } } # 4
+    /// ```
+    ///
+    /// @trap XINI3009 always, with the message "not yet implemented"
+    #[intrinsic]
+    pub fn todo() -> never;
+
+    /// Marks code that can never run. Stops the evaluation when it runs after all.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 5
+    /// parity = ${ match self.workers % 2 { 0 => "even", 1 => "odd", _ => unreachable() } } # "odd"
+    /// ```
+    ///
+    /// @trap XINI3009 always, with the message "unreachable code was reached"
+    #[intrinsic]
+    pub fn unreachable() -> never;
+
+    /// Computes `x` and drops it. No host can show the value yet, so the call prints nothing.
+    ///
+    /// A trap while `x` is computed stops the script as everywhere else.
+    ///
+    /// Cost: steps 1; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 4
+    /// twice = ${ debug(self.workers); self.workers * 2 } # 8
+    /// ```
+    ///
+    /// @param x the value to look at
+    #[intrinsic]
+    pub fn debug<T: data>(x: T);
+}
+""";
+    }
+
+    /**
+     * Returns the text of {@code xini:prelude/core/boolean}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String booleanText() {
+        return """
+#xini 1.1
+#module xini.prelude
+//! The truth type.
+
+script {
+    /// A truth value, `true` or `false`.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// tls: bool = true
+    /// port = ${ if self.tls { 443 } else { 80 } } # 443
+    /// ```
+    #[intrinsic]
+    pub type boolean;
+
+    /// The short name of `boolean`; both names mean the same type.
+    pub type bool = boolean;
+}
+""";
+    }
+
+    /**
+     * Returns the text of {@code xini:prelude/core/comparison}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String comparisonText() {
+        return """
+#xini 1.1
+#module xini.prelude
+//! Comparing values: [min()], [max()] and [clamp()].
+//!
+//! The arguments of a call have one common type with an order: numbers, texts, characters, durations, sizes, quantity
+//! types, dates and times. `bool`, `path`, `uri` and `period` have no order.
+//!
+//! Texts are compared character by character by their Unicode numbers, so `"B"` is smaller than `"a"`.
+
+script {
+    /// Returns the smaller of `a` and `b`, or `a` when they are equal.
+    ///
+    /// On floats a `NaN` argument gives `NaN`, and `-0.0` counts as smaller than `0.0`.
+    ///
+    /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 12
+    /// used = ${ min(self.workers, 8) } # 8
+    /// ```
+    ///
+    /// @param a the first value
+    /// @param b the second value
+    /// @return the smaller value
+    /// @see List::min
+    #[intrinsic]
+    pub fn min<T: ord>(a: T, b: T) -> T;
+
+    /// Returns the larger of `a` and `b`, or `a` when they are equal.
+    ///
+    /// On floats a `NaN` argument gives `NaN`, and `-0.0` counts as smaller than `0.0`.
+    ///
+    /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 1
+    /// used = ${ max(self.workers, 2) } # 2
+    /// ```
+    ///
+    /// @param a the first value
+    /// @param b the second value
+    /// @return the larger value
+    /// @see List::max
+    #[intrinsic]
+    pub fn max<T: ord>(a: T, b: T) -> T;
+
+    /// Returns `x` limited to the range from `lo` to `hi`, both included.
+    ///
+    /// On floats a `NaN` argument gives `NaN`, and `-0.0` counts as smaller than `0.0`.
+    ///
+    /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 80
+    /// used = ${ clamp(self.workers, 2, 64) } # 64
+    /// ```
+    ///
+    /// @param x the value to limit
+    /// @param lo the smallest result
+    /// @param hi the largest result
+    /// @return `lo` when `x` is smaller, `hi` when `x` is larger, otherwise `x`
+    /// @trap XINI3009 when `lo` is greater than `hi`
+    #[intrinsic]
+    pub fn clamp<T: ord>(x: T, lo: T, hi: T) -> T;
+}
+""";
+    }
+
+    /**
+     * Returns the text of {@code xini:prelude/core/display}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String displayText() {
+        return """
+#xini 1.1
+#module xini.prelude
+//! The text form of values.
+
+script {
+    impl<T: displayable> T {
+        /// Returns the value as text, in the form that a string template writes.
+        ///
+        /// Every type with a text form has this method: numbers, `bool`, texts, characters, paths, addresses,
+        /// durations, sizes, quantity types, periods and the date and time types.
+        ///
+        /// The text can differ from the one in the file: `1h30min` gives `"90min"`.
+        ///
+        /// Cost: steps 1; allocation UTF-16 length of the result.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// port: int = 8080
+        /// label = ${ "port " + self.port.to_string() } # "port 8080"
+        /// ```
+        ///
+        /// @return the text form of the value
+        #[intrinsic]
+        fn to_string(self) -> string;
+    }
+}
+""";
+    }
+
+    /**
+     * Returns the text of {@code xini:prelude/core/never}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String neverText() {
+        return """
+#xini 1.1
+#module xini.prelude
+//! The type of code that does not go on.
+
+script {
+    /// The type without a value. [fail()], `return`, `break` and `continue` have it, so they may stand where any other
+    /// type is expected.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// workers: int = 4
+    /// used = ${ if self.workers > 0 { self.workers } else { fail("no worker") } } # 4
+    /// ```
+    #[intrinsic]
+    pub type never;
+}
+""";
+    }
+
+    // @formatter:on
+}

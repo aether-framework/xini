@@ -1,0 +1,163 @@
+#xini 1.1
+#module xini.prelude
+//! A moment.
+
+script {
+    /// A day with a time and its offset from UTC, and so a moment on the time line. It is written without quotes, with
+    /// `Z` for UTC or an offset of hours and minutes: `2026-12-19T08:30:00Z`, `2026-12-19T08:30:00+01:00`.
+    ///
+    /// Values are ordered by their moment. Two values are equal only when their offsets are equal too: `09:30+01:00`
+    /// and `08:30Z` of one day are the same moment, but `==` gives `false`.
+    ///
+    /// The parts are read as written, at the offset of the value, and not converted to UTC.
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [demo]
+    /// berlin: offsetdatetime = 2026-12-19T08:30:00+01:00
+    /// london: offsetdatetime = 2026-12-19T08:30:00Z
+    /// earlier = ${ self.berlin < self.london } # true
+    /// ```
+    #[intrinsic]
+    pub type offsetdatetime;
+
+    impl offsetdatetime {
+        /// Returns the year.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// result = ${ self.x.year() } # 2026
+        /// ```
+        ///
+        /// @return the year
+        #[intrinsic]
+        fn year(self) -> int;
+
+        /// Returns the month, from `1` to `12`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// result = ${ self.x.month() } # 12
+        /// ```
+        ///
+        /// @return the month
+        #[intrinsic]
+        fn month(self) -> int;
+
+        /// Returns the day of the month, from `1` to `31`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// result = ${ self.x.day() } # 19
+        /// ```
+        ///
+        /// @return the day of the month
+        #[intrinsic]
+        fn day(self) -> int;
+
+        /// Returns the hour, from `0` to `23`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// result = ${ self.x.hour() } # 8
+        /// ```
+        ///
+        /// @return the hour
+        #[intrinsic]
+        fn hour(self) -> int;
+
+        /// Returns the minute, from `0` to `59`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// result = ${ self.x.minute() } # 30
+        /// ```
+        ///
+        /// @return the minute
+        #[intrinsic]
+        fn minute(self) -> int;
+
+        /// Returns the second, from `0` to `59`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// result = ${ self.x.second() } # 15
+        /// ```
+        ///
+        /// @return the second
+        #[intrinsic]
+        fn second(self) -> int;
+
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// result = ${ self.x.nanosecond() } # 500000000
+        /// ```
+        ///
+        /// @return the part of the second in nanoseconds
+        #[intrinsic]
+        fn nanosecond(self) -> int;
+
+        /// Returns the offset from UTC in seconds. It is negative west of Greenwich.
+        ///
+        /// Cost: steps 1; allocation 0.
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// result = ${ self.x.offset_seconds() } # 3600
+        /// ```
+        ///
+        /// @return the offset in seconds
+        #[intrinsic]
+        fn offset_seconds(self) -> int;
+    }
+}

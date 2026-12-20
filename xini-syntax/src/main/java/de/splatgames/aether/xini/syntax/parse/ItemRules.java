@@ -66,6 +66,11 @@ final class ItemRules extends ParserBase<XiniKind> {
     static final int SCRIPTS_WHEN_HEADER_ALLOWS = 2;
 
     /**
+     * Structures every script body and accepts the declaration forms of library files.
+     */
+    static final int SCRIPTS_LIBRARY = 3;
+
+    /**
      * Modifier spellings in deterministic suggestion order.
      */
     @NotNull
@@ -194,7 +199,7 @@ final class ItemRules extends ParserBase<XiniKind> {
     ItemRules(@NotNull final Parser parser, final int maxConditionalNesting, final int maxConditionNesting,
               final int scriptMode) {
         super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
-        if (scriptMode < SCRIPTS_OPAQUE || scriptMode > SCRIPTS_WHEN_HEADER_ALLOWS) {
+        if (scriptMode < SCRIPTS_OPAQUE || scriptMode > SCRIPTS_LIBRARY) {
             throw new IllegalArgumentException("unknown script mode: " + scriptMode);
         }
         this.maxConditionalNesting = maxConditionalNesting;
@@ -203,9 +208,10 @@ final class ItemRules extends ParserBase<XiniKind> {
         this.types = new TypeRules(parser, this.line);
         this.scripts = new ScriptFormRules(parser, this.line);
         this.values = new ValueRules(parser, this.line, this.scripts);
-        this.expressions = new ExpressionRules(parser, this.line, maxConditionNesting);
+        this.expressions = new ExpressionRules(parser, this.line, maxConditionNesting,
+                scriptMode == SCRIPTS_LIBRARY);
         this.directives = new DirectiveRules(parser, this.line, this.expressions);
-        if (scriptMode == SCRIPTS_STRUCTURED) {
+        if (scriptMode == SCRIPTS_STRUCTURED || scriptMode == SCRIPTS_LIBRARY) {
             this.scripts.structure(this.expressions);
             this.scriptModeDecided = true;
         } else if (scriptMode == SCRIPTS_OPAQUE) {
