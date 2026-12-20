@@ -1,0 +1,7 @@
+#xini 1.1
+#module m
+#scripts allow
+script {
+    pub struct Seq { n: int }
+    pub fn own(s: Seq) -> List<int> = [s.n];
+}

@@ -16,12 +16,15 @@
 
 package de.splatgames.aether.xini.script.type;
 
+import de.splatgames.aether.xini.script.name.XiniNamespace;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -61,6 +64,19 @@ class PreludeNamesTest {
                 () -> assertThat(PreludeNames.path("clamp")).isEqualTo("xini.prelude::clamp"),
                 () -> assertThat(PreludeNames.closest("clmp", 1)).isEqualTo("clamp"),
                 () -> assertThat(PreludeNames.closest("qqqqqqqq", 1)).isNull()
+        );
+    }
+
+    @Test
+    @DisplayName("a member is a type or a value, never both, so that an import binds one name in one namespace")
+    void membersHaveOneNamespace() {
+        assertAll(
+                () -> assertThat(BuiltinSignatures.standard().preludeNames()).noneMatch(CheckType::isBuiltInName),
+                () -> assertThat(List.of("Some", "None", "Ok", "Err")).noneMatch(CheckType::isBuiltInName),
+                () -> assertThat(PreludeNames.namespaceOf("List")).isEqualTo(XiniNamespace.TYPE),
+                () -> assertThat(PreludeNames.namespaceOf("int")).isEqualTo(XiniNamespace.TYPE),
+                () -> assertThat(PreludeNames.namespaceOf("clamp")).isEqualTo(XiniNamespace.VALUE),
+                () -> assertThat(PreludeNames.namespaceOf("Ok")).isEqualTo(XiniNamespace.VALUE)
         );
     }
 }

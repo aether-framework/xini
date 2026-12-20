@@ -867,12 +867,15 @@ final class PathTyping {
                 final Target owner = targetOf(found.symbol());
                 return owner == null || owner.item() == null ? null : this.member(owner.item(), names.getFirst());
             }
-            if (isBuiltInType(first)) {
-                return this.constant(CheckType.builtIn(first), first, names.getFirst());
-            }
         }
         final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
         final ModuleName module = ModuleName.check(moduleText) == null ? ModuleName.of(moduleText) : null;
+        final String builtIn = qualifier.size() != 1 || names.size() != 1 ? null
+                : PreludeNames.typeBeforeModule(this.environment.scopes(), this.environment.file(), first, module);
+        if (builtIn != null) {
+            this.preludeAlias(first, builtIn, qualifierSpan);
+            return this.constant(CheckType.builtIn(builtIn), builtIn, names.getFirst());
+        }
         if (module == null || this.environment.scopes().module(this.environment.file(), module) == null) {
             this.reports.moduleNotVisible(qualifierSpan, moduleText);
             return null;
@@ -989,7 +992,8 @@ final class PathTyping {
             return null;
         }
         final String imported = this.environment.scopes().preludeImport(this.environment.file(), name);
-        final String member = imported == null ? name : imported;
+        // an import of a type leaves the value of its name alone
+        final String member = imported == null || CheckType.isBuiltInName(imported) ? name : imported;
         return DataTyping.isConstructor(member) || member.equals("None") || this.checker.builtins().isFunction(member)
                 ? member : null;
     }
@@ -1117,9 +1121,12 @@ final class PathTyping {
         if (this.isPreludePath(path.qualifier(), path.names(), 2)) {
             return ScriptIdentifiers.normalize(path.names().getFirst().text()).equals("Value");
         }
-        return path.qualifier().size() == 1 && path.names().size() == 1
-                && ScriptIdentifiers.normalize(path.qualifier().getFirst().text()).equals("Value")
-                && !(this.resolution(null, "Value", XiniNamespace.TYPE) instanceof Resolution.Found<XiniSymbol>);
+        if (path.qualifier().size() != 1 || path.names().size() != 1) {
+            return false;
+        }
+        final String name = ScriptIdentifiers.normalize(path.qualifier().getFirst().text());
+        return "Value".equals(PreludeNames.typeOf(this.environment.scopes(), this.environment.file(), name))
+                && !(this.resolution(null, name, XiniNamespace.TYPE) instanceof Resolution.Found<XiniSymbol>);
     }
 
     /**

@@ -23,9 +23,12 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.support.ScriptLoads;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -160,11 +163,11 @@ class OwnNamesTest {
     }
 
     @Test
-    @DisplayName("an import of an unknown name, a type or a second name is an error")
+    @DisplayName("an import of an unknown name, a hidden type or a second name is an error")
     void refusesImports() {
         final ScriptLoads.Load load = file("1.1", """
                 use xini.prelude::clmp;
-                use xini.prelude::List;
+                use xini.prelude::Option;
                 use xini.prelude::max as a;
                 use xini.prelude::min as a;
                 use xini.other::min;
@@ -173,6 +176,60 @@ class OwnNamesTest {
         assertAll(
                 () -> assertThat(codes(load)).containsExactly("XINI2201", "XINI2201", "XINI2203", "XINI2513"),
                 () -> assertThat(helps(load).getFirst()).isEqualTo("did you mean `clamp`?")
+        );
+    }
+
+    @Test
+    @DisplayName("an import from the library binds a type in the namespace of types and a function in that of values")
+    void importsTypes() {
+        final ScriptLoads.Load load = file("1.1", """
+                use xini.prelude::List as Seq;
+                use xini.prelude::clamp as Map;
+                use xini.prelude::Result;
+                fn Seq() -> int = 1;
+                struct Value {}
+                """);
+        final ResourceId root = load.key().root();
+        final ScriptScopes scopes = load.evaluator().get(XiniScriptQueries.SCOPES, load.key());
+
+        assertAll(
+                () -> assertThat(codes(load)).isEmpty(),
+                () -> assertThat(PreludeNames.typeOf(scopes, root, "Seq")).isEqualTo("List"),
+                () -> assertThat(PreludeNames.typeOf(scopes, root, "Map")).isEqualTo("Map"),
+                () -> assertThat(PreludeNames.typeOf(scopes, root, "Result")).isEqualTo("Result"),
+                () -> assertThat(PreludeNames.typeOf(scopes, root, "Value")).isNull(),
+                () -> assertThat(PreludeNames.typeOf(scopes, root, "Other")).isNull(),
+                () -> assertThat(PreludeNames.typeOf(scopes, root, "int")).isEqualTo("int")
+        );
+    }
+
+    @ParameterizedTest
+    @DisplayName("no file declares a type under a primitive name or imports one, but a function may have the name")
+    @ValueSource(strings = {"string", "char", "bool", "boolean", "i8", "i16", "i32", "int", "i64", "long", "u8", "u16",
+            "u32", "u64", "f32", "float", "f64", "double", "bigint", "decimal", "duration", "period", "size", "date",
+            "time", "datetime", "offsetdatetime", "path", "uri", "never"})
+    void primitiveNamesStay(@NotNull final String name) {
+        assertAll(
+                () -> assertThat(codes(file("1.1", "struct " + name + " {}"))).containsExactly("XINI2203"),
+                () -> assertThat(codes(file("1.1", "enum " + name + " { A }"))).containsExactly("XINI2203"),
+                () -> assertThat(codes(file("1.1", "type " + name + " = List<int>;"))).containsExactly("XINI2203"),
+                () -> assertThat(codes(file("1.1", "use xini.prelude::List as " + name + ";")))
+                        .containsExactly("XINI2203"),
+                () -> assertThat(helps(file("1", "struct " + name + " {}"))).isEmpty(),
+                () -> assertThat(codes(file("1.1", "fn " + name + "() -> int = 1;"))).isEmpty(),
+                () -> assertThat(codes(file("1.1", "use xini.prelude::clamp as " + name + ";"))).isEmpty()
+        );
+    }
+
+    @ParameterizedTest
+    @DisplayName("the five generic and dynamic types are free in a 1.1 file, and a 1.0 file learns that")
+    @ValueSource(strings = {"List", "Map", "Result", "Section", "Value"})
+    void otherTypesAreFree(@NotNull final String name) {
+        assertAll(
+                () -> assertThat(codes(file("1.1", "struct " + name + " {}"))).isEmpty(),
+                () -> assertThat(codes(file("1", "struct " + name + " {}"))).containsExactly("XINI2203"),
+                () -> assertThat(helps(file("1", "struct " + name + " {}")))
+                        .containsExactly("raise the header to `#xini 1.1`, where a file may use this name")
         );
     }
 

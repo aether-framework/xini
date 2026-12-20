@@ -243,8 +243,11 @@
             <tr id="hidden-constructor"><td>The pattern <code>Some(x)</code> beside an own <code>fn Some</code></td><td>Error <a href="script-diagnostics.topic" anchor="XINI2208"><code>XINI2208</code></a>; write <code>xini.prelude::Some(x)</code></td><td><code>constructors.diagnostics</code></td></tr>
             <tr id="library-path-in-older-file"><td><code>xini.prelude::clamp</code> in a file of version 1.0</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0008"><code>XINI0008</code></a></td><td><code>v10.diagnostics#path</code></td></tr>
         </table>
-        <p>Types are different. A structure, an enumeration or a type alias cannot have the name of a built-in type.
-            The path does not name types.</p>
+        <p>The same holds for the type names <code>List</code>, <code>Map</code>, <code>Result</code>,
+            <code>Section</code> and <code>Value</code>. A structure, an enumeration, a type alias or an import can
+            have one of them. The path <code>xini.prelude::List</code> always means the built-in type
+            (<code>prelude/names/own-type.results#path-means-the-built-in-type</code>). The names of the primitive
+            types, such as <code>int</code> and <code>string</code>, stay reserved.</p>
     </chapter>
     <chapter title="Symbols in scripts" id="symbols">
         <p>A script reads a <tooltip term="conditional symbol">conditional symbol</tooltip> by its name, as

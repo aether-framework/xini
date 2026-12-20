@@ -422,8 +422,9 @@ public final class CheckType {
      * Reports whether a name denotes a type the language defines without a declaration.
      *
      * <p>These are the built-in scalar spellings and their aliases, {@code never}, and the type constructors
-     * {@code List}, {@code Map}, {@code Result}, {@code Section} and {@code Value}. The lookup is case-sensitive, and
-     * no item may declare a type under one of these names.
+     * {@code List}, {@code Map}, {@code Result}, {@code Section} and {@code Value}. The lookup is case-sensitive. A
+     * file may take the five constructors for types of its own from minor version 1 on, but never a name for which
+     * {@link #isPrimitiveName(String)} answers {@code true}.
      *
      * @param name normalised spelling to look up
      * @return {@code true} for a built-in type name
@@ -431,6 +432,18 @@ public final class CheckType {
      */
     public static boolean isBuiltInName(@NotNull final String name) {
         return BuiltinRows.isReserved(Objects.requireNonNull(name, "name"));
+    }
+
+    /**
+     * Reports whether a name denotes a built-in type that no file can take for a type of its own.
+     *
+     * @param name normalised spelling to look up
+     * @return {@code true} for a scalar spelling, an alias of one and {@code never}
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @since 0.2.0
+     */
+    public static boolean isPrimitiveName(@NotNull final String name) {
+        return builtIn(name) != null;
     }
 
     /**

@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -454,6 +455,23 @@ public final class CheckEnvironment {
     }
 
     /**
+     * Returns the quantity types in scope by their rank, of which the first that declares a unit decides.
+     *
+     * <p>From minor version {@value PreludeNames#RANKED_SINCE} on, the own types of the file come before the imported
+     * ones. An older file has one rank with all types of {@link #quantitiesInScope()}.
+     *
+     * @return the ranks, each in scope order, unmodifiable
+     */
+    @NotNull
+    @Unmodifiable
+    List<List<CheckType>> quantityRanks() {
+        final Scoped found = this.scoped();
+        final List<CheckType> all = found.types();
+        return this.minor < PreludeNames.RANKED_SINCE ? List.of(all)
+                : List.of(all.subList(0, found.own()), all.subList(found.own(), all.size()));
+    }
+
+    /**
      * Reports whether a quantity type in scope that has errors in its declaration still has a unit of a name.
      *
      * <p>Such a type is no candidate of a unit literal, because its type does not exist; but a literal that spells
@@ -562,12 +580,13 @@ public final class CheckEnvironment {
      * The quantity types in scope and the local name of each.
      *
      * @param types the nominal quantity atoms in scope order, without repetition
+     * @param own the number of types at the start that the file itself declares
      * @param spellings the first local name of each type
      * @param withheld the unit names of declarations with errors, which no literal reports as unknown
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record Scoped(@NotNull List<CheckType> types, @NotNull Map<CheckType, String> spellings,
+    private record Scoped(@NotNull List<CheckType> types, int own, @NotNull Map<CheckType, String> spellings,
                           @NotNull Set<String> withheld) {
     }
 
@@ -580,7 +599,7 @@ public final class CheckEnvironment {
     private Scoped collectQuantities() {
         final Scope<XiniSymbol> fileScope = this.scopes.fileScope(this.file);
         if (fileScope == null) {
-            return new Scoped(List.of(), Map.of(), Set.of());
+            return new Scoped(List.of(), 0, Map.of(), Set.of());
         }
         final Map<CheckType, String> found = new LinkedHashMap<>();
         final Set<String> withheld = new TreeSet<>();
@@ -589,6 +608,7 @@ public final class CheckEnvironment {
                 this.addQuantity(item, item.name().text(), found, withheld);
             }
         }
+        final int own = found.size();
         final Scope<XiniSymbol> importScope = fileScope.parent();
         if (importScope != null) {
             for (final XiniSymbol symbol : importScope.declarations()) {
@@ -597,7 +617,7 @@ public final class CheckEnvironment {
                 }
             }
         }
-        return new Scoped(List.copyOf(found.keySet()), Map.copyOf(found), Set.copyOf(withheld));
+        return new Scoped(List.copyOf(found.keySet()), own, Map.copyOf(found), Set.copyOf(withheld));
     }
 
     /**

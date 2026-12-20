@@ -64,9 +64,10 @@ final class PreludeConformanceTest {
     }
 
     @Test
-    @DisplayName("the group holds its corpora and its directory cases and skips none")
+    @DisplayName("the groups hold their corpora and their directory cases and skip none")
     void layout() {
-        assertThat(ScriptGroups.layout(root().resolve("names"), 25, 11, KINDS)).isEmpty();
+        assertThat(ScriptGroups.layout(root().resolve("names"), 49, 16, KINDS)).isEmpty();
+        assertThat(ScriptGroups.layout(root().resolve("units"), 2, 2, KINDS)).isEmpty();
         assertThat(SkippedCases.below(root())).isEmpty();
     }
 

@@ -2041,6 +2041,7 @@ experimental public final class de.splatgames.aether.xini.script.type.CheckType
     public method hashCode(): int
     public static method isBuiltInName(java.lang.String): boolean
     public method isDeclared(): boolean
+    public static method isPrimitiveName(java.lang.String): boolean
     public method isResolved(): boolean
     public static method listOf(CheckType): CheckType
     public static method mapOf(CheckType, CheckType): CheckType

@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.view.script.type.FunctionTypeView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
@@ -60,11 +61,6 @@ import java.util.TreeSet;
  * @since 0.1.0
  */
 final class References {
-
-    /**
-     * Names of the generic types of the language, which no file declares.
-     */
-    private static final Set<String> LANGUAGE_TYPES = Set.of("List", "Map", "Result", "Section", "Value");
 
     /**
      * The environment whose scopes resolve the names.
@@ -214,12 +210,19 @@ final class References {
             return;
         }
         final String name = ScriptIdentifiers.normalize(token.text());
+        if (PathTyping.isPrelude(view.qualifier())) {
+            return;
+        }
         if (!view.qualifier().isEmpty()) {
             this.unsupported("module-qualified name `" + String.join(".", view.qualifier().stream()
                     .map(SyntaxToken::text).toList()) + "::" + name + "`", view.syntax().span());
             return;
         }
-        if (CheckType.builtIn(name) != null || LANGUAGE_TYPES.contains(name)) {
+        final String builtIn = PreludeNames.typeOf(this.environment.scopes(), this.environment.file(), name);
+        if (builtIn != null) {
+            if (!builtIn.equals(name)) {
+                this.alias(name, view.syntax().span());
+            }
             return;
         }
         if (this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.TYPE)

@@ -91,6 +91,11 @@ public final class ItemCollector {
      */
     private static final int MAX_DIAGNOSTICS = 4_096;
     /**
+     * Help for a name that only an older version of the language keeps for itself.
+     */
+    @NotNull private static final String RAISE_HEADER = "raise the header to `#xini 1." + PreludeNames.RANKED_SINCE
+            + "`, where a file may use this name";
+    /**
      * File identity.
      */
     @NotNull private final ResourceId file;
@@ -280,15 +285,14 @@ public final class ItemCollector {
         final String normalized = ScriptIdentifiers.normalize(token.text());
         final XiniSymbol.Item symbol = new XiniSymbol.Item(Name.of(normalized), kind, this.file);
         boolean acceptedItem = true;
-        if (kind.namespace() == XiniNamespace.TYPE && isReservedType(normalized)) {
-            this.duplicate(token.span(), normalized, null, "`" + normalized + "` is a built-in type");
+        if (kind.namespace() == XiniNamespace.TYPE && this.isReservedType(normalized)) {
+            this.duplicate(token.span(), normalized, null, "`" + normalized + "` is a built-in type", null,
+                    CheckType.isPrimitiveName(normalized) ? null : RAISE_HEADER);
             acceptedItem = false;
         } else if (kind.namespace() == XiniNamespace.VALUE
                 && this.header.versionMinor() < PreludeNames.RANKED_SINCE
                 && BuiltinSignatures.standard().preludeNames().contains(normalized)) {
-            this.duplicate(token.span(), normalized, null, "`" + normalized + "` is built in", null,
-                    "raise the header to `#xini 1." + PreludeNames.RANKED_SINCE
-                            + "`, where a file may use this name");
+            this.duplicate(token.span(), normalized, null, "`" + normalized + "` is built in", null, RAISE_HEADER);
             acceptedItem = false;
         } else if (XiniSymbols.isValidName(normalized) && this.active.symbols().isDefined(normalized)) {
             this.symbolClash(token.span(), normalized);
@@ -456,7 +460,7 @@ public final class ItemCollector {
             }
             return;
         }
-        if (PreludeNames.minorOf(name) == PreludeNames.ABSENT) {
+        if (PreludeNames.minorOf(name) == PreludeNames.ABSENT && !CheckType.isBuiltInName(name)) {
             this.unknownMember(nameToken.span(), name, minor);
             return;
         }
@@ -724,13 +728,14 @@ public final class ItemCollector {
     }
 
     /**
-     * Reports whether a type item collides with a built-in or generic type spelling.
+     * Reports whether a type item takes the name of a built-in type that the version of the file keeps for itself.
      *
      * @param name normalized type name
      * @return whether the spelling is reserved
      */
-    private static boolean isReservedType(@NotNull final String name) {
-        return CheckType.isBuiltInName(name);
+    private boolean isReservedType(@NotNull final String name) {
+        return this.header.versionMinor() < PreludeNames.RANKED_SINCE ? CheckType.isBuiltInName(name)
+                : CheckType.isPrimitiveName(name);
     }
 
     /**

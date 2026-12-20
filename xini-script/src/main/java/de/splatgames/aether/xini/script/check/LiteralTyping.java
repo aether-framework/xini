@@ -126,6 +126,10 @@ final class LiteralTyping {
      */
     @NotNull private final Supplier<List<CheckType>> quantities;
     /**
+     * The same types by rank, of which the first with a type for the literal decides.
+     */
+    @NotNull private final Supplier<List<List<CheckType>>> ranks;
+    /**
      * How the file spells a quantity type that is in scope.
      */
     @NotNull private final Function<CheckType, String> spellings;
@@ -150,6 +154,7 @@ final class LiteralTyping {
      * @param inference type solver
      * @param budget budget charged for literal text
      * @param quantities the quantity types in scope, see {@link CheckEnvironment#quantitiesInScope()}
+     * @param ranks the same types by rank, see {@link CheckEnvironment#quantityRanks()}
      * @param spellings how the file writes one of them
      * @param withheld whether a quantity type with errors in its declaration resolved a unit of a name
      * @param scoped told about a unit that was found by the search of the types in scope
@@ -157,12 +162,14 @@ final class LiteralTyping {
      */
     LiteralTyping(@NotNull final CheckReports reports, @NotNull final Inference inference,
                   @NotNull final Budget budget, @NotNull final Supplier<List<CheckType>> quantities,
+                  @NotNull final Supplier<List<List<CheckType>>> ranks,
                   @NotNull final Function<CheckType, String> spellings,
                   @NotNull final Predicate<String> withheld, @NotNull final BiConsumer<String, Span> scoped) {
         this.reports = Objects.requireNonNull(reports, "reports");
         this.inference = Objects.requireNonNull(inference, "inference");
         this.budget = Objects.requireNonNull(budget, "budget");
         this.quantities = Objects.requireNonNull(quantities, "quantities");
+        this.ranks = Objects.requireNonNull(ranks, "ranks");
         this.spellings = Objects.requireNonNull(spellings, "spellings");
         this.withheld = Objects.requireNonNull(withheld, "withheld");
         this.scoped = Objects.requireNonNull(scoped, "scoped");
@@ -367,10 +374,7 @@ final class LiteralTyping {
 
     /**
      * Decides the quantity type of a unit literal by rule Q2: the expected type when it declares every unit name,
-     * else the one quantity type in scope that does.
-     *
-     * <p>The candidates in scope are narrowed unit by unit, so the unit reported by {@code XINI2211} is the first one
-     * that no candidate left declares together with the units before it.
+     * else the one quantity type in scope that does, where an own type of the file comes before an imported one.
      *
      * @param shape the split literal
      * @param span the span of the literal
@@ -393,6 +397,34 @@ final class LiteralTyping {
                 return target;
             }
         }
+        for (final List<CheckType> rank : this.ranks.get()) {
+            final List<CheckType> found = rank.stream().filter(type -> this.declaresAll(type, shape)).limit(2).toList();
+            if (found.size() > 1) {
+                this.reports.ambiguousUnit(span, shape.unit(0), this.candidate(found.get(0)),
+                        this.candidate(found.get(1)));
+                return null;
+            }
+            if (!found.isEmpty()) {
+                for (int index = 0; index < shape.size(); index++) {
+                    this.scoped.accept(shape.unit(index), span);
+                }
+                return found.getFirst();
+            }
+        }
+        this.undeclared(shape, span);
+        return null;
+    }
+
+    /**
+     * Reports a unit literal whose units no quantity type in scope declares together.
+     *
+     * <p>The candidates in scope are narrowed unit by unit, so the unit reported by {@code XINI2211} is the first one
+     * that no candidate left declares together with the units before it.
+     *
+     * @param shape the split literal
+     * @param span the span of the literal
+     */
+    private void undeclared(@NotNull final UnitLiteralShape shape, @NotNull final Span span) {
         final List<CheckType> inScope = this.quantities.get();
         List<CheckType> candidates = inScope;
         for (int index = 0; index < shape.size(); index++) {
@@ -406,24 +438,15 @@ final class LiteralTyping {
             if (remaining.isEmpty()) {
                 if (this.withheld.test(unit)) {
                     // a declaration with errors resolved this unit; its own report is the only one
-                    return null;
+                    return;
                 }
                 final boolean declared = this.isDeclared(unit, inScope);
                 this.reports.unknownUnit(span, unit, declared ? index == 1 ? shape.unit(0) : "" : null,
                         this.unitHelp(unit, inScope));
-                return null;
+                return;
             }
             candidates = remaining;
         }
-        if (candidates.size() > 1) {
-            this.reports.ambiguousUnit(span, shape.unit(0), this.candidate(candidates.get(0)),
-                    this.candidate(candidates.get(1)));
-            return null;
-        }
-        for (int index = 0; index < shape.size(); index++) {
-            this.scoped.accept(shape.unit(index), span);
-        }
-        return candidates.getFirst();
     }
 
     /**

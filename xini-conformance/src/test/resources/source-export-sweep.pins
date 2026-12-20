@@ -23,11 +23,16 @@ refused override/required-open-script-override	XINI4102
 refused override/script-double-opt-in	XINI4102
 refused prelude/names/files/function-key-of-another-file	XINI4106 function _, which a flattened export does not carry | XINI4106 key _, whose definition the export does not write
 refused prelude/names/files/include-only	XINI4106 function _, which a flattened export does not carry
+refused prelude/names/files/module-named-list	XINI4106 function _, which a flattened export does not carry | XINI4106 key _ that is read in one file only (a _ key, or a read that names a module)
 refused prelude/names/files/module-named-prelude	XINI4106 function _, which a flattened export does not carry
 refused prelude/names/files/own-import	XINI4106 alias _ made by a use declaration
 refused prelude/names/files/secret	XINI4106 it is a secret key
+refused prelude/names/files/type-import	XINI4106 function _, which a flattened export does not carry
+refused prelude/names/files/type-of-another-file	XINI4106 function _, which a flattened export does not carry
+refused prelude/names/files/type-v10-import-ignored	XINI4106 function _, which a flattened export does not carry
 refused prelude/names/files/v10-imports	XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused prelude/names/files/v10-includes-v11	XINI4106 function _, which a flattened export does not carry
+refused prelude/units/files/own-before-imported	XINI4106 _ of a type of module m, whose name the written file would not carry | XINI4106 alias _ made by a use declaration | XINI4106 unit _, which the script writes without its type, which more than one unit type of the writte...
 refused preprocess/p3-symbols/no-environment	XINI4102
 refused preprocess/p3-symbols/symbols-stay-in-file	XINI4102
 refused preprocess/p5-symbol-reference/example-deny	XINI4102
@@ -98,7 +103,7 @@ refused security/secrets/computed-secret-text-mode	XINI4102
 refused security/secrets/dynamic-read-fails	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 680
+skipped load-errors 681
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit

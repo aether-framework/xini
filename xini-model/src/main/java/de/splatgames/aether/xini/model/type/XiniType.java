@@ -461,7 +461,10 @@ public final class XiniType {
     /**
      * Creates an unresolved declared type, returning a shared built-in when the spelling is built in.
      *
-     * @param name a built-in spelling or a non-reserved NFC script identifier
+     * <p>{@code List} and {@code Map} name the types that a file declares under these names. They are equal to no
+     * result of {@link #listOf(XiniType)} and {@link #mapOf(XiniType)}.
+     *
+     * @param name a built-in spelling or another NFC script identifier
      * @return the built-in or a new named type
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if the name is not a permitted type name
@@ -474,7 +477,7 @@ public final class XiniType {
         if (builtIn != null) {
             return builtIn;
         }
-        if (!isTypeName(name) || "List".equals(name) || "Map".equals(name)) {
+        if (!isTypeName(name)) {
             throw new IllegalArgumentException(preview(name) + " is not a type name");
         }
         return new XiniType(NAMED, XiniValueKind.TYPED, name, false, null, null, List.of(), List.of(), null, null, 0);

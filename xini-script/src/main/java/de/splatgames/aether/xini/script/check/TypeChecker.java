@@ -294,7 +294,8 @@ public final class TypeChecker {
         this.reports = new CheckReports(environment.diagnostics(), environment.isMasked());
         this.inference = new Inference(this.reports);
         this.literals = new LiteralTyping(this.reports, this.inference, this.budget, environment::quantitiesInScope,
-                environment::spelling, environment::poisonedDeclares, this.references::unit);
+                environment::quantityRanks, environment::spelling, environment::poisonedDeclares,
+                this.references::unit);
         this.builtins = new BuiltinTyping(this, environment.types(), this.reports, this.inference, this.scopes,
                 this.deferred, environment.minor());
         this.units = new UnitOperators(this.reports, this.inference);

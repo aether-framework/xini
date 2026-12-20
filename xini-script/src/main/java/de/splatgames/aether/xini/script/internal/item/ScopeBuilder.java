@@ -31,11 +31,13 @@ import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
+import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
+import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
@@ -46,13 +48,17 @@ import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -248,9 +254,10 @@ public final class ScopeBuilder {
                 context.checkCancelled();
                 final String local = use.localName().text();
                 final Span span = use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan();
+                final XiniNamespace namespace = PreludeNames.namespaceOf(use.name().text());
                 // an import of a check function under its own name hides nothing
-                if (local.equals(use.name().text()) ? rules.isFree(local, span, XiniNamespace.VALUE)
-                        : rules.accepts(local, span, XiniNamespace.VALUE)) {
+                if (local.equals(use.name().text()) ? rules.isFree(local, span, namespace)
+                        : rules.accepts(local, span, namespace)) {
                     members.put(local, use.name().text());
                 }
             }
@@ -258,7 +265,74 @@ public final class ScopeBuilder {
                 preludeImports.put(viewer, members);
             }
         }
-        return ScriptScopes.create(analysed, declarations, imports, spans, exports, modules, preludeImports, minors);
+        final ScriptScopes scopes = ScriptScopes.create(analysed, declarations, imports, spans, exports, modules,
+                preludeImports, minors);
+        for (final ResourceId file : analysed) {
+            checkAnnotations(context, new FileKey(key, file), scopes, reports);
+        }
+        return scopes;
+    }
+
+    /**
+     * Reports the type annotations of keys that give type arguments to an own type named {@code List} or {@code Map}.
+     *
+     * <p>The annotation of a key is read without the scripts of the file, as the built-in type. Where the file takes
+     * the name for a type of its own, the annotation means that type, which has no type arguments.
+     *
+     * @param context query context
+     * @param file key of the file
+     * @param scopes scopes of the load
+     * @param reports diagnostic counter
+     */
+    private static void checkAnnotations(@NotNull final QueryContext context, @NotNull final FileKey file,
+                                         @NotNull final ScriptScopes scopes, @NotNull final Counter reports) {
+        final Set<TypeRef.Form> hidden = EnumSet.noneOf(TypeRef.Form.class);
+        if (!"List".equals(PreludeNames.typeOf(scopes, file.resource(), "List"))) {
+            hidden.add(TypeRef.Form.LIST);
+        }
+        if (!"Map".equals(PreludeNames.typeOf(scopes, file.resource(), "Map"))) {
+            hidden.add(TypeRef.Form.MAP);
+        }
+        if (hidden.isEmpty()) {
+            return;
+        }
+        for (final Declaration declaration : context.get(XiniModelQueries.FILE_ENTRIES, file).declarations()) {
+            context.checkCancelled();
+            final TypeRef type = declaration.typeRef();
+            final Span span = declaration.typeSpan();
+            final String name = type == null || span == null ? null : hiddenName(context, type, hidden);
+            if (name != null && reports.reserve()) {
+                context.diagnostics().emit(Diagnostic.builder(XiniTypeSyntaxCodes.MALFORMED_TYPE,
+                                XiniTypeSyntaxCodes.MALFORMED_TYPE.message(Arg.text("expected", "no type arguments")))
+                        .primary(span, null)
+                        .note("`" + name + "` is a type that this file declares or imports")
+                        .build());
+            }
+        }
+    }
+
+    /**
+     * Finds a part of an annotation that was read as a built-in type whose name the file takes.
+     *
+     * @param context query context, polled once per part
+     * @param root the annotation
+     * @param hidden the forms whose names the file takes
+     * @return the name of the first such part, or {@code null}
+     */
+    @Nullable
+    private static String hiddenName(@NotNull final QueryContext context, @NotNull final TypeRef root,
+                                     @NotNull final Set<TypeRef.Form> hidden) {
+        final ArrayDeque<TypeRef> open = new ArrayDeque<>();
+        open.push(root);
+        while (!open.isEmpty()) {
+            context.checkCancelled();
+            final TypeRef part = open.pop();
+            if (hidden.contains(part.form())) {
+                return part.name();
+            }
+            part.arguments().forEach(open::push);
+        }
+        return null;
     }
 
     /**
@@ -578,7 +652,7 @@ public final class ScopeBuilder {
         }
 
         /**
-         * Reports a name that the file also declares.
+         * Reports a name that the file also declares, and a type under the name of a primitive type.
          *
          * @param name normalized local name
          * @param span span of the local name
@@ -588,6 +662,18 @@ public final class ScopeBuilder {
         @SuppressWarnings("CheckReturnValue")
         private boolean isFree(@NotNull final String name, @NotNull final Span span,
                                @NotNull final XiniNamespace namespace) {
+            if (this.ranked && namespace == XiniNamespace.TYPE && CheckType.isPrimitiveName(name)) {
+                if (!span.equals(this.clashed) && this.reports.reserve()) {
+                    this.context.diagnostics().emit(Diagnostic.builder(XiniScriptCodes.DUPLICATE_DEFINITION,
+                                    XiniScriptCodes.DUPLICATE_DEFINITION.message(Arg.code("name", name)))
+                            .primary(span, null)
+                            .note("`" + name + "` is a built-in type")
+                            .help("rename the import with `as`")
+                            .build());
+                }
+                this.clashed = span;
+                return false;
+            }
             final XiniSymbol symbol = this.own.getOrDefault(namespace, Map.of()).get(name);
             if (symbol == null) {
                 return true;

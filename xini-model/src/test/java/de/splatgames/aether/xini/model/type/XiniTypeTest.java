@@ -94,7 +94,9 @@ class XiniTypeTest {
                 () -> assertThatThrownBy(() -> XiniType.named("my-type")).hasMessage("my-type is not a type name"),
                 () -> assertThatThrownBy(() -> XiniType.named("2x")).isInstanceOf(IllegalArgumentException.class),
                 () -> assertThatThrownBy(() -> XiniType.named("_")).isInstanceOf(IllegalArgumentException.class),
-                () -> assertThatThrownBy(() -> XiniType.named("List")).isInstanceOf(IllegalArgumentException.class),
+                () -> assertThat(XiniType.named("List").name()).isEqualTo("List"),
+                () -> assertThat(XiniType.named("List")).isNotEqualTo(XiniType.listOf(XiniType.INT)),
+                () -> assertThat(XiniType.named("Map")).isNotEqualTo(XiniType.mapOf(XiniType.INT)),
                 () -> assertThatThrownBy(() -> XiniType.named("é")).isInstanceOf(IllegalArgumentException.class));
     }
 

@@ -1,0 +1,18 @@
+===
+expected-type-wins
+:ok
+===
+#xini 1.1
+#scripts allow
+unit Len { mm = 1, nmi = 1852000 }
+unit Dist { m = 1, nmi = 1852 }
+[t]
+a = ${ let x: Dist = 5nmi; x / 1m }
+b = ${ let x: Len = 5.nmi; x / 1mm }
+c = ${ 5s.type_name() }
+d = ${ 5.s.type_name() }
+---
+t.a = long 9260
+t.b = long 9260000
+t.c = string duration
+t.d = string duration

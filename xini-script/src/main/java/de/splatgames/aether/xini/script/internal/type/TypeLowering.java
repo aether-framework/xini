@@ -257,11 +257,18 @@ final class TypeLowering {
             if (this.needsVersion(view, name)) {
                 return CheckType.ERROR;
             }
+            final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
+            if (ScriptModuleNames.isPrelude(moduleText)) {
+                if (CheckType.isBuiltInName(name)) {
+                    return this.lowerBuiltIn(view.syntax().span(), name, arguments);
+                }
+                this.unknownType(view.syntax().span(), name, List.of());
+                return CheckType.ERROR;
+            }
             if (!arguments.isEmpty()) {
                 this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
                 return CheckType.ERROR;
             }
-            final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
             if (ModuleName.check(moduleText) != null || ScriptModuleNames.isReserved(moduleText)) {
                 this.moduleNotVisible(qualifier.getFirst().span().cover(qualifier.getLast().span()), moduleText);
                 return CheckType.ERROR;
@@ -270,32 +277,9 @@ final class TypeLowering {
                     this.scopes.resolveQualified(this.file, ModuleName.of(moduleText), name, XiniNamespace.TYPE),
                     ModuleName.of(moduleText));
         }
-        final CheckType builtIn = CheckType.builtIn(name);
+        final String builtIn = PreludeNames.typeOf(this.scopes, this.file, name);
         if (builtIn != null) {
-            if (!arguments.isEmpty()) {
-                this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
-                return CheckType.ERROR;
-            }
-            return builtIn;
-        }
-        if (name.equals("Section") || name.equals("Value")) {
-            if (!arguments.isEmpty()) {
-                this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
-                return CheckType.ERROR;
-            }
-            return name.equals("Section") ? CheckType.SECTION : CheckType.VALUE;
-        }
-        if (name.equals("List") || name.equals("Map") || name.equals("Result")) {
-            final int expected = name.equals("List") ? 1 : 2;
-            if (arguments.size() != expected) {
-                this.wrongArguments(view.syntax().span(), name, expected, arguments.size());
-                return CheckType.ERROR;
-            }
-            return switch (name) {
-                case "List" -> CheckType.listOf(arguments.getFirst());
-                case "Map" -> CheckType.mapOf(arguments.get(0), arguments.get(1));
-                default -> CheckType.resultOf(arguments.get(0), arguments.get(1));
-            };
+            return this.lowerBuiltIn(view.syntax().span(), builtIn, arguments);
         }
         if (!arguments.isEmpty()) {
             this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
@@ -303,6 +287,36 @@ final class TypeLowering {
         }
         return this.resolved(view.syntax().span(), name,
                 this.scopes.resolve(this.file, name, XiniNamespace.TYPE), null);
+    }
+
+    /**
+     * Lowers a built-in type with its arguments.
+     *
+     * @param span span of the written type
+     * @param name name of the type in the library
+     * @param arguments lowered type arguments
+     * @return the type, or poison after a report of a wrong number of arguments
+     */
+    @NotNull
+    private CheckType lowerBuiltIn(@NotNull final Span span, @NotNull final String name,
+                                   @NotNull final List<CheckType> arguments) {
+        final int expected = switch (name) {
+            case "List" -> 1;
+            case "Map", "Result" -> 2;
+            default -> 0;
+        };
+        if (arguments.size() != expected) {
+            this.wrongArguments(span, name, expected, arguments.size());
+            return CheckType.ERROR;
+        }
+        return switch (name) {
+            case "List" -> CheckType.listOf(arguments.getFirst());
+            case "Map" -> CheckType.mapOf(arguments.get(0), arguments.get(1));
+            case "Result" -> CheckType.resultOf(arguments.get(0), arguments.get(1));
+            case "Section" -> CheckType.SECTION;
+            case "Value" -> CheckType.VALUE;
+            default -> Objects.requireNonNull(CheckType.builtIn(name), "builtIn");
+        };
     }
 
     /**
@@ -519,9 +533,12 @@ final class TypeLowering {
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.UNKNOWN_TYPE,
                         XiniScriptCodes.UNKNOWN_TYPE.message(Arg.code("name", name)))
                 .primary(span, null);
-        final String builtInHint = name.equals("Any")
-                ? "`Any` only declares what all types share; use `Value` for a value whose type is not known"
-                : TypeNames.hint(name);
+        final String builtInHint = switch (name) {
+            case "Any" ->
+                    "`Any` only declares what all types share; use `Value` for a value whose type is not known";
+            case "Option" -> "write `T?` for a value that may be missing";
+            default -> TypeNames.hint(name);
+        };
         if (builtInHint != null) {
             builder.help(builtInHint);
         } else if (!suggestions.isEmpty()) {

@@ -63,8 +63,13 @@ change what is marked experimental; each such change is listed here with the ste
   - An own `assert`, `fail`, `todo` or `unreachable` gets the new warning `XINI2814`. Silence it with
     `@allow("shadowed-check")` before the item or with `-A shadowed-check` on the command line.
   - In a file with `#xini 1` or `#xini 1.0` such a declaration is still `XINI2203`, now with the help to raise the
-    header, and `xini.prelude::` is the new error `XINI0008`. Types named like a built-in type are still errors in every
-    version, and the path does not name types yet.
+    header, and `xini.prelude::` is the new error `XINI0008`.
+  - The same holds for types: a struct, an enum, an alias or an import may be named `List`, `Map`, `Result`, `Section`
+    or `Value` in a script, and `xini.prelude::List<int>` always means the built-in type. The names of the primitive
+    types, such as `int` and `string`, stay reserved. A key annotation such as `List<int>` is the error `XINI1101` in a
+    file that has its own `List`.
+  - A unit that the file declares wins over an imported one with the same name. Two units of the file with the same name
+    are still ambiguous.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.

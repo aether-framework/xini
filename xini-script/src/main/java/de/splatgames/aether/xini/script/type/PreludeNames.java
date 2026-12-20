@@ -16,8 +16,13 @@
 
 package de.splatgames.aether.xini.script.type;
 
+import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.XiniNamespace;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,7 +33,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Answers which functions and constructors the library module {@code xini.prelude} has for a file.
+ * Answers which functions, constructors and types the library module {@code xini.prelude} has for a file.
  *
  * <p>The names have the lowest rank of all: a local, a declaration or an import of the file hides them. Their full
  * path, such as {@code xini.prelude::clamp}, is never hidden. A file sees the members up to the minor version of the
@@ -108,6 +113,86 @@ public final class PreludeNames {
     public static boolean isVisible(@NotNull final String name, final int minor) {
         final int since = minorOf(name);
         return since != ABSENT && since <= minor;
+    }
+
+    /**
+     * Finds the built-in type that a plain name means as a type in a file.
+     *
+     * <p>From minor version {@value #RANKED_SINCE} on, the order is: the primitive types, which no file can take;
+     * then the types that the file declares or imports; then {@code List}, {@code Map}, {@code Result},
+     * {@code Section} and {@code Value}. In an older file every built-in type comes first.
+     *
+     * @param scopes scopes of the load
+     * @param file the file that writes the name
+     * @param name the normalised name
+     * @return the name of the type in the library, which differs from {@code name} under an import with an alias, or
+     *         {@code null} when the name means a type of a file or no type
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Nullable
+    public static String typeOf(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                                @NotNull final String name) {
+        Objects.requireNonNull(scopes, "scopes");
+        Objects.requireNonNull(file, "file");
+        final boolean builtIn = CheckType.isBuiltInName(Objects.requireNonNull(name, "name"));
+        if (CheckType.isPrimitiveName(name) || builtIn && scopes.minor(file) < RANKED_SINCE) {
+            return name;
+        }
+        if (scopes.resolve(file, name, XiniNamespace.TYPE).resolution() instanceof Resolution.Found<?>) {
+            return null;
+        }
+        return importsType(scopes, file, name) ? scopes.preludeImport(file, name) : builtIn ? name : null;
+    }
+
+    /**
+     * Reports whether an import from the library gives a name to a built-in type.
+     *
+     * @param scopes scopes of the load
+     * @param file the file with the import
+     * @param name the normalised local name
+     * @return {@code false} without such an import and for the import of a function or a constructor
+     */
+    private static boolean importsType(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                                       @NotNull final String name) {
+        final String imported = scopes.preludeImport(file, name);
+        return imported != null && CheckType.isBuiltInName(imported);
+    }
+
+    /**
+     * Finds the built-in type that a plain name before {@code ::} means in a file, where it may also name a module.
+     *
+     * <p>From minor version {@value #RANKED_SINCE} on, a visible module hides {@code List}, {@code Map},
+     * {@code Result}, {@code Section} and {@code Value} like a type of the file does, but neither a primitive type
+     * nor a type that the file imports.
+     *
+     * @param scopes scopes of the load
+     * @param file the file that writes the name
+     * @param name the normalised name
+     * @param module the module of that name, or {@code null} when the name is no module name
+     * @return the name of the type in the library, or {@code null} when the name means something else
+     * @throws NullPointerException if {@code scopes}, {@code file} or {@code name} is {@code null}
+     */
+    @Nullable
+    public static String typeBeforeModule(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                                          @NotNull final String name, @Nullable final ModuleName module) {
+        final String type = typeOf(scopes, file, name);
+        final boolean hidden = type != null && module != null && scopes.minor(file) >= RANKED_SINCE
+                && !CheckType.isPrimitiveName(name) && !importsType(scopes, file, name)
+                && scopes.module(file, module) != null;
+        return hidden ? null : type;
+    }
+
+    /**
+     * Finds the namespace in which a member of the library binds its name.
+     *
+     * @param member the name of the member
+     * @return the namespace of types for a built-in type, else the namespace of values
+     * @throws NullPointerException if {@code member} is {@code null}
+     */
+    @NotNull
+    public static XiniNamespace namespaceOf(@NotNull final String member) {
+        return CheckType.isBuiltInName(Objects.requireNonNull(member, "member")) ? XiniNamespace.TYPE
+                : XiniNamespace.VALUE;
     }
 
     /**
