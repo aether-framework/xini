@@ -53,7 +53,7 @@ class DocPlacementTest {
                 () -> assertProblems("/// d\npub unit T: long { t = 1, s = 2t }\n"),
                 () -> assertProblems("/// d\n#define A 1\n"),
                 () -> assertProblems("/// d\n; note\n/// e\n# note\na = 1\n"),
-                () -> assertProblems("//! f\n/// d\n//! g\na = 1\n"),
+                () -> assertProblems("//! f\n/// d\na = 1\n"),
                 () -> assertProblems("//! f\n#module m\n//! g\n[s]\n"));
     }
 
@@ -112,6 +112,24 @@ class DocPlacementTest {
                         "XINI0101@24..29" + help),
                 () -> assertProblems("a = [\n//! f\n1]\n", "XINI0101@6..11" + help),
                 () -> assertProblems("[s]\n//! f\n/// d\na = 1\n", "XINI0101@4..9" + help));
+    }
+
+    @Test
+    @DisplayName("the file doc stands before every other documentation and outside every condition")
+    void reportsFileDocsAfterOtherDocs() {
+        final String top = " move the `//!` lines to the top of the file, before any `///` line";
+        final String branch = " move the `//!` lines out of the condition to the top of the file";
+        assertAll(
+                () -> assertProblems("/// d\n//! f\nk = 1\n", "XINI0101@6..11" + top),
+                () -> assertProblems("/// d\n//! f\n[s]\nz = 1\n", "XINI0101@6..11" + top),
+                () -> assertProblems("//! a\n/// d\n//! b\nk = 1\n", "XINI0101@12..17" + top),
+                () -> assertProblems("/// d\n\n//! f\nk = 1\n",
+                        "XINI0100@0..5 remove the blank line between the doc comment and its declaration",
+                        "XINI0101@7..12" + top),
+                () -> assertProblems("#if true\n//! f\nk = 1\n#endif\n", "XINI0101@9..14" + branch),
+                () -> assertProblems("#ifdef A\n#else\n//! f\nk = 1\n#endif\n", "XINI0101@15..20" + branch),
+                () -> assertProblems("/// d\n#define A 1\n//! f\nk = 1\n", "XINI0101@18..23" + top),
+                () -> assertProblems("#if true\n#endif\n//! f\nk = 1\n"));
     }
 
     @Test

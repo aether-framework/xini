@@ -38,10 +38,11 @@ change what is marked experimental; each such change is listed here with the ste
   function or `#define` below them, and `//!` lines in the header describe the file. They change no value. Files with
   `#xini 1` or `#xini 1.0` and plain INI files are read as before; the error `XINI0029` at such a line now also says
   that documentation comments need `#xini 1.1`.
-- A `///` line that documents nothing is the error `XINI0100`, a `//!` line below the header `XINI0101`, and a `///`
-  line above two unit members on one line `XINI0102`.
-- The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key
-  or a section, its `///` lines go with it, whatever the comment policy says.
+- A `///` line that documents nothing is the error `XINI0100`, a `//!` line below the header, behind a `///` line or
+  inside an `#if` is `XINI0101`, and a `///` line above two unit members on one line is `XINI0102`.
+- The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
+  `///` lines go with it, whatever the comment policy says. The formatter leaves a unit list with a misplaced `///` line
+  as it is.
 
 📜 **Scripts**
 

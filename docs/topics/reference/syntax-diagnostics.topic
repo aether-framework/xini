@@ -172,8 +172,9 @@ port = 8080]]></code-block>
     </chapter>
     <chapter title="XINI0101: file doc outside the header" id="XINI0101">
         <secondary-label ref="error"/>
-        <p>A line that starts with <code>//!</code> documents the whole file, and it stands behind the first section, key or other declaration. A reader looks for the description of a file at its top, so the file doc is accepted in the header only.</p>
-        <p>Move the lines above the first section or declaration, next to the directives of the header. To document the declaration below the line instead, write <code>///</code>.</p>
+        <p>A line that starts with <code>//!</code> documents the whole file. It belongs at the top of the file, in the header, before every <code>///</code> line and outside every <code>#if</code>. A reader looks for the description of a file at its top, and what a file is does not depend on a condition.</p>
+        <p>This code is reported when the <code>//!</code> line stands behind the first section, key or other declaration, behind a <code>///</code> line, or inside a conditional branch. A <code>///</code> line before it still documents its own declaration, so only the <code>//!</code> line is reported.</p>
+        <p>Move the lines above the first section or declaration, next to the directives of the header, and out of every condition. To document the declaration below the line instead, write <code>///</code>.</p>
         <code-block lang="plain text"><![CDATA[#xini 1.1
 port = 8080
 //! Settings of the web server.]]></code-block>

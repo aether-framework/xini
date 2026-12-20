@@ -229,14 +229,20 @@ its doc comment, in the order written.
   other than `#define` after it ("a directive takes no doc comment"); the end of the file or of a body; a line inside
   a multi-line list or map value ("an element of a value takes no doc comment; document the key that holds it"); a
   `///` before `#module` or another header line ("document the file with `//!`"). Each such line is an error at
-  version 1.0 as well, so no file that loads in 0.1.0 meets this code.
+  version 1.0 as well, so no file that loads in 0.1.0 meets this code (a bare `///` line in a list is read by the parser and rejected by the load with `XINI1011`).
 - **One member per line.** A unit, a variant or a facet that has a doc comment stands alone on the line after it,
   with its trailing comma. A second member on that line is `XINI0102` with the help "put `{name}` on its own line
   after the doc comment". A doc comment never applies to one of several names without saying which.
 - **The file doc stands in the header,** the leading run of blank, comment, directive, inner attribute and `//!` lines
   that XIP-0003 calls the header; a `//!` line does not end that run. Several runs of `//!` lines in one header form
-  one file doc, in order. A `//!` line after the header is `XINI0101` with the help "a file doc stands in the header,
-  before the first section or declaration".
+  one file doc, in order. A `//!` line after the header is `XINI0101` with the help "move the `//!` lines above the
+  first section or declaration". The documentation of the file stands before every other documentation: a `//!` line
+  behind a `///` line, whatever stands between them, is `XINI0101` as well, with the help "move the `//!` lines to the
+  top of the file, before any `///` line", and the `///` line still documents its declaration. What a file is does not
+  depend on a condition, so a `//!` line inside `#if` to `#endif` is `XINI0101` with the help "move the `//!` lines
+  out of the condition to the top of the file"; in an inactive branch it is the warning `XINI1716`. Only a `//!`
+  line before the first declaration, outside every condition and ahead of every `///` line is a file doc, so the
+  editor never has to place a new first key between two parts of a file doc.
 - **In script code** `///` before a statement, inside an expression, before an `impl` block, a `use` item or the end
   of a block, and `//!` anywhere in script code, are valid comments at version 1.0. From version 1.1 they are the
   lint `XINI0103` (`dangling-doc-comment`, warning), with the help "`///` documents an item, a method, a field or a
@@ -701,7 +707,7 @@ maintainer's approval of the row:
 | Code | Severity | Message | Help |
 |---|---|---|---|
 | `XINI0100` | error | this doc comment documents nothing | per case: "remove the blank line between the doc comment and its declaration"; "a directive takes no doc comment"; "an element of a value takes no doc comment; document the key that holds it"; "document the file with `//!` in the header"; "a doc comment stands before a declaration" |
-| `XINI0101` | error | a file doc stands in the header | "move the `//!` lines above the first section or declaration" |
+| `XINI0101` | error | a file doc stands in the header | "move the `//!` lines above the first section or declaration"; behind a `///` line "move the `//!` lines to the top of the file, before any `///` line"; in a condition "move the `//!` lines out of the condition to the top of the file" |
 | `XINI0102` | error | a doc comment documents one member, and `{name}` shares its line | "put `{name}` on its own line after the doc comment" |
 | `XINI0103` | lint `dangling-doc-comment`, warn | this doc comment in script code documents nothing | "`///` documents an item, a method, a field or a variant"; for `//!`: "file documentation is written `//!` in the header" |
 | `XINI0120` | lint `broken-doc-link`, warn | unresolved link `{target}` | "did you mean `{close}`?"; for a destination that is not a target: "a link goes to a declaration or to an `https`, `http` or `mailto` URL" |
@@ -815,7 +821,7 @@ diagnostics of the documentation check in the form of `diagnostics`.
 | `core/docs/targets/data` | a doc comment before a key, a typed declaration, a computed key, a section header, an entry `fn`, a `check`, a `unit`, an `enum`, a `type` and an `attribute` declaration attaches to it |
 | `core/docs/targets/members` | a doc comment before a unit, a variant and a facet alone on the next line attaches to it; a second member on that line is `XINI0102` |
 | `core/docs/targets/symbol` | a doc comment before `#define FAST 1` documents `FAST`; before `#include` it is `XINI0100` |
-| `core/docs/file` | `//!` lines anywhere in the header, also among directives and inner attributes, form one file doc; a `#feature` line after them stays in the header; `//!` after the first section is `XINI0101` |
+| `core/docs/file` | `//!` lines anywhere in the header, also among directives and inner attributes, form one file doc; a `#feature` line after them stays in the header; `//!` after the first section, behind a `///` line or inside a condition is `XINI0101` |
 | `core/docs/placement` | a blank line, the end of the file and the end of a body after a doc comment, and a doc line inside a multi-line list and map, are each `XINI0100` with their help |
 | `core/docs/leading-block` | doc lines, plain comments and attribute lines interleaved above a key form its doc in order; attributes are unaffected |
 | `core/docs/conditional` | a doc comment in an active branch attaches; a misplaced one in an inactive branch is the warning `XINI1716` |

@@ -80,13 +80,9 @@ final class FormatMeaningTest {
 
     /**
      * Refusals the formatter owes, as {@code label code}: removing leading blanks would turn an indented marker into
-     * a real one, and a separate line for each unit would remove the reported error of a documentation comment that
-     * stands above several units or before a comma.
+     * a real one.
      */
     private static final List<String> EXPECTED_REFUSALS = List.of(
-            "core/docs/targets/members.diagnostics.corpus/above-a-comma XINI7007",
-            "core/docs/targets/members.diagnostics.corpus/shared-line XINI7007",
-            "diagnostics/xini-doc-syntax-codes/xini0102/input.xini XINI7007",
             "diagnostics/xini-format-codes/xini7005/input.xini XINI7005",
             "diagnostics/xini-syntax-codes/xini0004/settings.ini XINI7005",
             "level/indented-marker-ini/settings.ini XINI7005",

@@ -41,6 +41,10 @@ import java.util.Objects;
  * becomes of the run. Ordinary comments and file documentation between a run and its declaration are passed over. A run
  * is reported at most once.
  *
+ * <p>The documentation of the file stands before every other documentation and outside every conditional branch, so
+ * a {@code //!} line behind a {@code ///} line, behind the header or inside a branch is reported as well. What a file
+ * is does not depend on a condition.
+ *
  * <p>A list, map or unit list that was never closed owns the rest of the file and already carries a diagnostic, so the
  * pass reports nothing inside one.
  *
@@ -84,6 +88,23 @@ final class DocPlacement {
             "an element of a value takes no doc comment; document the key that holds it";
 
     /**
+     * Help for a file doc that stands behind the header.
+     */
+    private static final String HELP_FILE_DOC = "move the `//!` lines above the first section or declaration";
+
+    /**
+     * Help for a file doc that stands behind a doc comment.
+     */
+    private static final String HELP_FILE_DOC_FIRST =
+            "move the `//!` lines to the top of the file, before any `///` line";
+
+    /**
+     * Help for a file doc inside a conditional branch.
+     */
+    private static final String HELP_FILE_DOC_CONDITION =
+            "move the `//!` lines out of the condition to the top of the file";
+
+    /**
      * Tokens of the checked file.
      */
     @NotNull
@@ -106,6 +127,11 @@ final class DocPlacement {
      */
     @NotNull
     private final Cancellation cancellation;
+
+    /**
+     * Whether a {@code ///} line was met so far.
+     */
+    private boolean documentsSeen;
 
     /**
      * Creates the state of one check.
@@ -145,6 +171,7 @@ final class DocPlacement {
      */
     private void run() {
         boolean header = true;
+        int conditions = 0;
         int documented = -1;
         for (int index = 0; index < this.tokens.size(); index++) {
             this.poll(index);
@@ -155,8 +182,13 @@ final class DocPlacement {
                 }
             } else if (!this.tokens.isTrivia(index)) {
                 if (documented >= 0) {
-                    this.stretch(documented, index, kind, header);
+                    this.stretch(documented, index, kind, header, conditions > 0);
                     documented = -1;
+                }
+                if (kind == XiniKind.KW_IF || kind == XiniKind.KW_IFDEF || kind == XiniKind.KW_IFNDEF) {
+                    conditions++;
+                } else if (kind == XiniKind.KW_ENDIF && conditions > 0) {
+                    conditions--;
                 }
                 if ((this.tokens.flags(index) & TokenFlags.AT_LINE_START) != 0
                         && !XiniKindSets.DIRECTIVE_KEYWORDS.contains(kind.kind())) {
@@ -173,20 +205,24 @@ final class DocPlacement {
      * @param next index of the following token, which the final token of every buffer ends
      * @param kind kind of the following token
      * @param header whether the lines stand in the header
+     * @param conditional whether the lines stand inside a conditional branch
      */
-    private void stretch(final int from, final int next, @NotNull final XiniKind kind, final boolean header) {
+    private void stretch(final int from, final int next, @NotNull final XiniKind kind, final boolean header,
+                         final boolean conditional) {
         final Place place = this.place(from, next, kind);
         if (place == Place.UNCLOSED) {
             return;
         }
         int run = -1;
         int fileDoc = -1;
+        String fileHelp = HELP_FILE_DOC;
         boolean blank = false;
         boolean emptyLine = false;
         for (int index = from; index < next; index++) {
             this.poll(index);
             switch (XiniKind.of(this.tokens.kind(index))) {
                 case DOC_LINE -> {
+                    this.documentsSeen = true;
                     if (run >= 0 && blank) {
                         this.dangling(run, separated(kind, place));
                         run = -1;
@@ -198,8 +234,13 @@ final class DocPlacement {
                     emptyLine = false;
                 }
                 case INNER_DOC_LINE -> {
-                    if (fileDoc < 0) {
+                    if (fileDoc < 0 && (this.documentsSeen || conditional || !header)) {
                         fileDoc = index;
+                        if (this.documentsSeen) {
+                            fileHelp = HELP_FILE_DOC_FIRST;
+                        } else if (conditional) {
+                            fileHelp = HELP_FILE_DOC_CONDITION;
+                        }
                     }
                     emptyLine = false;
                 }
@@ -213,11 +254,11 @@ final class DocPlacement {
                 default -> emptyLine = false;
             }
         }
-        if (fileDoc >= 0 && !header) {
+        if (fileDoc >= 0) {
             this.diagnostics.emit(Diagnostic.builder(XiniDocSyntaxCodes.FILE_DOC_OUTSIDE_HEADER,
                             XiniDocSyntaxCodes.FILE_DOC_OUTSIDE_HEADER.message())
                     .primary(this.tokens.span(fileDoc), null)
-                    .help("move the `//!` lines above the first section or declaration")
+                    .help(fileHelp)
                     .build());
         }
         if (run < 0) {

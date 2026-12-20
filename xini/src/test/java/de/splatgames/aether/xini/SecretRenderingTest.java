@@ -62,6 +62,34 @@ class SecretRenderingTest {
     }
 
     @Test
+    @DisplayName("a doc comment that repeats a secret value is reported without its source line")
+    void docCommentRepeatingASecretShowsNoSourceLine() {
+        final String marker = "hunter22";
+        final XiniLoadResult result = Xini.tryLoad(XiniSource.text(
+                "doc.xini", "#xini 1.1\n/// pw " + marker + "\n\nsecret token = " + marker + "\n"));
+
+        assertAll(
+                () -> assertThat(result.codes()).containsExactly("XINI0100"),
+                () -> assertThat(result.diagnostics().getFirst().sourceLine()).isNull());
+        assertNoMarker(result, marker);
+    }
+
+    @Test
+    @DisplayName("a doc comment in an included file that repeats a secret of the root is reported without a line")
+    void docCommentInAnIncludedFileShowsNoSourceLine() {
+        final String marker = "hunter33";
+        final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of(
+                "root.xini", "#xini 1.1\n#include 'child.xini'\nsecret password = \"root\"\n",
+                "child.xini", "#xini 1.1\n/// pw " + marker + "\n\npassword = \"" + marker + "\"\n"));
+        final XiniLoadResult result = Xini.tryLoad(XiniSource.memory(files, "root.xini"));
+
+        assertAll(
+                () -> assertThat(result.codes()).contains("XINI0100"),
+                () -> assertThat(result.render()).doesNotContain("|"));
+        assertNoMarker(result, marker);
+    }
+
+    @Test
     @DisplayName("quoted secrets split by line terminators use summary-only output everywhere")
     void quotedSecretSplitByLineTerminatorUsesSummaryOnlyEverywhere() {
         final String marker = "hunter2";

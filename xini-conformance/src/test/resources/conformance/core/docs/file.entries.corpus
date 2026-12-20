@@ -32,3 +32,14 @@ documented-file
 port = 8080
 ---
 port = int 8080
+===
+after-an-empty-branch
+:ok
+===
+#xini 1.1
+#if true
+#endif
+//! f
+k = 1
+---
+k = int 1
