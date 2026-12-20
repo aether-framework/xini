@@ -21,6 +21,7 @@ import com.intellij.codeInsight.documentation.render.DocRenderItemManager;
 import com.intellij.codeInsight.documentation.render.DocRenderManager;
 import com.intellij.codeInsight.documentation.render.DocRenderPassFactory;
 import com.intellij.ide.GeneralSettings;
+import com.intellij.ide.plugins.IdeaPluginDescriptor;
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.ide.projectView.ViewSettings;
 import com.intellij.ide.projectView.impl.nodes.ExternalLibrariesNode;
@@ -201,6 +202,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws Exception if the IDE cannot open a project or answer a question
      */
     private void check(@NotNull final Path directory) throws Exception {
+        this.checkColors();
         final Path plain = createProject(directory.resolve("plain"));
         final Path xini = createProject(directory.resolve("xini"));
         Files.writeString(Files.createDirectories(xini.resolve("config")).resolve("app.xini"), APP);
@@ -261,6 +263,35 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("the modules appear when a XINI file arrives that nobody opens",
                 await(() -> libraries(waiting).size() == 4), libraries(waiting));
         this.checkLog(directory);
+    }
+
+    /**
+     * Checks that the colours of XINI load beside those of the Java plugin.
+     *
+     * <p>Both name the same entries of a colour scheme, and the IDE reports an error when an entry is registered a
+     * second time with another fallback. That error is found in the log at the end. Each class is loaded with the
+     * loader of its own plugin, as the IDE does.
+     */
+    private void checkColors() {
+        final List<String> loaded = new ArrayList<>();
+        try {
+            for (final String[] entry : new String[][]{
+                    {"com.intellij.java", "com.intellij.ide.highlighter.JavaHighlightingColors"},
+                    {"de.splatgames.aether.xini", "de.splatgames.aether.xini.intellij.XiniColors"}}) {
+                final IdeaPluginDescriptor plugin = PluginManagerCore.getPlugin(PluginId.getId(entry[0]));
+                if (plugin == null) {
+                    loaded.add("no plugin " + entry[0]);
+                    continue;
+                }
+                Class.forName(entry[1], true, plugin.getPluginClassLoader());
+                loaded.add(entry[0]);
+            }
+        } catch (final ClassNotFoundException | LinkageError failure) {
+            final Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+            loaded.add(cause.toString());
+        }
+        this.expect("the colours load beside those of Java",
+                loaded.equals(List.of("com.intellij.java", "de.splatgames.aether.xini")), loaded);
     }
 
     /**
