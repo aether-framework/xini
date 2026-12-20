@@ -63,7 +63,7 @@ public final class ScriptScopes {
      * Shared empty result.
      */
     @NotNull private static final ScriptScopes EMPTY = new ScriptScopes(List.of(), Map.of(), Map.of(), Map.of(),
-            Map.of(), Map.of());
+            Map.of(), Map.of(), Map.of(), Map.of());
     /**
      * Analysed files in source-graph post-order.
      */
@@ -88,6 +88,14 @@ public final class ScriptScopes {
      * Visible unique module targets by viewer and module name.
      */
     @NotNull private final Map<ResourceId, Map<ModuleName, ResourceId>> modules;
+    /**
+     * Members of the library module {@code xini.prelude} by file and the local name that an import gives them.
+     */
+    @NotNull private final Map<ResourceId, Map<String, String>> preludeImports;
+    /**
+     * Minor version of the language by file; a file that is missing has version 0.
+     */
+    @NotNull private final Map<ResourceId, Integer> minors;
     /**
      * Own item declarations by file, name, and namespace for qualified lookup.
      */
@@ -114,6 +122,8 @@ public final class ScriptScopes {
      * @param spans name spans by symbol
      * @param exports public accepted declarations by file
      * @param modules unique visible module targets by viewer
+     * @param preludeImports members of {@code xini.prelude} by file and local name
+     * @param minors minor version of the language by file
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
      */
     private ScriptScopes(@NotNull final List<ResourceId> analysedFiles,
@@ -121,13 +131,17 @@ public final class ScriptScopes {
                          @NotNull final Map<ResourceId, List<XiniSymbol.Import>> imports,
                          @NotNull final Map<XiniSymbol, Span> spans,
                          @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
-                         @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules) {
+                         @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
+                         @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
+                         @NotNull final Map<ResourceId, Integer> minors) {
         this.analysedFiles = List.copyOf(Objects.requireNonNull(analysedFiles, "analysedFiles"));
         this.declarations = copyListMap(declarations, "declarations");
         this.imports = copyListMap(imports, "imports");
         this.spans = copyMap(spans, "spans");
         this.exports = copyListMap(exports, "exports");
         this.modules = copyNestedMap(modules, "modules");
+        this.preludeImports = copyNestedMap(preludeImports, "preludeImports");
+        this.minors = copyMap(minors, "minors");
         this.declarationIndex = itemIndex(this.declarations);
         this.exportIndex = itemIndex(this.exports);
         this.exportCandidates = exportCandidates(this.exports);
@@ -181,7 +195,37 @@ public final class ScriptScopes {
                                       @NotNull final Map<XiniSymbol, Span> spans,
                                       @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
                                       @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules) {
-        return new ScriptScopes(analysedFiles, declarations, imports, spans, exports, modules);
+        return create(analysedFiles, declarations, imports, spans, exports, modules, Map.of(), Map.of());
+    }
+
+    /**
+     * Creates scope data that also knows the imports from the library and the versions of the files.
+     *
+     * <p>This factory is public only for the query implementation, like the one without the last two maps.
+     *
+     * @param analysedFiles analysed files in graph post-order
+     * @param declarations own symbols and accepted items by file, and the quantity items of files without scripts
+     * @param imports accepted import bindings by file
+     * @param spans name spans by symbol
+     * @param exports public accepted declarations by file, quantity items included
+     * @param modules unique visible module targets by viewer
+     * @param preludeImports members of {@code xini.prelude} by file and the local name that an import gives them
+     * @param minors minor version of the language by file
+     * @return immutable scope result
+     * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static ScriptScopes create(@NotNull final List<ResourceId> analysedFiles,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol.Import>> imports,
+                                      @NotNull final Map<XiniSymbol, Span> spans,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
+                                      @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
+                                      @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
+                                      @NotNull final Map<ResourceId, Integer> minors) {
+        return new ScriptScopes(analysedFiles, declarations, imports, spans, exports, modules, preludeImports, minors);
     }
 
     /**
@@ -228,6 +272,38 @@ public final class ScriptScopes {
         }
         final Resolution<XiniSymbol> resolution = scope.resolve(normalized, namespace);
         return new Lookup(resolution, edgeOf(resolution));
+    }
+
+    /**
+     * Finds the member of the library module {@code xini.prelude} that an import of a file gives a local name.
+     *
+     * <p>A declaration of the file with the same name has the higher rank, and {@link #resolve} finds it. An import
+     * beside such a declaration is an error and gives no name.
+     *
+     * @param file requesting file
+     * @param local source spelling of the local name, normalized to NFC
+     * @return name of the member, or {@code null} when no import from the library gives the name
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public String preludeImport(@NotNull final ResourceId file, @NotNull final String local) {
+        Objects.requireNonNull(file, "file");
+        final String normalized = ScriptIdentifiers.normalize(Objects.requireNonNull(local, "local"));
+        return this.preludeImports.getOrDefault(file, Map.of()).get(normalized);
+    }
+
+    /**
+     * Returns the minor version of the language that a file uses.
+     *
+     * @param file file identity
+     * @return the minor version, 0 for a file that this result does not know
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public int minor(@NotNull final ResourceId file) {
+        return this.minors.getOrDefault(Objects.requireNonNull(file, "file"), 0);
     }
 
     /**
@@ -394,7 +470,8 @@ public final class ScriptScopes {
         return this == other || (other instanceof final ScriptScopes that
                 && this.analysedFiles.equals(that.analysedFiles) && this.declarations.equals(that.declarations)
                 && this.imports.equals(that.imports) && this.spans.equals(that.spans)
-                && this.exports.equals(that.exports) && this.modules.equals(that.modules));
+                && this.exports.equals(that.exports) && this.modules.equals(that.modules)
+                && this.preludeImports.equals(that.preludeImports) && this.minors.equals(that.minors));
     }
 
     /**
@@ -409,6 +486,7 @@ public final class ScriptScopes {
         result = 31 * result + this.imports.hashCode();
         result = 31 * result + this.spans.hashCode();
         result = 31 * result + this.exports.hashCode();
+        // the imports from the library and the versions are rarely all that differs, so only equals compares them
         return 31 * result + this.modules.hashCode();
     }
 

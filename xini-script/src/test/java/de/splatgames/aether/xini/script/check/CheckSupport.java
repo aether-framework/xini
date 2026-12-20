@@ -695,7 +695,8 @@ final class CheckSupport {
                 load.evaluator().get(XiniScriptQueries.TYPE_TABLE, load.key()), symbols,
                 load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, fileKey), diagnostics, budget)
                 .withExterns(load.evaluator().get(XiniScriptQueries.EXTERN_DECLARATIONS, fileKey))
-                .withMinor(load.evaluator().get(XiniModelQueries.HEADER, fileKey).versionMinor());
+                .withMinor(load.evaluator().get(XiniModelQueries.HEADER, fileKey).versionMinor())
+                .withAllowances(items::isAllowed);
         return new Prepared(source, declaration.symbol(), view, diagnostics, environment,
                 load.evaluator().accumulated(XiniScriptQueries.SCRIPT_SYNTAX, fileKey, Accumulator.DIAGNOSTICS)
                         .stream().filter(item -> item.severity() == Severity.ERROR)

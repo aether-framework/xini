@@ -229,6 +229,16 @@ final class References {
     }
 
     /**
+     * Records the use of a name that an import gives to a member of the language.
+     *
+     * @param name the normalised name as written
+     * @param span the span of the name
+     */
+    void alias(@NotNull final String name, @NotNull final Span span) {
+        this.unsupported("alias `" + name + "` made by a use declaration", span);
+    }
+
+    /**
      * Decides what a resolved symbol is for an export.
      *
      * @param symbol the symbol

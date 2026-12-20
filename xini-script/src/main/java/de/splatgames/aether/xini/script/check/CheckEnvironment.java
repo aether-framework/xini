@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.analysis.scope.Scope;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
@@ -47,6 +48,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 
 /**
@@ -119,6 +121,10 @@ public final class CheckEnvironment {
      * Name of the module of a file, which {@code null} says is none.
      */
     @NotNull private final Function<ResourceId, String> modules;
+    /**
+     * Tells whether an item around a place of the file silences a lint.
+     */
+    @NotNull private final BiPredicate<String, Span> allowances;
 
     /**
      * Stores the components.
@@ -136,6 +142,7 @@ public final class CheckEnvironment {
      * @param quantities the cache of the quantity types in scope
      * @param minor minor version of the language that the file uses
      * @param modules the name of the module of a file, or {@code null} for a file without one
+     * @param allowances tells whether an item around a place of the file silences a lint
      */
     private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
@@ -143,7 +150,8 @@ public final class CheckEnvironment {
                              @NotNull final Budget budget, @NotNull final ConfigurationFacts configuration,
                              final boolean masked, @NotNull final ExternDeclarations externs,
                              @NotNull final AtomicReference<Scoped> quantities, final int minor,
-                             @NotNull final Function<ResourceId, String> modules) {
+                             @NotNull final Function<ResourceId, String> modules,
+                             @NotNull final BiPredicate<String, Span> allowances) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -157,6 +165,7 @@ public final class CheckEnvironment {
         this.quantities = quantities;
         this.minor = minor;
         this.modules = modules;
+        this.allowances = allowances;
     }
 
     /**
@@ -181,7 +190,8 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(types, "types"), Objects.requireNonNull(symbols, "symbols"),
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
-                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null);
+                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null,
+                (lint, at) -> false);
     }
 
     /**
@@ -197,7 +207,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities, this.minor, this.modules);
+                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances);
     }
 
     /**
@@ -225,7 +235,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withExterns(@NotNull final ExternDeclarations externs) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked,
-                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules);
+                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules, this.allowances);
     }
 
     /**
@@ -240,7 +250,7 @@ public final class CheckEnvironment {
     public CheckEnvironment masked() {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, true, this.externs,
-                this.quantities, this.minor, this.modules);
+                this.quantities, this.minor, this.modules, this.allowances);
     }
 
     /**
@@ -262,7 +272,7 @@ public final class CheckEnvironment {
         }
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor,
-                this.modules);
+                this.modules, this.allowances);
     }
 
     /**
@@ -280,7 +290,38 @@ public final class CheckEnvironment {
     public CheckEnvironment withModules(@NotNull final Function<ResourceId, String> modules) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, Objects.requireNonNull(modules, "modules"));
+                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances);
+    }
+
+    /**
+     * Returns an environment that knows which lints the items of the file silence.
+     *
+     * <p>An environment made by {@link #of} knows no such item. The checker asks only where it is about to warn.
+     *
+     * @param allowances tells for the name of a lint and a place of the file whether an item with
+     *        {@code @allow("...")} contains the place
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code allowances} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withAllowances(@NotNull final BiPredicate<String, Span> allowances) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"));
+    }
+
+    /**
+     * Reports whether an item of the file silences a lint at a place.
+     *
+     * @param lint name of the lint
+     * @param at the place, in the file whose bodies are checked
+     * @return whether an item with {@code @allow("...")} contains the place
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    public boolean isAllowed(@NotNull final String lint, @NotNull final Span at) {
+        return this.allowances.test(Objects.requireNonNull(lint, "lint"), Objects.requireNonNull(at, "at"));
     }
 
     /**

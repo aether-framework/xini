@@ -33,11 +33,13 @@ import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
@@ -216,6 +218,10 @@ final class PathTyping {
         if (name != null) {
             return this.named(name, span, expected);
         }
+        if (isPrelude(view.qualifier()) && view.names().size() == 1) {
+            final String member = this.preludeMember(view.names().getFirst(), span);
+            return member == null ? Draft.error(span) : this.languageValue(member, pathText(view), span, expected);
+        }
         final CheckType quantity = this.unitOwner(view);
         if (quantity != null) {
             final String unit = ScriptIdentifiers.normalize(view.names().getLast().text());
@@ -246,24 +252,39 @@ final class PathTyping {
         if (local != null) {
             return this.read(local, span);
         }
-        if (this.isUndeclared(name)) {
-            if (name.equals("NaN") || name.equals("Infinity")) {
-                return this.literals.number(name, span, expected, true);
-            }
-            if (name.equals("None")) {
-                return this.data.none(span, expected);
-            }
-            if (DataTyping.isConstructor(name)) {
-                this.reports.wrongArgumentCount(span, name, 1, 0);
-                return Draft.error(span);
-            }
-            if (this.checker.builtins().isFunction(name)) {
-                this.reports.wrongKind(span, "value", "built-in function", name);
-                return Draft.error(span);
-            }
+        final String member = this.preludeName(name);
+        if (member != null) {
+            this.preludeAlias(name, member, span);
+            return this.languageValue(member, name, span, expected);
+        }
+        if ((name.equals("NaN") || name.equals("Infinity")) && this.isUndeclared(name)) {
+            return this.literals.number(name, span, expected, true);
         }
         final Target target = this.lookup(null, name, span, XiniNamespace.VALUE, "value", expected);
         return target == null ? Draft.error(span) : this.use(target, name, span, expected);
+    }
+
+    /**
+     * Types a function or a constructor of the language used as a value.
+     *
+     * @param member the name of the member in the library
+     * @param text the name or path as written, for reports
+     * @param span the span of the name
+     * @param expected the expectation that flows in
+     * @return the empty optional, or poison after a report
+     */
+    @NotNull
+    private Draft languageValue(@NotNull final String member, @NotNull final String text, @NotNull final Span span,
+                                @NotNull final Expectation<CheckType> expected) {
+        if (member.equals("None")) {
+            return this.data.none(span, expected);
+        }
+        if (DataTyping.isConstructor(member)) {
+            this.reports.wrongArgumentCount(span, text, 1, 0);
+        } else {
+            this.reports.wrongKind(span, "value", "built-in function", text);
+        }
+        return Draft.error(span);
     }
 
     /**
@@ -464,11 +485,20 @@ final class PathTyping {
             return this.namedValueCall(() -> this.read(local, calleeSpan), local.id().name(), calleeSpan, arguments,
                     span);
         }
-        if (name != null && (DataTyping.isConstructor(name) || name.equals("None")) && this.isUndeclared(name)) {
-            return this.data.constructor(name, calleeSpan, arguments, span, expected);
+        final boolean library = isPrelude(nameView.qualifier()) && nameView.names().size() == 1;
+        final String member = library ? this.preludeMember(nameView.names().getFirst(), calleeSpan)
+                : name == null ? null : this.preludeName(name);
+        if (member != null) {
+            if (!library) {
+                this.preludeAlias(name, member, calleeSpan);
+            }
+            return DataTyping.isConstructor(member) || member.equals("None")
+                    ? this.data.constructor(member, calleeSpan, arguments, span, expected)
+                    : this.checker.builtins().function(member, calleeSpan, arguments, span, expected);
         }
-        if (name != null && this.checker.builtins().isFunction(name) && this.isUndeclared(name)) {
-            return this.checker.builtins().function(name, calleeSpan, arguments, span, expected);
+        if (library) {
+            this.checker.inferAll(arguments, 0);
+            return Draft.error(span);
         }
         if (this.externs.isHostPath(nameView.qualifier(), nameView.names())) {
             return this.externs.call(nameView.qualifier().getFirst(), nameView.names(), calleeSpan, arguments, span);
@@ -487,7 +517,7 @@ final class PathTyping {
             final SyntaxToken unitName = nameView.names().getLast();
             this.checker.inferAll(arguments, 0);
             this.reports.unitNotInType(unitName.span(), ScriptIdentifiers.normalize(unitName.text()),
-                    ScriptIdentifiers.normalize(nameView.qualifier().getFirst().text()));
+                    ScriptIdentifiers.normalize(builtInUnitOwner(nameView).text()));
             return Draft.error(span);
         }
         final Target target = this.resolve(nameView, XiniNamespace.VALUE, "value", expected);
@@ -571,14 +601,27 @@ final class PathTyping {
      * @return whether the qualifier is the built-in {@code duration} or {@code size}
      */
     private boolean isBuiltInUnitOwner(@NotNull final NameExprView view) {
-        if (view.qualifier().size() != 1 || view.names().size() != 1) {
+        final boolean library = this.isPreludePath(view.qualifier(), view.names(), 2);
+        if (!library && (view.qualifier().size() != 1 || view.names().size() != 1)) {
             return false;
         }
-        final String owner = ScriptIdentifiers.normalize(view.qualifier().getFirst().text());
-        final String unit = ScriptIdentifiers.normalize(view.names().getFirst().text());
+        final String owner = ScriptIdentifiers.normalize(builtInUnitOwner(view).text());
+        final String unit = ScriptIdentifiers.normalize(view.names().getLast().text());
         final boolean named = owner.equals("duration") ? UnitLiteralShape.isDurationUnit(unit)
                 : owner.equals("size") && UnitLiteralShape.isSizeUnit(unit);
-        return named && this.resolution(null, owner, XiniNamespace.TYPE) instanceof Resolution.NotFound<XiniSymbol>;
+        return named && (library
+                || this.resolution(null, owner, XiniNamespace.TYPE) instanceof Resolution.NotFound<XiniSymbol>);
+    }
+
+    /**
+     * Finds the name of the type in {@code duration::u} and {@code xini.prelude::duration::u}.
+     *
+     * @param view the path, which {@link #isBuiltInUnitOwner} accepts or tests
+     * @return the name before the last one
+     */
+    @NotNull
+    private static SyntaxToken builtInUnitOwner(@NotNull final NameExprView view) {
+        return view.names().size() == 1 ? view.qualifier().getFirst() : view.names().getFirst();
     }
 
     /**
@@ -807,6 +850,9 @@ final class PathTyping {
         if (names.isEmpty()) {
             return null;
         }
+        if (isPrelude(qualifier)) {
+            return this.preludeTarget(names, span, wanted);
+        }
         if (this.externs.isHostPath(qualifier, names)) {
             this.externs.notCalled(qualifier.getFirst(), names, span, wanted);
             return null;
@@ -846,6 +892,137 @@ final class PathTyping {
             return null;
         }
         return member;
+    }
+
+    /**
+     * Resolves a path into the library module {@code xini.prelude}, reporting why there is none.
+     *
+     * <p>Functions and constructors are no targets, because the caller types them before it resolves a path. Here they
+     * are names of the wrong kind.
+     *
+     * @param names the names behind the module
+     * @param span the span of the whole path
+     * @param wanted the kind that the position needs, for a report
+     * @return the constant of a built-in type, or {@code null} after a report
+     */
+    @Nullable
+    private Target preludeTarget(@NotNull final List<SyntaxToken> names, @NotNull final Span span,
+                                 @NotNull final String wanted) {
+        final SyntaxToken token = names.getFirst();
+        final String first = ScriptIdentifiers.normalize(token.text());
+        final int minor = this.environment.minor();
+        if (names.size() == 1) {
+            final String member = this.preludeMember(token, span);
+            if (member != null) {
+                this.reports.wrongKind(span, wanted, DataTyping.isConstructor(member) || member.equals("None")
+                        ? "constructor" : "built-in function", PreludeNames.path(member));
+            }
+            return null;
+        }
+        if (minor < PreludeNames.RANKED_SINCE) {
+            this.reports.needsVersion(span, PreludeNames.path(first), PreludeNames.RANKED_SINCE, minor);
+            return null;
+        }
+        if (!isBuiltInType(first)) {
+            this.reports.nameNotFound(token.span(), first, PreludeNames.SCOPE, null);
+            return null;
+        }
+        final Target constant = this.constant(CheckType.builtIn(first), first, names.get(1));
+        if (constant != null && names.size() > 2) {
+            this.reports.noMember(names.get(2).span(), ScriptIdentifiers.normalize(names.get(2).text()), first);
+            return null;
+        }
+        return constant;
+    }
+
+    /**
+     * Finds the function or the constructor behind {@code xini.prelude::}, reporting why there is none.
+     *
+     * @param token the name behind the module
+     * @param span the span of the whole path
+     * @return the name of the member, or {@code null} after a report
+     */
+    @Nullable
+    String preludeMember(@NotNull final SyntaxToken token, @NotNull final Span span) {
+        final String name = ScriptIdentifiers.normalize(token.text());
+        final int minor = this.environment.minor();
+        final int needed = PreludeNames.pathMinor(name);
+        if (needed > minor) {
+            this.reports.needsVersion(span, PreludeNames.path(name), needed, minor);
+            return null;
+        }
+        if (PreludeNames.minorOf(name) == PreludeNames.ABSENT) {
+            this.reports.nameNotFound(token.span(), name, PreludeNames.SCOPE, PreludeNames.closest(name, minor));
+            return null;
+        }
+        return name;
+    }
+
+    /**
+     * Finds the function or the constructor of the language that a plain name means, without a report.
+     *
+     * <p>The names of the language have the lowest rank: a declaration, an import or a symbol of the file comes first.
+     * An import from {@code xini.prelude} gives a member another name.
+     *
+     * @param name the normalised name, which is no local
+     * @return the name of the member in the library, or {@code null} when the name means something else
+     */
+    @Nullable
+    String preludeName(@NotNull final String name) {
+        if (!this.isUndeclared(name)) {
+            return null;
+        }
+        final String imported = this.environment.scopes().preludeImport(this.environment.file(), name);
+        final String member = imported == null ? name : imported;
+        return DataTyping.isConstructor(member) || member.equals("None") || this.checker.builtins().isFunction(member)
+                ? member : null;
+    }
+
+    /**
+     * Records that a name means a member of the language only because an import says so.
+     *
+     * @param name the normalised name as written
+     * @param member the name of the member in the library
+     * @param span the span of the name
+     */
+    void preludeAlias(@NotNull final String name, @NotNull final String member, @NotNull final Span span) {
+        if (!name.equals(member)) {
+            this.checker.references().alias(name, span);
+        }
+    }
+
+    /**
+     * Reports whether a qualifier is the path of the library module.
+     *
+     * @param qualifier the parts of the dotted qualifier
+     * @return whether it is {@code xini.prelude}
+     */
+    static boolean isPrelude(@NotNull final List<SyntaxToken> qualifier) {
+        return qualifier.size() == 2 && ScriptModuleNames.isPrelude(qualifier.getFirst().text() + '.'
+                + qualifier.getLast().text());
+    }
+
+    /**
+     * Reports whether a path leads into the library module and the version of the file has that path.
+     *
+     * @param qualifier the parts of the dotted qualifier
+     * @param names the names behind the qualifier
+     * @param count the number of names that the path must have
+     * @return whether the path has that form
+     */
+    private boolean isPreludePath(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names,
+                                  final int count) {
+        return names.size() == count && isPrelude(qualifier)
+                && this.isRanked();
+    }
+
+    /**
+     * Reports whether the file may take names of the language, which {@code xini.prelude::} then still reaches.
+     *
+     * @return whether the version of the file has ranked names
+     */
+    boolean isRanked() {
+        return this.environment.minor() >= PreludeNames.RANKED_SINCE;
     }
 
     /**
@@ -917,9 +1094,13 @@ final class PathTyping {
      * Reports whether a path in a pattern has the form {@code Value::Int} and means the type of the language.
      *
      * @param path the path
-     * @return {@code false} when the file declares or imports a type named {@code Value}
+     * @return {@code false} when the file declares or imports a type named {@code Value} and the path does not name
+     *         the library module
      */
     boolean isDynamicVariant(@NotNull final NamePatternView path) {
+        if (this.isPreludePath(path.qualifier(), path.names(), 2)) {
+            return ScriptIdentifiers.normalize(path.names().getFirst().text()).equals("Value");
+        }
         return path.qualifier().size() == 1 && path.names().size() == 1
                 && ScriptIdentifiers.normalize(path.qualifier().getFirst().text()).equals("Value")
                 && !(this.resolution(null, "Value", XiniNamespace.TYPE) instanceof Resolution.Found<XiniSymbol>);

@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
@@ -34,6 +35,7 @@ import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.type.FunctionTypeView;
@@ -252,6 +254,9 @@ final class TypeLowering {
         final List<CheckType> arguments = this.results(view.arguments(), lowered);
         final List<SyntaxToken> qualifier = view.qualifier();
         if (!qualifier.isEmpty()) {
+            if (this.needsVersion(view, name)) {
+                return CheckType.ERROR;
+            }
             if (!arguments.isEmpty()) {
                 this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
                 return CheckType.ERROR;
@@ -579,6 +584,27 @@ final class TypeLowering {
                     .primary(span, null)
                     .build());
         }
+    }
+
+    /**
+     * Reports a path into the library module in a file whose version has no such path.
+     *
+     * @param view the type, which has a qualifier
+     * @param name normalized type name
+     * @return whether the type was such a path
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private boolean needsVersion(@NotNull final NamedTypeView view, @NotNull final String name) {
+        final int minor = this.scopes.minor(this.file);
+        if (minor >= PreludeNames.RANKED_SINCE || !ScriptModuleNames.isPrelude(
+                String.join(".", view.qualifier().stream().map(SyntaxToken::text).toList()))) {
+            return false;
+        }
+        if (this.reserve()) {
+            this.diagnostics.emit(PreludeReports.needsVersion(view.syntax().span(), PreludeNames.path(name),
+                    PreludeNames.RANKED_SINCE, minor).build());
+        }
+        return true;
     }
 
     /**

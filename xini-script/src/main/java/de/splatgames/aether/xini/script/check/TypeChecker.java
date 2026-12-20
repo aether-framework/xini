@@ -37,6 +37,7 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
@@ -756,7 +757,8 @@ public final class TypeChecker {
     private BodyFinisher finisher() {
         return new BodyFinisher(this.inference, this.reports, this.scopes, this.deferred, this.discarded,
                 this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget),
-                this.budget);
+                this.budget, at -> this.environment.minor() >= PreludeNames.RANKED_SINCE
+                && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at));
     }
 
     /**

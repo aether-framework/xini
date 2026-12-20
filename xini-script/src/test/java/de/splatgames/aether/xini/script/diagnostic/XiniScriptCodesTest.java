@@ -66,11 +66,12 @@ class XiniScriptCodesTest {
                 new CodeRange(2801, 2802, "unused values and shadowing"),
                 new CodeRange(2806, 2806, "floating-point equality"),
                 new CodeRange(2808, 2808, "redundant modifiers"),
-                new CodeRange(2811, 2811, "bindings that look like variants"));
+                new CodeRange(2811, 2811, "bindings that look like variants"),
+                new CodeRange(2814, 2814, "names that hide a check function"));
     }
 
     @Test
-    @DisplayName("the enum declares codes in identifier order and one of them as a lint")
+    @DisplayName("the enum declares codes in identifier order and two of them as lints")
     void declaresCodesInOrder() {
         assertThat(XiniScriptCodes.values()).extracting(XiniScriptCodes::id)
                 .containsExactly("XINI2201", "XINI2202", "XINI2203", "XINI2204", "XINI2206", "XINI2208", "XINI2209",
@@ -85,9 +86,9 @@ class XiniScriptCodesTest {
                         "XINI2601", "XINI2602", "XINI2603", "XINI2604", "XINI2605", "XINI2606", "XINI2607",
                         "XINI2609", "XINI2610", "XINI2611", "XINI2612", "XINI2613", "XINI2614", "XINI2615",
                         "XINI2616", "XINI2617", "XINI2618", "XINI2619", "XINI2801", "XINI2802", "XINI2806",
-                        "XINI2808", "XINI2811");
+                        "XINI2808", "XINI2811", "XINI2814");
         assertThat(XiniScriptCodes.values()).filteredOn(code -> code.lint() != null)
-                .containsExactly(XiniScriptCodes.UNDECLARED_KEY_READ);
+                .containsExactly(XiniScriptCodes.UNDECLARED_KEY_READ, XiniScriptCodes.CHECK_FUNCTION_HIDDEN);
     }
 
     @Test
