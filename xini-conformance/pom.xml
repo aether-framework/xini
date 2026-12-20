@@ -68,11 +68,6 @@
         </dependency>
         <dependency>
             <groupId>de.splatgames.aether.xini</groupId>
-            <artifactId>xini-runtime</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>de.splatgames.aether.xini</groupId>
             <artifactId>xini</artifactId>
             <scope>test</scope>
         </dependency>

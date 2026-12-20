@@ -16,6 +16,9 @@ change what is marked experimental; each such change is listed here with the ste
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.
 - IntelliJ IDEA lists the modules of the XINI library under *External Libraries*, where you can browse their sources.
+- IntelliJ IDEA shows the `///` comments in scripts and all documentation comments of the XINI library as formatted text,
+  with its own icon beside the comment, *Toggle Rendered View* and the setting *Render documentation comments*. Tags
+  such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in

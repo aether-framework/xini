@@ -109,15 +109,15 @@ final class ScriptNameSweepTest {
             "ENV");
 
     /**
-     * Documents with an error that the walk left out, in the run under test.
+     * Documents with an error that the walk left out although no case expects an error there, in the run under test.
      */
     private static final AtomicInteger SKIPPED = new AtomicInteger();
 
     /**
-     * Number of documents with an error that the corpus holds on purpose, such as the cases of the
-     * diagnostics; a rise means that a document the walk used to ask has dropped out.
+     * Number of documents with an error that nothing marks as faulty, such as scripts that need a host; a rise means
+     * that a document the walk used to ask has dropped out. Cases marked {@code :error} do not count.
      */
-    private static final int MAX_SKIPPED = 715;
+    private static final int MAX_SKIPPED = 93;
 
     /**
      * Every form in which a script writes the name of a field, a method or an associated function.
@@ -166,7 +166,7 @@ final class ScriptNameSweepTest {
         final AtomicInteger asked = new AtomicInteger();
         SKIPPED.set(0);
         final Path root = root();
-        walk("forms", "forms.xini", Map.of("forms.xini", FORMS), missing, asked);
+        walk("forms", "forms.xini", Map.of("forms.xini", FORMS), false, missing, asked);
         assertThat(asked.get()).as("names of the fixture").isGreaterThan(100);
         final List<Runnable> walks = new ArrayList<>();
         for (final Path corpus : below(root.resolve("xini-conformance/src/test/resources/conformance/script"),
@@ -181,7 +181,8 @@ final class ScriptNameSweepTest {
                 if (end > 0 && text.substring(header.end(), end).contains("#scripts allow")) {
                     final String input = text.substring(header.end(), end) + "\n";
                     final String label = corpus.getFileName() + "#" + header.group(1);
-                    walks.add(() -> walk(label, "a.xini", Map.of("a.xini", input), missing, asked));
+                    final boolean faulty = header.group().contains("\n:error\n");
+                    walks.add(() -> walk(label, "a.xini", Map.of("a.xini", input), faulty, missing, asked));
                 }
             }
         }
@@ -194,8 +195,8 @@ final class ScriptNameSweepTest {
             }
             for (final Map.Entry<Path, Map<String, String>> files : siblings.entrySet()) {
                 for (final String name : files.getValue().keySet()) {
-                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), missing,
-                            asked));
+                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), false,
+                            missing, asked));
                 }
             }
         }
@@ -206,7 +207,7 @@ final class ScriptNameSweepTest {
         missing.forEach((lacks, places) -> report.add("\n" + lacks + " " + places.size() + " times, such as "
                 + String.join("\n    ", places.subList(0, Math.min(places.size(), 40)))));
         assertThat(report).isEmpty();
-        assertThat(SKIPPED.get()).as("documents with an error, left out").isLessThanOrEqualTo(MAX_SKIPPED);
+        assertThat(SKIPPED.get()).as("documents with an unexpected error, left out").isLessThanOrEqualTo(MAX_SKIPPED);
 
     }
 
@@ -216,11 +217,12 @@ final class ScriptNameSweepTest {
      * @param label name of the document in the report
      * @param open name of the document
      * @param files texts of the workspace by name
+     * @param faulty whether the case expects an error
      * @param missing places without an answer, by what is missing
      * @param asked counter of the identifiers
      */
     private static void walk(@NotNull final String label, @NotNull final String open,
-                             @NotNull final Map<String, String> files,
+                             @NotNull final Map<String, String> files, final boolean faulty,
                              @NotNull final Map<String, List<String>> missing, @NotNull final AtomicInteger asked) {
         final MapFileLoader loader = new MapFileLoader();
         files.forEach((name, text) -> loader.put(FOLDER + name, text));
@@ -238,7 +240,9 @@ final class ScriptNameSweepTest {
                     .toList();
             if (!errors.isEmpty()) {
                 assertThat(label.equals("forms") ? errors : List.of()).as("errors of the fixture").isEmpty();
-                SKIPPED.incrementAndGet();
+                if (!faulty) {
+                    SKIPPED.incrementAndGet();
+                }
                 return;
             }
             final List<TextRange> secrets = secretRanges(analysis, file);

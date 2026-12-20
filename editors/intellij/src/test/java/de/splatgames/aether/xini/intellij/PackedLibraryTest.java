@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,6 +53,11 @@ class PackedLibraryTest {
      * Token types that XINI shows in the colour of plain text.
      */
     private static final Set<String> PLAIN_TYPES = Set.of();
+
+    /**
+     * Link to a declaration in rendered documentation.
+     */
+    private static final Pattern LINK = Pattern.compile("psi_element://([^#\"]++)#([0-9]++)");
 
     @Test
     @DisplayName("lists the four modules, each with its place")
@@ -98,6 +105,47 @@ class PackedLibraryTest {
                         || use.equals(name + "()"), address + " " + use + " -> " + name);
             }
         }
+    }
+
+    @Test
+    @DisplayName("every documentation comment becomes HTML without visible Markdown, and its links lead on")
+    void everyCommentIsRendered() throws Exception {
+        final List<String> problems = new ArrayList<>();
+        int comments = 0;
+        int links = 0;
+        for (final String address : addresses()) {
+            final String text = XiniLibrary.text(address);
+            final XiniLibraryIndex index = XiniLibraryIndex.of(address);
+            final List<XiniDocComments.Comment> found = XiniDocComments.scan(text, true, null, () -> { });
+            assertTrue(text.startsWith("//!", found.getFirst().start()), address);
+            for (final XiniDocComments.Comment comment : found) {
+                comments++;
+                final String html = XiniDocHtml.render(text, comment,
+                        (final int start, final int end) -> XiniDocLinks.address(index, start, end));
+                final String shown = html.replaceAll("(?s)<pre.*?</pre>|<code>.*?</code>", "")
+                        .replaceAll("<[^>]*+>", "");
+                if (html.isEmpty() || shown.matches("(?s).*(?:`|\\*\\*|\\]\\(|///|//!|(?:^|\\n)#|@[a-z]).*")) {
+                    problems.add(address + " " + comment + " " + html);
+                }
+                final Matcher link = LINK.matcher(html);
+                while (link.find()) {
+                    links++;
+                    final XiniLibraryIndex target = XiniLibraryIndex.of(link.group(1));
+                    if (target == null || target.hoverAt(Integer.parseInt(link.group(2))) == null) {
+                        problems.add(address + " leads nowhere: " + link.group());
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), problems);
+        assertTrue(comments > 200, comments + " comments");
+        assertTrue(links > 20, links + " links");
+    }
+
+    @Test
+    @DisplayName("the module of the prelude states the version its files inherit")
+    void preludeStatesItsVersion() {
+        assertEquals("1.0", XiniDocComments.version(XiniLibrary.text("xini:prelude/module")));
     }
 
     @Test

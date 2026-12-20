@@ -472,6 +472,7 @@
                                 <requireMavenVersion>
                                     <version>[3.9.9,)</version>
                                 </requireMavenVersion>
+                                <banDuplicatePomDependencyVersions/>
                                 <dependencyConvergence/>
                                 <bannedDependencies>
                                     <message>
