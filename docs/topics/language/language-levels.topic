@@ -89,7 +89,7 @@
             Version 1.1 gives every value in a script the methods <code>to_string()</code> and <code>type_name()</code>,
             and the built-in symbol <code>xini.minor</code> is <code>1</code> in such a file. The file can also
             <a href="script-syntax.topic" anchor="library-names">use the names of built-in functions</a> for its own
-            functions, constants and imports. Lines that start with <code>///</code> or <code>//!</code> are
+            functions, constants, types and imports. Lines that start with <code>///</code> or <code>//!</code> are
             <a href="lexical-structure.topic" anchor="documentation-comments">documentation comments</a>.
         </p>
         <p>
@@ -99,7 +99,7 @@
         </p>
         <p>
             Raise the header to <code>#xini 1.1</code> when a script needs one of the two methods or an own name that a
-            built-in function has. Documentation comments need it too. The version of a
+            built-in function or type has. Documentation comments need it too. The version of a
             file counts for the scripts it contains. A condition such as <code>#if xini.minor &gt;= 1</code> changes
             its result when the header is raised.
         </p>

@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
 import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.Conformance;
@@ -92,6 +93,7 @@ public final class ConformanceStep {
      * @param deferredFindingsTruncated whether first-pass findings truncated
      * @param deferredElementMismatchReported whether first-pass reporting emitted an element mismatch
      * @param quantities lazy quantity types the occurrence's own file can name
+     * @param names lazy meanings that the occurrence's own file gives to type names
      * @param reports one-element mutable submitted-report count
      * @return original or successfully conformed declaration
      * @throws NullPointerException if a required argument is {@code null}
@@ -104,7 +106,8 @@ public final class ConformanceStep {
                              @NotNull final DeclaredType declared, @NotNull final TypeResolver types,
                              @NotNull final Cancellation cancellation, final boolean deferredUnits,
                              final boolean deferredFindingsTruncated, final boolean deferredElementMismatchReported,
-                             @NotNull final Supplier<NameableQuantities> quantities, @NotNull final int[] reports) {
+                             @NotNull final Supplier<NameableQuantities> quantities,
+                             @NotNull final Supplier<AnnotationNames> names, @NotNull final int[] reports) {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(declaration, "declaration");
@@ -112,6 +115,7 @@ public final class ConformanceStep {
         Objects.requireNonNull(types, "types");
         Objects.requireNonNull(cancellation, "cancellation");
         Objects.requireNonNull(quantities, "quantities");
+        Objects.requireNonNull(names, "names");
         Objects.requireNonNull(reports, "reports");
         if (reports.length != 1) {
             throw new IllegalArgumentException("reports must have exactly one element");
@@ -139,8 +143,8 @@ public final class ConformanceStep {
                 if (!reserve(diagnostics, document, reports)) {
                     break;
                 }
-                TypeReports.elementConformance(diagnostics, candidate, declared, failure, quantities, cancellation,
-                        masked, masked);
+                TypeReports.elementConformance(diagnostics, candidate, declared, failure, quantities, names,
+                        cancellation, masked, masked);
                 if (masked) {
                     break;
                 }
@@ -169,7 +173,7 @@ public final class ConformanceStep {
                     Objects.requireNonNull(declared.type(), "declared.type"), types, cancellation);
             if (!conformance.conforms()) {
                 if (reserve(diagnostics, document, reports)) {
-                    TypeReports.conformance(diagnostics, candidate, declared, conformance, types, quantities,
+                    TypeReports.conformance(diagnostics, candidate, declared, conformance, types, quantities, names,
                             cancellation, secret, secret, null);
                 }
                 return candidate;
@@ -192,7 +196,7 @@ public final class ConformanceStep {
             if (reserve(diagnostics, document, reports)) {
                 final boolean masked = candidate.isSecret()
                         || (reference != null && reference.origin() == XiniSymbols.Origin.HOST);
-                TypeReports.conformance(diagnostics, candidate, declared, conformance, types, quantities,
+                TypeReports.conformance(diagnostics, candidate, declared, conformance, types, quantities, names,
                         cancellation, masked, candidate.isSecret(), reference == null ? null : reference.name());
             }
             return candidate;

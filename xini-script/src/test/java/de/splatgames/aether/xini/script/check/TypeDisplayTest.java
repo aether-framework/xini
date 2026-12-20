@@ -25,6 +25,8 @@ import de.splatgames.aether.xini.script.type.XiniTypeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Set;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -37,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class TypeDisplayTest {
     private final Unifier<CheckType> unifier = Unifier.of(UnificationTable.create(), XiniTypeStructure.INSTANCE);
     private final LiteralVariables literals = new LiteralVariables(this.unifier);
-    private final TypeDisplay display = new TypeDisplay(this.unifier, this.literals);
+    private final TypeDisplay display = new TypeDisplay(this.unifier, this.literals, _ -> false);
 
     @Test
     @DisplayName("a resolved type shows its canonical name")
@@ -70,5 +72,19 @@ class TypeDisplayTest {
 
         assertThat(this.display.of(variable)).isEqualTo("long");
         assertThatThrownBy(() -> this.display.of(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    @DisplayName("a built-in type whose name means another type in the file shows its path, at every depth")
+    void showsPathOfHiddenTypes() {
+        final TypeDisplay own = new TypeDisplay(this.unifier, this.literals,
+                Set.of("List", "Value", "Section")::contains);
+
+        assertThat(own.of(CheckType.listOf(CheckType.mapOf(CheckType.STRING, CheckType.listOf(CheckType.INT)))))
+                .isEqualTo("xini.prelude::List<Map<string, xini.prelude::List<int>>>");
+        assertThat(own.of(CheckType.VALUE)).isEqualTo("xini.prelude::Value");
+        assertThat(own.of(CheckType.SECTION)).isEqualTo("xini.prelude::Section");
+        assertThat(own.of(CheckType.INT)).isEqualTo("int");
+        assertThat(CheckType.listOf(CheckType.INT).name()).isEqualTo("List<int>");
     }
 }

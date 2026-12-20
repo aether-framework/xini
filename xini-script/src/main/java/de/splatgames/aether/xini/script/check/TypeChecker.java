@@ -292,7 +292,8 @@ public final class TypeChecker {
         this.references = new References(environment);
         this.budget = environment.budget();
         this.reports = new CheckReports(environment.diagnostics(), environment.isMasked());
-        this.inference = new Inference(this.reports);
+        this.inference = new Inference(this.reports,
+                name -> PreludeNames.isHidden(environment.scopes(), environment.file(), name));
         this.literals = new LiteralTyping(this.reports, this.inference, this.budget, environment::quantitiesInScope,
                 environment::quantityRanks, environment::spelling, environment::poisonedDeclares,
                 this.references::unit);

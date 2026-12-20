@@ -608,7 +608,9 @@ public final class ModelProviders {
                     if (!invalid && resolved != null && !declaration.resource().equals(site.resource())) {
                         TypeReports.declaredTypeDiffers(context.diagnostics(), site,
                                 Objects.requireNonNull(siteType, "siteType"), siteQuantity, declaration, resolved,
-                                resolvedQuantity, siteFile, siteOrigin, origin);
+                                resolvedQuantity,
+                                context.get(XiniModelQueries.ANNOTATION_NAMES, new FileKey(load, site.resource())),
+                                context.get(XiniModelQueries.ANNOTATION_NAMES, file), siteFile, siteOrigin, origin);
                     }
                 }
             }

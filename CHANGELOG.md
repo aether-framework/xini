@@ -37,6 +37,9 @@ change what is marked experimental; each such change is listed here with the ste
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+- A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
+  definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
+  hint `XINI7205` says so and shows the path of the one in the library.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 
 📝 **Language**
@@ -66,8 +69,12 @@ change what is marked experimental; each such change is listed here with the ste
     header, and `xini.prelude::` is the new error `XINI0008`.
   - The same holds for types: a struct, an enum, an alias or an import may be named `List`, `Map`, `Result`, `Section`
     or `Value` in a script, and `xini.prelude::List<int>` always means the built-in type. The names of the primitive
-    types, such as `int` and `string`, stay reserved. A key annotation such as `List<int>` is the error `XINI1101` in a
-    file that has its own `List`.
+    types, such as `int` and `string`, stay reserved.
+  - The types of keys follow the same rule, also when the scripts of the file do not run. Beside an own `List`, the key
+    `ports: List<int>` is the error `XINI1101`; write `ports: xini.prelude::List<int>`. A `unit` may have one of the
+    five names too.
+  - Messages, edits through the Java API and exports write `xini.prelude::List<int>` where the plain name means a type
+    of the file. Such an export has the header `#xini 1.1`.
   - A unit that the file declares wins over an imported one with the same name. Two units of the file with the same name
     are still ambiguous.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the

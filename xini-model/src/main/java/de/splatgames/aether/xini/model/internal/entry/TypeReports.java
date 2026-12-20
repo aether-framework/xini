@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.model.diagnostic.XiniValueCodes;
 import de.splatgames.aether.xini.model.entry.DeclaredType;
 import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
@@ -104,6 +105,8 @@ public final class TypeReports {
      * @param later later incompatible occurrence
      * @param laterType type resolved at the later occurrence
      * @param laterQuantity quantity declaration named at the later occurrence, or {@code null}
+     * @param siteNames meanings that the file of the first occurrence gives to type names
+     * @param laterNames meanings that the file of the later occurrence gives to type names
      * @param siteFile unit name of the file that holds the first occurrence
      * @param siteOrigin file whose scripts declare the type of the first occurrence, or {@code null}
      * @param laterOrigin file whose scripts declare the type of the later occurrence, or {@code null}
@@ -114,6 +117,8 @@ public final class TypeReports {
                                     @Nullable final QuantityDeclaration siteQuantity,
                                     @NotNull final Declaration later, @NotNull final XiniType laterType,
                                     @Nullable final QuantityDeclaration laterQuantity,
+                                    @NotNull final AnnotationNames siteNames,
+                                    @NotNull final AnnotationNames laterNames,
                                     @NotNull final String siteFile, @Nullable final ResourceId siteOrigin,
                                     @Nullable final ResourceId laterOrigin) {
         Objects.requireNonNull(diagnostics, "diagnostics");
@@ -122,9 +127,9 @@ public final class TypeReports {
         Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.DECLARED_TYPE_DIFFERS,
                         XiniTypeCodes.DECLARED_TYPE_DIFFERS.message(
                                 Arg.code("key", ModelReports.bounded(later.path().toString())),
-                                Arg.type("type", siteType.name()),
+                                Arg.type("type", TypeTexts.of(siteType, siteNames)),
                                 Arg.path("file", ModelReports.bounded(Objects.requireNonNull(siteFile, "siteFile"))),
-                                Arg.type("other", laterType.name())))
+                                Arg.type("other", TypeTexts.of(laterType, laterNames))))
                 .primary(laterSpan, null)
                 .secondary(siteSpan, "declared here");
         if (siteQuantity != null && laterQuantity != null && siteQuantity.name().equals(laterQuantity.name())
@@ -135,8 +140,9 @@ public final class TypeReports {
                     + ModelReports.displayName(laterQuantity.resource())
                     + " are two unit declarations; a type is its declaration");
         } else if (siteOrigin != null && laterOrigin != null && siteType.equals(laterType)) {
-            builder = builder.note("`" + siteType.name() + "` in " + ModelReports.displayName(siteOrigin) + " and `"
-                    + laterType.name() + "` in " + ModelReports.displayName(laterOrigin)
+            builder = builder.note("`" + TypeTexts.of(siteType, siteNames) + "` in "
+                    + ModelReports.displayName(siteOrigin) + " and `"
+                    + TypeTexts.of(laterType, laterNames) + "` in " + ModelReports.displayName(laterOrigin)
                     + " are two types; a type is its declaration");
         }
         diagnostics.emit(builder.build());
@@ -180,6 +186,7 @@ public final class TypeReports {
      * @param conformance failed result
      * @param types resolver used for named variants
      * @param quantities lazy quantity types the occurrence's own file can name
+     * @param names lazy meanings that the occurrence's own file gives to type names
      * @param cancellation cooperative cancellation token
      * @param masked whether value-derived arguments must be masked
      * @param secret whether the declaration is actually secret
@@ -191,6 +198,7 @@ public final class TypeReports {
     static void conformance(@NotNull final Diagnostics diagnostics, @NotNull final Declaration declaration,
                             @NotNull final DeclaredType declared, @NotNull final Conformance conformance,
                             @NotNull final TypeResolver types, @NotNull final Supplier<NameableQuantities> quantities,
+                            @NotNull final Supplier<AnnotationNames> names,
                             @NotNull final Cancellation cancellation, final boolean masked, final boolean secret,
                             @Nullable final String symbol) {
         Objects.requireNonNull(diagnostics, "diagnostics");
@@ -199,6 +207,7 @@ public final class TypeReports {
         Objects.requireNonNull(conformance, "conformance");
         Objects.requireNonNull(types, "types");
         Objects.requireNonNull(quantities, "quantities");
+        Objects.requireNonNull(names, "names");
         Objects.requireNonNull(cancellation, "cancellation");
         if (conformance.conforms()) {
             throw new IllegalArgumentException("a conforming result has no diagnostic");
@@ -206,7 +215,7 @@ public final class TypeReports {
         final Span valueSpan = masked || declaration.valueSpan() == null
                 ? declaration.keySpan() : declaration.valueSpan();
         Diagnostic.Builder builder = conformanceBuilder(declaration, declared, conformance, types, quantities,
-                cancellation, valueSpan, masked, secret, symbol);
+                names, cancellation, valueSpan, masked, secret, symbol);
         if (!masked && !conformance.at().isEmpty()) {
             builder = builder.note("in element `" + conformance.at() + "`");
         }
@@ -232,6 +241,7 @@ public final class TypeReports {
      * @param declared path-level declared-type result
      * @param element positioned element failure
      * @param quantities lazy quantity types the occurrence's own file can name
+     * @param names lazy meanings that the occurrence's own file gives to type names
      * @param cancellation cooperative cancellation token
      * @param masked whether the primary label must move to the key
      * @param secret whether the declaration is actually secret
@@ -241,6 +251,7 @@ public final class TypeReports {
     static void elementConformance(@NotNull final Diagnostics diagnostics, @NotNull final Declaration declaration,
                                    @NotNull final DeclaredType declared, @NotNull final ElementConformance element,
                                    @NotNull final Supplier<NameableQuantities> quantities,
+                                   @NotNull final Supplier<AnnotationNames> names,
                                    @NotNull final Cancellation cancellation, final boolean masked,
                                    final boolean secret) {
         Objects.requireNonNull(diagnostics, "diagnostics");
@@ -248,11 +259,12 @@ public final class TypeReports {
         Objects.requireNonNull(declared, "declared");
         Objects.requireNonNull(element, "element");
         Objects.requireNonNull(quantities, "quantities");
+        Objects.requireNonNull(names, "names");
         Objects.requireNonNull(cancellation, "cancellation");
         final Span primary = masked ? declaration.keySpan()
                 : Span.of(declaration.keySpan().unit(), element.start(), element.end());
         Diagnostic.Builder builder = conformanceBuilder(declaration, declared, element.conformance(),
-                TypeResolver.NONE, quantities, cancellation, primary, masked, secret, null);
+                TypeResolver.NONE, quantities, names, cancellation, primary, masked, secret, null);
         final Declaration site = declared.site();
         if (site != null && !site.equals(declaration) && site.typeSpan() != null) {
             builder = builder.secondary(site.typeSpan(), "declared here");
@@ -268,6 +280,7 @@ public final class TypeReports {
      * @param conformance failed conformance
      * @param types named-type resolver
      * @param quantities lazy quantity types the occurrence's own file can name
+     * @param names lazy meanings that the occurrence's own file gives to type names
      * @param cancellation cooperative cancellation token
      * @param primary primary label span
      * @param masked whether value-derived arguments are masked
@@ -283,19 +296,21 @@ public final class TypeReports {
                                                           @NotNull final Conformance conformance,
                                                           @NotNull final TypeResolver types,
                                                           @NotNull final Supplier<NameableQuantities> quantities,
+                                                          @NotNull final Supplier<AnnotationNames> names,
                                                           @NotNull final Cancellation cancellation,
                                                           @NotNull final Span primary, final boolean masked,
                                                           final boolean secret, @Nullable final String symbol) {
         final XiniType expected = Objects.requireNonNull(conformance.expected(), "expected");
         final XiniValue offending = Objects.requireNonNull(conformance.offending(), "offending");
         Diagnostic.Builder builder = switch (conformance.outcome()) {
-            case MISMATCH -> mismatch(declaration, expected, offending, primary, masked, secret);
+            case MISMATCH -> mismatch(declaration, expected, names.get(), offending, primary, masked, secret);
             case OUT_OF_RANGE -> valueFailure(XiniTypeCodes.VALUE_OUT_OF_RANGE, primary, expected, offending, masked);
             case NOT_EXACT -> valueFailure(XiniTypeCodes.VALUE_NOT_EXACT, primary, expected, offending, masked);
             case EMPTY -> Diagnostic.builder(XiniTypeCodes.EMPTY_TYPED_VALUE,
                             XiniTypeCodes.EMPTY_TYPED_VALUE.message(
                                     Arg.code("key", ModelReports.bounded(declaration.path().toString())),
-                                    Arg.type("type", Objects.requireNonNull(declared.type(), "declared.type").name())))
+                                    Arg.type("type", TypeTexts.of(
+                                            Objects.requireNonNull(declared.type(), "declared.type"), names.get()))))
                     .primary(declaration.keySpan(), null);
             case CHAR_LENGTH -> Diagnostic.builder(XiniTypeCodes.CHAR_LENGTH,
                             XiniTypeCodes.CHAR_LENGTH.message(masked
@@ -547,6 +562,7 @@ public final class TypeReports {
      *
      * @param declaration failing occurrence
      * @param expected expected type
+     * @param names meanings that the occurrence's own file gives to type names
      * @param offending offending value
      * @param span value span
      * @param masked whether source-derived arguments are masked
@@ -556,12 +572,13 @@ public final class TypeReports {
     @NotNull
     private static Diagnostic.Builder mismatch(@NotNull final Declaration declaration,
                                                @NotNull final XiniType expected,
+                                               @NotNull final AnnotationNames names,
                                                @NotNull final XiniValue offending, @NotNull final Span span,
                                                final boolean masked, final boolean secret) {
         Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.TYPE_MISMATCH,
                         XiniTypeCodes.TYPE_MISMATCH.message(
                                 Arg.code("key", ModelReports.bounded(declaration.path().toString())),
-                                Arg.type("type", expected.name()),
+                                Arg.type("type", TypeTexts.of(expected, names)),
                                 Arg.text("kind", secret ? "secret" : kind(offending)),
                                 Arg.code("text", shown(offending, masked))))
                 .primary(span, null);

@@ -34,6 +34,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Represents every type term used by script checking and unification.
@@ -757,7 +758,25 @@ public final class CheckType {
      */
     @NotNull
     public String name(@NotNull final Function<? super CheckType, String> names) {
+        return this.name(names, _ -> false);
+    }
+
+    /**
+     * Returns the bounded spelling of {@link #name(Function)} for a file that may give the name of a built-in type
+     * another meaning.
+     *
+     * @param names text for a term that is a declared type or a quantity type
+     * @param hidden tells whether {@code List}, {@code Map}, {@code Result}, {@code Section} or {@code Value} means
+     *               another type in the file; the built-in type is then written by its path
+     * @return type name, for example {@code xini.prelude::List<int>}
+     * @throws NullPointerException if an argument is {@code null} or {@code names} returns {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public String name(@NotNull final Function<? super CheckType, String> names,
+                       @NotNull final Predicate<? super String> hidden) {
         Objects.requireNonNull(names, "names");
+        Objects.requireNonNull(hidden, "hidden");
         final StringBuilder result = new StringBuilder();
         final ArrayDeque<Object> pending = new ArrayDeque<>();
         pending.push(this);
@@ -774,7 +793,7 @@ public final class CheckType {
                 break;
             }
             nodes++;
-            appendNameTask(current, pending, result, names);
+            appendNameTask(current, pending, result, names, hidden);
         }
         return result.toString();
     }
@@ -903,22 +922,24 @@ public final class CheckType {
      * @param pending remaining output tasks
      * @param result output buffer
      * @param names text for declared and quantity types
+     * @param hidden tells whether the name of a built-in type means another type
      */
     private static void appendNameTask(@NotNull final CheckType type, @NotNull final ArrayDeque<Object> pending,
                                        @NotNull final StringBuilder result,
-                                       @NotNull final Function<? super CheckType, String> names) {
+                                       @NotNull final Function<? super CheckType, String> names,
+                                       @NotNull final Predicate<? super String> hidden) {
         switch (type.form) {
             case ATOM -> result.append(type.declaration == null && type.origin == null ? type.atom.name()
                     : Objects.requireNonNull(names.apply(type), "name"));
             case UNIT -> result.append("()");
             case NEVER -> result.append("never");
-            case SECTION -> result.append("Section");
-            case VALUE -> result.append("Value");
+            case SECTION -> result.append(path("Section", hidden));
+            case VALUE -> result.append(path("Value", hidden));
             case VARIABLE -> result.append('_');
             case ERROR -> result.append("{error}");
-            case LIST -> wrap(pending, "List<", type.arguments, ", ", ">");
-            case MAP -> wrap(pending, "Map<", type.arguments, ", ", ">");
-            case RESULT -> wrap(pending, "Result<", type.arguments, ", ", ">");
+            case LIST -> wrap(pending, path("List", hidden) + "<", type.arguments, ", ", ">");
+            case MAP -> wrap(pending, path("Map", hidden) + "<", type.arguments, ", ", ">");
+            case RESULT -> wrap(pending, path("Result", hidden) + "<", type.arguments, ", ", ">");
             case TUPLE -> wrap(pending, "(", type.arguments, ", ", ")");
             case OPTIONAL -> {
                 final CheckType inner = type.arguments.getFirst();
@@ -948,6 +969,18 @@ public final class CheckType {
                 pending.push("fn(");
             }
         }
+    }
+
+    /**
+     * Writes the name of a built-in type, with the path of the library where the plain name means another type.
+     *
+     * @param name name of the type
+     * @param hidden tells whether the name means another type
+     * @return the name or its path
+     */
+    @NotNull
+    private static String path(@NotNull final String name, @NotNull final Predicate<? super String> hidden) {
+        return hidden.test(name) ? PreludeNames.path(name) : name;
     }
 
     /**

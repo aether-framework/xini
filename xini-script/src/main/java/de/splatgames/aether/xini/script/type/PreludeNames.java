@@ -145,6 +145,20 @@ public final class PreludeNames {
     }
 
     /**
+     * Reports whether a name of a built-in type means something else in a file.
+     *
+     * @param scopes scopes of the load
+     * @param file the file
+     * @param name the name of the built-in type
+     * @return whether a text in the file has to write the path of the type
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public static boolean isHidden(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                                   @NotNull final String name) {
+        return !Objects.requireNonNull(name, "name").equals(typeOf(scopes, file, name));
+    }
+
+    /**
      * Reports whether an import from the library gives a name to a built-in type.
      *
      * @param scopes scopes of the load

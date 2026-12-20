@@ -53,6 +53,7 @@ import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.LocalKeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.XiniLevel;
@@ -366,17 +367,19 @@ final class LayerMerge {
             final TypeResolver resolver = supplied == null ? TypeResolver.NONE : supplied;
             final Supplier<NameableQuantities> quantities =
                     () -> context.get(ModelQueries.NAMEABLE_QUANTITIES, file);
+            final Supplier<AnnotationNames> names = () -> context.get(XiniModelQueries.ANNOTATION_NAMES, file);
             final List<RawOccurrence> inDocument = new ArrayList<>(inFile.size() + deferredInFile.size());
             for (final Declaration original : inFile) {
                 final boolean publicOccurrence = !original.effectiveModifiers().contains(XiniModifier.LOCAL);
                 inDocument.add(new RawOccurrence(original, document, resolver, publicOccurrence,
-                        entries.symbolReference(original), false, false, false, quantities));
+                        entries.symbolReference(original), false, false, false, quantities, names));
             }
             for (final FileEntries.DeferredComposite deferred : deferredInFile) {
                 final Declaration temporary = deferred.temporaryDeclaration(file);
                 final boolean publicOccurrence = !deferred.effectiveModifiers().contains(XiniModifier.LOCAL);
                 inDocument.add(new RawOccurrence(temporary, document, resolver, publicOccurrence, null,
-                        true, deferred.findingsTruncated(), deferred.elementMismatchReported(), quantities));
+                        true, deferred.findingsTruncated(), deferred.elementMismatchReported(), quantities,
+                        names));
             }
             inDocument.sort((left, right) -> Integer.compare(
                     left.declaration().keySpan().start(), right.declaration().keySpan().start()));
@@ -447,7 +450,8 @@ final class LayerMerge {
                     occurrence, symbolReferences.get(index), expected,
                     typeResolver(context, reference.load(), expected, occurrence, resolvers.get(index)),
                     context.cancellation(), deferredUnits.get(index), deferredFindingsTruncated.get(index),
-                    deferredElementMismatches.get(index), quantities.get(index), reportCounter);
+                    deferredElementMismatches.get(index), quantities.get(index),
+                    conformanceOccurrences.get(index).names(), reportCounter);
             if (!(deferredUnits.get(index) && conformedOccurrence.value() == null)) {
                 final ConformedSite site = new ConformedSite(conformedOccurrence, documents.get(index),
                         publicSites.get(index), prepared.get(index).value() != null);
@@ -859,6 +863,7 @@ final class LayerMerge {
      * @param deferredFindingsTruncated whether first-pass findings truncated
      * @param deferredElementMismatchReported whether first-pass reporting emitted a mismatch
      * @param quantities lazy registry of the quantity types the own file can name
+     * @param names lazy meanings that the own file gives to type names
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -866,7 +871,8 @@ final class LayerMerge {
                                  @NotNull TypeResolver resolver, boolean publicOccurrence,
                                  @Nullable SymbolReference symbolReference, boolean deferredUnits,
                                  boolean deferredFindingsTruncated, boolean deferredElementMismatchReported,
-                                 @NotNull Supplier<NameableQuantities> quantities) {
+                                 @NotNull Supplier<NameableQuantities> quantities,
+                                 @NotNull Supplier<AnnotationNames> names) {
 
         /**
          * Validates record components.
@@ -879,6 +885,7 @@ final class LayerMerge {
             Objects.requireNonNull(document, "document");
             Objects.requireNonNull(resolver, "resolver");
             Objects.requireNonNull(quantities, "quantities");
+            Objects.requireNonNull(names, "names");
         }
     }
 

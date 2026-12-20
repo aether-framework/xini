@@ -22,6 +22,7 @@ import de.splatgames.aether.xini.script.type.CheckType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -51,17 +52,24 @@ final class TypeDisplay {
      * Literal obligations that tell the default of a variable.
      */
     @NotNull private final LiteralVariables literals;
+    /**
+     * Tells whether the name of a built-in type means another type in the file.
+     */
+    @NotNull private final Predicate<? super String> hidden;
 
     /**
      * Stores the collaborators.
      *
      * @param unifier unifier that resolves bound variables
      * @param literals literal obligations that tell the default of a variable
+     * @param hidden tells whether the name of a built-in type means another type in the file
      * @throws NullPointerException if an argument is {@code null}
      */
-    TypeDisplay(@NotNull final Unifier<CheckType> unifier, @NotNull final LiteralVariables literals) {
+    TypeDisplay(@NotNull final Unifier<CheckType> unifier, @NotNull final LiteralVariables literals,
+                @NotNull final Predicate<? super String> hidden) {
         this.unifier = Objects.requireNonNull(unifier, "unifier");
         this.literals = Objects.requireNonNull(literals, "literals");
+        this.hidden = Objects.requireNonNull(hidden, "hidden");
     }
 
     /**
@@ -76,7 +84,7 @@ final class TypeDisplay {
         Objects.requireNonNull(type, "type");
         final CheckType resolved = this.unifier.resolve(type);
         if (resolved.isResolved()) {
-            return optionals(resolved.name());
+            return optionals(this.name(resolved));
         }
         return this.unifier.table().probe(table -> {
             for (final InferenceVar root : this.literals.open(resolved)) {
@@ -85,8 +93,19 @@ final class TypeDisplay {
                     table.bind(root, fallback);
                 }
             }
-            return optionals(this.unifier.resolve(resolved).name());
+            return optionals(this.name(this.unifier.resolve(resolved)));
         });
+    }
+
+    /**
+     * Writes a type without unbound literal variables.
+     *
+     * @param type the type
+     * @return its name, with the path of the library where a plain name means another type
+     */
+    @NotNull
+    private String name(@NotNull final CheckType type) {
+        return type.name(declared -> declared.name(), this.hidden);
     }
 
     /**

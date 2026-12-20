@@ -182,7 +182,7 @@ unit Ratio: double { pct = 1 }]]></code-block>
     </chapter>
     <chapter title="XINI1122: name that cannot name a quantity type" id="XINI1122">
         <secondary-label ref="error"/>
-        <p>Some names cannot name a quantity type because scripts reserve them. Built-in types, script prelude types, script keywords, the wildcard, and reserved future words stay available for their language-defined meanings.</p>
+        <p>Some names cannot name a quantity type because scripts reserve them. Primitive types, <code>never</code>, script keywords, the wildcard, and reserved future words stay available for their language-defined meanings. In a file with <code>#xini 1</code> or <code>#xini 1.0</code> the names <code>List</code>, <code>Map</code>, <code>Result</code>, <code>Section</code> and <code>Value</code> are reserved too; with <code>#xini 1.1</code> a quantity may have one of them.</p>
         <p>Rename the quantity with an NFC script identifier that is not reserved. The declaration remains poisoned after this error, so annotations using its name do not produce a second unknown-type diagnostic.</p>
         <code-block lang="plain text"><![CDATA[#xini 1
 unit Result { result = 1 }]]></code-block>
