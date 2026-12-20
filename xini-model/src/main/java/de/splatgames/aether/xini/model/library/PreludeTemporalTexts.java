@@ -302,8 +302,9 @@ script {
 #module xini.prelude
 //! A moment.
 //!
-//! It is a day and a time with the distance to UTC, and `clock::now()` returns one. The order goes by the moment,
-//! whatever the offset. Two values are equal only when their offsets are equal too.
+//! It is a day and a time with the distance to UTC, and `clock::now()` returns one. The order goes by the
+//! date and time as written, then by the offset. Two values of one moment with different offsets are not equal, and
+//! the one with the later local time is the greater.
 //!
 //! @author Erik Pförtner
 
@@ -311,8 +312,9 @@ script {
     /// A day with a time and its offset from UTC, and so a moment on the time line. It is written without quotes, with
     /// `Z` for UTC or an offset of hours and minutes: `2026-12-19T08:30:00Z`, `2026-12-19T08:30:00+01:00`.
     ///
-    /// Values are ordered by their moment. Two values are equal only when their offsets are equal too: `09:30+01:00`
-    /// and `08:30Z` of one day are the same moment, but `==` gives `false`.
+    /// Values are ordered by their date and time as written, and by the offset when these are equal. Two values are
+    /// equal only when their offsets are equal too. `09:30+01:00` and `08:30Z` of one day are the same moment, but `==`
+    /// gives `false`, and `09:30+01:00` is the greater of the two.
     ///
     /// The parts are read as written, at the offset of the value, and not converted to UTC.
     ///

@@ -670,11 +670,12 @@ final class NavigationLoad implements AutoCloseable {
      * and the version that added it.
      *
      * @param part the module name under the caret
-     * @return the hover text, or {@code null} when the name is no library module of a single file
+     * @return the hover text, or {@code null} when the name is no library module of a single file, or stands in a
+     *         {@code use} declaration, which never names one
      */
     @Nullable
     static String libraryModuleHover(@NotNull final Site.ModulePart part) {
-        if (part.target() != null || ModuleName.check(part.module()) != null) {
+        if (part.target() != null || part.imported() || ModuleName.check(part.module()) != null) {
             return null;
         }
         for (final LibraryPart text : LibraryTexts.parts()) {

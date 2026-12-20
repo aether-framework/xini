@@ -57,71 +57,71 @@ final class LibraryRows {
 @xini:env
 0 237 804 775 778 capability env::get(name: string) -> string?
 @xini:prelude/collections/list
-0 398 672 664 668 type List
-0 704 1133 1116 1119 method List.len() -> int
-0 1143 1575 1552 1560 method List.is_empty() -> bool
-0 1585 2341 2317 2320 method List.get(i: int) -> T?
-0 2351 2817 2799 2804 method List.first() -> T?
-0 2827 3291 3274 3278 method List.last() -> T?
-0 3301 3978 3934 3942 method List.contains(x: T) -> bool where T: equal
-0 3988 4698 4654 4662 method List.index_of(x: T) -> int? where T: equal
-0 4708 5431 5396 5400 method List.find(p: (T) -> bool) -> T?
-0 5441 6098 6062 6065 method List.any(p: (T) -> bool) -> bool
-0 6108 6759 6723 6726 method List.all(p: (T) -> bool) -> bool
-0 6769 7373 7331 7337 method List.filter(p: (T) -> bool) -> List<T>
-0 7383 8035 8005 8009 method List.take(n: int) -> List<T>
-0 8045 8728 8698 8702 method List.skip(n: int) -> List<T>
-0 8738 9544 9499 9504 method List.slice(start: int, end: int) -> List<T>
-0 9554 10179 10139 10145 method List.concat(other: List<T>) -> List<T>
-0 10189 10670 10645 10652 method List.reverse() -> List<T>
-0 10680 11459 11422 11428 method List.sorted() -> List<T> where T: ord
-0 11469 12363 12309 12322 method List.sorted_by_key<U: ord>(f: (T) -> U) -> List<T>
-0 12373 13158 13113 13116 method List.zip<U>(other: List<U>) -> List<(T, U)>
-0 13168 13732 13698 13707 method List.enumerate() -> List<(int, T)>
-0 13742 14352 14313 14316 method List.map<U>(f: (T) -> U) -> List<U>
-0 14362 15079 15029 15037 method List.flat_map<U>(f: (T) -> List<U>) -> List<U>
-0 15089 15840 15794 15798 method List.fold<U>(init: U, f: (U, T) -> U) -> U
-0 15850 16461 16429 16432 method List.sum() -> T where T: numeric
-0 16471 17115 17079 17086 method List.product() -> T where T: numeric
-0 17125 17732 17703 17706 method List.min() -> T? where T: ord
-0 17742 18349 18320 18323 method List.max() -> T? where T: ord
-0 18359 18988 18938 18942 method List.join(sep: string) -> string where T: string
-0 18998 19544 19523 19527 method mut List.push(x: T) -> ()
-0 19554 20384 20353 20359 method mut List.insert(i: int, x: T) -> ()
-0 20394 21127 21102 21108 method mut List.remove(i: int) -> ()
+0 510 784 776 780 type List
+0 816 1245 1228 1231 method List.len() -> int
+0 1255 1687 1664 1672 method List.is_empty() -> bool
+0 1697 2453 2429 2432 method List.get(i: int) -> T?
+0 2463 2929 2911 2916 method List.first() -> T?
+0 2939 3403 3386 3390 method List.last() -> T?
+0 3413 4090 4046 4054 method List.contains(x: T) -> bool where T: equal
+0 4100 4810 4766 4774 method List.index_of(x: T) -> int? where T: equal
+0 4820 5543 5508 5512 method List.find(p: (T) -> bool) -> T?
+0 5553 6210 6174 6177 method List.any(p: (T) -> bool) -> bool
+0 6220 6871 6835 6838 method List.all(p: (T) -> bool) -> bool
+0 6881 7485 7443 7449 method List.filter(p: (T) -> bool) -> List<T>
+0 7495 8147 8117 8121 method List.take(n: int) -> List<T>
+0 8157 8840 8810 8814 method List.skip(n: int) -> List<T>
+0 8850 9656 9611 9616 method List.slice(start: int, end: int) -> List<T>
+0 9666 10291 10251 10257 method List.concat(other: List<T>) -> List<T>
+0 10301 10782 10757 10764 method List.reverse() -> List<T>
+0 10792 11571 11534 11540 method List.sorted() -> List<T> where T: ord
+0 11581 12475 12421 12434 method List.sorted_by_key<U: ord>(f: (T) -> U) -> List<T>
+0 12485 13270 13225 13228 method List.zip<U>(other: List<U>) -> List<(T, U)>
+0 13280 13844 13810 13819 method List.enumerate() -> List<(int, T)>
+0 13854 14464 14425 14428 method List.map<U>(f: (T) -> U) -> List<U>
+0 14474 15191 15141 15149 method List.flat_map<U>(f: (T) -> List<U>) -> List<U>
+0 15201 15952 15906 15910 method List.fold<U>(init: U, f: (U, T) -> U) -> U
+0 15962 16573 16541 16544 method List.sum() -> T where T: numeric
+0 16583 17227 17191 17198 method List.product() -> T where T: numeric
+0 17237 17844 17815 17818 method List.min() -> T? where T: ord
+0 17854 18461 18432 18435 method List.max() -> T? where T: ord
+0 18471 19100 19050 19054 method List.join(sep: string) -> string where T: string
+0 19110 19656 19635 19639 method mut List.push(x: T) -> ()
+0 19666 20496 20465 20471 method mut List.insert(i: int, x: T) -> ()
+0 20506 21239 21214 21220 method mut List.remove(i: int) -> ()
 @xini:prelude/collections/map
-0 263 882 872 875 type Map
-0 919 1300 1283 1286 method Map.len() -> int
-0 1310 1722 1699 1707 method Map.is_empty() -> bool
-0 1732 2351 2329 2332 method Map.get(k: K) -> V?
-0 2361 2854 2821 2833 method Map.contains_key(k: K) -> bool
-0 2864 3327 3305 3309 method Map.keys() -> List<K>
-0 3337 3810 3786 3792 method Map.values() -> List<V>
-0 3820 4346 4316 4323 method Map.entries() -> List<(K, V)>
-0 4356 5054 5011 5016 method Map.merge(other: Map<K, V>) -> Map<K, V>
-0 5064 5696 5648 5658 method Map.map_values<U>(f: (V) -> U) -> Map<K, U>
-0 5706 6302 6255 6261 method Map.filter(p: (K, V) -> bool) -> Map<K, V>
-0 6312 7000 6971 6977 method mut Map.insert(k: K, v: V) -> ()
-0 7010 7615 7592 7598 method mut Map.remove(k: K) -> ()
+0 354 973 963 966 type Map
+0 1010 1391 1374 1377 method Map.len() -> int
+0 1401 1813 1790 1798 method Map.is_empty() -> bool
+0 1823 2442 2420 2423 method Map.get(k: K) -> V?
+0 2452 2945 2912 2924 method Map.contains_key(k: K) -> bool
+0 2955 3418 3396 3400 method Map.keys() -> List<K>
+0 3428 3901 3877 3883 method Map.values() -> List<V>
+0 3911 4437 4407 4414 method Map.entries() -> List<(K, V)>
+0 4447 5145 5102 5107 method Map.merge(other: Map<K, V>) -> Map<K, V>
+0 5155 5787 5739 5749 method Map.map_values<U>(f: (V) -> U) -> Map<K, U>
+0 5797 6393 6346 6352 method Map.filter(p: (K, V) -> bool) -> Map<K, V>
+0 6403 7091 7062 7068 method mut Map.insert(k: K, v: V) -> ()
+0 7101 7706 7683 7689 method mut Map.remove(k: K) -> ()
 @xini:prelude/config/section
-0 399 691 683 690 type Section
-0 720 1351 1324 1328 method Section.keys() -> List<string>
-0 1361 1865 1834 1842 method Section.sections() -> List<string>
-0 1875 2643 2611 2614 method Section.has(path: string) -> bool
-0 2653 3991 3957 3960 method Section.get(path: string) -> Value?
+0 448 740 732 739 type Section
+0 769 1400 1373 1377 method Section.keys() -> List<string>
+0 1410 1914 1883 1891 method Section.sections() -> List<string>
+0 1924 2692 2660 2663 method Section.has(path: string) -> bool
+0 2702 4040 4006 4009 method Section.get(path: string) -> Value?
 @xini:prelude/config/value
-0 365 1101 906 911 enum Value
-0 365 1101 922 926 variant Value.Bool
-0 365 1101 934 937 variant Value.Int
-0 365 1101 945 949 variant Value.UInt
-0 365 1101 956 961 variant Value.Float
-0 365 1101 971 975 variant Value.Char
-0 365 1101 983 987 variant Value.Text
-0 365 1101 997 1005 variant Value.Duration
-0 365 1101 1017 1021 variant Value.Size
-0 365 1101 1037 1041 variant Value.List
-0 365 1101 1056 1059 variant Value.Map
-0 365 1101 1081 1086 variant Value.Other
+0 410 1162 967 972 enum Value
+0 410 1162 983 987 variant Value.Bool
+0 410 1162 995 998 variant Value.Int
+0 410 1162 1006 1010 variant Value.UInt
+0 410 1162 1017 1022 variant Value.Float
+0 410 1162 1032 1036 variant Value.Char
+0 410 1162 1044 1048 variant Value.Text
+0 410 1162 1058 1066 variant Value.Duration
+0 410 1162 1078 1082 variant Value.Size
+0 410 1162 1098 1102 variant Value.List
+0 410 1162 1117 1120 variant Value.Map
+0 410 1162 1142 1147 variant Value.Other
 @xini:prelude/core/any
 1 314 1073 1069 1072 type Any
 1 1129 2052 2026 2035 method Any.to_string() -> string
@@ -180,42 +180,42 @@ final class LibraryRows {
 0 10970 11428 11404 11413 method float.is_finite() -> bool
 0 11438 11883 11857 11868 method float.is_infinite() -> bool
 @xini:prelude/numeric/integer
-0 334 627 624 626 type i8
-0 633 934 930 933 type i16
-0 940 1255 1251 1254 type int
-0 1261 1603 1598 1602 type long
-0 1609 1899 1896 1898 type u8
-0 1905 2200 2196 2199 type u16
-0 2206 2508 2504 2507 type u32
-0 2514 2829 2825 2828 type u64
-0 2835 2918 2908 2911 alias i32 = int
-0 2924 3009 2998 3001 alias i64 = long
-0 3044 3300 3290 3293 const integer: const MIN: Self
-0 3310 3559 3549 3552 const integer: const MAX: Self
-0 3569 3817 3807 3811 const integer: const BITS: u32
-0 3827 4324 4306 4309 method integer.abs() -> Self
-0 4334 4774 4753 4759 method integer.signum() -> Self
-0 4784 5430 5402 5405 method integer.pow(exp: u32) -> Self
-0 5440 6132 6095 6104 method integer.div_floor(other: Self) -> Self
-0 6142 6812 6775 6784 method integer.rem_floor(other: Self) -> Self
-0 6822 7335 7295 7306 method integer.checked_add(other: Self) -> Self?
-0 7345 7874 7834 7845 method integer.checked_sub(other: Self) -> Self?
-0 7884 8412 8372 8383 method integer.checked_mul(other: Self) -> Self?
-0 8422 9000 8960 8971 method integer.checked_div(other: Self) -> Self?
-0 9010 9542 9502 9513 method integer.checked_rem(other: Self) -> Self?
-0 9552 10101 10074 10085 method integer.checked_neg() -> Self?
-0 10111 10675 10638 10649 method integer.checked_pow(exp: u32) -> Self?
-0 10685 11326 11291 11302 method integer.checked_shl(n: u32) -> Self?
-0 11336 11973 11938 11949 method integer.checked_shr(n: u32) -> Self?
-0 11983 12398 12374 12384 method integer.count_ones() -> u32
-0 12408 12842 12817 12828 method integer.count_zeros() -> u32
-0 12852 13384 13357 13370 method integer.leading_zeros() -> u32
-0 13394 13928 13900 13914 method integer.trailing_zeros() -> u32
-0 13938 14527 14493 14504 method integer.rotate_left(n: u32) -> Self
-0 14537 15131 15096 15108 method integer.rotate_right(n: u32) -> Self
-0 15141 15585 15560 15570 method integer.swap_bytes() -> Self
-0 15595 16255 16211 16226 method integer.to_string_radix(radix: int) -> string
-0 16265 16852 16817 16828 method integer.wrapping_to<R: integer>() -> R
+0 747 1044 1041 1043 type i8
+0 1050 1355 1351 1354 type i16
+0 1361 1680 1676 1679 type int
+0 1686 2032 2027 2031 type long
+0 2038 2332 2329 2331 type u8
+0 2338 2637 2633 2636 type u16
+0 2643 2949 2945 2948 type u32
+0 2955 3274 3270 3273 type u64
+0 3280 3363 3353 3356 alias i32 = int
+0 3369 3454 3443 3446 alias i64 = long
+0 3489 3745 3735 3738 const integer: const MIN: Self
+0 3755 4004 3994 3997 const integer: const MAX: Self
+0 4014 4262 4252 4256 const integer: const BITS: u32
+0 4272 4769 4751 4754 method integer.abs() -> Self
+0 4779 5219 5198 5204 method integer.signum() -> Self
+0 5229 5875 5847 5850 method integer.pow(exp: u32) -> Self
+0 5885 6577 6540 6549 method integer.div_floor(other: Self) -> Self
+0 6587 7257 7220 7229 method integer.rem_floor(other: Self) -> Self
+0 7267 7780 7740 7751 method integer.checked_add(other: Self) -> Self?
+0 7790 8319 8279 8290 method integer.checked_sub(other: Self) -> Self?
+0 8329 8857 8817 8828 method integer.checked_mul(other: Self) -> Self?
+0 8867 9445 9405 9416 method integer.checked_div(other: Self) -> Self?
+0 9455 9987 9947 9958 method integer.checked_rem(other: Self) -> Self?
+0 9997 10546 10519 10530 method integer.checked_neg() -> Self?
+0 10556 11120 11083 11094 method integer.checked_pow(exp: u32) -> Self?
+0 11130 12115 12080 12091 method integer.checked_shl(n: u32) -> Self?
+0 12125 12762 12727 12738 method integer.checked_shr(n: u32) -> Self?
+0 12772 13187 13163 13173 method integer.count_ones() -> u32
+0 13197 13631 13606 13617 method integer.count_zeros() -> u32
+0 13641 14173 14146 14159 method integer.leading_zeros() -> u32
+0 14183 14717 14689 14703 method integer.trailing_zeros() -> u32
+0 14727 15316 15282 15293 method integer.rotate_left(n: u32) -> Self
+0 15326 15920 15885 15897 method integer.rotate_right(n: u32) -> Self
+0 15930 16374 16349 16359 method integer.swap_bytes() -> Self
+0 16384 17044 17000 17015 method integer.to_string_radix(radix: int) -> string
+0 17054 17641 17606 17617 method integer.wrapping_to<R: integer>() -> R
 @xini:prelude/outcome/option
 0 325 797 770 776 enum Option
 0 325 797 782 786 variant Option.Some
@@ -275,15 +275,15 @@ final class LibraryRows {
 0 2897 3308 3288 3294 method datetime.second() -> int
 0 3318 3805 3781 3791 method datetime.nanosecond() -> int
 @xini:prelude/temporal/offsetdatetime
-0 293 1133 1118 1132 type offsetdatetime
-0 1169 1568 1550 1554 method offsetdatetime.year() -> int
-0 1578 1997 1978 1983 method offsetdatetime.month() -> int
-0 2007 2444 2427 2430 method offsetdatetime.day() -> int
-0 2454 2868 2850 2854 method offsetdatetime.hour() -> int
-0 2878 3301 3281 3287 method offsetdatetime.minute() -> int
-0 3311 3734 3714 3720 method offsetdatetime.second() -> int
-0 3744 4243 4219 4229 method offsetdatetime.nanosecond() -> int
-0 4253 4741 4713 4727 method offsetdatetime.offset_seconds() -> int
+0 371 1322 1307 1321 type offsetdatetime
+0 1358 1757 1739 1743 method offsetdatetime.year() -> int
+0 1767 2186 2167 2172 method offsetdatetime.month() -> int
+0 2196 2633 2616 2619 method offsetdatetime.day() -> int
+0 2643 3057 3039 3043 method offsetdatetime.hour() -> int
+0 3067 3490 3470 3476 method offsetdatetime.minute() -> int
+0 3500 3923 3903 3909 method offsetdatetime.second() -> int
+0 3933 4432 4408 4418 method offsetdatetime.nanosecond() -> int
+0 4442 4930 4902 4916 method offsetdatetime.offset_seconds() -> int
 @xini:prelude/temporal/period
 0 319 881 874 880 type period
 0 909 1360 1341 1346 method period.years() -> int

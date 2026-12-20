@@ -94,8 +94,12 @@ public final class LibraryMarkdown {
     /**
      * A line that starts a tag.
      */
+    /**
+     * The start of a web address in a name, which a viewer could turn into a link of its own: the colon behind a
+     * scheme and the dot behind {@code www}.
+     */
     @NotNull
-    private static final Pattern TAG = Pattern.compile("[ \\t]*+@([a-z]++)((?:[ \\t].*+)?)");
+    private static final Pattern LINKED = Pattern.compile("(?i)\\b(https?|ftp|www)([:.])");
 
     /**
      * Characters of a name that Markdown could read as marks.
@@ -179,7 +183,8 @@ public final class LibraryMarkdown {
      */
     @NotNull
     private static String person(@NotNull final LibraryDoc.Author author) {
-        final String name = MARKS.matcher(author.name()).replaceAll("\\\\$0");
+        final String name = LINKED.matcher(MARKS.matcher(author.name()).replaceAll("\\\\$0"))
+                .replaceAll("$1\\\\$2");
         return author.url() == null ? name : "[" + name + "](<" + author.url().replace("\\", "%5C") + ">)";
     }
 
@@ -195,33 +200,10 @@ public final class LibraryMarkdown {
     static @Unmodifiable List<Tag> tags(@NotNull final String comment) {
         Objects.requireNonNull(comment, "comment");
         final List<Tag> result = new ArrayList<>();
-        // the text of the tag above, so that a long tag is joined once and not again for every line
-        final StringBuilder text = new StringBuilder();
-        String name = null;
-        TextRange range = TextRange.empty(0);
-        for (final Block block : blocks(comment)) {
-            if (block.form() != Form.PARAGRAPH) {
-                continue;
+        for (final LibraryDoc.Tag tag : LibraryDoc.tags(comment)) {
+            if (!tag.miss()) {
+                result.add(new Tag(tag.name(), tag.text().strip(), tag.range()));
             }
-            int start = block.start();
-            for (final String line : comment.substring(block.start(), block.end()).split("\n", -1)) {
-                final Matcher tag = TAG.matcher(line);
-                if (tag.matches()) {
-                    if (name != null) {
-                        result.add(new Tag(name, text.toString().strip(), range));
-                    }
-                    name = tag.group(1);
-                    range = TextRange.of(start + tag.start(1) - 1, start + line.stripTrailing().length());
-                    text.setLength(0);
-                    text.append(tag.group(2).strip());
-                } else if (name != null) {
-                    text.append(' ').append(line.strip());
-                }
-                start += line.length() + 1;
-            }
-        }
-        if (name != null) {
-            result.add(new Tag(name, text.toString().strip(), range));
         }
         return List.copyOf(result);
     }

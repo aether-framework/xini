@@ -1,0 +1,75 @@
+===
+offsetdatetime-one-moment-two-offsets
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+x: offsetdatetime = 2026-12-19T09:30:00+01:00
+y: offsetdatetime = 2026-12-19T08:30:00Z
+less = ${ self.x < self.y }
+greater = ${ self.x > self.y }
+same = ${ self.x == self.y }
+larger_offset = ${ max(self.x, self.y).offset_seconds() }
+smaller_offset = ${ min(self.x, self.y).offset_seconds() }
+---
+a.less = boolean false
+a.greater = boolean true
+a.same = boolean false
+a.larger_offset = int 3600
+a.smaller_offset = int 0
+===
+checked-shl-loses-bits
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+n: int = 2000000000
+shifted = ${ self.n.checked_shl(3).unwrap_or(0) }
+too_far = ${ self.n.checked_shl(32).is_none() }
+plain_shift = ${ let c: int = 3; self.n << c }
+wrap_add = ${ let m: int = 2147483647; let one: int = 1; m +% one }
+saturate_add = ${ let m: int = 2147483647; let one: int = 1; m +| one }
+---
+a.shifted = int -1179869184
+a.too_far = boolean true
+a.plain_shift = int -1179869184
+a.wrap_add = int -2147483648
+a.saturate_add = int 2147483647
+===
+changing-methods-need-a-mutable-variable
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+list = ${ let mut xs = [1]; let before = xs; xs.push(2); before.len() * 10 + xs.len() }
+map = ${ let mut m = ["a": 1]; let before = m; m.insert("b", 2); before.len() * 10 + m.len() }
+---
+a.list = int 12
+a.map = int 12
+===
+floats-do-not-trap
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+nan = ${ let z: double = 0.0; (z / z).is_nan() }
+inf = ${ let z: double = 0.0; let o: double = 1.0; (o / z).is_infinite() }
+big = ${ let b: double = 1.0e308; (b * 10.0).is_infinite() }
+floor_nan = ${ let z: double = 0.0; (z / z).floor().is_nan() }
+floor_inf = ${ let z: double = 0.0; let o: double = 1.0; (o / z).floor().is_infinite() }
+round_nan = ${ let z: double = 0.0; (z / z).round().is_nan() }
+rem_zero = ${ let z: double = 0.0; let o: double = 1.0; (o % z).is_nan() }
+f32_big = ${ let b: float = 1.0e38; (b * 100.0).is_infinite() }
+---
+a.nan = boolean true
+a.inf = boolean true
+a.big = boolean true
+a.floor_nan = boolean true
+a.floor_inf = boolean true
+a.round_nan = boolean true
+a.rem_zero = boolean true
+a.f32_big = boolean true

@@ -2,8 +2,9 @@
 #module xini.prelude
 //! Maps from keys to values.
 //!
-//! A map keeps the order in which its keys were added. [Map::insert] and [Map::remove] change the map itself; every
-//! other method leaves it as it is.
+//! A map keeps the order in which its keys were added. [Map::insert] and [Map::remove] change the map itself, and the
+//! variable must be declared `let mut`; a copy taken before stays as it was.
+//! Every other method leaves the map as it is.
 //!
 //! @author Erik Pförtner
 

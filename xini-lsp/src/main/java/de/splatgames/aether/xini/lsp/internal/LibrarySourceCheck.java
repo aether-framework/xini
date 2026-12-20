@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.internal;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
@@ -58,6 +59,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -104,6 +106,12 @@ final class LibrarySourceCheck {
      */
     @NotNull
     private static final Set<String> TAGS = Set.of("param", "return", "trap", "see");
+
+    /**
+     * Every tag name that a near miss can be mistaken for.
+     */
+    @NotNull
+    private static final List<String> KNOWN = List.of("param", "return", "trap", "see", "author", "since");
 
     /**
      * The version that {@code #[stable]} states.
@@ -1045,31 +1053,77 @@ final class LibrarySourceCheck {
         /**
          * Checks the tags and resolves the documentation links in the comments of one piece of trivia.
          *
+         * <p>Each run of comment lines is a comment of its own: a blank line or a change between {@code //!} and
+         * {@code ///} ends it.
+         *
          * @param trivia the trivia
          * @param start where the first piece begins
          * @return where the pieces end
          */
         private int comments(@NotNull final List<GreenTrivia> trivia, final int start) {
-            final StringBuilder comment = new StringBuilder();
-            final List<Integer> lines = new ArrayList<>();
-            final List<Integer> offsets = new ArrayList<>();
+            final String all = this.context.text().asString();
+            StringBuilder comment = new StringBuilder();
+            List<Integer> lines = new ArrayList<>();
+            List<Integer> offsets = new ArrayList<>();
+            String mark = "";
+            int previous = -1;
             int position = start;
             for (final GreenTrivia piece : trivia) {
                 final String text = piece.text();
                 if (text.startsWith("///") || text.startsWith("//!")) {
+                    final boolean apart = previous >= 0 && (!text.startsWith(mark)
+                            || newlines(all, previous, position) > 1);
+                    if (apart) {
+                        this.comment(comment.toString(), lines, offsets);
+                        comment = new StringBuilder();
+                        lines = new ArrayList<>();
+                        offsets = new ArrayList<>();
+                    }
+                    mark = text.substring(0, 3);
                     final int content = text.startsWith(" ", 3) ? 4 : 3;
                     lines.add(comment.length());
                     offsets.add(position + content);
                     comment.append(text, content, text.length()).append('\n');
+                    previous = position + text.stripTrailing().length();
                 }
                 position += text.length();
             }
-            if (lines.isEmpty()) {
-                return position;
+            if (!lines.isEmpty()) {
+                this.comment(comment.toString(), lines, offsets);
             }
-            this.tags(comment.toString(), lines, offsets);
+            return position;
+        }
+
+        /**
+         * Counts the line ends in a piece of the document.
+         *
+         * @param text the document
+         * @param from first offset
+         * @param to offset behind the piece
+         * @return the number of line feeds
+         */
+        private static int newlines(@NotNull final String text, final int from, final int to) {
+            int count = 0;
+            for (int index = from; index < to && index < text.length(); index++) {
+                if (text.charAt(index) == '\n') {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        /**
+         * Checks the tags and resolves the documentation links of one comment.
+         *
+         * @param comment the comment without its marks
+         * @param lines where each line begins in the comment
+         * @param offsets where each line begins in the document
+         */
+        private void comment(@NotNull final String comment, @NotNull final List<Integer> lines,
+                             @NotNull final List<Integer> offsets) {
+            this.tags(comment, lines, offsets);
             int line = 0;
-            for (final TextRange range : LibraryMarkdown.references(comment.toString())) {
+            for (final TextRange range : LibraryMarkdown.references(comment)) {
                 while (line + 1 < lines.size() && lines.get(line + 1) <= range.start()) {
                     line++;
                 }
@@ -1079,7 +1133,6 @@ final class LibrarySourceCheck {
                     this.reporter.link(TextRange.of(at, at + link.length()), link);
                 }
             }
-            return position;
         }
 
         /**
@@ -1091,29 +1144,63 @@ final class LibrarySourceCheck {
          */
         private void tags(@NotNull final String comment, @NotNull final List<Integer> lines,
                           @NotNull final List<Integer> offsets) {
-            final Set<LibraryDoc.Author> authors = new HashSet<>();
-            int line = 0;
-            for (final LibraryMarkdown.Tag tag : LibraryMarkdown.tags(comment)) {
+            final Set<String> authors = new HashSet<>();
+            for (final LibraryDoc.Tag tag : LibraryDoc.tags(comment)) {
                 final String problem;
-                if (tag.name().equals("author")) {
+                if (tag.miss()) {
+                    problem = "`@" + tag.name() + "` is no tag" + suggestion(tag.name());
+                } else if (tag.name().equals("author")) {
                     final String wrong = LibraryDoc.Author.problem(tag.text());
                     final LibraryDoc.Author author = LibraryDoc.Author.of(tag.text());
-                    problem = wrong == null && !authors.add(author) ? "this author is named twice" : wrong;
+                    problem = wrong == null && !authors.add(author.identity()) ? "this author is named twice" : wrong;
+                    if (tag.stray() != null) {
+                        this.report(tag.stray(), "the text of an `@author` ends at an empty line or a code block, "
+                                + "and what follows is no part of the name", lines, offsets);
+                    }
                 } else if (tag.name().equals("since")) {
                     problem = "`@since` is not written in the library; `#[stable(version = \"1.N\")]` states it";
                 } else {
                     problem = TAGS.contains(tag.name()) ? null
-                            : "the library has the tags @param, @return, @trap, @see and @author only";
+                            : "the library has the tags @param, @return, @trap, @see and @author only"
+                            + suggestion(tag.name());
                 }
-                if (problem == null) {
-                    continue;
+                if (problem != null) {
+                    this.report(tag.range(), problem, lines, offsets);
                 }
-                while (line + 1 < lines.size() && lines.get(line + 1) <= tag.range().start()) {
-                    line++;
-                }
-                final int at = offsets.get(line) + tag.range().start() - lines.get(line);
-                this.reporter.problem(TextRange.of(at, at + tag.range().length()), problem);
             }
+        }
+
+        /**
+         * Names the tag that a word was meant to be.
+         *
+         * @param written the word behind {@code @} as written
+         * @return {@code "; did you mean `@name`?"}, or an empty string when no tag is close
+         */
+        @NotNull
+        private static String suggestion(@NotNull final String written) {
+            final StringBuilder letters = new StringBuilder();
+            written.codePoints().filter(Character::isLetter).forEach(letters::appendCodePoint);
+            final String word = letters.toString().toLowerCase(Locale.ROOT);
+            final String best = KNOWN.contains(word) ? word : EditDistance.bestMatch(word, KNOWN);
+            return best == null ? "" : "; did you mean `@" + best + "`?";
+        }
+
+        /**
+         * Reports a problem at a range of a comment.
+         *
+         * @param range the range in the comment
+         * @param problem the fixed text of the problem
+         * @param lines where each line begins in the comment
+         * @param offsets where each line begins in the document
+         */
+        private void report(@NotNull final TextRange range, @NotNull final String problem,
+                            @NotNull final List<Integer> lines, @NotNull final List<Integer> offsets) {
+            int line = 0;
+            while (line + 1 < lines.size() && lines.get(line + 1) <= range.start()) {
+                line++;
+            }
+            final int at = offsets.get(line) + range.start() - lines.get(line);
+            this.reporter.problem(TextRange.of(at, at + range.length()), problem);
         }
 
         /**

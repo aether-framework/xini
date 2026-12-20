@@ -284,6 +284,10 @@ line. Tags may come in any order.
 - `@author` gives credit to a person. The name is free text in any script, and each person has a tag of their own,
   shown in the order written. Who changes a file or a declaration may add their name; a change never replaces or
   removes the name of another person.
+- In the standard library the text of an `@author` ends at an empty line or a fenced code block. What follows is no
+  part of the name, and the library check reports it. Two tags naming one person, whatever the form of the letters,
+  are reported once as a duplicate. A line that starts with `@` and a name that is no tag, such as `@Author`, is
+  reported with the closest tag.
 - A declaration without `@author` says nothing about its author, and no view fills the gap from the file doc.
 - A name and its URL are public text: every view of the documentation shows them, and they go wherever the file goes.
   Name a person only with their consent.

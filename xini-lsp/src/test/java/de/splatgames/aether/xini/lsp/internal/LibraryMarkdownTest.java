@@ -142,6 +142,16 @@ final class LibraryMarkdownTest {
     }
 
     @Test
+    @DisplayName("a web address or www in a name is not made a link by the viewer")
+    void addressInNameIsNotLinked() {
+        final String hover = LibraryMarkdown.hover("x", doc("/// @author see https://a.example or www.a.example\n"), 0,
+                SOURCE);
+
+        assertThat(hover).contains("**Author** see https\\://a.example or www\\.a.example");
+        assertThat(hover).doesNotContain("https://").doesNotContain("www.");
+    }
+
+    @Test
     @DisplayName("tags are found outside code, with the lines below them")
     void tagsAreFound() {
         final String comment = "A @b.\n```\n@param in code\n```\n@author Ada\n  Lovelace\n"

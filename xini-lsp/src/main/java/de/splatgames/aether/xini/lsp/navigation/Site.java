@@ -677,11 +677,13 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
      * @param target the file that the module names, or {@code null} when none is loaded for it
      * @param span the span of the name token
      * @param file the file whose script holds the name
+     * @param imported whether the name stands in a {@code use} declaration, which names a file that is loaded and
+     *                 never a module of the standard library
      * @author Erik Pförtner
      * @since 0.1.0
      */
     record ModulePart(@NotNull String module, @Nullable ResourceId target, @NotNull Span span,
-                      @NotNull ResourceId file) implements Site {
+                      @NotNull ResourceId file, boolean imported) implements Site {
 
         /**
          * Checks the components.

@@ -153,6 +153,80 @@ final class LibrarySourceCheckTest {
     }
 
     @Test
+    @DisplayName("the same person with and without an address, or spelled in two normal forms, is named twice")
+    void samePersonIsNamedTwice() {
+        for (final String second : List.of("Ren\u00e9", "Rene\u0301 <https://example.org/r>")) {
+            final String text = "#xini 1.1\n#module xini.clock\n//! Text.\n//! @author Rene\u0301\n//! @author "
+                    + second + "\n";
+            try (XiniAnalysis fixture = open(CLOCK, text)) {
+                assertThat(messages(fixture)).as(second).singleElement().asString().contains("named twice");
+            }
+        }
+        final String different = "#xini 1.1\n#module xini.clock\n//! Text.\n//! @author Ada\n//! @author ada\n";
+        try (XiniAnalysis fixture = open(CLOCK, different)) {
+            assertThat(messages(fixture)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("text below an empty line or a fence is no part of an author and is reported there")
+    void strayTextIsReported() {
+        final String text = "#xini 1.1\n#module xini.clock\n//! Text.\n//! @author Ada\n//! <https://example.org/a>\n"
+                + "//!\n//! More about it.\n";
+        try (XiniAnalysis fixture = open(CLOCK, text)) {
+            assertThat(messages(fixture)).singleElement().asString().startsWith("ERROR XINI7203 ")
+                    .contains("ends at an empty line");
+            final var label = fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE).getFirst()
+                    .diagnostic().labels().get(0).span();
+            assertThat(text.substring(label.start(), label.end())).isEqualTo("More about it.");
+        }
+        final String fenced = "#xini 1.1\n#module xini.clock\nscript {\n/// A.\n/// @author Ada\n/// ```\n/// x\n"
+                + "/// ```\n"
+                + "pub fn f() -> int { 1 }\n}\n";
+        try (XiniAnalysis fixture = open(CLOCK, fenced)) {
+            assertThat(messages(fixture)).singleElement().asString().contains("ends at an empty line or a code block");
+        }
+    }
+
+    @Test
+    @DisplayName("a tag with a wrong case or a colon is reported with the tag it was meant to be")
+    void nearMissesAreReported() {
+        final List<String[]> cases = List.of(
+                new String[] {"@Author Ada", "`@Author` is no tag; did you mean `@author`?"},
+                new String[] {"@author: Ada", "`@author:` is no tag; did you mean `@author`?"},
+                new String[] {"@retrn x", "and @author only; did you mean `@return`?"},
+                new String[] {"@Zebra x", "`@Zebra` is no tag"},
+                new String[] {"@returns x", "did you mean `@return`?"});
+        for (final String[] each : cases) {
+            final String text = "#xini 1.1\n#module xini.clock\nscript {\n/// Text.\n/// " + each[0]
+                    + "\npub fn f() -> int { 1 }\n}\n";
+            try (XiniAnalysis fixture = open(CLOCK, text)) {
+                assertThat(messages(fixture)).as(each[0]).singleElement().asString().contains(each[1]);
+            }
+        }
+        final String code = "#xini 1.1\n#module xini.clock\nscript {\n/// Text.\n/// ```text\n/// @Author in code\n"
+                + "/// ```\n"
+                + "pub fn f() -> int { 1 }\n}\n";
+        try (XiniAnalysis fixture = open(CLOCK, code)) {
+            assertThat(messages(fixture)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a detached comment block above the real one does not make its author a second one")
+    void detachedBlockIsNotJoined() {
+        final String text = "#xini 1.1\n#module xini.clock\n//! Text.\n//! @author Ada\n\nscript {\n"
+                + "/// Old.\n/// @author Ada\n\n/// Real.\n/// @author Ada\npub fn f() -> int { 1 }\n}\n";
+        try (XiniAnalysis fixture = open(CLOCK, text)) {
+            assertThat(messages(fixture)).isEmpty();
+        }
+        final String same = "#xini 1.1\n#module xini.clock\n//! Text.\n//! @author Ada\n//! @author Ada\n";
+        try (XiniAnalysis fixture = open(CLOCK, same)) {
+            assertThat(messages(fixture)).singleElement().asString().contains("named twice");
+        }
+    }
+
+    @Test
     @DisplayName("authors with and without an address and tags in an example give no error")
     void validTagsAreSilent() {
         final String text = "#xini 1.1\n#module xini.clock\n//! Text.\n//! @author Erik Pförtner\n"

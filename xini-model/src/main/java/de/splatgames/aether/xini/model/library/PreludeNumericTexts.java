@@ -662,15 +662,20 @@ script {
 #module xini.prelude
 //! The eight integer types.
 //!
-//! Arithmetic never mixes two of them; [numeric::to] converts from one to another. Arithmetic whose result does not fit
-//! the type traps with `XINI3001`. The methods whose names begin with `checked_` return `None` instead.
+//! Arithmetic never mixes two of them; [numeric::to] converts from one to another. `+`, `-`, `*`, the prefix `-` and
+//! the division of the smallest signed value by `-1` trap with `XINI3001` when the result does not fit the type.
+//! `/` and `%` by `0` trap with `XINI3002`, and a shift by a negative number of places or by as many places as the \
+type has
+//! bits traps with `XINI3003`. `+%`, `-%` and `*%` wrap around, `+|`, `-|` and `*|` stop at the nearest limit, and
+//! neither traps. A shift never traps for lost bits: they are dropped. The methods whose names begin with `checked_`
+//! return `None` where an operator would trap.
 //!
 //! @author Erik Pförtner
 
 script {
     /// A whole number from -128 to 127.
     ///
-    /// Arithmetic that leaves the range traps with `XINI3001`.
+    /// `+`, `-` and `*` that leave the range trap with `XINI3001`.
     ///
     /// ```xini
     /// #xini 1
@@ -685,7 +690,7 @@ script {
 
     /// A whole number from -32,768 to 32,767.
     ///
-    /// Arithmetic that leaves the range traps with `XINI3001`.
+    /// `+`, `-` and `*` that leave the range trap with `XINI3001`.
     ///
     /// ```xini
     /// #xini 1
@@ -700,7 +705,7 @@ script {
 
     /// A whole number from -2,147,483,648 to 2,147,483,647.
     ///
-    /// Arithmetic that leaves the range traps with `XINI3001`.
+    /// `+`, `-` and `*` that leave the range trap with `XINI3001`.
     ///
     /// ```xini
     /// #xini 1
@@ -715,7 +720,7 @@ script {
 
     /// A whole number from -9,223,372,036,854,775,808 to 9,223,372,036,854,775,807.
     ///
-    /// Arithmetic that leaves the range traps with `XINI3001`.
+    /// `+`, `-` and `*` that leave the range trap with `XINI3001`.
     ///
     /// ```xini
     /// #xini 1
@@ -730,7 +735,7 @@ script {
 
     /// A whole number from 0 to 255.
     ///
-    /// Arithmetic that leaves the range traps with `XINI3001`.
+    /// `+`, `-` and `*` that leave the range trap with `XINI3001`.
     ///
     /// ```xini
     /// #xini 1
@@ -745,7 +750,7 @@ script {
 
     /// A whole number from 0 to 65,535.
     ///
-    /// Arithmetic that leaves the range traps with `XINI3001`.
+    /// `+`, `-` and `*` that leave the range trap with `XINI3001`.
     ///
     /// ```xini
     /// #xini 1
@@ -760,7 +765,7 @@ script {
 
     /// A whole number from 0 to 4,294,967,295.
     ///
-    /// Arithmetic that leaves the range traps with `XINI3001`.
+    /// `+`, `-` and `*` that leave the range trap with `XINI3001`.
     ///
     /// ```xini
     /// #xini 1
@@ -775,7 +780,7 @@ script {
 
     /// A whole number from 0 to 18,446,744,073,709,551,615.
     ///
-    /// Arithmetic that leaves the range traps with `XINI3001`.
+    /// `+`, `-` and `*` that leave the range trap with `XINI3001`.
     ///
     /// ```xini
     /// #xini 1
@@ -1073,6 +1078,17 @@ script {
         /// [demo]
         /// n: int = 1
         /// result = ${ self.n.checked_shl(4).unwrap_or(0) } # 16
+        /// ```
+        ///
+        /// Bits that leave the type are lost without a trap, so the result can have another sign:
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// n: int = 2000000000
+        /// result = ${ self.n.checked_shl(3).unwrap_or(0) } # -1179869184
         /// ```
         ///
         /// @param n the number of places
