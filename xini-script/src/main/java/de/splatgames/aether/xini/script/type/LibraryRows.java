@@ -275,15 +275,15 @@ final class LibraryRows {
 0 2897 3308 3288 3294 method datetime.second() -> int
 0 3318 3805 3781 3791 method datetime.nanosecond() -> int
 @xini:prelude/temporal/offsetdatetime
-0 366 1315 1300 1314 type offsetdatetime
-0 1351 1750 1732 1736 method offsetdatetime.year() -> int
-0 1760 2179 2160 2165 method offsetdatetime.month() -> int
-0 2189 2626 2609 2612 method offsetdatetime.day() -> int
-0 2636 3050 3032 3036 method offsetdatetime.hour() -> int
-0 3060 3483 3463 3469 method offsetdatetime.minute() -> int
-0 3493 3916 3896 3902 method offsetdatetime.second() -> int
-0 3926 4425 4401 4411 method offsetdatetime.nanosecond() -> int
-0 4435 4923 4895 4909 method offsetdatetime.offset_seconds() -> int
+0 375 1324 1309 1323 type offsetdatetime
+0 1360 1759 1741 1745 method offsetdatetime.year() -> int
+0 1769 2188 2169 2174 method offsetdatetime.month() -> int
+0 2198 2635 2618 2621 method offsetdatetime.day() -> int
+0 2645 3059 3041 3045 method offsetdatetime.hour() -> int
+0 3069 3492 3472 3478 method offsetdatetime.minute() -> int
+0 3502 3925 3905 3911 method offsetdatetime.second() -> int
+0 3935 4434 4410 4420 method offsetdatetime.nanosecond() -> int
+0 4444 4932 4904 4918 method offsetdatetime.offset_seconds() -> int
 @xini:prelude/temporal/period
 0 319 881 874 880 type period
 0 909 1360 1341 1346 method period.years() -> int

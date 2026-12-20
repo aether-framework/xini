@@ -104,7 +104,8 @@ final class BuiltInHoverTest {
         final String used = "#xini 1\n#scripts allow\nscript { extern clock; use clock::foo; }\n";
         try (XiniAnalysis fixture = open(used)) {
             final Hover imported = hover(fixture, used.indexOf("use clock") + 5);
-            assertThat(imported == null ? "" : imported.contents().value()).doesNotContain("xini.clock");
+            assertThat(imported).isNotNull();
+            assertThat(imported.contents().value()).contains("module clock").doesNotContain("xini.clock");
             final Hover extern = hover(fixture, used.indexOf("clock;") + 1);
             assertThat(extern).isNotNull();
             assertThat(extern.contents().value()).contains("#module xini.clock").contains("`xini:clock`");
