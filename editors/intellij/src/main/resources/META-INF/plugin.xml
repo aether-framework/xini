@@ -23,7 +23,8 @@
         colours of its own for GitHub Dark (Material) (adjustable under Settings | Editor | Color Scheme | XINI),
         document structure, folding, hover, go to declaration, find usages, highlighting of the name under the caret
         and formatting for <code>*.xini</code> files. The modules of the XINI library are listed under External
-        Libraries, with colours, documentation and navigation. The server does not provide completion, rename or code actions.
+        Libraries, with colours, documentation and navigation. Documentation comments have the rendered view of the
+        IDE. The server does not provide completion, rename or code actions.
         Other files, such as <code>*.ini</code>, are served when they are mapped to the XINI file type.
     ]]></description>
     <idea-version since-build="262"/>
@@ -50,6 +51,10 @@
                                   implementation="de.splatgames.aether.xini.intellij.XiniLibraryReferences"/>
         <platform.backend.documentation.targetProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLibraryDocumentation"/>
+        <platform.backend.documentation.inlineDocumentationProvider
+                implementation="de.splatgames.aether.xini.intellij.XiniInlineDocumentation"/>
+        <platform.backend.documentation.linkHandler
+                implementation="de.splatgames.aether.xini.intellij.XiniDocLinks"/>
         <lang.foldingBuilder language="TEXT"
                              implementationClass="de.splatgames.aether.xini.intellij.XiniLibraryFolding"/>
     </extensions>
