@@ -1186,8 +1186,8 @@ final class CheckReports {
     }
 
     /**
-     * Explains a mismatch between two types that are displayed alike because they contain two quantity types of one
-     * name from two files.
+     * Explains a mismatch between two types that are displayed alike because they contain two unit types, structures or
+     * enumerations of one name from two files.
      *
      * <p>The two types are walked side by side, without recursion and up to the structural limit of a type, and the
      * first pair of such quantity atoms is named.
@@ -1207,8 +1207,8 @@ final class CheckReports {
             final CheckType right = pending.pop();
             final XiniType atom = left.atom();
             final XiniType other = right.atom();
-            final ResourceId wanted = left.origin();
-            final ResourceId got = right.origin();
+            final ResourceId wanted = declaringFile(left);
+            final ResourceId got = declaringFile(right);
             if (atom != null && other != null && wanted != null && got != null && atom.name().equals(other.name())
                     && !wanted.equals(got)) {
                 return "the expected `" + bounded(atom.name()) + "` is declared in `" + shown(wanted)
@@ -1223,6 +1223,20 @@ final class CheckReports {
             }
         }
         return null;
+    }
+
+    /**
+     * Finds the file that declares the type of an atom.
+     *
+     * @param type the type
+     * @return the file of a unit type, a structure or an enumeration, or {@code null} for any other type
+     */
+    @Nullable
+    private static ResourceId declaringFile(@NotNull final CheckType type) {
+        if (type.origin() != null) {
+            return type.origin();
+        }
+        return type.declaration() == null ? null : type.declaration().file();
     }
 
     /**

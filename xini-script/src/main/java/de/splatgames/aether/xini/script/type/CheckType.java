@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
@@ -443,6 +444,7 @@ public final class CheckType {
      * @throws NullPointerException if {@code name} is {@code null}
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     public static boolean isPrimitiveName(@NotNull final String name) {
         return builtIn(name) != null;
     }
@@ -773,6 +775,7 @@ public final class CheckType {
      * @since 0.2.0
      */
     @NotNull
+    @ApiStatus.Experimental
     public String name(@NotNull final Function<? super CheckType, String> names,
                        @NotNull final Predicate<? super String> hidden) {
         Objects.requireNonNull(names, "names");

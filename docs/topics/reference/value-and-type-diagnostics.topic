@@ -90,7 +90,7 @@ delay = 40t]]></code-block>
     <chapter title="XINI1100: unknown type name" id="XINI1100">
         <secondary-label ref="error"/>
         <p>An unknown type name appears in a declaration. The name resolves nowhere, so the declared type cannot tell the value checker how to interpret the value.</p>
-        <p>The declaration is refused because an unresolved type cannot define a valid contract for its value. Correct the type name or declare the intended type in the visible namespace.</p>
+        <p>The declaration is refused because an unresolved type cannot define a valid contract for its value. Correct the type name or declare the intended type in the visible namespace. A file may declare a type of its own called <code>List</code> or <code>Map</code>; the name then means that type, and the built-in one is written <code>xini.prelude::List</code>.</p>
         <code-block lang="plain text"><![CDATA[x: integer = 1]]></code-block>
     </chapter>
     <chapter title="XINI1102: value of another type than declared" id="XINI1102">

@@ -27,7 +27,7 @@ refused prelude/names/files/include-only	XINI4106 function _, which a flattened 
 refused prelude/names/files/module-named-list	XINI4106 function _, which a flattened export does not carry | XINI4106 key _ that is read in one file only (a _ key, or a read that names a module)
 refused prelude/names/files/module-named-prelude	XINI4106 function _, which a flattened export does not carry
 refused prelude/names/files/own-import	XINI4106 alias _ made by a use declaration
-refused prelude/names/files/script-beside-foreign-unit	XINI4106 it uses the built-in type List, and the written file declares a unit type of that name
+refused prelude/names/files/script-beside-foreign-unit	XINI4106 built-in type _, which the script writes without its path, while the written file declares a...
 refused prelude/names/files/secret	XINI4106 it is a secret key
 refused prelude/names/files/type-import	XINI4106 function _, which a flattened export does not carry
 refused prelude/names/files/type-of-another-file	XINI4106 function _, which a flattened export does not carry

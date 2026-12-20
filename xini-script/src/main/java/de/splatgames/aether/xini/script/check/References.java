@@ -222,12 +222,32 @@ final class References {
         if (builtIn != null) {
             if (!builtIn.equals(name)) {
                 this.alias(name, view.syntax().span());
+            } else {
+                this.builtInType(name, view.syntax().span());
             }
             return;
         }
         if (this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.TYPE)
                 .resolution() instanceof final Resolution.Found<XiniSymbol> found) {
             this.symbol(found.symbol(), null, name, view.syntax().span());
+        }
+    }
+
+    /**
+     * Records the plain name of a built-in type that a file could give another meaning to.
+     *
+     * <p>Only the five names that a type of a file may hide are recorded; a primitive name always means the primitive
+     * type.
+     *
+     * @param name the normalised name as written, which means the built-in type of that name
+     * @param span the span of the name
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    void builtInType(@NotNull final String name, @NotNull final Span span) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(span, "span");
+        if (CheckType.isBuiltInName(name) && !CheckType.isPrimitiveName(name)) {
+            this.found.add(new CheckedBody.Reference(new ScriptReference.BuiltInType(name), span));
         }
     }
 

@@ -407,18 +407,6 @@ public final class ExportDocument {
     }
 
     /**
-     * Returns the names of built-in types that the unit types of the document hide.
-     *
-     * @return the names, in alphabetical order
-     */
-    @NotNull
-    @Contract(pure = true)
-    @Unmodifiable
-    List<String> hiddenNames() {
-        return HIDING.stream().filter(this::declares).toList();
-    }
-
-    /**
      * Returns the minor version of the language that the document needs.
      *
      * <p>A script may use what the version of its file brings, so the document needs the highest version among the

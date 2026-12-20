@@ -2041,13 +2041,13 @@ experimental public final class de.splatgames.aether.xini.script.type.CheckType
     public method hashCode(): int
     public static method isBuiltInName(java.lang.String): boolean
     public method isDeclared(): boolean
-    public static method isPrimitiveName(java.lang.String): boolean
+    public static method isPrimitiveName(java.lang.String): boolean @ApiStatus.Experimental
     public method isResolved(): boolean
     public static method listOf(CheckType): CheckType
     public static method mapOf(CheckType, CheckType): CheckType
     public method name(): java.lang.String
     public method name(java.util.function.Function<? super CheckType, java.lang.String>): java.lang.String
-    public method name(java.util.function.Function<? super CheckType, java.lang.String>, java.util.function.Predicate<? super java.lang.String>): java.lang.String
+    public method name(java.util.function.Function<? super CheckType, java.lang.String>, java.util.function.Predicate<? super java.lang.String>): java.lang.String @ApiStatus.Experimental
     public static method of(de.splatgames.aether.xini.model.type.XiniType): CheckType
     public static method optionalOf(CheckType): CheckType
     public method origin(): @Nullable de.splatgames.aether.nodes.source.ResourceId

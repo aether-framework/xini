@@ -112,6 +112,18 @@ final class PreludeHintsTest {
                 new MapFileLoader().put(MODULE, module))).singleElement().asString().startsWith("fail: ");
     }
 
+    @Test
+    @DisplayName("a name that the file rejected has no hint: a private import, a unit at 1.0, an item with an error")
+    void rejectedNamesHaveNone() {
+        final String module = "#xini 1.1\n#module m\n#scripts allow\nscript { fn max(x: int) -> int = x; }\n";
+        assertThat(hints("#xini 1.1\n#include 'm.xini'\n#scripts allow\nscript {\nuse m::max;\n}\n",
+                new MapFileLoader().put(MODULE, module), true)).isEmpty();
+        assertThat(hints("#xini 1\nunit Map: long { m = 1 }\n", new MapFileLoader(), true)).isEmpty();
+        assertThat(hints("#xini 1\n#scripts allow\nscript {\nstruct List { a: int }\n}\n",
+                new MapFileLoader(), true)).isEmpty();
+        assertThat(hints(HEADER + "script {\nstruct int { a: int }\n}\n", new MapFileLoader(), true)).isEmpty();
+    }
+
     /**
      * Returns the hints of a file that stands alone.
      *
@@ -132,11 +144,27 @@ final class PreludeHintsTest {
      */
     @NotNull
     private static List<String> hints(@NotNull final String text, @NotNull final MapFileLoader files) {
+        return hints(text, files, false);
+    }
+
+    /**
+     * Returns the hints of a file.
+     *
+     * @param text the file
+     * @param files the files that it includes
+     * @param errors whether the file has errors that are not the subject
+     * @return the marked text and the message of each hint, in the order of the file
+     */
+    @NotNull
+    private static List<String> hints(@NotNull final String text, @NotNull final MapFileLoader files,
+                                      final boolean errors) {
         final List<String> found = new ArrayList<>();
         try (XiniAnalysis fixture = XiniAnalysis.open(URI, text, XiniLanguageFeatures.create(), files)) {
             for (final FileDiagnostic item : fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)) {
                 final String message = item.diagnostic().message().toPlainString();
-                assertThat(item.diagnostic().severity()).as(message).isNotEqualTo(Severity.ERROR);
+                if (!errors) {
+                    assertThat(item.diagnostic().severity()).as(message).isNotEqualTo(Severity.ERROR);
+                }
                 if ("XINI7205".equals(String.valueOf(item.diagnostic().code()))) {
                     assertThat(item.diagnostic().severity()).isEqualTo(Severity.HINT);
                     found.add(text.substring(item.range().start(), item.range().end()) + ": " + message);

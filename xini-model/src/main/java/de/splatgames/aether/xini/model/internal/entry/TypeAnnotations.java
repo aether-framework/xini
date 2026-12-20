@@ -462,7 +462,10 @@ public final class TypeAnnotations {
                             XiniTypeCodes.UNKNOWN_TYPE.message(Arg.type("name", ModelReports.bounded(displayed))))
                     .primary(typeSpan, null);
             final String suggestion = suggestion(reference.name());
-            final Diagnostic diagnostic = suggestion == null ? builder.build()
+            final Diagnostic diagnostic = isKeyType(reference.name())
+                    ? builder.help("write `" + AnnotationNames.PRELUDE + "::" + reference.name()
+                            + "` for the built-in type").build()
+                    : suggestion == null ? builder.build()
                     : builder.help("did you mean `" + suggestion + "`?").build();
             diagnostics.emit(diagnostic);
         }
@@ -551,6 +554,17 @@ public final class TypeAnnotations {
             diagnostics.emit(builder.build());
         }
         return null;
+    }
+
+    /**
+     * Tells whether a plain name is one of the two built-in types that a key can have and that a type of the file may
+     * hide: such a name reaches the report of an unknown type only when the file has a type of its own with it.
+     *
+     * @param name written name
+     * @return {@code true} for {@code List} and {@code Map}
+     */
+    private static boolean isKeyType(@NotNull final String name) {
+        return "List".equals(name) || "Map".equals(name);
     }
 
     /**

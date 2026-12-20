@@ -347,4 +347,45 @@ class SourceExportItemsTest {
                 () -> assertThat(again.getInt("new.b")).isEqualTo(4),
                 () -> assertThat(again.getInt("new.c")).isEqualTo(2));
     }
+
+    /**
+     * The module that declares a unit type named like a built-in type.
+     */
+    private static final Map<String, String> LIST_MODULE = Map.of("m.xini",
+            "#xini 1.1\n#module m\npub unit List: long { n = 1 }\n");
+
+    @Test
+    @DisplayName("a script with the built-in List is refused when the written file declares a unit List too")
+    void refusesTheBuiltInTypeBesideAUnitTypeOfTheSameName() {
+        final String head = "#xini 1.1\n#scripts allow\n#include 'm.xini'\n[t]\nq: m::List = 4n\n";
+        final XiniConfig config = load(head + "k: int = ${ let xs: List<int> = [1, 2]; "
+                + "if self.q == 4n { xs.len() } else { 0 } }\n", LIST_MODULE);
+
+        assertThat(refusal(config)).contains("List");
+    }
+
+    @Test
+    @DisplayName("a word List in a string, a comment, a key name or a path with blanks does not refuse the key")
+    void doesNotRefuseTheWordWhereItIsNoType() {
+        final String head = "#xini 1.1\n#scripts allow\n#include 'm.xini'\n[t]\nq: m::List = 4n\nList: int = 1\n";
+        final XiniConfig config = load(head + "k: int = ${ let s = \"List\"; /* List */ self.List + s.len() }\n"
+                + "p: int = ${ let xs: xini.prelude :: List<int> = [1]; xs.len() }\n", LIST_MODULE);
+
+        final String text = config.snapshot().export(SOURCE);
+        final XiniConfig again = Xini.loader().scripts(ScriptMode.ALLOW).load(XiniSource.text("flat.xini", text));
+
+        assertAll(
+                () -> assertThat(again.getInt("t.k")).isEqualTo(config.getInt("t.k")),
+                () -> assertThat(again.getInt("t.p")).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("the same refusal holds when the root file is a file of version 1.0")
+    void refusesTheBuiltInTypeInAVersion10Root() {
+        final String head = "#xini 1\n#scripts allow\n#include 'm.xini'\n[t]\nq: m::List = 4n\n";
+        final XiniConfig config = load(head + "k: int = ${ let xs: List<int> = [1, 2]; "
+                + "if self.q == 4n { xs.len() } else { 0 } }\n", LIST_MODULE);
+
+        assertThat(refusal(config)).contains("List");
+    }
 }

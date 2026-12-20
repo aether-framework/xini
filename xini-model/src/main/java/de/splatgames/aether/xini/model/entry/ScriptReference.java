@@ -40,7 +40,7 @@ import java.util.Objects;
 @ApiStatus.Experimental
 public sealed interface ScriptReference
         permits ScriptReference.Key, ScriptReference.Quantity, ScriptReference.Unit, ScriptReference.Item,
-                ScriptReference.Minor, ScriptReference.Unsupported {
+                ScriptReference.Minor, ScriptReference.BuiltInType, ScriptReference.Unsupported {
 
     /**
      * Describes the reference for a message.
@@ -205,6 +205,44 @@ public sealed interface ScriptReference
         @Override
         public String describe() {
             return "built-in symbol `xini.minor`, which the file tells as " + this.minor;
+        }
+    }
+
+    /**
+     * A built-in type that the script writes by its plain name and that a file of its own could give another meaning
+     * to: {@code List}, {@code Map}, {@code Result}, {@code Section} or {@code Value}.
+     *
+     * <p>The text of a script is copied by an export, never changed. A flattened file holds the unit types of all its
+     * files in one scope, so the plain name keeps its meaning only if the written file declares no unit type of that
+     * name. A name that the script writes with its path, {@code xini.prelude::List}, or that means a type of the file
+     * is no such reference.
+     *
+     * @param name the name of the built-in type
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    record BuiltInType(@NotNull String name) implements ScriptReference {
+
+        /**
+         * Validates the component.
+         *
+         * @throws NullPointerException if {@code name} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public BuiltInType {
+            Objects.requireNonNull(name, "name");
+        }
+
+        /**
+         * Describes the reference for a message.
+         *
+         * @return the description of the reference
+         */
+        @NotNull
+        @Override
+        public String describe() {
+            return "built-in type `" + this.name + "`, which the script writes without its path";
         }
     }
 

@@ -1008,6 +1008,8 @@ final class PathTyping {
     void preludeAlias(@NotNull final String name, @NotNull final String member, @NotNull final Span span) {
         if (!name.equals(member)) {
             this.checker.references().alias(name, span);
+        } else {
+            this.checker.references().builtInType(name, span);
         }
     }
 

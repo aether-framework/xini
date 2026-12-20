@@ -44,7 +44,8 @@ import java.util.Objects;
  *
  * <p>The hint stands at items of scripts, imports and unit declarations, not at parameters, locals and patterns, which
  * a reader sees beside their use. The functions that exist to stop a script have the warning {@code XINI2814} in files
- * that may take their names, so they get the hint in older files only.
+ * that may take their names, so they get the hint in older files only. A name that the file rejected, as an import
+ * of an item without {@code pub} or a unit with an error at its declaration, has no hint, because it names nothing.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -119,7 +120,10 @@ final class PreludeHints {
             if (steps++ % POLL_INTERVAL == 0) {
                 load.cancellation().checkCancelled();
             }
-            add(hints, ScriptIdentifiers.normalize(quantity.name()), XiniNamespace.TYPE, quantity.nameSpan(), ranked);
+            if (!quantity.isPoisoned()) {
+                add(hints, ScriptIdentifiers.normalize(quantity.name()), XiniNamespace.TYPE, quantity.nameSpan(),
+                        ranked);
+            }
         }
         hints.sort(Comparator.comparingInt(hint -> hint.labels().getFirst().span().start()));
         return hints;
@@ -169,7 +173,7 @@ final class PreludeHints {
      * @param load load of the check
      * @param use the import
      * @param namespace the namespace
-     * @return whether the file declares such an item or quantity type
+     * @return whether the file declares such an item or quantity type with {@code pub}, which is what an import takes
      */
     private static boolean exports(@NotNull final XiniEditorLoad load, @NotNull final ScriptItems.UseItem use,
                                    @NotNull final XiniNamespace namespace) {
@@ -179,8 +183,13 @@ final class PreludeHints {
         }
         final FileKey file = new FileKey(load.key(), target);
         final String name = use.name().text();
-        return load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, file).find(name, namespace) != null
-                || namespace == XiniNamespace.TYPE
-                && load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file).find(name) != null;
+        final ScriptItems.Declaration item = load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, file)
+                .find(name, namespace);
+        if (item != null) {
+            return item.isPublic();
+        }
+        final QuantityDeclaration quantity = namespace == XiniNamespace.TYPE
+                ? load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file).find(name) : null;
+        return quantity != null && quantity.isPublic() && !quantity.isPoisoned();
     }
 }

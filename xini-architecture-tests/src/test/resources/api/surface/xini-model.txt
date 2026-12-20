@@ -420,8 +420,17 @@ experimental public final class de.splatgames.aether.xini.model.entry.ResolvedEn
     public method value(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
     public method winner(): KeyProvenance
 
-experimental public sealed interface de.splatgames.aether.xini.model.entry.ScriptReference permits ScriptReference$Key, ScriptReference$Quantity, ScriptReference$Unit, ScriptReference$Item, ScriptReference$Minor, ScriptReference$Unsupported @ApiStatus.Experimental
+experimental public sealed interface de.splatgames.aether.xini.model.entry.ScriptReference permits ScriptReference$Key, ScriptReference$Quantity, ScriptReference$Unit, ScriptReference$Item, ScriptReference$Minor, ScriptReference$BuiltInType, ScriptReference$Unsupported @ApiStatus.Experimental
     public method describe(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.entry.ScriptReference$BuiltInType implements ScriptReference @ApiStatus.Experimental
+    component name
+    public constructor(java.lang.String)
+    public method describe(): java.lang.String
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public final method toString(): java.lang.String
 
 experimental public record de.splatgames.aether.xini.model.entry.ScriptReference$Item implements ScriptReference @ApiStatus.Experimental
     component description
