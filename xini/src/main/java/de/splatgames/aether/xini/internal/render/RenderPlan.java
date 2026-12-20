@@ -247,6 +247,7 @@ public final class RenderPlan {
      * Collects the values of keys that are not secret but lie below a key written with {@code secret}.
      *
      * <p>The warning about these keys shows their lines, and it exists because such a value can be a secret by mistake.
+     * One file is enough to look at, because a load of several files renders without source lines.
      *
      * @param entries entries of the file
      * @param cancellation cooperative cancellation token
@@ -256,8 +257,9 @@ public final class RenderPlan {
     @NotNull
     private static List<Span> openBelowSecretKeys(@NotNull final FileEntries entries,
                                                   @NotNull final Cancellation cancellation) {
+        final List<Declaration> keys = entries.writtenKeys();
         final Set<XiniPath> secrets = new HashSet<>();
-        for (final Declaration declaration : entries.declarations()) {
+        for (final Declaration declaration : keys) {
             cancellation.checkCancelled();
             if (declaration.modifiers().contains(XiniModifier.SECRET)) {
                 secrets.add(declaration.path());
@@ -267,7 +269,7 @@ public final class RenderPlan {
         if (secrets.isEmpty()) {
             return result;
         }
-        for (final Declaration declaration : entries.declarations()) {
+        for (final Declaration declaration : keys) {
             cancellation.checkCancelled();
             final Span value = declaration.valueSpan();
             XiniPath above = declaration.path();

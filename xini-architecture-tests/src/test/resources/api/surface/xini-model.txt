@@ -392,6 +392,7 @@ experimental public final class de.splatgames.aether.xini.model.entry.FileEntrie
     public method symbolReferenceCount(): int
     public method toString(): java.lang.String
     public method withheldPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method writtenKeys(): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration> @ApiStatus.Internal
 
 experimental public final class de.splatgames.aether.xini.model.entry.KeyProvenance @ApiStatus.Experimental
     public constructor(de.splatgames.aether.xini.model.modifier.Declaration, de.splatgames.aether.xini.model.XiniOrigin, int, boolean) @ApiStatus.Internal

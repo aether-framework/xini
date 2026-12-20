@@ -35,6 +35,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -506,6 +507,32 @@ public final class FileEntries {
     @Contract(pure = true)
     public @Unmodifiable List<XiniPath> withheldPaths() {
         return List.copyOf(this.deferredByPath.keySet());
+    }
+
+    /**
+     * Returns every active key that the file writes, withheld list and map literals included, in document order.
+     *
+     * <p>A check about the keys themselves uses this list instead of {@link #declarations()}: a key whose value waits
+     * for a unit is written with the same path and the same modifiers as any other. Declarations that
+     * {@link #hasDeferredUnits(Declaration)} recognizes carry no value, but do carry the span of it.
+     *
+     * @return the immutable list of written keys
+     */
+    @ApiStatus.Internal
+    @NotNull
+    @Unmodifiable
+    public List<Declaration> writtenKeys() {
+        if (this.deferredComposites.isEmpty()) {
+            return this.visibleDeclarations;
+        }
+        final List<Declaration> result = new ArrayList<>(
+                this.visibleDeclarations.size() + this.deferredComposites.size());
+        result.addAll(this.visibleDeclarations);
+        for (final DeferredComposite composite : this.deferredComposites) {
+            result.add(composite.temporaryDeclaration(this.file));
+        }
+        result.sort(Comparator.comparingInt(Declaration::ordinal));
+        return List.copyOf(result);
     }
 
     /**

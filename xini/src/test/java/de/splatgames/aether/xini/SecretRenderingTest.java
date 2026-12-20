@@ -124,6 +124,42 @@ class SecretRenderingTest {
     }
 
     @Test
+    @DisplayName("lists of units count as keys on both sides of the warning, and no value of them is shown")
+    void unitListsAroundASecretKeyShowNoValue() {
+        final String unit = "#xini 1\nunit Ticks: long { t = 1 }\n";
+        for (final String body : List.of(
+                "secret db = 1\ndb.k : List<Ticks> = [77777t]\n",
+                "secret db : List<Ticks> = [77777t, 2t]\ndb.k = 77777\n",
+                "secret db : List<Ticks> = [77777t, 2t]\n[db]\nk : List<Ticks> = [1t,\n  77777t]\n")) {
+            final XiniLoadResult result = Xini.tryLoad(XiniSource.text("units.xini", unit + body));
+            assertAll(
+                    () -> assertThat(result.hasErrors()).isFalse(),
+                    () -> assertThat(result.codes()).containsExactly("XINI1306"),
+                    () -> assertThat(result.render()).contains("|"));
+            assertNoDiagnosticMarker(result, "77777");
+        }
+    }
+
+    @Test
+    @DisplayName("the warning shows no value when the secret key and the open key stand in different files")
+    void openKeysOfAnotherFileShowNoValue() {
+        final String marker = "wT8yB4nQ6xJ1";
+        final String secret = "secret db = 1\n";
+        final String open = "db.k = \"" + marker + "\"\n";
+        for (final Map<String, String> files : List.of(
+                Map.of("root.xini", "#xini 1\n#include 'child.xini'\n" + secret, "child.xini", "#xini 1\n" + open),
+                Map.of("root.xini", "#xini 1\n#include 'child.xini'\n" + open, "child.xini", "#xini 1\n" + secret),
+                Map.of("root.xini", "#xini 1\n#include 'child.ini'\n" + secret, "child.ini",
+                        "[db]\nk = " + marker + '\n'))) {
+            final XiniLoadResult result = Xini.tryLoad(XiniSource.memory(XiniMemoryFiles.of(files), "root.xini"));
+            assertAll(
+                    () -> assertThat(result.hasErrors()).isFalse(),
+                    () -> assertThat(result.codes()).containsExactly("XINI1306"));
+            assertNoDiagnosticMarker(result, marker);
+        }
+    }
+
+    @Test
     @DisplayName("a frontend limit after a secret omits source lines")
     void frontendLimitAfterSecretOmitsSourceLines() {
         final String marker = "qZ7vK9mR2pL4";

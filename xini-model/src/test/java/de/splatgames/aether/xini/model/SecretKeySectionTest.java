@@ -108,6 +108,19 @@ class SecretKeySectionTest {
     }
 
     @Test
+    @DisplayName("a list of units counts as a key, as the secret key and as the open key")
+    void unitLists() {
+        final String unit = "#xini 1\nunit Ticks: long { t = 1 }\n";
+        assertAll(
+                () -> assertThat(findings(single(unit, "secret db = 1;db.k : List<Ticks> = [7t]")))
+                        .containsExactly("4 -> 3"),
+                () -> assertThat(findings(single(unit, "secret db : List<Ticks> = [7t, 2t];db.k = 8")))
+                        .containsExactly("4 -> 3"),
+                () -> assertThat(findings(single(unit, "secret db = 1;db.k : List<Ticks> = [7t];db.a = 1")))
+                        .containsExactly("4 -> 3"));
+    }
+
+    @Test
     @DisplayName("key and section in different files are compared in either order")
     void acrossFiles() {
         final String key = "secret db = {z = 1}\n";

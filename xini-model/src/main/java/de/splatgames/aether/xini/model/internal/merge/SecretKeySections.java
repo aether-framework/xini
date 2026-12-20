@@ -25,7 +25,6 @@ import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.internal.modifier.ModifierReports;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
-import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
@@ -116,25 +115,16 @@ final class SecretKeySections {
      *
      * @param context active query context
      * @param entries entries of the file
-     * @param action receives each key, in no guaranteed order
+     * @param action receives each key, in document order
      */
     private static void forEachKey(@NotNull final QueryContext context, @NotNull final FileEntries entries,
-                                   @NotNull final Consumer<Key> action) {
+                                   @NotNull final Consumer<Declaration> action) {
         int inspected = 0;
-        for (final Declaration declaration : entries.declarations()) {
+        for (final Declaration key : entries.writtenKeys()) {
             if ((inspected++ & 1_023) == 0) {
                 context.checkCancelled();
             }
-            action.accept(new Key(declaration.path(), declaration.keySpan(), declaration.modifiers(),
-                    declaration.effectiveModifiers()));
-        }
-        for (final XiniPath path : entries.chainPaths()) {
-            if ((inspected++ & 1_023) == 0) {
-                context.checkCancelled();
-            }
-            for (final FileEntries.DeferredComposite deferred : entries.deferredFind(path)) {
-                action.accept(new Key(path, deferred.keySpan(), deferred.modifiers(), deferred.effectiveModifiers()));
-            }
+            action.accept(key);
         }
     }
 
@@ -145,13 +135,13 @@ final class SecretKeySections {
      * @param file file of the key
      * @param secrets secret keys of the load, extended with the key
      */
-    private static void addSecret(@NotNull final Key key, @NotNull final ResourceId file,
+    private static void addSecret(@NotNull final Declaration key, @NotNull final ResourceId file,
                                   @NotNull final Map<Scope, Secret> secrets) {
-        if (!key.written().contains(XiniModifier.SECRET)) {
+        if (!key.modifiers().contains(XiniModifier.SECRET)) {
             return;
         }
-        Secret secret = new Secret(key.path(), key.isLocal() ? file : null, key.keySpan());
-        if (!key.isLocal()) {
+        Secret secret = new Secret(key.path(), isLocal(key) ? file : null, key.keySpan());
+        if (!isLocal(key)) {
             final Secret first = secrets.putIfAbsent(new Scope(key.path(), null), secret);
             secret = first == null ? secret : first;
         }
@@ -168,10 +158,10 @@ final class SecretKeySections {
      * @param secrets secret keys of the load
      * @param sites best site per secret key, extended with the site of the key
      */
-    private static void addSite(@NotNull final QueryContext context, @NotNull final Key key,
+    private static void addSite(@NotNull final QueryContext context, @NotNull final Declaration key,
                                 @NotNull final FileEntries entries, final boolean ini,
                                 @NotNull final Map<Scope, Secret> secrets, @NotNull final Map<Secret, Site> sites) {
-        if (key.effective().contains(XiniModifier.SECRET)) {
+        if (key.effectiveModifiers().contains(XiniModifier.SECRET)) {
             return;
         }
         XiniPath above = key.path();
@@ -180,7 +170,7 @@ final class SecretKeySections {
                 context.checkCancelled();
             }
             above = above.parent();
-            Secret secret = key.isLocal() ? null : secrets.get(new Scope(above, null));
+            Secret secret = isLocal(key) ? null : secrets.get(new Scope(above, null));
             if (secret == null) {
                 secret = secrets.get(new Scope(above, entries.file().resource()));
             }
@@ -220,26 +210,13 @@ final class SecretKeySections {
     }
 
     /**
-     * Holds the facts about one written key.
+     * Tells whether a key is visible in its own file only.
      *
-     * @param path absolute path
-     * @param keySpan span of the key
-     * @param written modifiers written before the key
-     * @param effective modifiers that apply to the key, inherited ones included
-     * @author Erik Pförtner
-     * @since 0.2.0
+     * @param key visited key
+     * @return whether {@code local} applies to the key
      */
-    private record Key(@NotNull XiniPath path, @NotNull Span keySpan, @NotNull ModifierSet written,
-                       @NotNull ModifierSet effective) {
-
-        /**
-         * Tells whether the key is visible in its own file only.
-         *
-         * @return whether {@code local} applies to the key
-         */
-        boolean isLocal() {
-            return this.effective.contains(XiniModifier.LOCAL);
-        }
+    private static boolean isLocal(@NotNull final Declaration key) {
+        return key.effectiveModifiers().contains(XiniModifier.LOCAL);
     }
 
     /**
