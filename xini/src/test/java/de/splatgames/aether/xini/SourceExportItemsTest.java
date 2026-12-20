@@ -89,6 +89,29 @@ class SourceExportItemsTest {
     }
 
     @Test
+    @DisplayName("beside an own clamp the path to the one of the library is written, an own name and an alias are not")
+    void writesTheLibraryPathOnly() {
+        final String head = "#xini 1.1\n#scripts allow\nscript {\n  use xini.prelude::max as larger;\n"
+                + "  fn clamp(n: int) -> int = n;\n}\n";
+        final XiniConfig path = load(head + "k: int = ${ xini.prelude::clamp(12, 1, 8) }\n", Map.of());
+        final XiniConfig own = load(head + "k: int = ${ clamp(12) }\n", Map.of());
+        final XiniConfig alias = load(head + "k: int = ${ larger(12, 1) }\n", Map.of());
+
+        final String text = path.snapshot().export(SOURCE);
+        final XiniConfig again = Xini.loader().scripts(ScriptMode.ALLOW).load(XiniSource.text("flat.xini", text));
+
+        assertAll(
+                () -> assertThat(text).startsWith("#xini 1.1\n").contains("${ xini.prelude::clamp(12, 1, 8) }"),
+                () -> assertThat(again.getInt("k")).isEqualTo(8),
+                () -> assertThat(catchThrowableOfType(XiniExportException.class,
+                        () -> own.snapshot().export(SOURCE)).render()).contains("XINI4106")
+                        .contains("function `clamp`"),
+                () -> assertThat(catchThrowableOfType(XiniExportException.class,
+                        () -> alias.snapshot().export(SOURCE)).render()).contains("XINI4106")
+                        .contains("alias `larger`"));
+    }
+
+    @Test
     @DisplayName("a key that calls a function, directly or through another one, is refused with XINI4106")
     void refusesAKeyThatCallsAFunction() {
         final String items = "script {\n  fn double(x: int) -> int = x * 2;\n"

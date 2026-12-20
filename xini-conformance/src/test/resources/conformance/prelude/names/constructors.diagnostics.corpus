@@ -1,0 +1,13 @@
+===
+hidden-in-a-pattern
+:error
+===
+#xini 1.1
+#scripts allow
+script { fn Some(a: int) -> int = a; fn None() -> int = 1; }
+[t]
+a = ${ let o = xini.prelude::Some(1); match o { Some(_) => 1, _ => 2 } }
+b = ${ let o = xini.prelude::Some(1); match o { None => 1, _ => 2 } }
+---
+error XINI2208 5:49
+error XINI2208 6:49

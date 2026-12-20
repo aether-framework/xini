@@ -9,8 +9,8 @@ each input with all three; see [Loader profiles](#loader-profiles).
 ## Groups
 
 The top-level groups, in runner order, are `ini-1`, `profile-windows`, `profile-configparser`, `profile-matrix`,
-`level`, `migrate`, `core`, `header`, `include`, `safety`, `named`, `override`, `preprocess`, `script`, `security`,
-`limits`, `diagnostics`, `save`, `export`, and `tooling`. A populated group always has a runner.
+`level`, `migrate`, `core`, `header`, `include`, `safety`, `named`, `override`, `preprocess`, `script`, `prelude`,
+`security`, `limits`, `diagnostics`, `save`, `export`, and `tooling`. A populated group always has a runner.
 
 The `ini-1/ok` axes are `comments`, `delimiter`, `quoting`, `global-keys`, `duplicate-keys`, `empty-sections`,
 `section-names`, `byte-order-mark`, `line-endings`, `end-of-file-character`, `empty-values`, `blank-characters`,
@@ -263,6 +263,11 @@ rows with and without a catch-all, unreachable arms, and in its directory case t
 of each kind of value, an own method that wins, the name of a type with its module, the receivers whose type is open,
 what a call charges with the limits at and one below the cost, a `secret` result, and the help in a file of version 1.0,
 also when files of both versions include each other.
+
+The `prelude/` directory holds the same kinds of corpora as `script/`. `prelude/names` covers the names that a file
+shares with the library in files of version 1.1: own functions, constants and imports that win over the library, the
+path `xini.prelude::name`, the constructors in expressions and patterns, a name that is declared and imported, the
+warning for a hidden check function, the same texts in a file of version 1.0, and files of both versions in one load.
 
 `script/traps` covers each runtime trap with its code and key chain, `?` in its contexts, that no construct swallows a
 trap, and the masking of a trap in a `secret` body. `script/evaluation` covers laziness, memo hits, which outcomes are

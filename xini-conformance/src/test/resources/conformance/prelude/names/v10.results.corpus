@@ -1,0 +1,14 @@
+===
+none-and-locals
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+a = ${ let max: int = 3; max }
+b = ${ match Some(1) { Some(n) => n, None => 0 } }
+c = ${ match 4 { PI => PI } }
+---
+t.a = int 3
+t.b = int 1
+t.c = int 4
