@@ -52,10 +52,13 @@ final class PreludeCollectionsTexts {
 #module xini.prelude
 //! Methods of `List<T>`.
 //!
-//! A list keeps its order and counts positions from `0`. Every method but [List::push], [List::insert] and
-//! [List::remove] leaves the list as it is and returns a new value.
+//! A list keeps its order and counts positions from `0`. [List::push], [List::insert] and [List::remove] change the
+//! list itself, and the variable must be declared `let mut`; a copy taken before stays as it was. Every other method
+//! leaves the list as it is and returns a new value.
 //!
 //! Some methods take a function. They call it in the order of the elements, and a trap in it stops the script.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Values of one type in a fixed order, counted from `0`.
@@ -685,6 +688,12 @@ script {
 #xini 1.1
 #module xini.prelude
 //! Maps from keys to values.
+//!
+//! A map keeps the order in which its keys were added. [Map::insert] and [Map::remove] change the map itself, and the
+//! variable must be declared `let mut`; a copy taken before stays as it was.
+//! Every other method leaves the map as it is.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Values that are found by a key. Each key occurs once, and the entries keep the order in which they were added.

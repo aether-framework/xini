@@ -19,9 +19,11 @@ package de.splatgames.aether.xini.model.library;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Collections;
@@ -33,6 +35,7 @@ import java.util.SequencedMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * Verifies the reading of library doc comments.
@@ -175,7 +178,7 @@ class LibraryDocTest {
     @DisplayName("a declaration or a file without a doc comment gives an empty doc")
     void readsNothing() {
         final LibraryDoc empty = new LibraryDoc("", "", null, Collections.emptyNavigableMap(), null,
-                Collections.emptyNavigableMap(), List.of(), List.of());
+                Collections.emptyNavigableMap(), List.of(), List.of(), List.of());
 
         assertThat(LibraryDoc.of(PART, rangeOf("fn bare", ";"))).isEqualTo(empty);
         assertThat(LibraryDoc.of("", TextRange.empty(0))).isEqualTo(empty);
@@ -300,6 +303,118 @@ class LibraryDocTest {
     }
 
     @Test
+    @DisplayName("every author is read in order, with an address or without one, in a file doc and at a declaration")
+    void readsAuthors() {
+        final String tags = "@author Erik Pförtner\n@author 山田 太郎 <https://example.org/t>\n@author\n"
+                + "@author Ada\n  Lovelace\n";
+        final LibraryDoc.Author[] expected = {new LibraryDoc.Author("Erik Pförtner", null),
+                new LibraryDoc.Author("山田 太郎", "https://example.org/t"),
+                new LibraryDoc.Author("Ada Lovelace", null)};
+
+        final LibraryDoc file = LibraryDoc.file("//! Text.\n" + tags.indent(0).replaceAll("(?m)^", "//! ")
+                .replaceAll("//! $", "") + "[a]\n");
+        final LibraryDoc declaration = LibraryDoc.of(tags.replaceAll("(?m)^(?=.)", "/// ") + "fn f();",
+                TextRange.empty(0));
+
+        assertThat(file.summary()).isEqualTo("Text.");
+        assertThat(file.authors()).containsExactly(expected);
+        assertThat(declaration.authors()).containsExactly(expected);
+        assertThat(LibraryDoc.file(PART).authors()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "-", value = {
+            "Ada                            | Ada | -                  | -",
+            "Ada <https://example.org/a?b>  | Ada | https://example.org/a?b | -",
+            "Ada <http://example.org>       | Ada | http://example.org | -",
+            "''                             | -   | -                  | has no name",
+            "<https://example.org>          | -   | -                  | has no name",
+            "Ada <ada@example.org>          | Ada | -                  | the address",
+            "Ada <https://>                 | Ada | -                  | the address",
+            "Ada <https://a b>              | Ada | -                  | the address",
+            "Ada <https://a> x              | Ada | -                  | the address",
+            "Ada <https://a                 | Ada | -                  | the address",
+            "Ada >                          | Ada > | -                | the address",
+            "Ada <javascript:x>             | Ada | -                  | the address"})
+    @DisplayName("an author needs a name, and an address is an http or https URL in angle brackets")
+    void checksAuthors(@NotNull final String text, @Nullable final String name, @Nullable final String url,
+                       @Nullable final String problem) {
+        assertThat(LibraryDoc.Author.of(text)).isEqualTo(name == null ? null : new LibraryDoc.Author(name, url));
+        if (problem == null) {
+            assertThat(LibraryDoc.Author.problem(text)).isNull();
+        } else {
+            assertThat(LibraryDoc.Author.problem(text)).contains(problem);
+        }
+    }
+
+    @Test
+    @DisplayName("an author without a name is rejected")
+    void rejectsNamelessAuthors() {
+        assertThatThrownBy(() -> new LibraryDoc.Author(" ", null)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("name is blank");
+        assertThatThrownBy(() -> new LibraryDoc.Author(null, null)).isInstanceOf(NullPointerException.class)
+                .hasMessage("name");
+    }
+
+    @Test
+    @DisplayName("the text of an author ends at an empty line or a fence, and a wrapped line below it stays")
+    void authorTextEnds() {
+        final String comment = "A.\n@author Ada\n<https://example.org/a>\n\nmore text\n@author Bob\n```\ncode\n```\n"
+                + "@author Cy\n  Lee\n";
+        final List<LibraryDoc.Tag> tags = LibraryDoc.tags(comment);
+
+        assertThat(tags).extracting(LibraryDoc.Tag::name, LibraryDoc.Tag::text).containsExactly(
+                tuple("author", "Ada <https://example.org/a>"), tuple("author", "Bob"), tuple("author", "Cy Lee"));
+        assertThat(tags.get(0).stray()).isNotNull();
+        assertThat(comment.substring(tags.get(0).stray().start(), tags.get(0).stray().end())).isEqualTo("more text");
+        assertThat(tags.get(1).stray()).isNotNull();
+        assertThat(comment.substring(tags.get(1).stray().start(), tags.get(1).stray().end())).isEqualTo("```");
+        assertThat(tags.get(2).stray()).isNull();
+        assertThat(LibraryDoc.of("/// @author Ada\n///\n/// more text\nfn f();", TextRange.empty(0)).authors())
+                .containsExactly(new LibraryDoc.Author("Ada", null));
+        assertThat(LibraryDoc.of("/// @author Ada\n/// <https://example.org/a>\nfn f();", TextRange.empty(0))
+                .authors()).containsExactly(new LibraryDoc.Author("Ada", "https://example.org/a"));
+    }
+
+    @Test
+    @DisplayName("a tag line begins after any blanks, and a line that only looks like one is a near miss")
+    void nearMissesAreFound() {
+        final String comment = "@Author Ada\n    @author Bob\n@author: Cy\n```\n@Author in code\n```\n"
+                + "@authors x\n @param p\n";
+        final List<LibraryDoc.Tag> tags = LibraryDoc.tags(comment);
+
+        assertThat(tags).extracting(LibraryDoc.Tag::name, LibraryDoc.Tag::miss).containsExactly(
+                tuple("Author", true), tuple("author", false), tuple("author:", true), tuple("authors", false),
+                tuple("param", false));
+        assertThat(comment.substring(tags.get(2).range().start(), tags.get(2).range().end())).isEqualTo("@author:");
+        assertThat(LibraryDoc.of("/// @Author Ada\n///     @author Bob\nfn f();", TextRange.empty(0)).authors())
+                .containsExactly(new LibraryDoc.Author("Bob", null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" ", "\u00a0", "\u200b", "\u2060\ufeff", " \u00a0\u200b\t", "\u3000\u202f"})
+    @DisplayName("a name of blanks, no-break and zero-width characters is no name")
+    void invisibleNameIsNoName(@NotNull final String name) {
+        assertThat(LibraryDoc.Author.of(name)).isNull();
+        assertThat(LibraryDoc.Author.of(name + " <https://example.org>")).isNull();
+        assertThat(LibraryDoc.Author.problem(name)).contains("has no name");
+        assertThatThrownBy(() -> new LibraryDoc.Author(name, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(LibraryDoc.Author.of("\u200bAda\u00a0")).isEqualTo(new LibraryDoc.Author("Ada", null));
+    }
+
+    @Test
+    @DisplayName("two spellings of one name have one identity, and the scheme of an address may be in any case")
+    void identityAndScheme() {
+        assertThat(new LibraryDoc.Author("Ren\u00e9", null).identity())
+                .isEqualTo(new LibraryDoc.Author("Rene\u0301", "https://a.example").identity());
+        assertThat(new LibraryDoc.Author("Ada", null).identity())
+                .isNotEqualTo(new LibraryDoc.Author("ada", null).identity());
+        assertThat(LibraryDoc.Author.of("Ada <HTTPS://Example.org/a>").url()).isEqualTo("HTTPS://Example.org/a");
+        assertThat(LibraryDoc.Author.of("Ada <Http://example.org>").url()).isEqualTo("Http://example.org");
+        assertThat(LibraryDoc.Author.problem("Ada <HTTPS://Example.org/a>")).isNull();
+    }
+
+    @Test
     @DisplayName("the head is the declaration without comments, attributes and final semicolon")
     void cutsTheHead() {
         assertThat(LibraryDoc.head(PART, rangeOf("    /// Returns", "-> T;")))
@@ -338,7 +453,7 @@ class LibraryDocTest {
         final SequencedMap<String, String> parameters = new LinkedHashMap<>(Map.of("z", "1"));
         parameters.put("a", "2");
         final LibraryDoc doc = new LibraryDoc("", "Text.", null, parameters, null, new LinkedHashMap<>(), List.of(),
-                List.of());
+                List.of(), List.of());
         parameters.clear();
 
         assertThat(doc.parameters()).containsExactly(entry("z", "1"), entry("a", "2"));

@@ -1,6 +1,10 @@
 #xini 1.1
 #module xini.prelude
 //! Addresses.
+//!
+//! The form is checked when the file loads, and the address is kept as it was written. Nothing connects to it.
+//!
+//! @author Erik Pförtner
 
 script {
     /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written. Nothing connects to

@@ -21,6 +21,8 @@ change what is marked experimental; each such change is listed here with the ste
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
+- The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
+  `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.

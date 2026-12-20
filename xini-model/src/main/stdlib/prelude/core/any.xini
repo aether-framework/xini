@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! What all types share.
+//!
+//! The methods here can be called on every value in a file that begins with `#xini 1.1`. A type that has a method of
+//! the same name uses its own. `Any` itself is no type that a key or a variable can have.
+//!
+//! @author Erik Pförtner
 
 script {
     /// What every value has, whatever its type.

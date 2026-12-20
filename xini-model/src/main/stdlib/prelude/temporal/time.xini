@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! Times of the day.
+//!
+//! A time has no day and no time zone. Scripts read it from a key, compare it and read its parts; there is no literal
+//! for it in a script and no arithmetic.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A time of the day, without a day or a zone. It is written without quotes, such as `08:30`, `08:30:15` or

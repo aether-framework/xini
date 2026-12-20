@@ -97,7 +97,9 @@ public final class XiniHover implements HoverProvider {
             if (range == null) {
                 return null;
             }
-            final String text = switch (site) {
+            final String module = site instanceof final Site.ModulePart part
+                    ? NavigationLoad.libraryModuleHover(part) : null;
+            final String text = module != null ? module : switch (site) {
                 case Site.KeyName name -> key(load, name.declaration());
                 case Site.KeyValue value -> key(load, value.declaration());
                 case Site.SectionName name -> HoverText.section(name.section());
@@ -130,7 +132,8 @@ public final class XiniHover implements HoverProvider {
             if (text == null) {
                 return null;
             }
-            final boolean library = site instanceof Site.BuiltInName || site instanceof Site.BuiltInType;
+            final boolean library = module != null || site instanceof Site.BuiltInName
+                    || site instanceof Site.BuiltInType;
             return new Hover(range, library ? Markup.markdown(text) : Markup.plaintext(text));
         }
     }

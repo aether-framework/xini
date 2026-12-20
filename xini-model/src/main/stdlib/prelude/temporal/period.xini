@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! Lengths in days, months and years.
+//!
+//! Such a length depends on the calendar, since a month has 28 to 31 days. So periods have no order, and no part is
+//! converted to another. A `duration` is a length of time that is always the same.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A length in years, months and days, such as `P1Y6M` or `P10D`. A `-` in front, as in `-P1M`, makes all parts

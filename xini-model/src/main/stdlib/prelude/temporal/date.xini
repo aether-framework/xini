@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! Days of the calendar.
+//!
+//! A date has no time and no time zone. Scripts read it from a key, compare it and read its parts; there is no literal
+//! for it in a script and no arithmetic.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A day of the calendar, without a time or a zone. It is written without quotes as year, month and day, from
