@@ -141,7 +141,7 @@ class XiniColorsTest {
             XINI_ENUM_MEMBER          | STATIC_FINAL_FIELD_ATTRIBUTES | STATIC_FIELD_ATTRIBUTES
             XINI_BUILTIN_TYPE         | JAVA_KEYWORD                  | DEFAULT_KEYWORD
             XINI_PARAMETER            | PARAMETER_ATTRIBUTES          | DEFAULT_PARAMETER
-            XINI_TYPE_PARAMETER       | TYPE_PARAMETER_NAME_ATTRIBUTES | DEFAULT_CLASS_NAME
+            XINI_TYPE_PARAMETER       | TYPE_PARAMETER_NAME_ATTRIBUTES | DEFAULT_PARAMETER
             XINI_LOCAL_VARIABLE       | LOCAL_VARIABLE_ATTRIBUTES     | DEFAULT_LOCAL_VARIABLE
             """)
     @DisplayName("inherits the colour of the Java element, which inherits the Java plugin's fallback")

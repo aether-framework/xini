@@ -139,7 +139,7 @@ final class XiniColors {
      */
     @NotNull
     private static final TextAttributesKey JAVA_TYPE_PARAMETER =
-            createTextAttributesKey("TYPE_PARAMETER_NAME_ATTRIBUTES", DefaultLanguageHighlighterColors.CLASS_NAME);
+            createTextAttributesKey("TYPE_PARAMETER_NAME_ATTRIBUTES", DefaultLanguageHighlighterColors.PARAMETER);
 
     /**
      * Java local-variable entry, with the Java plugin's fallback.
