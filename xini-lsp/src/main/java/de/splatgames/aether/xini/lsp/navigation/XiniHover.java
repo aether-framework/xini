@@ -26,7 +26,6 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
-import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
@@ -196,8 +195,7 @@ public final class XiniHover implements HoverProvider {
      */
     @Nullable
     private static Markup section(@NotNull final DocView docs, @NotNull final SectionDeclaration section) {
-        return docs.declaration(HoverText.section(section), section.resource(), section.pathSpan(),
-                section.modifiers().contains(XiniModifier.SECRET));
+        return docs.declaration(HoverText.section(section), section.resource(), section.pathSpan(), true);
     }
 
     /**

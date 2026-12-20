@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -43,9 +44,9 @@ import java.util.Set;
 /**
  * Adds the documentation comments of a file to its hovers.
  *
- * <p>Only a file whose language version reads documentation comments has any. Every text is returned with the
- * secret values of the load hidden and as Markdown in which nothing acts. A hover without documentation keeps its plain
- * text.
+ * <p>Only a file whose language version reads documentation comments has any. A documentation that repeats a
+ * secret value of the load is replaced by a note, and every text is Markdown in which nothing acts. A hover without
+ * documentation keeps its plain text.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -127,9 +128,8 @@ final class DocView {
             }
             if (first == null) {
                 first = doc;
-                final String message = this.load.secretTexts().mask(deprecated, hidden, this.load.cancellation());
-                if (message != null) {
-                    more.add(("**Deprecated** " + StrangerMarkdown.line(message)).strip());
+                if (deprecated != null && !this.hides(deprecated, hidden)) {
+                    more.add(("**Deprecated** " + StrangerMarkdown.line(deprecated)).strip());
                 }
             } else if (more.size() <= HoverText.MAX_OVERRIDES) {
                 more.add("Override in " + LibraryMarkdown.code(HoverText.shown(definition.resource())) + ": "
@@ -145,7 +145,7 @@ final class DocView {
      * @param text the plain hover, or {@code null}
      * @param file the file of the declaration
      * @param name the span of its name
-     * @param secret whether the declaration is secret
+     * @param secret whether short secret values count: the declaration is secret or encloses what is
      * @return the hover, in plain text without documentation, or {@code null} without a plain hover
      */
     @Nullable
@@ -184,7 +184,7 @@ final class DocView {
     Markup module(@NotNull final String text, @Nullable final ResourceId file) {
         final XiniDocument document = file == null ? null : this.document(file);
         final LibraryDoc doc = document == null ? null : FileDocs.file(document.syntax());
-        return markup(text, doc == null ? null : this.mask(doc, false), List.of());
+        return markup(text, doc == null ? null : this.mask(doc, true), List.of());
     }
 
     /**
@@ -192,7 +192,7 @@ final class DocView {
      *
      * @param file the file
      * @param name the span of the declared name
-     * @param secret whether the declaration is secret
+     * @param secret whether short secret values count: the declaration is secret or encloses what is
      * @return the documentation without secret values, or {@code null} for none
      */
     @Nullable
@@ -208,7 +208,7 @@ final class DocView {
      * @param tree the tree that holds the declaration
      * @param name the span of the name
      * @param kinds kinds of the declaration
-     * @param secret whether the declaration is secret
+     * @param secret whether short secret values count: the declaration is secret or encloses what is
      * @return the documentation without secret values, or {@code null} for none
      */
     @Nullable
@@ -239,15 +239,34 @@ final class DocView {
     }
 
     /**
-     * Hides the secret values of the load.
+     * Replaces a documentation that repeats a secret value.
      *
      * @param doc the documentation as written
-     * @param secret whether it documents a secret key
-     * @return the documentation to show, or {@code null} if not every secret value is known
+     * @param near whether it documents a secret key or something that encloses one
+     * @return the documentation to show, a note instead of one that repeats a value, or {@code null} if not every
+     *         secret value is known
      */
     @Nullable
-    private LibraryDoc mask(@NotNull final LibraryDoc doc, final boolean secret) {
-        return this.load.secretTexts().mask(doc, secret, this.load.cancellation());
+    private LibraryDoc mask(@NotNull final LibraryDoc doc, final boolean near) {
+        final SecretTexts secrets = this.load.secretTexts();
+        if (!secrets.isComplete()) {
+            return null;
+        }
+        return secrets.repeats(doc, near, this.load.cancellation())
+                ? new LibraryDoc(SecretTexts.NOTE, SecretTexts.NOTE, null, new LinkedHashMap<>(), null,
+                        new LinkedHashMap<>(), List.of(), null, List.of(), List.of()) : doc;
+    }
+
+    /**
+     * Reports whether a text repeats a secret value, or cannot be checked.
+     *
+     * @param text the text as written
+     * @param near whether it belongs to a secret key
+     * @return whether it must not be shown
+     */
+    private boolean hides(@NotNull final String text, final boolean near) {
+        final SecretTexts secrets = this.load.secretTexts();
+        return !secrets.isComplete() || secrets.repeats(text, near, this.load.cancellation());
     }
 
     /**

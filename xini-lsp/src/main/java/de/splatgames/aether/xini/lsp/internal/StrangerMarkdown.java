@@ -50,31 +50,12 @@ import java.util.regex.Pattern;
 public final class StrangerMarkdown {
 
     /**
-     * Character of a private area that stands for a hidden piece of the text. It is shown as {@link #MASK}, which the
-     * text itself cannot use without being read as emphasis or as a rule.
-     */
-    @NotNull
-    public static final String HIDDEN = "\uE000";
-
-    /**
-     * What a hidden piece looks like in code.
-     */
-    @NotNull
-    static final String MASK = "***";
-
-    /**
-     * What a hidden piece looks like outside code.
-     */
-    @NotNull
-    static final String ESCAPED_MASK = "\\*\\*\\*";
-
-    /**
      * An address behind the parenthesis of a link: one of the three schemes, without characters that end it early.
      * Pairs of parentheses may stand in it, and the number of its parts is bounded as a pattern recurses for each.
      */
     @NotNull
-    private static final String ADDRESS = "(?i:https?://|mailto:)(?:[^\\s()<>\\\\\"'`|\\p{Cntrl}\uE000]++"
-            + "|\\([^\\s()<>\\\\\"'`|\\p{Cntrl}\uE000]*+\\)){1,32}+";
+    private static final String ADDRESS = "(?i:https?://|mailto:)(?:[^\\s()<>\\\\\"'`|\\p{Cntrl}]++"
+            + "|\\([^\\s()<>\\\\\"'`|\\p{Cntrl}]*+\\)){1,32}+";
 
     /**
      * A link with its text and address, and the title that is left out. The text holds no other link and may be
@@ -201,7 +182,7 @@ public final class StrangerMarkdown {
     private static void addCode(@NotNull final List<String> result, @NotNull final List<String> code,
                                 @NotNull final String language) {
         if (!code.isEmpty()) {
-            final String text = String.join("\n", code).stripTrailing().replace(HIDDEN, MASK);
+            final String text = String.join("\n", code).stripTrailing();
             final String fence = "`".repeat(Math.max(3, LibraryMarkdown.longestRun(text) + 1));
             result.add(fence + language);
             result.add(text);
@@ -258,8 +239,9 @@ public final class StrangerMarkdown {
                 index = angle(text, index, result);
             } else if (unit == '!' && text.startsWith("[", index + 1) || unit == '[') {
                 index = bracket(text, index, result);
-            } else if (text.startsWith(HIDDEN, index)) {
-                result.append(ESCAPED_MASK);
+            } else if (unit == '!' && text.startsWith("!", index + 1)) {
+                // The bang of an image may stand behind another one, which a viewer reads as the mark of the image.
+                result.append("\\!");
                 index++;
             } else if (isLetter(unit) && (index == 0 || !isLetter(text.charAt(index - 1)))) {
                 index = word(text, index, result);
@@ -481,11 +463,7 @@ public final class StrangerMarkdown {
         private static void escape(@NotNull final String code, @NotNull final StringBuilder result) {
             for (int index = 0; index < code.length(); index++) {
                 final char unit = code.charAt(index);
-                if (unit == HIDDEN.charAt(0)) {
-                    result.append(ESCAPED_MASK);
-                } else {
-                    result.append(isMark(unit) ? "\\" : "").append(unit);
-                }
+                result.append(isMark(unit) ? "\\" : "").append(unit);
             }
         }
     }

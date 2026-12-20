@@ -120,7 +120,7 @@ write; the reader most needs to know what a key means, which values it takes and
   a link, never loads an example and never runs anything for documentation, unless the host asks for the check.
 - **Secrets stay masked.** No tool ever writes a value into documentation, the default of a `secret` key shows as
   `***`, and a doc text that contains the value of a `secret` key is an error of the documentation check and is
-  masked in every view.
+  hidden in every view.
 
 This document says **doc comment** for a run of `///` lines, **file doc** for the `//!` lines of a file, **target**
 for the declaration a doc comment documents, and **documentation check** for the checks of links, tags, examples,
@@ -438,8 +438,16 @@ pub type Port: u16 {
   values. A match is `XINI0127`, an error that no lint level lowers, labelled at the doc line. The message names the
   key's path, never the value, and the excerpt shows the matched characters as `***`. Shorter values are not compared:
   a secret `on` would match every doc that says "on". A computed value is not compared; the file does not hold it.
-- **Every view masks.** Hover, completion, signature help, the generated site and the Java views show each such match
-  as `***`, whether or not the check ran. `xini doc` writes no site while `XINI0127` is reported.
+- **Every view masks.** Hover, completion, signature help, the generated site and the Java views show no doc text that
+  repeats a secret value, whether or not the check ran. The language server hides such a doc as a whole and shows the
+  line "This documentation is hidden because it repeats a secret value." in its place, as a match is found by the
+  visible text and not by one spelling: the doc text and the value are compared in letters and digits of one case, so
+  emphasis, character references, separators such as `1_234_567`, blanks and the case of hexadecimal digits change
+  nothing, and a number also matches in its plain decimal form. `xini doc` writes no site while `XINI0127` is
+  reported.
+- **The editor knows what the load knows.** It compares with the secrets of the files of the load it has. A file that
+  is open alone, an include in an inactive branch and a value that a script computes are not known to it; where it
+  cannot tell whether a value is secret it shows no doc at all.
 - **Diagnostics stay masked.** The masking of a `secret` key's value in diagnostics is unchanged, and every diagnostic
   of the documentation check masks a matched secret in its excerpt.
 
@@ -497,8 +505,8 @@ Docs are read through the views a host already has. `XiniDoc` lives in `de.splat
  * The documentation of one declaration: its Markdown text, its summary and its block tags.
  *
  * <p>The text is the doc comment as written, without its {@code ///} or {@code //!} markers, joined with U+000A and
- * without the tag lines. Each occurrence of the value of a {@code secret} key of the load in it is replaced by
- * {@code ***}. Facts that the declaration states - type, default, modifiers, deprecation, stage - are not part of a
+ * without the tag lines. A text that repeats the value of a {@code secret} key of the load is not returned; the
+ * line "This documentation is hidden because it repeats a secret value." takes its place. Facts that the declaration states - type, default, modifiers, deprecation, stage - are not part of a
  * {@code XiniDoc}; the views that describe the declaration return them.
  *
  * @param markdown   the description in CommonMark, examples included; may be empty

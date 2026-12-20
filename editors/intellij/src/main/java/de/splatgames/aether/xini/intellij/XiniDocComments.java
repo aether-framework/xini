@@ -92,6 +92,11 @@ final class XiniDocComments {
     private boolean docs;
 
     /**
+     * Number of {@code #if} lines that the lines read so far have left open. A file comment inside one is refused.
+     */
+    private int conditions;
+
+    /**
      * Open constructs, the innermost last; empty between two lines of the configuration.
      */
     @NotNull
@@ -309,7 +314,7 @@ final class XiniDocComments {
             this.addComment(true);
             return;
         }
-        if (this.docs && this.readDoc(this.header, true)) {
+        if (this.docs && this.readDoc(this.header && this.conditions == 0, true)) {
             return;
         }
         final char first = this.peek(0);
@@ -371,6 +376,11 @@ final class XiniDocComments {
         final String name = this.text.subSequence(this.position + 1, end).toString();
         if (DIRECTIVES.contains(name)) {
             this.waiting = null;
+        }
+        if (name.equals("if") || name.equals("ifdef") || name.equals("ifndef")) {
+            this.conditions++;
+        } else if (name.equals("endif") && this.conditions > 0) {
+            this.conditions--;
         }
         return this.docs && name.equals("define");
     }

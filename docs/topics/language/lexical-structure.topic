@@ -64,6 +64,10 @@
             <tr><td><code>//</code> or <code>////</code> in key position</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0029"><code>XINI0029</code></a></td><td><code>syntax/forms.diagnostics#two-slashes</code>, <code>#four-slashes</code></td></tr>
             <tr id="doc-at-1-0"><td>Either form in key position with <code>#xini 1</code> or <code>#xini 1.0</code></td><td>Error <code>XINI0029</code>; its help names <code>#xini 1.1</code></td><td><code>syntax/v10.diagnostics</code></td></tr>
         </table>
+        <p>The editor does not show a documentation comment that repeats the value of a <code>secret</code> key, however
+            it is spelled; it says that the documentation is hidden. It knows the secrets of the loaded files only. A
+            file opened alone, an include in an inactive branch and a value that a script computes are not known to
+            it.</p>
         <p>When you edit a file through the Java API and remove a key, its <code>///</code> lines are removed
             together with it. The formatter indents them like the line they document and leaves their text alone.</p>
     </chapter>

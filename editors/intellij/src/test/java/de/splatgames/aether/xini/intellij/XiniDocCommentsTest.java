@@ -147,6 +147,22 @@ class XiniDocCommentsTest {
     }
 
     @Test
+    @DisplayName("a file comment that the parser refuses is no comment: behind a doc line or inside a condition")
+    void refusesFileComments() {
+        assertEquals(List.of("/// K."), found("#xini 1.1\n/// K.\n#module m\n//! no\na = 1\n"));
+        assertEquals(List.of(), found("#xini 1.1\n#if X\n//! no\n#endif\na = 1\n"));
+        assertEquals(List.of(), found("#xini 1.1\n#ifndef X\n#else\n//! no\n#endif\na = 1\n"));
+        assertEquals(List.of("//! yes"), found("#xini 1.1\n#if X\n#endif\n//! yes\na = 1\n"));
+        assertEquals(List.of("//! yes"), found("#xini 1.1\n#ifdef X\n#endif\n#module m\n//! yes\na = 1\n"));
+    }
+
+    @Test
+    @DisplayName("a comment on a script declaration is found in a file of version 1.1")
+    void findsScriptComments() {
+        assertEquals(List.of("/// F."), found("#xini 1.1\n#scripts allow\nscript {\n/// F.\nfn f() -> int = 1\n}\n"));
+    }
+
+    @Test
     @DisplayName("a comment belongs to the declaration behind it, with its attributes and its body")
     void findsOwners() {
         assertEquals(List.of("#[intrinsic]\n    pub type List<K, V>;", "impl<K, V> X {\n        /// Len.\n"

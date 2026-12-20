@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -127,21 +128,27 @@ final class StrangerMarkdownTest {
     }
 
     @Test
-    @DisplayName("a hidden piece is shown as three stars in text, code, names and authors")
-    void hiddenPiecesAreStars() {
-        assertThat(LibraryMarkdown.documentation(doc("""
-                /// a \uE000 b `x \uE000` [c](https://x.org/\uE000)
-                ///
-                ///     \uE000
-                /// @author Ada \uE000
-                """))).isEqualTo("""
-                a \\*\\*\\* b `x ***` \\[c](https://x.org/\\*\\*\\*)
-
-                ```
-                ***
-                ```
-
-                **Author** Ada \\*\\*\\*""");
+    @DisplayName("no combination of exclamation marks, brackets and addresses makes an image")
+    void noImages() {
+        assertThat(StrangerMarkdown.line("!![p](https://x.org/p.png)")).isEqualTo("\\![p](<https://x.org/p.png>)");
+        final String[] pieces = {"!", "!", "[", "]", "(", ")", "<", ">", "a", " ", "https://x.org/p.png", "\\", "|"};
+        final Random random = new Random(7);
+        for (int round = 0; round < 20_000; round++) {
+            final StringBuilder written = new StringBuilder();
+            for (int count = random.nextInt(14); count >= 0; count--) {
+                written.append(pieces[random.nextInt(pieces.length)]);
+            }
+            // what stands inside an address in angle brackets is no mark of an image
+            final String shown = StrangerMarkdown.line(written.toString())
+                    .replaceAll("<(?i:https?://|mailto:)[^<>\\s]*>", "<>");
+            for (int at = shown.indexOf("!["); at >= 0; at = shown.indexOf("![", at + 1)) {
+                int backslashes = 0;
+                while (at - backslashes > 0 && shown.charAt(at - backslashes - 1) == '\\') {
+                    backslashes++;
+                }
+                assertThat(backslashes % 2).as("%s becomes %s", written, shown).isEqualTo(1);
+            }
+        }
     }
 
     @Test

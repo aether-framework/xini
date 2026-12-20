@@ -148,6 +148,49 @@ class FileDocsTest {
         });
     }
 
+    @ParameterizedTest
+    @DisplayName("a file doc that the parser refuses is no file doc")
+    @ValueSource(strings = {"/// K.\n//! File.\n#module m\n", "#if X\n//! File.\n#endif\n",
+            "#ifdef X\n#module m\n//! File.\n#else\n#endif\n", "/// K.\n#if X\n//! File.\n#endif\n"})
+    void refusedFileDoc(@NotNull final String header) {
+        final String text = "#xini 1.1\n" + header + "a = 1\n";
+        final SyntaxTree tree = parse(text);
+
+        assertThat(FileDocs.file(tree)).isNull();
+        assertThat(FileDocs.file(parse("#xini 1.1\n#if X\n#endif\n//! File.\na = 1\n"))).isNotNull();
+    }
+
+    @Test
+    @DisplayName("the time to read a long run of doc lines grows in proportion to its length")
+    void growsLinearly() {
+        final long small = readTime(5_000);
+        final long large = readTime(20_000);
+
+        assertThat(large).as("%d ns for 5000 lines, %d ns for 20000", small, large).isLessThan(small * 10);
+    }
+
+    /**
+     * Measures the reading of the doc comment of a declaration and of a file.
+     *
+     * @param lines number of doc lines above each
+     * @return the best time of three runs in nanoseconds
+     */
+    private static long readTime(final int lines) {
+        final String text = "#xini 1.1\n" + "//! x\n".repeat(lines) + "#module m\n" + "/// y\n".repeat(lines)
+                + "a = 1\n";
+        final SyntaxTree tree = parse(text);
+        final SyntaxNode entry = StreamSupport.stream(tree.root().descendants().spliterator(), false)
+                .filter(candidate -> XiniKind.of(candidate.kind()) == XiniKind.ENTRY).findFirst().orElseThrow();
+        long best = Long.MAX_VALUE;
+        for (int run = 0; run < 4; run++) {
+            final long start = System.nanoTime();
+            assertThat(FileDocs.file(tree)).isNotNull();
+            assertThat(FileDocs.of(entry)).isNotNull();
+            best = Math.min(best, System.nanoTime() - start);
+        }
+        return best;
+    }
+
     @Test
     @DisplayName("the arguments are required")
     void requiresArguments() {

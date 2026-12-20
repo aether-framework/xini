@@ -21,8 +21,9 @@ change what is marked experimental; each such change is listed here with the ste
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
 - In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
   `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
-  rendered view for both. A text that repeats the value of a `secret` key shows `***` instead, and only web and mail
-  addresses become links.
+  rendered view for both. A documentation that repeats the value of a `secret` key, in whatever spelling, is hidden and
+  the hover says so; the editor knows the secrets of the files of the loaded files only. Only web and mail addresses
+  become links, and an image is shown as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types

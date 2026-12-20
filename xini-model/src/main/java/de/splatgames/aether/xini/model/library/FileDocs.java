@@ -39,7 +39,8 @@ import java.util.Objects;
  * <p>Only lines that the lexer took as documentation are read, so a tree that was parsed without documentation comments
  * has none, whatever its comments look like. The exception is the tree of a script, where {@code ///} lines are
  * documentation in every version; a caller that shows them checks the version of the file. The texts are split into
- * description and tags like those of a library file. The ranges of the examples are positions in the parsed file.
+ * description and tags like those of a library file. A {@code //!} line that the parser refuses, behind a {@code ///}
+ * line or inside a condition, is no file doc. The ranges of the examples are positions in the parsed file.
  *
  * <p>The result repeats what the author of the file wrote. A doc comment of a {@code secret} key may contain the value
  * of the key, so a caller that shows the text masks it first.
@@ -81,7 +82,10 @@ public final class FileDocs {
         }
         final List<LibraryDocReader.Line> lines = new ArrayList<>();
         boolean emptyLine = true;
+        int offset = first.fullRange().start();
         for (final SyntaxTrivia trivia : first.leadingTrivia()) {
+            final int start = offset;
+            offset += trivia.text().length();
             final XiniKind kind = XiniKind.of(trivia.kind());
             if (kind == XiniKind.NEWLINE) {
                 if (emptyLine) {
@@ -91,7 +95,7 @@ public final class FileDocs {
             } else if (kind != XiniKind.WHITESPACE) {
                 emptyLine = false;
                 if (kind == XiniKind.DOC_LINE || kind == XiniKind.DOC_COMMENT) {
-                    lines.add(line(trivia));
+                    lines.add(line(trivia, start));
                 }
             }
         }
@@ -111,16 +115,28 @@ public final class FileDocs {
     public static LibraryDoc file(@NotNull final SyntaxTree tree) {
         final List<LibraryDocReader.Line> lines = new ArrayList<>();
         boolean lineStart = true;
+        boolean documented = false;
+        int conditions = 0;
         for (final SyntaxToken token : Objects.requireNonNull(tree, "tree").root().descendantTokens()) {
+            int offset = token.fullRange().start();
             for (final SyntaxTrivia trivia : token.leadingTrivia()) {
+                final int start = offset;
+                offset += trivia.text().length();
                 final XiniKind kind = XiniKind.of(trivia.kind());
                 lineStart |= kind == XiniKind.NEWLINE;
-                if (kind == XiniKind.INNER_DOC_LINE) {
-                    lines.add(line(trivia));
+                documented |= kind == XiniKind.DOC_LINE;
+                if (kind == XiniKind.INNER_DOC_LINE && !documented && conditions == 0) {
+                    lines.add(line(trivia, start));
                 }
             }
             if (lineStart && !XiniKindSets.DIRECTIVE_KEYWORDS.contains(token.kind())) {
                 break;
+            }
+            final XiniKind kind = XiniKind.of(token.kind());
+            if (kind == XiniKind.KW_IF || kind == XiniKind.KW_IFDEF || kind == XiniKind.KW_IFNDEF) {
+                conditions++;
+            } else if (kind == XiniKind.KW_ENDIF && conditions > 0) {
+                conditions--;
             }
             lineStart = false;
             for (final SyntaxTrivia trivia : token.trailingTrivia()) {
@@ -134,15 +150,16 @@ public final class FileDocs {
      * Takes the mark and one blank behind it from a documentation line.
      *
      * @param trivia documentation line
+     * @param start offset of the line in the file
      * @return the line for the reader
      */
     @NotNull
-    private static LibraryDocReader.Line line(@NotNull final SyntaxTrivia trivia) {
+    private static LibraryDocReader.Line line(@NotNull final SyntaxTrivia trivia, final int start) {
         final String text = trivia.text();
         final boolean blank = text.length() > MARK_LENGTH
                 && (text.charAt(MARK_LENGTH) == ' ' || text.charAt(MARK_LENGTH) == '\t');
         final int content = blank ? MARK_LENGTH + 1 : MARK_LENGTH;
-        return new LibraryDocReader.Line(text.substring(content), trivia.range().start() + content,
-                trivia.range().end());
+        return new LibraryDocReader.Line(text.substring(content), start + content,
+                start + text.length());
     }
 }

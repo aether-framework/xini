@@ -165,7 +165,7 @@ final class DocViewTest {
     }
 
     @Test
-    @DisplayName("the name of a module in a script shows the documentation of its file without its secrets")
+    @DisplayName("the name of a module in a script shows the documentation of its file unless it repeats a secret")
     void moduleInScript() {
         final MapFileLoader disk = new MapFileLoader().put("file:///w/shop.xini", """
                 #xini 1.1
@@ -180,7 +180,7 @@ final class DocViewTest {
         final String text = "#xini 1.1\n#scripts allow\n#include 'shop.xini'\na = ${ shop::one() }\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
             assertThat(value(fixture, text, "shop::one")).isEqualTo(
-                    "```\nmodule shop\ndefined in shop.xini\n```\n\nPrices, never \\*\\*\\*.");
+                    "```\nmodule shop\ndefined in shop.xini\n```\n\n" + SecretTexts.NOTE);
         }
     }
 
@@ -200,29 +200,48 @@ final class DocViewTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @DisplayName("a secret value is hidden in every form in which a documentation can repeat it")
-    @CsvSource(quoteCharacter = '~', delimiter = ';', value = {
-            "secret k = \"MARKERq7\"; MARKERq7",
-            "secret k = \"MARKERq7\"; `MARKERq7` and \"MARKERq7\"",
-            "secret k = \"MARKERq7\"; xMARKERq7x",
-            "secret k = \"one MARKERq7\"; one\\n///   MARKERq7",
-            "secret k = [\"MARKERq7\", \"b\"]; MARKERq7",
-            "secret k = {a = \"MARKERq7\"}; MARKERq7",
-            "secret k = \"\\u{4D}ARKERq7\"; MARKERq7",
-            "secret k = \"MARKERq7\"; x\\n/// @author MARKERq7 <https://x.org/MARKERq7>",
-            "secret k = \"MARKERq7\"; x\\n/// @param MARKERq7 is MARKERq7\\n/// @see MARKERq7\\n/// @since MARKERq7",
-            "secret k = \"MARKERq7\"; x\\n/// @return MARKERq7\\n/// @trap XINI1 MARKERq7",
-            "secret k = \"MARKERq7\"; [a](https://MARKERq7.org)",
-            "secret k = \"MARKER.q7\"; MARKER\\.q7"})
+    @DisplayName("a documentation that repeats a secret value in any spelling is hidden")
+    @CsvSource(quoteCharacter = '~', delimiter = '|', value = {
+            "secret k = \"MARKERq7\" | MARKERq7",
+            "secret k = \"MARKERq7\" | `MARKERq7` and \"MARKERq7\"",
+            "secret k = \"MARKERq7\" | xMARKERq7x",
+            "secret k = \"one MARKERq7\" | one\\n///   MARKERq7",
+            "secret k = [\"MARKERq7\", \"b\"] | MARKERq7",
+            "secret k = {a = \"MARKERq7\"} | MARKERq7",
+            "secret k = \"\\u{4D}ARKERq7\" | MARKERq7",
+            "secret k = \"MARKERq7\" | x\\n/// @author MARKERq7 <https://x.org/MARKERq7>",
+            "secret k = \"MARKERq7\" | x\\n/// @param MARKERq7 is MARKERq7\\n/// @see MARKERq7\\n/// @since MARKERq7",
+            "secret k = \"MARKERq7\" | x\\n/// @return MARKERq7\\n/// @trap XINI1 MARKERq7",
+            "secret k = \"MARKERq7\" | [a](https://MARKERq7.org)",
+            "secret k = \"MARKER.q7\" | MARKER\\.q7",
+            "secret k = \"MARKERq7\" | MARKER**q7**",
+            "secret k = \"MARKERq7\" | *MARK*ER_q_7",
+            "secret k = \"MARKERq7\" | MARKER&#113;7",
+            "secret k = \"MARKERq7\" | &#x4D;ARKERq7",
+            "secret k = \"MARKERq7\" | MARKER&nbsp;q7",
+            "secret k = \"MARKERq7\" | M A R K E R q 7",
+            "secret k = \"MARKERq7\" | marker Q7",
+            "secret k = \"MARKERq7\" | MARKER&eacute;q7",
+            "secret k = 1234567 | 1_234_567",
+            "secret k = 1_234_567 | 1234567",
+            "secret k = 0xAbCdEf | 0XABCDEF",
+            "secret k = 0xFFFF | 65535",
+            "secret k = 12.50 | 12.5 and 5",
+            "secret k = !?! | the value !?! is odd"})
     void secretInDocumentation(@NotNull final String entry, @NotNull final String doc) {
         final String text = "#xini 1.1\n//! " + doc.strip().replace("\\n///", "\n//!") + "\n#module m\n/// "
                 + doc.strip().replace("\\n", "\n") + "\n" + entry + "\n\n/// " + doc.strip().replace("\\n", "\n")
                 + "\nplain = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final boolean short12 = entry.contains("12.50");
             for (final String name : List.of("k = ", "plain = ", "m\n///")) {
                 final Hover hover = hover(fixture, text, name);
                 assertThat(hover.contents().kind()).as(name).isEqualTo(MarkupKind.MARKDOWN);
-                assertThat(hover.contents().value()).as(name).doesNotContain("MARKER").doesNotContain("q7");
+                if (short12 && name.equals("plain = ")) {
+                    continue;
+                }
+                assertThat(hover.contents().value()).as(name).endsWith("\n```\n\n" + SecretTexts.NOTE)
+                        .doesNotContain("MARKER").doesNotContain("q7");
             }
         }
     }
@@ -235,8 +254,8 @@ final class DocViewTest {
                 + "secret outer = \"ROOTq7\"\nsecret fn f() -> string = \"BODYq7\"\n/// BODYq7\nc = inner\n";
         final MapFileLoader disk = new MapFileLoader().put(INCLUDED, child);
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
-            assertThat(value(fixture, text, "plain")).endsWith("\n```\n\nLike \\*\\*\\*.");
-            assertThat(value(fixture, text, "c = ")).endsWith("\n```\n\n\\*\\*\\*");
+            assertThat(value(fixture, text, "plain")).endsWith("\n```\n\n" + SecretTexts.NOTE);
+            assertThat(value(fixture, text, "c = ")).endsWith("\n```\n\n" + SecretTexts.NOTE);
         }
     }
 
@@ -248,32 +267,46 @@ final class DocViewTest {
         final String text = "#xini 1.1\n#include \"b.xini\"\nsecret override token = \"ROOTq7\"\n"
                 + "/// No CHILDq7\na = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
-            assertThat(value(fixture, text, "token = ")).endsWith("\n```\n\nDefault is \\*\\*\\*.");
-            assertThat(value(fixture, text, "a = 1")).endsWith("\n```\n\nNo \\*\\*\\*");
+            assertThat(value(fixture, text, "token = ")).endsWith("\n```\n\n" + SecretTexts.NOTE);
+            assertThat(value(fixture, text, "a = 1")).endsWith("\n```\n\n" + SecretTexts.NOTE);
         }
     }
 
     @Test
-    @DisplayName("a short secret is hidden as a word at its own key and leaves other sentences alone")
+    @DisplayName("a key below a secret section is secret as the runtime says, and a section of a secret key is not")
+    void inheritedSecrecy() {
+        final String text = "#xini 1.1\n/// Is OTHERq7.\nplain = 1\n/// Also OTHERq7.\nsecret [db]\na = \"MARKERq7\"\n"
+                + "[db.x]\nb = \"OTHERq7\"\n/// Is NOTSECRETq7.\n[s]\nsecret c = {z = \"x\"}\n[c]\n"
+                + "k = \"NOTSECRETq7\"\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            assertThat(value(fixture, text, "b = ")).contains("value: ***");
+            assertThat(value(fixture, text, "plain = ")).endsWith("\n```\n\n" + SecretTexts.NOTE);
+            assertThat(value(fixture, text, "db]")).endsWith("\n```\n\n" + SecretTexts.NOTE);
+            assertThat(value(fixture, text, "s]")).contains("NOTSECRETq7");
+        }
+    }
+
+    @Test
+    @DisplayName("a short secret hides the documentation of its own key only, and only as a whole word")
     void shortSecrets() {
         final String text = "#xini 1.1\n/// The pin 123, not 1234, is true.\nsecret pin = 123\nsecret b = true\n\n"
                 + "/// Since 123 days it is true.\nplain = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
-            assertThat(value(fixture, text, "pin = ")).endsWith("\n\nThe pin \\*\\*\\*, not 1234, is \\*\\*\\*.");
+            assertThat(value(fixture, text, "pin = ")).endsWith("\n\n" + SecretTexts.NOTE);
             assertThat(value(fixture, text, "plain = ")).endsWith("\n\nSince 123 days it is true.");
         }
     }
 
     @Test
-    @DisplayName("the documentation of a field and a variant hides a secret in every version")
+    @DisplayName("the documentation of a field and a variant that repeats a secret is hidden in every version")
     void fieldsAndVariants() {
         for (final String marker : List.of("#xini 1", "#xini 1.1")) {
             final String text = marker + "\n#scripts allow\nsecret k = \"MARKERq7\"\nscript {\n"
                     + "struct P {\n    /// like MARKERq7\n    x: int\n}\n"
                     + "enum E {\n    /// like MARKERq7\n    One\n}\n}\n";
             try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
-                assertThat(value(fixture, text, "x: int")).contains("like ***").doesNotContain("MARKER");
-                assertThat(value(fixture, text, "One")).contains("like ***").doesNotContain("MARKER");
+                assertThat(value(fixture, text, "x: int")).contains(SecretTexts.NOTE).doesNotContain("MARKER");
+                assertThat(value(fixture, text, "One")).contains(SecretTexts.NOTE).doesNotContain("MARKER");
             }
         }
     }

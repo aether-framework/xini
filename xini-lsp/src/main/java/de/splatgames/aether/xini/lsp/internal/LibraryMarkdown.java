@@ -155,7 +155,7 @@ public final class LibraryMarkdown {
      *
      * <p>The order is the one of {@link #hover}, followed by the version of the {@code @since} tag. The text is one of
      * a stranger: HTML and images do nothing, and only {@code http}, {@code https} and {@code mailto} addresses are
-     * links. Every {@link StrangerMarkdown#HIDDEN} in it is shown as {@code ***}.
+     * links.
      *
      * @param doc documentation of the declaration
      * @return Markdown without a line end at its end, empty when the documentation states nothing
@@ -253,7 +253,7 @@ public final class LibraryMarkdown {
     @NotNull
     private static String person(@NotNull final LibraryDoc.Author author) {
         final String name = LINKED.matcher(MARKS.matcher(author.name()).replaceAll("\\\\$0"))
-                .replaceAll("$1\\\\$2").replace(StrangerMarkdown.HIDDEN, StrangerMarkdown.ESCAPED_MASK);
+                .replaceAll("$1\\\\$2");
         return author.url() == null ? name : "[" + name + "](<" + author.url().replace("\\", "%5C") + ">)";
     }
 
@@ -288,10 +288,9 @@ public final class LibraryMarkdown {
         if (text.isEmpty()) {
             return "";
         }
-        final String shown = text.replace(StrangerMarkdown.HIDDEN, StrangerMarkdown.MASK);
-        final String mark = "`".repeat(longestRun(shown) + 1);
-        final String pad = shown.startsWith("`") || shown.endsWith("`") ? " " : "";
-        return mark + pad + shown + pad + mark;
+        final String mark = "`".repeat(longestRun(text) + 1);
+        final String pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+        return mark + pad + text + pad + mark;
     }
 
     /**

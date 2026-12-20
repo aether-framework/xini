@@ -31,7 +31,6 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
-import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
@@ -43,7 +42,6 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.ScriptSyntax;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
@@ -245,7 +243,7 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Hides the secret values of the load in the documentation of a field or variant.
+     * Replaces the documentation of a field or variant that repeats a secret value of the load.
      *
      * @param documentation the documentation as written, or {@code null}
      * @return the text to show, or {@code null} for none
@@ -256,8 +254,11 @@ final class NavigationLoad implements AutoCloseable {
         if (documentation == null) {
             return null;
         }
-        final String text = this.secretTexts().mask(documentation, false, this.cancellation());
-        return text == null ? null : text.replace(StrangerMarkdown.HIDDEN, XiniValue.MASK);
+        final SecretTexts secrets = this.secretTexts();
+        if (!secrets.isComplete()) {
+            return null;
+        }
+        return secrets.repeats(documentation, false, this.cancellation()) ? SecretTexts.NOTE : documentation;
     }
 
     /**
