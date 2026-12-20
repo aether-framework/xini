@@ -229,8 +229,8 @@ final class SiteIndex {
     @NotNull
     private static List<Site> annotations(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                                           @NotNull final XiniDocument document, @NotNull final SecretView secrets) {
-        final List<Site> found = BuiltInSites.annotations(document.syntax().root(), secrets, file,
-                load.cancellation());
+        final List<Site> found = BuiltInSites.annotations(document.syntax().root(),
+                QuantitySites.names(load, file), secrets, file, load.cancellation());
         final List<TextRange> inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
         if (found.isEmpty() || inactive.isEmpty()) {
             return found;

@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirPattern;
@@ -83,6 +84,7 @@ final class BuiltInSites {
      * the walk over the scripts finds them.
      *
      * @param root the root of the document tree
+     * @param names the meanings that the file gives to the type names of its keys
      * @param secrets the masked ranges of the file
      * @param file the file
      * @param cancellation the token polled while the tree is read
@@ -92,9 +94,11 @@ final class BuiltInSites {
      */
     @NotNull
     @Unmodifiable
-    static List<Site> annotations(@NotNull final SyntaxNode root, @NotNull final SecretView secrets,
-                                  @NotNull final ResourceId file, @NotNull final Cancellation cancellation) {
+    static List<Site> annotations(@NotNull final SyntaxNode root, @NotNull final AnnotationNames names,
+                                  @NotNull final SecretView secrets, @NotNull final ResourceId file,
+                                  @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(root, "root");
+        Objects.requireNonNull(names, "names");
         Objects.requireNonNull(secrets, "secrets");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(cancellation, "cancellation");
@@ -108,11 +112,12 @@ final class BuiltInSites {
                 continue;
             }
             final SyntaxToken token = new TypeReferenceView(node).nameToken();
-            if (token == null || !SyntaxPaint.builtInType(token) || ScriptSites.inScript(node)) {
+            final String name = token == null ? null : SyntaxPaint.builtInType(token, names);
+            if (name == null || ScriptSites.inScript(node)) {
                 continue;
             }
             final Span span = token.span();
-            final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(token.text());
+            final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(name);
             if (declaration != null && !secrets.opaque(span.start(), span.end())) {
                 found.add(new Site.BuiltInType(declaration, true, span, file));
             }
@@ -298,12 +303,12 @@ final class BuiltInSites {
     }
 
     /**
-     * Finds the member of the library that a {@code use} item names.
+     * Finds the function or the constructor of the library that a {@code use} item names.
      *
      * @param use the import
      * @param span the span of the name or of its alias
      * @param file the file
-     * @return the site, or {@code null} when the library has no such member
+     * @return the site, or {@code null} when the library has no such function or constructor
      */
     @Nullable
     static Site.BuiltInName imported(@NotNull final ScriptItems.PreludeUse use, @NotNull final Span span,

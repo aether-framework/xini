@@ -69,6 +69,7 @@ import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.KeyFacts;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
@@ -707,6 +708,15 @@ final class ScriptSites {
         }
         for (final ScriptItems.PreludeUse use : this.items.preludeUses()) {
             this.poll();
+            final BuiltinDeclaration type = CheckType.isBuiltInName(use.name().text())
+                    ? BuiltinSignatures.standard().typeDeclaration(use.name().text()) : null;
+            if (type != null) {
+                this.add(new Site.BuiltInType(type, false, use.nameSpan(), this.file));
+                if (use.aliasSpan() != null) {
+                    this.add(new Site.BuiltInType(type, false, use.aliasSpan(), this.file));
+                }
+                continue;
+            }
             this.builtIn(BuiltInSites.imported(use, use.nameSpan(), this.file));
             if (use.aliasSpan() != null) {
                 this.builtIn(BuiltInSites.imported(use, use.aliasSpan(), this.file));
@@ -779,27 +789,36 @@ final class ScriptSites {
      *
      * @param qualifier the parts of the module before the name; empty when the name stands alone
      * @param token the name
-     * @param owner whether the name stands before a {@code ::} that follows a value path; a {@code use} item that
-     * binds the name then wins over a built-in type of that name, as it does in the checker, while a type annotation
-     * always means the built-in type
+     * @param owner whether the name stands before a {@code ::}, where a visible module of that name hides a built-in
+     *              type that a file can take, and where in a file older than 1.1 a {@code use} item that binds the
+     *              name wins over a built-in type, as it does in the checker
      * @return {@code true} when the name is a type
      */
     private boolean typeName(@NotNull final List<SyntaxToken> qualifier, @NotNull final SyntaxToken token,
                              final boolean owner) {
         final String name = ScriptIdentifiers.normalize(token.text());
-        final boolean rebound = owner && this.imports(name);
-        if (qualifier.isEmpty() && !rebound && CheckType.isBuiltInName(name)) {
-            final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(name);
+        final String module = moduleName(qualifier);
+        final boolean prelude = ScriptModuleNames.isPrelude(module);
+        final boolean rebound = owner && this.scopes.minor(this.file) < PreludeNames.RANKED_SINCE
+                && this.imports(name);
+        final String builtIn;
+        if (prelude) {
+            builtIn = CheckType.isBuiltInName(name) ? name : null;
+        } else if (!qualifier.isEmpty() || rebound) {
+            builtIn = null;
+        } else {
+            builtIn = owner ? PreludeNames.typeBeforeModule(this.scopes, this.file, name,
+                    ModuleName.check(name) == null ? ModuleName.of(name) : null)
+                    : PreludeNames.typeOf(this.scopes, this.file, name);
+        }
+        if (builtIn != null) {
+            final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(builtIn);
             if (declaration != null) {
                 this.add(new Site.BuiltInType(declaration, false, token.span(), this.file));
             }
             return true;
         }
-        final String module = moduleName(qualifier);
-        if (ScriptModuleNames.isPrelude(module)) {
-            return this.typeName(List.of(), token, false);
-        }
-        if (!qualifier.isEmpty() && ModuleName.check(module) != null) {
+        if (prelude || !qualifier.isEmpty() && ModuleName.check(module) != null) {
             return false;
         }
         final XiniSymbol.Item item = qualifier.isEmpty() ? this.localType(name, rebound)
@@ -1210,7 +1229,7 @@ final class ScriptSites {
      */
     @Nullable
     private QuantityDeclaration localQuantity(@NotNull final String name, final boolean rebound) {
-        if (!rebound && CheckType.isBuiltInName(name)) {
+        if (!rebound && PreludeNames.typeOf(this.scopes, this.file, name) != null) {
             return null;
         }
         final QuantityDeclaration own = QuantitySites.resolve(this.load, this.file, null, name);
@@ -1311,16 +1330,16 @@ final class ScriptSites {
     }
 
     /**
-     * Resolves an unqualified type name the way the checker does: built-in names first, then the file's own items,
-     * then its {@code use} items.
+     * Resolves an unqualified type name that means no built-in type the way the checker does: the file's own items
+     * first, then its {@code use} items.
      *
      * @param name the normalised name
      * @param rebound whether a {@code use} item binds the name in place of a built-in type of that name
-     * @return the item, or {@code null} when the name is built in or resolves to no item
+     * @return the item, or {@code null} when the name means a built-in type or resolves to no item
      */
     @Nullable
     private XiniSymbol.Item localType(@NotNull final String name, final boolean rebound) {
-        if (!rebound && CheckType.isBuiltInName(name)) {
+        if (!rebound && PreludeNames.typeOf(this.scopes, this.file, name) != null) {
             return null;
         }
         final ScriptItems.Declaration own = this.items.find(name, XiniNamespace.TYPE);

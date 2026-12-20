@@ -84,6 +84,18 @@ final class UnusedNamesTest {
     }
 
     @Test
+    @DisplayName("a type with the name of a built-in one is used at a key, but not by the path of the library")
+    void ownTypeNames() {
+        final String list = "unit List: long { li = 1 }\n";
+        assertThat(unused(HEADER + list + "a: List = 1li\n")).isEmpty();
+        assertThat(unused(HEADER + list + "a: xini.prelude::List<int> = [1]\n"))
+                .containsExactly("unused quantity type `List`");
+        assertThat(unused(HEADER + "script {\nuse xini.prelude::List as Seq;\n}\na: Seq<int> = [1]\n")).isEmpty();
+        assertThat(unused(HEADER + "script {\nuse xini.prelude::List as Seq;\n}\na: List<int> = [1]\n"))
+                .containsExactly("unused import `Seq`");
+    }
+
+    @Test
     @DisplayName("a function that only calls itself is greyed")
     void recursionIsNoUse() {
         assertThat(unused(HEADER
