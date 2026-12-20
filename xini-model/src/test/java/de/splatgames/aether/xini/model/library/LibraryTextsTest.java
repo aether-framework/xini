@@ -24,6 +24,7 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -93,7 +94,8 @@ class LibraryTextsTest {
     @Test
     @DisplayName("every part has the version of its module and names its author")
     void partsStateVersionAndAuthor() {
-        final LibraryPart foreign = new LibraryPart(ResourceId.parse("xini:zed"), "zed", "#![stable(version = \"1.7\")]");
+        final LibraryPart foreign = new LibraryPart(ResourceId.parse("xini:zed"), "zed",
+                "#![stable(version = \"1.7\")]");
 
         assertThat(LibraryTexts.parts()).allSatisfy(part -> {
             assertThat(LibraryTexts.moduleMinor(part)).isZero();
@@ -101,6 +103,10 @@ class LibraryTextsTest {
                     .contains(new LibraryDoc.Author("Erik Pförtner", null));
         });
         assertThat(LibraryTexts.moduleMinor(foreign)).isZero();
+        final LibraryPart second = new LibraryPart(ResourceId.parse("xini:zed/b"), "zed", "#module xini.zed\n");
+        final LibraryPart bare = new LibraryPart(ResourceId.parse("xini:bare"), "bare", "#module xini.bare\n");
+        assertThat(LibraryTexts.moduleMinor(List.of(bare, foreign, second), second)).isEqualTo(7);
+        assertThat(LibraryTexts.moduleMinor(List.of(bare, foreign, second), bare)).isZero();
         assertThatThrownBy(() -> LibraryTexts.moduleMinor(null)).isInstanceOf(NullPointerException.class)
                 .hasMessage("part");
     }

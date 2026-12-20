@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! A day with a time.
+//!
+//! It has no time zone, so it does not say which moment it is; an `offsetdatetime` does. Scripts read it from a key,
+//! compare it and read its parts.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A day with a time, without a zone. It is written without quotes and with a `T` between the two, such as

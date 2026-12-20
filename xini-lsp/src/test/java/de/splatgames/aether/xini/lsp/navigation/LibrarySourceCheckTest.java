@@ -146,7 +146,7 @@ final class LibrarySourceCheckTest {
                             .contains(each[1]);
                     final var label = fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE).getFirst()
                             .diagnostic().labels().get(0).span();
-                    assertThat(label.start()).as(text).isEqualTo(text.lastIndexOf("@"));
+                    assertThat(label.start()).as(text).isEqualTo(text.lastIndexOf(" @") + 1);
                 }
             }
         }
@@ -156,7 +156,8 @@ final class LibrarySourceCheckTest {
     @DisplayName("authors with and without an address and tags in an example give no error")
     void validTagsAreSilent() {
         final String text = "#xini 1.1\n#module xini.clock\n//! Text.\n//! @author Erik Pförtner\n"
-                + "//! @author 山田 <https://example.org/y>\nscript {\n/// One.\n///\n/// ```text\n/// @author\n/// ```\n"
+                + "//! @author 山田 <https://example.org/y>\nscript {\n/// One.\n///\n"
+                + "/// ```text\n/// @author\n/// ```\n"
                 + "/// @return one\n/// @author Ada\npub fn f() -> int { 1 }\n}\n";
         try (XiniAnalysis fixture = open(CLOCK, text)) {
             assertThat(messages(fixture)).isEmpty();

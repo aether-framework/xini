@@ -52,6 +52,8 @@ final class PreludeNumericTexts {
 #module xini.prelude
 //! Numbers without a fixed size. Scripts read, compare and print them. They have no arithmetic and no conversions to
 //! other number types yet.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A whole number of any size. A number has this type only where it is declared, as with `x: bigint`.
@@ -99,6 +101,8 @@ script {
 //! Conversions between number types.
 //!
 //! XINI never converts a number on its own. The target type is written at the call: `n.to<long>()`.
+//!
+//! @author Erik Pförtner
 
 script {
     impl<T: numeric> T {
@@ -198,6 +202,8 @@ script {
 //!
 //! Nothing here traps. A calculation without an answer gives `NaN`, one that grows too large an infinite value. The
 //! methods that round return `NaN` and infinite values as they are.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A 32-bit floating-point number (IEEE 754 binary32).
@@ -654,7 +660,12 @@ script {
         return """
 #xini 1.1
 #module xini.prelude
-//! The eight integer types. Arithmetic never mixes two of them; [numeric::to] converts from one to another.
+//! The eight integer types.
+//!
+//! Arithmetic never mixes two of them; [numeric::to] converts from one to another. Arithmetic whose result does not fit
+//! the type traps with `XINI3001`. The methods whose names begin with `checked_` return `None` instead.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A whole number from -128 to 127.

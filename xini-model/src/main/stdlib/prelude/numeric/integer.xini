@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
-//! The eight integer types. Arithmetic never mixes two of them; [numeric::to] converts from one to another.
+//! The eight integer types.
+//!
+//! Arithmetic never mixes two of them; [numeric::to] converts from one to another. Arithmetic whose result does not fit
+//! the type traps with `XINI3001`. The methods whose names begin with `checked_` return `None` instead.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A whole number from -128 to 127.

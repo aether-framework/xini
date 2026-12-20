@@ -116,9 +116,9 @@ public final class LibraryMarkdown {
      * Renders the hover of one library declaration.
      *
      * <p>The declaration comes first, then its description with cost and examples, its parameters, its result, its
-     * traps, its references and its authors, and last the language version that introduced it and the text that declares it. What
-     * the documentation does not state is left out. A library module is rendered the same way, with its header line as
-     * the declaration.
+     * traps, its references and its authors, and last the language version that introduced it and the text that
+     * declares it. What the documentation does not state is left out. A library module is rendered the same way, with
+     * its header line as the declaration.
      *
      * @param head the declaration without its body
      * @param doc documentation of the declaration
@@ -195,6 +195,10 @@ public final class LibraryMarkdown {
     static @Unmodifiable List<Tag> tags(@NotNull final String comment) {
         Objects.requireNonNull(comment, "comment");
         final List<Tag> result = new ArrayList<>();
+        // the text of the tag above, so that a long tag is joined once and not again for every line
+        final StringBuilder text = new StringBuilder();
+        String name = null;
+        TextRange range = TextRange.empty(0);
         for (final Block block : blocks(comment)) {
             if (block.form() != Form.PARAGRAPH) {
                 continue;
@@ -203,14 +207,21 @@ public final class LibraryMarkdown {
             for (final String line : comment.substring(block.start(), block.end()).split("\n", -1)) {
                 final Matcher tag = TAG.matcher(line);
                 if (tag.matches()) {
-                    result.add(new Tag(tag.group(1), tag.group(2).strip(),
-                            TextRange.of(start + tag.start(1) - 1, start + line.stripTrailing().length())));
-                } else if (!result.isEmpty()) {
-                    final Tag last = result.removeLast();
-                    result.add(new Tag(last.name(), (last.text() + ' ' + line.strip()).strip(), last.range()));
+                    if (name != null) {
+                        result.add(new Tag(name, text.toString().strip(), range));
+                    }
+                    name = tag.group(1);
+                    range = TextRange.of(start + tag.start(1) - 1, start + line.stripTrailing().length());
+                    text.setLength(0);
+                    text.append(tag.group(2).strip());
+                } else if (name != null) {
+                    text.append(' ').append(line.strip());
                 }
                 start += line.length() + 1;
             }
+        }
+        if (name != null) {
+            result.add(new Tag(name, text.toString().strip(), range));
         }
         return List.copyOf(result);
     }

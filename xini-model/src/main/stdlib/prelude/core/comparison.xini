@@ -6,6 +6,8 @@
 //! types, dates and times. `bool`, `path`, `uri` and `period` have no order.
 //!
 //! Texts are compared character by character by their Unicode numbers, so `"B"` is smaller than `"a"`.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Returns the smaller of `a` and `b`, or `a` when they are equal.

@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! Paths of the file system.
+//!
+//! A path is kept as it was written. Nothing here looks at the disk, so a path in a file says nothing about whether
+//! the file exists.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A path of the file system, kept as written. It is never empty. Nothing checks whether it exists.

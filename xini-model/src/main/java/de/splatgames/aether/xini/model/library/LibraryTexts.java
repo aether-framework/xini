@@ -109,8 +109,18 @@ public final class LibraryTexts {
      */
     @Contract(pure = true)
     public static int moduleMinor(@NotNull final LibraryPart part) {
-        Objects.requireNonNull(part, "part");
-        for (final LibraryPart each : PARTS) {
+        return moduleMinor(PARTS, Objects.requireNonNull(part, "part"));
+    }
+
+    /**
+     * Returns the language version that introduced the module of a part, for a given list of parts.
+     *
+     * @param parts parts to search, the first part of each module before its others
+     * @param part part of a module
+     * @return the minor number of the XINI 1 version, {@code 0} when the module has no part here or no stage mark
+     */
+    static int moduleMinor(@NotNull final List<LibraryPart> parts, @NotNull final LibraryPart part) {
+        for (final LibraryPart each : parts) {
             if (each.module().equals(part.module())) {
                 final Matcher mark = MODULE_STABLE.matcher(each.text());
                 return mark.find() ? Integer.parseInt(mark.group(1)) : 0;

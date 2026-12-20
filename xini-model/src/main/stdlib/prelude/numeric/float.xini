@@ -4,6 +4,8 @@
 //!
 //! Nothing here traps. A calculation without an answer gives `NaN`, one that grows too large an infinite value. The
 //! methods that round return `NaN` and infinite values as they are.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A 32-bit floating-point number (IEEE 754 binary32).

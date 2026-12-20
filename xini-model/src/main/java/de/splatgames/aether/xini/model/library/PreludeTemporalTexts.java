@@ -51,6 +51,11 @@ final class PreludeTemporalTexts {
 #xini 1.1
 #module xini.prelude
 //! Days of the calendar.
+//!
+//! A date has no time and no time zone. Scripts read it from a key, compare it and read its parts; there is no literal
+//! for it in a script and no arithmetic.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A day of the calendar, without a time or a zone. It is written without quotes as year, month and day, from
@@ -137,6 +142,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! A day with a time.
+//!
+//! It has no time zone, so it does not say which moment it is; an `offsetdatetime` does. Scripts read it from a key,
+//! compare it and read its parts.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A day with a time, without a zone. It is written without quotes and with a `T` between the two, such as
@@ -291,6 +301,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! A moment.
+//!
+//! It is a day and a time with the distance to UTC, and `clock::now()` returns one. The order goes by the moment,
+//! whatever the offset. Two values are equal only when their offsets are equal too.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A day with a time and its offset from UTC, and so a moment on the time line. It is written without quotes, with
@@ -465,6 +480,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! Lengths in days, months and years.
+//!
+//! Such a length depends on the calendar, since a month has 28 to 31 days. So periods have no order, and no part is
+//! converted to another. A `duration` is a length of time that is always the same.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A length in years, months and days, such as `P1Y6M` or `P10D`. A `-` in front, as in `-P1M`, makes all parts
@@ -551,6 +571,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! Times of the day.
+//!
+//! A time has no day and no time zone. Scripts read it from a key, compare it and read its parts; there is no literal
+//! for it in a script and no arithmetic.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A time of the day, without a day or a zone. It is written without quotes, such as `08:30`, `08:30:15` or

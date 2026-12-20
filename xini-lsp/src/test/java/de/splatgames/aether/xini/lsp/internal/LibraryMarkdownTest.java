@@ -144,7 +144,8 @@ final class LibraryMarkdownTest {
     @Test
     @DisplayName("tags are found outside code, with the lines below them")
     void tagsAreFound() {
-        final String comment = "A @b.\n```\n@param in code\n```\n@author Ada\n  Lovelace\n\n @since 1\n@Return no tag\n";
+        final String comment = "A @b.\n```\n@param in code\n```\n@author Ada\n  Lovelace\n"
+                + "\n @since 1\n@Return no tag\n";
 
         assertThat(LibraryMarkdown.tags(comment)).extracting(LibraryMarkdown.Tag::name, LibraryMarkdown.Tag::text,
                 tag -> comment.substring(tag.range().start(), tag.range().end())).containsExactly(

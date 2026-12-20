@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! A moment.
+//!
+//! It is a day and a time with the distance to UTC, and `clock::now()` returns one. The order goes by the moment,
+//! whatever the offset. Two values are equal only when their offsets are equal too.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A day with a time and its offset from UTC, and so a moment on the time line. It is written without quotes, with

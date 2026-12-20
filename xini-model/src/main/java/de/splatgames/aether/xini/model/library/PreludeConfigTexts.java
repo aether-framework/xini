@@ -51,6 +51,12 @@ final class PreludeConfigTexts {
 #xini 1.1
 #module xini.prelude
 //! Sections of the configuration as values.
+//!
+//! A script has a section as `self`, the section it stands in, and as `root`, the whole file. Write `self.port` when
+//! the key is known: its name and its type are checked when the file loads. Use [Section::get] when the script
+//! computes the name; it returns a [Value].
+//!
+//! @author Erik Pförtner
 
 script {
     /// A section of the configuration, as `self` and `root` give it when they stand alone.
@@ -168,6 +174,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! Values whose type is known only at run time.
+//!
+//! [Section::get] returns one, because the name of the key is not known when the file loads. A `match` finds out which
+//! type it holds. A key that the script names directly, as in `self.port`, has its own type and needs none of this.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A value whose type is known only at run time, as [Section::get] returns it.

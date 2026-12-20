@@ -6,6 +6,8 @@
 //! [List::remove] leaves the list as it is and returns a new value.
 //!
 //! Some methods take a function. They call it in the order of the elements, and a trap in it stops the script.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Values of one type in a fixed order, counted from `0`.
