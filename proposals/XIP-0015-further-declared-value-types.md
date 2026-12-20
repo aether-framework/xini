@@ -145,9 +145,10 @@ For a `secret` key every message names the path only, never the value or its sha
 - **What an older file sees.** In 0.1.0 `x: regex`, `x: bytes` and `format = uuid` are unknown types or facets
   (`XINI1100`, and XIP-0001's `XINI1142`). A release that ships a feature reports `XINI0228` in a file without the
   `#feature` line.
-- **Type names.** `regex` and `bytes` become built-in type names at the language version where they are stable. A
-  file of an older version that declares its own `enum regex` keeps it, because built-in names are bound to the
-  version.
+- **Type names.** `regex` and `bytes` become names of the prelude at the language version where they are stable, with
+  the lowest rank (XIP-0001). The set of fixed primitive type names is closed and does not gain them. A file that
+  declares its own `enum regex` keeps it, at an older version and after it raises its header or enables the feature; the
+  built-in type is then `xini.prelude::regex`.
 
 ## Compatibility
 
@@ -172,6 +173,8 @@ For a `secret` key every message names the path only, never the value or its sha
 - `types/bytes/valid`, `types/bytes/empty`, `types/bytes/invalid` (`XINI8153`), `types/bytes/secret-masked`.
 - `types/uuid/valid`, `types/uuid/invalid` (`XINI1143`).
 - `types/*/feature-off`: `XINI0228`; `#xini 1` files keep `XINI1100`.
+- `types/regex/own-name`, `types/bytes/own-name`: a file with its own `enum regex` or `enum bytes` gives the same result
+  with and without the feature, and `xini.prelude::regex` is the built-in type.
 
 ## Alternatives
 

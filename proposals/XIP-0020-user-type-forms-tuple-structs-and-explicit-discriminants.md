@@ -102,7 +102,8 @@ variant       = IDENT [ "=" [ "-" ] INTEGER ] | ... ;   (* tuple and struct vari
   An enum with some discriminants, or with a data variant and a discriminant, is `XINI8201`.
 - Values are `int` literals, distinct within the enum (`XINI8200`), written in any order.
 - `E::A.value()` returns the `int`. `E::from_value(n: int) -> E?` returns the variant or `None`. Both exist only on
-  enums that declare discriminants; on other enums they stay `XINI2209` "no field or method".
+  enums that declare discriminants; on other enums they stay `XINI2209` "no field or method". A method `value` or a
+  function `from_value` in the file's own `impl E` wins, as for every built-in method (XIP-0001).
 - Matching, equality and display (`to_string()` gives the variant name, never the number) are unchanged. There is no
   implicit discriminant and no `ordinal()`: an enum without `=` has no number.
 

@@ -170,7 +170,8 @@ detail `secret <type>`. No key item ever carries a value.
 After the `:` of a key annotation the server offers the built-in type names in the order that `XiniType` suggests
 them (`string`, `char`, `bool`, ..., `path`, `uri`), `List<`, `Map<`, and the quantity types and type aliases that the
 file can name: its own declarations and `module::Name` for the public declarations of included modules. Inside a
-script, the same set plus the user's `struct` and `enum` items.
+script, the same set plus the user's `struct` and `enum` items. A name of the prelude that the file uses for its own
+item (XIP-0001) is offered once, as the file's, and the built-in one as `xini.prelude::List`.
 
 #### Units after a number
 
@@ -295,6 +296,7 @@ tab-separated, in the order the server returns them.
 - `key-modifiers`: the nine modifiers in order at the start of a key line.
 - `override-keys`: after `override` the keys of an included section not yet declared.
 - `type-annotation`: built-in names in suggestion order, then file and module types.
+- `own-prelude-name`: in a file with its own `unit List`, `List` is the file's and `xini.prelude::List` the built-in.
 - `unit-after-number`: `Ticks` above, three units with factors.
 - `unit-untyped-key`: no units on a key without a type.
 - `self-path` and `root-path`: key and section names along the path.

@@ -25,7 +25,7 @@ diagnostics in `XINI8000`-`XINI8999`, so they spend neither language version num
 
 XINI has one way to ship a new form today: put it into a language version. Once there, it is permanent. The language
 promises that a file that declares a version keeps its meaning for ever, and XIP-0001 adds that a library member is
-never removed and an enum never gains a variant within a major version. A design that turns out to be wrong
+not removed, and an enum gains no variant, within a major version. A design that turns out to be wrong
 can then only be fixed by a second member with a new name beside the first one.
 
 The version marker is the only switch, and it moves in whole steps. Probed against the current build:
@@ -442,7 +442,8 @@ that states nothing adds stable forms at the language version it names. For the 
 - **XIP-0001.** Every member is stable at language version 1.1, as XIP-0001 specifies: `enum` and restricted `type`
   declarations, prefixed includes, the modules `xini:units`, `xini:temperature`, `xini:types` and `xini:checks`, and
   the presets `xini:http_server` and `xini:logging`, with their editions `@1.1`. None of them has a `#feature` line,
-  and the rule of XIP-0001 that a member is never removed applies to all of them. A later edition of a preset may
+  and the rule of XIP-0001 that a member is not removed within a major version applies to all of them. A later edition
+  of a preset may
   enter as preview under its own feature, by the rules above; the name `stdlib.presets` in this document is an
   example of such a feature, not a proposal.
 - **XIP-0002.** All its forms, Java API elements and command-line options form one feature, `syntax.unsafe`, which

@@ -200,8 +200,8 @@ Thirteen float methods of 0.1.0 are heavier: `sqrt`, `pow`, `exp`, `ln`, `log2`,
 
 - **Every built-in of 0.1.0 stays reachable without an include.** A `#xini 1` file calls `x.sqrt()` today and must
   keep loading. The script language has no re-exports (6.8 of the script chapter), so the only way to keep a name
-  visible without an include is to declare it in the prelude; a function of 0.1.0 is therefore never moved out of
-  it.
+  visible without an include is to declare it in the prelude. A function of 0.1.0 therefore stays in the prelude of
+  major version 1 (see Versions of library members).
 - **Heavier math that arrives later goes to `xini:math`.** A new function above the complexity of `clamp` -
   `hypot`, `cbrt`, statistics over a list, and the like - is a member of a library module `xini:math`, with its
   version, reached by `#include 'xini:math'` like every library module. Its body is XINI code that calls the prelude
@@ -473,8 +473,9 @@ with a name is therefore declared too:
   `port: u16` in a `deny` file has definition and hover as well.
 - **Types without a name** - tuples, function types and `()` - are forms of the language and have no declaration. They
   have the members of `Any`.
-- **Nothing changes in the type system.** A declaration describes a type that the checker knows. The name stays
-  reserved exactly as in 0.1.0, and a build test proves that the declared types equal the checker's list.
+- **Nothing changes in the type system.** A declaration describes a type that the checker knows, and a build test
+  proves that the declared types equal the checker's list. Which of these names a file may use for its own types is
+  said under Names of a file and names of the prelude.
 
 ### The root of every type
 
@@ -504,17 +505,19 @@ script {
 - **Every type has these members:** numbers, texts, lists, maps, `T?`, structs, enums, tuples, functions and `Section`.
   In 0.1.0 `xs.to_string()` on a list and `p.to_string()` on a struct are `XINI2209` (probed). Both are new in
   version 1.1.
-- **The nearest member wins.** A method is looked up at the type itself, then in its receiver group, then in the `impl`
-  of a user type, and in `Any` last. A struct with its own `to_string` keeps it, at every version, and the new members
-  collide with no method a user has written.
+- **The nearest member wins.** A method is looked up in the `impl` of a user type, then at the built-in type itself,
+  then in its receiver group, and in `Any` last. A struct with its own `to_string` keeps it, at every version, and the
+  new members collide with no method a user has written.
 - **A root, not a supertype.** `Any` is no type of a variable, a parameter, a field or a key: there is no `List<Any>`,
   no conversion to `Any` and no cast back. XINI has no subtyping, so `[1, "a"]` stays the error `XINI2301` when the file
   loads, and does not become a surprise when it runs. A value whose type is known only at run time is a `Value`.
-- **The name is not reserved.** A file may declare its own `Any`, as it may in 0.1.0 (probed). Without one, `Any` as a
-  type is `XINI2202` as before, with the help "`Any` only declares what all types share; use `Value` for a value whose
-  type is not known".
+- **The name is free,** also at version 1.0: a file may declare its own `Any`, as it may in 0.1.0 (probed). Without
+  one, `Any` as a type is `XINI2202` as before, with the help "`Any` only declares what all types share; use `Value`
+  for a value whose type is not known".
 - **`type_name()`** depends on the static type alone: `int`, `List<string>`, `int?`, `fn(int) -> boolean`, and
-  `shop::Euro` for a type of a named file.
+  `shop::Euro` for a type of a named file. A type of an unnamed file gives its bare name, so an own `struct List` gives
+  `List` and the built-in list `List<string>`. The text never depends on the names the prelude has: otherwise a raised
+  header could change a result. It is a text for people and no test for the identity of a type.
 
 - **What it leaves out,** because a reader who knows `Object` looks for it. There is no `equals`: `==` compares by
   content, and functions, which have no equality, would have to break the promise. There is no `hashCode`: the map
@@ -581,25 +584,235 @@ inherent `impl` of the script chapter, 6.6). The head names the receiver:
 - **The base type of a quantity.** `count()` returns the base type of its receiver, which the declaration names
   `Q::Base`: `impl<Q: quantity> Q { fn count(self) -> Q::Base; }`. Like `Self`, the form exists in the intrinsic
   modules only.
-- **No dispatch is added.** A method call `x.name(args)` looks `name` up among the prelude's methods for the static
-  type of `x`, then in the inherent `impl` of a user type, as the script chapter (5.8) says for built-in methods, and
-  last in `Any`. The static type decides, so the target of a call is known when the file loads. Apart from `Any`, whose
-  members are there to be replaced, no receiver sees two methods of one name, which the reviewed table guarantees.
+- **No dispatch is added.** A method call `x.name(args)` looks `name` up in the inherent `impl` of a user type, then
+  among the prelude's methods for the static type of `x`, and last in `Any`. The static type decides, so the target of
+  a call is known when the file loads. Among the built-in methods, apart from `Any`, whose members are there to be
+  replaced, no receiver sees two of one name, which the reviewed table guarantees.
+- **A new method takes nothing from a file.** A method of a user's own type wins over every built-in method of its
+  name, and `p.run()` never calls a field `run` (in 0.1.0 it is `XINI2209`, probed), so a method that a later version
+  adds gives a meaning only to calls that were errors. For a quantity type, a unit of the file wins over an associated
+  function that a later version adds: `Ticks::sec(3)` stays the unit. XIP-0006 keeps the same rule for traits.
 
 ### Resolution of built-in names
 
 - **One table, generated from source.** When XINI is built, the intrinsic modules are parsed and the signature table
   of the checker is produced from them; each row keeps the identity and the span of its declaration. No hand-written
-  signature table remains. The checker resolves names exactly as in 0.1.0 (locals, items, `use`, then the prelude;
-  methods of the static type, then user `impl`s), and every resolved built-in name now carries its declaration.
+  signature table remains. The checker looks a name up in the order of 0.1.0 (locals, items, `use`, then the prelude),
+  and every resolved built-in name now carries its declaration.
 - **The same answer at 1.0 and 1.1.** A file at version 1.0 resolves `max`, `xs.find(p)` and `Some(x)` to the same
   declarations as a file at 1.1, because every prelude member that 0.1.0 has carries the version 1.0 (see Versions of
   library members). Only the two members of `Any` carry the version 1.1. The types, the traps, the costs and the results
   of every call are those of 0.1.0. A build test proves that the rows of version 1.0 in the table generated from the
   prelude equal the reviewed signatures of 0.1.0, row for row.
-- **Names stay unshadowable.** The prelude's names can be shadowed by no item, as the built-ins of 0.1.0 (6.1 of the
-  script chapter). A member that a later version adds is in scope only for files at that version or later (see
-  Versioning), so it never takes a name from an older file.
+- **A file sees the prelude of its version.** A member that a later version adds is in scope only for files that
+  declare that version or a later one.
+
+### Names of a file and names of the prelude
+
+**The principle: the prelude is an ordinary module that is included automatically.** Its names have the lowest rank. It
+may grow without limit, and no addition to the library takes a name from a file. There is no list of library names that
+a file must not use, neither an open nor a closed one. Unless a rule says otherwise, this section describes version
+1.1 and later; version 1.0 has a paragraph of its own.
+
+**The rank.** A bare name is looked up in this order, and the first hit is its meaning:
+
+1. local variables, parameters and the bindings of a pattern;
+2. the names of the file: its declarations (script items, the data declarations `unit`, `enum` and `type`, symbols of
+   `#define`) and the names that an explicit `use` imports;
+3. the prelude of the version that the file declares.
+
+- `fn clamp`, `struct List` and `struct Queue` are therefore valid, with and without `pub`, whether the prelude has the
+  name today or gets it later. They stay valid, with the same meaning, when the file raises its header.
+- The rank holds per namespace, as every lookup of a name does. A `fn List` does not hide the type `List`.
+- **One name declared and imported is an error.** A declaration and a `use` of one name in one namespace are
+  `XINI2203` at the `use`, with a note at the declaration and the help "rename the import with `as`". Two `use` lines
+  that bring one name stay `XINI2203`.
+- **An include changes no bare name.** Only a `use` in the file itself brings a name of another file in.
+- **A method call does not look at this rank.** `xs.max()` is the method of the list, whatever `max` means in the file.
+
+**The full path.** `xini.prelude::name` is always the member of the prelude, in every script and in every annotation:
+`xini.prelude::clamp(x, 1, 8)`, `xini.prelude::List<int>`, `xini.prelude::Some(x)` in an expression and in a pattern,
+`xini.prelude::u16::MAX`, and `use xini.prelude::clamp as limit;`.
+
+- It needs no include, and it works in every script mode, because an annotation is data.
+- Nothing can hide it. A dotted name before `::` is always a module path, so a local, a type or a section named `xini`
+  does not matter. No file can be named `xini` or `xini.prelude` (`XINI1501`, as in 0.1.0). A file may be named
+  `prelude`: `prelude::f()` is then its function and never one of the library.
+- The path reaches the prelude of the version that the file declares. A member of a later version is `XINI0008`. A name
+  the prelude does not have is `XINI2201`, or `XINI2202` for a type.
+- `Option` and `Any` are no types that a file can write, also by the path (`XINI2202`, with the help "write `T?`" for
+  `Option`).
+
+**The primitive types are fixed.** They belong to the language and not to the library, as `int` does in Java:
+
+| Group | Names |
+|---|---|
+| truth, and the type without values | `boolean` (`bool`), `never` |
+| integers | `i8`, `i16`, `int` (`i32`), `long` (`i64`), `u8`, `u16`, `u32`, `u64`, `bigint` |
+| fractions | `float` (`f32`), `double` (`f64`), `decimal` |
+| text | `string`, `char`, `path`, `uri` |
+| quantities | `duration`, `size` |
+| dates and times | `date`, `time`, `datetime`, `offsetdatetime`, `period` |
+
+- These are the 25 types of version 1.0 that are written in lower case, and their five aliases. They are what single
+  values and expressions have without any declaration, so they mean the same in every file and in every script mode. No
+  file loses a name by the rule, because 0.1.0 already refuses all 30 (`XINI2203`, `XINI1122`).
+- A declaration of a type with one of these names is an error: `XINI2203` for a script item, `XINI1122` for a data
+  declaration, `XINI2203` for a type that a `use` brings in under the name. Values are another namespace: `fn int()`
+  loads, as in 0.1.0.
+- **The set is closed for ever.** A scalar type that a later version adds is an ordinary name of the prelude, with the
+  lowest rank, however basic it is. A file that has its own `regex` keeps it, and `xini.prelude::regex` is the built-in.
+- **The units of `duration` and `size` are closed too.** An untyped value `5s` is a `duration`, and `5week` is text. A
+  new built-in unit would change that text, and would take the unit name from every `unit` declaration (`XINI1124`).
+- All other types - `List`, `Map`, `Result`, `Section`, `Value` - are ordinary names of the prelude.
+
+**Language forms do not look at names.** They mean the built-in type or function, whatever the file declares:
+
+| Form | Always means |
+|---|---|
+| `[1, 2]`, `["a": 1]` | `xini.prelude::List`, `xini.prelude::Map` |
+| numbers, strings, `true`, `5s`, dates | the primitive type of the literal, also when a later version adds a type |
+| `T?`, and `?` after an expression | the built-in optional and `xini.prelude::Result` |
+| `for` | the built-in lists, maps and ranges |
+| the result of a `check` | `boolean` or `xini.prelude::Result` |
+| `"\{x}"` | the text form of the value, not a function named `to_string` |
+
+**The constructors.** `Some`, `None`, `Ok` and `Err` are ordinary names of the prelude.
+
+- A `fn Some` or `use shop::wrap as Some;` hides the constructor in the whole file, in expressions and in patterns. A
+  pattern `Some(x)` is then `XINI2208`, as in 0.1.0 (probed), and the help names `xini.prelude::Some(x)`.
+- A variant of an own enum hides nothing. It is written `Slot::None`, so `enum Slot { Some(int), None }` loads beside
+  the constructors, as in 0.1.0 (probed).
+- **A bare word in a pattern** is a constant of the file, or `None` of the prelude, or else a new binding. No other
+  name of the prelude is looked up there. Otherwise a constant `PI` that a later version adds would turn the binding in
+  `match x { PI => PI }` into a comparison, without any message. In a pattern such a constant is written by its path.
+- `None` never becomes a binding. When the file's own `None` is no constant, the bare pattern `None` is `XINI2208`. In
+  0.1.0 `use m::opt as None;` turns the pattern into a binding that matches everything (probed).
+
+**Constants.** The prelude of 1.1 has no free constant. The associated ones belong to their type: `u16::MAX` follows
+`u16`, and `List::X` looks at the file's own `List` when there is one. A free constant that is added later has the
+lowest rank, like a function.
+
+**Qualifiers.** Before `::`, the types of the file and the names it imports come first, then the modules it sees, then
+the types of the prelude. So `Queue::open()` of a module `Queue` keeps its meaning when the prelude gets a type `Queue`.
+A primitive type comes before a module of its name, as in 0.1.0. `clock`, `random`, `env` and `host` stay reserved. A
+capability that a later version adds reserves nothing: its qualifier exists in a file only through its `extern` line.
+
+**The type of a key.** A name means the same in the whole file, so an annotation uses the same rank. The type names of
+the file are those of its data declarations, and those that its `script { }` blocks declare or import. They count in
+every script mode, so an annotation does not change its meaning with the grant of the host.
+
+- A data declaration is a type of keys: after `enum List { A, B }` a key `x: List = A` takes the file's enum.
+- A script type is no type of a data value. When an annotation names one that has a name of the prelude, and the
+  script type cannot serve - the value is data, the annotation has type arguments, the type is imported, or the file's
+  scripts do not run - it is `XINI1145`, whose help names `xini.prelude::List`. It never silently means the built-in
+  type. `first: List = ${ List { items: [], limit: 1 } }` in an `allow` file is valid, because the value is the file's
+  own struct.
+- The path takes type arguments in an annotation (`xini.prelude::List<int>`). In 0.1.0 that is `XINI1101`.
+
+**Check functions are never hidden silently.** `assert`, `fail`, `todo` and `unreachable` exist to stop a script. A
+reader who sees `assert(port > 0)` relies on it. A file may still use the names. Each declaration, `use` name,
+parameter, local and pattern binding of a value with one of the four names is the warning `XINI2814` (lint
+`shadowed-check`), from `xini check`, from the loader and in the editor. In 0.1.0 `use m::noop as assert;` removes the
+check without any message (probed). The four names are the whole list: for every other name only the editor gives a
+hint. A check function that a later version adds gets the hint and not the warning, because a raised header must not
+fail a build that treats warnings as errors.
+
+**Diagnostics name types clearly.** When a file has a type of its own with a name of the prelude, a message about the
+built-in type writes its path: "expected `xini.prelude::List<int>`, found `List`". This is text only.
+
+**Export.** A flattened export puts the scripts of several files into one text. A kept script means the same there, or
+the export fails:
+
+- A script that uses a function, type or import of its own file cannot be written by `Computed.SOURCE` and is
+  `XINI4106`, as in 0.1.0 (probed). So a key that calls the file's own `clamp` cannot be exported as source, while the
+  same key with the built-in `clamp` can. `Computed.EVALUATE` writes the value in both cases. XIP-0032 proposes to keep
+  the items that a script uses.
+- When the written text declares a name of the prelude, as `unit List` or an item that XIP-0032 keeps, every script and
+  annotation that means the built-in one is written with its path.
+- A script that names a member that the prelude of the written header does not have is `XINI4106`.
+
+**Version 1.0.** A file at 1.0 keeps the surface of 0.1.0, because its header says that 0.1.0 can load it:
+
+- A declaration with the name of a prelude member of version 1.0 stays `XINI2203` or `XINI1122`. The help is new: "raise
+  the header to `#xini 1.1`, where a file may use this name". A member that came later is not in scope and takes no
+  name.
+- `xini.prelude::name` is `XINI0008`, with the help to raise the header. In 0.1.0 it is `XINI2513`.
+- A name that is declared and imported keeps loading with the same result: the declaration wins. The warning `XINI2815`
+  is new.
+- An imported type named like a built-in one stays ignored where a type is written, and a key annotation keeps the
+  built-in type. Every file that loads today loads with the same result.
+
+**An example.** The module `shop` has a list of its own:
+
+```xini
+#xini 1.1
+#module shop
+#scripts allow
+script {
+    /// A shopping list with an upper limit.
+    pub struct List { items: xini.prelude::List<string>, limit: int }
+
+    /// Returns a list with one item.
+    pub fn start(item: string) -> List = List { items: [item], limit: 10 };
+}
+```
+
+Three other files use it, each in its own way:
+
+```xini
+#xini 1.1
+#scripts allow
+#include 'shop.xini'
+script {
+    // the include alone changes nothing: `List` is the built-in list, `shop::List` the one of the shop
+    fn count(list: shop::List, more: List<string>) -> int = list.items.len() + more.len();
+}
+[order]
+tags: List<string> = ["new"]
+total = ${ count(shop::start("milk"), self.tags) }
+```
+
+```xini
+#xini 1.1
+#scripts allow
+#include 'shop.xini'
+script {
+    use shop::List;    // from here on `List` is the one of the shop, in the whole file
+    fn room(list: List, used: xini.prelude::List<int>) -> int = list.limit - used.len();
+}
+[order]
+tags: xini.prelude::List<string> = ["new"]    # `List<string>` here is XINI1145
+free = ${ room(shop::start("milk"), [1, 2]) }
+```
+
+```xini
+#xini 1.1
+#scripts allow
+#include 'shop.xini'
+script {
+    use shop::List as ShopList;    // `List` stays the built-in list
+    fn both(list: ShopList, more: List<string>) -> int = list.items.len() + more.len();
+}
+[order]
+tags: List<string> = ["new"]
+total = ${ both(shop::start("milk"), self.tags) }
+```
+
+`order.total` is `2` in the first and in the third file, and `order.free` is `8` in the second.
+
+**Building it in two steps.** Each step is complete on its own:
+
+1. **Values.** Functions, constructors and constants of the prelude get the lowest rank. `xini.prelude::` resolves in
+   scripts. The clash of a declaration and a `use`, the warnings `XINI2814` and `XINI2815`, the rules for patterns and
+   the comparison of `xini migrate` are built. Types named like a built-in type stay errors, and a `use` that brings one
+   in is `XINI2203` at 1.1, so that nothing is ignored silently.
+2. **Types.** The types of the prelude get the lowest rank, in scripts and in data declarations. Annotations follow,
+   with the path and `XINI1145`, then the texts of messages, the flattened export, and the editor: hints, completion
+   and quick fixes.
+
+After step 1 everything that is missing is an error. Step 2 therefore only makes errors valid, and the two steps may
+ship in different releases.
 
 ### The reviewed list of intrinsics
 
@@ -665,8 +878,8 @@ intrinsics is meant to fall with each release that gives the language new means.
 
 ### Language version 1.1
 
-Version 1.1 is a minor version under the existing contract of the marker: a minor version only adds. The marker
-grammar, `#xini <major>[.<minor>]`, is unchanged.
+Version 1.1 is a minor version under the existing contract of the marker: a minor version only adds. Versioning names
+the few lines about names that are stricter at 1.1. The marker grammar, `#xini <major>[.<minor>]`, is unchanged.
 
 - **The marker.** `#xini 1.1` selects version 1.1. `#xini 1` and `#xini 1.0` select version 1.0, with the surface
   of XINI 0.1.0, in every later release. A file at XINI level without a marker is version 1.0, as before.
@@ -703,8 +916,8 @@ type-ident   = identifier ;                                    (* restricted to 
 - **Inactive branches.** In an inactive branch of `#if`, every diagnostic of an enum declaration, placement
   included, is the warning `XINI1716` ("in an inactive branch: ..."). Version 1.0 reports the same line there as
   `XINI1716` as well, so raising a file to 1.1 never turns such a line into an error.
-- **Names.** The type name follows the name rules of quantity types: not a built-in type name, a prelude type or a
-  reserved word of scripts (`XINI1122`), unique in the file's type namespace (`XINI1123`, or the duplicate-type
+- **Names.** The type name follows the name rules of quantity types at version 1.1: not a primitive type or a reserved
+  word of scripts (`XINI1122`), unique in the file's type namespace (`XINI1123`, or the duplicate-type
   error of scripts against a type of a `script { }` block). The variants are identifiers, case-exact, at least one,
   each once (`XINI1141`). Two variants that differ only by ASCII case are `XINI1141` too, by the rule that
   `XINI1125` applies to unit names: a reader cannot tell them apart.
@@ -1142,8 +1355,12 @@ A library module is a file. Its scripts follow the rules of every file, and the 
   versions, are two files, ranked by the rules of 0.1.0 like any two included files.
 - **Fixed within a major version.** An enum's variants, a restricted type's base and facets, a quantity type's base
   and the factors of its existing units, and a function's signature and behaviour never change within a major
-  version. A stable member is never removed. A replacement gets a new name, and the old member stays valid. A
-  member of an unfinished feature follows the lifecycle of XIP-0003 instead.
+  version. A stable member is not removed within a major version. A replacement gets a new name, and the old member
+  stays valid. A member of an unfinished feature follows the lifecycle of XIP-0003 instead.
+- **Retirement.** A name can be deprecated (XIP-0003) and can be absent from the prelude of a new major version. A file
+  that declares an older major version keeps it, with its warning. In a file of the new major version the name is free.
+  A use that finds nothing is `XINI2201` or `XINI2202`, for the full path too, with the help "`{name}` left the prelude
+  in version {n}; use `{successor}`". A retired name never comes back with another meaning.
 - **Library modules among themselves.** A module may use only members whose version is at most its own `#xini`. A
   build test checks every module against the member table.
 - **The intrinsic modules.** Every member of the prelude and of the capability modules, except `Any`, exists since 0.1.0
@@ -1151,11 +1368,12 @@ A library module is a file. Its scripts follow the rules of every file, and the 
   `xs.to_string()` on a list in a 1.0 file is `XINI0008` with the help to raise the header. Their stage attributes
   (XIP-0004) state it: `#![stable(version = "1.0")]` in the `module.xini` of the prelude and in each capability module.
   A prelude member added later carries a later version, or enters as a member of an unfinished feature (XIP-0003); it
-  follows the rules of every member: a file that calls it, as a function, a method or a constant, at a lower version
-  gets `XINI0008` at the name, with the help to raise the header. Until the file declares that version the name is not
-  in scope for it, so a new free function never collides with an item of an older file; a method name added to a
-  built-in type never collides with a user `impl`, which built-in types do not take. A file that raises its header and
-  then collides gets the error of the collision at the item, and `xini migrate` refuses the raise (`XINI7162`).
+  follows the rules of every member: a file that uses it, as a function, a type, a method or a constant, at a lower
+  version, and has no own name for it, gets `XINI0008` at the name, with the help to raise the header.
+- **Raising a header never collides with a new member.** A name that the file declares or imports keeps its rank above
+  the prelude, so it means the same before and after the raise, and `xini migrate` changes nothing for it. A method is
+  no exception (see Methods of built-in types). Only a retired name that the file uses stops a raise, and only over a
+  major version.
 - **0.2.0.** Every member and edition of the included modules is at version 1.1; every member of the intrinsic
   modules is at version 1.0, `Any` at 1.1. The rules have no visible effect until a later version adds
   a member. Their tests use a member table of test members.
@@ -1355,11 +1573,13 @@ facets are checked by the language before the schema runs. The audit has no new 
 - **The rewrite.** It replaces the marker line, or inserts `#xini <version>` as the first line of a file without a
   marker (after a byte-order mark, and on line 2 after a `#!` line). It keeps every other byte of the file.
 - **The proof.** Before it writes, the command loads the rewritten text at the target version and compares the two
-  loads: every path with its value, declared type and modifiers, the effective script mode, the script texts, and
-  the diagnostics of severity error. When anything differs, or when the file names the symbol `xini.minor` (in a
-  condition, a symbol reference or a script, whose result it cannot compare without running it), the file is not
-  changed and the command reports `XINI7162` with the first differences. The counter-examples of the version
-  contract are thus refused: a file whose `#if xini.minor == 0` selects a section is never rewritten.
+  loads: every path with its value, declared type and modifiers, the effective script mode, the script texts, the
+  declaration that each name, method call and pattern of a script or an annotation resolves to, and the diagnostics of
+  severity error. Two members of the prelude count as the same when their name is the same. When anything differs, or
+  when the file names the symbol `xini.minor` (in a condition, a symbol reference or a script, whose result it cannot
+  compare without running it), the file is not changed and the command reports `XINI7162` with the first differences.
+  The counter-examples of the version contract are thus refused: a file whose `#if xini.minor == 0` selects a section
+  is never rewritten.
 - `--check` changes nothing and exits with status 1 when a file would change.
 - Later versions may add rewrites that the member table describes, such as a renamed member. Each rewrite is listed
   in the output before it is applied, and the proof covers it.
@@ -1386,6 +1606,13 @@ Built-in names first, because they are the reason for the core:
   constructor `enumMember`, each with the modifier `defaultLibrary`. Editors colour them like the user's own
   functions and methods.
 - **Find references** on a declaration in an intrinsic module lists the uses in the open workspace.
+- **Own names.** An own `clamp` or `List` is an item like any other: definition, hover, references and tokens lead to
+  the file's declaration, without `defaultLibrary`. At the declaration or the `use` the editor shows a hint: "hides
+  `xini.prelude::clamp` in this file". It is a hint of the editor and no diagnostic of a load. For the four check
+  functions it is the warning `XINI2814` instead.
+- **The path.** After `xini.prelude::` completion offers the members of the prelude at the file's version. Where an own
+  name hides a member, completion offers the own one by its name and the member by its path. `XINI1145` offers the quick
+  fix "write `xini.prelude::List`", and `XINI2203` between a declaration and a `use` offers "rename the import".
 - **Every version.** A file at version 1.0 gets the same answers, because its names resolve to the same declarations.
 
 For the library modules:
@@ -1402,8 +1629,8 @@ For the library modules:
 
 ### Diagnostics
 
-All new codes are errors, except the warning `XINI1422`. They lie in the blocks that the code table gives to their
-topic.
+All new codes are errors, except the warnings `XINI1422`, `XINI2814` and `XINI2815`. They lie in the blocks that the
+code table gives to their topic.
 
 | Code | Block | Message | Help |
 |---|---|---|---|
@@ -1415,12 +1642,15 @@ topic.
 | `XINI1142` | types | invalid facet `{facet}` for base type `{base}`: {detail} | the facets that apply to the base |
 | `XINI1143` | types | `{value}` does not satisfy `{facet}` of `{type}`; for a `secret` key: the value of secret key `{path}` does not satisfy `{type}` | the facet as declared; none for a `secret` key |
 | `XINI1144` | types | facet checks of this load exceeded their fixed budget of 16777216 steps | "check fewer or shorter values against `glob` facets" |
+| `XINI1145` | types | `{name}` is {a struct, an enum, an alias} of this file's scripts here, not the type of the prelude | "write `xini.prelude::{name}` for the built-in type"; a note at the declaration or the `use` |
 | `XINI1417` | includes | the include prefix `xini:` is reserved for the XINI standard library | at version 1.0 in 0.2.0, also "the standard library needs `#xini 1.1`" |
 | `XINI1418` | includes | unknown standard library module `xini:{id}` | "did you mean `xini:{close}`?" when one is close |
 | `XINI1419` | includes | unknown include prefix `{prefix}:` | "a host registers prefixes with `XiniLoader.Builder.includePrefix`"; the case and URL helps of the request table |
 | `XINI1420` | includes | malformed standard library request `{text}` | "write `xini:` and a module id in lower case, without an extension"; for a part: "include the module: `xini:{id}`" |
 | `XINI1421` | includes | standard library module `xini:{id}` failed its integrity check | "the XINI jar is damaged; replace it" |
 | `XINI1422` | includes | `xini:{id}` is always loaded; the include does nothing (lint `prelude-include`, warning) | "remove the include"; for a capability module: "declare `extern {id}` instead" |
+| `XINI2814` | script lints | `{name}` hides the check function `xini.prelude::{name}` (lint `shadowed-check`, warning) | "rename it, or call `xini.prelude::{name}` where the check is meant" |
+| `XINI2815` | script lints | `{name}` is declared and imported; the declaration is used (lint `import-clash`, warning, version 1.0 only) | "rename the import with `as`; from `#xini 1.1` on this is an error" |
 | `XINI3029` | execution | computed value of `{path}` does not satisfy `{facet}` of `{type}` (masked for a `secret` key as `XINI1143`) | the facet as declared |
 | `XINI7160` | command line | `{file}` has errors and was not migrated | "run `xini check {file}`" |
 | `XINI7161` | command line | cannot migrate `{file}` from version {m} to version {n} | the supported versions |
@@ -1432,10 +1662,16 @@ with the help "only the prelude of XINI declares intrinsics". The declared built
 diagnostic about a call, a method or a constant of the prelude is the code of 0.1.0, and now also has a note at the
 declaration.
 
+The rules for names reuse codes where the condition exists. `XINI2203` ("`{name}` is defined more than once") reports a
+declaration beside a `use` at 1.1. `XINI2203` and `XINI1122` are no longer raised for `List`, `clamp` and the other
+names of the prelude at 1.1, only for the primitive types. `XINI2208` reports a hidden constructor in a pattern.
+`XINI2513` is no longer raised for `xini.prelude`.
+
 `XINI0001` stays in `xini-syntax` (`XiniSyntaxCodes`). `XINI0008` is raised by the model, which resolves names; it
 is declared by `XiniSyntaxCodes` of `xini-syntax`, the enum of the version block, which every layer can reach.
 `XINI1131` and `XINI1140` are raised by the syntax layer (`XiniTypeSyntaxCodes`), the other type codes by the model
-(`XiniTypeCodes`), the include codes by the model's loader (`XiniIncludeCodes`), `XINI3029` by the runtime
+(`XiniTypeCodes`), the include codes by the model's loader (`XiniIncludeCodes`), the two script lints by the checker
+(`XiniScriptCodes`), `XINI3029` by the runtime
 (`XiniRuntimeCodes`) and the command-line codes by `XiniCliCodes`. `XINI1133` to `XINI1139` stay free for quantity
 types. The existing codes keep their meaning; only the texts of `XINI0001`, `XINI1131` and `XINI1417` gain the parts
 named above.
@@ -1449,6 +1685,11 @@ taken when this is built moves to the next free number of the same block, with t
   their members have the version 1.0, except the new `Any` (1.1), so a `#xini 1` file resolves every built-in name to
   its declaration and keeps its meaning. Declaring the built-ins changes no type, trap, cost or result. A prelude member
   added later is gated by its own version like every library member.
+- **The prelude grows without taking names.** A new member has the lowest rank, so a file that raises its header keeps
+  every name that it declares or imports (see Names of a file and names of the prelude). What that leaves open is a
+  matter of reading and not of loading: the reader of a raised file may know the new member and not the file's own.
+- **Own names for prelude names need 1.1.** A 1.0 file that declares `fn clamp` stays an error, also in later releases,
+  because 0.1.0 cannot load it.
 - **Version 1.1 gates the rest.** `enum` and `type` declarations, prefixed includes and every member of an included
   library module need `#xini 1.1`. In 0.1.0 the marker `#xini 1.1` is `XINI0001` (probed), so no 0.1.0 file uses
   any of it.
@@ -1459,6 +1700,7 @@ taken when this is built moves to the next free number of the same block, with t
     `XINI0029`, before and after the first section;
   - `type Port: u16 { min = 1 }` and `pub type X: u16 { min = 1 }` are `XINI1300` and `XINI1101`;
     `type Port: u16 = 5` is `XINI1300`;
+  - `fn clamp` and `struct List` are `XINI2203`, `unit List` is `XINI1122`, and `xini.prelude::clamp` is `XINI2513`;
   - `#include 'xini:units'` and `#include 'XINI:units'` are `XINI1417`; `acme:`, `ab:`, `a1:`, `Acme:` and `12:`
     requests are `XINI1401`, under `#include?` as well.
 
@@ -1466,6 +1708,19 @@ taken when this is built moves to the next free number of the same block, with t
   include requests; version 1.1 does the same, so no inactive line becomes an error. The one value that the marker
   itself changes is `xini.minor`, which states the version the file declares; `xini migrate` refuses a file that
   names it.
+- **Four lines about names are stricter at 1.1.** They load at 1.0 and concern only a file that has two meanings for one
+  name already. Version 1.1 is the first minor version and no release has it yet, so this is the last time that they can
+  be corrected without a new major version:
+  - a name that is declared and imported: 1.0 takes the declaration, 1.1 reports `XINI2203`;
+  - a `use` that brings a type in under the name of a primitive type: 1.0 ignores it where a type is written, 1.1
+    reports `XINI2203`;
+  - a `use` that brings a type in under the name of a prelude type, such as `use m::P as List;`: 1.0 ignores it where a
+    type is written and uses it in a struct literal, 1.1 uses it everywhere, or reports `XINI1145` in an annotation;
+  - the bare pattern `None` where `None` is imported: 1.0 binds it, 1.1 reports `XINI2208`.
+
+  An annotation `List<int>` in a file that does not run its scripts and declares a `struct List` is also `XINI1145` at
+  1.1. `xini migrate` refuses each of these files with `XINI7162` and names the line. No later minor version repeats
+  this.
 - **What an older file sees.** A file at 1.0 sees none of the new forms. Each use is an error whose help names the
   version to raise to. Nothing changes silently.
 - **Members added later** carry their version in the member table, or enter as an unfinished feature with a feature
@@ -1527,7 +1782,8 @@ taken when this is built moves to the next free number of the same block, with t
   is added, removed or renamed, no type rule changes, and every diagnostic keeps its code; diagnostics about a built-in
   gain a note at its declaration, which changes text, never whether a file loads. The prelude is not listed in the
   audit, so audits of 0.1.0 files are unchanged.
-- **Files.** No 0.1.0 file changes meaning. Every new form needs `#xini 1.1`, which 0.1.0 rejects. At version 1.0
+- **Files.** No 0.1.0 file changes meaning. Every new form needs `#xini 1.1`, which 0.1.0 rejects. A 1.0 file that
+  hides a check function, or declares and imports one name, gains a warning and keeps its result. At version 1.0
   every request keeps its 0.1.0 outcome: `xini:` is `XINI1417`, other prefixes are `XINI1401`, and one-letter drive
   prefixes are unchanged. A file at XINI level without a marker, and a file forced to XINI level, stays version 1.0.
 - **Mixed versions across releases.** A 0.2.0 load that mixes 1.0 and 1.1 files works as Versioning specifies. A
@@ -1541,7 +1797,8 @@ taken when this is built moves to the next free number of the same block, with t
 - **`INI-1`.** Untouched. An INI-level file has no marker and no version, so it has no version 1.1, no directive and
   no include. The new forms exist only at XINI level 1.1. The `INI-1` conformance corpus runs unchanged, and no
   expectation of it changes.
-- **Outputs.** Three texts change: `XINI0001` names `1.1` as the highest supported version, `XINI1131` names the kind
+- **Outputs.** The help texts about names change as described under Names of a file and names of the prelude. Apart from
+  them three texts change: `XINI0001` names `1.1` as the highest supported version, `XINI1131` names the kind
   of declaration (its text for `unit` is unchanged), and `XINI1417` gains a help line at version 1.0. None of them
   changes whether a file loads. `xini explain` lists the new codes.
 - **Java API.** Two methods on a builder that callers cannot implement, and one constant of the experimental enum
@@ -1592,6 +1849,10 @@ taken when this is built moves to the next free number of the same block, with t
   pattern has at most 256 Unicode scalar values, a value matched against it at most 4,096, a `one_of` at most 256
   elements, and all facet checks of one load share a fixed budget of 16,777,216 steps (`XINI1144`). A load with the
   library cannot exceed the limits that bound a load without it, plus that fixed facet budget.
+- **Own names give no rights.** A file that hides `assert` or any other function runs its own code under its own grant,
+  which it could do before under another name. The risk is a reader who trusts a familiar name, so the four check
+  functions are never hidden without a warning. A secret stays a secret: the taint of a script follows what it reads and
+  not the name of a function.
 - **Risky members.** XIP-0002 specifies how an author marks a member `unsafe` and how a use opts in. The mark states
   risk, never maturity, and an opt-in grants no authority. XIP-0001 marks no member. Maturity has its own lifecycle
   (XIP-0003).
@@ -1615,7 +1876,30 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `prelude/any/secret` | in a `secret` computed value the text of a list of secrets is masked in every view |
 | `prelude/resolve/capabilities` | with `extern clock;` granted, `clock::now()` resolves to `xini:clock`; without the declaration it keeps its 0.1.0 error |
 | `prelude/resolve/math` | at `#xini 1`, without an include, `sqrt` and `sin` on a `double` and `abs` on an `int` give the 0.1.0 values; each resolves to `xini:prelude` |
-| `prelude/resolve/no-shadowing` | a user `fn max` keeps its 0.1.0 error |
+| `prelude/names/own-function` | at 1.1, `fn clamp`, `pub fn clamp`, `const max` and `use m::f as clamp` load, and the bare name is the file's; `[1, 5].max()` is still `5` |
+| `prelude/names/own-type` | at 1.1, `struct List`, `pub struct Map`, `enum Result` and `type Value = int;` load, and the bare name is the file's in script code |
+| `prelude/names/data-type` | at 1.1, `unit List { .. }`, `enum Map { .. }` and `type Value: int { .. }` load and type a key |
+| `prelude/names/later-member` | with a test prelude member `Queue` at 1.2, a file with `struct Queue` gives the same result at 1.1 and at 1.2; without the struct the name is `XINI0008` at 1.1 |
+| `prelude/names/rank` | a local hides a declaration, a declaration hides the prelude; a `fn List` does not hide the type `List` |
+| `prelude/names/declared-and-imported` | at 1.1, `fn f` with `use m::f;` is `XINI2203` at the `use`; with `as` it loads; two `use` of one name are `XINI2203` |
+| `prelude/names/include-only` | a file that includes `shop` without a `use` has the built-in `List`; `shop::List` is the one of the module |
+| `prelude/names/path` | `xini.prelude::clamp(5, 1, 3)`, `::List<int>`, `::Some(1)`, `::u16::MAX` and `use xini.prelude::clamp as limit;` mean the built-in, also beside own declarations of the names |
+| `prelude/names/path-not-hidden` | a local `xini`, a `struct xini`, a section `[xini.prelude]` and an included `#module prelude` leave `xini.prelude::clamp` as it is |
+| `prelude/names/path-errors` | `xini.prelude::nope` is `XINI2201`, `xini.prelude::Option<int>` is `XINI2202` with the help `T?` |
+| `prelude/names/primitive` | each of the 30 names as `struct` and by `use` is `XINI2203`, as `unit` and `enum` it is `XINI1122`; `fn int()` loads |
+| `prelude/names/later-primitive` | with a test primitive type `regex` at 1.2, a file with `enum regex` gives the same result at 1.1 and at 1.2 |
+| `prelude/names/language-forms` | beside own `List`, `Map` and `Result`, the forms `[1]`, `["a": 1]`, `?`, `T?`, `for` and a `check` work on the built-in types |
+| `prelude/names/constructors` | `fn Some` hides the constructor: `Some(1)` calls it and the pattern `Some(x)` is `XINI2208`; `xini.prelude::Some(x)` works in both; `enum Slot { Some(int), None }` loads |
+| `prelude/names/pattern-word` | with a test constant `PI` at 1.2, `match 4 { PI => PI }` is `4` at 1.1 and at 1.2; the bare pattern `None` beside `use m::f as None;` is `XINI2208` at 1.1 |
+| `prelude/names/qualifier` | with a test type `Queue` at 1.2 and an included module `Queue`, `Queue::open()` calls the module at 1.1 and at 1.2 |
+| `prelude/names/annotation` | beside `struct List`, and after `use shop::List;`, the key `tags: List<string> = ["a"]` is `XINI1145` and `tags: xini.prelude::List<string> = ["a"]` loads; the same under `deny`, `text` and `allow` |
+| `prelude/names/check-functions` | `fn assert`, `use m::f as fail`, a parameter `todo` and a local `unreachable` are each `XINI2814`, at 1.0 the `use`, the parameter and the local; an own `clamp` and `debug` have no diagnostic |
+| `prelude/names/type-name` | `type_name()` of an own `struct List` in an unnamed file is `List`, of `[1]` beside it `List<int>` |
+| `prelude/names/messages` | a list passed for an own `List` is `XINI2301` with "found `xini.prelude::List<int>`" |
+| `prelude/names/export-source` | `Computed.SOURCE` is `XINI4106` for a key that calls an own `clamp` and writes the same key with the built-in one; beside `unit List` the built-in list is written by its path |
+| `prelude/names/v10` | at 1.0, `fn clamp` and `struct List` are `XINI2203` with the help `#xini 1.1`; `xini.prelude::clamp` is `XINI0008`; a name declared and imported gives the value of the declaration and `XINI2815` |
+| `prelude/names/example` | the four files of the example load with the values shown |
+| `prelude/methods/own-wins` | with a test member `Any.describe` at 1.2, a struct with its own `describe` gives the same result at 1.1 and at 1.2 |
 | `prelude/always-loaded/deny-file` | a `deny` file and an INI-level file load as in 0.1.0; the audit lists no intrinsic module |
 | `prelude/always-loaded/include` | `#include 'xini:prelude'` at 1.1 is the warning `XINI1422` and changes nothing; at 1.0 it is `XINI1417` |
 | `prelude/always-loaded/host-ceiling` | `scriptsForModule("xini.prelude", DENY)` with the load ceiling `allow`: `max(1, 2)` is `2` |
@@ -1680,7 +1964,9 @@ constants equal the sources; every example of the prelude gives the value in its
 
 No `INI-1` case changes. The `migrate` command is tested in `xini-cli`, among others with the two counter-examples of
 the version contract: a file whose `#if xini.minor == 0` selects a section is refused with `XINI7162`, and a file
-with `enum` and `type` lines in an inactive branch is raised and loads with the same warnings.
+with `enum` and `type` lines in an inactive branch is raised and loads with the same warnings. Each line that is
+stricter at 1.1 (see Versioning) is refused with `XINI7162`, and a file with an own `Queue` is raised over the test
+version that adds `Queue` without a change.
 
 ## Alternatives
 
@@ -1738,6 +2024,23 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
   the language.
 - **Parts side by side in one folder.** Twenty files in one list, and more with each release, hide what belongs
   together. Rejected for folders by topic.
+- **Names of the prelude that no file may use**, as in 0.1.0. A reader would know `clamp` without looking. Rejected:
+  every new member takes a name from all files that raise their header, so the library breaks files or stops growing.
+- **Fixed types and check functions, and only the other functions free.** Rejected: types are what the library adds
+  over the years, and `struct Queue` would fail in a raised file as soon as the prelude has a `Queue`. It also gives
+  the reader two classes of library names to learn.
+- **A closed list of fixed names as of 1.1, and new types only in modules that a file includes.** Nothing would break.
+  Rejected: it freezes the prelude for ever. A type that every script needs in ten years could never join it, and
+  nothing could undo that.
+- **A marker at the declaration**, `#[shadows(prelude)]`. The reader sees the intent. Rejected: a file that raises its
+  header would still fail until its author adds the marker, so the addition breaks it all the same.
+- **The declaration wins over a `use` without a message**, as in 0.1.0, or the `use` wins. Rejected: languages decide
+  it in both ways, so readers would guess. An error with `as` as the remedy leaves nothing to guess.
+- **An own `List` in scripts and the built-in one in annotations.** Rejected: one name would have two meanings in one
+  file.
+- **Only the numbers, `boolean` and `string` as primitive types.** Rejected: no file gains much from an own `date` or
+  `path`, and a value `2026-12-20` would have a type whose name can mean something else.
+- **New primitive types as fixed names.** Rejected: each would take a name, as `regex` would.
 - **`Any` as a supertype**, as `Object` in Java: `List<Any>`, conversion to it, casts back. Rejected: it brings
   subtyping into a language that has none, moves type errors from the load to the run, and makes every inference ask
   whether `Any` was meant. `Value` covers the dynamic case, and generic functions (XIP-0006) cover "for every type".
@@ -1766,12 +2069,25 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
   of the evaluator.
 - **Rust prelude.** "The *prelude* is the list of things that Rust automatically imports into every Rust program"
   ([`std::prelude`](https://raw.githubusercontent.com/rust-lang/rust/master/library/std/src/prelude/mod.rs)). XINI
-  takes a prelude that every file sees and that is ordinary source an editor opens. It avoids editions of the
-  prelude: a member enters by its version.
+  takes a prelude that every file sees and that is ordinary source an editor opens, and its rank: "Names in the prelude
+  can be shadowed by any other names" ([RFC 1560][rfc-1560]). Adding a trait still "can break existing code in a subtle
+  way", so the 2021 edition got a prelude of its own ([Edition Guide][rust-2021-prelude]). XINI avoids editions of the
+  prelude: a member enters by its version, and the methods of a file win over new ones.
+- **Starlark.** Programs may redefine the predeclared names, also at the top level of a module. It "may be confusing to
+  the reader", but it "permits names to be added to the predeclared block in later versions of the language" "without
+  breaking existing programs" ([spec][starlark-spec]). XINI takes the rule and the reason, and warns for the check
+  functions.
+- **Go.** Predeclared identifiers live in the universe block, outside every package, so a package may declare the same
+  name ([spec][go-spec]). Go 1.21 added the functions `min` and `max` ([release notes][go-1-21]). XINI takes the rank.
+  It avoids that even `int` can be redefined.
+- **Swift.** A type can hide the module of the same name, so that no qualified name reaches the module any more
+  ([SE-0491][se-0491]). XINI lets nothing hide `xini.prelude`.
 - **Java `java.lang`.** "Every compilation unit implicitly imports every public type name declared in the predefined
   package `java.lang`" ([JLS 7.3](https://docs.oracle.com/javase/specs/jls/se25/html/jls-7.html#jls-7.3)). XINI takes
   the one implicit module with real declarations, and one package of many source files; it avoids importing anything
-  beyond it.
+  beyond it. An own class `List` or `Record` is allowed in Java. When `Record` joined `java.lang`, files that got their
+  own `Record` by `import com.myapp.*` failed with "reference to Record is ambiguous" ([JEP 395][jep-395]). XINI gives
+  every import a higher rank than the prelude, also a glob (XIP-0021).
 - **Dhall.** The Prelude is imported by URL and protected by an appended SHA-256 hash, and an implementation "MUST fail
   and alert the user if hash verification fails" ([imports][imports]). XINI takes the hash check and the failure without
   fallback, and makes them internal. It avoids network imports and a hash in every file.
@@ -1784,8 +2100,8 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
 - **Swift `@available`.** `introduced` records the first version of a declaration. An `obsoleted` declaration "can no
   longer be used", and for `renamed` "the compiler displays the new name" in the error
   ([Attributes](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/ReferenceManual/Attributes.md)).
-  XINI takes `introduced` as the member version and the renamed hint as input for `xini migrate`. It avoids
-  `obsoleted`: members are never removed.
+  XINI takes `introduced` as the member version and the renamed hint as input for `xini migrate`. It allows `obsoleted`
+  only at a new major version.
 - **Rust editions and `unsafe`.** Editions are opt-in per crate, and crates of different editions "must seamlessly
   interoperate" ([Edition Guide][edition-guide]). `unsafe` opens a block that unlocks a fixed set of operations, and it
   "doesn't turn off the borrow checker or disable any of Rust's other safety checks" ([The Book][the-book]). XINI takes
@@ -1797,6 +2113,13 @@ with `enum` and `type` lines in an inactive branch is raised and loads with the 
 [imports]: https://raw.githubusercontent.com/dhall-lang/dhall-lang/master/standard/imports.md
 [spec]: https://raw.githubusercontent.com/cue-lang/cue/master/doc/ref/spec.md
 [edition-guide]: https://raw.githubusercontent.com/rust-lang/edition-guide/master/src/editions/index.md
+[rfc-1560]: https://raw.githubusercontent.com/rust-lang/rfcs/master/text/1560-name-resolution.md
+[rust-2021-prelude]: https://raw.githubusercontent.com/rust-lang/edition-guide/master/src/rust-2021/prelude.md
+[starlark-spec]: https://raw.githubusercontent.com/bazelbuild/starlark/master/spec.md
+[go-spec]: https://raw.githubusercontent.com/golang/go/master/doc/go_spec.html
+[go-1-21]: https://raw.githubusercontent.com/golang/website/master/_content/doc/go1.21.md
+[se-0491]: https://raw.githubusercontent.com/swiftlang/swift-evolution/main/proposals/0491-module-selectors.md
+[jep-395]: https://openjdk.org/jeps/395
 [the-book]: https://raw.githubusercontent.com/rust-lang/book/main/src/ch20-01-unsafe-rust.md
 
 ## Open questions
@@ -1810,6 +2133,8 @@ None. The questions of the draft are settled, and the design above states the an
 - **`#xini 1` files in the editor** get definition, hover, completion and semantic tokens from the prelude.
 - **One prelude text or several:** one module, many parts, in folders.
 - **A root for all types:** `Any` declares what every value has; it is no supertype. Every built-in type is declared.
+- **Names.** The prelude has the lowest rank and takes no name from a file. Only the 30 names of the primitive types
+  are fixed. This replaces the first rule of this proposal, by which no item could have a name of the prelude.
 - **Intrinsics** are the start: each names its reason, and those that only wait for the language move into XINI.
 - **`#[intrinsic]`** takes no argument, and `count()` returns `Q::Base`.
 - **XIP-0004 and XIP-0005** land in 0.2.0 together with this proposal. The modules of the library are parsed with

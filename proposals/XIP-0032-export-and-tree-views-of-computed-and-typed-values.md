@@ -135,6 +135,12 @@ at most one module. The export fails with the new error `XINI4106` naming the ke
 checks its own output: it parses the flattened text and resolves every name of every kept script; a name it cannot
 resolve is a `BUG` (`XINI4106` is the expected failure, an unresolved name is not).
 
+**Names keep their meaning.** In one load, a file may have its own `fn clamp` or `unit List`, while another file uses
+the one of the prelude (XIP-0001). Where the written text declares a name of the prelude, each kept script and
+annotation that means the built-in one is written with its path, `xini.prelude::clamp`. Two files that declare one name
+for two things cannot share one text: the export is `XINI4106` and names both declarations. The check of the output
+also compares what each name resolves to.
+
 With `EVALUATE` and `OMIT`, functions, checks and blocks are left out as today: the output holds values only.
 
 ### D. `XiniValue.toString()`
@@ -180,7 +186,7 @@ The number is provisional.
 
 | Code | Severity | Message | Help |
 |---|---|---|---|
-| `XINI4106` | error | the script of `{path}` refers to module `{module}`, which a flattened file cannot hold | "export with `Computed.EVALUATE` or `OMIT`, or move the item into this file" |
+| `XINI4106` | error | the script of `{path}` refers to module `{module}`, which a flattened file cannot hold; or: `{name}` is declared in `{file}` and in `{file}` | "export with `Computed.EVALUATE` or `OMIT`, or move the item into this file" |
 
 `XINI4106` is declared in `XiniExportCodes` of `xini-store`, after `XINI4105`.
 
@@ -227,6 +233,7 @@ view in line with it. The conformance expectation `export/ini-file` already pins
 | `export/computed-source-tree` | under `text`, `toTree(SOURCE)` gives `"${ self.twice(self.base) }"` |
 | `export/computed-source-reload` | the flattened `SOURCE` export of the file above contains `fn twice` and loads to the same values |
 | `export/computed-source-module` | a script naming another module is `XINI4106` |
+| `export/computed-source-names` | one file declares `fn clamp`, another calls the built-in: the text holds the function and `xini.prelude::clamp`, and loads to the same values; two files with different `fn clamp` are `XINI4106` |
 | `export/value-text` | `toString()` of each value kind gives its XINI literal; a secret gives `***`; a script gives no source |
 | `export/library-preset` (with XIP-0001) | a preset value appears with origin `xini:http_server@1.1` |
 

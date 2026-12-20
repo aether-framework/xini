@@ -80,6 +80,9 @@ corrected cleanly, because the set is a property of the language version.
   every version 1.M with M > N, wherever it was valid. A new form of a minor version uses a word that is already
   reserved, or a contextual word that is a keyword only in the position of the new form (as `unit` is a keyword
   only at the start of a line). Java added `var`, `record`, `yield`, `sealed` and `permits` the same way (JLS §3.9).
+- **The library reserves no word.** The names of the prelude are ordinary names with the lowest rank, and a file may
+  use each of them for its own items (XIP-0001). The only fixed names beside the words of this proposal are those of
+  the primitive types, a closed set.
 - **A reserved word leaves its class only by a proposal.** It is claimed by a proposal that gives it a meaning,
   becomes guiding, or is released as a name. Releasing is the only change that makes text valid that was invalid; it
   happens at a minor version and never the other way round.
