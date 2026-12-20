@@ -4,10 +4,10 @@
 //!
 //! Arithmetic never mixes two of them; [numeric::to] converts from one to another. `+`, `-`, `*`, the prefix `-` and
 //! the division of the smallest signed value by `-1` trap with `XINI3001` when the result does not fit the type.
-//! `/` and `%` by `0` trap with `XINI3002`. A shift by a negative number of places, or by at least as many places as the
-//! type has bits, traps with `XINI3003`. `+%`, `-%` and `*%` wrap around, `+|`, `-|` and `*|` stop at the nearest limit, and
-//! neither traps. A shift never traps for lost bits: they are dropped. The methods whose names begin with `checked_`
-//! return `None` where an operator would trap.
+//! `/` and `%` by `0` trap with `XINI3002`. A shift by a negative number of places, or by at least as many places as
+//! the type has bits, traps with `XINI3003`. `+%`, `-%` and `*%` wrap around, `+|`, `-|` and `*|` stop at the nearest
+//! limit, and neither traps. A shift never traps for lost bits: they are dropped. The methods whose names begin with
+//! `checked_` return `None` where an operator would trap.
 //!
 //! @author Erik Pförtner
 

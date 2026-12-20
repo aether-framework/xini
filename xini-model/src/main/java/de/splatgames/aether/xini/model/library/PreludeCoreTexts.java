@@ -104,9 +104,8 @@ script {
 
         /// Returns the name of the type of the value, such as `int` or `List<string>`.
         ///
-        /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`. \
-Diagnostics
-        /// leave the module out.
+        /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`.
+        /// Diagnostics leave the module out.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///

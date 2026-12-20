@@ -302,9 +302,9 @@ script {
 #module xini.prelude
 //! A moment.
 //!
-//! It is a day and a time with the distance to UTC, and `clock::now()` returns one. The earlier moment
-//! is the smaller value, whatever the offsets. Two values of one moment with different offsets are not equal, and the
-//! one with the later local time is the greater.
+//! It is a day and a time with the distance to UTC, and `clock::now()` returns one. The earlier moment is the
+//! smaller value, whatever the offsets. Two values of one moment with different offsets are not equal, and the one with
+//! the later local date and time is the greater.
 //!
 //! @author Erik Pförtner
 

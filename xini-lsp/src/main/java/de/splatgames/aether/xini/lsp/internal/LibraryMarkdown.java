@@ -92,9 +92,6 @@ public final class LibraryMarkdown {
     private static final Pattern SEE = Pattern.compile("(?m)^@see[ \\t]++(" + NAME + ")[ \\t]*+$");
 
     /**
-     * A line that starts a tag.
-     */
-    /**
      * The start of a web address in a name, which a viewer could turn into a link of its own: the colon behind a
      * scheme and the dot behind {@code www}.
      */
