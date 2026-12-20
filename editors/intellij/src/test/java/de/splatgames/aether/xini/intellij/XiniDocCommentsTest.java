@@ -28,6 +28,7 @@ import java.util.concurrent.CancellationException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -197,10 +198,31 @@ class XiniDocCommentsTest {
                 }
                 """;
 
-        assertEquals(Arrays.asList("1.0", "1.1", null, null), XiniDocComments.scan(text, true, () -> { }).stream()
+        assertEquals(Arrays.asList("1.0", "1.1", null, null), XiniDocComments.scan(text, true, null, () -> { }).stream()
                 .map(XiniDocComments.Comment::since).toList());
-        assertEquals(Arrays.asList(null, null, null), XiniDocComments.scan(text, false, () -> { }).stream()
+        assertEquals(Arrays.asList(null, null, null), XiniDocComments.scan(text, false, null, () -> { }).stream()
                 .map(XiniDocComments.Comment::since).toList());
+    }
+
+    @Test
+    @DisplayName("the comment of a file takes the version of its module, a declaration does not")
+    void inheritsTheVersionOfTheModule() {
+        final String plain = "#xini 1\n//! File.\nscript {\n  /// Function.\n  fn f();\n}\n";
+        final String own = "#xini 1\n#![stable(version = \"1.4\")]\n//! File.\n";
+
+        assertEquals(Arrays.asList("1.0", null), XiniDocComments.scan(plain, true, "1.0", () -> { }).stream()
+                .map(XiniDocComments.Comment::since).toList());
+        assertEquals(List.of("1.4"), XiniDocComments.scan(own, true, "1.0", () -> { }).stream()
+                .map(XiniDocComments.Comment::since).toList());
+    }
+
+    @Test
+    @DisplayName("the version of a module is read from its header only")
+    void readsTheVersionOfAModule() {
+        assertEquals("1.0", XiniDocComments.version("#xini 1\n\n#![stable(version = \"1.0\")]\n//! File.\n"));
+        assertNull(XiniDocComments.version("#xini 1\n//! File.\nscript {\n#![stable(version = \"1.0\")]\n}\n"));
+        assertNull(XiniDocComments.version("a = 1\n#![stable(version = \"1.0\")]\n"));
+        assertNull(XiniDocComments.version(""));
     }
 
     @Test
@@ -211,7 +233,8 @@ class XiniDocCommentsTest {
                 + "  const B = \"\"\"\n \\{ 1 } \"\"\";\n}\ncheck c = 1 < 2\n";
         for (int end = 0; end <= text.length(); end++) {
             final int length = end;
-            for (final XiniDocComments.Comment comment : XiniDocComments.scan(text.substring(0, end), true, () -> { })) {
+            for (final XiniDocComments.Comment comment : XiniDocComments.scan(text.substring(0, end), true, null,
+                    () -> { })) {
                 assertTrue(comment.start() < comment.end() && comment.end() <= length, comment.toString());
                 assertTrue(comment.ownerStart() < 0 || comment.end() < comment.ownerStart()
                         && comment.ownerStart() < comment.ownerEnd() && comment.ownerEnd() <= length,
@@ -225,7 +248,7 @@ class XiniDocCommentsTest {
     void canBeCancelled() {
         final String text = "script {\n" + "fn f() { 1 }\n".repeat(1000) + "}\n";
 
-        assertThrows(CancellationException.class, () -> XiniDocComments.scan(text, false, () -> {
+        assertThrows(CancellationException.class, () -> XiniDocComments.scan(text, false, null, () -> {
             throw new CancellationException();
         }));
     }
@@ -265,7 +288,7 @@ class XiniDocCommentsTest {
      */
     @NotNull
     private static List<String> found(@NotNull final String text, final boolean library) {
-        return XiniDocComments.scan(text, library, () -> { }).stream()
+        return XiniDocComments.scan(text, library, null, () -> { }).stream()
                 .map(comment -> text.substring(comment.start(), comment.end())).toList();
     }
 
@@ -277,7 +300,7 @@ class XiniDocCommentsTest {
      */
     @NotNull
     private static List<String> owners(@NotNull final String text) {
-        return XiniDocComments.scan(text, true, () -> { }).stream().map(comment -> comment.ownerStart() < 0 ? "-"
+        return XiniDocComments.scan(text, true, null, () -> { }).stream().map(comment -> comment.ownerStart() < 0 ? "-"
                 : text.substring(comment.ownerStart(), comment.ownerEnd())).toList();
     }
 }

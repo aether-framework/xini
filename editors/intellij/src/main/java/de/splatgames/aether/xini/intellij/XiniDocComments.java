@@ -146,22 +146,43 @@ final class XiniDocComments {
      * @param text complete text of a XINI file
      * @param library whether the file is a text of the XINI library, whose header may have {@code //!} comments
      *        and whose attributes may state a version
+     * @param inherited version of the module the file belongs to, for the comment of a file that states none itself, or
+     *        {@code null} for none
      * @param checkpoint called again and again while reading; what it throws ends the work
      * @return the comments in the order of the text
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if {@code text} or {@code checkpoint} is {@code null}
      */
     @NotNull
     static @Unmodifiable List<Comment> scan(@NotNull final CharSequence text, final boolean library,
-                                            @NotNull final Runnable checkpoint) {
+                                            @Nullable final String inherited, @NotNull final Runnable checkpoint) {
         final XiniDocComments reader = new XiniDocComments(Objects.requireNonNull(text, "text"), library);
         reader.read(Objects.requireNonNull(checkpoint, "checkpoint"));
         final List<Comment> comments = new ArrayList<>(reader.found.size());
         for (final Found comment : reader.found) {
             // The first comment of the header speaks for the file.
-            final String since = comment.head && comments.isEmpty() ? reader.fileSince : comment.since;
+            final String own = reader.fileSince == null ? inherited : reader.fileSince;
+            final String since = comment.head && comments.isEmpty() ? own : comment.since;
             comments.add(new Comment(comment.start, comment.end, comment.ownerStart, comment.ownerEnd, since));
         }
         return List.copyOf(comments);
+    }
+
+    /**
+     * Returns the version since which a library file is stable, as its header states it.
+     *
+     * @param text complete text of the file; only its header is read
+     * @return the version, or {@code null} when the header states none
+     * @throws NullPointerException if {@code text} is {@code null}
+     */
+    @Nullable
+    static String version(@NotNull final CharSequence text) {
+        final XiniDocComments reader = new XiniDocComments(Objects.requireNonNull(text, "text"), true);
+        reader.skipMark();
+        while (reader.header && reader.fileSince == null && reader.frames.isEmpty()
+                && reader.position < reader.text.length()) {
+            reader.readLine();
+        }
+        return reader.fileSince;
     }
 
     /**

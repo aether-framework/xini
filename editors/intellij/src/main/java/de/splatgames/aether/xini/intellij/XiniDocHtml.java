@@ -952,7 +952,8 @@ final class XiniDocHtml {
             this.position += length;
             this.flush();
             while (length > 0) {
-                if (closes && this.openers[italic] > this.openers[bold] && this.close(italic, "i")) {
+                if (closes && (length != 2 || this.openers[bold] < 0)
+                        && this.openers[italic] > this.openers[bold] && this.close(italic, "i")) {
                     length--;
                 } else if (closes && length > 1 && this.close(bold, "b")) {
                     length -= 2;

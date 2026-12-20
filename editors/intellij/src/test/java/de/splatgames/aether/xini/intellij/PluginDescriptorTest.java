@@ -137,6 +137,8 @@ class PluginDescriptorTest {
             "syntaxHighlighter, factoryClass, XiniLibraryHighlighterProvider",
             "psi.referenceContributor, implementation, XiniLibraryReferences",
             "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
+            "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
+            "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
             "lang.foldingBuilder, implementationClass, XiniLibraryFolding"})
     @DisplayName("the library extensions name their classes")
     void libraryExtensions(final String tag, final String attribute, final String type) throws Exception {
