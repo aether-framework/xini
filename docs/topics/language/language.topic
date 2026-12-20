@@ -7,7 +7,7 @@
     <web-summary rel="summary"/>
     <section-starting-page>
         <title>Language reference</title>
-        <description>Look up what a XINI file means, rule by rule, each backed by a conformance case.</description>
+        <description>Look up what a XINI file means, rule by rule, with examples from the conformance suite.</description>
         <spotlight>
             <a href="language-levels.topic" type="start"
                summary="Find out whether a file is read as INI or XINI, and what an INI file keeps.">Language levels and INI-1</a>

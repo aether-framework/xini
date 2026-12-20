@@ -10,7 +10,7 @@
     <term name="language level">The grammar a file is read with: plain INI or XINI.</term>
     <term name="loader">The object that loads configurations, all with the same options.</term>
     <term name="modifier">A keyword before a key or a section that changes how it may be overridden, read or written.</term>
-    <term name="module name">The name a file gives itself so that other files can include it by that name.</term>
+    <term name="module name">The name a file gives itself with #module, which grants, scripts and quantity types use to refer to it.</term>
     <term name="path">The full name of a key or a section, made of its section names and its key name.</term>
     <term name="quantity">A number together with a unit of its quantity type, such as a length or a mass.</term>
     <term name="quantity type">A kind of measure that a file declares, with its base unit and the units derived from it.</term>
