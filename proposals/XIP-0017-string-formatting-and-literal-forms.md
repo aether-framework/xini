@@ -66,7 +66,7 @@ grace = 1h30m
 | Format specifications `\{expr:spec}` | script mode, inside `"..."` and `"""` | preview feature `scripts.format_specs` |
 | Raw strings with hash delimiters | script mode only | preview feature `scripts.raw_strings` |
 | Byte strings `b"..."` | script mode only, needs `bytes` of XIP-0015 | preview feature `scripts.byte_strings` |
-| Lint `duration-spelling` | data level, values without a declared type | stable, every language version |
+| Lint `duration-spelling` | data level, values without a declared type | stable, from the language version of its release |
 | Better help for `XINI1102` and `XINI2211` | both levels | stable, every language version |
 
 Width suffixes are not proposed (see Alternatives).
@@ -209,7 +209,8 @@ At stabilization `XINI8170`-`XINI8173` take the next free codes of the script sy
   `XINI2114` in 0.1.0. A hashed raw string is recognised at the `#` that `XINI2004` reports today, a byte string at
   a name `b` that a string follows without a blank. `scripts.byte_strings` also needs the feature that brings
   `bytes` (XIP-0015); without it the literal has no type and is `XINI0228` naming that feature.
-- **The lint** is a warning at every language version. It adds no meaning; a file that loads keeps loading.
+- **The lint** applies to files that declare the language version of the release that adds it, or a later one
+  (XIP-0003). It adds no meaning; a file that loads keeps loading.
 
 ## Compatibility
 
@@ -218,7 +219,7 @@ At stabilization `XINI8170`-`XINI8173` take the next free codes of the script sy
   script, `XINI2201` for `b"..."`. Their expectations change to `XINI0228` only, as XIP-0003 requires of
   recognised forms.
 - At data level nothing changes meaning: hashed raw strings do not exist there, and `#'x'#` stays text.
-- The lint adds a warning to files such as `respawn = 1m30s`; they load as before, with the same values.
+- The lint adds a warning to files of its version such as `respawn = 1m30s`; they load with the same values.
 - `INI-1` is untouched: an INI-level file has no scripts and no lints of this kind, and its text means what it
   meant.
 
@@ -287,8 +288,9 @@ At stabilization `XINI8170`-`XINI8173` take the next free codes of the script sy
 
 ## Open questions
 
-1. **Pull the lint forward.** The lint and the two helps change no meaning and could ship in a 0.1.x or 0.2.0
-   release alone. Default: ship them with the first release that has room, independent of the preview features.
+1. **Pull the lint forward.** The lint and the two helps change no meaning and could ship alone in 0.2.0, the
+   first release with a version that the lint can have. Default: ship them with the first release that has room,
+   independent of the preview features.
 2. **Byte strings at data level.** Default: none; a data-level `bytes` value is base64 text, as XIP-0015 specifies.
 3. **Specifications for temporal values** (`\{d:%Y-%m}`). Default: no; temporal values keep their canonical
    ISO text, and a pattern language is a separate proposal.

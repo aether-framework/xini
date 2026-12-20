@@ -326,18 +326,16 @@ wins:
 2. the methods of the traits of user files that `S` implements, for each trait that the file sees by name: declared in
    the file or imported with `use`;
 3. the methods of the library: those of the library traits (`xini.*`) that the file sees by name, the built-in methods
-   of `S`, and the members of `Any`. The method that arrived in the lowest version wins. With equal versions a trait
-   comes before the type, and `Any` is last.
+   of `S`, and the members of `Any`. The one that was available for `S` first wins. For a trait that is the later of two
+   versions, that of the method and that of the library's impl for `S`; for an impl of a user it is that of the method.
 
-This is the rank of names of XIP-0001: what a file declares or imports comes before what the library brings, and an
-older member of the library before a later one. A file of a host-prefix module counts as a user file.
+This is the rank of names of XIP-0001, which also says why the library has no ties. A file of a host-prefix module
+counts as a user file.
 
-Two traits of user files that `S` implements with a method of the same name make the call `XINI8038`, listing both. So
-do two library traits whose methods arrived in one version; a raised file cannot meet that, because an older method
-wins. The qualified form always works and needs no `use`: `Listener::listen_port(h)`,
-`acme.net::Listener::listen_port(h)`. Its first argument is the receiver. A built-in method has the same form, with its
-type in front, so it can be called where a trait hides it: `string::len(s)`, `xini.prelude::Section::keys(s)`. In 0.1.0
-`string::len(s)` is `XINI2208` (probed).
+Two traits of user files that `S` implements with a method of the same name make the call `XINI8038`, listing both. The
+qualified form always works and needs no `use`: `Listener::listen_port(h)`, `acme.net::Listener::listen_port(h)`. Its
+first argument is the receiver. A built-in method has the same form, with its type in front, so it can be called where a
+trait hides it: `string::len(s)`, `xini.prelude::Section::keys(s)`. In 0.1.0 `string::len(s)` is `XINI2208` (probed).
 
 In a generic body, `x.name(args)` with `x: T` looks only at the methods that the bounds of `T` provide, in the same
 order: traits of user files, then the library traits, the methods of a built-in bound and the members of `Any`, which
@@ -358,7 +356,7 @@ way in which an addition can meet a user's name has a rule:
 | an impl of a library trait for a built-in type | a trait of a user file with a method of the name | the user's trait wins (place 2 before 3) |
 | a method with a default body to a library trait | an impl of that trait | the type gets the method; the impl stays complete |
 | the same | a method, a field or a user's trait with the name | the file's wins; `Trait::name(x)` is the new one |
-| the same | a call of a library method of the name | the older method wins |
+| the same, or an impl of a library trait | a call of a library method of the name | the method that was available first wins |
 | a trait to a library module | a trait of the same name | nothing: a trait is seen only after a `use`, and by a glob it ranks below the file's |
 | a bound | a trait or a type of the same name | nothing: the file's name wins |
 
@@ -720,8 +718,9 @@ scripts.traits for` the running release line, and the host grants the feature.
 | `traits/call/later-built-in` | with a test method `string.shout` at 1.2, a file whose trait gives `shout` to `string` has the same result at 1.1 and at 1.2; the same for a trait bound beside `integer` in a generic body |
 | `traits/call/library-trait` | with a test library trait that gains an impl for `u16` at 1.2, a user trait with a method of the same name keeps the call; the same for a new library trait behind a glob |
 | `traits/call/library-trait-grows` | with a test library trait that gains `label` with a default body at 1.2: an impl without it loads at 1.1 and at 1.2; an own method `label`, a field `label`, a user trait with `label` and an older library method `label` keep their calls; `Trait::label(x)` is the new one |
+| `traits/call/library-impl-later` | a test library trait has `label` since 1.1, `string` gets a built-in `label` at 1.2 and the library's impl of the trait at 1.3: `s.label()` is the built-in one at 1.2 and at 1.3 |
 | `traits/generic/later-bound` | with a test bound `hashable` at 1.2, a file with its own `trait hashable` and `T: hashable` has the same result at 1.1 and at 1.2 |
-| `traits/call/ambiguous` | two imported traits with the same method for one type: `XINI8038`; the qualified calls load |
+| `traits/call/ambiguous` | two imported traits of user files with the same method for one type: `XINI8038`; the qualified calls load |
 | `traits/call/no-dyn` | `x: Listener`, `List<Listener>`, `dyn Listener` are `XINI8037`, `XINI8037`, `XINI2105` |
 | `traits/call/dispatch` | a generic function called with two types runs each type's impl; the result of each call is pinned |
 | `traits/cost/call` | a call through a bound charges the same steps and depth as the equivalent direct call; the step count of a fixed program is pinned |

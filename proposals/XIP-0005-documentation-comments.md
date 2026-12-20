@@ -745,8 +745,8 @@ maintainer's approval of the row:
   documents what it always claimed to document.
 - **A file read by 0.1.0.** `#xini 1.1` is `XINI0001` in 0.1.0, so no 0.1.0 load sees a doc comment at the data level.
 - **Tags and options added later** arrive with a language version. A file at a lower version gets `XINI0123` for
-  them, with the help "`@{tag}` needs `#xini {n}`". Lints added later follow the lint rules of the command line;
-  they never change a load.
+  them, with the help "`@{tag}` needs `#xini {n}`". Lints added later apply from their version on
+  (XIP-0003); they never change a load.
 
 ## Compatibility
 

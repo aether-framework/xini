@@ -133,9 +133,9 @@ same one.
 | experimental | It may change incompatibly or disappear in the next release line, without replacement: try it, do not depend on it. |
 | preview | It is complete and expected to become stable, but it may still change incompatibly in the next release line, and each change is listed in the release notes. |
 | stable | It is part of a language version and keeps its meaning for every file that declares that version. |
-| deprecated | It still works and warns. It is removed only in a new major version, and only for files that declare that major version. |
+| deprecated | It still works and warns, from the language version of the deprecation on. It is removed only in a new major version, and only for files that declare that major version. |
 | withdrawn (end) | It was dropped before it became stable; naming it is an error that says when and why. |
-| removed (end) | It was deprecated and is gone from the files that declare a new major version; naming it there is an error that says when and why. A file that declares an older major version still sees it deprecated, for as long as the release supports that major version. |
+| removed (end) | It was deprecated and is gone from the files that declare a new major version; naming it there is an error that says when and why. A file that declares an older major version keeps it, for as long as the release supports that major version. |
 
 The allowed moves are:
 
@@ -249,9 +249,9 @@ not support it" to "write `#feature preview <name> for <release line>`". **`#uns
 proposal gives it no function.
 
 **`#experimental`** is the most natural wrong spelling and is not reserved. In 0.2.0 it joins the aliases of the
-near-miss lint `XINI0230` (`directive-near-miss`), which then says "this line is a comment; did you mean the
-directive `#feature`?". The line stays a comment: a warning, not an error, because 0.1.0 loads such a file without a
-diagnostic.
+near-miss lint `XINI0230` (`directive-near-miss`), for files at version 1.1 or later (see Versioning). It then
+says "this line is a comment; did you mean the directive `#feature`?". The line stays a comment: a warning, not an
+error. In a file at 1.0 the lint suggests what it suggests in 0.1.0, so `#experimental` has no diagnostic there.
 
 ### Checking a `#feature` line
 
@@ -905,6 +905,10 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
 
 ## Versioning
 
+- **Lints have a version.** Every lint, and every widening of one, has a language version. It applies only to files that
+  declare this version or a later one. So a new release adds no warning to an unchanged file, and a build with
+  `--werror` that passes keeps passing. A deprecation widens the lint `deprecated-feature`, so it has a version too. In
+  an older file the editor may show a hint.
 - **The directive needs no new version.** `#feature` works at every language version from 1.0 on. Its name is an error
   at 1.0 in 0.1.0 (`XINI0221`), so giving it a function changes no file that 0.1.0 loads. This is the purpose of the
   reservation: the lifecycle arrives without spending a language version number.
@@ -924,7 +928,8 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
   lowest version for files that enable it. A stable feature belongs to the language version of the release that
   stabilized it; a file uses it by declaring that version, with no `#feature` line.
 - **Removal and major versions.** A removed feature is gone only for files that declare the major version that
-  removed it. A `#xini 1` file sees it deprecated, with `XINI0009`, in every release that supports major version 1.
+  removed it. A file of an older major version keeps it in every release that supports that version, with `XINI0009`
+  from the version of the deprecation on.
 - **Members added later.** A library member enters at preview or experimental with a feature name, or at stable with
   a language version (XIP-0001). Its gate is the feature or the version accordingly; the version gate is checked
   first.
@@ -940,13 +945,13 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
   cases; 0.1.0 must not ship without it.
 - **`INI-1`.** Untouched. An INI-level file has no directives and no feature forms, so `#feature` is a comment there
   as every `#` line is (probed). No `INI-1` case and no frozen expectation changes.
-- **Outputs in 0.2.0.** The help of `XINI0221` for `#preview` changes, and `#experimental` gains the near-miss
-  warning `XINI0230`. `xini explain` lists the new codes. Nothing else that 0.1.0 prints changes.
+- **Outputs in 0.2.0.** The help of `XINI0221` for `#preview` changes, and at version 1.1 `#experimental` gets
+  the near-miss warning `XINI0230`. `xini explain` lists the new codes. Nothing else that 0.1.0 prints changes.
 - **Outputs as policy, in every later release.** Two kinds of change follow from this design and are not breaking.
   A new unfinished feature turns the error of its forms into `XINI0228`: the text was an error and stays one, only
-  its code, message and help change (for `[[servers]]` from `XINI1211` to `XINI0228`). A deprecation adds the warning
-  `XINI0009` to unchanged files that use the feature; it is a lint and can be lowered. Neither ever turns an error
-  into success or a success into an error.
+  its code, message and help change (for `[[servers]]` from `XINI1211` to `XINI0228`). A deprecation brings the warning
+  `XINI0009` to files that declare its version and use the feature; it is a lint and can be lowered. Neither ever turns
+  an error into success or a success into an error.
 - **Java API.** Four methods on a builder callers cannot implement; one method on `XiniFile`, which is
   `@ApiStatus.NonExtendable`; one method and one record on the experimental `XiniAudit`; two new types, one
   annotation and one static method. No signature changes. One method changes behaviour: `XiniLoader.Builder.build()`
@@ -1007,7 +1012,7 @@ grammar rejects. The area `test` never appears in a shipped table.
 | `lifecycle/directive/ini-level` | a `.ini` file with `#feature preview test.preview for 9.9` and the test form loads; the line is a comment and the form keeps its `INI-1` meaning |
 | `lifecycle/directive/version` | `#xini 1` with a feature whose lowest version is 1.1 is `XINI0008` at the line |
 | `lifecycle/directive/preview-reserved` | `#preview x` is `XINI0221` with the help "write `#feature preview <name> for <release line>`" |
-| `lifecycle/directive/experimental-near-miss` | `#experimental x` is the warning `XINI0230` suggesting `#feature`, and the file loads |
+| `lifecycle/directive/experimental-near-miss` | at 1.1, `#experimental x` is the warning `XINI0230` suggesting `#feature`, and the file loads; at 1.0 it has no diagnostic |
 | `lifecycle/binding/other-line` | `for 9.8` is `XINI0224`; the help differs for same stage, other stage, stable, withdrawn |
 | `lifecycle/binding/newer-line` | `for 9.10` is `XINI0224` with "written for XINI 9.10", for a known and for an unknown name |
 | `lifecycle/binding/old-line-typo` | `test.previwe for 9.8` is `XINI0223`, not `XINI0224` |
@@ -1030,8 +1035,8 @@ grammar rejects. The area `test` never appears in a shipped table.
 | `lifecycle/members/preview-unit` | a preview unit of a stable type written without the line is `XINI0228`, also when the file includes the module |
 | `lifecycle/members/version-first` | a `#xini 1` file naming a preview member of a 1.1 module is `XINI0008`, not `XINI0228` |
 | `lifecycle/members/preview-edition` | a file with the line gets the preview edition; a file without it gets the stable one; with no stable edition, the include is `XINI0228` |
-| `lifecycle/deprecated/warning` | a deprecated test member is `XINI0009` with its successor |
-| `lifecycle/deprecated/major` | `test.removed` in a `#xini 1` file is `XINI0009`, not an error |
+| `lifecycle/deprecated/warning` | a test member deprecated at 1.1 is `XINI0009` with its successor in a 1.1 file, and has no diagnostic in a 1.0 file |
+| `lifecycle/deprecated/major` | `test.removed`, deprecated at 1.1 and removed at 2.0, is `XINI0009` in a `#xini 1.1` file, not an error |
 | `lifecycle/audit/requests` | the audit lists every `#feature` line with stage, release line and outcome, including a malformed line with null components and a line beyond the limit as `REJECTED`; `XiniFile.features()` lists the enabled names |
 | `lifecycle/migrate/graduated` | with `test.stable` requested `for 9.8`, `xini migrate --to 1.1` removes the line and its proof passes |
 
