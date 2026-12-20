@@ -60,6 +60,7 @@ import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ReadSite;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.WriteSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
@@ -337,6 +338,12 @@ final class ScriptSites {
     private final Set<String> redeclared;
 
     /**
+     * Members of the library by the normalised name that a {@code use} item of the file gives them.
+     */
+    @NotNull
+    private final Map<String, String> libraryNames = new HashMap<>();
+
+    /**
      * Ranges of the root document's inactive branches, empty for any other file.
      */
     @NotNull
@@ -401,6 +408,7 @@ final class ScriptSites {
         this.scopes = scopes;
         this.items = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS, this.key);
         this.redeclared = redeclared(this.items);
+        this.items.preludeUses().forEach(use -> this.libraryNames.put(use.localName().text(), use.name().text()));
         this.inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
         this.tokens = tree == null ? List.of() : this.tokensOf(tree);
         this.pathNames = new PathNames(tree == null ? null : tree.root(), document.unit().id(), this.cancellation);
@@ -697,6 +705,13 @@ final class ScriptSites {
                 }
             }
         }
+        for (final ScriptItems.PreludeUse use : this.items.preludeUses()) {
+            this.poll();
+            this.builtIn(BuiltInSites.imported(use, use.nameSpan(), this.file));
+            if (use.aliasSpan() != null) {
+                this.builtIn(BuiltInSites.imported(use, use.aliasSpan(), this.file));
+            }
+        }
     }
 
     /**
@@ -781,6 +796,9 @@ final class ScriptSites {
             return true;
         }
         final String module = moduleName(qualifier);
+        if (ScriptModuleNames.isPrelude(module)) {
+            return this.typeName(List.of(), token, false);
+        }
         if (!qualifier.isEmpty() && ModuleName.check(module) != null) {
             return false;
         }
@@ -1609,7 +1627,7 @@ final class ScriptSites {
      * @param open the nodes still to visit
      */
     private void expression(@NotNull final HirExpr node, @NotNull final ArrayDeque<Object> open) {
-        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.file));
+        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.libraryNames, this.file));
         if (this.members != null) {
             this.members.of(node).forEach(this::add);
         }
@@ -1771,7 +1789,7 @@ final class ScriptSites {
         } else {
             this.otherPatternStarts.add(node.span().start());
         }
-        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.file));
+        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.libraryNames, this.file));
         if (this.members != null) {
             this.members.of(node).forEach(this::add);
         }

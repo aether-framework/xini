@@ -216,6 +216,25 @@ final class CallTokenTest {
     }
 
     /**
+     * Verifies the tokens of a path into the library and of an own function with the name of a library function.
+     */
+    @Test
+    @DisplayName("a path into the library is a module and a built-in name, an own function of that name is not")
+    void libraryPathBesideOwnName() {
+        final String text = "#xini 1.1\n#scripts allow\nscript { fn clamp(v: int) -> int = v; }\n"
+                + "a = ${ xini.prelude::clamp(5, 1, 3) }\nb = ${ clamp(5) }\nc = ${ xini.prelude::u16::MAX }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "xini.prelude::clamp", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "prelude::clamp", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "clamp(5, 1", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "clamp(5) ", 0)).isEqualTo("function");
+            assertThat(on(tokens, text, "u16", 0)).isEqualTo("type+defaultLibrary");
+            assertThat(on(tokens, text, "MAX", 0)).isEqualTo("variable+readonly+defaultLibrary");
+        }
+    }
+
+    /**
      * Verifies the tokens of the names that the standard library declares, one for each kind of name.
      */
     @Test

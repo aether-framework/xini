@@ -71,6 +71,19 @@ final class UnusedNamesTest {
     }
 
     @Test
+    @DisplayName("an import from the library that nothing uses is greyed")
+    void unusedLibraryImportIsGreyed() {
+        assertThat(unused("#xini 1.1\n#scripts allow\n"
+                + "script {\n"
+                + "use xini.prelude::clamp as limit;\n"
+                + "use xini.prelude::max;\n"
+                + "use xini.prelude::min as least;\n"
+                + "}\n"
+                + "k = ${ least(1, 2) }\n"))
+                .containsExactly("unused import `limit`", "unused import `max`");
+    }
+
+    @Test
     @DisplayName("a function that only calls itself is greyed")
     void recursionIsNoUse() {
         assertThat(unused(HEADER
