@@ -1,0 +1,2 @@
+t.a = int 8
+t.b = int 2

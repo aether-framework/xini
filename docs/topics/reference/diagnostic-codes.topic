@@ -18,6 +18,7 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0005"><code>XINI0005</code></a></td><td>Warning</td><td>file without a `#xini` marker</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0006"><code>XINI0006</code></a></td><td>Error</td><td>missing `#xini` marker that the host requires</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0007"><code>XINI0007</code></a></td><td>Info</td><td>`#xini` marker ignored at a forced INI level</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0008"><code>XINI0008</code></a></td><td>Error</td><td>name that needs a later language version</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0010"><code>XINI0010</code></a></td><td>Error</td><td>malformed encoded input</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0011"><code>XINI0011</code></a></td><td>Error</td><td>control character in source text</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0012"><code>XINI0012</code></a></td><td>Warning</td><td>trailing end-of-file character</td><td><a href="syntax-diagnostics.topic"/></td></tr>
@@ -287,6 +288,7 @@
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2806"><code>XINI2806</code></a></td><td>Warning</td><td>equality between floating-point values</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2808"><code>XINI2808</code></a></td><td>Warning</td><td>final on a script key</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2811"><code>XINI2811</code></a></td><td>Warning</td><td>binding that looks like a variant</td><td><a href="script-diagnostics.topic"/></td></tr>
+            <tr><td><a href="script-diagnostics.topic" anchor="XINI2814"><code>XINI2814</code></a></td><td>Warning</td><td>name that hides a check function</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3001"><code>XINI3001</code></a></td><td>Error</td><td>integer overflow in a script</td><td><a href="runtime-and-isolation-diagnostics.topic"/></td></tr>
             <tr><td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3002"><code>XINI3002</code></a></td><td>Error</td><td>division by zero in a script</td><td><a href="runtime-and-isolation-diagnostics.topic"/></td></tr>
             <tr><td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3003"><code>XINI3003</code></a></td><td>Error</td><td>shift count out of range in a script</td><td><a href="runtime-and-isolation-diagnostics.topic"/></td></tr>

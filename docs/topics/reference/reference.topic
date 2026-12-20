@@ -34,7 +34,7 @@
                     <a href="syntax-diagnostics.topic">Syntax diagnostics (XINI0001 to XINI2118)</a>
                     <a href="value-and-type-diagnostics.topic">Value and type diagnostics (XINI1011 to XINI2813)</a>
                     <a href="header-and-include-diagnostics.topic">Header and include diagnostics (XINI0241 to XINI1731)</a>
-                    <a href="script-diagnostics.topic">Script diagnostics (XINI2201 to XINI2811)</a>
+                    <a href="script-diagnostics.topic">Script diagnostics (XINI2201 to XINI2814)</a>
                 </group>
                 <group>
                     <title>Diagnostics of the Java API and tools</title>

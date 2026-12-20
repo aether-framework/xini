@@ -647,9 +647,9 @@ a file must not use, neither an open nor a closed one. Unless a rule says otherw
   does not matter. No file can be named `xini` or `xini.prelude` (`XINI1501`, as in 0.1.0). A file may be named
   `prelude`: `prelude::f()` is then its function and never one of the library.
 - The path reaches the prelude of the version that the file declares. A member of a later version is `XINI0008`. A name
-  the prelude does not have is `XINI2201`, or `XINI2202` for a type.
-- `Option` and `Any` are no types that a file can write, also by the path (`XINI2202`, with the help "write `T?`" for
-  `Option`).
+  the prelude does not have is `XINI2201`, or for a type `XINI2202` in a script and `XINI1100` at a key.
+- `Option` and `Any` are no types that a file can write, also by the path (the same codes, with the help "write `T?`"
+  for `Option`).
 
 **The primitive types are fixed.** They belong to the language and not to the library, as `int` does in Java:
 
@@ -744,8 +744,9 @@ parameter, local and pattern binding of a value with one of the four names is th
 line, as for every lint (XIP-0004). The lint has version 1.1 (XIP-0003), so a file at 1.0 gets only a hint in the
 editor.
 
-The list does not grow, and for every other name only the editor shows a hint. It informs and does not blame: "`Queue`
-is also in `xini.prelude` since XINI 1.2".
+The list does not grow, and for every other name only the editor shows a hint. It stands at declarations, imports and
+units, not at parameters, locals and pattern bindings, which a reader sees beside their use. It invites and does not
+blame: "`Queue` is also in `xini.prelude` since XINI 1.2; `xini.prelude::Queue` is the one of the library".
 
 **Diagnostics name types clearly.** When a file has a type of its own with a name of the prelude, a message about the
 built-in type writes its path: "expected `xini.prelude::List<int>`, found `List`". This is text only.
@@ -757,8 +758,9 @@ the export fails:
   `XINI4106`, as in 0.1.0 (probed). So a key that calls the file's own `clamp` cannot be exported as source, while the
   same key with the built-in `clamp` can. `Computed.EVALUATE` writes the value in both cases. XIP-0032 proposes to keep
   the items that a script uses.
-- When the written text declares a name of the prelude, as `unit List` or an item that XIP-0032 keeps, every script and
-  annotation that means the built-in one is written with its path.
+- When the written text declares a name of the prelude, as `unit List` or an item that XIP-0032 keeps, every annotation
+  that means the built-in one is written with its path. The text of a script is copied and never rewritten. So a script
+  that means the built-in one by its bare name is `XINI4106`, with the help to write `xini.prelude::List`.
 - A script that names a member that the prelude of the written header does not have is `XINI4106`.
 
 **Version 1.0.** A file at 1.0 keeps the surface of 0.1.0, because its header says that 0.1.0 can load it:
@@ -834,10 +836,12 @@ total = ${ both(shop::start("milk"), self.tags) }
 its first day:
 
 1. **Values.** Functions, constructors and constants of the prelude get the lowest rank, and `xini.prelude::` resolves
-   in scripts. The clash of a declaration and a `use`, the lint `shadowed-check`, the rules for patterns and the
-   comparison of `xini migrate` are built. Types named like a built-in type stay errors.
+   in scripts. The clash of a declaration and a `use`, the lint `shadowed-check` and the rules for patterns are built.
+   Types named like a built-in type stay errors. No command raises a version yet, so the comparison of `xini migrate`
+   comes with `xini migrate --to`.
 2. **Types.** The types and units of the library get their rank, in scripts, in data declarations and in annotations.
-   Then follow the texts of messages, the flattened export and the editor: hints, completion and quick fixes.
+   Then follow the texts of messages, the flattened export and the hints of the editor. Completion and quick fixes
+   come with the language server features of that name, which do not exist yet.
 
 ### The reviewed list of intrinsics
 
@@ -1655,8 +1659,9 @@ Built-in names first, because they are the reason for the core:
   functions and methods.
 - **Find references** on a declaration in an intrinsic module lists the uses in the open workspace.
 - **Own names.** An own `clamp` or `List` is an item like any other: definition, hover, references and tokens lead to
-  the file's declaration, without `defaultLibrary`. At the declaration or the `use` the editor shows the hint "`clamp`
-  is also in `xini.prelude` since XINI 1.0". It is no diagnostic of a load. For the four check functions it is the
+  the file's declaration, without `defaultLibrary`. At a declaration, a `use` or a unit the editor shows the hint
+  "`clamp` is also in `xini.prelude` since XINI 1.0; `xini.prelude::clamp` is the one of the library". It is no
+  diagnostic of a load. For the four check functions it is the
   warning `XINI2814` from 1.1 on.
 - **The path.** After `xini.prelude::` completion offers the members of the prelude at the file's version. Where an own
   name hides a member, completion offers the own one by its name and the member by its path. A help that names the path
@@ -1930,7 +1935,7 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `prelude/names/include-only` | a file that includes `shop` without a `use` has the built-in `List`; `shop::List` is the one of the module |
 | `prelude/names/path` | `xini.prelude::clamp(5, 1, 3)`, `::List<int>`, `::Some(1)`, `::u16::MAX` and `use xini.prelude::clamp as limit;` mean the built-in, also beside own declarations of the names |
 | `prelude/names/path-not-hidden` | a local `xini`, a `struct xini`, a section `[xini.prelude]` and an included `#module prelude` leave `xini.prelude::clamp` as it is |
-| `prelude/names/path-errors` | `xini.prelude::nope` is `XINI2201`, `xini.prelude::Option<int>` is `XINI2202` with the help `T?` |
+| `prelude/names/path-errors` | `xini.prelude::nope` is `XINI2201`, `xini.prelude::Option<int>` is `XINI2202` with the help `T?` in a script and `XINI1100` at a key |
 | `prelude/names/primitive` | each of the 30 names as `struct` and by `use` is `XINI2203`, as `unit` and `enum` it is `XINI1122`; `fn int()` loads |
 | `prelude/names/later-primitive` | with a test primitive type `regex` at 1.2, a file with `enum regex` gives the same result at 1.1 and at 1.2 |
 | `prelude/names/language-forms` | beside own `List`, `Map` and `Result`, the forms `[1]`, `["a": 1]`, `?`, `T?`, `for` and a `check` work on the built-in types |
@@ -1939,11 +1944,11 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `prelude/names/qualifier` | with a test type `Queue` at 1.2 and an included module `Queue`, `Queue::open()` calls the module at 1.1 and at 1.2 |
 | `prelude/names/annotation` | beside `struct List`, and after `use shop::List;`, the key `tags: List<string> = ["a"]` is `XINI1101` with the help `xini.prelude::List`, and `tags: xini.prelude::List<string> = ["a"]` loads; the same under `deny`, `text` and `allow` |
 | `prelude/names/annotation-enum` | with `script { enum Queue { A, B } }` in an `allow` file, `b: Queue = A` loads and `C` is `XINI1112`; with a test type `Queue` at 1.2 the result is the same at 1.1 and at 1.2; at 1.1 `use shop::Queue;` and `shop::Queue` in the annotation do the same |
-| `prelude/names/annotation-mode` | `script { use app.game::Ticks; }` and `respawn: Ticks = 30sec` load under `deny`, `text` and `allow`; an imported script enum types a key only under `allow` and is `XINI1100` elsewhere; a block that does not parse leaves a `deny` file without `Ticks` valid |
+| `prelude/names/annotation-mode` | `script { use app.game::Ticks; }` and `respawn: Ticks = 30sec` load under `deny`, `text` and `allow`; an imported script enum types a key only under `allow` and is `XINI1100` at the key elsewhere; a block that does not parse leaves a `deny` file without `Ticks` valid |
 | `prelude/names/check-functions` | at 1.1, `fn assert`, `use m::f as fail`, a parameter `todo` and a local `unreachable` are each `XINI2814`; `@allow("shadowed-check")` silences it; at 1.0 the `use`, the parameter and the local have no diagnostic; nor have an own `clamp` and `debug` |
 | `prelude/names/type-name` | `type_name()` of an own `struct List` in an unnamed file is `List`, of `[1]` beside it `List<int>` |
 | `prelude/names/messages` | a list passed for an own `List` is `XINI2301` with "found `xini.prelude::List<int>`" |
-| `prelude/names/export-source` | `Computed.SOURCE` is `XINI4106` for a key that calls an own `clamp` and writes the same key with the built-in one; beside `unit List` the built-in list is written by its path |
+| `prelude/names/export-source` | `Computed.SOURCE` is `XINI4106` for a key that calls an own `clamp` and writes the same key with the built-in one; beside `unit List` a script with the bare built-in `List` is `XINI4106`, and one with `xini.prelude::List` is written |
 | `prelude/names/v10` | at 1.0, `fn clamp` and `struct List` are `XINI2203` with the help `#xini 1.1`; `xini.prelude::clamp` is `XINI0008`; a name declared and imported gives the value of the declaration without a diagnostic |
 | `prelude/names/example` | the four files of the example load with the values shown |
 | `prelude/methods/own-wins` | with a test member `Any.describe` at 1.2, a struct with its own `describe` gives the same result at 1.1 and at 1.2 |

@@ -37,9 +37,18 @@ change what is marked experimental; each such change is listed here with the ste
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.
-- Nothing else changes with `#xini 1.1`. Interpolating a list, a struct or another value without a text form is still an
-  error, and so are the forms of the standard library files: `#[...]` attributes, `where` clauses, generic
-  declarations and declarations without a body.
+- A file with `#xini 1.1` may use the names of built-in functions and of `Some`, `None`, `Ok` and `Err` for its own
+  functions, constants and imports. The own name wins in the whole file, and `xini.prelude::clamp(x, 1, 8)` always means
+  the built-in function. `use xini.prelude::clamp as limit;` gives it another name.
+  - A name that a file both declares and imports is the error `XINI2203` at the `use`; rename the import with `as`.
+  - An own `assert`, `fail`, `todo` or `unreachable` gets the new warning `XINI2814`. Silence it with
+    `@allow("shadowed-check")` before the item or with `-A shadowed-check` on the command line.
+  - In a file with `#xini 1` or `#xini 1.0` such a declaration is still `XINI2203`, now with the help to raise the
+    header, and `xini.prelude::` is the new error `XINI0008`. Types named like a built-in type are still errors in every
+    version, and the path does not name types yet.
+- Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
+  forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
+  without a body.
 - The symbol `xini.minor` is `1` in a file with `#xini 1.1`, so `#if xini.minor >= 1` changes its result when you
   raise the header.
 - A flattened export with `Computed.SOURCE` writes `#xini 1.1` when a script text comes from such a file. It refuses

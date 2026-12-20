@@ -204,14 +204,15 @@
         <p>An attribute such as <code>@deprecated("use g")</code> or <code>@allow("unused")</code> stands before an
             item. <code>@allow("unused")</code> silences the editor's warning <code>XINI2801</code> and the grey mark
             <code>XINI7202</code> for that item and everything inside it. The compiler and the command line still report
-            <code>XINI2801</code>, and no other warning reads <code>@allow</code> yet.</p>
+            <code>XINI2801</code>. The only other warning that reads <code>@allow</code> is
+            <a href="script-diagnostics.topic" anchor="XINI2814"><code>XINI2814</code></a>.</p>
         <p>The cases of <code>use</code> and <code>extern</code> in this table report errors, because their modules
             and host bindings do not exist. What a host grants is part of
             <a href="script-security.topic" anchor="capabilities">Script security</a>.</p>
         <p>The following table lists the item mistakes.</p>
         <table>
             <tr><td>You wrote</td><td>Code</td><td>Case</td></tr>
-            <tr id="duplicate-item"><td>The same name twice, or <code>struct string</code>, or <code>fn min</code></td><td><a href="script-diagnostics.topic" anchor="XINI2203"><code>XINI2203</code></a></td><td><code>items/items.diagnostics#duplicate-across-blocks</code>, <code>#shadow-built-in-type</code>, <code>#shadow-built-in-function</code></td></tr>
+            <tr id="duplicate-item"><td>The same name twice, or <code>struct string</code>, or <code>fn min</code> in a file of version 1.0</td><td><a href="script-diagnostics.topic" anchor="XINI2203"><code>XINI2203</code></a></td><td><code>items/items.diagnostics#duplicate-across-blocks</code>, <code>#shadow-built-in-type</code>, <code>#shadow-built-in-function</code></td></tr>
             <tr id="unknown-attribute"><td><code>@frozen</code>, <code>@inline</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2116"><code>XINI2116</code></a></td><td><code>items/items.diagnostics#attribute-unknown</code>, <code>parsing/items.diagnostics#unknown-attribute</code></td></tr>
             <tr id="symbol-beside-item"><td>An item named like a symbol of the file</td><td><a href="header-and-include-diagnostics.topic" anchor="XINI1726"><code>XINI1726</code></a></td><td><code>items/items.diagnostics#symbol-beside-item</code></td></tr>
             <tr id="const-cycle"><td><code>const A: int = B; const B: int = A;</code></td><td><a href="script-diagnostics.topic" anchor="XINI2505"><code>XINI2505</code></a></td><td><code>items/items.diagnostics#const-cycle</code></td></tr>
@@ -222,6 +223,28 @@
             <tr id="unit-in-script"><td><code>unit</code> declaration inside <code>script { }</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2117"><code>XINI2117</code></a></td><td><code>parsing/special-forms.diagnostics#unit-declaration-in-script</code></td></tr>
             <tr id="nesting-limit"><td>Parentheses nested beyond the nesting limit of the host, or closures nested beyond eight levels without a bracket</td><td><a href="syntax-diagnostics.topic" anchor="XINI2118"><code>XINI2118</code></a></td><td><code>parsing/special-forms.diagnostics#nested-parentheses</code>, <code>#nested-closures</code></td></tr>
         </table>
+    </chapter>
+    <chapter title="Names of the library" id="library-names">
+        <p>In a file with <code>#xini 1.1</code>, the file's own functions, constants and imports come before the
+            built-in functions and before <code>Some</code>, <code>None</code>, <code>Ok</code> and <code>Err</code>.
+            The path <code>xini.prelude::name</code> always means the built-in one
+            (<code>prelude/names/path.results#beside-own-names</code>):</p>
+        <code-block lang="ini" src="samples/lg-script-syntax-library-names.xini"/>
+        <p>The script gives these values:</p>
+        <code-block lang="plain text" src="samples/lg-script-syntax-library-names-expected.txt"/>
+        <p>An own name counts in its own file only. A file that includes it keeps the built-in function until it has a
+            <code>use</code> for the other one. Methods do not change: <code>[1, 5].max()</code> is the method of the
+            list.</p>
+        <table>
+            <tr><td>You wrote</td><td>Result</td><td>Case in <code>prelude/names</code></td></tr>
+            <tr id="library-import"><td><code>use xini.prelude::clamp as limit;</code></td><td><code>limit</code> is the built-in function</td><td><code>path.results#alias</code></td></tr>
+            <tr id="declared-and-imported"><td>A function and a <code>use</code> with the same name</td><td>Error <a href="script-diagnostics.topic" anchor="XINI2203"><code>XINI2203</code></a> at the <code>use</code>; rename the import with <code>as</code></td><td><code>files/declared-and-imported</code></td></tr>
+            <tr id="hidden-check-function"><td>An own <code>assert</code>, <code>fail</code>, <code>todo</code> or <code>unreachable</code></td><td>Warning <a href="script-diagnostics.topic" anchor="XINI2814"><code>XINI2814</code></a>; <code>@allow("shadowed-check")</code> before the item silences it</td><td><code>check-functions.diagnostics#declared-imported-and-local</code></td></tr>
+            <tr id="hidden-constructor"><td>The pattern <code>Some(x)</code> beside an own <code>fn Some</code></td><td>Error <a href="script-diagnostics.topic" anchor="XINI2208"><code>XINI2208</code></a>; write <code>xini.prelude::Some(x)</code></td><td><code>constructors.diagnostics</code></td></tr>
+            <tr id="library-path-in-older-file"><td><code>xini.prelude::clamp</code> in a file of version 1.0</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0008"><code>XINI0008</code></a></td><td><code>v10.diagnostics#path</code></td></tr>
+        </table>
+        <p>Types are different. A structure, an enumeration or a type alias cannot have the name of a built-in type.
+            The path does not name types.</p>
     </chapter>
     <chapter title="Symbols in scripts" id="symbols">
         <p>A script reads a <tooltip term="conditional symbol">conditional symbol</tooltip> by its name, as

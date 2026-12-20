@@ -87,13 +87,15 @@
     <chapter title="Version 1.1" id="version-1-1">
         <p>
             Version 1.1 gives every value in a script the methods <code>to_string()</code> and <code>type_name()</code>,
-            and the built-in symbol <code>xini.minor</code> is <code>1</code> in such a file. Everything else stays
-            as it is. A file with <code>#xini 1</code> or <code>#xini 1.0</code> behaves as before: there, the two
-            methods are unknown and the error <a href="script-diagnostics.topic" anchor="XINI2209"><code>XINI2209</code></a>
-            suggests raising the header.
+            and the built-in symbol <code>xini.minor</code> is <code>1</code> in such a file. The file can also
+            <a href="script-syntax.topic" anchor="library-names">use the names of built-in functions</a> for its own
+            functions, constants and imports. A file with <code>#xini 1</code> or <code>#xini 1.0</code> behaves as
+            before: there, the two methods are unknown and the error
+            <a href="script-diagnostics.topic" anchor="XINI2209"><code>XINI2209</code></a> suggests raising the header.
         </p>
         <p>
-            Raise the header to <code>#xini 1.1</code> when a script needs one of the two methods. The version of a
+            Raise the header to <code>#xini 1.1</code> when a script needs one of the two methods or
+            an own name that a built-in function has. The version of a
             file counts for the scripts it contains. A condition such as <code>#if xini.minor &gt;= 1</code> changes
             its result when the header is raised.
         </p>

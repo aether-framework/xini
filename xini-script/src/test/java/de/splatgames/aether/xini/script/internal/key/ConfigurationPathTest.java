@@ -211,6 +211,24 @@ class ConfigurationPathTest {
     }
 
     @Test
+    @DisplayName("a path into the library reads no key, whatever the keys and the sections are called")
+    void libraryPathIsNoRead() {
+        final KeyLoads loads = KeyLoads.files("root.xini", """
+                #xini 1.1
+                #scripts allow
+                clamp: int = 1
+                a = ${ xini.prelude::clamp(5, 1, 3) }
+                b = ${ xini.prelude::clamp(root.clamp, 1, 3) }
+                [xini]
+                prelude: int = 2
+                """);
+
+        assertThat(loads.check("a").reads().sites()).isEmpty();
+        assertThat(loads.check("b").reads().sites()).extracting(site -> loads.text("root.xini", site.span()))
+                .containsExactly("root.clamp");
+    }
+
+    @Test
     @DisplayName("a method or a unit behind a key is no part of the path")
     void pathEndsAtTheKey() {
         final KeyLoads loads = KeyLoads.script("""

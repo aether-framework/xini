@@ -5,9 +5,9 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="script-diagnostics" title="Script diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary id="summary">Script diagnostics from XINI2201 to XINI2811: what each code means and what to do when it appears.</link-summary>
+    <link-summary id="summary">Script diagnostics from XINI2201 to XINI2814: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 77 codes from <code>XINI2201</code> to <code>XINI2811</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 78 codes from <code>XINI2201</code> to <code>XINI2814</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI2201: script name not found" id="XINI2201">
         <secondary-label ref="error"/>
         <p>A script name requested by a <code>use</code> item was not found in the selected module. The module is visible and has script declarations available, but none of its accepted public or private items has that exact normalized name.</p>
@@ -466,6 +466,12 @@
         <p>A pattern is a bare name that starts with an upper-case letter and means nothing in this file. Such a name does not test anything: it matches every value and binds it to a new variable. Usually a variant of an enum was meant.</p>
         <p>Write the variant with the name of its enum. If a new variable was intended, start its name with a lower-case letter.</p>
         <p>For example: <code>match env { Dev =&gt; 1, Env::Prod =&gt; 2 }</code> always yields <code>1</code>; write <code>Env::Dev</code>.</p>
+    </chapter>
+    <chapter title="XINI2814: name that hides a check function" id="XINI2814">
+        <secondary-label ref="warning"/>
+        <p>A name of this file is also the name of a check function of the language, such as <code>assert</code>, <code>fail</code> or <code>unreachable</code>. A check function stops a script. Where the name of the file is visible, a line that reads like a check may do something else.</p>
+        <p>Rename the declaration, the import or the variable. To call the function of the language under a hidden name, write its full path.</p>
+        <p>For example: after <code>fn assert(ok: boolean) -&gt; int = 0</code>, the line <code>assert(x &gt; 0)</code> checks nothing; <code>xini.prelude::assert(x &gt; 0)</code> does. Where the name is meant, write <code>@allow("shadowed-check")</code> before the item that contains it.</p>
     </chapter>
     <seealso>
         <category ref="reference">
