@@ -909,6 +909,8 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
   declare this version or a later one. So a new release adds no warning to an unchanged file, and a build with
   `--werror` that passes keeps passing. A deprecation widens the lint `deprecated-feature`, so it has a version too. In
   an older file the editor may show a hint.
+  The one exception is a lint that reports a secret that stands open, such as `XINI1306`: it applies to every version.
+  The value leaks in an old file as well, and an author who takes it for masked learns it from nothing else.
 - **The directive needs no new version.** `#feature` works at every language version from 1.0 on. Its name is an error
   at 1.0 in 0.1.0 (`XINI0221`), so giving it a function changes no file that 0.1.0 loads. This is the purpose of the
   reservation: the lifecycle arrives without spending a language version number.

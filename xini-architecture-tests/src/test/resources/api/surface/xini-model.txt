@@ -191,6 +191,7 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniModifierCodes 
     constant VOLATILE_READ_ONLY
     constant OPEN_AND_FINAL
     constant NOT_APPLICABLE
+    constant SECRET_KEY_OPEN_SECTION
     constant REQUIRED_UNFULFILLED
     constant REQUIRED_WITH_VALUE
     constant DEPRECATED_OVERRIDE

@@ -408,6 +408,7 @@ samples/lg-modifiers-read-only-refused-expected.txt	sample	xini-conformance/src/
 samples/lg-modifiers-read-only-refused.xini	sample	xini-conformance/src/test/resources/conformance/save/read-only-refused/input.xini	1	2	15
 samples/lg-modifiers-recognition-02-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/modifiers/syntax/recognition.entries.corpus#recognition-02	16	1	30
 samples/lg-modifiers-recognition-02.xini	sample	xini-conformance/src/test/resources/conformance/core/modifiers/syntax/recognition.entries.corpus#recognition-02	13	2	30
+samples/lg-modifiers-secret-key.xini	sample	xini-conformance/src/test/resources/conformance/core/modifiers/sections/secret-key.diagnostics.corpus#map-and-section	5	4	19
 samples/lg-modifiers-sticky-base.xini	sample	xini-conformance/src/test/resources/conformance/core/modifiers/files/sticky-not-restated/base.xini	1	2	33
 samples/lg-modifiers-sticky-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/modifiers/files/sticky-not-restated/expected.merged	1	1	55
 samples/lg-modifiers-sticky-input.xini	sample	xini-conformance/src/test/resources/conformance/core/modifiers/files/sticky-not-restated/input.xini	1	3	20

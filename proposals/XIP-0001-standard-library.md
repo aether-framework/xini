@@ -1425,6 +1425,8 @@ A name is never the reason, but four other things can be. The first two are addi
 - **A new lint.** It applies only to files that declare its version or a later one (XIP-0003), so it can warn in a
   raised file. The result is the same, but a build with `--werror` can fail until the line is changed or the lint is
   switched off.
+  A lint that reports a secret that stands open is the exception: it applies to every version, because the value
+  leaks in an unchanged file too.
 - **A retired name.** It stops a raise only over a major version.
 
 A user's module that grows is not an addition of XINI. It can clash with another one as before, and behind a glob it can

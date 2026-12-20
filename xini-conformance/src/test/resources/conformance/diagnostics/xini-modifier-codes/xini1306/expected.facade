@@ -1,0 +1,2 @@
+warning XINI1306 mem:/input.xini:3:2-3:4
+  help: write `secret [db]` to make every key below it secret

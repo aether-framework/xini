@@ -105,6 +105,25 @@ class SecretRenderingTest {
     }
 
     @Test
+    @DisplayName("the warning about open keys below a secret key shows their lines without the values")
+    void openKeysBelowASecretKeyShowNoValue() {
+        final String marker = "wT8yB4nQ6xJ1";
+        for (final String body : List.of(
+                "secret db = 1\ndb.k = \"" + marker + "\"\n",
+                "db.j = \"" + marker + "\"\ndb.k = \"" + marker + "\"\nsecret db = 1\n",
+                "secret db = \"" + marker + "\"\n[db]\nk = \"" + marker + "\"\n",
+                "secret db = 1\ndb.k = [\"" + marker + "\",\n  \"" + marker + "\"]\n")) {
+            final XiniLoadResult result = Xini.tryLoad(XiniSource.text("open.xini", "#xini 1\n" + body));
+            assertAll(
+                    () -> assertThat(result.hasErrors()).isFalse(),
+                    () -> assertThat(result.codes()).containsExactly("XINI1306"),
+                    () -> assertThat(result.render()).contains("only this key is secret").contains("db"));
+            assertNoDiagnosticMarker(result, marker);
+            assertNoWindow(result.render(XiniRender.terminal()), marker);
+        }
+    }
+
+    @Test
     @DisplayName("a frontend limit after a secret omits source lines")
     void frontendLimitAfterSecretOmitsSourceLines() {
         final String marker = "qZ7vK9mR2pL4";

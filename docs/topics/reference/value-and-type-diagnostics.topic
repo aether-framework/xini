@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Value and type diagnostics from XINI1011 to XINI2813: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 55 codes from <code>XINI1011</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 56 codes from <code>XINI1011</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI1011: bare text in a list or map" id="XINI1011">
         <secondary-label ref="error"/>
         <p>Bare text cannot be an element of a list or map. Every composite element must be a quoted string, a nested list or map, or a recognized literal. This keeps a composite stable when new literal forms are considered.</p>
@@ -331,6 +331,15 @@ port: int = 8080]]></code-block>
         <p>A modifier has meaning only on the declaration forms assigned to it. Applying one to a check, script block, unit declaration, or unsupported function form would create a flag with no defined behavior.</p>
         <p>Remove the modifier or move the intended behavior to a data key or section that accepts it. The diagnostic names both the rejected modifier and the declaration form so the valid placement can be selected.</p>
         <code-block lang="plain text"><![CDATA[secret check ok = self.port > 0]]></code-block>
+    </chapter>
+    <chapter title="XINI1306: secret key beside a section that is not secret" id="XINI1306">
+        <secondary-label ref="warning"/>
+        <p>A key is written with <code>secret</code>, and keys below the same path are not secret. The modifier on a key covers the value of that key only, so exports, diagnostics and audit output show the other values in plain text. The key and the section may stand in different files. The check applies to every language version, because a secret that stands open does harm in an old file too.</p>
+        <p>Write <code>secret</code> before the section header to mask every key of the section and of its subsections, or write it before each key that needs it. If the other keys are meant to be public, rename the key or the section, or allow the lint <code>secret-key-section</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1
+secret db = "postgres://admin@example.org"
+[db]
+password = "visible"]]></code-block>
     </chapter>
     <chapter title="XINI1310: required key without a value" id="XINI1310">
         <secondary-label ref="error"/>

@@ -46,6 +46,9 @@ import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
+import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -229,14 +232,54 @@ public final class RenderPlan {
             if (!entries.maskedRangesComplete()) {
                 return new RenderPlan(Mode.SHORT, real, null, true);
             }
-            ranges.put(unit.id(), WrittenLiterals.merge(entries.maskedRanges(),
-                    writtenLiterals(evaluator, key, document, unit, cancellation)));
+            ranges.put(unit.id(), WrittenLiterals.merge(WrittenLiterals.merge(entries.maskedRanges(),
+                    writtenLiterals(evaluator, key, document, unit, cancellation)),
+                    openBelowSecretKeys(entries, cancellation)));
             seen.add(unit.id());
         }
         if (seen.size() != documents.size()) {
             return new RenderPlan(Mode.SHORT, real, null, true);
         }
         return maskedSecretPlan(real, ranges, cancellation);
+    }
+
+    /**
+     * Collects the values of keys that are not secret but lie below a key written with {@code secret}.
+     *
+     * <p>The warning about these keys shows their lines, and it exists because such a value can be a secret by mistake.
+     *
+     * @param entries entries of the file
+     * @param cancellation cooperative cancellation token
+     * @return the spans in document order, possibly empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private static List<Span> openBelowSecretKeys(@NotNull final FileEntries entries,
+                                                  @NotNull final Cancellation cancellation) {
+        final Set<XiniPath> secrets = new HashSet<>();
+        for (final Declaration declaration : entries.declarations()) {
+            cancellation.checkCancelled();
+            if (declaration.modifiers().contains(XiniModifier.SECRET)) {
+                secrets.add(declaration.path());
+            }
+        }
+        final List<Span> result = new ArrayList<>();
+        if (secrets.isEmpty()) {
+            return result;
+        }
+        for (final Declaration declaration : entries.declarations()) {
+            cancellation.checkCancelled();
+            final Span value = declaration.valueSpan();
+            XiniPath above = declaration.path();
+            while (value != null && above.length() > 1) {
+                above = above.parent();
+                if (secrets.contains(above)) {
+                    result.add(value);
+                    break;
+                }
+            }
+        }
+        return result;
     }
 
     /**

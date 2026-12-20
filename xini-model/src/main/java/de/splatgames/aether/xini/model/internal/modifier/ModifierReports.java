@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.diagnostic.XiniModifierCodes;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -99,6 +100,32 @@ public final class ModifierReports {
                 .primary(Objects.requireNonNull(primary, "primary"), null)
                 .secondary(Objects.requireNonNull(readOnlySite, "readOnlySite"), "read-only here")
                 .secondary(Objects.requireNonNull(volatileSite, "volatileSite"), "volatile here")
+                .build());
+    }
+
+    /**
+     * Reports a secret key with keys below its path that are not secret.
+     *
+     * @param diagnostics active collector
+     * @param path path of the secret key
+     * @param primary primary site
+     * @param secondary secondary site
+     * @param atSecret whether the primary site is the secret key and the secondary site the open section or key;
+     *                 otherwise it is the other way round
+     * @throws NullPointerException if a reference argument is {@code null}
+     * @since 0.2.0
+     */
+    public static void openBelowSecretKey(@NotNull final Diagnostics diagnostics, @NotNull final XiniPath path,
+                                          @NotNull final Span primary, @NotNull final Span secondary,
+                                          final boolean atSecret) {
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        final String name = ModelReports.bounded(Objects.requireNonNull(path, "path").toString());
+        diagnostics.emit(Diagnostic.builder(XiniModifierCodes.SECRET_KEY_OPEN_SECTION,
+                        XiniModifierCodes.SECRET_KEY_OPEN_SECTION.message(Arg.code("path", name)))
+                .primary(Objects.requireNonNull(primary, "primary"), null)
+                .secondary(Objects.requireNonNull(secondary, "secondary"),
+                        atSecret ? "not secret" : "only this key is secret")
+                .help("write `secret [" + name + "]` to make every key below it secret")
                 .build());
     }
 

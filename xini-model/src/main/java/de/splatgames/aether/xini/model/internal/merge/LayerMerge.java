@@ -212,8 +212,8 @@ final class LayerMerge {
             }
         }
         final LoadPaths result = builder.build();
-        final int reports = reportSectionConditions(context, graph, entriesByRank, result,
-                ModelProviders.MAX_FORWARDED);
+        int reports = reportSectionConditions(context, graph, entriesByRank, result, ModelProviders.MAX_FORWARDED);
+        reports += SecretKeySections.report(context, graph, entriesByRank, ModelProviders.MAX_FORWARDED - reports);
         reportOpaqueIniNames(context, key, graph, result, ModelProviders.MAX_FORWARDED - reports);
         return result;
     }
