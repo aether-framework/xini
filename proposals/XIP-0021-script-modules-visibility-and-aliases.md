@@ -23,7 +23,7 @@ guiding words with a help, because XINI does not need them.
 ## Motivation
 
 **Annotations spell every qualified name in full.** A key annotation is data and is read in every permission mode;
-`use` is an item of a `script { }` block and does not reach it. Both files load or fail as shown (probed):
+`use` is an item of a `script { }` block and does not reach it in 0.1.0. Both files load or fail as shown (probed):
 
 ```xini
 #xini 1
@@ -42,7 +42,8 @@ shield: app.game::Ticks = 5sec
 ```
 
 The second file loads; writing `script { use app.game::Ticks; }` and `respawn: Ticks = 30sec` instead is `XINI1100`
-"unknown type `Ticks`". With XIP-0001 every annotation of a library type takes this form, `port:
+"unknown type `Ticks`". At 1.1 the script `use` reaches annotations (XIP-0001), but only in a file that runs its
+scripts; most configuration files have none. With XIP-0001 every annotation of a library type takes this form, `port:
 xini.types::Port = 8080`, and the library's own open question 9 leaves a short form to a later proposal.
 
 **Library authors cannot arrange names.** The script language has no re-exports, no glob imports and no
@@ -84,7 +85,7 @@ use-target = module-name "::" IDENT { "::" IDENT } | module-name "::" "*" ;
 
 - **Where.** A `use` line stands in the body of the file before the first section header, as a unit declaration
   does (`XINI8210` otherwise). It is data: it is read in every permission mode, `deny` and `text` included.
-- **What it names.** A type that a qualified annotation can name: a `pub` quantity type, and with XIP-0001 a library
+- **What it names.** A type that exists in every script mode: a `pub` quantity type, and with XIP-0001 a library
   `enum` or restricted `type`. Naming a script item (`fn`, `struct`) is `XINI8211`: those exist only in `allow`
   files and are imported by the script `use`.
 - **Scope.** The imported name is visible in every annotation of the file and in every script of the file, as if a
@@ -94,14 +95,17 @@ use-target = module-name "::" IDENT { "::" IDENT } | module-name "::" "*" ;
 - **Rank.** The lines join the rank of names of XIP-0001, strongest first:
   1. names that the file declares, and names that a line imports by name;
   2. names of a glob over a module of a user or of a host prefix;
-  3. names of a glob over a library module (`xini.*`);
-  4. the prelude.
-- **Conflicts.** A name imported twice by name, or imported by name and declared in the file, is `XINI8212`. A name
-  that two globs of one place provide is ambiguous only where it is used (`XINI8213` there).
-- **The library stays free to grow.** A name that a library module gets later never beats a user's module, and never
-  takes a name from the file. Two library modules, or a library module and the prelude, never have one name for two
-  things; a build test of the library checks it. So no addition makes a glob of a raised file ambiguous. An included
-  module of a user can still do so when it gets a new `pub` name, as in Java.
+  3. names of the library: those of a glob over a library module (`xini.*`), and the prelude. The member that arrived
+     in the lower version wins; with equal versions the glob comes before the prelude.
+- **Conflicts.** A name that a `use` line imports by name, and that the file declares or another `use` line imports, is
+  `XINI8212` at the line. The `use` of a `script { }` block keeps its own code for the same mistake, `XINI2203`. A name
+  that two globs of one place provide is ambiguous only where it is used (`XINI8213` there); for two library modules
+  only when both members arrived in one version.
+- **The library stays free to grow.** A name that a library module gets later takes no name from the file, from a user's
+  module or from an older member of the library. Two library modules may have one name for two things.
+- **A user's module can hide a library name.** When `shop` gets a new `pub fn clamp`, a file with `use shop::*;` calls
+  that one from then on. This is no error, because the author of the file chose the glob. The editor shows a hint at the
+  glob: "`clamp` is also in `xini.prelude`". Who wants no surprise imports by name.
 - **Globs and patterns.** A bare word in a pattern never looks at a glob. Otherwise a constant that a module gets later
   would turn a binding into a comparison, without any message. A constant in a pattern is imported by name or written
   with its module.
@@ -153,7 +157,7 @@ mod_item = [ "pub" ] "mod" IDENT "{" { item } "}" ;
 wins, and a name that two globs of one place provide is `XINI8213` where it is used. An inline module counts as a user's
 module. Java's `import app.base.*;` has the same rule for explicit imports. Unlike in Java, a glob also wins over the
 names that are visible without an import. A glob that brings in `assert` or another check function hides it, so the line
-is the warning `XINI2814`.
+is the warning `XINI2814`, which `@allow("shadowed-check")` switches off.
 
 ### Re-exports: `pub use`
 
@@ -234,7 +238,7 @@ Numbers are provisional, in the block `XINI8210`-`XINI8219`.
 |---|---|---|---|
 | `XINI8210` | error | a `use` line must stand before the first section | "move it above `[{section}]`" |
 | `XINI8211` | error | `{name}` is a script item; a `use` line names types only | "import it with `use` inside `script {{ }}`" |
-| `XINI8212` | error | `{name}` is imported twice, or imported and declared, or is the name of a primitive type | "rename one with `as`" |
+| `XINI8212` | error | the `use` line brings `{name}`, which is imported twice, or declared in this file, or the name of a primitive type | "rename one with `as`" |
 | `XINI8213` | error | `{name}` is provided by `{a}::*` and `{b}::*` | "import it by name: `use {a}::{name}`" |
 | `XINI8214` | error | module `{name}` collides with {a file module, a reserved qualifier} | "choose another module name" |
 | `XINI8215` | error | glob re-exports are not allowed | "list the names: `pub use {module}::Name;`" |
@@ -285,7 +289,9 @@ scripts, and its text means what it meant.
 | `script/items/modules.results` | `net::Endpoint` in the file, `app.base::net::Endpoint` from an includer, lexical scope |
 | `script/items/module-errors.diagnostics` | a private item from outside `XINI2204`; a `mod env` `XINI8214` |
 | `script/items/globs.results` | explicit import wins over a glob; ambiguity reported only at a use; a glob that provides `clamp` wins over the prelude |
-| `script/items/globs-later-member.results` | with a test member `Foo` that a library module gets at 1.2, a file with globs over that module and over a user module with `Foo` has the same result at 1.1 and at 1.2 |
+| `script/items/globs-later-member.results` | with a test member `Foo` that a library module gets at 1.2, a file with globs over that module and over a user module with `Foo` has the same result at 1.1 and at 1.2; the same for a file that uses `Foo` of another library module, or of the prelude, since 1.1 |
+| `script/items/globs-equal-version.diagnostics` | with two test library modules that both have `Foo` since 1.1, `Foo` behind both globs is `XINI8213`; imported by name it loads |
+| `script/items/globs-user-module.results` | a user module with `pub fn clamp` behind a glob hides the one of the prelude without a diagnostic |
 | `script/items/globs-pattern.results` | with a constant `PI` in a module behind a glob, `match 4 { PI => PI }` is `4`; after `use app.base::PI` the word is the constant |
 | `script/items/globs-check-function.diagnostics` | a glob over a module with `pub fn assert` is `XINI2814` at the line |
 | `core/names/use-line-prelude.values` | after `use app.game::List` the annotation `List` is the module's type and `xini.prelude::List<int>` the built-in one; `use app.game::Ticks as int` is `XINI8212` |

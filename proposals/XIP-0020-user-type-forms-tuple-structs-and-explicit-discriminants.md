@@ -103,7 +103,8 @@ variant       = IDENT [ "=" [ "-" ] INTEGER ] | ... ;   (* tuple and struct vari
 - Values are `int` literals, distinct within the enum (`XINI8200`), written in any order.
 - `E::A.value()` returns the `int`. `E::from_value(n: int) -> E?` returns the variant or `None`. Both exist only on
   enums that declare discriminants; on other enums they stay `XINI2209` "no field or method". A method `value` or a
-  function `from_value` in the file's own `impl E` wins, as for every built-in method (XIP-0001).
+  function `from_value` in the file's own `impl E` wins, and so does a variant of the name: with
+  `enum L { Low(int), from_value(int) }`, `L::from_value(3)` builds the variant, as in 0.1.0 (probed).
 - Matching, equality and display (`to_string()` gives the variant name, never the number) are unchanged. There is no
   implicit discriminant and no `ordinal()`: an enum without `=` has no number.
 
@@ -174,7 +175,7 @@ secret, no new resource beyond one field access or one lookup in a table of at m
 |---|---|
 | `script/items/tuple-structs.results` | construction, `.0` access, patterns, equality, map keys, a computed tuple struct in the tree |
 | `script/items/tuple-struct-errors.diagnostics` | wrong arity `XINI8202`, 17 fields `XINI8203`, `Port(80) == 80` `XINI2302` |
-| `script/items/discriminants.results` | `value()`, `from_value` hit and miss, negative values, display by name |
+| `script/items/discriminants.results` | `value()`, `from_value` hit and miss, negative values, display by name; a variant named `from_value` wins |
 | `script/items/discriminant-errors.diagnostics` | duplicate `XINI8200`; partial and data-variant mixes `XINI8201`; `value()` on a plain enum `XINI2209` |
 | `script/items/type-forms-feature-off.diagnostics` | both forms without the feature are `XINI0228` |
 

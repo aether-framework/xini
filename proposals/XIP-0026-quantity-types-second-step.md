@@ -166,9 +166,14 @@ timeout: duration = 40tick      # 2 seconds
 ```
 
 Rules: a factor is written in a built-in unit or an earlier added one; it must be a whole number of the base (`ns`,
-`B`); a name equal to a built-in unit is `XINI1125` "unit defined twice"; the units are file-local unless the
-declaration is `pub`, as other declarations of named files are. Java reads the value as a `Duration` or a `long` of
+`B`); a name equal to a built-in unit of version 1.0 is `XINI1125` "unit defined twice"; the units are file-local unless
+the declaration is `pub`, as other declarations of named files are. Java reads the value as a `Duration` or a `long` of
 bytes, as before. A file without the feature keeps today's `XINI1122`.
+
+The library may add units to the two types as well (XIP-0001). A unit that arrives later is no clash: the file's own
+unit of that name wins, so a file with `unit duration { week = 5d }` keeps its week after it raises its header. An own
+unit, like a later built-in one, is read in scripts and at keys declared `duration` or `size`. `x = 40tick` without a
+declared type stays text.
 
 ### F. Floating-point base types
 
@@ -245,7 +250,7 @@ Part A is opt-in: a loader that does not call `expectUnits` behaves as today. Th
 | `core/quantity/decimal-amounts` | `1.5sec` is 30 base units; `0.01sec` is `XINI1160`; the saved file keeps `1.5sec` |
 | `script/quantity/checked` | `checked_add` at `MAX` gives `None`; `checked_div` by zero gives `None` |
 | `script/quantity/range-patterns` | ranges of unit literals match; a gap is a non-exhaustive match error; mixed types are `XINI2405` |
-| `core/quantity/builtin-extension` | `40tick` reads as 2 s; a factor of 1.5 ns is an error; a duplicate of `ms` is `XINI1125` |
+| `core/quantity/builtin-extension` | `40tick` reads as 2 s; a factor of 1.5 ns is an error; a duplicate of `ms` is `XINI1125`; `x = 40tick` is text; with a test built-in unit `week` at 1.2, an own `week` gives the same value at 1.1 and at 1.2 |
 | `core/quantity/float-base` | `unit Ratio: double` loads; `+%` is `XINI1161`; a map key of it is `XINI2315` |
 | `core/quantity/feature-off` | each form without its feature keeps its 0.1.0 code and gains the `XINI0228` help |
 

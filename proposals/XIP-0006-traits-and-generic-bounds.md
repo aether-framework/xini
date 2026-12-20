@@ -139,7 +139,7 @@ type_param    = IDENT [ ":" bounds ] ;
 where_clause  = "where" where_bound { "," where_bound } [ "," ] ;
 where_bound   = IDENT ":" bounds ;
 bounds        = bound { "+" bound } ;
-bound         = "equal" | "ord" | "displayable" | "numeric" | "integer" | "float" | trait_ref ;
+bound         = trait_ref ;                            (* a trait, or a built-in bound such as ord *)
 
 type          = ... | "Self" ;                         (* inside a trait or an impl block only *)
 path_expr     = ... | trait_ref "::" IDENT ;           (* qualified call of a trait method *)
@@ -148,8 +148,10 @@ path_expr     = ... | trait_ref "::" IDENT ;           (* qualified call of a tr
 - `trait` and `where` stop being reserved words of the script chapter's list "reserved for later versions" in a file
   that enables the feature; there they are keywords. `Self` is a type name inside a `trait` and inside an `impl`
   block, inherent or not; elsewhere it stays `XINI2105`.
-- The bound words `equal`, `ord`, `displayable`, `numeric`, `integer` and `float` are words of bound position only.
-  Elsewhere they stay ordinary names; `let ord = 1;` keeps working.
+- The built-in bounds are ordinary names of the prelude with the lowest rank (XIP-0001), and only a bound looks for
+  them. So `let ord = 1;` and `struct ord` keep working. A file may declare its own `trait ord`: `T: ord` is then that
+  trait, and `T: xini.prelude::ord` the built-in bound. A bound that a later version adds therefore takes no name
+  either.
 - Section-level `fn` and `mut fn`, `extern fn`, `struct`, `enum`, `type` and `const` take no type parameters: a
   parameter list there stays the error it is today (`XINI2108` on a `struct` or an `enum`). Generic structs and
   enums are a later question (Open questions).
@@ -181,8 +183,7 @@ script {
   only in a file that also enables `scripts.mut_self` of XIP-0007, by that proposal's rules (an impl repeats the
   trait's receiver); elsewhere `mut self` keeps the error it has without that feature.
 - **Names.** A trait is in the type namespace of its file, beside structs, enums, aliases and quantity types
-  (`XINI2203` on a duplicate). Its name is not one of the six bound words (`XINI8044`). Method names are unique in
-  the trait (`XINI2203`).
+  (`XINI2203` on a duplicate). Method names are unique in the trait (`XINI2203`).
 - **Visibility.** `pub trait` exports the trait from a named file, as `pub struct` does; `use acme.net::Listener;`
   imports it, and `acme.net::Listener` names it qualified. A `pub` signature may mention only `pub` traits
   (`XINI2204`). In an unnamed file `pub` is the warning `XINI2812`, as for every item.
@@ -210,7 +211,8 @@ script {
   the same impl. `List<...>`, `Map<...>`, `T?`, `Result<...>`, tuples, function types, `()`, a type parameter and a
   trait are `XINI8042` (Open questions).
 - **No name clashes in the user's own code.** A trait method has no name of a field or an inherent method of the
-  implementing type (`XINI8039`). XINI has no overloading.
+  implementing type (`XINI8039`). XINI has no overloading. The rule is for traits of user files only: the methods of a
+  library trait can become more, and they rank below those of the type.
 - **A built-in method is no clash.** A trait method may have the name of a built-in method of the implementing type,
   such as `len` for `string`. In a file that sees the trait by name, the call is then the trait's (see "Method calls and
   resolution"). An error here would let every new method of the prelude break files.
@@ -260,8 +262,8 @@ script {
 - **Bounds.** `T: A + B` requires both. A bound is a trait or a built-in bound; `T` without a bound accepts every
   type. A name in bound position that is a struct, an enum or another non-trait is `XINI2208` ("expected a trait,
   found struct `Http`"); an unknown name is `XINI2202`. The other bound names of XIP-0001's intrinsic modules (`any`,
-  `data`, `cast`, `parsable`, `u32`, `string`) and the receiver group `quantity` are the prelude's own; in a user
-  file they are `XINI8043`.
+  `data`, `cast`, `parsable`, `u32`, `string`) and the receiver group `quantity` are the prelude's own; a bound that
+  means one of them in a user file is `XINI8043`. A file's own `trait data` is a bound like any other.
 - **`where`.** `fn f<T>(x: T) -> string where T: Listener + displayable` means the same as the bounds written in the
   parameter list. Bounds of one parameter from both places add up. The name before `:` is a type parameter of the
   same function (`XINI8045`; this is what the 0.1.0 case `fn f(x: int) -> int where x: int` reports under the
@@ -310,10 +312,10 @@ the language, not by an impl: a type meets `ord` because it has `<`, as `int` me
 
 - They are written in lower case, like the built-in types; user traits are written like user types. A reader sees
   at once whether a bound is the language's or a library's.
-- **A user type cannot implement a built-in bound.** `impl ord for Version` is `XINI8042`. Opening `ord` and
-  `displayable` to user types, so that `max(v1, v2)` and `"\{endpoint}"` work on them, would make reviewed
-  intrinsics run user code; it is left to a later proposal, and the bound names it would use are fixed here, so no
-  signature changes then (Open questions).
+- **A user type cannot implement a built-in bound.** `impl ord for Version` is `XINI8042`, unless `ord` is a trait of
+  the file. Opening `ord` and `displayable` to user types, so that `max(v1, v2)` and `"\{endpoint}"` work on them, would
+  make reviewed intrinsics run user code; it is left to a later proposal, and the bound names it would use are fixed
+  here, so no signature changes then (Open questions).
 
 ### Method calls and resolution
 
@@ -323,23 +325,25 @@ wins:
 1. the inherent impl of `S`;
 2. the methods of the traits of user files that `S` implements, for each trait that the file sees by name: declared in
    the file or imported with `use`;
-3. the same for the traits of library modules (`xini.*`);
-4. the built-in methods of `S` (the prelude of XIP-0001);
-5. the members of `Any` (XIP-0001): `to_string` and `type_name`.
+3. the methods of the library: those of the library traits (`xini.*`) that the file sees by name, the built-in methods
+   of `S`, and the members of `Any`. The method that arrived in the lowest version wins. With equal versions a trait
+   comes before the type, and `Any` is last.
 
-This is the rank of names of XIP-0001: what a file declares or imports comes before what the library brings. A file of
-a host-prefix module counts as a user file.
+This is the rank of names of XIP-0001: what a file declares or imports comes before what the library brings, and an
+older member of the library before a later one. A file of a host-prefix module counts as a user file.
 
-Two traits of one place that `S` implements with a method of the same name make the call `XINI8038`, listing both. The
-qualified form always works and needs no `use`: `Listener::listen_port(h)`, `acme.net::Listener::listen_port(h)`. Its
-first argument is the receiver. A built-in method has the same form, with its type in front, so it can be called where a
-trait hides it: `string::len(s)`, `xini.prelude::Section::keys(s)`. In 0.1.0 `string::len(s)` is `XINI2208` (probed).
+Two traits of user files that `S` implements with a method of the same name make the call `XINI8038`, listing both. So
+do two library traits whose methods arrived in one version; a raised file cannot meet that, because an older method
+wins. The qualified form always works and needs no `use`: `Listener::listen_port(h)`,
+`acme.net::Listener::listen_port(h)`. Its first argument is the receiver. A built-in method has the same form, with its
+type in front, so it can be called where a trait hides it: `string::len(s)`, `xini.prelude::Section::keys(s)`. In 0.1.0
+`string::len(s)` is `XINI2208` (probed).
 
-In a generic body, `x.name(args)` with `x: T` looks only at the methods that the bounds of `T` provide: first those of
-each trait bound, traits of user files before traits of the library, then the prelude's methods of a built-in bound,
-and last the members of `Any`, which every `T` has. `x.to_string()` without a bound gives the structural text of `Any`,
-also when the type of the call site has a `to_string` of its own, because the body knows nothing about that type. Two
-trait bounds of one place with the same method name make the call `XINI8038`.
+In a generic body, `x.name(args)` with `x: T` looks only at the methods that the bounds of `T` provide, in the same
+order: traits of user files, then the library traits, the methods of a built-in bound and the members of `Any`, which
+every `T` has. `x.to_string()` without a bound gives the structural text of `Any`, also when the type of the call site
+has a `to_string` of its own, because the body knows nothing about that type. Two bounds with user traits that share a
+method name make the call `XINI8038`.
 
 ### New methods and raised files
 
@@ -352,18 +356,22 @@ way in which an addition can meet a user's name has a rule:
 | the same | a trait of a user file with a method of the name | the trait's method wins (place 2) |
 | the same | a field of the name | nothing: `x.name` is the field, `x.name()` the method |
 | an impl of a library trait for a built-in type | a trait of a user file with a method of the name | the user's trait wins (place 2 before 3) |
-| a method to a library trait | its own impl of that trait, or a method of the name | cannot happen: a stable library trait never gains, loses or changes a method |
-| a trait to a library module | a trait of the same name | nothing: a trait is seen only after a `use` |
-| two library traits with one method name for one built-in type | a `use` of both | cannot happen: a build test of the library refuses it |
+| a method with a default body to a library trait | an impl of that trait | the type gets the method; the impl stays complete |
+| the same | a method, a field or a user's trait with the name | the file's wins; `Trait::name(x)` is the new one |
+| the same | a call of a library method of the name | the older method wins |
+| a trait to a library module | a trait of the same name | nothing: a trait is seen only after a `use`, and by a glob it ranks below the file's |
+| a bound | a trait or a type of the same name | nothing: the file's name wins |
 
-So no addition breaks a raised file. The rule has three costs, and they cannot be avoided:
+So no addition breaks a raised file. **A library trait may grow,** but only by methods with a default body: a required
+one would make every impl of a user incomplete (`XINI8033`). Its existing methods keep their signatures within a major
+version. The rule has two costs, and they cannot be avoided:
 
 - **A familiar call can be the file's.** After `use acme.text::Measured;` the call `s.len()` can be the method of
-  `Measured`. Nothing at the call says so. The editor shows the hint "hides `string::len`" at the `use` and at the
-  trait, and hover names the trait. `xini check` stays silent, as for a function that hides one of the prelude.
+  `Measured`. Nothing at the call says so. The editor shows the hint "`len` is also a method of `string`" at the `use`
+  and at the trait, and hover names the trait. `xini check` stays silent, as for a function that hides one of the
+  prelude.
 - **A new built-in method can stay out of reach by its short name.** A raised file whose trait has the name keeps its
-  own meaning. It calls the new method as `string::name(s)`.
-- **Library traits cannot grow.** A method that is missing in one needs a new trait.
+  own meaning. It calls the new method as `string::name(s)`, or as `Trait::name(x)` for one of a library trait.
 
 Two changes can still make a raised file fail. They are no additions: a new major version that retires a method the file
 calls, and two traits of user modules that get one method name, which is a change of those modules (`XINI8038`).
@@ -403,7 +411,7 @@ reviewed table, `clamp<T: ord>`. It does so **without traits**: its bounds are a
 evaluates from the type alone, and its forms are reserved to the intrinsic modules. This proposal changes nothing
 there:
 
-- The prelude declares no trait and no `impl Trait for Type`. `ord`, `equal` and `displayable` stay built-in bounds,
+- The prelude declares no trait and no `impl Trait for Type`. `ord`, `equal` and `displayable` are built-in bounds,
   and `Ord`, `Eq` or `Display` are not names of the prelude.
 - The six built-in bounds of this proposal are the prelude's bounds with the same names and the same members. A user
   signature `fn f<T: ord>` and the prelude's `clamp<T: ord>` mean the same bound, so a generic user function can call
@@ -528,14 +536,13 @@ other proposals leave it free; it is assigned at stabilization.
 | `XINI8041` | error | generic function `{function}` used as a value | "call it in a closure: `\|x\| {function}(x)`" | `XINI2711` |
 | `XINI8042` | error | `{type}` cannot implement a trait here: {reason} | per reason: "only named types implement traits; wrap the value in a `struct`", "built-in bounds belong to the language; user types do not implement them", "a trait is not a type" | `XINI2712` |
 | `XINI8043` | error | {what} exceeds the limit of {limit}; or: bound `{name}` is internal to the prelude | for a limit: "split the trait or the function"; for a bound: "use `equal`, `ord`, `displayable`, `numeric`, `integer`, `float` or a trait" | `XINI2713` |
-| `XINI8044` | error | a trait cannot be named `{name}`: it is a built-in bound | "choose another name" | `XINI2714` |
 | `XINI8045` | error | `{name}` in `where` is not a type parameter of `{function}` | "declare it: `fn {function}<{name}>(...)`" | `XINI2715` |
 | `XINI8046` | error | the impl method `{name}` is marked `unsafe`, but `{trait}::{name}` is not | "mark the trait's method, or remove the mark" | `XINI2716` |
 
-All are declared by `XiniScriptFeatureCodes` (`xini-script`), except `XINI8030`, `XINI8044` and the grammar part of
+All are declared by `XiniScriptFeatureCodes` (`xini-script`), except `XINI8030` and the grammar part of
 `XINI8045`, which the parser can raise and which `XiniSyntaxFeatureCodes` (`xini-syntax`) declares. The feature's
-entry in the feature table lists `XINI8030` to `XINI8046`. When the numbers are built, a number that another feature
-has taken moves to the next free one, with the messages above.
+entry in the feature table lists `XINI8030` to `XINI8046` without `XINI8044`, which is not used. When the numbers are
+built, a number that another feature has taken moves to the next free one, with the messages above.
 
 Existing codes keep their numbers. Their help changes only where the feature is meant:
 
@@ -647,7 +654,7 @@ method through the `u16` impl. Writing `let all: List<Listener> = ...` is `XINI8
 
 - **Existing files.** Every form gives meaning only to text that is an error today. A file that loads under 0.2.0
   loads with the same values, the same diagnostics and the same cost: a file without the feature has no trait in
-  scope, so no method call changes its target, and the bound words are words only in bound position.
+  scope, so no method call changes its target, and only a bound looks for the names of the built-in bounds.
 - **Conformance cases of 0.1.0.** `parsing/special-forms.diagnostics#generic-parameters`, `#where-clause`, `#trait`
   and `#impl-for` keep their expectations; they declare `#xini 1`. New cases cover the same text under the feature.
 - **The prelude** of XIP-0001 is unchanged, with its bound list, its intrinsic forms and its build tests.
@@ -688,13 +695,13 @@ scripts.traits for` the running release line, and the host grants the feature.
 | `traits/declare/methods` | a trait with a required and a default method loads; the default calls the required one |
 | `traits/declare/not-members` | a field, a method without `self`, `const`, a type parameter on the trait or on a method, `trait A: B` are each `XINI8030` |
 | `traits/declare/default-opaque` | a default body that reads a field of `self` is `XINI2209` |
-| `traits/declare/names` | a trait named like a struct of the file is `XINI2203`; a trait named `ord` is `XINI8044`; `let ord = 1` still loads |
+| `traits/declare/names` | a trait named like a struct of the file is `XINI2203`; beside a `trait ord`, `T: ord` is that trait and `T: xini.prelude::ord` the built-in bound; `let ord = 1` and `struct ord` load |
 | `traits/declare/pub` | a `pub trait` of a named file is imported with `use` and named qualified; a private one is `XINI2204` |
 | `traits/impl/complete` | an impl without a required method is `XINI8033`; with an extra method `XINI8034`; with another result type `XINI8035` |
 | `traits/impl/default-override` | an impl that gives a default method runs its own body; one that does not runs the default |
 | `traits/impl/targets` | impls for a struct, an enum, a quantity type, `int`, `duration` load; for `List<int>`, `int?`, `(int, int)`, `fn(int)`, `()`, a trait, `ord` are `XINI8042` |
 | `traits/impl/alias` | `impl A for int` and `impl A for i32` in one file are `XINI8032`; an impl for a `type` alias of `int` is the impl for `int` |
-| `traits/impl/clash` | a trait method named like a field or an inherent method is `XINI8039`; one named like the built-in method `len` of `string` loads |
+| `traits/impl/clash` | a trait method named like a field or an inherent method is `XINI8039`; one named like the built-in method `len` of `string` loads; a method of a library trait named like a field or an inherent method loads, and `x.name()` is the inherent one |
 | `traits/coherence/home` | impl in the trait's file and in the type's file load; in a third file that sees both it is `XINI8031`; for `int` outside the trait's file `XINI8031` |
 | `traits/coherence/single-home` | the trait's file and the type's file each attempt the impl: the include that would make both possible is `XINI1406` |
 | `traits/coherence/not-visible` | a value of a type whose file, holding the impl, is not visible: the call is `XINI8036` with the include help |
@@ -706,12 +713,14 @@ scripts.traits for` the running release line, and the host grants the feature.
 | `traits/generic/prelude-calls` | a body with `T: ord` calls `max`, `clamp` and `xs.sorted()`; with `T: integer` calls `checked_add` |
 | `traits/generic/not-a-value` | `xs.map(at_least)` is `XINI8041`; `xs.map(\|x\| at_least(x, 1))` loads |
 | `traits/generic/recursion` | a generic function that calls itself with another type argument loads; deep recursion traps at the call-depth limit |
-| `traits/generic/limits` | 9 type parameters, 9 bounds on one parameter, a trait of 65 methods are each `XINI8043`; `T: cast` and `T: data` are `XINI8043` |
+| `traits/generic/limits` | 9 type parameters, 9 bounds on one parameter, a trait of 65 methods are each `XINI8043`; `T: cast` and `T: data` are `XINI8043`; beside an own `trait data`, `T: data` loads |
 | `traits/generic/where-not-allowed` | a type parameter list on a `struct` and an `enum` stays `XINI2108`; on a section-level `fn` it keeps its 0.1.0 error |
 | `traits/call/resolution` | inherent methods, trait methods, built-in methods and the members of `Any` are found in that order; a trait not imported is not searched; the qualified form works without `use` |
 | `traits/call/hides-built-in` | with a trait method `len` for `string`, `"abc".len()` is the trait's in a file that imports the trait and `3` in a file that does not; `string::len("abc")` is `3` in both |
 | `traits/call/later-built-in` | with a test method `string.shout` at 1.2, a file whose trait gives `shout` to `string` has the same result at 1.1 and at 1.2; the same for a trait bound beside `integer` in a generic body |
-| `traits/call/library-trait` | with a test library trait that gains an impl for `u16` at 1.2, a user trait with a method of the same name keeps the call |
+| `traits/call/library-trait` | with a test library trait that gains an impl for `u16` at 1.2, a user trait with a method of the same name keeps the call; the same for a new library trait behind a glob |
+| `traits/call/library-trait-grows` | with a test library trait that gains `label` with a default body at 1.2: an impl without it loads at 1.1 and at 1.2; an own method `label`, a field `label`, a user trait with `label` and an older library method `label` keep their calls; `Trait::label(x)` is the new one |
+| `traits/generic/later-bound` | with a test bound `hashable` at 1.2, a file with its own `trait hashable` and `T: hashable` has the same result at 1.1 and at 1.2 |
 | `traits/call/ambiguous` | two imported traits with the same method for one type: `XINI8038`; the qualified calls load |
 | `traits/call/no-dyn` | `x: Listener`, `List<Listener>`, `dyn Listener` are `XINI8037`, `XINI8037`, `XINI2105` |
 | `traits/call/dispatch` | a generic function called with two types runs each type's impl; the result of each call is pinned |
@@ -819,5 +828,6 @@ apart from the code of the reported error.
 8. **Calls from a file without the feature.** Default: a call of a generic function or a trait method needs the
    feature in the calling file (fail closed). The other choice lets a stable file call a preview library without
    consent.
-9. **Code numbers.** Default: `XINI8030`-`XINI8046` while preview and `XINI2700`-`XINI2716` at stabilization; a number
-   taken by another feature when this is built moves to the next free one, with the messages above.
+9. **Code numbers.** Default: `XINI8030`-`XINI8046` while preview and `XINI2700`-`XINI2716` at stabilization, without
+   `XINI8044` and `XINI2714`; a number taken by another feature when this is built moves to the next free one, with the
+   messages above.
