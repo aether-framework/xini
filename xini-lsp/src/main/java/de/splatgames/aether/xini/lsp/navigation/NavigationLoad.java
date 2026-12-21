@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
@@ -662,6 +663,28 @@ final class NavigationLoad implements AutoCloseable {
         final LibraryPart part = LibraryTexts.find(declaration.source());
         return part == null ? null : LibraryMarkdown.hover(LibraryDoc.head(part.text(), declaration.range()),
                 LibraryDoc.of(part.text(), declaration.range()), minor, declaration.source());
+    }
+
+    /**
+     * Builds the hover of a module of the standard library as Markdown: its header line, the documentation of its file
+     * and the version that added it.
+     *
+     * @param part the module name under the caret
+     * @return the hover text, or {@code null} when the name is no library module of a single file, or stands in a
+     *         {@code use} declaration, which never names one
+     */
+    @Nullable
+    static String libraryModuleHover(@NotNull final Site.ModulePart part) {
+        if (part.target() != null || part.imported() || ModuleName.check(part.module()) != null) {
+            return null;
+        }
+        for (final LibraryPart text : LibraryTexts.parts()) {
+            if (text.resource().canonical().equals("xini:" + part.module())) {
+                return LibraryMarkdown.hover("#module xini." + text.module(), LibraryDoc.file(text.text()),
+                        LibraryTexts.moduleMinor(text), text.resource());
+            }
+        }
+        return null;
     }
 
     /**

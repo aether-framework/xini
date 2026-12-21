@@ -23,6 +23,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,7 +39,8 @@ import java.util.SequencedMap;
  *
  * <p>The reader works on lines and needs no syntax tree. The description ends at the first tag line, which is a line
  * outside a fenced code block that begins with {@code @} and a lower-case word. A tag takes every later line up to the
- * next tag. Tags with an unknown name, and {@code @param} and {@code @trap} without a name or a code, are left out.
+ * next tag. Tags with an unknown name, {@code @param} and {@code @trap} without a name or a code, and {@code @author}
+ * without a name, are left out.
  * When a tag that may stand once is repeated, the first one counts.
  *
  * <p>The summary, the cost and the values of the tags are one line each: lines that were wrapped in the comment are
@@ -55,6 +58,7 @@ import java.util.SequencedMap;
  * @param returns the text of the {@code @return} tag, or {@code null}
  * @param traps the text of each {@code @trap} tag by diagnostic code, in the order written
  * @param see the text of each {@code @see} tag, in the order written
+ * @param authors the person of each {@code @author} tag, in the order written
  * @param examples the examples of the description, in the order written
  * @author Erik Pförtner
  * @since 0.2.0
@@ -68,6 +72,7 @@ public record LibraryDoc(@NotNull String markdown,
                          @Nullable String returns,
                          @NotNull @Unmodifiable SequencedMap<String, String> traps,
                          @NotNull @Unmodifiable List<String> see,
+                         @NotNull @Unmodifiable List<Author> authors,
                          @NotNull @Unmodifiable List<Example> examples) {
 
     /**
@@ -83,6 +88,7 @@ public record LibraryDoc(@NotNull String markdown,
         parameters = copy(Objects.requireNonNull(parameters, "parameters"));
         traps = copy(Objects.requireNonNull(traps, "traps"));
         see = List.copyOf(Objects.requireNonNull(see, "see"));
+        authors = List.copyOf(Objects.requireNonNull(authors, "authors"));
         examples = List.copyOf(Objects.requireNonNull(examples, "examples"));
     }
 
@@ -181,6 +187,193 @@ public record LibraryDoc(@NotNull String markdown,
                     Objects.requireNonNull(entry.getValue(), "value"));
         }
         return Collections.unmodifiableSequencedMap(result);
+    }
+
+    /**
+     * Finds the tag lines of a doc comment, and the lines that begin like a tag and are none.
+     *
+     * <p>A tag line begins, after optional blanks, with {@code @} and a lower-case word, outside a fenced code block;
+     * the reader of the description uses the same rule. The text of an {@code @author} tag ends at the first blank
+     * line or fenced code block below it.
+     *
+     * @param comment the lines of the comment without their marks, each ended by U+000A
+     * @return the tags and near misses in the order written
+     * @throws NullPointerException if {@code comment} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static @Unmodifiable List<Tag> tags(@NotNull final String comment) {
+        Objects.requireNonNull(comment, "comment");
+        final List<LibraryDocReader.Line> lines = new ArrayList<>();
+        for (int start = 0; start < comment.length();) {
+            final int end = comment.indexOf('\n', start);
+            final int stop = end < 0 ? comment.length() : end;
+            lines.add(new LibraryDocReader.Line(comment.substring(start, stop), start, stop));
+            start = stop + 1;
+        }
+        return lines.isEmpty() ? List.of() : LibraryDocReader.scan(lines);
+    }
+
+    /**
+     * One tag line of a doc comment, or one line that begins like a tag and is none.
+     *
+     * @param name the tag name without {@code @}; for a near miss the word as written, such as {@code Author} or
+     *             {@code author:}
+     * @param text the words of the tag with its wrapped lines joined by single spaces; empty for a near miss
+     * @param range the line from the {@code @} to its last character, in the text of the comment
+     * @param stray the first line below an {@code @author} text that follows a blank line or a code block, or
+     *              {@code null}
+     * @param miss whether the line is a near miss and no tag
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public record Tag(@NotNull String name, @NotNull String text, @NotNull TextRange range,
+                      @Nullable TextRange stray, boolean miss) {
+
+        /**
+         * Rejects missing components.
+         *
+         * @throws NullPointerException if a required component is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Tag {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(text, "text");
+            Objects.requireNonNull(range, "range");
+        }
+    }
+
+    /**
+     * One person who wrote the documented text, as an {@code @author} tag names them.
+     *
+     * <p>The tag is written {@code @author name} or {@code @author name <URL>}. The name is free text in any script
+     * without angle brackets, and the address begins with {@code http://} or {@code https://}.
+     *
+     * @param name the name as written, never blank
+     * @param url the address of the person, or {@code null} when the tag states none that can be used
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public record Author(@NotNull String name, @Nullable String url) {
+
+        /**
+         * Rejects a missing or blank name.
+         *
+         * @throws NullPointerException if {@code name} is {@code null}
+         * @throws IllegalArgumentException if {@code name} is blank
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Author {
+            if (isBlankName(Objects.requireNonNull(name, "name"))) {
+                throw new IllegalArgumentException("name is blank");
+            }
+        }
+
+        /**
+         * Reads the text of an {@code @author} tag. An address that cannot be used is left out, the name is kept.
+         *
+         * @param text text behind the tag name
+         * @return the person, or {@code null} when the text has no name
+         * @throws NullPointerException if {@code text} is {@code null}
+         */
+        @Nullable
+        @Contract(pure = true)
+        public static Author of(@NotNull final String text) {
+            final int open = Objects.requireNonNull(text, "text").indexOf('<');
+            final String name = trim(open < 0 ? text : text.substring(0, open));
+            return name.isEmpty() ? null : new Author(name, open < 0 ? null : address(text.substring(open).strip()));
+        }
+
+        /**
+         * Tells what is wrong with the text of an {@code @author} tag.
+         *
+         * @param text text behind the tag name
+         * @return the problem as a sentence without its period, or {@code null} for a correct text
+         * @throws NullPointerException if {@code text} is {@code null}
+         */
+        @Nullable
+        @Contract(pure = true)
+        public static String problem(@NotNull final String text) {
+            final Author author = of(text);
+            if (author == null) {
+                return "`@author` has no name";
+            }
+            final boolean brackets = text.indexOf('<') >= 0 || text.indexOf('>') >= 0;
+            return brackets && author.url() == null
+                    ? "the address behind the name of an `@author` is written `<https://...>` or `<http://...>`" : null;
+        }
+
+        /**
+         * Returns what makes two names the name of one person: the name in Unicode normalization form C.
+         *
+         * @return the name in form C
+         */
+        @NotNull
+        @Contract(pure = true)
+        public String identity() {
+            return Normalizer.normalize(this.name, Normalizer.Form.NFC);
+        }
+
+        /**
+         * Tells whether a character shows nothing: a blank of any kind, a no-break space, a control character or an
+         * invisible format character such as the zero-width space.
+         *
+         * @param unit the character
+         * @return whether it is invisible
+         */
+        private static boolean isInvisible(final int unit) {
+            return Character.isWhitespace(unit) || Character.isSpaceChar(unit) || Character.isISOControl(unit)
+                    || Character.getType(unit) == Character.FORMAT;
+        }
+
+        /**
+         * Tells whether a name shows nothing.
+         *
+         * @param name the name
+         * @return whether every character is invisible
+         */
+        private static boolean isBlankName(@NotNull final String name) {
+            return name.codePoints().allMatch(Author::isInvisible);
+        }
+
+        /**
+         * Removes the invisible characters at both ends of a name.
+         *
+         * @param name the name
+         * @return the name without them
+         */
+        @NotNull
+        private static String trim(@NotNull final String name) {
+            int start = 0;
+            int end = name.length();
+            while (start < end && isInvisible(name.codePointAt(start))) {
+                start += Character.charCount(name.codePointAt(start));
+            }
+            while (end > start && isInvisible(name.codePointBefore(end))) {
+                end -= Character.charCount(name.codePointBefore(end));
+            }
+            return name.substring(start, end);
+        }
+
+        /**
+         * Takes the address out of its angle brackets.
+         *
+         * @param written text from the first opening bracket on
+         * @return the address, or {@code null} when the text is anything else
+         */
+        @Nullable
+        private static String address(@NotNull final String written) {
+            if (!written.endsWith(">")) {
+                return null;
+            }
+            final String url = written.substring(1, written.length() - 1);
+            final int scheme = url.regionMatches(true, 0, "https://", 0, "https://".length()) ? "https://".length()
+                    : url.regionMatches(true, 0, "http://", 0, "http://".length()) ? "http://".length() : url.length();
+            return scheme < url.length() && url.chars().noneMatch(unit -> unit <= ' ' || unit == '<' || unit == '>'
+                    || Character.isWhitespace(unit) || Character.isISOControl(unit)) ? url : null;
+        }
     }
 
     /**

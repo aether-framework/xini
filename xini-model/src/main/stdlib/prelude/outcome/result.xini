@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! The outcome of an operation that can fail.
+//!
+//! `Ok` holds the value, `Err` says what went wrong; [string::parse] returns one. [Result::unwrap] and
+//! [Result::expect] trap with `XINI3007` on an `Err`. [Result::unwrap_or] and `match` handle both cases.
+//!
+//! @author Erik Pförtner
 
 script {
     /// The outcome of an operation that can fail: `Ok(x)` holds the result, `Err(e)` says what went wrong.

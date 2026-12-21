@@ -55,6 +55,8 @@ final class RandomTexts {
 //!
 //! A file asks for them with `extern random;`, and the host must grant it. The host chooses a seed, and every
 //! load of the file with the same seed starts the same numbers again. Do not create passwords or keys with it.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Returns a random `long` from the whole range of the type.

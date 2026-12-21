@@ -107,10 +107,10 @@ write; the reader most needs to know what a key means, which values it takes and
   variants, restricted types and their facets, entry-form functions and checks, script items, methods, fields and
   variants, declared attributes, symbols, and the file or module. The intrinsics of the prelude are script items
   and are documented the same way.
-- **Markdown with tags.** A doc comment is CommonMark with pipe tables. Its first paragraph is the summary. Five block
-  tags - `@param`, `@return`, `@trap`, `@see`, `@since` - state what the declaration cannot. What the declaration
-  states - type, unit, default value, modifiers, deprecation, stage, signature - is never written in the doc: tools
-  read it from the declaration and show it beside the text.
+- **Markdown with tags.** A doc comment is CommonMark with pipe tables. Its first paragraph is the summary. Six block
+  tags - `@param`, `@return`, `@trap`, `@see`, `@since`, `@author` - state what the declaration cannot. What the
+  declaration states - type, unit, default value, modifiers, deprecation, stage, signature - is never written in the
+  doc: tools read it from the declaration and show it beside the text.
 - **Links and examples are checked.** `[Ticks]`, `[xini.units::Ratio]` and `[server.port]` are links resolved by the
   rules of the language. A fenced `xini` block is an example: a complete file that must load. Both are checked by the
   documentation check of `xini check`, `xini doc` and the language server.
@@ -273,6 +273,7 @@ line. Tags may come in any order.
 | `@trap` | `@trap XINInnnn text` | a function, a method, a computed key, a check | the code is a code of XINI; one tag per code |
 | `@see` | `@see target-or-URL [text]` | every target | the target resolves as a link |
 | `@since` | `@since text` | every target, except in the standard library | at most 64 Unicode scalar values; given once |
+| `@author` | `@author name` or `@author name <URL>` | every target | the name is not empty; the URL is an `https` or `http` URL; one tag per person |
 
 - An unknown tag is `XINI0123` (`unknown-doc-tag`), with "did you mean" when one is close (`@returns`, `@params`).
 - A tag that breaks its rule in the last column is `XINI0124` (`invalid-doc-tag`). A fenced code block inside the
@@ -280,6 +281,16 @@ line. Tags may come in any order.
 - `@param` is not required for every parameter, as in Rust and Pkl; a missing parameter is not reported.
 - In the standard library `@since` is not written: the stage attributes of XIP-0004 and the member table give the
   version and the stage of every member, and a build test fails on the tag there.
+- `@author` gives credit to a person. The name is free text in any script, and each person has a tag of their own,
+  shown in the order written. Who changes a file or a declaration may add their name; a change never replaces or
+  removes the name of another person.
+- In the standard library the text of an `@author` ends at an empty line or a fenced code block. What follows is no
+  part of the name, and the library check reports it. Two tags naming one person, whatever the form of the letters,
+  are reported once as a duplicate. A line that starts with `@` and a name that is no tag, such as `@Author`, is
+  reported with the closest tag.
+- A declaration without `@author` says nothing about its author, and no view fills the gap from the file doc.
+- A name and its URL are public text: every view of the documentation shows them, and they go wherever the file goes.
+  Name a person only with their consent.
 
 #### What the declaration says
 
@@ -490,6 +501,7 @@ Docs are read through the views a host already has. `XiniDoc` lives in `de.splat
  * @param traps      the text of each {@code @trap} tag by code, in the order written
  * @param see        the target or URL of each {@code @see} tag with its text, in the order written
  * @param since      the text of the {@code @since} tag, or {@code null}
+ * @param authors    the text of each {@code @author} tag, in the order written
  * @param origin     the first line of the doc comment
  * @author Erik Pförtner
  * @since 0.2.0
@@ -500,6 +512,7 @@ public record XiniDoc(@NotNull String markdown, @NotNull String summary,
                       @NotNull @Unmodifiable SequencedMap<String, String> traps,
                       @NotNull @Unmodifiable List<String> see,
                       @Nullable String since,
+                      @NotNull @Unmodifiable List<String> authors,
                       @NotNull XiniOrigin origin) {
     // compact constructor: copies the collections; NullPointerException for a null component, key or element,
     // IllegalArgumentException when a parameter name is not an identifier or a trap key is not XINI and four digits
@@ -656,6 +669,9 @@ until then the language server ships hover, definition, references and semantic 
   of XIP-0001 reads it there.
 - A build test runs the documentation check over every module with every lint of this proposal denied, `missing-docs`
   included, and fails on any `@since` tag in the library.
+- Every file doc of the library names the author of the file with `@author`. A member carries the tag only when another
+  person wrote it. Views show the version of a module from its stage attribute, such as "Since XINI 1.0" for
+  `#![stable(version = "1.0")]`; a part of a module takes the attribute of the module's main file.
 
 ### Limits
 
@@ -691,7 +707,7 @@ maintainer's approval of the row:
 | `XINI0121` | lint `ambiguous-doc-link`, warn | `{target}` names {kinds} | "write `{kind}@{target}`" for each kind |
 | `XINI0122` | lint `private-doc-link`, warn | the doc of `pub` member `{member}` links to `{target}`, which other files cannot see | "make `{target}` `pub`, or remove the link" |
 | `XINI0123` | lint `unknown-doc-tag`, warn | unknown tag `@{tag}`; or: unknown example option `{option}` | "did you mean `@{close}`?"; for `@type`, `@unit`, `@default`, `@deprecated`, `@example` the place the fact lives (see Tags); the options `ignore` and `fails=XINInnnn` |
-| `XINI0124` | lint `invalid-doc-tag`, warn | `@{tag}` {detail} | per detail: "`{name}` is no parameter of `{target}`", "given twice", "`{target}` has no return type", "applies to {kinds}", "`{code}` is no XINI code", "at most 64 characters", "an example stands in the description, before the first tag" |
+| `XINI0124` | lint `invalid-doc-tag`, warn | `@{tag}` {detail} | per detail: "`{name}` is no parameter of `{target}`", "given twice", "`{target}` has no return type", "applies to {kinds}", "`{code}` is no XINI code", "at most 64 characters", "has no name", "the address is an `https` or `http` URL in angle brackets", "an example stands in the description, before the first tag" |
 | `XINI0125` | lint `broken-doc-example`, warn | example {n} of `{target}` {detail} | per detail: "does not load" with its diagnostics as notes; "loads, but `fails={code}` expects an error"; "fails with {codes}, not {code}"; "an example is a file; begin it with `#xini 1.1`" |
 | `XINI0126` | warning | the documentation of `{target}` exceeds {limit} | "split the text, or move examples to the module's file doc" |
 | `XINI0127` | error | the documentation contains the value of secret key `{path}` | "remove the value; documentation shows a secret as `***`" |
@@ -801,7 +817,7 @@ diagnostics of the documentation check in the form of `diagnostics`.
 | `core/docs/conditional` | a doc comment in an active branch attaches; a misplaced one in an inactive branch is the warning `XINI1716` |
 | `core/docs/overrides` | a key documented in a base file and overridden with and without a doc in two other files: `documentation()` lists the docs lowest first; hover shows the base doc first |
 | `core/docs/markdown` | raw HTML stays text, an image shows its alt text, a pipe table and a fenced block survive in `markdown`; the summary is the first paragraph |
-| `core/docs/tags` | `@param`, `@return`, `@trap`, `@see`, `@since` fill the view; each detail of `XINI0124`; `@returns` and each fact tag are `XINI0123` with their help |
+| `core/docs/tags` | `@param`, `@return`, `@trap`, `@see`, `@since` and a repeated `@author`, with and without a URL, fill the view; each detail of `XINI0124`; `@returns` and each fact tag are `XINI0123` with their help |
 | `core/docs/links` | `[Ticks]`, `` [`Ticks`] ``, `[t][Ticks]`, `[Ticks][]`, `[t](Ticks)`, `[Length::km]`, `[xini.units::Ratio]`, `[server.port]`, `[max()]`, `[List::find]` resolve; `[0, 1]` is text without a diagnostic |
 | `core/docs/links-broken` | an unknown target is `XINI0120` with "did you mean"; `javascript:x` and a relative path are `XINI0120` |
 | `core/docs/links-ambiguous` | a type and a root key `Ticks` make `[Ticks]` `XINI0121`; `[type@Ticks]` and `[key@Ticks]` resolve |
@@ -849,7 +865,7 @@ the quick fixes; fuzz targets for the doc-line lexer, the Markdown parser and th
 - **Markdown section headings for parameters and examples** (Rust's `# Examples`). Not checkable against a signature,
   and a heading inside `///` reads as `/// # Examples`. Rejected for tags.
 - **No tags at all** (Go, Pkl). Simple, but parameters and traps could not be checked against the declaration.
-  Rejected; five tags.
+  Rejected; six tags.
 - **Tags for facts the declaration states** (`@type`, `@default`, `@unit`, `@deprecated`). Two sources for one fact,
   and a deprecation no checker sees. Rejected; tools show the facts.
 - **The nearest definition documents a key** (Javadoc's override replaces). An override changes a value, not what the

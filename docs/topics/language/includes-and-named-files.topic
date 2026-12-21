@@ -121,7 +121,7 @@
     </chapter>
 
     <chapter title="Reserved include prefix" id="reserved-prefix">
-        <p>The prefix <code>xini:</code> is reserved for the XINI standard library planned for XINI 0.2. A path with this prefix is never looked up as a file.</p>
+        <p>The prefix <code>xini:</code> is reserved for the XINI standard library. A path with this prefix is never looked up as a file.</p>
         <code-block lang="ini" src="samples/lg-includes-reserved-scheme.xini"/>
         <p>The load reports the reserved prefix at the path and tries no file.</p>
         <code-block lang="plain text" src="samples/lg-includes-reserved-scheme-expected.txt"/>

@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! Values that may be missing.
+//!
+//! `T?` is the type of such a value: `Some` holds one, `None` does not. [Option::unwrap] and [Option::expect] trap
+//! with `XINI3007` when the value is missing. [Option::unwrap_or] and `match` handle both cases.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A value that may be missing, written `T?`: `Some(x)` holds one, `None` does not.

@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! Single characters.
+//!
+//! A `char` is one Unicode character. A text literal of one character, such as `"a"`, becomes a `char` where one is
+//! expected.
+//!
+//! @author Erik Pförtner
 
 script {
     /// One Unicode character. An emoji that is made of several characters does not fit.

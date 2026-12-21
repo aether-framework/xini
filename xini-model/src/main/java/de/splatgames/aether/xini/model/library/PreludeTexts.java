@@ -58,6 +58,8 @@ final class PreludeTexts {
 //!
 //! Any call can also stop at a limit that the host sets for scripts: steps (`XINI3011`), call depth (`XINI3012`),
 //! memory and length (`XINI3013`) or time (`XINI3015`). The single declarations do not repeat these.
+//!
+//! @author Erik Pförtner
 """;
     }
 

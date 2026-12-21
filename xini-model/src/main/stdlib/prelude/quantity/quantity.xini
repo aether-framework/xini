@@ -4,6 +4,8 @@
 //!
 //! A quantity type is declared with `unit`, such as `unit Ticks { t = 1, sec = 20t }`. The unit with the factor `1` is
 //! the base unit. The base type is `long` unless the declaration names another, as `unit Ticks: int { t = 1 }` does.
+//!
+//! @author Erik Pförtner
 
 script {
     impl<Q: quantity> Q {

@@ -51,6 +51,11 @@ final class PreludeTextTexts {
 #xini 1.1
 #module xini.prelude
 //! Single characters.
+//!
+//! A `char` is one Unicode character. A text literal of one character, such as `"a"`, becomes a `char` where one is
+//! expected.
+//!
+//! @author Erik Pförtner
 
 script {
     /// One Unicode character. An emoji that is made of several characters does not fit.
@@ -246,6 +251,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! Paths of the file system.
+//!
+//! A path is kept as it was written. Nothing here looks at the disk, so a path in a file says nothing about whether
+//! the file exists.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A path of the file system, kept as written. It is never empty. Nothing checks whether it exists.
@@ -277,6 +287,12 @@ script {
 #xini 1.1
 #module xini.prelude
 //! Text.
+//!
+//! A text never changes: every method returns a new value. Positions count Unicode characters from `0`.
+//! [string::char_at] and [string::find] return `None` when there is nothing to return, and [string::substring] traps
+//! with `XINI3004` on a position outside the text.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A text: a sequence of Unicode characters that never changes.
@@ -736,6 +752,10 @@ script {
 #xini 1.1
 #module xini.prelude
 //! Addresses.
+//!
+//! The form is checked when the file loads, and the address is kept as it was written. Nothing connects to it.
+//!
+//! @author Erik Pförtner
 
 script {
     /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written. Nothing connects to

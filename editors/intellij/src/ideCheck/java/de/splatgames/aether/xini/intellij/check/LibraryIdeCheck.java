@@ -16,7 +16,12 @@
 
 package de.splatgames.aether.xini.intellij.check;
 
+import com.intellij.codeInsight.documentation.render.DocRenderItem;
+import com.intellij.codeInsight.documentation.render.DocRenderItemManager;
+import com.intellij.codeInsight.documentation.render.DocRenderManager;
+import com.intellij.codeInsight.documentation.render.DocRenderPassFactory;
 import com.intellij.ide.GeneralSettings;
+import com.intellij.ide.plugins.IdeaPluginDescriptor;
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.ide.projectView.ViewSettings;
 import com.intellij.ide.projectView.impl.nodes.ExternalLibrariesNode;
@@ -41,6 +46,7 @@ import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
+import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
@@ -53,8 +59,12 @@ import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.backend.documentation.DocumentationLinkHandler;
 import com.intellij.platform.backend.documentation.DocumentationTarget;
 import com.intellij.platform.backend.documentation.DocumentationTargetProvider;
+import com.intellij.platform.backend.documentation.InlineDocumentation;
+import com.intellij.platform.backend.documentation.InlineDocumentationProvider;
+import com.intellij.platform.backend.documentation.LinkResolveResult;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.platform.lsp.api.LspClientManager;
 import com.intellij.platform.lsp.api.LspIntegrationProvider;
@@ -63,6 +73,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReference;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -73,6 +84,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -105,6 +118,44 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     @NotNull
     private static final String CLOCK =
             "#xini 1.1\n#module xini.clock\nscript {\n    pub fn now() -> offsetdatetime;\n}\n";
+
+    /**
+     * Providers of rendered documentation comments.
+     */
+    @NotNull
+    private static final ExtensionPointName<InlineDocumentationProvider> INLINE_PROVIDERS =
+            ExtensionPointName.create("com.intellij.platform.backend.documentation.inlineDocumentationProvider");
+
+    /**
+     * Handlers of links in documentation.
+     */
+    @NotNull
+    private static final ExtensionPointName<DocumentationLinkHandler> LINK_HANDLERS =
+            ExtensionPointName.create("com.intellij.platform.backend.documentation.linkHandler");
+
+    /**
+     * Text of a file in the project with documentation comments.
+     */
+    @NotNull
+    private static final String DOCUMENTED = """
+            #xini 1
+
+            [server]
+            port: int = 8080
+
+            script {
+                /// Greatest load of the **server**.
+                ///
+                /// @author Ada Example <https://example.org/ada>
+                /// @since 2.1
+                const LIMIT = 10;
+
+                /// Returns the double of a number, see [List::push].
+                ///
+                /// @param n the number
+                fn double(n: int) -> int { n * 2 }
+            }
+            """;
 
     /**
      * Number of expectations that did not hold.
@@ -151,9 +202,18 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws Exception if the IDE cannot open a project or answer a question
      */
     private void check(@NotNull final Path directory) throws Exception {
+        this.checkColors();
         final Path plain = createProject(directory.resolve("plain"));
         final Path xini = createProject(directory.resolve("xini"));
         Files.writeString(Files.createDirectories(xini.resolve("config")).resolve("app.xini"), APP);
+        final Path documented = Files.writeString(xini.resolve("config/documented.xini"), DOCUMENTED);
+        final Path legacy = Files.writeString(xini.resolve("config/legacy.ini"), "/// Text.\na = 1\n");
+        final Path prelude = Files.createDirectories(xini.resolve("sources/prelude"));
+        Files.writeString(xini.resolve("sources/.xini-library"), "");
+        Files.writeString(prelude.resolve("module.xini"),
+                "#xini 1.1\n#![stable(version = \"1.0\")]\n//! The module.\n");
+        final Path part = Files.writeString(prelude.resolve("part.xini"),
+                "#xini 1.1\n//! One part.\nscript {\n    /// A function.\n    pub fn f() -> int;\n}\n");
         // The project of XINI itself contains the sources of the library; they are files like any other.
         final List<Path> sources = List.of(xini.resolve("xini-model/src/main/stdlib/capability/clock.xini"),
                 xini.resolve("xini-library/clock.xini"));
@@ -179,6 +239,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final LspClient client = this.client(project);
         this.checkAddresses(project, client);
         this.checkList(project, client);
+        this.checkLibraryComments(project, client);
+        this.checkOwnComments(project, documented, legacy, part);
         this.checkOwnFile(project, client, app);
         for (final Path source : sources) {
             this.checkOwnFile(project, client,
@@ -201,6 +263,35 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("the modules appear when a XINI file arrives that nobody opens",
                 await(() -> libraries(waiting).size() == 4), libraries(waiting));
         this.checkLog(directory);
+    }
+
+    /**
+     * Checks that the colours of XINI load beside those of the Java plugin.
+     *
+     * <p>Both name the same entries of a colour scheme, and the IDE reports an error when an entry is registered a
+     * second time with another fallback. That error is found in the log at the end. Each class is loaded with the
+     * loader of its own plugin, as the IDE does.
+     */
+    private void checkColors() {
+        final List<String> loaded = new ArrayList<>();
+        try {
+            for (final String[] entry : new String[][]{
+                    {"com.intellij.java", "com.intellij.ide.highlighter.JavaHighlightingColors"},
+                    {"de.splatgames.aether.xini", "de.splatgames.aether.xini.intellij.XiniColors"}}) {
+                final IdeaPluginDescriptor plugin = PluginManagerCore.getPlugin(PluginId.getId(entry[0]));
+                if (plugin == null) {
+                    loaded.add("no plugin " + entry[0]);
+                    continue;
+                }
+                Class.forName(entry[1], true, plugin.getPluginClassLoader());
+                loaded.add(entry[0]);
+            }
+        } catch (final ClassNotFoundException | LinkageError failure) {
+            final Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+            loaded.add(cause.toString());
+        }
+        this.expect("the colours load beside those of Java",
+                loaded.equals(List.of("com.intellij.java", "de.splatgames.aether.xini")), loaded);
     }
 
     /**
@@ -352,6 +443,197 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             });
             return there[0];
         }), List.of(FileEditorManager.getInstance(project).getSelectedFiles()));
+    }
+
+    /**
+     * Checks that the IDE renders the documentation comments of all library texts and follows their links.
+     *
+     * @param project project with XINI
+     * @param client running language client
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkLibraryComments(@NotNull final Project project, @NotNull final LspClient client)
+            throws Exception {
+        final VirtualFile list = find(client, LIST);
+        final VirtualFile root = list.getParent().getParent().getParent();
+        final List<String> problems = new ArrayList<>();
+        int count = 0;
+        for (final VirtualFile file : read(() -> VfsUtil.collectChildrenRecursively(root))) {
+            if (file.isDirectory() || !"xini".equals(file.getExtension())) {
+                continue;
+            }
+            final List<String> texts = rendered(project, openEditor(project, file), file);
+            count += texts.size();
+            if (texts.isEmpty() || texts.stream().anyMatch(text -> text.contains("///") || text.contains("//!"))) {
+                problems.add(file.getPath() + " " + texts);
+            }
+        }
+        say("rendered " + count + " comments of the library");
+        this.expect("every library text has rendered comments", count > 200 && problems.isEmpty(), problems);
+
+        final Editor editor = openEditor(project, list);
+        final List<String> texts = rendered(project, editor, list);
+        this.expect("the first comment documents the file and has the version of the prelude",
+                texts.getFirst().contains("Since:") && texts.getFirst().contains("XINI 1.0"), texts.getFirst());
+        this.checkToggle(project, editor, list);
+        this.checkLinks(project, list);
+    }
+
+    /**
+     * Checks that a link in the documentation of a library text leads to a declaration.
+     *
+     * @param project project with XINI
+     * @param file library text with links
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkLinks(@NotNull final Project project, @NotNull final VirtualFile file) throws Exception {
+        final Pattern address = Pattern.compile("psi_element://[^\"]++");
+        final List<String> seen = new ArrayList<>();
+        final int[] good = new int[1];
+        read(() -> {
+            for (final InlineDocumentation item : items(PsiManager.getInstance(project).findFile(file))) {
+                final String html = item.renderText();
+                final Matcher link = address.matcher(html == null ? "" : html);
+                while (link.find()) {
+                    seen.add(link.group());
+                    final DocumentationTarget target = follow(item.getOwnerTarget(), link.group());
+                    if (target != null && target.getNavigatable() instanceof final OpenFileDescriptor place
+                            && place.getOffset() > 0 && target.computeDocumentation() != null) {
+                        good[0]++;
+                    }
+                }
+            }
+            return null;
+        });
+        this.expect("every link of the documentation leads to a declaration",
+                good[0] > 0 && good[0] == seen.size(), good[0] + " of " + seen);
+    }
+
+    /**
+     * Follows a link the way the IDE does.
+     *
+     * @param source documentation that holds the link
+     * @param url address of the link
+     * @return the documentation it leads to, or {@code null} for none
+     * @throws ReflectiveOperationException if the answer of the platform has another form
+     */
+    @Nullable
+    private static DocumentationTarget follow(@NotNull final DocumentationTarget source, @NotNull final String url)
+            throws ReflectiveOperationException {
+        for (final DocumentationLinkHandler handler : LINK_HANDLERS.getExtensionList()) {
+            final LinkResolveResult result = handler.resolveLink(source, url);
+            if (result != null) {
+                final Method target = result.getClass().getMethod("getTarget");
+                target.setAccessible(true);
+                return (DocumentationTarget) target.invoke(result);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Checks the documentation comments of files in the project.
+     *
+     * @param project project with XINI
+     * @param documented file with two comments
+     * @param legacy plain INI file with three slashes
+     * @param part source of the library below a marked directory
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkOwnComments(@NotNull final Project project, @NotNull final Path documented,
+                                  @NotNull final Path legacy, @NotNull final Path part) throws Exception {
+        final VirtualFile own = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(documented);
+        final Editor editor = openEditor(project, own);
+        final List<String> texts = rendered(project, editor, own);
+        this.expect("both comments of the project file are rendered", texts.size() == 2, texts);
+        this.expect("the comment of the constant names its author, with a link",
+                texts.getFirst().contains("<b>server</b>") && texts.getFirst().contains("Author:")
+                        && texts.getFirst().contains("href=\"https://example.org/ada\"")
+                        && texts.getFirst().contains("2.1"), texts);
+        this.expect("the comment of the function has its parameter and no dead link",
+                texts.getLast().contains("Params:") && !texts.getLast().contains("href"), texts);
+        this.checkToggle(project, editor, own);
+
+        final VirtualFile plain = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(legacy);
+        final List<String> none = rendered(project, openEditor(project, plain), plain);
+        this.expect("a plain INI file has no documentation comments", none.isEmpty(), none);
+
+        final VirtualFile source = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(part);
+        final List<String> library = rendered(project, openEditor(project, source), source);
+        this.expect("a source of the prelude takes the version of its module for the file only",
+                library.size() == 2 && library.getFirst().contains("XINI 1.0")
+                        && !library.getLast().contains("Since:"), library);
+    }
+
+    /**
+     * Checks that the rendered view of all comments in an editor can be switched off and on.
+     *
+     * @param project project of the editor
+     * @param editor editor
+     * @param file file of the editor
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkToggle(@NotNull final Project project, @NotNull final Editor editor,
+                             @NotNull final VirtualFile file) throws Exception {
+        ApplicationManager.getApplication().invokeAndWait(() -> DocRenderManager.setDocRenderingEnabled(editor, true));
+        final DocRenderPassFactory.Items items = read(() -> DocRenderPassFactory.calculateItemsToRender(editor,
+                PsiManager.getInstance(project).findFile(file)));
+        final List<String> states = new ArrayList<>();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            DocRenderPassFactory.applyItemsToRender(editor, project, items, true);
+            final Collection<? extends DocRenderItem> shown = DocRenderItemManager.getInstance().getItems(editor);
+            for (final DocRenderItem item : shown == null ? List.<DocRenderItem>of() : shown) {
+                final boolean before = item.getFoldRegion() != null;
+                item.toggle();
+                final boolean between = item.getFoldRegion() != null;
+                item.toggle();
+                states.add(before + " " + between + " " + (item.getFoldRegion() != null) + " "
+                        + (item.getHighlighter().getGutterIconRenderer() != null));
+            }
+        });
+        this.expect("each comment is rendered, shown as text and rendered again, with an icon beside it",
+                !states.isEmpty() && states.stream().allMatch("true false true true"::equals),
+                file.getName() + " " + states);
+    }
+
+    /**
+     * Returns the comments of a file as the rendered view of the IDE gets them.
+     *
+     * @param project project of the editor
+     * @param editor editor of the file
+     * @param file file of the editor
+     * @return the HTML of each comment
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private static List<String> rendered(@NotNull final Project project, @NotNull final Editor editor,
+                                         @NotNull final VirtualFile file) throws Exception {
+        ApplicationManager.getApplication().invokeAndWait(() -> DocRenderManager.setDocRenderingEnabled(editor, true));
+        return read(() -> {
+            final List<String> texts = new ArrayList<>();
+            for (final DocRenderPassFactory.Item item : DocRenderPassFactory.calculateItemsToRender(editor,
+                    PsiManager.getInstance(project).findFile(file))) {
+                texts.add(item.textToRender);
+            }
+            return texts;
+        });
+    }
+
+    /**
+     * Returns the documentation comments the XINI plugin finds.
+     *
+     * @param file file of the editor
+     * @return the comments
+     */
+    @NotNull
+    private static List<InlineDocumentation> items(@NotNull final PsiFile file) {
+        final List<InlineDocumentation> items = new ArrayList<>();
+        for (final InlineDocumentationProvider provider : INLINE_PROVIDERS.getExtensionList()) {
+            if (provider.getClass().getSimpleName().equals("XiniInlineDocumentation")) {
+                items.addAll(provider.inlineDocumentationItems(file));
+            }
+        }
+        return items;
     }
 
     /**

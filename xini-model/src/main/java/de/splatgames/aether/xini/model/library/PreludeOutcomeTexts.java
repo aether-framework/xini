@@ -51,6 +51,11 @@ final class PreludeOutcomeTexts {
 #xini 1.1
 #module xini.prelude
 //! Values that may be missing.
+//!
+//! `T?` is the type of such a value: `Some` holds one, `None` does not. [Option::unwrap] and [Option::expect] trap
+//! with `XINI3007` when the value is missing. [Option::unwrap_or] and `match` handle both cases.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A value that may be missing, written `T?`: `Some(x)` holds one, `None` does not.
@@ -237,6 +242,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! The outcome of an operation that can fail.
+//!
+//! `Ok` holds the value, `Err` says what went wrong; [string::parse] returns one. [Result::unwrap] and
+//! [Result::expect] trap with `XINI3007` on an `Err`. [Result::unwrap_or] and `match` handle both cases.
+//!
+//! @author Erik Pförtner
 
 script {
     /// The outcome of an operation that can fail: `Ok(x)` holds the result, `Err(e)` says what went wrong.

@@ -640,7 +640,8 @@ final class ScriptSites {
             return;
         }
         for (final ScriptItems.Declaration capability : this.items.capabilities()) {
-            this.add(new Site.ModulePart(capability.symbol().name().text(), null, capability.nameSpan(), this.file));
+            this.add(new Site.ModulePart(capability.symbol().name().text(), null, capability.nameSpan(), this.file,
+                    false));
         }
         for (final ScriptItems.Declaration declaration : this.items.declarations()) {
             this.poll();
@@ -751,7 +752,7 @@ final class ScriptSites {
                 continue;
             }
             final NamedTypeView view = new NamedTypeView(node);
-            this.moduleParts(view.qualifier());
+            this.moduleParts(view.qualifier(), false);
             if (view.nameToken() != null) {
                 this.typeName(view.qualifier(), view.nameToken(), false);
             }
@@ -813,7 +814,7 @@ final class ScriptSites {
                 && this.typeName(List.of(), qualifier.getFirst(), true)) {
             return;
         }
-        this.moduleParts(qualifier);
+        this.moduleParts(qualifier, false);
         if (names.size() > 1) {
             this.typeName(qualifier, names.getFirst(), false);
         }
@@ -849,7 +850,7 @@ final class ScriptSites {
             final NamePatternView path = new NamePatternView(node);
             this.owner(path.qualifier(), path.names());
         } else if (kind.equals(XiniKind.USE_DECL.kind())) {
-            this.moduleParts(new UseDeclView(node).module());
+            this.moduleParts(new UseDeclView(node).module(), true);
         }
     }
 
@@ -857,8 +858,9 @@ final class ScriptSites {
      * Adds a module part for every identifier of a module path.
      *
      * @param qualifier the tokens in front of the {@code ::}
+     * @param imported whether the path is the one of a {@code use} declaration
      */
-    private void moduleParts(@NotNull final List<SyntaxToken> qualifier) {
+    private void moduleParts(@NotNull final List<SyntaxToken> qualifier, final boolean imported) {
         if (qualifier.isEmpty()) {
             return;
         }
@@ -866,7 +868,7 @@ final class ScriptSites {
         final ResourceId target = this.module(qualifier);
         for (final SyntaxToken part : qualifier) {
             if (part.kind().equals(XiniKind.IDENT.kind())) {
-                this.add(new Site.ModulePart(module, target, part.span(), this.file));
+                this.add(new Site.ModulePart(module, target, part.span(), this.file, imported));
             }
         }
     }
