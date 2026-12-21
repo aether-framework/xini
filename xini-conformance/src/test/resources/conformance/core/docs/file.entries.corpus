@@ -1,0 +1,45 @@
+===
+between-directives
+:ok
+===
+#xini 1.1
+//! One.
+#module app
+//! Two.
+
+//! Three.
+k = 1
+---
+k = int 1
+===
+after-a-plain-comment
+:ok
+===
+#xini 1.1
+; note
+//! One.
+k = 1
+---
+k = int 1
+===
+documented-file
+:ok
+===
+#xini 1.1
+//! Settings of the shop.
+
+/// The port the server listens on.
+port = 8080
+---
+port = int 8080
+===
+after-an-empty-branch
+:ok
+===
+#xini 1.1
+#if true
+#endif
+//! f
+k = 1
+---
+k = int 1

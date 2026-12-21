@@ -227,6 +227,41 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Returns the secret values of the load, collecting them on first use.
+     *
+     * @return the texts that no documentation may show
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    SecretTexts secretTexts() {
+        SecretTexts texts = this.indexes.secrets;
+        if (texts == null) {
+            texts = SecretTexts.of(this.load);
+            this.indexes.secrets = texts;
+        }
+        return texts;
+    }
+
+    /**
+     * Replaces the documentation of a field or variant that repeats a secret value of the load.
+     *
+     * @param documentation the documentation as written, or {@code null}
+     * @return the text to show, or {@code null} for none
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    private String masked(@Nullable final String documentation) {
+        if (documentation == null) {
+            return null;
+        }
+        final SecretTexts secrets = this.secretTexts();
+        if (!secrets.isComplete()) {
+            return null;
+        }
+        return secrets.repeats(documentation, false, this.cancellation()) ? SecretTexts.NOTE : documentation;
+    }
+
+    /**
      * Ends the use of the load.
      */
     @Override
@@ -487,7 +522,7 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Field candidate : fields) {
             if (candidate.name().equals(field.name())) {
                 return HoverText.field(field, owner, candidate.type().name(),
-                        ((Site.FieldName) declaration).documentation(), line);
+                        this.masked(((Site.FieldName) declaration).documentation()), line);
             }
         }
         return null;
@@ -512,7 +547,7 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Variant candidate : type.variants()) {
             if (candidate.name().equals(variant.name())) {
                 return HoverText.variant(owner + "::" + candidate.name() + payload(candidate), owner,
-                        this.variantDocumentation(declaration), declaration.file(), line);
+                        this.masked(this.variantDocumentation(declaration)), declaration.file(), line);
             }
         }
         return this.itemHover(variant.item());
@@ -743,6 +778,12 @@ final class NavigationLoad implements AutoCloseable {
          * The elements with a syntax error by file.
          */
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
+
+        /**
+         * The secret values of all files, or {@code null} until they are asked for.
+         */
+        @Nullable
+        private SecretTexts secrets;
 
         /**
          * Creates an empty set of indexes.

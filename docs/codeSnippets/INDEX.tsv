@@ -395,6 +395,7 @@ samples/lg-lexical-attribute-in-section-expected.txt	sample	xini-conformance/src
 samples/lg-lexical-attribute-in-section.xini	sample	xini-conformance/src/test/resources/conformance/core/reserved/xini.diagnostics.corpus#attribute-in-section	85	4	7
 samples/lg-lexical-banner-example-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/strings/text-blocks.values.corpus#banner-example	96	1	71
 samples/lg-lexical-banner-example.xini	sample	xini-conformance/src/test/resources/conformance/core/strings/text-blocks.values.corpus#banner-example	89	6	14
+samples/lg-lexical-documented-file.xini	sample	xini-conformance/src/test/resources/conformance/core/docs/file.entries.corpus#documented-file	28	5	35
 samples/lg-lexical-hash-first-with-comment-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/lexical/inline-comments.entries.corpus#hash-first-with-comment	40	1	22
 samples/lg-lexical-hash-first-with-comment.xini	sample	xini-conformance/src/test/resources/conformance/core/lexical/inline-comments.entries.corpus#hash-first-with-comment	37	2	21
 samples/lg-lexical-pattern-example-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/strings/raw-text-blocks.values.corpus#pattern-example	95	1	82

@@ -152,6 +152,26 @@ final class SecretView {
     }
 
     /**
+     * Returns the masked ranges.
+     *
+     * @return start and end offsets, ascending and disjoint, as a copy
+     * @since 0.2.0
+     */
+    int @NotNull [] ranges() {
+        return this.masked.clone();
+    }
+
+    /**
+     * Reports whether the masked ranges cover every secret value.
+     *
+     * @return {@code false} when every value range of the file is opaque
+     * @since 0.2.0
+     */
+    boolean isComplete() {
+        return !this.valuesOpaque;
+    }
+
+    /**
      * Sorts ranges and merges those that overlap, so a lookup is a binary search.
      *
      * @param ranges start and end pairs in any order

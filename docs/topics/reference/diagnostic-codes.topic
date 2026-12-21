@@ -36,6 +36,9 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0050"><code>XINI0050</code></a></td><td>Error</td><td>reserved `@` annotation</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0051"><code>XINI0051</code></a></td><td>Error</td><td>reserved `+=` assignment</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0052"><code>XINI0052</code></a></td><td>Error</td><td>reserved attribute line</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0100"><code>XINI0100</code></a></td><td>Error</td><td>doc comment without a declaration</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0101"><code>XINI0101</code></a></td><td>Error</td><td>file doc outside the header</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0102"><code>XINI0102</code></a></td><td>Error</td><td>doc comment before several units on one line</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0210"><code>XINI0210</code></a></td><td>Error</td><td>header directive in the body</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0211"><code>XINI0211</code></a></td><td>Error</td><td>unconditional directive in a conditional group</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0212"><code>XINI0212</code></a></td><td>Error</td><td>directive given twice</td><td><a href="syntax-diagnostics.topic"/></td></tr>

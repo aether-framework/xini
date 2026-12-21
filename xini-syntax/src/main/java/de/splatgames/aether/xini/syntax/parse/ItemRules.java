@@ -204,7 +204,7 @@ final class ItemRules extends ParserBase<XiniKind> {
         }
         this.maxConditionalNesting = maxConditionalNesting;
         this.scriptMode = scriptMode;
-        this.line = new LineContext(parser);
+        this.line = new LineContext(parser, scriptMode == SCRIPTS_LIBRARY);
         this.types = new TypeRules(parser, this.line);
         this.scripts = new ScriptFormRules(parser, this.line);
         this.values = new ValueRules(parser, this.line, this.scripts);
@@ -797,11 +797,13 @@ final class ItemRules extends ParserBase<XiniKind> {
             }
             final Marker error = this.open();
             if (!hadModifiers && !this.line.flagged() && this.line.text(this.line.index()).startsWith("//")) {
-                this.line.report(Diagnostic.builder(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
+                final Diagnostic diagnostic = Diagnostic.builder(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
                                 XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", "/")))
                         .label(Label.primary(this.line.span(this.line.index())))
                         .help("comments outside scripts start with `#` or `;`")
-                        .build());
+                        .build();
+                this.line.report(this.line.startsDocLine()
+                        ? diagnostic.toBuilder().help("documentation comments need `#xini 1.1`").build() : diagnostic);
             } else {
                 this.line.reportStray("a key");
             }

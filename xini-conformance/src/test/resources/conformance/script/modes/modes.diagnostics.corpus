@@ -97,3 +97,28 @@ script { const LIMIT: int = 4; }
 v = ${ LIMIT }
 ---
 error XINI1726 4:16
+===
+docs-beside-scripts
+:error
+===
+#xini 1.1
+//! The shop.
+#scripts allow
+/// Doubles.
+/// @param x the number
+fn twice(x: int) -> int { x * 2 }
+/// Nothing.
+
+/// The port.
+port = ${ once(40) }
+/// The block.
+script {
+  /// Once.
+  fn once(x: int) -> int {
+    /// Nothing.
+    x
+  }
+}
+---
+error XINI0100 7:1
+error XINI0100 11:1

@@ -305,11 +305,15 @@ values and section declarations; `values` lists each value's kind, adaptability,
 strict and lenient outcomes for the fixed built-in type set, followed by every quantity type `Q` the file declares,
 `List<Q>` and `Map<string, Q>`; `diagnostics` lists only sorted severity, code and one-based
 line and code-point column; `ini` records the INI-1 mapping and diagnostics for reserved-syntax comparisons. Every XINI
-corpus input starts with `#xini 1`, while an `ini` input has no marker on line one. Every corpus case explicitly carries
+corpus input starts with the line `#xini 1` or with a minor version such as `#xini 1.1`, while an `ini` input has no
+marker on line one. A case is parsed with the forms of the version its marker names. Every corpus case explicitly carries
 `:ok` or `:error`; ordinary error cases use `diagnostics` so unspecified recovery values do not become expectations.
 Secret values are always masked and never appear in a snapshot. The `core/modifiers/files/` and
 `core/quantity/modes-and-files/` groups are directory-only and use graph-backed loading because their cases combine
 several files or set a script ceiling; all other core directory cases keep the core subject.
+`core/docs/` holds the documentation comments of version 1.1: what `///` and `//!` lines are, what they document, where
+they are errors, and that version 1.0 does not read them. Its subgroup `core/docs/includes/` is directory-only and uses
+graph-backed loading, because its cases mix files of two versions.
 `core/quantity/roundtrip/` is directory-only as well and uses the save runner described under [Save](#save): its cases
 set quantities by count and pin the saved bytes, or save unedited quantity literals and pin that nothing changed.
 

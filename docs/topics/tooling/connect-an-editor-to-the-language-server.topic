@@ -61,8 +61,11 @@
             </tr>
             <tr>
                 <td>Hover</td>
-                <td>The type, value, modifiers and origin of a key, with <code>***</code> for a
-                    secret, and the type or signature of a script name.</td>
+                <td>Type, value, modifiers, origin and
+                    <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a> of a
+                    declaration, with <code>***</code> for a secret. A documentation comment that repeats a secret value is
+                    hidden; the editor knows the secrets of the loaded files only, not those of a file opened alone,
+                    of an include in an inactive branch or of a value that a script computes.</td>
             </tr>
             <tr>
                 <td>Go to definition</td>

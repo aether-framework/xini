@@ -21,6 +21,9 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * Selects which comments survive removal of a line item.
  *
+ * <p>Documentation lines above the item, written {@code ///}, always leave with it: above the next item they would
+ * document that one.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see ItemExtent#removal(CommentRemoval)

@@ -23,6 +23,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,6 +33,9 @@ import java.util.regex.Pattern;
  * <p>The IDE asks on every change, also for a file the language server does not know yet. So this class reads the text
  * on its own, by the rules of the XINI lexer, and only as far as needed to know where a script runs. Text it does not
  * understand is skipped; it never throws because of what a file contains. Nesting costs memory but no stack.
+ *
+ * <p>In a script, {@code ///} is documentation in every version. Outside it, {@code ///} before a declaration and
+ * {@code //!} at the top document an ordinary file from version 1.1 on, which its first line names.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -56,6 +60,22 @@ final class XiniDocComments {
             Pattern.compile("#!?\\[\\s*+stable\\s*+\\(\\s*+version\\s*+=\\s*+\"([^\"\\\\]{1,40})\"");
 
     /**
+     * The first line of a file with its version, up to the line end.
+     */
+    @NotNull
+    private static final Pattern VERSION = Pattern.compile("#" + XiniIdentity.FILE_EXTENSION
+            + "[ \\t]++([1-9][0-9]{0,3}+)(?:\\.(0|[1-9][0-9]{0,3}+))?+[ \\t]*+(?=[\\r\\n]|\\z)");
+
+    /**
+     * Directives that take no documentation comment; every other line with a number sign is a comment or a
+     * {@code #define}.
+     */
+    @NotNull
+    private static final @Unmodifiable Set<String> DIRECTIVES = Set.of("xini", "module", "include", "scripts", "undef",
+            "if", "ifdef", "ifndef", "elif", "else", "endif", "error", "warning", "region", "endregion", "elifdef",
+            "elifndef", "open", "pragma", "once", "require", "schema", "strict", "feature", "preview", "unsafe");
+
+    /**
      * Text to read.
      */
     @NotNull
@@ -65,6 +85,16 @@ final class XiniDocComments {
      * Whether {@code //!} comments count, which document a text of the library.
      */
     private final boolean library;
+
+    /**
+     * Whether the version of the file has documentation comments outside its scripts.
+     */
+    private boolean docs;
+
+    /**
+     * Number of {@code #if} lines that the lines read so far have left open. A file comment inside one is refused.
+     */
+    private int conditions;
 
     /**
      * Open constructs, the innermost last; empty between two lines of the configuration.
@@ -150,8 +180,8 @@ final class XiniDocComments {
      * and everything inside strings and other comments is none.
      *
      * @param text complete text of a XINI file
-     * @param library whether the file is a text of the XINI library, whose header may have {@code //!} comments
-     *        and whose attributes may state a version
+     * @param library whether the file is a text of the XINI library, whose header may have {@code //!} comments in
+     *        every version, whose attributes may state a version and which is documented only in its script
      * @param inherited version of the module the file belongs to, for the comment of a file that states none itself, or
      *        {@code null} for none
      * @param checkpoint called again and again while reading; what it throws ends the work
@@ -171,6 +201,24 @@ final class XiniDocComments {
             comments.add(new Comment(comment.start, comment.end, comment.ownerStart, comment.ownerEnd, since));
         }
         return List.copyOf(comments);
+    }
+
+    /**
+     * Tests whether the first line names a version with documentation comments outside scripts, 1.1 or later.
+     *
+     * @return whether the lines of the configuration are documented; the position is unchanged
+     */
+    private boolean readsDocs() {
+        final int start = this.position;
+        if (this.at("#!")) {
+            this.skipLine();
+            this.lineBreak();
+        }
+        final Matcher marker = VERSION.matcher(this.text).region(this.position, this.text.length());
+        final boolean result = marker.lookingAt() && (!marker.group(1).equals("1")
+                || marker.group(2) != null && !marker.group(2).equals("0"));
+        this.position = start;
+        return result;
     }
 
     /**
@@ -231,6 +279,7 @@ final class XiniDocComments {
     private void read(@NotNull final Runnable checkpoint) {
         this.checkpoint = checkpoint;
         this.skipMark();
+        this.docs = !this.library && this.readsDocs();
         int steps = 0;
         while (this.position < this.text.length()) {
             if ((++steps & CHECK_MASK) == 0) {
@@ -254,12 +303,18 @@ final class XiniDocComments {
      * Reads one line of the configuration up to its break, or up to the construct that leaves the line.
      */
     private void readLine() {
+        if (this.docs && isBreak(this.peek(0)) && this.beginsLine()) {
+            this.waiting = null;
+        }
         if (this.lineBreak()) {
             return;
         }
         this.skipBlanks();
         if (this.header && this.library && this.at("//!")) {
             this.addComment(true);
+            return;
+        }
+        if (this.docs && this.readDoc(this.header && this.conditions == 0, true)) {
             return;
         }
         final char first = this.peek(0);
@@ -269,16 +324,93 @@ final class XiniDocComments {
         if (this.header && this.library && this.at("#![") && this.fileSince == null) {
             this.fileSince = this.since();
         }
-        if (first == ';' || first == '#') {
+        if (first == ';' || first == '#' && !this.readDirective()) {
             this.skipLine();
             return;
         }
-        this.header = false;
-        if (first == '[') {
+        this.header &= first == '#';
+        this.beginOwner(0);
+        if (first == '[' || first == '#') {
             this.skipLine();
-            return;
+        } else {
+            this.readKey();
         }
-        this.readKey();
+        if (this.frames.isEmpty()) {
+            this.endLine();
+        }
+    }
+
+    /**
+     * Reads a line with {@code //!} or {@code ///} outside a script, when it is one.
+     *
+     * @param head whether {@code //!} documents the file here
+     * @param declaration whether {@code ///} documents a declaration here
+     * @return whether the line was read; one that documents nothing is skipped
+     */
+    private boolean readDoc(final boolean head, final boolean declaration) {
+        final boolean file = this.at("//!");
+        if (!file && !(this.at("///") && this.peek(3) != '/') || !this.beginsLine()) {
+            return false;
+        }
+        if (file ? head : declaration) {
+            this.addComment(file);
+        } else {
+            this.skipLine();
+        }
+        // A comment of the file stands above those of its declarations.
+        this.header &= file;
+        return true;
+    }
+
+    /**
+     * Looks at a line that begins with a number sign. Behind a directive that takes no documentation, the comment
+     * before it belongs to nothing.
+     *
+     * @return whether the line is a {@code #define} in a file whose declarations are documented
+     */
+    private boolean readDirective() {
+        int end = this.position + 1;
+        while (end < this.text.length() && this.text.charAt(end) >= 'a' && this.text.charAt(end) <= 'z') {
+            end++;
+        }
+        final String name = this.text.subSequence(this.position + 1, end).toString();
+        if (DIRECTIVES.contains(name)) {
+            this.waiting = null;
+        }
+        if (name.equals("if") || name.equals("ifdef") || name.equals("ifndef")) {
+            this.conditions++;
+        } else if (name.equals("endif") && this.conditions > 0) {
+            this.conditions--;
+        }
+        return this.docs && name.equals("define");
+    }
+
+    /**
+     * Gives the comment that waits to the declaration that begins at the current position.
+     *
+     * @param depth number of open brackets in the innermost construct
+     */
+    private void beginOwner(final int depth) {
+        if (this.waiting != null) {
+            this.waiting.ownerStart = this.position;
+            this.waiting.level = this.frames.size();
+            this.waiting.depth = depth;
+            this.open.add(this.waiting);
+            this.waiting = null;
+        }
+    }
+
+    /**
+     * Ends a declaration that has ended with its line.
+     */
+    private void endLine() {
+        if (!this.open.isEmpty()) {
+            this.tokenEnd = this.position;
+            while (isBlank(this.text.charAt(this.tokenEnd - 1))) {
+                this.tokenEnd--;
+            }
+            this.closeOwners(0, 0);
+        }
     }
 
     /**
@@ -326,6 +458,10 @@ final class XiniDocComments {
         final String word = this.text.subSequence(start, Math.min(end, start + 7)).toString();
         this.skipBlanks();
         if (word.equals("script") && this.peek(0) == '{') {
+            if (!this.open.isEmpty()) {
+                // A script takes no documentation, only what it declares.
+                this.open.removeLast().ownerStart = -1;
+            }
             this.frames.add(new Frame(Kind.HEAD, 0));
             return true;
         }
@@ -363,7 +499,9 @@ final class XiniDocComments {
             }
             this.position++;
             if (unit && current == '{') {
-                this.frames.add(new Frame(Kind.COMPOSITE, 1));
+                final Frame body = new Frame(Kind.COMPOSITE, 1);
+                body.unit = this.docs;
+                this.frames.add(body);
                 return;
             }
             if (!unit && current == '=') {
@@ -400,10 +538,17 @@ final class XiniDocComments {
      */
     private void readComposite(@NotNull final Frame frame) {
         final char current = this.peek(0);
+        if (this.docs && this.readDoc(false, frame.unit && frame.depth == 1)) {
+            return;
+        }
+        if (frame.unit && frame.depth == 1) {
+            this.readUnit(current);
+        }
         if (current == '"' || current == '\'') {
             this.skipText(current);
         } else if (current == ';' || current == '#') {
             this.skipLine();
+            return;
         } else if (this.at("${")) {
             this.position += 2;
             this.frames.add(new Frame(Kind.VALUE, 1));
@@ -415,6 +560,7 @@ final class XiniDocComments {
             frame.depth--;
             if (frame.depth == 0) {
                 this.leave();
+                return;
             }
         } else {
             this.position++;
@@ -424,6 +570,25 @@ final class XiniDocComments {
                     this.position++;
                 }
             }
+        }
+        if (!isBlank(current) && !isBreak(current) && current != ',') {
+            this.tokenEnd = this.position;
+        }
+    }
+
+    /**
+     * Begins or ends a unit in the body of a unit declaration.
+     *
+     * @param current next character of the body
+     */
+    private void readUnit(final char current) {
+        if (current == ',' || isBreak(current)) {
+            this.closeOwners(this.frames.size(), 1);
+            if (isBreak(current) && this.beginsLine()) {
+                this.waiting = null;
+            }
+        } else if (!isBlank(current) && ";#]}".indexOf(current) < 0) {
+            this.beginOwner(1);
         }
     }
 
@@ -504,13 +669,7 @@ final class XiniDocComments {
             this.readEnd(frame, current);
             return;
         }
-        if (this.waiting != null) {
-            this.waiting.ownerStart = this.position;
-            this.waiting.level = this.frames.size();
-            this.waiting.depth = frame.depth;
-            this.open.add(this.waiting);
-            this.waiting = null;
-        }
+        this.beginOwner(frame.depth);
         final Found owner = this.owner(frame);
         if (current == '#' && this.library && owner != null && owner.brackets == 0 && owner.since == null) {
             owner.since = this.since();
@@ -618,9 +777,13 @@ final class XiniDocComments {
      */
     private void leave() {
         this.closeOwners(this.frames.size(), 0);
-        this.frames.removeLast();
+        final Frame left = this.frames.removeLast();
+        if (left.kind == Kind.COMPOSITE) {
+            this.tokenEnd = this.position;
+        }
         if (this.frames.isEmpty()) {
             this.waiting = null;
+            this.closeOwners(0, 0);
             this.skipLine();
         }
     }
@@ -1038,6 +1201,11 @@ final class XiniDocComments {
          * Number of open brackets, with the one that began the construct, as far as they matter for its end.
          */
         private int depth;
+
+        /**
+         * Whether the construct is the body of a unit, whose units may have documentation.
+         */
+        private boolean unit;
 
         /**
          * Creates a construct.

@@ -33,7 +33,7 @@ import java.util.Objects;
 import java.util.SequencedMap;
 
 /**
- * The doc comment of one library declaration, or of one library file, split into its description and its tags.
+ * The doc comment of one declaration, or of one file, split into its description and its tags.
  *
  * <h2>Contract</h2>
  *
@@ -58,11 +58,13 @@ import java.util.SequencedMap;
  * @param returns the text of the {@code @return} tag, or {@code null}
  * @param traps the text of each {@code @trap} tag by diagnostic code, in the order written
  * @param see the text of each {@code @see} tag, in the order written
+ * @param since the text of the {@code @since} tag, or {@code null}
  * @param authors the person of each {@code @author} tag, in the order written
  * @param examples the examples of the description, in the order written
  * @author Erik Pförtner
  * @since 0.2.0
  * @see LibraryTexts
+ * @see FileDocs
  */
 @ApiStatus.Internal
 public record LibraryDoc(@NotNull String markdown,
@@ -72,14 +74,15 @@ public record LibraryDoc(@NotNull String markdown,
                          @Nullable String returns,
                          @NotNull @Unmodifiable SequencedMap<String, String> traps,
                          @NotNull @Unmodifiable List<String> see,
+                         @Nullable String since,
                          @NotNull @Unmodifiable List<Author> authors,
                          @NotNull @Unmodifiable List<Example> examples) {
 
     /**
      * Copies the collections and keeps the order of the maps.
      *
-     * @throws NullPointerException if a component other than {@code cost} and {@code returns}, or an element, a key or
-     *                              a value of a collection, is {@code null}
+     * @throws NullPointerException if a component other than {@code cost}, {@code returns} and {@code since}, or an
+     *                              element, a key or a value of a collection, is {@code null}
      */
     @SuppressWarnings("RequireJavadocComplete")
     public LibraryDoc {

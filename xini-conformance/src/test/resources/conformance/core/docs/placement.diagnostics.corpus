@@ -1,0 +1,148 @@
+===
+end-of-file
+:error
+===
+#xini 1.1
+k = 1
+/// d
+---
+error XINI0100 3:1
+===
+only-a-doc
+:error
+===
+#xini 1.1
+/// d
+---
+error XINI0100 2:1
+===
+blank-line
+:error
+===
+#xini 1.1
+/// d
+
+k = 1
+---
+error XINI0100 2:1
+===
+two-runs
+:error
+===
+#xini 1.1
+/// d
+
+/// e
+k = 1
+---
+error XINI0100 2:1
+===
+above-module
+:error
+===
+#xini 1.1
+/// d
+#module m
+---
+error XINI0100 2:1
+===
+in-a-list
+:error
+===
+#xini 1.1
+k = [
+/// d
+1
+]
+---
+error XINI0100 3:1
+===
+behind-the-last-element
+:error
+===
+#xini 1.1
+k = [
+1
+/// d
+]
+---
+error XINI0100 4:1
+===
+in-a-map
+:error
+===
+#xini 1.1
+k = {
+/// d
+a = 1
+}
+---
+error XINI0100 3:1
+===
+above-scripts
+:error
+===
+#xini 1.1
+/// d
+#scripts deny
+k = 1
+---
+error XINI0100 2:1
+===
+above-the-end-of-a-condition
+:error
+===
+#xini 1.1
+#define A
+#if A
+k = 1
+/// d
+#endif
+---
+error XINI0100 5:1
+===
+several-runs
+:error
+===
+#xini 1.1
+/// a
+
+/// b
+
+[s]
+/// c
+---
+error XINI0100 2:1
+error XINI0100 4:1
+error XINI0100 7:1
+===
+open-list
+:error
+===
+#xini 1.1
+k = [
+/// d
+1
+---
+error XINI1010 2:5
+===
+above-a-broken-line
+:error
+===
+#xini 1.1
+/// d
+= 1
+---
+error XINI0024 3:1
+===
+above-a-script-block-in-text-mode
+:error
+===
+#xini 1.1
+#scripts text
+/// d
+script {
+}
+---
+error XINI0100 3:1
+warning XINI2015 4:1

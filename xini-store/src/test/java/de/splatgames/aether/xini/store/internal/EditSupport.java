@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
@@ -62,6 +63,18 @@ final class EditSupport {
     static SyntaxTree parse(@NotNull final String name, @NotNull final String text) {
         final XiniLanguage language = name.endsWith(".xini") ? XiniLanguage.xini() : XiniLanguage.ini();
         return language.parse(SourceUnit.standalone(SourceText.of(name, text))).tree();
+    }
+
+    /**
+     * Parses a fixture at XINI level with documentation comments.
+     *
+     * @param text exact source text
+     * @return lossless parsed tree
+     */
+    @NotNull
+    static SyntaxTree parseDocs(@NotNull final String text) {
+        return XiniLanguage.xini(XiniParseOptions.defaults().withDocComments(true))
+                .parse(SourceUnit.standalone(SourceText.of("app.xini", text))).tree();
     }
 
     /**

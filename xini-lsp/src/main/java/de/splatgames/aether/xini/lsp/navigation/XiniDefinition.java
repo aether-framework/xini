@@ -158,8 +158,8 @@ public final class XiniDefinition implements DefinitionProvider {
                         targets.add(load.start(part.target()));
                     }
                 }
-                case Site.CallName _, Site.Wildcard _ -> {
-                    // The name of a section function or check is the definition; a wildcard names nothing.
+                case Site.CallName _, Site.Wildcard _, Site.HeaderName _ -> {
+                    // The name of a section function, check or directive is the definition; a wildcard names nothing.
                 }
             }
             final List<NavigationTarget> result = new ArrayList<>();

@@ -29,6 +29,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,12 +41,16 @@ import java.util.regex.Pattern;
  * {@code [List::push]}, becomes a code span, because an editor cannot follow it, and a fenced block without a language
  * is marked as XINI, so that an editor can colour it. Code keeps its text.
  *
+ * <p>The text of an ordinary file comes from a stranger. {@link #documentation} gives it the same form, and lets
+ * nothing of it act on its own, see {@link StrangerMarkdown}.
+ *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.2.0
  * @see LibraryDoc
+ * @see StrangerMarkdown
  */
 @ApiStatus.Internal
 public final class LibraryMarkdown {
@@ -83,7 +88,7 @@ public final class LibraryMarkdown {
      * The marks that open or close a fenced block, and the text after them.
      */
     @NotNull
-    private static final Pattern FENCE = Pattern.compile(" {0,3}(`{3,}+|~{3,}+)(.*+)");
+    static final Pattern FENCE = Pattern.compile(" {0,3}(`{3,}+|~{3,}+)(.*+)");
 
     /**
      * A line that refers to one declaration by its tag.
@@ -139,20 +144,88 @@ public final class LibraryMarkdown {
         Objects.requireNonNull(source, "source");
         final List<String> blocks = new ArrayList<>();
         blocks.add("```" + LANGUAGE + "\n" + head + "\n```");
-        if (!doc.markdown().isEmpty()) {
-            blocks.add(description(doc.markdown()));
+        blocks.addAll(blocks(doc, doc.markdown().isEmpty() ? "" : description(doc.markdown()),
+                LibraryMarkdown::names));
+        blocks.add("Since XINI 1." + minor + ", declared in `" + source.canonical() + "`");
+        return String.join("\n\n", blocks);
+    }
+
+    /**
+     * Renders the documentation of a declaration of an ordinary file, or of the file itself.
+     *
+     * <p>The order is the one of {@link #hover}, followed by the version of the {@code @since} tag. The text is one of
+     * a stranger: HTML and images do nothing, and only {@code http}, {@code https} and {@code mailto} addresses are
+     * links.
+     *
+     * @param doc documentation of the declaration
+     * @return Markdown without a line end at its end, empty when the documentation states nothing
+     * @throws NullPointerException if {@code doc} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static String documentation(@NotNull final LibraryDoc doc) {
+        Objects.requireNonNull(doc, "doc");
+        final List<String> blocks = new ArrayList<>(blocks(doc, StrangerMarkdown.description(doc.markdown()),
+                StrangerMarkdown::line));
+        if (doc.since() != null) {
+            blocks.add("**Since** " + StrangerMarkdown.line(doc.since()));
+        }
+        return String.join("\n\n", blocks);
+    }
+
+    /**
+     * Renders plain facts as a block of code that their text cannot end.
+     *
+     * @param text the facts, one in each line
+     * @return Markdown without a line end at its end
+     * @throws NullPointerException if {@code text} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static String facts(@NotNull final String text) {
+        final String mark = "`".repeat(Math.max(3, longestRun(Objects.requireNonNull(text, "text")) + 1));
+        return mark + "\n" + text + "\n" + mark;
+    }
+
+    /**
+     * Renders a name as a code span.
+     *
+     * @param name the name
+     * @return a code span on one line that the name cannot end, empty for an empty name
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static String code(@NotNull final String name) {
+        return span(Objects.requireNonNull(name, "name").replaceAll("[\r\n]++", " "));
+    }
+
+    /**
+     * Renders what a doc comment states, without the declaration and its place.
+     *
+     * @param doc the documentation
+     * @param description the rendered description, may be empty
+     * @param text renders the text of a tag
+     * @return the blocks in order
+     */
+    @NotNull
+    private static List<String> blocks(@NotNull final LibraryDoc doc, @NotNull final String description,
+                                       @NotNull final UnaryOperator<String> text) {
+        final List<String> blocks = new ArrayList<>();
+        if (!description.isEmpty()) {
+            blocks.add(description);
         }
         if (!doc.parameters().isEmpty()) {
             blocks.add("**Parameters**");
-            blocks.add(entries(doc.parameters(), ": "));
+            blocks.add(entries(doc.parameters(), ": ", text));
         }
         final String returns = doc.returns();
         if (returns != null) {
-            blocks.add("**Returns** " + names(returns));
+            blocks.add("**Returns** " + text.apply(returns));
         }
         if (!doc.traps().isEmpty()) {
             blocks.add("**Traps**");
-            blocks.add(entries(doc.traps(), " "));
+            blocks.add(entries(doc.traps(), " ", text));
         }
         if (!doc.see().isEmpty()) {
             final List<String> references = new ArrayList<>(doc.see().size());
@@ -168,8 +241,7 @@ public final class LibraryMarkdown {
             }
             blocks.add((people.size() == 1 ? "**Author** " : "**Authors** ") + String.join(", ", people));
         }
-        blocks.add("Since XINI 1." + minor + ", declared in `" + source.canonical() + "`");
-        return String.join("\n\n", blocks);
+        return blocks;
     }
 
     /**
@@ -209,19 +281,32 @@ public final class LibraryMarkdown {
      * Renders a text as one code span, whatever it contains.
      *
      * @param text the text
-     * @return a code span with a mark longer than any run of backticks in the text
+     * @return a code span with a mark longer than any run of backticks in the text, or an empty text for an empty one
      */
     @NotNull
-    private static String span(@NotNull final String text) {
+    static String span(@NotNull final String text) {
+        if (text.isEmpty()) {
+            return "";
+        }
+        final String mark = "`".repeat(longestRun(text) + 1);
+        final String pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+        return mark + pad + text + pad + mark;
+    }
+
+    /**
+     * Measures the longest run of backticks in a text.
+     *
+     * @param text the text
+     * @return the length of the run, zero without a backtick
+     */
+    static int longestRun(@NotNull final String text) {
         int longest = 0;
         int run = 0;
         for (int i = 0; i < text.length(); i++) {
             run = text.charAt(i) == '`' ? run + 1 : 0;
             longest = Math.max(longest, run);
         }
-        final String mark = "`".repeat(longest + 1);
-        final String pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
-        return mark + pad + text + pad + mark;
+        return longest;
     }
 
     /**
@@ -352,13 +437,15 @@ public final class LibraryMarkdown {
      *
      * @param tags text of each tag by its name
      * @param separator text between the name and the text
+     * @param text renders the text of a tag
      * @return one list item for each tag
      */
     @NotNull
-    private static String entries(@NotNull final Map<String, String> tags, @NotNull final String separator) {
+    private static String entries(@NotNull final Map<String, String> tags, @NotNull final String separator,
+                                  @NotNull final UnaryOperator<String> text) {
         final List<String> items = new ArrayList<>(tags.size());
         for (final Map.Entry<String, String> tag : tags.entrySet()) {
-            items.add(("- `" + tag.getKey() + "`" + separator + names(tag.getValue())).stripTrailing());
+            items.add(("- " + span(tag.getKey()) + separator + text.apply(tag.getValue())).stripTrailing());
         }
         return String.join("\n", items);
     }

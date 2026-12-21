@@ -45,6 +45,32 @@
         <p>An INI-level file has no inline comments. Its comment rules are part of
             <a href="language-levels.topic" anchor="ini-1">Language levels and INI-1</a>.</p>
     </chapter>
+    <chapter title="Documentation comments" id="documentation-comments">
+        <p>In a file with <code>#xini 1.1</code>, a line that starts with <code>///</code> documents the declaration on
+            the line after it. That declaration is a key, a section header, a unit, a unit member, a script function
+            or a <code>#define</code>.</p>
+        <p>A line that starts with <code>//!</code> documents the file. It stands in the header, before
+            the first key or section, before every <code>///</code> line and outside every <code>#if</code>. Neither
+            form changes a value.</p>
+        <code-block lang="ini" src="samples/lg-lexical-documented-file.xini"/>
+        <p>The following table lists the rules. Every case is in <code>docs</code>.</p>
+        <table>
+            <tr><td>Line</td><td>Result</td><td>Case</td></tr>
+            <tr><td>Several <code>///</code> lines, also with plain comments between them</td><td>One text, in order</td><td><code>targets/data.entries#plain-comment-between</code></td></tr>
+            <tr id="doc-without-target"><td><code>///</code> before a blank line, a directive other than <code>#define</code>, the end of the file, or inside a list or map</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0100"><code>XINI0100</code></a></td><td><code>placement.diagnostics#blank-line</code>, <code>#above-module</code>, <code>#end-of-file</code>, <code>#in-a-list</code></td></tr>
+            <tr id="file-doc-position"><td><code>//!</code> after the first key or section, after a <code>///</code> line, or inside an <code>#if</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0101"><code>XINI0101</code></a></td><td><code>file.diagnostics</code></td></tr>
+            <tr id="doc-for-two-members"><td><code>///</code> before a line with two unit members</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0102"><code>XINI0102</code></a>; write one member per line</td><td><code>targets/members.diagnostics</code></td></tr>
+            <tr><td><code>k = /// text</code></td><td>String <code>/// text</code>; a documentation comment is a line of its own</td><td><code>syntax/forms.entries#value-on-the-line-of-the-key</code></td></tr>
+            <tr><td><code>//</code> or <code>////</code> in key position</td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0029"><code>XINI0029</code></a></td><td><code>syntax/forms.diagnostics#two-slashes</code>, <code>#four-slashes</code></td></tr>
+            <tr id="doc-at-1-0"><td>Either form in key position with <code>#xini 1</code> or <code>#xini 1.0</code></td><td>Error <code>XINI0029</code>; its help names <code>#xini 1.1</code></td><td><code>syntax/v10.diagnostics</code></td></tr>
+        </table>
+        <p>The editor does not show a documentation comment that repeats the value of a <code>secret</code> key, however
+            it is spelled; it says that the documentation is hidden. It knows the secrets of the loaded files only. A
+            file opened alone, an include in an inactive branch and a value that a script computes are not known to
+            it.</p>
+        <p>When you edit a file through the Java API and remove a key, its <code>///</code> lines are removed
+            together with it. The formatter indents them like the line they document and leaves their text alone.</p>
+    </chapter>
     <chapter title="Lines that start with a number sign" id="number-sign-lines">
         <p>A line that starts with <code>#</code> is a directive, a comment or a reserved attribute line. Only the
             exact spelling of a directive name counts as a directive. A near miss stays a comment and draws a

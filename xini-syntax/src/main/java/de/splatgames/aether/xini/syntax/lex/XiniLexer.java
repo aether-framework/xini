@@ -105,8 +105,8 @@ import java.util.Objects;
  *
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe. {@link #ini(XiniProfile)} returns one shared instance per profile;
- * {@link #xini()} returns the one shared XINI-level instance. The adapted {@link #lexer()} and
- * {@link #initialModes()} objects are shared as well.
+ * {@link #xini()}, {@link #xiniDocs()} and {@link #library()} return one shared XINI-level instance each. The adapted
+ * {@link #lexer()} and {@link #initialModes()} objects are shared as well.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -165,13 +165,19 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * Identity-stable XINI-level lexer.
      */
     @NotNull
-    private static final XiniLexer XINI_LEXER = new XiniLexer(false);
+    private static final XiniLexer XINI_LEXER = new XiniLexer(false, false);
+
+    /**
+     * Identity-stable XINI-level lexer that also recognizes documentation comments.
+     */
+    @NotNull
+    private static final XiniLexer DOCS_LEXER = new XiniLexer(false, true);
 
     /**
      * Identity-stable XINI-level lexer that also accepts the forms of library files.
      */
     @NotNull
-    private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true);
+    private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true, false);
 
     /**
      * Loader profile represented by an INI-level instance, or {@code null} at XINI level.
@@ -183,6 +189,11 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * Whether the forms of library files are accepted.
      */
     private final boolean library;
+
+    /**
+     * Whether documentation comments are recognized at the data level.
+     */
+    private final boolean docs;
 
     /**
      * Precomputed token rules selected by the language level.
@@ -204,6 +215,7 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     private XiniLexer(@NotNull final XiniProfile profile) {
         this.profile = profile;
         this.library = false;
+        this.docs = false;
         this.rules = new IniRules(profile.lexicalRules());
         this.lexer = Lexer.of(XiniKind.KINDS, this);
     }
@@ -212,11 +224,13 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * Creates one immutable XINI-level lexer and its framework adapter.
      *
      * @param library whether the forms of library files are accepted
+     * @param docs whether documentation comments are recognized at the data level
      */
-    private XiniLexer(final boolean library) {
+    private XiniLexer(final boolean library, final boolean docs) {
         this.profile = null;
         this.library = library;
-        this.rules = new XiniRules(library);
+        this.docs = docs;
+        this.rules = new XiniRules(library, docs);
         this.lexer = Lexer.of(XiniKind.KINDS, this);
     }
 
@@ -252,6 +266,24 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     @Contract(pure = true)
     public static XiniLexer xini() {
         return XINI_LEXER;
+    }
+
+    /**
+     * Returns the shared XINI-level lexer that recognizes documentation comments.
+     *
+     * <p>Outside the forms below it scans exactly like {@link #xini()}. A line that starts with {@code ///} but not
+     * with {@code ////} is one {@link XiniKind#DOC_LINE} token and a line that starts with {@code //!} is one
+     * {@link XiniKind#INNER_DOC_LINE} token, at the start of a line and inside a list, a map or a unit list. Neither
+     * ends the header. The same characters after anything but blanks belong to the text they stand in.
+     *
+     * @return the one shared lexer for files with documentation comments
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    @Contract(pure = true)
+    public static XiniLexer xiniDocs() {
+        return DOCS_LEXER;
     }
 
     /**
@@ -343,6 +375,9 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
         if (this.profile != null) {
             return "XiniLexer[ini, profile=" + this.profile.id() + "]";
         }
-        return this.library ? "XiniLexer[xini, library]" : "XiniLexer[xini]";
+        if (this.library) {
+            return "XiniLexer[xini, library]";
+        }
+        return this.docs ? "XiniLexer[xini, docs]" : "XiniLexer[xini]";
     }
 }

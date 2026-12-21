@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Syntax diagnostics from XINI0001 to XINI2118: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 98 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 101 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0001: unsupported XINI version" id="XINI0001">
         <secondary-label ref="error"/>
         <p>An unsupported XINI version appears in the <code>#xini</code> marker, so the library cannot select the requested language rules. The file contributes nothing to the load or snapshot instead of being interpreted under a different version.</p>
@@ -160,6 +160,34 @@
         <p>A line that starts with <code>#[</code> or <code>#![</code> is reserved. A later XINI version gives attributes of the form <code>#[name(...)]</code> before a declaration and <code>#![name(...)]</code> for a whole file a meaning. The same spelling inside a <code>script { }</code> block is reported with this code over the whole attribute, and the item behind it is read as if the attribute were not there. A script takes the attributes <code>@deprecated("...")</code>, <code>@allow("...")</code> and <code>@volatile</code>. Reserving the spelling now keeps an existing file from changing meaning silently when that version arrives.</p>
         <p>Remove the line, or add a blank after the number sign to keep it as an ordinary comment. The line does not define configuration data. A commented-out <code>[section]</code> header or list element is written <code># [..]</code> or <code>;[..]</code>, not <code>#[..]</code>. At INI level the line is a comment and is never reported. <code># [x]</code>, <code>;[x]</code> and a <code>#[</code> inside a value are ordinary text.</p>
         <code-block lang="plain text"><![CDATA[#[derive(x)]]]></code-block>
+    </chapter>
+    <chapter title="XINI0100: doc comment without a declaration" id="XINI0100">
+        <secondary-label ref="error"/>
+        <p>A doc comment, one or more lines that start with <code>///</code>, stands where no declaration follows it. The text would be lost, because nothing in the file carries it.</p>
+        <p>A doc comment belongs directly above a key, a section header, a function, a check, a unit, a member of a unit or a <code>#define</code>. It documents nothing when a blank line, another directive, <code>script {</code>, the end of a unit list or the end of the file follows, or when it stands inside a list or a map. Move it to its declaration, document the key that holds the value, or write an ordinary comment with <code>;</code> or <code>#</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// The port the server listens on.
+
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0101: file doc outside the header" id="XINI0101">
+        <secondary-label ref="error"/>
+        <p>A line that starts with <code>//!</code> documents the whole file. It belongs at the top of the file, in the header, before every <code>///</code> line and outside every <code>#if</code>. A reader looks for the description of a file at its top, and what a file is does not depend on a condition.</p>
+        <p>This code is reported when the <code>//!</code> line stands behind the first section, key or other declaration, behind a <code>///</code> line, or inside a conditional branch. A <code>///</code> line before it still documents its own declaration, so only the <code>//!</code> line is reported.</p>
+        <p>Move the lines above the first section or declaration, next to the directives of the header, and out of every condition. To document the declaration below the line instead, write <code>///</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+port = 8080
+//! Settings of the web server.]]></code-block>
+    </chapter>
+    <chapter title="XINI0102: doc comment before several units on one line" id="XINI0102">
+        <secondary-label ref="error"/>
+        <p>A doc comment stands above a line of a unit list that holds more than one unit. It documents one member only, so it would be unclear which of the units on that line the text describes.</p>
+        <p>Put each unit on a line of its own and write the doc comment directly above the unit it describes. A unit list without doc comments may keep several units on one line.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+unit Distance: long {
+    /// One metre.
+    m = 1, km = 1000m
+}]]></code-block>
     </chapter>
     <chapter title="XINI0210: header directive in the body" id="XINI0210">
         <secondary-label ref="error"/>

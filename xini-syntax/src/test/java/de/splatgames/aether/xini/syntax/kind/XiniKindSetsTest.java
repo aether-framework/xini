@@ -49,7 +49,7 @@ class XiniKindSetsTest {
                 () -> assertThat(XiniKindSets.TRIVIA.toList()).extracting(XiniKind::of).containsExactly(
                         XiniKind.WHITESPACE, XiniKind.NEWLINE, XiniKind.BYTE_ORDER_MARK, XiniKind.EOF_CHARACTER,
                         XiniKind.HASH_COMMENT, XiniKind.SEMI_COMMENT, XiniKind.LINE_COMMENT, XiniKind.BLOCK_COMMENT,
-                        XiniKind.DOC_COMMENT));
+                        XiniKind.DOC_COMMENT, XiniKind.DOC_LINE, XiniKind.INNER_DOC_LINE));
     }
 
     @Test
@@ -66,7 +66,7 @@ class XiniKindSetsTest {
                         .containsExactlyElementsOf(computed),
                 () -> assertThat(XiniKindSets.COMMENTS.toList()).extracting(XiniKind::of).containsExactly(
                         XiniKind.HASH_COMMENT, XiniKind.SEMI_COMMENT, XiniKind.LINE_COMMENT, XiniKind.BLOCK_COMMENT,
-                        XiniKind.DOC_COMMENT));
+                        XiniKind.DOC_COMMENT, XiniKind.DOC_LINE, XiniKind.INNER_DOC_LINE));
     }
 
     @Test

@@ -19,6 +19,13 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA shows the `///` comments in scripts and all documentation comments of the XINI library as formatted text,
   with its own icon beside the comment, *Toggle Rendered View* and the setting *Render documentation comments*. Tags
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
+- In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
+  `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
+  rendered view for both. A documentation that repeats the value of a `secret` key, in whatever spelling, is hidden and
+  the hover says so; the editor knows the secrets of the files of the loaded files only. Only web and mail addresses
+  become links, and an image is shown as a link.
+- Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
+  under *Color Scheme | XINI*.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
@@ -32,13 +39,25 @@ change what is marked experimental; each such change is listed here with the ste
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 
+📝 **Language**
+
+- Files with `#xini 1.1` can document themselves: `///` lines describe the key, section, unit, unit member, script
+  function or `#define` below them, and `//!` lines in the header describe the file. They change no value. Files with
+  `#xini 1` or `#xini 1.0` and plain INI files are read as before; the error `XINI0029` at such a line now also says
+  that documentation comments need `#xini 1.1`.
+- A `///` line that documents nothing is the error `XINI0100`, a `//!` line below the header, behind a `///` line or
+  inside an `#if` is `XINI0101`, and a `///` line above two unit members on one line is `XINI0102`.
+- The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
+  `///` lines go with it, whatever the comment policy says. The formatter leaves a unit list with a misplaced `///` line
+  as it is.
+
 📜 **Scripts**
 
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.
-- Nothing else changes with `#xini 1.1`. Interpolating a list, a struct or another value without a text form is still an
-  error, and so are the forms of the standard library files: `#[...]` attributes, `where` clauses, generic
+- Nothing else changes for scripts with `#xini 1.1`. Interpolating a list, a struct or another value without a text form
+  is still an error, and so are the forms of the standard library files: `#[...]` attributes, `where` clauses, generic
   declarations and declarations without a body.
 - The symbol `xini.minor` is `1` in a file with `#xini 1.1`, so `#if xini.minor >= 1` changes its result when you
   raise the header.

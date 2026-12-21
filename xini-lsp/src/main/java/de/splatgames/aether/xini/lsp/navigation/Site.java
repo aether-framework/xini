@@ -47,7 +47,7 @@ import java.util.Objects;
 sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Site.IncludePath, Site.KeyRead,
         Site.SectionRead, Site.ItemUse, Site.ItemName, Site.QuantityName, Site.UnitName, Site.BuiltInUnit,
         Site.VariantName, Site.LocalName, Site.KeyWrite, Site.BuiltInType, Site.CallName, Site.ModulePart,
-        Site.Wildcard, Site.BuiltInName, Site.FieldName, Site.MethodName {
+        Site.Wildcard, Site.BuiltInName, Site.FieldName, Site.MethodName, Site.HeaderName {
 
     /**
      * Returns the model span of the site's token.
@@ -715,6 +715,34 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Wildcard {
+            Objects.requireNonNull(span, "span");
+            Objects.requireNonNull(file, "file");
+        }
+    }
+
+    /**
+     * The name that a {@code #module} or {@code #define} directive gives, in a file with documentation comments.
+     *
+     * <p>The site only answers a hover. It names no target, and a symbol is not followed to its uses.
+     *
+     * @param module whether the directive names the module, otherwise it defines a symbol
+     * @param name the name as written
+     * @param span the span of the name
+     * @param file the file of the directive
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record HeaderName(boolean module, @NotNull String name, @NotNull Span span, @NotNull ResourceId file)
+            implements Site {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public HeaderName {
+            Objects.requireNonNull(name, "name");
             Objects.requireNonNull(span, "span");
             Objects.requireNonNull(file, "file");
         }

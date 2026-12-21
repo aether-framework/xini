@@ -82,6 +82,11 @@ final class ScriptNameSweepTest {
     private static final Pattern CASE = Pattern.compile("(?m)^===\\n([^\\n]+)\\n(?::[^\\n]*\\n)*===\\n");
 
     /**
+     * The name that a directive of the header gives.
+     */
+    private static final Pattern HEADER_NAME = Pattern.compile("(?m)^#(?:module|define)[ \\t]+'?([A-Za-z_][\\w.]*)");
+
+    /**
      * Units of the built-in quantities.
      */
     private static final Set<String> BUILT_IN_UNITS = Set.of("h", "min", "s", "ms", "us", "ns", "B", "KB", "MB", "GB",
@@ -209,6 +214,53 @@ final class ScriptNameSweepTest {
         assertThat(report).isEmpty();
         assertThat(SKIPPED.get()).as("documents with an unexpected error, left out").isLessThanOrEqualTo(MAX_SKIPPED);
 
+    }
+
+    @Test
+    @DisplayName("every name of a #module or #define in a 1.1 file has a hover, and no request fails on it")
+    void everyHeaderNameAnswers() throws IOException {
+        final Map<String, String> documents = new TreeMap<>();
+        final Path conformance = root().resolve("xini-conformance/src/test/resources/conformance");
+        for (final Path file : below(conformance, ".xini")) {
+            if (Files.isRegularFile(file)) {
+                documents.put(file.toString(), read(file));
+            }
+        }
+        for (final Path corpus : below(conformance.resolve("core/docs"), ".corpus")) {
+            final String text = read(corpus);
+            final Matcher header = CASE.matcher(text);
+            while (header.find()) {
+                final int end = text.indexOf("\n---\n", header.end());
+                if (end > 0) {
+                    documents.put(corpus.getFileName() + "#" + header.group(1),
+                            text.substring(header.end(), end) + "\n");
+                }
+            }
+        }
+        final List<String> missing = new ArrayList<>();
+        int asked = 0;
+        for (final Map.Entry<String, String> document : documents.entrySet()) {
+            final String text = document.getValue();
+            final Matcher name = HEADER_NAME.matcher(text);
+            if (!text.startsWith("#xini 1.1\n") || !name.find()) {
+                continue;
+            }
+            try (XiniAnalysis fixture = XiniAnalysis.open(FOLDER + "a.xini", text)) {
+                do {
+                    asked++;
+                    final FilePosition position = new FilePosition(fixture.file(), name.start(1));
+                    final Hover hover = fixture.analysis().hover(position, Cancellation.none());
+                    if (hover == null || !hover.contents().value().contains(name.group(1))) {
+                        missing.add(document.getKey() + ": " + name.group(1));
+                    }
+                    assertThat(fixture.analysis().hover(position, Cancellation.none())).isEqualTo(hover);
+                    assertThat(fixture.analysis().definition(position, Cancellation.none())).isEmpty();
+                    assertThat(fixture.analysis().references(position, true, Cancellation.none())).isEmpty();
+                } while (name.find());
+            }
+        }
+        assertThat(missing).isEmpty();
+        assertThat(asked).as("names of all documents").isGreaterThan(10);
     }
 
     /**

@@ -1,0 +1,92 @@
+===
+declaration-doc-one
+:error
+===
+#xini 1
+/// d
+k = 1
+---
+error XINI0029 2:1
+error XINI0023 2:5
+===
+file-doc-one
+:error
+===
+#xini 1
+//! d
+k = 1
+---
+error XINI0029 2:1
+error XINI0023 2:5
+===
+declaration-doc-one-zero
+:error
+===
+#xini 1.0
+/// d
+k = 1
+---
+error XINI0029 2:1
+error XINI0023 2:5
+===
+file-doc-one-zero
+:error
+===
+#xini 1.0
+//! d
+k = 1
+---
+error XINI0029 2:1
+error XINI0023 2:5
+===
+list-element
+:error
+===
+#xini 1.0
+k = [
+///host,
+2
+]
+---
+error XINI1011 3:1
+===
+only-list-element
+:error
+===
+#xini 1.0
+k = [
+///host
+]
+---
+error XINI1011 3:1
+===
+typed-list-element
+:error
+===
+#xini 1.0
+k: List<string> = [
+///host
+]
+---
+error XINI1011 3:1
+===
+map-entry
+:error
+===
+#xini 1.0
+k = {
+///x = 1
+}
+---
+error XINI0031 3:1
+===
+map-entry-after-a-blank
+:error
+===
+#xini 1.0
+k = {
+/// d
+a = 1
+}
+---
+error XINI1010 3:5

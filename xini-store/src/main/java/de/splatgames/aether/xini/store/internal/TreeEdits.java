@@ -168,20 +168,28 @@ public final class TreeEdits {
     }
 
     /**
-     * Finds where a first root entry belongs behind a parsed header.
+     * Finds where a first root entry belongs behind a parsed header and the documentation of the file.
      *
      * @param tree parsed file tree
-     * @return the header's complete end, the end of an initial byte-order mark, or zero
+     * @return the end of the last line that documents the file when such a line follows the last directive; otherwise
+     *         the header's complete end, the end of an initial byte-order mark, or zero
      * @throws NullPointerException if {@code tree} is {@code null}
      */
     @Contract(pure = true)
     public static int startOfBody(@NotNull final SyntaxTree tree) {
         Objects.requireNonNull(tree, "tree");
         final SyntaxNode header = tree.root().child(XiniKind.HEADER.kind());
+        final SyntaxToken last = header == null ? null : header.lastToken();
+        final SyntaxToken first = last == null ? tree.root().firstToken() : last.nextToken();
+        if (first != null) {
+            final int documented = endOfFileDocumentation(first);
+            if (documented >= 0) {
+                return documented;
+            }
+        }
         if (header != null) {
             return header.fullRange().end();
         }
-        final SyntaxToken first = tree.root().firstToken();
         if (first != null && !first.leadingTrivia().isEmpty()) {
             final SyntaxTrivia trivia = first.leadingTrivia().getFirst();
             if (trivia.kind().equals(XiniKind.BYTE_ORDER_MARK.kind()) && trivia.range().start() == 0) {
@@ -189,6 +197,27 @@ public final class TreeEdits {
             }
         }
         return 0;
+    }
+
+    /**
+     * Finds the end of the last line before a token that documents the file.
+     *
+     * @param token first token behind the header
+     * @return the offset behind the line, or {@code -1} when no such line exists
+     */
+    private static int endOfFileDocumentation(@NotNull final SyntaxToken token) {
+        int result = -1;
+        boolean open = false;
+        for (final SyntaxTrivia piece : token.leadingTrivia()) {
+            if (piece.kind().equals(XiniKind.INNER_DOC_LINE.kind())) {
+                result = piece.range().end();
+                open = true;
+            } else if (open && piece.kind().equals(XiniKind.NEWLINE.kind())) {
+                result = piece.range().end();
+                open = false;
+            }
+        }
+        return result;
     }
 
     /**
@@ -281,7 +310,7 @@ public final class TreeEdits {
      *
      * <p>Each supplied string is a complete rendered comment line without a terminator. A new block is a leading
      * insertion at the item's line start; an existing block is replaced as one source range. A leading byte-order mark
-     * is outside both forms.
+     * is outside both forms. Documentation lines of the block are kept unchanged below the supplied lines.
      *
      * @param item target entry or section header of the owning tree
      * @param lines complete comment lines without terminators
@@ -305,6 +334,7 @@ public final class TreeEdits {
         for (final String line : copied) {
             replacement.append(line).append(lineEnding);
         }
+        replacement.append(extent.documentation());
         final int start = extent.attachedStart();
         final int length = extent.lineStart() - start;
         if (length == 0 && replacement.isEmpty()) {
