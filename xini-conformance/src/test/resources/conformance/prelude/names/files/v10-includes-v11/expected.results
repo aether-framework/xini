@@ -1,0 +1,4 @@
+t.a = int 2
+t.b = string b
+u.c = string c
+u.d = int 4

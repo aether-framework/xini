@@ -37,6 +37,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Solves the types of one body: unification, literal adaptation and the coercion of a found type to an expected one.
@@ -160,14 +161,15 @@ final class Inference {
      * Creates the solver for one body.
      *
      * @param reports report sink
-     * @throws NullPointerException if {@code reports} is {@code null}
+     * @param hidden tells whether the name of a built-in type means another type in the file
+     * @throws NullPointerException if an argument is {@code null}
      */
-    Inference(@NotNull final CheckReports reports) {
+    Inference(@NotNull final CheckReports reports, @NotNull final Predicate<? super String> hidden) {
         this.reports = Objects.requireNonNull(reports, "reports");
         final UnificationTable<CheckType> table = UnificationTable.create();
         this.unifier = Unifier.of(table, XiniTypeStructure.INSTANCE);
         this.literals = new LiteralVariables(this.unifier);
-        this.display = new TypeDisplay(this.unifier, this.literals);
+        this.display = new TypeDisplay(this.unifier, this.literals, hidden);
     }
 
     /**

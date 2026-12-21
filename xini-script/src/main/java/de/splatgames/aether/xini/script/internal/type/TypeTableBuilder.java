@@ -44,6 +44,7 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
@@ -715,6 +716,9 @@ public final class TypeTableBuilder {
         final String name = ScriptIdentifiers.normalize(view.nameToken().text());
         final ScriptScopes.Lookup lookup;
         if (view.qualifier().isEmpty()) {
+            if (PreludeNames.typeOf(this.scopes, file, name) != null) {
+                return null;
+            }
             lookup = this.scopes.resolve(file, name, XiniNamespace.TYPE);
         } else {
             final String text = String.join(".", view.qualifier().stream().map(SyntaxToken::text).toList());

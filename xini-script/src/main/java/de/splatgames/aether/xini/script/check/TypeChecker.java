@@ -37,6 +37,7 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
@@ -291,9 +292,11 @@ public final class TypeChecker {
         this.references = new References(environment);
         this.budget = environment.budget();
         this.reports = new CheckReports(environment.diagnostics(), environment.isMasked());
-        this.inference = new Inference(this.reports);
+        this.inference = new Inference(this.reports,
+                name -> PreludeNames.isHidden(environment.scopes(), environment.file(), name));
         this.literals = new LiteralTyping(this.reports, this.inference, this.budget, environment::quantitiesInScope,
-                environment::spelling, environment::poisonedDeclares, this.references::unit);
+                environment::quantityRanks, environment::spelling, environment::poisonedDeclares,
+                this.references::unit);
         this.builtins = new BuiltinTyping(this, environment.types(), this.reports, this.inference, this.scopes,
                 this.deferred, environment.minor());
         this.units = new UnitOperators(this.reports, this.inference);
@@ -756,7 +759,8 @@ public final class TypeChecker {
     private BodyFinisher finisher() {
         return new BodyFinisher(this.inference, this.reports, this.scopes, this.deferred, this.discarded,
                 this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget),
-                this.budget);
+                this.budget, at -> this.environment.minor() >= PreludeNames.RANKED_SINCE
+                && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at));
     }
 
     /**

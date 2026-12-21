@@ -24,18 +24,20 @@ import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
-import de.splatgames.aether.xini.model.query.FileKey;
-import de.splatgames.aether.xini.model.query.LoadKey;
-import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
@@ -44,10 +46,15 @@ import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -173,11 +180,16 @@ public final class ScopeBuilder {
             }
             modules.put(viewer, visible);
         }
+        final Map<ResourceId, Map<String, String>> preludeImports = new LinkedHashMap<>();
+        final Map<ResourceId, Integer> minors = new LinkedHashMap<>();
+        headers.forEach((file, header) -> minors.put(file, header.versionMinor()));
         final Counter reports = new Counter();
         for (final ResourceId viewer : analysed) {
             context.checkCancelled();
             final ScriptItems items = itemsByFile.get(viewer);
             final List<XiniSymbol.Import> acceptedImports = new ArrayList<>();
+            final ImportRules rules = new ImportRules(context, new FileKey(key, viewer), items,
+                    minors.getOrDefault(viewer, 0), declarations.getOrDefault(viewer, List.of()), spans, reports);
             for (final ScriptItems.UseItem use : items.uses()) {
                 if ((visited++ & 0xff) == 0) {
                     context.checkCancelled();
@@ -196,11 +208,15 @@ public final class ScopeBuilder {
                 }
                 boolean declared = unit != null;
                 boolean imported = false;
+                final Span localSpan = use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan();
+                final String localName = use.localName().text();
                 if (unit != null && publicUnits.contains(unit)) {
-                    final XiniSymbol.Import binding = new XiniSymbol.Import(use.localName(), unit, viewer);
-                    acceptedImports.add(binding);
-                    spans.put(binding, use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan());
                     imported = true;
+                    if (rules.accepts(localName, localSpan, unit.kind().namespace())) {
+                        final XiniSymbol.Import binding = new XiniSymbol.Import(use.localName(), unit, viewer);
+                        acceptedImports.add(binding);
+                        spans.put(binding, localSpan);
+                    }
                 }
                 if (analysedTarget) {
                     for (final XiniNamespace namespace : XiniNamespace.values()) {
@@ -212,11 +228,13 @@ public final class ScopeBuilder {
                         if (!declaration.isPublic()) {
                             continue;
                         }
-                        final XiniSymbol.Import binding = new XiniSymbol.Import(use.localName(), declaration.symbol(),
-                                viewer);
-                        acceptedImports.add(binding);
-                        spans.put(binding, use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan());
                         imported = true;
+                        if (rules.accepts(localName, localSpan, namespace)) {
+                            final XiniSymbol.Import binding = new XiniSymbol.Import(use.localName(),
+                                    declaration.symbol(), viewer);
+                            acceptedImports.add(binding);
+                            spans.put(binding, localSpan);
+                        }
                     }
                 }
                 if (!declared) {
@@ -226,8 +244,23 @@ public final class ScopeBuilder {
                 }
             }
             imports.put(viewer, acceptedImports);
+            final Map<String, String> members = new LinkedHashMap<>();
+            for (final ScriptItems.PreludeUse use : items.preludeUses()) {
+                context.checkCancelled();
+                final String local = use.localName().text();
+                final Span span = use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan();
+                final XiniNamespace namespace = PreludeNames.namespaceOf(use.name().text());
+                // an import of a check function under its own name hides nothing
+                if (local.equals(use.name().text()) ? rules.isFree(local, span, namespace)
+                        : rules.accepts(local, span, namespace)) {
+                    members.put(local, use.name().text());
+                }
+            }
+            if (!members.isEmpty()) {
+                preludeImports.put(viewer, members);
+            }
         }
-        return ScriptScopes.create(analysed, declarations, imports, spans, exports, modules);
+        return ScriptScopes.create(analysed, declarations, imports, spans, exports, modules, preludeImports, minors);
     }
 
     /**
@@ -426,6 +459,183 @@ public final class ScopeBuilder {
             }
             this.count++;
             return true;
+        }
+    }
+
+    /**
+     * Decides which local names the imports of one file may take.
+     *
+     * <p>From minor version {@value PreludeNames#RANKED_SINCE} on, a name that a file both declares and imports is an
+     * error, and an import may hide a name of the library. An older file keeps its declaration silently.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class ImportRules {
+        /**
+         * Query context.
+         */
+        @NotNull private final QueryContext context;
+        /**
+         * Key of the file.
+         */
+        @NotNull private final FileKey file;
+        /**
+         * Items of the file.
+         */
+        @NotNull private final ScriptItems items;
+        /**
+         * Whether the file has the rules of ranked names.
+         */
+        private final boolean ranked;
+        /**
+         * Own names of the file by namespace; empty in an older file.
+         */
+        @NotNull private final Map<XiniNamespace, Map<String, XiniSymbol>> own = new EnumMap<>(XiniNamespace.class);
+        /**
+         * Name spans by symbol.
+         */
+        @NotNull private final Map<XiniSymbol, Span> spans;
+        /**
+         * Diagnostic counter of the build.
+         */
+        @NotNull private final Counter reports;
+        /**
+         * Span of the last local name that clashed, so that one import is reported once.
+         */
+        @Nullable private Span clashed;
+        /**
+         * Sites at which the file defines symbols, or {@code null} before the first report that needs one.
+         */
+        @Nullable private Map<String, Span> definitions;
+
+        /**
+         * Indexes the own names of one file.
+         *
+         * @param context query context
+         * @param file key of the file
+         * @param items items of the file
+         * @param minor minor version of the file
+         * @param declarations own symbols of the file
+         * @param spans name spans by symbol
+         * @param reports diagnostic counter of the build
+         */
+        private ImportRules(@NotNull final QueryContext context, @NotNull final FileKey file,
+                            @NotNull final ScriptItems items, final int minor,
+                            @NotNull final List<XiniSymbol> declarations, @NotNull final Map<XiniSymbol, Span> spans,
+                            @NotNull final Counter reports) {
+            this.context = context;
+            this.file = file;
+            this.items = items;
+            this.ranked = minor >= PreludeNames.RANKED_SINCE;
+            this.spans = spans;
+            this.reports = reports;
+            if (!this.ranked || items.uses().isEmpty() && items.preludeUses().isEmpty()) {
+                return;
+            }
+            for (final XiniSymbol symbol : declarations) {
+                context.checkCancelled();
+                if (symbol instanceof final XiniSymbol.Item item) {
+                    this.index(item.kind().namespace(), item);
+                } else if (symbol instanceof final XiniSymbol.Constant constant
+                        && constant.origin() == XiniSymbols.Origin.FILE) {
+                    this.index(XiniNamespace.VALUE, constant);
+                }
+            }
+        }
+
+        /**
+         * Adds one own name.
+         *
+         * @param namespace namespace of the name
+         * @param symbol the symbol
+         */
+        private void index(@NotNull final XiniNamespace namespace, @NotNull final XiniSymbol symbol) {
+            this.own.computeIfAbsent(namespace, ignored -> new HashMap<>()).putIfAbsent(symbol.name().text(), symbol);
+        }
+
+        /**
+         * Decides about one name of an import and warns where it hides a check function.
+         *
+         * @param name normalized local name
+         * @param span span of the local name
+         * @param namespace namespace in which the import binds it
+         * @return whether the import binds the name
+         */
+        @SuppressWarnings("CheckReturnValue")
+        private boolean accepts(@NotNull final String name, @NotNull final Span span,
+                                @NotNull final XiniNamespace namespace) {
+            if (!this.isFree(name, span, namespace)) {
+                return false;
+            }
+            if (this.ranked && namespace == XiniNamespace.VALUE && PreludeNames.isCheckFunction(name)
+                    && !this.items.isAllowed(PreludeNames.SHADOWED_CHECK, span)
+                    && this.context.diagnostics().isEnabled(XiniScriptCodes.CHECK_FUNCTION_HIDDEN, span)
+                    && this.reports.reserve()) {
+                final String path = PreludeNames.path(name);
+                this.context.diagnostics().emit(PreludeReports.checkFunctionHidden(span, name, path)
+                        .help(PreludeReports.checkFunctionHelp(path)).build());
+            }
+            return true;
+        }
+
+        /**
+         * Reports a name that the file also declares, and a type under the name of a primitive type.
+         *
+         * @param name normalized local name
+         * @param span span of the local name
+         * @param namespace namespace in which the import binds it
+         * @return whether the file leaves the name to the import
+         */
+        @SuppressWarnings("CheckReturnValue")
+        private boolean isFree(@NotNull final String name, @NotNull final Span span,
+                               @NotNull final XiniNamespace namespace) {
+            if (this.ranked && namespace == XiniNamespace.TYPE && CheckType.isPrimitiveName(name)) {
+                if (!span.equals(this.clashed) && this.reports.reserve()) {
+                    this.context.diagnostics().emit(Diagnostic.builder(XiniScriptCodes.DUPLICATE_DEFINITION,
+                                    XiniScriptCodes.DUPLICATE_DEFINITION.message(Arg.code("name", name)))
+                            .primary(span, null)
+                            .note("`" + name + "` is a built-in type")
+                            .help("rename the import with `as`")
+                            .build());
+                }
+                this.clashed = span;
+                return false;
+            }
+            final XiniSymbol symbol = this.own.getOrDefault(namespace, Map.of()).get(name);
+            if (symbol == null) {
+                return true;
+            }
+            if (!span.equals(this.clashed) && this.reports.reserve()) {
+                final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.DUPLICATE_DEFINITION,
+                        XiniScriptCodes.DUPLICATE_DEFINITION.message(Arg.code("name", name))).primary(span, null);
+                final Span declaration = symbol instanceof XiniSymbol.Constant ? this.definitions().get(name)
+                        : this.spans.get(symbol);
+                if (declaration == null) {
+                    builder.note("`" + name + "` is a symbol that this file defines");
+                } else {
+                    builder.secondary(declaration, symbol instanceof XiniSymbol.Constant ? "symbol defined here"
+                            : "declared here");
+                }
+                this.context.diagnostics().emit(builder.help("rename the import with `as`").build());
+            }
+            this.clashed = span;
+            return false;
+        }
+
+        /**
+         * Returns the sites at which the file defines symbols, which are read only for a report.
+         *
+         * @return the span of the name by the name
+         */
+        @NotNull
+        private Map<String, Span> definitions() {
+            if (this.definitions == null) {
+                final SyntaxTree tree = this.context.get(XiniScriptQueries.SCRIPT_SYNTAX, this.file).tree();
+                this.definitions = tree == null ? Map.of() : ItemCollector.definitions(tree,
+                        this.context.get(XiniModelQueries.ACTIVE_ITEMS, this.file), this.context.cancellation());
+            }
+            return this.definitions;
         }
     }
 }

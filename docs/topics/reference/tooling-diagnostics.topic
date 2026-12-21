@@ -5,9 +5,9 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="tooling-diagnostics" title="Tooling diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary id="summary">Tooling diagnostics from XINI7000 to XINI7204: what each code means and what to do when it appears.</link-summary>
+    <link-summary id="summary">Tooling diagnostics from XINI7000 to XINI7205: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 30 codes from <code>XINI7000</code> to <code>XINI7204</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 31 codes from <code>XINI7000</code> to <code>XINI7205</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI7000: formatting kept regions with syntax errors unchanged" id="XINI7000">
         <secondary-label ref="info"/>
         <p>This code carries information and needs no action.</p>
@@ -152,6 +152,11 @@
         <secondary-label ref="warning"/>
         <p>A documentation link in a source file of the standard library names no declaration. The text between the brackets of a link such as <code>[List::push]</code> or <code>[fail()]</code> has to be the name of a type, a function, a method, a constant, a variant or a field of a struct, such as <code>[P::a]</code>, that the files of the library declare. Text that is no link, such as the box <code>[x]</code> of a task list item or the label of a link in the form <code>[text][label]</code>, is left alone.</p>
         <p>Correct the name, or declare what it names. The link is only a warning, because the documentation is still readable without it; the hover of the declaration shows the text as written.</p>
+    </chapter>
+    <chapter title="XINI7205: name that the standard library has too" id="XINI7205">
+        <secondary-label ref="hint"/>
+        <p>An item of a script, an import or a <code>unit</code> has a name that the standard library <code>xini.prelude</code> has too. In the whole file the name means the one of the file. The one of the library is reached by its path, such as <code>xini.prelude::List&lt;int&gt;</code> or <code>xini.prelude::clamp(x, 1, 8)</code>; a file needs the header <code>#xini 1.1</code> for that.</p>
+        <p>This hint is not a problem in the file and never appears outside the editor. Nothing has to be changed. Choose another name when readers could take the one for the other. Parameters and local variables get no hint, and neither does a name that the file rejected, such as an import of an item without <code>pub</code>. The names of functions that stop a script, such as <code>assert</code> and <code>fail</code>, get the warning <code>XINI2814</code> in its place.</p>
     </chapter>
     <seealso>
         <category ref="reference">

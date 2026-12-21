@@ -308,7 +308,8 @@ public final class CodeAllocations {
                         range(2_801, 2_802, "script language: lexing, names, types, checks"),
                         range(2_806, 2_806, "script language: lexing, names, types, checks"),
                         range(2_808, 2_808, "script language: lexing, names, types, checks"),
-                        range(2_811, 2_811, "script language: lexing, names, types, checks")),
+                        range(2_811, 2_811, "script language: lexing, names, types, checks"),
+                        range(2_814, 2_814, "script language: lexing, names, types, checks")),
                 allocation("runtime.diagnostic.XiniRuntimeCodes", "runtime",
                         range(3_001, 3_027,
                                 "script execution: traps, limits, capabilities, host functions")),
@@ -336,7 +337,7 @@ public final class CodeAllocations {
                 allocation("cli.diagnostic.XiniCliCodes", "cli",
                         range(7_100, 7_112, "command line"), range(7_150, 7_153, "command line")),
                 allocation("lsp.diagnostic.XiniLspCodes", "lsp",
-                        range(7_200, 7_204, "language server")));
+                        range(7_200, 7_205, "language server")));
     }
 
     /**

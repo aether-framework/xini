@@ -79,7 +79,9 @@ Rename works on the sites that references already find: locals, parameters, scri
 fields, units and quantity types, across the files of the load and of other open loads that read them. A key or a
 section is not renamed: its name is read by the host application, which the editor does not see. `prepareRename` on a
 key or a section answers with the message "a key name is read by the host application; rename it there and here".
-A rename that would collide with a name in scope is refused with the colliding site.
+A rename that would collide with a name in scope is refused with the colliding site. A name of the prelude is free for a
+rename (XIP-0001), unless the file uses the built-in one by its bare name: that use would change its meaning, so the
+rename is refused with its site.
 
 ### Inlay hints
 

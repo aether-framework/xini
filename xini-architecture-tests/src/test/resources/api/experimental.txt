@@ -103,6 +103,7 @@ type de.splatgames.aether.xini.model.source.ContentHash
 type de.splatgames.aether.xini.model.source.FileRead
 type de.splatgames.aether.xini.model.source.OriginKind
 type de.splatgames.aether.xini.model.source.XiniFileImage
+type de.splatgames.aether.xini.model.type.AnnotationNames
 type de.splatgames.aether.xini.model.type.QuantityDeclaration
 type de.splatgames.aether.xini.model.type.QuantityTypes
 type de.splatgames.aether.xini.model.type.TypeRef

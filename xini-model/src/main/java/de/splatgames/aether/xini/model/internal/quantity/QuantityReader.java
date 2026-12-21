@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
+import de.splatgames.aether.xini.model.internal.entry.TypeAnnotations;
 import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
@@ -80,10 +81,11 @@ public final class QuantityReader {
     private static final XiniType U64 = XiniType.sized(64, false);
 
     /**
-     * Script prelude names unavailable to file quantity declarations.
+     * Built-in types of scripts whose names a quantity type may take from minor version
+     * {@value TypeAnnotations#RANKED_SINCE} on.
      */
     @NotNull
-    private static final Set<String> PRELUDE_TYPES = Set.of("never", "Result", "Section", "Value");
+    private static final Set<String> SCRIPT_TYPES = Set.of("Result", "Section", "Value");
 
     /**
      * Complete script reserved-word set, shared with the checker of scripts.
@@ -105,6 +107,7 @@ public final class QuantityReader {
      * @param view parsed file view
      * @param active active-item index
      * @param module effective module name of the file, or {@code null} for an unnamed file
+     * @param minor minor version of the language that the file uses
      * @param diagnostics active diagnostic collector
      * @param cancellation cooperative cancellation token
      * @return immutable declaration index, including poisoned declarations
@@ -114,7 +117,8 @@ public final class QuantityReader {
     @NotNull
     public static QuantityTypes read(@NotNull final ResourceId resource, @NotNull final FileView view,
                               @NotNull final ActiveItems active, @Nullable final ModuleName module,
-                              @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation) {
+                              final int minor, @NotNull final Diagnostics diagnostics,
+                              @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(resource, "resource");
         Objects.requireNonNull(view, "view");
         Objects.requireNonNull(active, "active");
@@ -176,7 +180,8 @@ public final class QuantityReader {
                         unresolvedSites(declaration, cancellation), null));
                 continue;
             }
-            declarations.add(readDeclaration(resource, declaration, name, nameToken, reporter, cancellation));
+            declarations.add(readDeclaration(resource, declaration, name, nameToken, minor, reporter,
+                    cancellation));
         }
         return QuantityTypes.of(resource, declarations);
     }
@@ -188,6 +193,7 @@ public final class QuantityReader {
      * @param declaration syntax declaration
      * @param name normalized quantity name
      * @param nameToken declaration-name token
+     * @param minor minor version of the language that the file uses
      * @param reporter bounded report state
      * @param cancellation cooperative cancellation token
      * @return complete or poisoned declaration
@@ -196,14 +202,15 @@ public final class QuantityReader {
     private static QuantityDeclaration readDeclaration(@NotNull final ResourceId resource,
                                                        @NotNull final UnitDeclarationView declaration,
                                                        @NotNull final String name,
-                                                       @NotNull final SyntaxToken nameToken,
+                                                       @NotNull final SyntaxToken nameToken, final int minor,
                                                        @NotNull final Reporter reporter,
                                                        @NotNull final Cancellation cancellation) {
         boolean poisoned = false;
-        final String nameReason = nameReason(name);
+        final String nameReason = nameReason(name, minor);
         if (nameReason != null) {
             if (reporter.reserve(XiniTypeCodes.QUANTITY_NAME_RESERVED, nameToken.span())) {
-                QuantityReports.nameReserved(reporter.diagnostics(), nameToken.span(), name, nameReason);
+                QuantityReports.nameReserved(reporter.diagnostics(), nameToken.span(), name, nameReason,
+                        isConstructor(name) || SCRIPT_TYPES.contains(name));
             }
             poisoned = true;
         }
@@ -635,23 +642,35 @@ public final class QuantityReader {
      * Returns the reservation reason for a quantity name.
      *
      * @param name normalized quantity name
+     * @param minor minor version of the language that the file uses
      * @return fixed reason, or {@code null}
      */
     @Nullable
-    private static String nameReason(@NotNull final String name) {
+    private static String nameReason(@NotNull final String name, final int minor) {
         if ("_".equals(name)) {
             return "the wildcard of scripts";
         }
-        if (XiniType.builtIn(name) != null || "List".equals(name) || "Map".equals(name)) {
+        final boolean ranked = minor >= TypeAnnotations.RANKED_SINCE;
+        if (XiniType.builtIn(name) != null || !ranked && isConstructor(name)) {
             return "a built-in type";
         }
-        if (PRELUDE_TYPES.contains(name)) {
+        if ("never".equals(name) || !ranked && SCRIPT_TYPES.contains(name)) {
             return "a prelude type of scripts";
         }
         if (SCRIPT_WORDS.contains(name)) {
             return "a reserved word of scripts";
         }
         return QuantityDeclaration.isValidName(name) ? null : "not an identifier of scripts";
+    }
+
+    /**
+     * Tests the names of the two built-in types that take type arguments.
+     *
+     * @param name normalized quantity name
+     * @return whether the name is {@code List} or {@code Map}
+     */
+    private static boolean isConstructor(@NotNull final String name) {
+        return "List".equals(name) || "Map".equals(name);
     }
 
     /**

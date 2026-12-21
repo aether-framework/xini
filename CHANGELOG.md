@@ -37,6 +37,10 @@ change what is marked experimental; each such change is listed here with the ste
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+- A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
+  definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
+  hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
+  of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 
 📝 **Language**
@@ -56,17 +60,41 @@ change what is marked experimental; each such change is listed here with the ste
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.
-- Nothing else changes for scripts with `#xini 1.1`. Interpolating a list, a struct or another value without a text form
-  is still an error, and so are the forms of the standard library files: `#[...]` attributes, `where` clauses, generic
-  declarations and declarations without a body.
+- A file with `#xini 1.1` may use the names of built-in functions and of `Some`, `None`, `Ok` and `Err` for its own
+  functions, constants and imports. The own name wins in the whole file, and `xini.prelude::clamp(x, 1, 8)` always means
+  the built-in function. `use xini.prelude::clamp as limit;` gives it another name.
+  - A name that a file both declares and imports is the error `XINI2203` at the `use`; rename the import with `as`.
+  - An own `assert`, `fail`, `todo` or `unreachable` gets the new warning `XINI2814`. Silence it with
+    `@allow("shadowed-check")` before the item or with `-A shadowed-check` on the command line.
+  - In a file with `#xini 1` or `#xini 1.0` such a declaration is still `XINI2203`, now with the help to raise the
+    header, and `xini.prelude::` is the new error `XINI0008`.
+  - The same holds for types: a struct, an enum, an alias or an import may be named `List`, `Map`, `Result`, `Section`
+    or `Value` in a script, and `xini.prelude::List<int>` always means the built-in type. The names of the primitive
+    types, such as `int` and `string`, stay reserved.
+  - The types of keys follow the same rule, also when the scripts of the file do not run. Beside an own `List`, the key
+    `ports: List<int>` is the error `XINI1101`; write `ports: xini.prelude::List<int>`. A `unit` may have one of the
+    five names too.
+  - Messages, edits through the Java API and exports write `xini.prelude::List<int>` where the plain name means a type
+    of the file. Such an export has the header `#xini 1.1`. When two types of one name come from two files, the message
+    of `XINI2301` says which file declares which. At a key whose own type cannot stand there, `XINI1100` has the help to
+    write `xini.prelude::List` or `xini.prelude::Map` for the built-in type.
+  - A unit that the file declares wins over an imported one with the same name. Two units of the file with the same name
+    are still ambiguous.
+- Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
+  forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
+  without a body.
 - The symbol `xini.minor` is `1` in a file with `#xini 1.1`, so `#if xini.minor >= 1` changes its result when you
   raise the header.
 - A flattened export with `Computed.SOURCE` writes `#xini 1.1` when a script text comes from such a file. It refuses
   with `XINI4106` a script that reads `xini.minor` when the written header names another minor version, and a script
-  whose `type_name()` names a type of a module, because the export writes no module name.
-- Experimental API: `XiniFile.versionMinor()` and `ExportDocument.versionMinor()` give the minor version. A new
-  variant `ScriptReference.Minor` breaks an exhaustive `switch` over `ScriptReference`; add a case for it, which
-  compares its `minor()` with the minor version of the file you write.
+  whose `type_name()` names a type of a module, because the export writes no module name. It refuses a script that
+  writes `List`, `Map`, `Result`, `Section` or `Value` without its path as a type when the written file declares a unit
+  with that name; a word in a string or a comment, a key of that name and `xini.prelude::List` are fine.
+- Experimental API: `XiniFile.versionMinor()` and `ExportDocument.versionMinor()` give the minor version. The new
+  variants `ScriptReference.Minor` and `ScriptReference.BuiltInType` break an exhaustive `switch` over
+  `ScriptReference`; add a case for each. `Minor` compares its `minor()` with the minor version of the file you write;
+  `BuiltInType` names a built-in type that the script writes without its path, which the written file must not hide
+  with a unit of the same name. `CheckType.isPrimitiveName` and `CheckType.name(Function, Predicate)` are experimental.
   
 ### 🐛 Fixed
 

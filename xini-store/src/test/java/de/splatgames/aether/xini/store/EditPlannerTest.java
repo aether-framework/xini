@@ -1203,6 +1203,27 @@ class EditPlannerTest {
         }
 
         @Test
+        @DisplayName("a new key names the list of the language by its path where the file has its own List")
+        void annotatesByPathBesideAnOwnList() {
+            final String units = "unit List: long { li = 1 }\n" + TICKS;
+            final String source = "#xini 1.1\n" + units + "a = 1\n";
+            final String struct = "#xini 1.1\n" + TICKS + "script { struct Map { a: int } }\na = 1\n";
+            final SaveCorpus.State own = saveState(Map.of("app.xini", source));
+            final SaveCorpus.State script = saveState(Map.of("app.xini", struct));
+            final XiniValue list = XiniValue.of(List.of(quantity(type(own, 0, "Ticks"), 20)));
+            final XiniValue lists = XiniValue.of(List.of(quantity(type(own, 0, "List"), 3)));
+            final XiniValue map = XiniValue.of(Map.of("x", quantity(type(script, 0, "Ticks"), 20)));
+
+            assertAll(
+                    () -> assertThat(saved(own, set(own, "k", list), 0))
+                            .isEqualTo(source + "k: xini.prelude::List<Ticks> = [1sec]\n"),
+                    () -> assertThat(saved(own, set(own, "k", lists), 0))
+                            .isEqualTo(source + "k: xini.prelude::List<List> = [3li]\n"),
+                    () -> assertThat(saved(script, set(script, "k", map), 0))
+                            .isEqualTo(struct + "k: xini.prelude::Map<string, Ticks> = {x = 1sec}\n"));
+        }
+
+        @Test
         @DisplayName("a new key with a list or map of quantities is annotated with the name its file can use")
         void annotatesQuantityComposites() {
             final String source = "#xini 1\n" + TICKS + "a = 1\n";

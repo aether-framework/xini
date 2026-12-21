@@ -1,0 +1,4 @@
+#xini 1
+#module old
+#scripts allow
+script { pub fn first(x: List<int>) -> int = x[0]; }

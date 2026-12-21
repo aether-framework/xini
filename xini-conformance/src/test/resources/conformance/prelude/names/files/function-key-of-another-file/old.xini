@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+[old]
+fn larger(a: int) -> int = max(a, 5)

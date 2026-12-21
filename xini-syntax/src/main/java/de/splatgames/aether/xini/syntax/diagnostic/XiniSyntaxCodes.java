@@ -83,6 +83,14 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
             "the host forces INI level; the `#xini` marker is a comment")),
 
     /**
+     * Reports a name that only files of a later language version may use.
+     *
+     * @since 0.2.0
+     */
+    NEEDS_VERSION(CodeSpec.of("XINI0008", Severity.ERROR, "name that needs a later language version",
+            "{member} needs language version {n}; this file declares {m}")),
+
+    /**
      * Reports source bytes that are malformed in the selected character set.
      */
     MALFORMED_INPUT(CodeSpec.of("XINI0010", Severity.ERROR, "malformed encoded input",

@@ -82,6 +82,16 @@ class CheckTypeTest {
     }
 
     @Test
+    @DisplayName("the primitive names are the scalars and never, without the generic and dynamic types")
+    void primitiveNames() {
+        assertThat(List.of("int", "long", "u16", "bool", "string", "duration", "size", "never"))
+                .allMatch(CheckType::isPrimitiveName);
+        assertThat(List.of("List", "Map", "Result", "Section", "Value", "Option", "Int", ""))
+                .noneMatch(CheckType::isPrimitiveName);
+        assertThatNullPointerException().isThrownBy(() -> CheckType.isPrimitiveName(null)).withMessage("name");
+    }
+
+    @Test
     @DisplayName("every term form has its canonical name")
     void namesForms() {
         assertThat(List.of(

@@ -1,0 +1,5 @@
+#xini 1.1
+#module m
+unit List: int { li = 1 }
+[m]
+w: List = 3li

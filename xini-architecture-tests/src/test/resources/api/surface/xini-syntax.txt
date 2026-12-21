@@ -237,6 +237,7 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes i
     constant MISSING_MARKER
     constant MARKER_REQUIRED
     constant FORCED_INI_LEVEL
+    constant NEEDS_VERSION
     constant MALFORMED_INPUT
     constant CONTROL_CHARACTER
     constant EOF_CHARACTER

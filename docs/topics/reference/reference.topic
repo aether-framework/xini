@@ -34,14 +34,14 @@
                     <a href="syntax-diagnostics.topic">Syntax diagnostics (XINI0001 to XINI2118)</a>
                     <a href="value-and-type-diagnostics.topic">Value and type diagnostics (XINI1011 to XINI2813)</a>
                     <a href="header-and-include-diagnostics.topic">Header and include diagnostics (XINI0241 to XINI1731)</a>
-                    <a href="script-diagnostics.topic">Script diagnostics (XINI2201 to XINI2811)</a>
+                    <a href="script-diagnostics.topic">Script diagnostics (XINI2201 to XINI2814)</a>
                 </group>
                 <group>
                     <title>Diagnostics of the Java API and tools</title>
                     <a href="runtime-and-isolation-diagnostics.topic">Runtime and isolation diagnostics (XINI3001 to XINI6008)</a>
                     <a href="java-api-diagnostics.topic">Java API diagnostics (XINI4010 to XINI5063)</a>
                     <a href="save-and-export-diagnostics.topic">Save and export diagnostics (XINI4000 to XINI4106)</a>
-                    <a href="tooling-diagnostics.topic">Tooling diagnostics (XINI7000 to XINI7204)</a>
+                    <a href="tooling-diagnostics.topic">Tooling diagnostics (XINI7000 to XINI7205)</a>
                 </group>
             </links>
         </misc>

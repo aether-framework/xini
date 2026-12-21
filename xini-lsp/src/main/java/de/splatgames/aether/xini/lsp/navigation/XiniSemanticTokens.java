@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.XiniHighlighting;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -134,13 +135,14 @@ public final class XiniSemanticTokens implements HighlightProvider {
             if (load == null) {
                 SyntaxPaint.paint(context.syntax().tree().root(), range, XiniHighlighting.CLASSIFIER,
                         SecretView.ofSyntax(context.unit().id(), context.syntax().tree().root(), cancellation),
-                        List.of(), false, sink, cancellation);
+                        AnnotationNames.NONE, List.of(), false, sink, cancellation);
                 return;
             }
             final SiteIndex index = load.index(load.document());
             final XiniDocument document = index.document();
             SyntaxPaint.paint(context.syntax().tree().root(), range, XiniHighlighting.CLASSIFIER, index.secrets(),
-                    inactive(load), document != null && document.options().docComments(), sink, cancellation);
+                    QuantitySites.names(load.load(), load.document()), inactive(load),
+                    document != null && document.options().docComments(), sink, cancellation);
             int steps = 0;
             Span read = null;
             for (final Site site : index.all()) {

@@ -1,0 +1,14 @@
+===
+two-own-types
+:error
+===
+#xini 1.1
+#scripts allow
+unit Len { mm = 1, nmi = 1852000 }
+unit Dist { m = 1, nmi = 1852 }
+[t]
+a = ${ let _x = 5nmi; 1 }
+b = ${ let _x = 5.nmi; 1 }
+---
+error XINI2212 6:17
+error XINI2212 7:17

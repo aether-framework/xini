@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.store.internal;
 
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import org.jetbrains.annotations.ApiStatus;
@@ -26,6 +27,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Spells a type as the annotation of a key.
@@ -43,6 +45,11 @@ import java.util.function.Function;
  */
 @ApiStatus.Internal
 public final class TypeSpelling {
+
+    /**
+     * The path of the built-in types, up to the name.
+     */
+    private static final String PATH = AnnotationNames.PRELUDE + "::";
 
     /**
      * Prevents construction of the stateless namespace.
@@ -64,8 +71,29 @@ public final class TypeSpelling {
     @Contract(pure = true)
     public static String spell(@NotNull final XiniType type,
                                @NotNull final Function<? super XiniType, String> quantityName) {
+        return spell(type, quantityName, name -> false);
+    }
+
+    /**
+     * Spells a type for a file that may give a name of the language another meaning.
+     *
+     * @param type the type to spell
+     * @param quantityName the written name of a non-optional quantity type, called at most once; an exception it throws
+     *                     reaches the caller
+     * @param hidden tells whether {@code List} or {@code Map} means another type in the file; the built-in type is then
+     *               written by its path
+     * @return the annotation text, for example {@code xini.prelude::List<Ticks>}
+     * @throws NullPointerException if an argument or the supplied name is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static String spell(@NotNull final XiniType type,
+                               @NotNull final Function<? super XiniType, String> quantityName,
+                               @NotNull final Predicate<? super String> hidden) {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(quantityName, "quantityName");
+        Objects.requireNonNull(hidden, "hidden");
         final StringBuilder head = new StringBuilder();
         final Deque<String> closing = new ArrayDeque<>();
         XiniType current = type;
@@ -77,11 +105,11 @@ public final class TypeSpelling {
             final XiniValueKind kind = inner.kind();
             final XiniType next;
             if (kind == XiniValueKind.LIST) {
-                head.append("List<");
+                head.append(hidden.test("List") ? PATH : "").append("List<");
                 closing.push(">");
                 next = inner.elementType();
             } else if (kind == XiniValueKind.MAP) {
-                head.append("Map<string, ");
+                head.append(hidden.test("Map") ? PATH : "").append("Map<string, ");
                 closing.push(">");
                 next = inner.valueType();
             } else if (kind == XiniValueKind.QUANTITY) {

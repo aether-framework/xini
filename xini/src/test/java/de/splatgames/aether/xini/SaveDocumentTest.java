@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.exception.XiniWriteException;
 import de.splatgames.aether.xini.internal.live.SaveOutcomeTest;
 import de.splatgames.aether.xini.live.XiniSnapshot;
 import de.splatgames.aether.xini.model.XiniFile;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.schema.XiniKey;
 import de.splatgames.aether.xini.schema.XiniSchema;
@@ -93,6 +94,24 @@ class SaveDocumentTest {
         config.set("a", 6);
         config.save();
         assertThat(files.text("app.xini")).contains("; moved\na = 6\n");
+    }
+
+    @Test
+    @DisplayName("a 1.1 file with own names and paths into the library keeps its script when a value is saved")
+    void savesAFileWithOwnNames() throws IOException {
+        final String script = "script {\n  use xini.prelude::max as larger;\n  fn clamp(n: int) -> int = n;\n}\n"
+                + "k: int = ${ larger(clamp(self.a), xini.prelude::clamp(9, 1, 3)) }\n";
+        final PlacedFiles files = this.memory().put("app.xini", "#xini 1.1\n#scripts allow\na: int = 1\n" + script);
+        final XiniConfig config = Xini.loader().scripts(ScriptMode.ALLOW).load(files.source("app.xini"));
+        assertThat(config.getInt("k")).isEqualTo(3);
+
+        config.set("a", 5);
+        config.save();
+
+        assertAll(
+                () -> assertThat(files.text("app.xini"))
+                        .isEqualTo("#xini 1.1\n#scripts allow\na: int = 5\n" + script),
+                () -> assertThat(config.getInt("k")).isEqualTo(5));
     }
 
     @Test

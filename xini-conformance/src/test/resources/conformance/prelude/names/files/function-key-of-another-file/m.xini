@@ -1,0 +1,6 @@
+#xini 1.1
+#scripts allow
+script { fn max(a: int, b: int) -> int = a + b; }
+[u]
+fn larger(a: int) -> int = max(a, 4)
+fn library(a: int) -> int = xini.prelude::max(a, 4)

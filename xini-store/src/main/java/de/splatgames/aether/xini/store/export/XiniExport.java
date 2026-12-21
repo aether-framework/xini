@@ -53,7 +53,9 @@ import java.util.Objects;
  *       is refused with {@code XINI4106}. So is a script that reads {@code xini.minor}, when the written header names
  *       another minor version, and a script whose {@code type_name()} names a type of a module, because the export
  *       writes no module name and the call would give another text. A script whose {@code type_name()} is about
- *       built-in types or about types of files without a module stays exportable. JSON has no comments either, so
+ *       built-in types or about types of files without a module stays exportable. A script that names a built-in type
+ *       without its path, as {@code List<int>}, is refused as well when the written file declares a unit type of that
+ *       name. JSON has no comments either, so
  *       origin comments exist for flattened XINI only.</li>
  *   <li>JSON is laid out by the Aether Nodes JSON writer, which offers compact output and two-space indentation and
  *       nothing in between; {@link #withIndent(int)} accepts 0 and 2 for JSON and is not available for flattened
@@ -167,12 +169,13 @@ public final class XiniExport {
          * script: a function, constant, structure or enumeration, a function of a section, a {@code local} key, a key
          * whose definition lost to another, an alias made by {@code use}, a name qualified with a module, a
          * preprocessor symbol, a unit type written under another name, a unit that a script writes without its type
-         * while the written file holds a second unit type with it, and a host function or a capability that a file
-         * declares with {@code extern}. The flattened file holds no {@code script { extern ... }} block yet, so a
-         * project whose scripts call such functions cannot be exported as source; export the values instead. A
-         * script that a file shows as text is written under {@code #scripts text} when no script runs; next to
-         * scripts that run it is refused, so that no text starts to run. The script of a {@code secret} key is
-         * refused without naming what it uses.
+         * while the written file holds a second unit type with it, a built-in type such as {@code List} that a
+         * script writes without its path while the written file declares a unit with that name, and a host
+         * function or a capability that a file declares with {@code extern}. The flattened file holds no
+         * {@code script { extern ... }} block yet, so a project whose scripts call such functions cannot be exported
+         * as source; export the values instead. A script that a file shows as text is written under
+         * {@code #scripts text} when no script runs; next to scripts that run it is refused, so that no text starts to
+         * run. The script of a {@code secret} key is refused without naming what it uses.
          */
         SOURCE,
 

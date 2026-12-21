@@ -28,6 +28,9 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.TokenAtOffset;
 import de.splatgames.aether.nodes.syntax.green.GreenToken;
 import de.splatgames.aether.nodes.syntax.green.GreenTrivia;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
+import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
@@ -75,6 +78,7 @@ final class SyntaxPaint {
      * @param range the requested range, or {@code null} for the whole document
      * @param classifier the syntax classifier
      * @param secrets the masked ranges of the file
+     * @param names the meanings that the file gives to the type names of its keys
      * @param inactive the inactive branches of the document, ascending, in the coordinates of its text
      * @param docs whether the version of the file reads documentation comments; otherwise one in a script is painted
      *             as any other comment
@@ -85,11 +89,13 @@ final class SyntaxPaint {
      */
     static void paint(@NotNull final SyntaxNode root, @Nullable final TextRange range,
                       @NotNull final TokenClassifier classifier, @NotNull final SecretView secrets,
-                      @NotNull final List<TextRange> inactive, final boolean docs,
+                      @NotNull final AnnotationNames names, @NotNull final List<TextRange> inactive,
+                      final boolean docs,
                       @NotNull final HighlightSink sink, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(classifier, "classifier");
         Objects.requireNonNull(secrets, "secrets");
+        Objects.requireNonNull(names, "names");
         Objects.requireNonNull(inactive, "inactive");
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(cancellation, "cancellation");
@@ -110,7 +116,7 @@ final class SyntaxPaint {
             if (++steps % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            if (builtInType(token)) {
+            if (builtInType(token, names) != null) {
                 builtIn(position, tokenEnd, range, secrets, sink);
             } else if (modulePart(token)) {
                 semantic(position, tokenEnd, XiniSemanticTokens.MODULE, 0, range, secrets, sink);
@@ -159,26 +165,41 @@ final class SyntaxPaint {
     }
 
     /**
-     * Reports whether a token names a built-in type in a key's type annotation.
+     * Finds the built-in type that a token names in a key's type annotation.
      *
-     * <p>A type name is built in when it stands unqualified in a type reference and the language defines it without a
-     * declaration; a qualified name such as {@code module::Ticks} never is. The names in scripts get their tokens
-     * from the semantic sites, which read the script syntax.
+     * <p>A name that the file declares or imports has that meaning, except for a primitive type, which no file can
+     * take. A name behind the library module always is a built-in type, one behind another module never is. The names
+     * in scripts get their tokens from the semantic sites, which read the script syntax.
      *
      * @param token a significant token
-     * @return {@code true} for the name token of an unqualified built-in type reference
+     * @param names the meanings that the file gives to the type names of its keys
+     * @return the name of the type in the library, which differs from the token under an import with an alias, or
+     *         {@code null} when the token names no built-in type
      */
-    static boolean builtInType(@NotNull final SyntaxToken token) {
+    @Nullable
+    static String builtInType(@NotNull final SyntaxToken token, @NotNull final AnnotationNames names) {
         if (!token.kind().equals(XiniKind.IDENT.kind())) {
-            return false;
+            return null;
         }
         final SyntaxNode parent = token.parent();
         if (!parent.kind().equals(XiniKind.TYPE_REFERENCE.kind())) {
-            return false;
+            return null;
         }
         final TypeReferenceView reference = new TypeReferenceView(parent);
-        return reference.qualifier().isEmpty() && token.equals(reference.nameToken())
-                && CheckType.isBuiltInName(token.text());
+        if (!token.equals(reference.nameToken())) {
+            return null;
+        }
+        final String name = ScriptIdentifiers.normalize(token.text());
+        if (!reference.qualifier().isEmpty()) {
+            return CheckType.isBuiltInName(name) && ScriptModuleNames.isPrelude(String.join(".",
+                    reference.qualifier().stream().map(SyntaxToken::text).toList())) ? name : null;
+        }
+        final AnnotationNames.Meaning meaning = CheckType.isPrimitiveName(name) ? null : names.find(name);
+        if (meaning == null) {
+            return CheckType.isBuiltInName(name) ? name : null;
+        }
+        return AnnotationNames.PRELUDE.equals(meaning.module()) && CheckType.isBuiltInName(meaning.name())
+                ? meaning.name() : null;
     }
 
     /**

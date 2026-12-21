@@ -121,6 +121,18 @@ final class SecretNavigationTest {
         }
     }
 
+    @Test
+    @DisplayName("a secret key typed with a type that the file names like one of the prelude stays masked")
+    void secretKeyOfAnOwnTypeIsMasked() {
+        final String head = "#xini 1.1\n#scripts allow\nscript { enum List { " + MARKER + ", B } }\nsecret ";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, head + "p: List = " + MARKER + "\n")) {
+            final Hover hover = hover(fixture.analysis(), fixture.file(), head.length());
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().value()).contains("value: ***").doesNotContain(MARKER);
+            assertThat(hover(fixture.analysis(), fixture.file(), head.length() + 11)).isNull();
+        }
+    }
+
     @ParameterizedTest
     @DisplayName("a built-in name inside a secret value or body answers nothing")
     @ValueSource(strings = {

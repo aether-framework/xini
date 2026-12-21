@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.internal.entry.ConformanceStep;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.internal.entry.ScriptItemPaths;
+import de.splatgames.aether.xini.model.internal.entry.TypeAnnotations;
 import de.splatgames.aether.xini.model.internal.modifier.LoadProtection;
 import de.splatgames.aether.xini.model.internal.modifier.OverrideReports;
 import de.splatgames.aether.xini.model.internal.modifier.OverrideRules;
@@ -52,6 +53,7 @@ import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.LocalKeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.XiniLevel;
@@ -291,6 +293,42 @@ final class LayerMerge {
     }
 
     /**
+     * Chooses the resolver that knows the type an occurrence has to conform to.
+     *
+     * <p>The type belongs to the file that declares it, which is not always the file of the occurrence. When neither
+     * the annotation nor the occurrence is in a file of version 1.1 or later, the resolver of the occurrence answers.
+     *
+     * @param context active query context
+     * @param load containing load
+     * @param expected declared type of the path
+     * @param occurrence occurrence to conform
+     * @param own resolver of the file of the occurrence
+     * @return the resolver to use
+     */
+    @NotNull
+    private static TypeResolver typeResolver(@NotNull final QueryContext context, @NotNull final LoadKey load,
+                                             @NotNull final DeclaredType expected,
+                                             @NotNull final Declaration occurrence, @NotNull final TypeResolver own) {
+        final Declaration site = expected.site();
+        if (site == null || expected.type() == null) {
+            return own;
+        }
+        final FileKey siteFile = new FileKey(load, site.resource());
+        if (context.get(XiniModelQueries.HEADER, siteFile).versionMinor() < TypeAnnotations.RANKED_SINCE
+                && context.get(XiniModelQueries.HEADER, new FileKey(load, occurrence.resource())).versionMinor()
+                < TypeAnnotations.RANKED_SINCE) {
+            return own;
+        }
+        final ResourceId origin = ModelProviders.scriptOrigin(site,
+                context.get(ModelQueries.NAMEABLE_QUANTITIES, siteFile));
+        if (origin == null || origin.equals(occurrence.resource())) {
+            return own;
+        }
+        final TypeResolver declaring = context.inputOrNull(XiniModelQueries.TYPE_RESOLVER, new FileKey(load, origin));
+        return declaring == null ? TypeResolver.NONE : declaring;
+    }
+
+    /**
      * Builds one path's cross-file declaration chain.
      *
      * @param context active query context
@@ -329,17 +367,19 @@ final class LayerMerge {
             final TypeResolver resolver = supplied == null ? TypeResolver.NONE : supplied;
             final Supplier<NameableQuantities> quantities =
                     () -> context.get(ModelQueries.NAMEABLE_QUANTITIES, file);
+            final Supplier<AnnotationNames> names = () -> context.get(XiniModelQueries.ANNOTATION_NAMES, file);
             final List<RawOccurrence> inDocument = new ArrayList<>(inFile.size() + deferredInFile.size());
             for (final Declaration original : inFile) {
                 final boolean publicOccurrence = !original.effectiveModifiers().contains(XiniModifier.LOCAL);
                 inDocument.add(new RawOccurrence(original, document, resolver, publicOccurrence,
-                        entries.symbolReference(original), false, false, false, quantities));
+                        entries.symbolReference(original), false, false, false, quantities, names));
             }
             for (final FileEntries.DeferredComposite deferred : deferredInFile) {
                 final Declaration temporary = deferred.temporaryDeclaration(file);
                 final boolean publicOccurrence = !deferred.effectiveModifiers().contains(XiniModifier.LOCAL);
                 inDocument.add(new RawOccurrence(temporary, document, resolver, publicOccurrence, null,
-                        true, deferred.findingsTruncated(), deferred.elementMismatchReported(), quantities));
+                        true, deferred.findingsTruncated(), deferred.elementMismatchReported(), quantities,
+                        names));
             }
             inDocument.sort((left, right) -> Integer.compare(
                     left.declaration().keySpan().start(), right.declaration().keySpan().start()));
@@ -407,9 +447,11 @@ final class LayerMerge {
                 expected = localType;
             }
             final Declaration conformedOccurrence = ConformanceStep.apply(context.diagnostics(), documents.get(index),
-                    occurrence, symbolReferences.get(index), expected, resolvers.get(index),
+                    occurrence, symbolReferences.get(index), expected,
+                    typeResolver(context, reference.load(), expected, occurrence, resolvers.get(index)),
                     context.cancellation(), deferredUnits.get(index), deferredFindingsTruncated.get(index),
-                    deferredElementMismatches.get(index), quantities.get(index), reportCounter);
+                    deferredElementMismatches.get(index), quantities.get(index),
+                    conformanceOccurrences.get(index).names(), reportCounter);
             if (!(deferredUnits.get(index) && conformedOccurrence.value() == null)) {
                 final ConformedSite site = new ConformedSite(conformedOccurrence, documents.get(index),
                         publicSites.get(index), prepared.get(index).value() != null);
@@ -821,6 +863,7 @@ final class LayerMerge {
      * @param deferredFindingsTruncated whether first-pass findings truncated
      * @param deferredElementMismatchReported whether first-pass reporting emitted a mismatch
      * @param quantities lazy registry of the quantity types the own file can name
+     * @param names lazy meanings that the own file gives to type names
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -828,7 +871,8 @@ final class LayerMerge {
                                  @NotNull TypeResolver resolver, boolean publicOccurrence,
                                  @Nullable SymbolReference symbolReference, boolean deferredUnits,
                                  boolean deferredFindingsTruncated, boolean deferredElementMismatchReported,
-                                 @NotNull Supplier<NameableQuantities> quantities) {
+                                 @NotNull Supplier<NameableQuantities> quantities,
+                                 @NotNull Supplier<AnnotationNames> names) {
 
         /**
          * Validates record components.
@@ -841,6 +885,7 @@ final class LayerMerge {
             Objects.requireNonNull(document, "document");
             Objects.requireNonNull(resolver, "resolver");
             Objects.requireNonNull(quantities, "quantities");
+            Objects.requireNonNull(names, "names");
         }
     }
 

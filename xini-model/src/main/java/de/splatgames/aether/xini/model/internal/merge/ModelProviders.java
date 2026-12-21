@@ -33,6 +33,8 @@ import de.splatgames.aether.xini.model.internal.condition.ConditionReader;
 import de.splatgames.aether.xini.model.internal.entry.EntryReader;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.internal.entry.ScriptForms;
+import de.splatgames.aether.xini.model.internal.entry.ScriptTypeNames;
+import de.splatgames.aether.xini.model.internal.entry.ScriptTypeReader;
 import de.splatgames.aether.xini.model.internal.entry.TypeAnnotations;
 import de.splatgames.aether.xini.model.internal.entry.TypeReports;
 import de.splatgames.aether.xini.model.internal.header.FileGrants;
@@ -66,8 +68,10 @@ import de.splatgames.aether.xini.model.query.OpenPermit;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.source.FileRead;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
+import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.syntax.XiniLevel;
@@ -76,7 +80,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -236,8 +242,8 @@ public final class ModelProviders {
             return QuantityTypes.empty(key.resource());
         }
         final ActiveItems active = context.get(XiniModelQueries.ACTIVE_ITEMS, key);
-        return QuantityReader.read(key.resource(), view, active, header.moduleName(), context.diagnostics(),
-                context.cancellation());
+        return QuantityReader.read(key.resource(), view, active, header.moduleName(), header.versionMinor(),
+                context.diagnostics(), context.cancellation());
     }
 
     /**
@@ -282,6 +288,129 @@ public final class ModelProviders {
             modules.add(new NameableQuantities.Module(target, name, types));
         }
         return NameableQuantities.of(own, modules);
+    }
+
+    /**
+     * Reads which types the script blocks of one file declare, export and import.
+     *
+     * @param context active query context
+     * @param key file key
+     * @return the names, empty for a document that has no script blocks
+     */
+    @NotNull
+    public static ScriptTypeNames scriptTypeNames(@NotNull final QueryContext context, @NotNull final FileKey key) {
+        final XiniDocument document = context.get(XiniModelQueries.DOCUMENT, key);
+        if (document.image() == null || document.view() == null || document.level() != XiniLevel.XINI) {
+            return ScriptTypeNames.NONE;
+        }
+        final XiniHeader header = context.get(XiniModelQueries.HEADER, key);
+        if (!header.isVersionSupported()) {
+            return ScriptTypeNames.NONE;
+        }
+        return ScriptTypeReader.read(document, header.versionMinor(), header.moduleName(),
+                context.get(XiniModelQueries.ACTIVE_ITEMS, key), context.cancellation());
+    }
+
+    /**
+     * Collects the meanings that one file gives to names in the annotations of its keys.
+     *
+     * <p>A type of the file comes before an import of the same name. An import counts only when the visible file it
+     * names has a public type of that name, so a missing item or an imported function hides nothing.
+     *
+     * @param context active query context
+     * @param key file key
+     * @return the meanings
+     */
+    @NotNull
+    public static AnnotationNames annotationNames(@NotNull final QueryContext context, @NotNull final FileKey key) {
+        final ScriptTypeNames scripts = context.get(ModelQueries.SCRIPT_TYPE_NAMES, key);
+        final int minor = context.get(XiniModelQueries.HEADER, key).versionMinor();
+        final Map<String, AnnotationNames.Meaning> meanings = new HashMap<>();
+        for (final Map.Entry<String, ScriptTypeNames.Import> entry : scripts.imports().entrySet()) {
+            final String module = entry.getValue().module();
+            final String name = entry.getValue().name();
+            if (AnnotationNames.PRELUDE.equals(module) || exportsType(context, key, module, name)) {
+                meanings.put(entry.getKey(), new AnnotationNames.Meaning(module, name));
+            }
+        }
+        for (final QuantityDeclaration declaration
+                : context.get(XiniModelQueries.QUANTITY_TYPES, key).declarations()) {
+            meanings.put(declaration.name(), new AnnotationNames.Meaning(null, declaration.name()));
+        }
+        for (final String name : scripts.declared()) {
+            meanings.put(name, new AnnotationNames.Meaning(null, name));
+        }
+        meanings.keySet().removeIf(name -> ScriptTypeReader.isReserved(name, minor));
+        return meanings.isEmpty() ? AnnotationNames.NONE : new AnnotationNames(meanings);
+    }
+
+    /**
+     * Tells whether a file that another one sees has a public type of a name.
+     *
+     * @param context active query context
+     * @param key file that asks
+     * @param module module name of the other file as written
+     * @param name normalized type name
+     * @return whether the module is visible and has the type
+     */
+    private static boolean exportsType(@NotNull final QueryContext context, @NotNull final FileKey key,
+                                       @NotNull final String module, @NotNull final String name) {
+        if (ModuleName.check(module) != null) {
+            return false;
+        }
+        final NameableQuantities.Module target =
+                context.get(ModelQueries.NAMEABLE_QUANTITIES, key).module(ModuleName.of(module));
+        if (target == null) {
+            return false;
+        }
+        final QuantityDeclaration quantity = target.types().find(name);
+        return quantity != null && quantity.isPublic() || context.get(ModelQueries.SCRIPT_TYPE_NAMES,
+                new FileKey(key.load(), target.resource())).exported().contains(name);
+    }
+
+    /**
+     * Finds a type that the scripts of one file export.
+     *
+     * @param context active query context
+     * @param file file that declares the type
+     * @param name normalized type name
+     * @return the type, or {@code null} when there is none or the scripts of the file do not run
+     */
+    @Nullable
+    private static XiniType exportedType(@NotNull final QueryContext context, @NotNull final FileKey file,
+                                         @NotNull final String name) {
+        if (!context.get(ModelQueries.SCRIPT_TYPE_NAMES, file).exported().contains(name)) {
+            return null;
+        }
+        final TypeResolver resolver = context.inputOrNull(XiniModelQueries.TYPE_RESOLVER, file);
+        return resolver == null ? null : resolver.resolve(name);
+    }
+
+    /**
+     * Finds the file whose scripts declare the named type of an annotation.
+     *
+     * @param annotation annotated declaration
+     * @param quantities quantity types that the file of the annotation can name
+     * @return the declaring file, or {@code null} when the annotation names no type of scripts
+     */
+    @Nullable
+    static ResourceId scriptOrigin(@NotNull final Declaration annotation,
+                                   @NotNull final NameableQuantities quantities) {
+        TypeRef leaf = annotation.typeRef();
+        if (leaf == null) {
+            return null;
+        }
+        for (int depth = 0; depth < TypeRef.MAX_DEPTH && !leaf.arguments().isEmpty(); depth++) {
+            leaf = leaf.arguments().getLast();
+        }
+        final String module = leaf.module();
+        if (module != null) {
+            final NameableQuantities.Module target = ModuleName.check(module) != null ? null
+                    : quantities.module(ModuleName.of(module));
+            return target == null || target.types().find(leaf.name()) != null ? null : target.resource();
+        }
+        return XiniType.builtIn(leaf.name()) != null || quantities.own().find(leaf.name()) != null
+                ? null : annotation.resource();
     }
 
     /**
@@ -333,7 +462,8 @@ public final class ModelProviders {
         final XiniSourceGraph graph = context.get(XiniModelQueries.SOURCE_GRAPH, key.load());
         final LoadProtection protection = ProtectionScan.demand(context, key.load(), graph);
         return EntryReader.read(key, document, options, protection, context.diagnostics(), context.cancellation(),
-                scripts.retainsScriptText(), scripts.runsScripts(), active);
+                scripts.retainsScriptText(), scripts.runsScripts(), active, header.versionMinor(),
+                () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));
     }
 
     /**
@@ -399,6 +529,8 @@ public final class ModelProviders {
         String siteFile = "";
         XiniType siteType = null;
         QuantityDeclaration siteQuantity = null;
+        ResourceId siteOrigin = null;
+        boolean siteRanked = false;
         ModuleTable modules = null;
         boolean invalid = false;
         final List<Declaration> dissenting = new ArrayList<>();
@@ -421,6 +553,10 @@ public final class ModelProviders {
             }
             declarations.sort((left, right) -> Integer.compare(left.keySpan().start(), right.keySpan().start()));
             NameableQuantities quantities = null;
+            final boolean ranked = context.get(XiniModelQueries.HEADER, file).versionMinor()
+                    >= TypeAnnotations.RANKED_SINCE;
+            final TypeAnnotations.ExportedTypes exported = (resource, name) ->
+                    ranked ? exportedType(context, new FileKey(load, resource), name) : null;
             for (final Declaration declaration : declarations) {
                 if ((inspected & 1_023) == 0) {
                     context.checkCancelled();
@@ -448,7 +584,7 @@ public final class ModelProviders {
                     }
                     final TypeAnnotations.Resolution resolution = TypeAnnotations.resolve(
                             declaration.typeRef(), Objects.requireNonNull(quantities, "quantities"), modules,
-                            resolver, Objects.requireNonNull(declaration.typeSpan(), "typeSpan"),
+                            resolver, exported, Objects.requireNonNull(declaration.typeSpan(), "typeSpan"),
                             context.diagnostics(), MAX_FORWARDED - reports);
                     reports += resolution.reports();
                     resolved = resolution.type();
@@ -458,17 +594,23 @@ public final class ModelProviders {
                     site = declaration;
                     siteType = resolved;
                     siteQuantity = resolvedQuantity;
+                    siteOrigin = scriptOrigin(declaration, quantities);
+                    siteRanked = ranked;
                     siteFile = document.unit().name();
                     invalid = resolved == null;
                     continue;
                 }
+                // files of version 1.0 alone keep the comparison by name, so that they load as they did
+                final ResourceId origin = ranked || siteRanked ? scriptOrigin(declaration, quantities) : siteOrigin;
                 if (invalid || resolved == null || !resolved.equals(siteType)
-                        || !sameDeclaration(resolvedQuantity, siteQuantity)) {
+                        || !sameDeclaration(resolvedQuantity, siteQuantity) || !Objects.equals(origin, siteOrigin)) {
                     dissenting.add(declaration);
                     if (!invalid && resolved != null && !declaration.resource().equals(site.resource())) {
                         TypeReports.declaredTypeDiffers(context.diagnostics(), site,
                                 Objects.requireNonNull(siteType, "siteType"), siteQuantity, declaration, resolved,
-                                resolvedQuantity, siteFile);
+                                resolvedQuantity,
+                                context.get(XiniModelQueries.ANNOTATION_NAMES, new FileKey(load, site.resource())),
+                                context.get(XiniModelQueries.ANNOTATION_NAMES, file), siteFile, siteOrigin, origin);
                     }
                 }
             }

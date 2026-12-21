@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Syntax diagnostics from XINI0001 to XINI2118: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 101 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 102 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0001: unsupported XINI version" id="XINI0001">
         <secondary-label ref="error"/>
         <p>An unsupported XINI version appears in the <code>#xini</code> marker, so the library cannot select the requested language rules. The file contributes nothing to the load or snapshot instead of being interpreted under a different version.</p>
@@ -51,6 +51,12 @@
         <p>A <code>#xini</code> marker is ignored because the host forces the file to INI level. The marker remains an ordinary comment and does not enable XINI syntax.</p>
         <p>Remove the marker when INI level is intentional, which makes the file's treatment unambiguous. Otherwise stop forcing INI level so the marker can select XINI.</p>
         <code-block lang="plain text"><![CDATA[#xini 1]]></code-block>
+    </chapter>
+    <chapter title="XINI0008: name that needs a later language version" id="XINI0008">
+        <secondary-label ref="error"/>
+        <p>A name came into the language with a later version than the one this file declares in its first line. A file only sees what its own version has, so the name cannot be used here, whatever the files around it declare.</p>
+        <p>Raise the header to the version that the message names. If the file has to stay readable for an older version, write the line without the name.</p>
+        <p>For example: <code>xini.prelude::clamp(v, 0, 9)</code> needs <code>#xini 1.1</code>; in a file with <code>#xini 1</code>, write <code>clamp(v, 0, 9)</code>.</p>
     </chapter>
     <chapter title="XINI0010: malformed encoded input" id="XINI0010">
         <secondary-label ref="error"/>

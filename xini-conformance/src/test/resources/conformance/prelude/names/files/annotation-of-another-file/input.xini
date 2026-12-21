@@ -1,0 +1,5 @@
+#xini 1.1
+#include 'm.xini'
+#include 'old.xini'
+[t]
+a: List<int> = [1]

@@ -347,7 +347,8 @@ language chapters.
     included; `module::Type::unit`, `::Variant`, `::facet` and `::field` name a part of it.
   - A `member-path` without a module names a declaration of the same file or of the prelude: `Ticks`, `Length::km`,
     `LogLevel::INFO`, `max()`, `List::find` (a method of the prelude's `impl` block for `List`), `List` and `int` (types
-    of the prelude), a symbol `FAST`, a declared attribute `audited`.
+    of the prelude), a symbol `FAST`, a declared attribute `audited`. A declaration of the file comes before one of the
+    prelude, by the rank of names of XIP-0001, and is no ambiguity. `xini.prelude::List` always names the built-in.
   - A `key-path` such as `server.port` names a key or a section of the load by its absolute path.
   - A `module-name` alone names a module of the load; `module@` selects that reading.
 - **Ambiguity.** When a target names declarations of more than one kind - a type and a root-level key `Ticks`, a
@@ -426,7 +427,8 @@ pub type Port: u16 {
 - **Members of a module** have one declaration and one doc comment. A file that uses `xini.units::Length` sees the
   doc of `Length` in the part `measure/length` of `xini:units`.
 - **The prelude** documents every built-in name. A file at any version that calls `max` or `list.find(p)` shows the
-  doc of the prelude declaration on hover.
+  doc of the prelude declaration on hover. A name that the file declares or imports shows the doc of its own
+  declaration.
 
 ### Secrets
 
@@ -759,8 +761,8 @@ maintainer's approval of the row:
   documents what it always claimed to document.
 - **A file read by 0.1.0.** `#xini 1.1` is `XINI0001` in 0.1.0, so no 0.1.0 load sees a doc comment at the data level.
 - **Tags and options added later** arrive with a language version. A file at a lower version gets `XINI0123` for
-  them, with the help "`@{tag}` needs `#xini {n}`". Lints added later follow the lint rules of the command line;
-  they never change a load.
+  them, with the help "`@{tag}` needs `#xini {n}`". Lints added later apply from their version on
+  (XIP-0003); they never change a load.
 
 ## Compatibility
 
@@ -850,6 +852,7 @@ diagnostics of the documentation check in the form of `diagnostics`.
 | `script/docs/items` | `///` before a `fn`, `struct`, `enum`, `const`, `type`, `extern` item, a method, an associated constant, a field and a variant attaches; `@param` names are checked against the item |
 | `script/docs/dangling` | `///` inside a body and before an `impl` block, `//!` in script code: `XINI0103` at 1.1; at 1.0 no diagnostic |
 | `script/docs/prelude` | a `#xini 1` file calling `max` and `list.find(p)`: hover shows the prelude doc |
+| `script/docs/own-name` | at 1.1, a file with its own `fn max`: hover and the link `[max()]` lead to it, `[xini.prelude::max()]` to the built-in |
 | `tooling/docs/format` | doc lines are indented like their target and saved byte for byte when unchanged |
 | `tooling/docs/editor` | `setDocumentation` writes, replaces and removes a run of `///` lines above the attribute lines; `setComment` keeps them; removal under each `CommentPolicy` removes them; a 1.0 file throws `IllegalStateException` |
 | `tooling/docs/generator` | `xini doc` over a module writes the pages and anchors above with the same bytes twice; a secret default shows `***`; `XINI0127` stops the run with `XINI7170`; a foreign directory is `XINI7172`; an `.ini` input is `XINI7171` |

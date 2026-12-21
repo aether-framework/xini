@@ -240,6 +240,10 @@ No XIP proposes these away:
 
 - 🧊 **`INI-1` is frozen.** A plain INI file loads with the same meaning and is written back byte for byte.
 - ➕ **A minor version only adds.** A new language version never changes what existing syntax means.
+- 🏷️ **The library takes no name from a file.** A name that a file declares or imports keeps its meaning, whatever the
+  library adds later. XIP-0001 lists what a raised header can still change.
+- 🧭 **The syntax decides what is valid.** Beyond that, XINI forbids something only for a strong reason: secrets, the
+  rights of scripts, or ambiguity. Code style is a recommendation that the library follows, never an error.
 - 🔒 **Scripts have no ambient authority.** No script runs unless the file asks and the host allows; silence means no.
 - 🤫 **Secrets stay masked.** A `secret` value leaves only through typed getters and binding, never in messages or
   logs.
