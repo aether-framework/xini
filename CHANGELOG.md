@@ -55,6 +55,11 @@ change what is marked experimental; each such change is listed here with the ste
   `///` lines go with it, whatever the comment policy says. The formatter leaves a unit list with a misplaced `///` line
   as it is.
 
+- A key written with `secret` beside a section of the same path that is not secret, such as `secret db = 1` and `[db]`,
+  gets the new warning `XINI1306`, also across files and in files of every version: the keys of the section stay
+  readable in every export. Write `secret [db]` to mask them too. A build with `--werror` can fail because of it;
+  `-A secret-key-section` switches it off.
+
 📜 **Scripts**
 
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or

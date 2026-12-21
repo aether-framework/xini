@@ -194,9 +194,16 @@
         <p>The <code>volatile</code> key reports <code>XINI1302</code> on line 6. Modifiers of several section lines of
             one section unite (case <code>secret-read-only</code>). They also reach keys written before the later
             section line, which warns with
-            <a href="value-and-type-diagnostics.topic" anchor="XINI1203"><code>XINI1203</code></a> (case
-            <code>header-after-key</code>). <code>open</code> and <code>final</code> on two section lines of one
-            section report <code>XINI1303</code> (case <code>open-final</code>).</p>
+            <code>XINI1203</code> (case <code>header-after-key</code>). <code>open</code> and <code>final</code> on two
+            section lines of one section report <code>XINI1303</code> (case <code>open-final</code>).</p>
+        <p>A modifier before a key covers the value of this key only, not a section of the same path. In the following
+            case, <code>db</code> is secret, but the key in <code>[db]</code> is not.</p>
+        <code-block lang="ini" src="samples/lg-modifiers-secret-key.xini"/>
+        <p>The load warns at the section line with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1306"><code>XINI1306</code></a>, also when key and
+            section stand in different files (cases <code>files/secret-key-above-open-section</code>,
+            <code>files/secret-key-below-open-section</code>). To make the keys of the section secret too, write
+            <code>secret [db]</code>.</p>
     </chapter>
     <chapter title="Modifiers across files" id="across-files">
         <p>A modifier stays on a key when a later file sets the key without writing the modifier again. In the
