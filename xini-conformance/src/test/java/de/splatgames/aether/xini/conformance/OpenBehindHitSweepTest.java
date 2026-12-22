@@ -27,14 +27,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -130,62 +129,62 @@ class OpenBehindHitSweepTest {
 
     @Test
     @DisplayName("a warning below something left open behind the word shows no part of the text")
-    void warningBelowAnOpenTextShowsNothing() {
-        final Map<String, String> leaks = new TreeMap<>();
-        int warned = 0;
-        for (final Case item : cases("secret")) {
+    void warningBelowAnOpenTextShowsNothing() throws InterruptedException {
+        final ParallelSweep.Findings found = ParallelSweep.run(cases("secret"), (item, _) -> {
             final XiniLoadResult result = item.load();
             if (result.hasErrors()) {
-                continue;
+                return ParallelSweep.Findings.NONE;
             }
-            warned += result.diagnostics().isEmpty() ? 0 : 1;
             final List<String> views = SecretViews.leaks(SecretViews.MARKER, result).stream()
                     .filter(view -> !view.contains("config")).toList();
-            if (!views.isEmpty()) {
-                leaks.putIfAbsent(item.name(), result.codes() + " " + views.getFirst());
-            }
-        }
-        assertThat(warned).as("loads that only warn").isGreaterThan(300);
-        assertThat(leaks).isEmpty();
+            return new ParallelSweep.Findings(result.diagnostics().isEmpty() ? 0 : 1, views.isEmpty() ? Map.of()
+                    : Map.of(item.name(), result.codes() + " " + views.getFirst()));
+        });
+        assertThat(found.counted()).as("loads that only warn").isGreaterThan(300);
+        assertThat(found.leaks()).isEmpty();
     }
 
     @Test
     @DisplayName("the command line and the editor show no part of the text either")
-    void toolsShowNothing(@TempDir @NotNull final Path directory) throws IOException {
-        final List<String> leaks = new ArrayList<>();
-        int shown = 0;
-        for (final String word : List.of("secret", "region")) {
-            for (final Case item : cases(word)) {
-                if (!item.text().contains("= \"\"\"\n") || item.load().hasErrors()) {
-                    continue;
-                }
-                Files.writeString(directory.resolve(item.root()), item.text());
-                for (final String view : List.of(ToolViews.commandLine(directory, item.root(), "human"),
-                        ToolViews.commandLine(directory, item.root(), "json"),
-                        ToolViews.editor(item.root(), item.text()))) {
-                    if (SecretViews.containsWindow(view, SecretViews.MARKER)) {
-                        if (word.equals("secret")) {
-                            leaks.add(item.name() + " " + view);
-                        } else {
-                            shown++;
-                        }
-                    }
-                }
+    void toolsShowNothing(@TempDir @NotNull final Path directory) throws InterruptedException {
+        assertThat(tools(directory, "secret").leaks()).isEmpty();
+        assertThat(tools(directory, "region").counted()).as("views of files with another word").isGreaterThan(20);
+    }
+
+    /**
+     * Checks the files that leave a text block open with the command line and the editor.
+     *
+     * @param directory directory for the files
+     * @param word word that stands where {@code secret} does
+     * @return number of views that show the marker, and one of them for each file
+     * @throws InterruptedException if the test is interrupted
+     */
+    @NotNull
+    private static ParallelSweep.Findings tools(@NotNull final Path directory, @NotNull final String word)
+            throws InterruptedException {
+        return ParallelSweep.run(cases(word), (item, worker) -> {
+            if (!item.text().contains("= \"\"\"\n") || item.load().hasErrors()) {
+                return ParallelSweep.Findings.NONE;
             }
-        }
-        assertThat(leaks).isEmpty();
-        assertThat(shown).as("views of files with another word").isGreaterThan(20);
+            final Path own = Files.createDirectories(directory.resolve("worker" + worker));
+            Files.writeString(own.resolve(item.root()), item.text());
+            final List<String> shown = Stream.of(ToolViews.commandLine(own, item.root(), "human"),
+                            ToolViews.commandLine(own, item.root(), "json"),
+                            ToolViews.editor(item.root(), item.text()))
+                    .filter(view -> SecretViews.containsWindow(view, SecretViews.MARKER)).toList();
+            return new ParallelSweep.Findings(shown.size(),
+                    shown.isEmpty() ? Map.of() : Map.of(item.name(), shown.getFirst()));
+        });
     }
 
     @Test
     @DisplayName("positive control: the same files with another word do show the marker")
-    void otherWordShowsTheMarker() {
-        int shown = 0;
-        for (final Case item : cases("region")) {
+    void otherWordShowsTheMarker() throws InterruptedException {
+        final ParallelSweep.Findings found = ParallelSweep.run(cases("region"), (item, _) -> {
             final XiniLoadResult result = item.load();
-            shown += !result.hasErrors() && shows(result) ? 1 : 0;
-        }
-        assertThat(shown).isGreaterThan(300);
+            return new ParallelSweep.Findings(!result.hasErrors() && shows(result) ? 1 : 0, Map.of());
+        });
+        assertThat(found.counted()).isGreaterThan(300);
     }
 
     /**
