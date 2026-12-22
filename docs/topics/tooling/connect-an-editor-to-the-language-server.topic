@@ -115,8 +115,8 @@
             <li>The answer has one element in <code>keys</code> per key that overrides another entry or is
                 overridden. Each has a <code>name</code>, a <code>range</code>, and the locations
                 <code>overrides</code> and <code>overriddenBy</code>, the nearest first.</li>
-            <li><code>complete</code> is <code>false</code> when the server stopped early, after about three seconds.
-                What it lists is still correct.</li>
+            <li><code>complete</code> is <code>false</code> when the server stopped early, after about three seconds or at
+                one of its limits. What it lists is still correct.</li>
             <li>No value appears in an answer.</li>
         </list>
         <p>Ask when a file is opened or saved and after a pause in typing, never for each key typed. After a change

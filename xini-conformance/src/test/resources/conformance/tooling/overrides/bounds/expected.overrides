@@ -1,6 +1,6 @@
 [base.xini] not complete
 x 2:1-2:2
   overridden by top.xini 3:1-3:2
-[top.xini]
+[top.xini] not complete
 x 3:1-3:2
   overrides base.xini 2:1-2:2
