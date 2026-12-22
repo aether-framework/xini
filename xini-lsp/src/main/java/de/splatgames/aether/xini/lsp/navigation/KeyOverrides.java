@@ -32,6 +32,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,10 @@ import java.util.function.BooleanSupplier;
  *
  * <p>The answer holds names and places only, never a value or a type. A place is the last part of a written key name.
  * Keys without a relation are left out.
+ *
+ * <p>No occurrence is both below and above one key. The load of the document decides for the files that it reads, so
+ * an including file that orders them differently, as one in an include cycle does, changes nothing about them. An
+ * occurrence in another file that one including file puts below the key and another above it is listed as above.
  *
  * @param complete whether every relation is listed; {@code false} when a bound was reached, and what is listed is
  *                 correct even then
@@ -94,10 +99,11 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
      * Computes the override relations of the context's document.
      *
      * <p>The load of the document answers what the document and its includes override in one another. The load of
-     * each root adds what overrides the document from above; a root that cannot be loaded or does not include the
-     * document adds nothing. Each load is closed before the next one is opened. A document with a syntax error whose
-     * text holds a word like {@code secret} gets {@link #EMPTY}, because a name in it can be the rest of a secret
-     * value; an occurrence in another file of that kind is left out. A text of the standard library has no relations.
+     * each root adds the occurrences in the files that only it reads; a root that cannot be loaded or does not include
+     * the document adds nothing. Each load is closed before the next one is opened, and what a root costs here grows
+     * with the files that only it reads. A document with a syntax error whose text holds a word like {@code secret}
+     * or an unknown modifier gets {@link #EMPTY}, because a name in it can be the rest of a secret value; an
+     * occurrence in another file of that kind is left out. A text of the standard library has no relations.
      *
      * @param context active feature context
      * @param roots files that may include the document, in search order; repeated files and the document itself are
@@ -126,8 +132,8 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
                 return EMPTY;
             }
             document = own.document();
-            collector = new Collector(ownKeys(own), context.cancellation());
-            collector.collect(own, document);
+            collector = new Collector(document, own.files(), ownKeys(own), context.cancellation());
+            collector.collectOwn(own);
         }
         int searched = 0;
         for (final VfsPath root : others) {
@@ -138,7 +144,7 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
             searched++;
             try (NavigationLoad other = NavigationLoad.openOther(context, root)) {
                 if (other != null && other.load().graph().find(document) != null) {
-                    collector.collect(other, document);
+                    collector.collectRoot(other);
                 }
             }
         }
@@ -204,8 +210,9 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
     /**
      * Gathers the relations of the document's keys over several loads.
      *
-     * <p>The occurrences of a path are read once per load, so the work grows with the number of occurrences and not
-     * with their pairs.
+     * <p>A load is asked only about the paths it can add to: the one of the document about the paths of its keys, a
+     * root about those of them that a file declares which only the root reads. The occurrences of a path are read once
+     * per load, so the work grows with the number of occurrences and not with their pairs.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -213,10 +220,28 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
     private static final class Collector {
 
         /**
+         * The document.
+         */
+        @NotNull
+        private final ResourceId document;
+
+        /**
+         * The files that the load of the document reads; that load alone decides how their occurrences stand.
+         */
+        @NotNull
+        private final Set<ResourceId> files;
+
+        /**
          * The keys of the document, in document order.
          */
         @NotNull
         private final List<OwnKey> keys;
+
+        /**
+         * The keys of the document by path.
+         */
+        @NotNull
+        private final Map<XiniPath, List<OwnKey>> byPath = new HashMap<>();
 
         /**
          * The token of the request.
@@ -232,36 +257,37 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         /**
          * Creates a collector.
          *
+         * @param document the document
+         * @param files the files that the load of the document reads
          * @param keys the keys of the document, in document order
          * @param cancellation the token of the request
          */
-        private Collector(@NotNull final List<OwnKey> keys, @NotNull final Cancellation cancellation) {
+        private Collector(@NotNull final ResourceId document, @NotNull final Set<ResourceId> files,
+                          @NotNull final List<OwnKey> keys, @NotNull final Cancellation cancellation) {
+            this.document = document;
+            this.files = files;
             this.keys = keys;
             this.cancellation = cancellation;
+            for (final OwnKey key : keys) {
+                this.byPath.computeIfAbsent(key.path(), _ -> new ArrayList<>()).add(key);
+            }
         }
 
         /**
-         * Adds the relations that one load knows.
+         * Adds the relations that the load of the document knows.
          *
          * <p>A key behind more related keys than the answer holds can never be part of it, so the pass ends there.
          *
-         * @param load a load that read the document
-         * @param document the document
+         * @param load the load of the document
          * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
          */
-        private void collect(@NotNull final NavigationLoad load, @NotNull final ResourceId document) {
-            final Map<XiniPath, Chain> chains = new HashMap<>();
+        private void collectOwn(@NotNull final NavigationLoad load) {
+            final Set<XiniPath> read = new HashSet<>();
             int related = 0;
             for (final OwnKey key : this.keys) {
                 this.poll();
-                Chain chain = chains.get(key.path());
-                if (chain == null) {
-                    chain = this.chain(load, document, key.path());
-                    chains.put(key.path(), chain);
-                }
-                final Integer position = chain.positions().get(key.start());
-                if (position != null) {
-                    key.add(chain.places(), position);
+                if (read.add(key.path())) {
+                    this.collect(load, key.path(), Set.of());
                 }
                 if (key.isRelated() && ++related > MAX_KEYS) {
                     return;
@@ -270,33 +296,63 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         }
 
         /**
-         * Reads the occurrences of a path from one load.
+         * Adds the relations with the files that only a root reads.
          *
-         * @param load the load
-         * @param document the document
-         * @param path the path of a key
-         * @return the occurrences that may be shown, and the positions of those in the document
+         * @param load the load of a root that reads the document
          * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
          */
-        @NotNull
-        private Chain chain(@NotNull final NavigationLoad load, @NotNull final ResourceId document,
-                            @NotNull final XiniPath path) {
+        private void collectRoot(@NotNull final NavigationLoad load) {
+            final Set<XiniPath> added = new LinkedHashSet<>();
+            for (final ResourceId file : load.files()) {
+                if (this.files.contains(file)) {
+                    continue;
+                }
+                for (final XiniPath path : load.paths(file)) {
+                    this.poll();
+                    if (this.byPath.containsKey(path)) {
+                        added.add(path);
+                    }
+                }
+            }
+            for (final XiniPath path : added) {
+                this.collect(load, path, this.files);
+            }
+        }
+
+        /**
+         * Reads the occurrences of a path from one load and adds them to the keys of that path.
+         *
+         * @param load a load that reads the document
+         * @param path the path of a key of the document
+         * @param decided the files whose occurrences are not added
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         */
+        private void collect(@NotNull final NavigationLoad load, @NotNull final XiniPath path,
+                             @NotNull final Set<ResourceId> decided) {
             final List<Place> places = new ArrayList<>();
-            final Map<Integer, Integer> positions = new HashMap<>();
+            final Map<Integer, Integer> ranks = new HashMap<>();
             int rank = 0;
             for (final Declaration occurrence : load.overriding(path)) {
                 this.poll();
                 final ResourceId file = occurrence.resource();
-                final FileRange name = load.hidesNames(file) ? null : load.lastName(occurrence);
-                if (name != null) {
-                    if (file.equals(document)) {
-                        positions.put(occurrence.keySpan().start(), places.size());
+                if (file.equals(this.document)) {
+                    ranks.put(occurrence.keySpan().start(), rank);
+                }
+                if (!decided.contains(file) && !load.hidesNames(file)) {
+                    final FileRange name = load.lastName(occurrence);
+                    if (name != null) {
+                        places.add(new Place(name, file.canonical(), rank));
                     }
-                    places.add(new Place(name, file.canonical(), rank));
                 }
                 rank++;
             }
-            return new Chain(places, positions);
+            for (final OwnKey key : this.byPath.get(path)) {
+                this.poll();
+                final Integer own = ranks.get(key.start());
+                if (own != null) {
+                    key.add(places, own);
+                }
+            }
         }
 
         /**
@@ -336,17 +392,6 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
     }
 
     /**
-     * The occurrences of one path in one load.
-     *
-     * @param places the occurrences that may be shown, in ascending rank
-     * @param positions the indexes in {@code places} of the occurrences in the document, by the start of their name
-     * @author Erik Pförtner
-     * @since 0.2.0
-     */
-    private record Chain(@NotNull List<Place> places, @NotNull Map<Integer, Integer> positions) {
-    }
-
-    /**
      * One occurrence in a chain.
      *
      * @param name the last part of the written name
@@ -383,16 +428,31 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         /**
          * Adds the neighbours of the key in one chain.
          *
-         * @param places the occurrences in ascending rank
-         * @param position the index of the key among them
+         * <p>An occurrence that stands above the key in one chain stays there, whatever another chain says.
+         *
+         * @param places occurrences of the chain in ascending rank
+         * @param rank the rank of the key in the chain
          */
-        private void add(@NotNull final List<Place> places, final int position) {
-            final int rank = places.get(position).rank();
-            for (int index = Math.max(0, position - Direction.KEPT); index < position; index++) {
-                this.lower.add(places.get(index), rank - places.get(index).rank());
+        private void add(@NotNull final List<Place> places, final int rank) {
+            int found = 0;
+            int end = places.size();
+            while (found < end) {
+                final int middle = (found + end) >>> 1;
+                if (places.get(middle).rank() < rank) {
+                    found = middle + 1;
+                } else {
+                    end = middle;
+                }
             }
-            final int end = Math.min(places.size(), position + Direction.KEPT + 1);
-            for (int index = position + 1; index < end; index++) {
+            final int below = found;
+            final int above = below < places.size() && places.get(below).rank() == rank ? below + 1 : below;
+            for (int index = Math.max(0, below - Direction.KEPT); index < below; index++) {
+                if (!this.upper.contains(places.get(index))) {
+                    this.lower.add(places.get(index), rank - places.get(index).rank());
+                }
+            }
+            for (int index = above; index < Math.min(places.size(), above + Direction.KEPT); index++) {
+                this.lower.remove(places.get(index));
                 this.upper.add(places.get(index), places.get(index).rank() - rank);
             }
             this.lower.trim();
@@ -446,6 +506,27 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
             }
             this.places.merge(place.name(), new Place(place.name(), place.uri(), distance),
                     (known, added) -> added.rank() < known.rank() ? added : known);
+        }
+
+        /**
+         * Reports whether an occurrence is on this side.
+         *
+         * @param place the occurrence
+         * @return whether it is
+         */
+        private boolean contains(@NotNull final Place place) {
+            return this.places.containsKey(place.name());
+        }
+
+        /**
+         * Removes an occurrence from this side, if it is on it.
+         *
+         * @param place the occurrence
+         */
+        private void remove(@NotNull final Place place) {
+            if (!this.places.isEmpty()) {
+                this.places.remove(place.name());
+            }
         }
 
         /**

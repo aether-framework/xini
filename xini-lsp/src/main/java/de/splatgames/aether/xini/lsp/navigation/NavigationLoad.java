@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -60,8 +62,10 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -347,8 +351,8 @@ final class NavigationLoad implements AutoCloseable {
      * Reports whether a name of a file can be the rest of a secret value.
      *
      * <p>In a file with a syntax error an open quote or bracket can swallow a {@code secret} modifier, and a part of
-     * the value then stands where a key is expected. No token of the file tells, so every word like {@code secret}
-     * in its text counts.
+     * the value then stands where a key is expected. No token of the file tells, so the rule of
+     * {@link SecretSummaries#mayHoldSecret} decides.
      *
      * @param file a file of the load
      * @return whether no name of the file may be shown; {@code false} when the load did not read the file
@@ -358,8 +362,10 @@ final class NavigationLoad implements AutoCloseable {
         Boolean hidden = this.indexes.hidden.get(file);
         if (hidden == null) {
             final XiniDocument read = this.load.graph().find(file);
-            hidden = read != null && SecretSummaries.mentionsSecret(read.text(), this.cancellation())
-                    && !BrokenElements.syntaxErrors(this.load, file, read).isEmpty();
+            final List<Diagnostic> errors = read == null ? List.of()
+                    : BrokenElements.syntaxErrors(this.load, file, read);
+            hidden = !errors.isEmpty()
+                    && SecretSummaries.mayHoldSecret(read.text(), DiagnosticList.of(errors), this.cancellation());
             this.indexes.hidden.put(file, hidden);
         }
         return hidden;
@@ -421,11 +427,12 @@ final class NavigationLoad implements AutoCloseable {
      * Returns the occurrences a declaration overrides, nearest first.
      *
      * @param declaration a declaration of the load
-     * @return the lower occurrences of its chain, empty when it is the lowest or not in the chain
+     * @return the lower occurrences of {@link #overriding(XiniPath)}, empty when it is the lowest or not among them
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     List<Declaration> lower(@NotNull final Declaration declaration) {
-        final List<Declaration> occurrences = this.occurrences(declaration.path());
+        final List<Declaration> occurrences = this.overriding(declaration.path());
         for (int index = 0; index < occurrences.size(); index++) {
             final Declaration occurrence = occurrences.get(index);
             if (occurrence.resource().equals(declaration.resource())
@@ -476,6 +483,38 @@ final class NavigationLoad implements AutoCloseable {
         return chain.occurrences().stream()
                 .filter(occurrence -> !refused.contains(occurrence.resource()))
                 .toList();
+    }
+
+    /**
+     * Returns the files that the load read.
+     *
+     * @return the files in ascending rank
+     */
+    @NotNull
+    @Unmodifiable
+    Set<ResourceId> files() {
+        final Set<ResourceId> files = new LinkedHashSet<>();
+        for (final XiniDocument file : this.load.graph().documents()) {
+            final ResourceId resource = file.unit().resource();
+            if (resource != null) {
+                files.add(resource);
+            }
+        }
+        return Collections.unmodifiableSet(files);
+    }
+
+    /**
+     * Returns the paths that the keys of a file have.
+     *
+     * @param file a file of the load
+     * @return the paths, each once
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    List<XiniPath> paths(@NotNull final ResourceId file) {
+        return this.load.evaluator().get(XiniModelQueries.FILE_ENTRIES, new FileKey(this.load.key(), file))
+                .chainPaths();
     }
 
     /**

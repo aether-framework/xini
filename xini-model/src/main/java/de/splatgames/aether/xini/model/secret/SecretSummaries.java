@@ -253,6 +253,28 @@ public final class SecretSummaries {
     }
 
     /**
+     * Returns whether a file may hold a secret, whether or not a modifier of it says so.
+     *
+     * <p>That is the case when one of its diagnostics reports an unknown modifier or a reserved annotation, or when
+     * its text holds {@code secret} or a word close to it.
+     *
+     * @param text raw text of the file
+     * @param diagnostics diagnostics of the file
+     * @param cancellation cooperative cancellation token
+     * @return whether the file may hold a secret
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    public static boolean mayHoldSecret(@NotNull final String text, @NotNull final DiagnosticList diagnostics,
+                                        @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        Objects.requireNonNull(cancellation, "cancellation");
+        return hasUnknownModifier(diagnostics) || mentionsSecret(text, cancellation);
+    }
+
+    /**
      * Returns whether a text contains {@code secret} or a word close to it.
      *
      * <p>The text is read once. A word is a run of letters and of the characters a name may hold. At a character a
@@ -262,13 +284,10 @@ public final class SecretSummaries {
      * @param text raw text of one file
      * @param cancellation cooperative cancellation token
      * @return whether the text holds such a word
-     * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      * @since 0.1.1
      */
-    public static boolean mentionsSecret(@NotNull final String text, @NotNull final Cancellation cancellation) {
-        Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(cancellation, "cancellation");
+    private static boolean mentionsSecret(@NotNull final String text, @NotNull final Cancellation cancellation) {
         final StringBuilder word = new StringBuilder();
         int piece = 0;
         int nextPoll = 0;
