@@ -51,6 +51,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -85,6 +86,17 @@ public final class SecretJudge {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
+     * Warnings of the parser about text that it understood completely.
+     *
+     * <p>They tell of a file without a marker, of a value that only starts like a comment and of scripts that the host
+     * does not run. Every other code of the parser counts as an error whatever its severity is, since it can stand for
+     * text that is not a part of any entry.
+     */
+    @NotNull
+    private static final Set<DiagnosticCode> HARMLESS = Set.of(XiniSyntaxCodes.MISSING_MARKER,
+            XiniSyntaxCodes.COMMENT_LIKE_VALUE, XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN);
+
+    /**
      * Sources of the load.
      */
     @NotNull
@@ -103,7 +115,7 @@ public final class SecretJudge {
     private final SecretHits hits;
 
     /**
-     * Whether every hit is a modifier and the parser found nothing to complain about.
+     * Whether every hit is a modifier and the parser found nothing to complain about but {@link #HARMLESS}.
      */
     private final boolean clean;
 
@@ -451,6 +463,9 @@ public final class SecretJudge {
          */
         @NotNull
         private Syntax and(@NotNull final Diagnostic diagnostic, @NotNull final SecretHits hits) {
+            if (diagnostic.code() != null && HARMLESS.contains(diagnostic.code())) {
+                return this;
+            }
             final Span word = diagnostic.anchorSpan();
             return this != BROKEN && XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.equals(diagnostic.code())
                     && word != null && hits.isMisspelled(word) ? MISSPELLED : BROKEN;

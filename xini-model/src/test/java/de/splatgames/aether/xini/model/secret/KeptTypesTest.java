@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.model.secret;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.xini.model.ModelLoads;
@@ -27,6 +28,15 @@ import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,6 +47,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -169,6 +180,37 @@ final class KeptTypesTest {
             found.add(Diagnostic.builder(code, Message.text("stopped")).build());
             assertThat(load.judge(DiagnosticList.of(found), Cancellation.NONE).kept()).as(code.id()).isEmpty();
         }
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("a warning about text that the parser understood keeps the message")
+    @CsvSource(delimiter = '|', value = {
+            "XINI0005|[db]~secret password = 1~[web]~port: Portt = 5~",
+            "XINI0028|#xini 1~[db]~secret password = 1~[web]~k = # note~port: Portt = 5~",
+            "XINI2015|#xini 1~[db]~secret password = 1~[web]~k = ${1 + 1}~port: Portt = 5~"})
+    void harmlessWarningKeepsTheMessage(@NotNull final String code, @NotNull final String text) {
+        final CheckedLoad load = CheckedLoad.of(text.replace('~', '\n'));
+        assertThat(load.diagnostics()).extracting(diagnostic -> diagnostic.code().id()).contains(code);
+        assertThat(load.judge().kept()).extracting(shown -> shown.line().text()).containsExactly("port: Portt = ***");
+    }
+
+    @Test
+    @DisplayName("every other warning of the parser counts as an error")
+    void doubtfulWarningKeepsNothing() {
+        final CheckedLoad load = CheckedLoad.of("#xini 1\n" + SECRET + "[web]\nport: Portt = 5\n");
+        final List<String> kept = new ArrayList<>();
+        final List<DiagnosticCode> codes = Stream.<DiagnosticCode[]>of(XiniSyntaxCodes.values(),
+                XiniDirectiveCodes.values(), XiniDocSyntaxCodes.values(), XiniModifierSyntaxCodes.values(),
+                XiniPathSyntaxCodes.values(), XiniPreprocessSyntaxCodes.values(), XiniScriptSyntaxCodes.values(),
+                XiniTypeSyntaxCodes.values(), XiniValueSyntaxCodes.values()).flatMap(Stream::of).toList();
+        for (final DiagnosticCode code : codes) {
+            final List<Diagnostic> found = new ArrayList<>(load.diagnostics().all());
+            found.add(Diagnostic.builder(code, Message.text("other")).build().withSeverity(Severity.WARNING));
+            if (!load.judge(DiagnosticList.of(found), Cancellation.NONE).kept().isEmpty()) {
+                kept.add(code.id());
+            }
+        }
+        assertThat(kept).containsExactlyInAnyOrder("XINI0005", "XINI0028", "XINI2015");
     }
 
     @Test
