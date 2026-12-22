@@ -93,17 +93,15 @@ class EffectCostTest {
      *
      * @param text text of the root file
      * @param grants grants of the host
-     * @return processor time of the best of three runs
+     * @return processor time of one run
      */
     private static long cost(@NotNull final String text, @NotNull final HostGrants grants) {
-        long best = Long.MAX_VALUE;
-        for (int run = 0; run < 3; run++) {
+        return CpuCost.of(() -> {
             final KeyLoads loads = grants.equals(HostGrants.NONE) ? KeyLoads.script(text)
                     : KeyLoads.of(ScriptLoads.files(Map.of("root.xini", KeyLoads.ALLOW + text), "root.xini",
                     XiniSymbols.platform(), Cancellation.NONE, ScriptCeiling.of(ScriptMode.ALLOW), grants));
-            best = Math.min(best, CpuCost.of(loads::checked));
-        }
-        return best;
+            return loads::checked;
+        });
     }
 
     @ParameterizedTest(name = "{0}")

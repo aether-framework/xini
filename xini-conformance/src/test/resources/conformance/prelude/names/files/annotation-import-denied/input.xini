@@ -1,0 +1,7 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+script { use m::List; }
+[t]
+a: List<int> = [1]
+b: List = 2n

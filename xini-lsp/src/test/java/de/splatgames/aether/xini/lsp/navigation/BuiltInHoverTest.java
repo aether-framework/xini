@@ -74,6 +74,52 @@ final class BuiltInHoverTest {
     }
 
     @Test
+    @DisplayName("the name of a library module shows the documentation of its file, its author and its version")
+    void moduleShowsItsFile() {
+        final String text = "#xini 1\n#scripts allow\n"
+                + "script { extern clock; fn f() -> offsetdatetime = clock::now(); }\n";
+        try (XiniAnalysis fixture = open(text)) {
+            final Hover hover = hover(fixture, text.indexOf("clock;") + 1);
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
+            assertThat(hover.contents().value()).isEqualTo("""
+                    ```xini
+                    #module xini.clock
+                    ```
+
+                    The current time.
+
+                    A file asks for it with `extern clock;`, and the host must grant it. Two calls can give \
+                    different values.
+
+                    **Author** Erik Pförtner
+
+                    Since XINI 1.0, declared in `xini:clock`""");
+        }
+    }
+
+    @Test
+    @DisplayName("a use declaration shows no library module, a call path and the extern line do")
+    void useShowsNoLibraryModule() {
+        final String used = "#xini 1\n#scripts allow\nscript { extern clock; use clock::foo; }\n";
+        try (XiniAnalysis fixture = open(used)) {
+            final Hover imported = hover(fixture, used.indexOf("use clock") + 5);
+            assertThat(imported).isNotNull();
+            assertThat(imported.contents().value()).contains("module clock").doesNotContain("xini.clock");
+            final Hover extern = hover(fixture, used.indexOf("clock;") + 1);
+            assertThat(extern).isNotNull();
+            assertThat(extern.contents().value()).contains("#module xini.clock").contains("`xini:clock`");
+        }
+        final String called = "#xini 1\n#scripts allow\n"
+                + "script { extern clock; fn f() -> offsetdatetime = clock::now(); }\n";
+        try (XiniAnalysis fixture = open(called)) {
+            final Hover hover = hover(fixture, called.indexOf("clock::now") + 1);
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().value()).contains("`xini:clock`");
+        }
+    }
+
+    @Test
     @DisplayName("a key keeps its plain-text hover")
     void keyStaysPlain() {
         final String text = "#xini 1\n#scripts allow\na = ${ max(1, 2) }\n";

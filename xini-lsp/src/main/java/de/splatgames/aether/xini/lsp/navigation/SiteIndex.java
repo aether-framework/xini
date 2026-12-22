@@ -21,6 +21,8 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.SecretKeyMasking;
@@ -33,6 +35,9 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.directive.DefineDirectiveView;
+import de.splatgames.aether.xini.syntax.view.directive.ModuleDirectiveView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -171,8 +176,44 @@ final class SiteIndex {
         merged.addAll(ScriptSites.of(load, file, document, entries, secrets));
         merged.addAll(QuantitySites.of(load, file, document, entries, secrets, ambiguous));
         merged.addAll(annotations(load, file, document, secrets));
+        if (document.options().docComments()) {
+            merged.addAll(header(file, document, secrets, cancellation));
+        }
         merged.sort(ORDER);
         return new SiteIndex(List.copyOf(merged), secrets, document);
+    }
+
+    /**
+     * Finds the names that the {@code #module} and {@code #define} directives of a file give.
+     *
+     * @param file the file
+     * @param document the parsed file
+     * @param secrets masked ranges of the file
+     * @param cancellation request cancellation
+     * @return the sites in written order
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private static List<Site> header(@NotNull final ResourceId file, @NotNull final XiniDocument document,
+                                     @NotNull final SecretView secrets, @NotNull final Cancellation cancellation) {
+        final List<Site> found = new ArrayList<>();
+        int count = 0;
+        for (final SyntaxNode node : document.syntax().root().descendants()) {
+            if (++count % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            final boolean module = node.kind().equals(XiniKind.MODULE_DIRECTIVE.kind());
+            if (!module && !node.kind().equals(XiniKind.DEFINE_DIRECTIVE.kind())) {
+                continue;
+            }
+            final SyntaxToken name = module ? new ModuleDirectiveView(node).name()
+                    : new DefineDirectiveView(node).name();
+            if (name != null && !name.range().isEmpty()
+                    && !secrets.opaque(name.range().start(), name.range().end())) {
+                found.add(new Site.HeaderName(module, name.text(), Span.of(document.unit().id(), name.range()), file));
+            }
+        }
+        return found;
     }
 
     /**
@@ -188,8 +229,8 @@ final class SiteIndex {
     @NotNull
     private static List<Site> annotations(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                                           @NotNull final XiniDocument document, @NotNull final SecretView secrets) {
-        final List<Site> found = BuiltInSites.annotations(document.syntax().root(), secrets, file,
-                load.cancellation());
+        final List<Site> found = BuiltInSites.annotations(document.syntax().root(),
+                QuantitySites.names(load, file), secrets, file, load.cancellation());
         final List<TextRange> inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
         if (found.isEmpty() || inactive.isEmpty()) {
             return found;

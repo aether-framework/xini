@@ -1,0 +1,49 @@
+===
+declaration
+:error
+===
+#xini 1
+#scripts allow
+script { fn clamp(a: int) -> int = a; const max: int = 1; fn Some() -> int = 1; }
+---
+error XINI2203 3:13
+error XINI2203 3:45
+error XINI2203 3:62
+===
+path
+:error
+===
+#xini 1
+#scripts allow
+script { use xini.prelude::clamp as limit; fn f(a: xini.prelude::int) -> int = 1; }
+[t]
+a = ${ xini.prelude::clamp(5, 1, 3) }
+b = ${ xini.prelude::u16::MAX }
+---
+error XINI0008 3:14
+error XINI0008 3:52
+error XINI0008 5:8
+error XINI0008 6:8
+
+===
+annotation-path
+:error
+===
+#xini 1
+[t]
+a: xini.prelude::List<int> = [1]
+b: xini.prelude::int = 1
+---
+error XINI0008 3:4
+error XINI0008 4:4
+
+===
+unit-names
+:error
+===
+#xini 1
+unit List: long { n = 1 }
+unit Result: long { m = 1 }
+---
+error XINI1122 2:6
+error XINI1122 3:6

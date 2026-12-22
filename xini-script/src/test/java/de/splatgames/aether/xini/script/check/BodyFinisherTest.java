@@ -43,14 +43,15 @@ class BodyFinisherTest {
     void reportsLocalsThatCannotBeInferred() {
         final Diagnostics sink = Diagnostics.create();
         final CheckReports reports = new CheckReports(sink);
-        final Inference inference = new Inference(reports);
+        final Inference inference = new Inference(reports, _ -> false);
         final LocalScopes scopes = new LocalScopes();
         scopes.open();
         scopes.declare("open", inference.literals().fresh(), false, SPAN, false).read();
         scopes.declare("done", CheckType.INT, false, SPAN, false).read();
         final BodyFinisher finisher = new BodyFinisher(inference, reports, scopes, new ArrayList<>(),
                 new ArrayList<>(), TypeTable.empty(),
-                MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build());
+                MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build(),
+                at -> false);
 
         finisher.finish();
 
@@ -65,9 +66,10 @@ class BodyFinisherTest {
     void wrapsPoisonInBlocks() {
         final Diagnostics sink = Diagnostics.create();
         final CheckReports reports = new CheckReports(sink);
-        final BodyFinisher finisher = new BodyFinisher(new Inference(reports), reports, new LocalScopes(),
+        final BodyFinisher finisher = new BodyFinisher(new Inference(reports, _ -> false), reports, new LocalScopes(),
                 new ArrayList<>(), new ArrayList<>(), TypeTable.empty(),
-                MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build());
+                MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build(),
+                at -> false);
 
         final HirExpr.Block block = finisher.asBlock(Draft.error(SPAN));
 

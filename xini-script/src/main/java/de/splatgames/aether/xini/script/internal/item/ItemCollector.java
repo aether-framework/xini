@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.script.ScriptSyntax;
+import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
@@ -44,6 +45,7 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.directive.DefineDirectiveView;
 import de.splatgames.aether.xini.syntax.view.item.ScriptBlockView;
@@ -76,6 +78,9 @@ import java.util.Objects;
  * <p>The collector preserves rejected declarations for tooling, but only accepted declarations participate in duplicate
  * detection. It retains no initializer, symbol, host, or attribute argument value.
  *
+ * <p>Which types a file declares is decided a second time in the model, by {@code ScriptTypeReader}, because the keys
+ * of a file need the names where no script runs. A change of the rules here belongs there as well.
+ *
  * <h2>Thread safety</h2>
  * One mutable collector is confined to a provider invocation. The resulting {@link ScriptItems} is immutable.
  *
@@ -88,6 +93,11 @@ public final class ItemCollector {
      * Maximum diagnostics emitted by one collection.
      */
     private static final int MAX_DIAGNOSTICS = 4_096;
+    /**
+     * Help for a name that only an older version of the language keeps for itself.
+     */
+    @NotNull private static final String RAISE_HEADER = "raise the header to `#xini 1." + PreludeNames.RANKED_SINCE
+            + "`, where a file may use this name";
     /**
      * File identity.
      */
@@ -144,6 +154,14 @@ public final class ItemCollector {
      * Collected capability requests.
      */
     @NotNull private final List<ScriptItems.Declaration> capabilities = new ArrayList<>();
+    /**
+     * Collected imports from the library module.
+     */
+    @NotNull private final List<ScriptItems.PreludeUse> preludeUses = new ArrayList<>();
+    /**
+     * Items that silence a lint.
+     */
+    @NotNull private final List<ScriptItems.Allowance> allowances = new ArrayList<>();
     /**
      * Number of diagnostics emitted.
      */
@@ -203,8 +221,9 @@ public final class ItemCollector {
                 Objects.requireNonNull(cancellation, "cancellation"));
         collector.indexDefinitions(Objects.requireNonNull(syntax.tree(), "syntax.tree"));
         collector.collectBlocks();
-        return ScriptItems.of(file, true, collector.declarations, collector.impls, collector.uses,
-                collector.capabilities);
+        collector.checkSymbols();
+        return ScriptItems.collected(file, collector.declarations, collector.impls, collector.uses,
+                collector.capabilities, collector.preludeUses, collector.allowances);
     }
 
     /**
@@ -231,6 +250,7 @@ public final class ItemCollector {
      * @param item item to collect
      */
     private void collectItem(@NotNull final ScriptItemView item) {
+        this.addAllowances(item);
         if (item instanceof final StructDeclView struct) {
             this.addDeclaration(item, struct.nameToken(), ItemKind.STRUCT, struct.isPub());
         } else if (item instanceof final EnumDeclView enumeration) {
@@ -268,12 +288,14 @@ public final class ItemCollector {
         final String normalized = ScriptIdentifiers.normalize(token.text());
         final XiniSymbol.Item symbol = new XiniSymbol.Item(Name.of(normalized), kind, this.file);
         boolean acceptedItem = true;
-        if (kind.namespace() == XiniNamespace.TYPE && isReservedType(normalized)) {
-            this.duplicate(token.span(), normalized, null, "`" + normalized + "` is a built-in type");
+        if (kind.namespace() == XiniNamespace.TYPE && this.isReservedType(normalized)) {
+            this.duplicate(token.span(), normalized, null, "`" + normalized + "` is a built-in type", null,
+                    CheckType.isPrimitiveName(normalized) ? null : RAISE_HEADER);
             acceptedItem = false;
         } else if (kind.namespace() == XiniNamespace.VALUE
+                && this.header.versionMinor() < PreludeNames.RANKED_SINCE
                 && BuiltinSignatures.standard().preludeNames().contains(normalized)) {
-            this.duplicate(token.span(), normalized, null, "`" + normalized + "` is built in");
+            this.duplicate(token.span(), normalized, null, "`" + normalized + "` is built in", null, RAISE_HEADER);
             acceptedItem = false;
         } else if (XiniSymbols.isValidName(normalized) && this.active.symbols().isDefined(normalized)) {
             this.symbolClash(token.span(), normalized);
@@ -283,7 +305,7 @@ public final class ItemCollector {
                 ? this.quantities.find(normalized) : null;
         if (acceptedItem && unit != null) {
             // the quantity type exists in every permission mode, so it keeps the name
-            this.duplicate(token.span(), normalized, null, null, unit.nameSpan());
+            this.duplicate(token.span(), normalized, null, null, unit.nameSpan(), null);
             acceptedItem = false;
         }
         final String key = key(kind.namespace(), normalized);
@@ -301,6 +323,31 @@ public final class ItemCollector {
         this.declarations.add(declaration);
         if (acceptedItem) {
             this.accepted.put(key, declaration);
+            if (kind.namespace() == XiniNamespace.VALUE) {
+                this.checkFunctionHidden(token.span(), normalized, declaration.span());
+            }
+        }
+    }
+
+    /**
+     * Records the lints that an item silences with {@code @allow("...")}.
+     *
+     * @param item the item with its attributes
+     */
+    private void addAllowances(@NotNull final ScriptItemView item) {
+        for (final AttributeView attribute : item.attributes()) {
+            this.poll();
+            final SyntaxToken name = attribute.nameToken();
+            if (name == null || !"allow".equals(ScriptIdentifiers.normalize(name.text()))) {
+                continue;
+            }
+            for (final SyntaxToken argument : attribute.arguments()) {
+                final String text = argument.text();
+                if (PreludeNames.SHADOWED_CHECK.length() + 2 == text.length()
+                        && PreludeNames.SHADOWED_CHECK.equals(text.substring(1, text.length() - 1))) {
+                    this.allowances.add(new ScriptItems.Allowance(PreludeNames.SHADOWED_CHECK, item.syntax().span()));
+                }
+            }
         }
     }
 
@@ -364,6 +411,10 @@ public final class ItemCollector {
         }
         final String moduleText = String.join(".", moduleTokens.stream().map(SyntaxToken::text).toList());
         final Span moduleSpan = moduleTokens.getFirst().span().cover(moduleTokens.getLast().span());
+        if (ScriptModuleNames.isPrelude(moduleText)) {
+            this.addPreludeUse(view, moduleSpan, nameToken);
+            return;
+        }
         if (ModuleName.check(moduleText) != null || ScriptModuleNames.isReserved(moduleText)) {
             this.moduleNotVisible(moduleSpan, moduleText);
             return;
@@ -371,9 +422,7 @@ public final class ItemCollector {
         final SyntaxToken alias = view.aliasToken();
         final String name = ScriptIdentifiers.normalize(nameToken.text());
         final String local = ScriptIdentifiers.normalize(alias == null ? nameToken.text() : alias.text());
-        final Span previous = this.imported.putIfAbsent(local, alias == null ? nameToken.span() : alias.span());
-        if (previous != null) {
-            this.duplicate(alias == null ? nameToken.span() : alias.span(), local, previous, null);
+        if (!this.bindImport(local, alias == null ? nameToken.span() : alias.span())) {
             return;
         }
         this.uses.add(new ScriptItems.UseItem(ModuleName.of(moduleText), moduleSpan, Name.of(name), nameToken.span(),
@@ -381,32 +430,156 @@ public final class ItemCollector {
     }
 
     /**
+     * Takes a local name for an import and reports a second import of the same name.
+     *
+     * @param local normalized local name
+     * @param span span of the local name
+     * @return whether the import is the first one of the name
+     */
+    private boolean bindImport(@NotNull final String local, @NotNull final Span span) {
+        final Span previous = this.imported.putIfAbsent(local, span);
+        if (previous != null) {
+            this.duplicate(span, local, previous, null);
+        }
+        return previous == null;
+    }
+
+    /**
+     * Adds one import from the library module.
+     *
+     * @param view import view
+     * @param moduleSpan span of the module path
+     * @param nameToken name of the member
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void addPreludeUse(@NotNull final UseDeclView view, @NotNull final Span moduleSpan,
+                               @NotNull final SyntaxToken nameToken) {
+        final String name = ScriptIdentifiers.normalize(nameToken.text());
+        final int minor = this.header.versionMinor();
+        if (PreludeNames.pathMinor(name) > minor) {
+            if (this.reserve()) {
+                this.diagnostics.emit(PreludeReports.needsVersion(moduleSpan.cover(nameToken.span()),
+                        PreludeNames.path(name), PreludeNames.pathMinor(name), minor).build());
+            }
+            return;
+        }
+        if (PreludeNames.minorOf(name) == PreludeNames.ABSENT && !CheckType.isBuiltInName(name)) {
+            this.unknownMember(nameToken.span(), name, minor);
+            return;
+        }
+        final SyntaxToken alias = view.aliasToken();
+        final String local = ScriptIdentifiers.normalize(alias == null ? nameToken.text() : alias.text());
+        if (this.bindImport(local, alias == null ? nameToken.span() : alias.span())) {
+            this.preludeUses.add(new ScriptItems.PreludeUse(Name.of(name), nameToken.span(), Name.of(local),
+                    alias == null ? null : alias.span(), view.syntax().span()));
+        }
+    }
+
+    /**
+     * Emits the report of an import of a name that the library module does not have.
+     *
+     * @param span span of the name
+     * @param name normalized name
+     * @param minor minor version of the file
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void unknownMember(@NotNull final Span span, @NotNull final String name, final int minor) {
+        if (!this.reserve()) {
+            return;
+        }
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
+                XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
+                        Arg.text("scope", PreludeNames.SCOPE))).primary(span, null);
+        final String suggestion = PreludeNames.closest(name, minor);
+        if (suggestion != null) {
+            builder.help("did you mean `" + suggestion + "`?");
+        }
+        this.diagnostics.emit(builder.build());
+    }
+
+    /**
+     * Emits the warning for a declaration that hides a check function, unless its item silences the lint.
+     *
+     * @param span span of the declared name
+     * @param name normalized name
+     * @param item span of the item
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void checkFunctionHidden(@NotNull final Span span, @NotNull final String name, @NotNull final Span item) {
+        if (this.header.versionMinor() < PreludeNames.RANKED_SINCE || !PreludeNames.isCheckFunction(name)
+                || !this.allowances.isEmpty() && this.allowances.getLast().span().equals(item)
+                || !this.diagnostics.isEnabled(XiniScriptCodes.CHECK_FUNCTION_HIDDEN, span) || !this.reserve()) {
+            return;
+        }
+        final String path = PreludeNames.path(name);
+        this.diagnostics.emit(PreludeReports.checkFunctionHidden(span, name, path)
+                .help(PreludeReports.checkFunctionHelp(path)).build());
+    }
+
+    /**
+     * Emits the warning for every symbol that the file defines under the name of a check function. A declaration of
+     * that name is an error of its own, after which the symbol needs no second report.
+     */
+    private void checkSymbols() {
+        if (this.header.versionMinor() < PreludeNames.RANKED_SINCE) {
+            return;
+        }
+        this.fileDefinitions.forEach((name, span) -> {
+            this.poll();
+            if (PreludeNames.isCheckFunction(name) && this.active.symbols().originOf(name) == XiniSymbols.Origin.FILE
+                    && this.declarations.stream().noneMatch(declaration -> declaration.symbol().name().text()
+                    .equals(name) && declaration.symbol().namespace() == XiniNamespace.VALUE)) {
+                this.checkFunctionHidden(span, name, span);
+            }
+        });
+    }
+
+    /**
      * Records active file-local define sites for symbol-clash labels.
+     *
+     * @param syntax structured syntax tree
+     */
+    private void indexDefinitions(@NotNull final de.splatgames.aether.nodes.syntax.SyntaxTree syntax) {
+        this.fileDefinitions.putAll(definitions(syntax, this.active, this.cancellation));
+    }
+
+    /**
+     * Finds the sites at which a file defines symbols, outside its inactive branches.
      *
      * <p>The same walk exists in {@code QuantityReader.indexDefinitions} of the model module, which cannot be shared
      * across the module boundary; keep both copies in step.
      *
      * @param syntax structured syntax tree
+     * @param active active-item index of the file
+     * @param cancellation cooperative cancellation token
+     * @return the span of the name by the name, in source order
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
-    private void indexDefinitions(@NotNull final de.splatgames.aether.nodes.syntax.SyntaxTree syntax) {
+    @NotNull
+    static Map<String, Span> definitions(@NotNull final de.splatgames.aether.nodes.syntax.SyntaxTree syntax,
+                                         @NotNull final ActiveItems active,
+                                         @NotNull final Cancellation cancellation) {
+        final Map<String, Span> found = new LinkedHashMap<>();
         final ArrayDeque<SyntaxNode> stack = new ArrayDeque<>();
         stack.push(syntax.root());
         int nodes = 0;
         while (!stack.isEmpty()) {
             if ((nodes++ & 0xff) == 0) {
-                this.cancellation.checkCancelled();
+                cancellation.checkCancelled();
             }
             final SyntaxNode node = stack.pop();
             if (XiniKind.of(node.kind()) == XiniKind.DEFINE_DIRECTIVE
-                    && this.active.isActive(node.range().start())) {
+                    && active.isActive(node.range().start())) {
                 final SyntaxToken name = new DefineDirectiveView(node).name();
                 if (name != null) {
-                    this.fileDefinitions.put(name.text(), name.span());
+                    found.put(name.text(), name.span());
                 }
             }
             for (int index = node.elementCount() - 1; index >= 0; index--) {
                 if ((nodes++ & 0xff) == 0) {
-                    this.cancellation.checkCancelled();
+                    cancellation.checkCancelled();
                 }
                 final SyntaxElement element = node.element(index);
                 if (element instanceof final SyntaxNode child) {
@@ -414,6 +587,7 @@ public final class ItemCollector {
                 }
             }
         }
+        return found;
     }
 
     /**
@@ -454,7 +628,7 @@ public final class ItemCollector {
     @SuppressWarnings("CheckReturnValue")
     private void duplicate(@NotNull final Span span, @NotNull final String name, @Nullable final Span first,
                            @Nullable final String note) {
-        this.duplicate(span, name, first, note, null);
+        this.duplicate(span, name, first, note, null, null);
     }
 
     /**
@@ -465,10 +639,11 @@ public final class ItemCollector {
      * @param first first accepted declaration span, or {@code null}
      * @param note optional note
      * @param unit name span of the unit declaration that keeps the name, or {@code null}
+     * @param help how to repair the declaration, or {@code null}
      */
     @SuppressWarnings("CheckReturnValue")
     private void duplicate(@NotNull final Span span, @NotNull final String name, @Nullable final Span first,
-                           @Nullable final String note, @Nullable final Span unit) {
+                           @Nullable final String note, @Nullable final Span unit, @Nullable final String help) {
         if (!this.reserve()) {
             return;
         }
@@ -483,6 +658,9 @@ public final class ItemCollector {
         }
         if (note != null) {
             builder.note(note);
+        }
+        if (help != null) {
+            builder.help(help);
         }
         this.diagnostics.emit(builder.build());
     }
@@ -553,13 +731,14 @@ public final class ItemCollector {
     }
 
     /**
-     * Reports whether a type item collides with a built-in or generic type spelling.
+     * Reports whether a type item takes the name of a built-in type that the version of the file keeps for itself.
      *
      * @param name normalized type name
      * @return whether the spelling is reserved
      */
-    private static boolean isReservedType(@NotNull final String name) {
-        return CheckType.isBuiltInName(name);
+    private boolean isReservedType(@NotNull final String name) {
+        return this.header.versionMinor() < PreludeNames.RANKED_SINCE ? CheckType.isBuiltInName(name)
+                : CheckType.isPrimitiveName(name);
     }
 
     /**

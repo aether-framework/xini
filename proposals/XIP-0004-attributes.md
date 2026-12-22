@@ -353,7 +353,7 @@ pub attribute owner(team: string)
   in every script mode, outside every conditional group (`XINI8015`). It takes attributes of its own (target kind
   `attribute`), so a declared attribute can be deprecated.
 - **Names.** An identifier, unique among the attribute declarations of the file, and not the name of a built-in
-  attribute of any version, nor `on`, `unsafe`, `doc`, `cfg`, `derive`, `test` or `must_use` (`XINI8017`). So
+  attribute of this proposal, nor `on`, `unsafe`, `doc`, `cfg`, `derive`, `test` or `must_use` (`XINI8017`). So
   `attribute on` and `attribute on on key` are `XINI8017`. The names of attributes form their own namespace; an
   attribute `owner` and a key `owner` do not collide.
 - **Parameters.** At most 16, each name once. A parameter with a default or of an optional type `T?` may be omitted; a
@@ -641,10 +641,9 @@ value; write the comment as `# [...]`".
 - **The standard library** uses attributes independently of the feature's stage (see "Stages in the standard
   library"). The stage of each member follows XIP-0003.
 - **Built-ins added later.** A new built-in attribute arrives with a language version or with a feature of its own.
-  A file sees it only at that version or with that feature. A declared attribute whose name a later version makes
-  built-in stays valid in every file that declares an older version; a file that raises its header to the new version
-  gets `XINI8017` (or its permanent code) at the declaration, and `xini migrate --to` refuses the file and names the
-  declaration.
+  A file sees it only at that version or with that feature. It takes no name from a file, by the rank of names of
+  XIP-0001: an attribute that the file declares keeps its name and its meaning, also after the file raises its header.
+  The built-in one is then written `#[xini.prelude::name]`.
 - **`@` in scripts** is inert at version 1.0, as in 0.1.0, has its documented meaning from version 1.1 on, and is
   removed in language version 2.
 
@@ -754,6 +753,7 @@ expectations that may change before the feature is stable. At stabilization they
 | `attributes/declared/arguments` | each detail of `XINI8013`: missing, unknown, twice, positional after named, wrong type, string bounds |
 | `attributes/declared/declaration` | each detail of `XINI8017`, a built-in name, `attribute on`, `x: string? = "a"`, a duplicate, 257 declarations; `attribute = 1` stays a key; a declaration after the first section header is `XINI8019` |
 | `attributes/declared/target-kinds` | an attribute declared `on quantity` attaches to a `unit` declaration and not to one of its units; one declared `on quantity-unit` the reverse |
+| `attributes/declared/later-built-in` | with a test built-in attribute `audited` at 1.2, a file that declares `attribute audited` has the same result at 1.1 and at 1.2; `#[xini.prelude::audited]` is the built-in one |
 | `attributes/declared/qualified` | a `pub` attribute of an included named file used as `module::name` loads; a private one is `XINI8020`; one of a module not in the load is `XINI8010` |
 | `attributes/declared/unnamed` | two files without `#module` that each declare `owner`: the Java view tells their uses apart by `declaration()` |
 | `attributes/declared/overrides` | attributes of two definitions of one key are both listed, lowest first, with their origins |

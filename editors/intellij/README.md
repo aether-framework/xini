@@ -2,9 +2,10 @@
 
 This directory builds the XINI plugin for IntelliJ-based IDEs. It connects `.xini` files to the XINI language server
 (`xini-lsp`) through the LSP client that the IntelliJ Platform provides. The server runs as a separate Java process;
-the plugin contains no parser of its own. Version 0.1.0 is experimental.
+the plugin contains no parser of its own, only a small reader that finds documentation comments. Version 0.1.1 is
+experimental.
 
-The [XINI releases](https://github.com/aether-framework/xini/releases) carry the plugin as `xini-intellij-0.1.0.zip`; it
+The [XINI releases](https://github.com/aether-framework/xini/releases) carry the plugin as `xini-intellij-0.1.1.zip`; it
 has no marketplace listing. The
 [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) describes the installation. The
 rest of this page is about building the plugin and how it works.
@@ -53,18 +54,18 @@ Then test and build the plugin from this directory:
 The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
 `build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
 
-The installable archive is `build/distributions/xini-intellij-0.1.0.zip`. In an IDE, choose **Install Plugin from
+The installable archive is `build/distributions/xini-intellij-0.2.0.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
 `./gradlew runIde` starts a sandbox IDE, includes the bundled server jar, and requires a graphical display.
 
 The archive holds the plugin jar below `xini-intellij/lib/` and the server below `xini-intellij/server/`:
 
 ```text
-xini-intellij/lib/xini-intellij-0.1.0.jar
+xini-intellij/lib/xini-intellij-0.2.0.jar
 xini-intellij/server/xini-lsp-all.jar
 ```
 
-The server jar is read from `../../xini-lsp/target/xini-lsp-0.1.0-all.jar` (set in `gradle.properties`). Pass
+The server jar is read from `../../xini-lsp/target/xini-lsp-0.2.0-SNAPSHOT-all.jar` (set in `gradle.properties`). Pass
 `-PserverJar=<path>` to package a different jar. The jar is copied to `server/xini-lsp-all.jar` inside the plugin, not
 to `lib/`: it runs as a separate process and never enters the plugin class path.
 
@@ -136,6 +137,15 @@ usages and the structure view do not cover them. An address without a text opens
 of these texts are registered for plain text and are not released when the plugin is unloaded; installing or updating
 the plugin therefore asks for a restart of the IDE. A XINI file that is created, copied, moved or renamed into a
 project later also brings the library entries.
+
+Documentation comments take part in the rendered view of the IDE, with the icon beside the comment, **Toggle Rendered
+View** and the setting for all files. These are the `///` comments in scripts, in library texts and in files of the
+project, and the `//!` comments in the header of a library text or of a library source below a directory with the file
+`.xini-library`. `XiniDocComments` finds them in the text of the editor, without the server, and `XiniDocHtml` writes
+them as HTML. It shows HTML inside a comment as text and loads no image. The tags `@param`, `@return`, `@throws`,
+`@trap`, `@author`, `@since` and `@see` become sections; a new tag is one more entry of its enum `Tag`. Names in square
+brackets are links in library texts, where the index knows the declaration. The view is built on
+`InlineDocumentation`, an API that the platform marks as experimental.
 
 Semantic highlighting relies on the file keeping the plain-text language; the XINI file type is a plain file type for
 that reason.

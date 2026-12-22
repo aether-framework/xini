@@ -3,6 +3,8 @@
 //! Stopping a script on purpose, and marking a value to look at.
 //!
 //! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Does nothing when `cond` is `true` and stops the evaluation with `msg` otherwise.

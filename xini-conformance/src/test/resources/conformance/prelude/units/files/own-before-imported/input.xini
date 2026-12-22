@@ -1,0 +1,18 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+unit Len { mm = 1, nmi = 1852000 }
+script {
+    use m::Dist;
+    fn far(d: Dist) -> Dist = d + 5.nmi;
+    fn farther(d: Dist) -> Dist = d + 5nmi;
+}
+[t]
+a = ${ (5nmi).type_name() }
+b = ${ 5.nmi.type_name() }
+c = ${ let d: Dist = 5nmi; d.type_name() }
+d = ${ let d: Dist = 5.nmi; d.type_name() }
+e = ${ far(1m).type_name() }
+f = ${ farther(1m).type_name() }
+g = ${ 1m.type_name() }
+h = ${ (5nmi / 1mm) }

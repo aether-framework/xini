@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.analysis.scope.Scope;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
@@ -32,6 +33,7 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -47,6 +49,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 
 /**
@@ -119,6 +122,10 @@ public final class CheckEnvironment {
      * Name of the module of a file, which {@code null} says is none.
      */
     @NotNull private final Function<ResourceId, String> modules;
+    /**
+     * Tells whether an item around a place of the file silences a lint.
+     */
+    @NotNull private final BiPredicate<String, Span> allowances;
 
     /**
      * Stores the components.
@@ -136,6 +143,7 @@ public final class CheckEnvironment {
      * @param quantities the cache of the quantity types in scope
      * @param minor minor version of the language that the file uses
      * @param modules the name of the module of a file, or {@code null} for a file without one
+     * @param allowances tells whether an item around a place of the file silences a lint
      */
     private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
@@ -143,7 +151,8 @@ public final class CheckEnvironment {
                              @NotNull final Budget budget, @NotNull final ConfigurationFacts configuration,
                              final boolean masked, @NotNull final ExternDeclarations externs,
                              @NotNull final AtomicReference<Scoped> quantities, final int minor,
-                             @NotNull final Function<ResourceId, String> modules) {
+                             @NotNull final Function<ResourceId, String> modules,
+                             @NotNull final BiPredicate<String, Span> allowances) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -157,6 +166,7 @@ public final class CheckEnvironment {
         this.quantities = quantities;
         this.minor = minor;
         this.modules = modules;
+        this.allowances = allowances;
     }
 
     /**
@@ -181,7 +191,8 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(types, "types"), Objects.requireNonNull(symbols, "symbols"),
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
-                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null);
+                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null,
+                (lint, at) -> false);
     }
 
     /**
@@ -197,7 +208,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities, this.minor, this.modules);
+                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances);
     }
 
     /**
@@ -225,7 +236,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withExterns(@NotNull final ExternDeclarations externs) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked,
-                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules);
+                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules, this.allowances);
     }
 
     /**
@@ -240,7 +251,7 @@ public final class CheckEnvironment {
     public CheckEnvironment masked() {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, true, this.externs,
-                this.quantities, this.minor, this.modules);
+                this.quantities, this.minor, this.modules, this.allowances);
     }
 
     /**
@@ -262,7 +273,7 @@ public final class CheckEnvironment {
         }
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor,
-                this.modules);
+                this.modules, this.allowances);
     }
 
     /**
@@ -280,7 +291,38 @@ public final class CheckEnvironment {
     public CheckEnvironment withModules(@NotNull final Function<ResourceId, String> modules) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, Objects.requireNonNull(modules, "modules"));
+                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances);
+    }
+
+    /**
+     * Returns an environment that knows which lints the items of the file silence.
+     *
+     * <p>An environment made by {@link #of} knows no such item. The checker asks only where it is about to warn.
+     *
+     * @param allowances tells for the name of a lint and a place of the file whether an item with
+     *        {@code @allow("...")} contains the place
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code allowances} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withAllowances(@NotNull final BiPredicate<String, Span> allowances) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"));
+    }
+
+    /**
+     * Reports whether an item of the file silences a lint at a place.
+     *
+     * @param lint name of the lint
+     * @param at the place, in the file whose bodies are checked
+     * @return whether an item with {@code @allow("...")} contains the place
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    public boolean isAllowed(@NotNull final String lint, @NotNull final Span at) {
+        return this.allowances.test(Objects.requireNonNull(lint, "lint"), Objects.requireNonNull(at, "at"));
     }
 
     /**
@@ -413,6 +455,23 @@ public final class CheckEnvironment {
     }
 
     /**
+     * Returns the quantity types in scope by their rank, of which the first that declares a unit decides.
+     *
+     * <p>From minor version {@value PreludeNames#RANKED_SINCE} on, the own types of the file come before the imported
+     * ones. An older file has one rank with all types of {@link #quantitiesInScope()}.
+     *
+     * @return the ranks, each in scope order, unmodifiable
+     */
+    @NotNull
+    @Unmodifiable
+    List<List<CheckType>> quantityRanks() {
+        final Scoped found = this.scoped();
+        final List<CheckType> all = found.types();
+        return this.minor < PreludeNames.RANKED_SINCE ? List.of(all)
+                : List.of(all.subList(0, found.own()), all.subList(found.own(), all.size()));
+    }
+
+    /**
      * Reports whether a quantity type in scope that has errors in its declaration still has a unit of a name.
      *
      * <p>Such a type is no candidate of a unit literal, because its type does not exist; but a literal that spells
@@ -521,12 +580,13 @@ public final class CheckEnvironment {
      * The quantity types in scope and the local name of each.
      *
      * @param types the nominal quantity atoms in scope order, without repetition
+     * @param own the number of types at the start that the file itself declares
      * @param spellings the first local name of each type
      * @param withheld the unit names of declarations with errors, which no literal reports as unknown
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record Scoped(@NotNull List<CheckType> types, @NotNull Map<CheckType, String> spellings,
+    private record Scoped(@NotNull List<CheckType> types, int own, @NotNull Map<CheckType, String> spellings,
                           @NotNull Set<String> withheld) {
     }
 
@@ -539,7 +599,7 @@ public final class CheckEnvironment {
     private Scoped collectQuantities() {
         final Scope<XiniSymbol> fileScope = this.scopes.fileScope(this.file);
         if (fileScope == null) {
-            return new Scoped(List.of(), Map.of(), Set.of());
+            return new Scoped(List.of(), 0, Map.of(), Set.of());
         }
         final Map<CheckType, String> found = new LinkedHashMap<>();
         final Set<String> withheld = new TreeSet<>();
@@ -548,6 +608,7 @@ public final class CheckEnvironment {
                 this.addQuantity(item, item.name().text(), found, withheld);
             }
         }
+        final int own = found.size();
         final Scope<XiniSymbol> importScope = fileScope.parent();
         if (importScope != null) {
             for (final XiniSymbol symbol : importScope.declarations()) {
@@ -556,7 +617,7 @@ public final class CheckEnvironment {
                 }
             }
         }
-        return new Scoped(List.copyOf(found.keySet()), Map.copyOf(found), Set.copyOf(withheld));
+        return new Scoped(List.copyOf(found.keySet()), own, Map.copyOf(found), Set.copyOf(withheld));
     }
 
     /**

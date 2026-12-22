@@ -29,8 +29,10 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.ValueFinding;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
@@ -646,6 +648,39 @@ final class CheckReports {
     }
 
     /**
+     * Reports {@code XINI0008}.
+     *
+     * @param span span of the name as written
+     * @param member the name as written
+     * @param needed minor version that has the name
+     * @param declared minor version that the file declares
+     */
+    void needsVersion(@NotNull final Span span, @NotNull final String member, final int needed, final int declared) {
+        if (this.reserve()) {
+            this.diagnostics.emit(PreludeReports.needsVersion(span, member, needed, declared).build());
+        }
+    }
+
+    /**
+     * Reports {@code XINI2814} for a local.
+     *
+     * <p>The name of a local of a {@code secret} script is a part of the secret and is masked.
+     *
+     * @param span span of the name in the declaration
+     * @param name local name
+     */
+    void checkFunctionHidden(@NotNull final Span span, @NotNull final String name) {
+        if (this.diagnostics.isEnabled(XiniScriptCodes.CHECK_FUNCTION_HIDDEN, span) && this.reserveWarning()) {
+            final String path = PreludeNames.path(this.name(name));
+            final Diagnostic.Builder builder = PreludeReports.checkFunctionHidden(span, this.name(name), path);
+            if (!this.masked) {
+                builder.help(PreludeReports.checkFunctionHelp(path));
+            }
+            this.diagnostics.emit(builder.build());
+        }
+    }
+
+    /**
      * Reports {@code XINI2204}.
      *
      * @param span span of the name
@@ -1151,8 +1186,8 @@ final class CheckReports {
     }
 
     /**
-     * Explains a mismatch between two types that are displayed alike because they contain two quantity types of one
-     * name from two files.
+     * Explains a mismatch between two types that are displayed alike because they contain two unit types, structures or
+     * enumerations of one name from two files.
      *
      * <p>The two types are walked side by side, without recursion and up to the structural limit of a type, and the
      * first pair of such quantity atoms is named.
@@ -1172,8 +1207,8 @@ final class CheckReports {
             final CheckType right = pending.pop();
             final XiniType atom = left.atom();
             final XiniType other = right.atom();
-            final ResourceId wanted = left.origin();
-            final ResourceId got = right.origin();
+            final ResourceId wanted = declaringFile(left);
+            final ResourceId got = declaringFile(right);
             if (atom != null && other != null && wanted != null && got != null && atom.name().equals(other.name())
                     && !wanted.equals(got)) {
                 return "the expected `" + bounded(atom.name()) + "` is declared in `" + shown(wanted)
@@ -1188,6 +1223,20 @@ final class CheckReports {
             }
         }
         return null;
+    }
+
+    /**
+     * Finds the file that declares the type of an atom.
+     *
+     * @param type the type
+     * @return the file of a unit type, a structure or an enumeration, or {@code null} for any other type
+     */
+    @Nullable
+    private static ResourceId declaringFile(@NotNull final CheckType type) {
+        if (type.origin() != null) {
+            return type.origin();
+        }
+        return type.declaration() == null ? null : type.declaration().file();
     }
 
     /**

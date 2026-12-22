@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
+import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -101,8 +102,9 @@ final class FormatStructureAssertions {
     private static XiniParse parse(@NotNull final String name, @NotNull final String text,
                                    @NotNull final XiniFormatOptions options) {
         final SourceUnit unit = SourceUnit.standalone(SourceText.of(name, text));
-        final XiniLanguage language = XiniLanguage.of(
-                XiniLanguage.detectLevel(unit.text(), options.forcedLevel(), name).level(), options.parseOptions());
+        final LevelDetection detection = XiniLanguage.detectLevel(unit.text(), options.forcedLevel(), name);
+        final XiniLanguage language = XiniLanguage.of(detection.level(),
+                options.parseOptions().forVersion(detection));
         return language.parse(unit);
     }
 

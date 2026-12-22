@@ -18,6 +18,7 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0005"><code>XINI0005</code></a></td><td>Warning</td><td>file without a `#xini` marker</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0006"><code>XINI0006</code></a></td><td>Error</td><td>missing `#xini` marker that the host requires</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0007"><code>XINI0007</code></a></td><td>Info</td><td>`#xini` marker ignored at a forced INI level</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0008"><code>XINI0008</code></a></td><td>Error</td><td>name that needs a later language version</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0010"><code>XINI0010</code></a></td><td>Error</td><td>malformed encoded input</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0011"><code>XINI0011</code></a></td><td>Error</td><td>control character in source text</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0012"><code>XINI0012</code></a></td><td>Warning</td><td>trailing end-of-file character</td><td><a href="syntax-diagnostics.topic"/></td></tr>
@@ -36,6 +37,9 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0050"><code>XINI0050</code></a></td><td>Error</td><td>reserved `@` annotation</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0051"><code>XINI0051</code></a></td><td>Error</td><td>reserved `+=` assignment</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0052"><code>XINI0052</code></a></td><td>Error</td><td>reserved attribute line</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0100"><code>XINI0100</code></a></td><td>Error</td><td>doc comment without a declaration</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0101"><code>XINI0101</code></a></td><td>Error</td><td>file doc outside the header</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0102"><code>XINI0102</code></a></td><td>Error</td><td>doc comment before several units on one line</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0210"><code>XINI0210</code></a></td><td>Error</td><td>header directive in the body</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0211"><code>XINI0211</code></a></td><td>Error</td><td>unconditional directive in a conditional group</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0212"><code>XINI0212</code></a></td><td>Error</td><td>directive given twice</td><td><a href="syntax-diagnostics.topic"/></td></tr>
@@ -156,6 +160,7 @@
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1302"><code>XINI1302</code></a></td><td>Error</td><td>volatile on a read-only path</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1303"><code>XINI1303</code></a></td><td>Error</td><td>open and final on one path</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1304"><code>XINI1304</code></a></td><td>Error</td><td>modifier not applicable to this form</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
+            <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1306"><code>XINI1306</code></a></td><td>Warning</td><td>secret key beside a section that is not secret</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1310"><code>XINI1310</code></a></td><td>Error</td><td>required key without a value</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1311"><code>XINI1311</code></a></td><td>Error</td><td>required key with a value of its own</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1312"><code>XINI1312</code></a></td><td>Warning</td><td>use of a deprecated path</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
@@ -287,6 +292,7 @@
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2806"><code>XINI2806</code></a></td><td>Warning</td><td>equality between floating-point values</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2808"><code>XINI2808</code></a></td><td>Warning</td><td>final on a script key</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2811"><code>XINI2811</code></a></td><td>Warning</td><td>binding that looks like a variant</td><td><a href="script-diagnostics.topic"/></td></tr>
+            <tr><td><a href="script-diagnostics.topic" anchor="XINI2814"><code>XINI2814</code></a></td><td>Warning</td><td>name that hides a check function</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3001"><code>XINI3001</code></a></td><td>Error</td><td>integer overflow in a script</td><td><a href="runtime-and-isolation-diagnostics.topic"/></td></tr>
             <tr><td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3002"><code>XINI3002</code></a></td><td>Error</td><td>division by zero in a script</td><td><a href="runtime-and-isolation-diagnostics.topic"/></td></tr>
             <tr><td><a href="runtime-and-isolation-diagnostics.topic" anchor="XINI3003"><code>XINI3003</code></a></td><td>Error</td><td>shift count out of range in a script</td><td><a href="runtime-and-isolation-diagnostics.topic"/></td></tr>
@@ -413,6 +419,7 @@
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7202"><code>XINI7202</code></a></td><td>Hint</td><td>unused name</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7203"><code>XINI7203</code></a></td><td>Error</td><td>problem in a source file of the standard library</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7204"><code>XINI7204</code></a></td><td>Warning</td><td>documentation link without a declaration</td><td><a href="tooling-diagnostics.topic"/></td></tr>
+            <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7205"><code>XINI7205</code></a></td><td>Hint</td><td>name that the standard library has too</td><td><a href="tooling-diagnostics.topic"/></td></tr>
         </table>
     </chapter>
     <seealso>

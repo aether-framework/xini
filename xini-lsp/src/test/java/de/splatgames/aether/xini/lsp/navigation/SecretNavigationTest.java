@@ -89,7 +89,10 @@ final class SecretNavigationTest {
             "#xini 1\nsecret [db]\npw = \"" + MARKER + "\"\n",
             "#xini 1\n#scripts allow\nsecret k = ${ \"" + MARKER + "\" }\n",
             "#xini 1\nsecret password " + MARKER + "\n",
-            "#xini 1\nsecret p = [\"a\", \"" + MARKER + "\"]\nsecret q = p\n");
+            "#xini 1\nsecret p = [\"a\", \"" + MARKER + "\"]\nsecret q = p\n",
+            "#xini 1.1\n//! Never " + MARKER + ".\n#module 'shop.main'\n/// Not " + MARKER + " or *" + MARKER + "*.\n"
+                    + "///\n/// @author " + MARKER + " <https://example.org/" + MARKER + ">\nsecret p = \"" + MARKER
+                    + "\"\n/// As " + MARKER + ".\nq = 1\n");
 
     @Test
     @DisplayName("a secret key shows a mask as value, a plain key its value")
@@ -115,6 +118,18 @@ final class SecretNavigationTest {
             assertThat(hover).isNotNull();
             assertThat(hover.contents().value()).contains("value: ***").doesNotContain("40");
             assertThat(hover(fixture.analysis(), fixture.file(), 48)).isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("a secret key typed with a type that the file names like one of the prelude stays masked")
+    void secretKeyOfAnOwnTypeIsMasked() {
+        final String head = "#xini 1.1\n#scripts allow\nscript { enum List { " + MARKER + ", B } }\nsecret ";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, head + "p: List = " + MARKER + "\n")) {
+            final Hover hover = hover(fixture.analysis(), fixture.file(), head.length());
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().value()).contains("value: ***").doesNotContain(MARKER);
+            assertThat(hover(fixture.analysis(), fixture.file(), head.length() + 11)).isNull();
         }
     }
 

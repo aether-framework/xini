@@ -175,7 +175,7 @@ class QuantityRegistrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"a::Ticks", "int", "List", "Map", "", "1Ticks", "Ti cks"})
+    @ValueSource(strings = {"a::Ticks", "int", "", "1Ticks", "Ti cks"})
     void aTextThatCannotNameAQuantityTypeIsRefused(@NotNull final String name) {
         assertAll(
                 () -> assertRefused(() -> Xini.loader().quantity(name, Ticks.class), "not a quantity type name"),
@@ -183,6 +183,16 @@ class QuantityRegistrationTest {
                 () -> assertRefused(() -> XiniCodecs.quantityOf(name, Ticks.class), "not a quantity type name"),
                 () -> assertRefused(() -> BindOptions.defaults().withQuantity(name, Ticks.class),
                         "not a quantity type name"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"List", "Map"})
+    void aNameThatAFileMayTakeIsAccepted(@NotNull final String name) {
+        assertAll(
+                () -> assertThat(Xini.loader().quantity(name, Ticks.class)).isNotNull(),
+                () -> assertThat(XiniCodecs.quantity(name)).isNotNull(),
+                () -> assertThat(XiniCodecs.quantityOf(name, Ticks.class)).isNotNull(),
+                () -> assertThat(BindOptions.defaults().withQuantity(name, Ticks.class)).isNotNull());
     }
 
     @Test

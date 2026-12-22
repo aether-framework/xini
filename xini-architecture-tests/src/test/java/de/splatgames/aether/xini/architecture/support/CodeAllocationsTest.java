@@ -89,8 +89,8 @@ class CodeAllocationsTest {
         assertThat(CodeAllocations.topicBlocks()).extracting(
                         block -> block.range().first(), block -> block.range().last())
                 .containsExactly(
-                        tuple(1, 99), tuple(200, 249), tuple(1_000, 1_099), tuple(1_100, 1_199),
-                        tuple(1_200, 1_299), tuple(1_300, 1_399), tuple(1_400, 1_449),
+                        tuple(1, 99), tuple(100, 199), tuple(200, 249), tuple(1_000, 1_099),
+                        tuple(1_100, 1_199), tuple(1_200, 1_299), tuple(1_300, 1_399), tuple(1_400, 1_449),
                         tuple(1_500, 1_519), tuple(1_600, 1_619), tuple(1_700, 1_739),
                         tuple(2_000, 2_999), tuple(3_000, 3_999), tuple(4_000, 4_999),
                         tuple(5_000, 5_999), tuple(6_000, 6_999), tuple(7_000, 7_099),
@@ -113,6 +113,7 @@ class CodeAllocationsTest {
         assertThat(CodeAllocations.topicBlocks()).extracting(CodeAllocations.TopicBlock::modules)
                 .containsExactly(
                         Set.of("xini-syntax"),
+                        Set.of("xini-syntax", "xini-model"),
                         Set.of("xini-syntax", "xini-model"),
                         Set.of("xini-syntax", "xini-model"),
                         Set.of("xini-syntax", "xini-model"),
@@ -147,10 +148,10 @@ class CodeAllocationsTest {
     @Test
     @DisplayName("block lookup handles every allocation boundary")
     void blockOfAtBoundaries() {
-        for (final int present : List.of(99, 200, 249, 1_739, 7_999, 8_000, 8_999)) {
+        for (final int present : List.of(99, 100, 199, 200, 249, 1_739, 7_999, 8_000, 8_999)) {
             assertThat(CodeAllocations.blockOf(present)).as("block at %s", present).isNotNull();
         }
-        for (final int absent : List.of(0, 100, 199, 250, 1_740, 9_000, 10_000)) {
+        for (final int absent : List.of(0, 250, 999, 1_740, 9_000, 10_000)) {
             assertThat(CodeAllocations.blockOf(absent)).as("no block at %s", absent).isNull();
         }
     }
@@ -255,14 +256,14 @@ class CodeAllocationsTest {
     void reportsInvalidTopicRanges() {
         final List<CodeAllocation> table = List.of(
                 allocation("de.splatgames.aether.xini.syntax.diagnostic.XiniWideCodes", "xini-syntax", 1_090, 1_110),
-                allocation("de.splatgames.aether.xini.syntax.diagnostic.XiniGapCodes", "xini-syntax", 100, 100),
+                allocation("de.splatgames.aether.xini.syntax.diagnostic.XiniGapCodes", "xini-syntax", 250, 250),
                 allocation("de.splatgames.aether.xini.syntax.diagnostic.XiniRuntimeCodes", "xini-syntax", 3_000, 3_001),
                 allocation("de.splatgames.aether.xini.format.diagnostic.XiniCliCodes", "xini-format", 7_150, 7_150),
                 allocation("de.splatgames.aether.xini.cli.diagnostic.XiniReservedCodes", "xini-cli", 7_300, 7_300));
 
         assertThat(CodeAllocations.violations(table, CodeAllocations.topicBlocks())).containsExactly(
                 table.get(0).binaryName() + ": sub-range 1090-1110 lies in no topic block",
-                table.get(1).binaryName() + ": sub-range 100 lies in no topic block",
+                table.get(1).binaryName() + ": sub-range 250 lies in no topic block",
                 table.get(2).binaryName()
                         + ": sub-range 3000-3001 lies in the block 3000-3999, which xini-syntax does not raise",
                 table.get(3).binaryName()

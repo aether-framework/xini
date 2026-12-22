@@ -32,6 +32,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * Verifies the Markdown of the hovers and summaries of library declarations.
@@ -114,6 +115,51 @@ final class LibraryMarkdownTest {
 
         assertThat(LibraryMarkdown.references(text)).extracting(range -> text.substring(range.start(), range.end()))
                 .containsExactly("List::push", "List<T>", "min()", "List::len");
+    }
+
+    @Test
+    @DisplayName("authors stand before the version, linked when they have an address, and their names are no Markdown")
+    void authorsAreShown() {
+        assertThat(LibraryMarkdown.hover("x", doc("/// A.\n/// @author Ada *L* [List]\n"), 0, SOURCE)).isEqualTo("""
+                ```xini
+                x
+                ```
+
+                A.
+
+                **Author** Ada \\*L\\* \\[List\\]
+
+                Since XINI 1.0, declared in `xini:prelude/collections/list`""");
+        assertThat(LibraryMarkdown.hover("x", doc("/// @author Ada\n/// @author 山田 <https://example.org/(a)>\n"), 1,
+                SOURCE)).isEqualTo("""
+                ```xini
+                x
+                ```
+
+                **Authors** Ada, [山田](<https://example.org/(a)>)
+
+                Since XINI 1.1, declared in `xini:prelude/collections/list`""");
+    }
+
+    @Test
+    @DisplayName("a web address or www in a name is not made a link by the viewer")
+    void addressInNameIsNotLinked() {
+        final String hover = LibraryMarkdown.hover("x", doc("/// @author see https://a.example or www.a.example\n"), 0,
+                SOURCE);
+
+        assertThat(hover).contains("**Author** see https\\://a.example or www\\.a.example");
+        assertThat(hover).doesNotContain("https://").doesNotContain("www.");
+    }
+
+    @Test
+    @DisplayName("tags are found outside code, with the lines below them")
+    void tagsAreFound() {
+        final String comment = "A @b.\n```\n@param in code\n```\n@author Ada\n  Lovelace\n"
+                + "\n @since 1\n@Return no tag\n";
+
+        assertThat(LibraryMarkdown.tags(comment)).extracting(LibraryMarkdown.Tag::name, LibraryMarkdown.Tag::text,
+                tag -> comment.substring(tag.range().start(), tag.range().end())).containsExactly(
+                tuple("author", "Ada Lovelace", "@author Ada"), tuple("since", "1 @Return no tag", "@since 1"));
     }
 
     @Test

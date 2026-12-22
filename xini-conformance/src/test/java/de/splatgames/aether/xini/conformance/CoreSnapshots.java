@@ -384,7 +384,7 @@ final class CoreSnapshots {
     private static String xiniSnapshot(@NotNull final String input, @NotNull final LoadRenderer renderer) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(renderer, "renderer");
-        if (!input.startsWith("#xini 1\n")) {
+        if (!input.startsWith("#xini 1\n") && !input.startsWith("#xini 1.")) {
             throw new AssertionError("a core input starts with the marker");
         }
         final String first = renderer.render(XiniModel.load(input));

@@ -29,7 +29,8 @@ import java.util.Objects;
  *
  * <p>The profile determines how INI source is tokenized and how a key without a delimiter is interpreted. The script
  * structure setting applies at XINI level and defaults to {@link ScriptStructure#OPAQUE}. Resource limits apply to
- * every file and have no unlimited sentinel. Copies are immutable and thread-safe.
+ * every file and have no unlimited sentinel. Documentation comments are off by default; {@link #forVersion} turns them
+ * on for a file whose marker names a version that has them. Copies are immutable and thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -43,7 +44,7 @@ public final class XiniParseOptions {
      */
     @NotNull
     private static final XiniParseOptions DEFAULTS = new XiniParseOptions(
-            XiniProfile.INI_1, SyntaxLimits.defaults(), ScriptStructure.OPAQUE);
+            XiniProfile.INI_1, SyntaxLimits.defaults(), ScriptStructure.OPAQUE, false);
 
     /**
      * INI loader profile selected by the host.
@@ -64,18 +65,26 @@ public final class XiniParseOptions {
     private final ScriptStructure scriptStructure;
 
     /**
+     * Whether XINI-level files may carry documentation comments.
+     */
+    private final boolean docComments;
+
+    /**
      * Stores one immutable option set.
      *
      * @param profile INI loader profile
      * @param limits frontend limits
      * @param scriptStructure script-body representation
+     * @param docComments whether XINI-level files may carry documentation comments
      */
     private XiniParseOptions(@NotNull final XiniProfile profile,
                              @NotNull final SyntaxLimits limits,
-                             @NotNull final ScriptStructure scriptStructure) {
+                             @NotNull final ScriptStructure scriptStructure,
+                             final boolean docComments) {
         this.profile = profile;
         this.limits = limits;
         this.scriptStructure = scriptStructure;
+        this.docComments = docComments;
     }
 
     /**
@@ -110,7 +119,8 @@ public final class XiniParseOptions {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public XiniParseOptions withProfile(@NotNull final XiniProfile profile) {
-        return new XiniParseOptions(Objects.requireNonNull(profile, "profile"), this.limits, this.scriptStructure);
+        return new XiniParseOptions(Objects.requireNonNull(profile, "profile"), this.limits, this.scriptStructure,
+                this.docComments);
     }
 
     /**
@@ -134,7 +144,8 @@ public final class XiniParseOptions {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public XiniParseOptions withLimits(@NotNull final SyntaxLimits limits) {
-        return new XiniParseOptions(this.profile, Objects.requireNonNull(limits, "limits"), this.scriptStructure);
+        return new XiniParseOptions(this.profile, Objects.requireNonNull(limits, "limits"), this.scriptStructure,
+                this.docComments);
     }
 
     /**
@@ -162,36 +173,90 @@ public final class XiniParseOptions {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public XiniParseOptions withScriptStructure(@NotNull final ScriptStructure structure) {
-        return new XiniParseOptions(this.profile, this.limits, Objects.requireNonNull(structure, "structure"));
+        return new XiniParseOptions(this.profile, this.limits, Objects.requireNonNull(structure, "structure"),
+                this.docComments);
     }
 
     /**
-     * Compares the profile, frontend limits and script representation by value.
+     * Returns whether the data level of a XINI file may carry documentation comments.
+     *
+     * <p>When on, a line that starts with {@code ///} documents the declaration below it, a line that starts with
+     * {@code //!} documents the file, and a line that starts with four slashes stays an error. When off, none of the
+     * three forms exists. The setting applies only at XINI level; scripts have their own documentation comments at
+     * every version.
+     *
+     * @return {@code true} when documentation comments are recognized
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean docComments() {
+        return this.docComments;
+    }
+
+    /**
+     * Returns options with documentation comments turned on or off.
+     *
+     * <p>A caller that parses a file by its own marker uses {@link #forVersion} instead.
+     *
+     * @param docComments whether documentation comments are recognized at XINI level
+     * @return these options when nothing changes, otherwise a new immutable option set
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public XiniParseOptions withDocComments(final boolean docComments) {
+        return this.docComments == docComments ? this
+                : new XiniParseOptions(this.profile, this.limits, this.scriptStructure, docComments);
+    }
+
+    /**
+     * Returns options for the language version that the marker of a file names.
+     *
+     * <p>Documentation comments belong to version 1.1 and later. A file without a valid marker, a file at
+     * {@code #xini 1} or {@code #xini 1.0} and a file at INI level do not have them, whatever these options say.
+     *
+     * @param detection level and marker found in the file
+     * @return these options when they already fit the version, otherwise a new immutable option set
+     * @throws NullPointerException if {@code detection} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public XiniParseOptions forVersion(@NotNull final LevelDetection detection) {
+        Objects.requireNonNull(detection, "detection");
+        return this.withDocComments(detection.level() == XiniLevel.XINI
+                && detection.marker() == LevelDetection.MarkerState.VALID
+                && (detection.markerMajor() > 1 || detection.markerMajor() == 1 && detection.markerMinor() >= 1));
+    }
+
+    /**
+     * Compares the profile, frontend limits, script representation and documentation setting by value.
      *
      * @param other value to compare
-     * @return {@code true} when all three properties are equal
+     * @return {@code true} when all four properties are equal
      */
     @Override
     @Contract(value = "null -> false", pure = true)
     public boolean equals(@Nullable final Object other) {
         return this == other || (other instanceof final XiniParseOptions that
                 && this.profile == that.profile && this.limits.equals(that.limits)
-                && this.scriptStructure == that.scriptStructure);
+                && this.scriptStructure == that.scriptStructure && this.docComments == that.docComments);
     }
 
     /**
-     * Returns a deterministic hash over the profile, limits and script representation.
+     * Returns a deterministic hash over the profile, limits, script representation and documentation setting.
      *
      * @return a hash consistent with {@link #equals(Object)}
      */
     @Override
     @Contract(pure = true)
     public int hashCode() {
-        return 31 * (31 * this.profile.ordinal() + this.limits.hashCode()) + this.scriptStructure.ordinal();
+        return 31 * (31 * (31 * this.profile.ordinal() + this.limits.hashCode()) + this.scriptStructure.ordinal())
+                + (this.docComments ? 1 : 0);
     }
 
     /**
-     * Returns the profile id, bounded limit summary and script representation.
+     * Returns the profile id, bounded limit summary, script representation and documentation setting.
      *
      * @return a source-text-free option summary
      */
@@ -200,6 +265,6 @@ public final class XiniParseOptions {
     @Contract(pure = true)
     public String toString() {
         return "XiniParseOptions[profile=" + this.profile.id() + ", limits=" + this.limits
-                + ", scripts=" + this.scriptStructure + ']';
+                + ", scripts=" + this.scriptStructure + ", docs=" + this.docComments + ']';
     }
 }

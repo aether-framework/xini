@@ -1,0 +1,125 @@
+===
+arguments-of-an-own-type
+:error
+===
+#xini 1.1
+#scripts allow
+script {
+    struct List { n: int }
+    fn f(x: List<int>) -> int = 1;
+    fn g(x: xini.prelude::List) -> int = 1;
+    fn h(x: xini.prelude::Map<int>) -> int = 1;
+    fn i(x: xini.prelude::Section<int>) -> int = 1;
+    fn j(x: xini.prelude::u16<int>) -> int = 1;
+}
+---
+error XINI2305 5:13
+error XINI2305 6:13
+error XINI2305 7:13
+error XINI2305 8:13
+error XINI2305 9:13
+
+===
+unknown-types-of-the-library
+:error
+===
+#xini 1.1
+#scripts allow
+script {
+    fn f(x: xini.prelude::Option<int>) -> int = 1;
+    fn g(x: xini.prelude::Any) -> int = 1;
+    fn h(x: xini.prelude::Lst<int>) -> int = 1;
+    use xini.prelude::Option;
+    use xini.prelude::Any;
+}
+---
+error XINI2202 4:13
+error XINI2202 5:13
+error XINI2202 6:13
+error XINI2201 7:23
+error XINI2201 8:23
+
+===
+own-type-is-another-type
+:error
+===
+#xini 1.1
+#scripts allow
+script {
+    struct List { n: int }
+    fn f() -> List = [1];
+    impl Map { fn g(self) -> int = 1; }
+}
+---
+error XINI2301 5:22
+error XINI2208 6:10
+
+===
+import-clashes-with-the-own-type
+:error
+===
+#xini 1.1
+#scripts allow
+script {
+    struct List { n: int }
+    use xini.prelude::List;
+    use xini.prelude::Map as List;
+}
+---
+error XINI2203 5:23
+error XINI2203 6:30
+
+===
+primitive-names
+:error
+===
+#xini 1.1
+#scripts allow
+script {
+    struct int { n: int }
+    enum string { A }
+    type never = long;
+    use xini.prelude::List as bool;
+    use xini.prelude::u16;
+}
+---
+error XINI2203 4:12
+error XINI2203 5:10
+error XINI2203 6:10
+error XINI2203 7:31
+error XINI2203 8:23
+
+===
+key-of-an-own-list
+:error
+===
+#xini 1.1
+#scripts allow
+script {
+    struct List { n: int }
+    type Map = string;
+}
+[t]
+a: List<int> = [1]
+b: Map<string, int>? = {}
+---
+error XINI1101 8:4
+error XINI1101 9:4
+
+===
+v10
+:error
+===
+#xini 1
+#scripts allow
+script {
+    struct List { n: int }
+    type Value = int;
+    enum int { A }
+    fn f(x: xini.prelude::List<int>) -> int = 1;
+}
+---
+error XINI2203 4:12
+error XINI2203 5:10
+error XINI2203 6:10
+error XINI0008 7:13

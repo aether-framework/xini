@@ -78,6 +78,13 @@ final class XiniColors {
             createTextAttributesKey("JAVA_LINE_COMMENT", DefaultLanguageHighlighterColors.LINE_COMMENT);
 
     /**
+     * Java documentation-comment entry, with the Java plugin's fallback.
+     */
+    @NotNull
+    private static final TextAttributesKey JAVA_DOC_COMMENT =
+            createTextAttributesKey("JAVA_DOC_COMMENT", DefaultLanguageHighlighterColors.DOC_COMMENT);
+
+    /**
      * Java operator entry, with the Java plugin's fallback.
      */
     @NotNull
@@ -139,7 +146,7 @@ final class XiniColors {
      */
     @NotNull
     private static final TextAttributesKey JAVA_TYPE_PARAMETER =
-            createTextAttributesKey("TYPE_PARAMETER_NAME_ATTRIBUTES", DefaultLanguageHighlighterColors.CLASS_NAME);
+            createTextAttributesKey("TYPE_PARAMETER_NAME_ATTRIBUTES", DefaultLanguageHighlighterColors.PARAMETER);
 
     /**
      * Java local-variable entry, with the Java plugin's fallback.
@@ -227,10 +234,16 @@ final class XiniColors {
     static final TextAttributesKey UNIT = createTextAttributesKey("XINI_UNIT", JAVA_STATIC_FINAL_FIELD);
 
     /**
-     * Comments of every form; inherits the Java line comment.
+     * Comments that are no documentation; inherits the Java line comment.
      */
     @NotNull
     static final TextAttributesKey COMMENT = createTextAttributesKey("XINI_COMMENT", JAVA_LINE_COMMENT);
+
+    /**
+     * Documentation comments, {@code ///} and {@code //!}; inherits the Java documentation comment.
+     */
+    @NotNull
+    static final TextAttributesKey DOC_COMMENT = createTextAttributesKey("XINI_DOC_COMMENT", JAVA_DOC_COMMENT);
 
     /**
      * Operators and the separators {@code :} and {@code =}; inherits the Java operator.
@@ -343,9 +356,9 @@ final class XiniColors {
      */
     @NotNull
     static final @Unmodifiable List<TextAttributesKey> ALL = List.of(
-            SECTION, KEY, DIRECTIVE, DECORATOR, MODIFIER, KEYWORD, STRING, NUMBER, UNIT, COMMENT, OPERATOR,
-            FUNCTION_DECLARATION, FUNCTION_CALL, METHOD_CALL, CONSTANT, PARAMETER, LOCAL_VARIABLE, WILDCARD, FIELD,
-            MODULE, BUILTIN_TYPE, TYPE, TYPE_PARAMETER, STRUCT, ENUM, ENUM_MEMBER);
+            SECTION, KEY, DIRECTIVE, DECORATOR, MODIFIER, KEYWORD, STRING, NUMBER, UNIT, COMMENT, DOC_COMMENT,
+            OPERATOR, FUNCTION_DECLARATION, FUNCTION_CALL, METHOD_CALL, CONSTANT, PARAMETER, LOCAL_VARIABLE, WILDCARD,
+            FIELD, MODULE, BUILTIN_TYPE, TYPE, TYPE_PARAMETER, STRUCT, ENUM, ENUM_MEMBER);
 
     /**
      * Standard token modifier of a declaration site.
@@ -366,6 +379,12 @@ final class XiniColors {
     private static final String DEFAULT_LIBRARY = "defaultLibrary";
 
     /**
+     * Standard token modifier of a comment that documents something.
+     */
+    @NotNull
+    private static final String DOCUMENTATION = "documentation";
+
+    /**
      * Prevents construction of the constant holder.
      */
     private XiniColors() {
@@ -375,7 +394,8 @@ final class XiniColors {
      * Returns the XINI entry of a semantic token.
      *
      * <p>The XINI server sends {@code namespace} for sections and extern capabilities, {@code property} for keys,
-     * {@code macro} for directives, {@code function} with {@code declaration} where a function or check is declared
+     * {@code macro} for directives, {@code comment} with {@code documentation} for documentation comments and
+     * without it for others, {@code function} with {@code declaration} where a function or check is declared
      * and without it where a function is called, {@code method} for methods in the same way, {@code variable} with
      * {@code readonly} for constants and without it for local variables, {@code parameter} for parameters,
      * {@code enumMember} for enum variants, {@code type} with {@code defaultLibrary} for built-in type names, and its
@@ -401,7 +421,7 @@ final class XiniColors {
             case "string" -> STRING;
             case "number" -> NUMBER;
             case XiniTokenTypes.UNIT -> UNIT;
-            case "comment" -> COMMENT;
+            case "comment" -> modifiers.contains(DOCUMENTATION) ? DOC_COMMENT : COMMENT;
             case "operator" -> OPERATOR;
             case "function" -> modifiers.contains(DECLARATION) ? FUNCTION_DECLARATION : FUNCTION_CALL;
             case "method" -> modifiers.contains(DECLARATION) ? FUNCTION_DECLARATION : METHOD_CALL;

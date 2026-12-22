@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
@@ -77,14 +78,22 @@ final class SecretMarkerTest {
 
     /**
      * Summary cases: the root text, optionally followed by the text of {@link #INCLUDED}. Each one writes a secret
-     * and has an error whose message would quote {@link #WINDOWED} without the {@code secret} modifier.
+     * and has an error. Without the {@code secret} modifier the cases from {@link #FIRST_CONTROL} on quote
+     * {@link #WINDOWED}; the ones before it then have an unknown modifier, which is a summary as well.
      */
     @NotNull
     private static final List<List<String>> SUMMARY_CASES = List.of(
             List.of("#xini 1\nsecret k \"" + WINDOWED + "\"\n"),
             List.of("#xini 1\nsecret k = \"a\r" + WINDOWED + "\"\n"),
             List.of("#xini 1\n#include 'b.xini'\n[db]\npw = \"a\r" + WINDOWED + "\"\n", "#xini 1\nsecret [db]\n"),
-            List.of("#xini 1\n#scripts allow\nsecret k = ${ " + WINDOWED + " }\n"));
+            List.of("#xini 1\n#scripts allow\nsecret k = ${ " + WINDOWED + " }\n"),
+            List.of("#xini 1\nsecret k: " + WINDOWED + " = 1\n"),
+            List.of("#xini 1\n#include 'b.xini'\n[db]\npw: " + WINDOWED + " = 1\n", "#xini 1\nsecret [db]\n"));
+
+    /**
+     * Index of the first of the {@link #SUMMARY_CASES} that quotes the marker without {@code secret}.
+     */
+    private static final int FIRST_CONTROL = 3;
 
     /**
      * A computed value that reads a secret key and is not secret itself, which the script check reports with the
@@ -167,13 +176,26 @@ final class SecretMarkerTest {
     @Test
     @DisplayName("without secret the summary cases quote the marker")
     void summaryCasesQuoteTheMarkerWithoutSecret() {
-        for (final List<String> files : SUMMARY_CASES) {
+        for (final List<String> files : SUMMARY_CASES.subList(FIRST_CONTROL, SUMMARY_CASES.size())) {
             final List<String> open = new ArrayList<>(files.size());
             for (final String text : files) {
                 open.add(text.replace("secret ", ""));
             }
             assertThat(published(open)).as("published for %s", open).anyMatch(text -> text.contains(WINDOWED));
             assertThat(analysed(open)).as("analysed for %s", open).anyMatch(text -> text.contains(WINDOWED));
+        }
+    }
+
+    /**
+     * Verifies the oracle of every summary case: the diagnostics of the check itself, before any of them is reduced,
+     * quote the marker.
+     */
+    @Test
+    @DisplayName("before the summary rule every summary case quotes the marker")
+    void summaryCasesQuoteTheMarkerBeforeTheSummaryRule() {
+        for (final List<String> files : SUMMARY_CASES) {
+            assertThat(unreduced(files)).as("raw diagnostics of %s", files)
+                    .anyMatch(text -> text.contains(WINDOWED));
         }
     }
 
@@ -246,7 +268,7 @@ final class SecretMarkerTest {
     @DisplayName("a secret in the root summarises the included file's errors in the root's check only")
     void secretOfTheRootSummarisesOnlyTheRootsCheck() {
         final String root = "#xini 1\n#include 'b.xini'\nsecret other = 1\n";
-        final String included = "#xini 1\nk = \"a\r" + WINDOWED + "\"\n";
+        final String included = "#xini 1\nk: " + WINDOWED + " = 1\n";
         final MapFileLoader loader = new MapFileLoader().put(INCLUDED, included);
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, root, XiniLanguageFeatures.create(), loader)) {
             final List<FileDiagnostic> viaRoot = fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE);
@@ -263,6 +285,42 @@ final class SecretMarkerTest {
             assertThat(own).extracting(item -> item.diagnostic().message().toPlainString())
                     .anyMatch(message -> message.contains(WINDOWED));
         }
+    }
+
+    /**
+     * Checks the root of a case and returns the texts of the diagnostics as the check produces them, not as the editor
+     * publishes them.
+     *
+     * @param files root text, optionally followed by the text of {@link #INCLUDED}
+     * @return messages and label messages
+     */
+    @NotNull
+    private static List<String> unreduced(@NotNull final List<String> files) {
+        final MapFileLoader loader = new MapFileLoader();
+        if (files.size() > 1) {
+            loader.put(INCLUDED, files.get(1));
+        }
+        final List<String> texts = new ArrayList<>();
+        final LanguageFeatures probing = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics((context, diagnostics) -> {
+                    final XiniEditorLoad load = XiniEditorLoad.open(context);
+                    final List<Diagnostic> found = new ArrayList<>(load.evaluator().accumulated(
+                            XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+                    found.addAll(load.evaluator().accumulated(
+                            XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+                    for (final Diagnostic diagnostic : found) {
+                        texts.add(diagnostic.message().toPlainString());
+                        for (final Label label : diagnostic.labels()) {
+                            final Message message = label.message();
+                            texts.add(message == null ? "" : message.toPlainString());
+                        }
+                    }
+                })
+                .build();
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, files.getFirst(), probing, loader)) {
+            assertThat(fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)).isEmpty();
+        }
+        return texts;
     }
 
     /**

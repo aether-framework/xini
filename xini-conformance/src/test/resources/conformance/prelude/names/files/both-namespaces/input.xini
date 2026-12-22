@@ -1,0 +1,6 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+script { use m::Pair; fn Pair() -> int = 1; }
+[t]
+a = ${ Pair { a: 2 }.a }

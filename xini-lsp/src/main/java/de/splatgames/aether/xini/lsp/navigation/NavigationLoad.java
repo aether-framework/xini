@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
@@ -223,6 +224,41 @@ final class NavigationLoad implements AutoCloseable {
             this.indexes.broken.put(this.document, broken);
         }
         return broken;
+    }
+
+    /**
+     * Returns the secret values of the load, collecting them on first use.
+     *
+     * @return the texts that no documentation may show
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    SecretTexts secretTexts() {
+        SecretTexts texts = this.indexes.secrets;
+        if (texts == null) {
+            texts = SecretTexts.of(this.load);
+            this.indexes.secrets = texts;
+        }
+        return texts;
+    }
+
+    /**
+     * Replaces the documentation of a field or variant that repeats a secret value of the load.
+     *
+     * @param documentation the documentation as written, or {@code null}
+     * @return the text to show, or {@code null} for none
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    private String masked(@Nullable final String documentation) {
+        if (documentation == null) {
+            return null;
+        }
+        final SecretTexts secrets = this.secretTexts();
+        if (!secrets.isComplete()) {
+            return null;
+        }
+        return secrets.repeats(documentation, false, this.cancellation()) ? SecretTexts.NOTE : documentation;
     }
 
     /**
@@ -486,7 +522,7 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Field candidate : fields) {
             if (candidate.name().equals(field.name())) {
                 return HoverText.field(field, owner, candidate.type().name(),
-                        ((Site.FieldName) declaration).documentation(), line);
+                        this.masked(((Site.FieldName) declaration).documentation()), line);
             }
         }
         return null;
@@ -511,7 +547,7 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Variant candidate : type.variants()) {
             if (candidate.name().equals(variant.name())) {
                 return HoverText.variant(owner + "::" + candidate.name() + payload(candidate), owner,
-                        this.variantDocumentation(declaration), declaration.file(), line);
+                        this.masked(this.variantDocumentation(declaration)), declaration.file(), line);
             }
         }
         return this.itemHover(variant.item());
@@ -665,6 +701,28 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Builds the hover of a module of the standard library as Markdown: its header line, the documentation of its file
+     * and the version that added it.
+     *
+     * @param part the module name under the caret
+     * @return the hover text, or {@code null} when the name is no library module of a single file, or stands in a
+     *         {@code use} declaration, which never names one
+     */
+    @Nullable
+    static String libraryModuleHover(@NotNull final Site.ModulePart part) {
+        if (part.target() != null || part.imported() || ModuleName.check(part.module()) != null) {
+            return null;
+        }
+        for (final LibraryPart text : LibraryTexts.parts()) {
+            if (text.resource().canonical().equals("xini:" + part.module())) {
+                return LibraryMarkdown.hover("#module xini." + text.module(), LibraryDoc.file(text.text()),
+                        LibraryTexts.moduleMinor(text), text.resource());
+            }
+        }
+        return null;
+    }
+
+    /**
      * Builds the hover of a script item: what it is, its signature when it is a function, and where it is declared.
      *
      * @param item the item
@@ -720,6 +778,12 @@ final class NavigationLoad implements AutoCloseable {
          * The elements with a syntax error by file.
          */
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
+
+        /**
+         * The secret values of all files, or {@code null} until they are asked for.
+         */
+        @Nullable
+        private SecretTexts secrets;
 
         /**
          * Creates an empty set of indexes.

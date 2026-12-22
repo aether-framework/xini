@@ -123,7 +123,8 @@ what the host application reads, stands out in orange. Seeing `self.pvp` in whit
 
 From 0.2.0, a type that the prelude or a library module declares (`List`, `Map`, `Result` and the types of
 `xini:types`) is coloured purple like a class, because its colour comes from its declaration. The scalar type names
-that the grammar fixes stay red.
+that the grammar fixes stay red. A file's own `List` (XIP-0001) has the colour of its own declaration, without the
+modifier `defaultLibrary`.
 
 Roles not named by a rule keep the colours of 0.1.0: section names purple as classes, directives in the annotation
 colour of the scheme, constants (`const`) and units in the light blue of static final fields, strings, numbers and
@@ -229,8 +230,8 @@ whose name resolves to a declaration, which is every file once XIP-0001 is built
 
 No file, API or command-line output changes. Clients see a different token on four sites: struct fields (before: no
 token), shorthand pattern names (before: no token), annotation names (before: no token) and declared library types
-(before: `type` with `defaultLibrary`). A client that does not know `field` colours fields as variables, never as keys. `INI-1` is
-untouched: an INI-level file gets section, key, string and comment tokens only, as before.
+(before: `type` with `defaultLibrary`). A client that does not know `field` colours fields as variables, never as keys.
+`INI-1` is untouched: an INI-level file gets section, key, string and comment tokens only, as before.
 
 ## Security
 

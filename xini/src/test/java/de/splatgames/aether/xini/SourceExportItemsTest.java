@@ -89,6 +89,29 @@ class SourceExportItemsTest {
     }
 
     @Test
+    @DisplayName("beside an own clamp the path to the one of the library is written, an own name and an alias are not")
+    void writesTheLibraryPathOnly() {
+        final String head = "#xini 1.1\n#scripts allow\nscript {\n  use xini.prelude::max as larger;\n"
+                + "  fn clamp(n: int) -> int = n;\n}\n";
+        final XiniConfig path = load(head + "k: int = ${ xini.prelude::clamp(12, 1, 8) }\n", Map.of());
+        final XiniConfig own = load(head + "k: int = ${ clamp(12) }\n", Map.of());
+        final XiniConfig alias = load(head + "k: int = ${ larger(12, 1) }\n", Map.of());
+
+        final String text = path.snapshot().export(SOURCE);
+        final XiniConfig again = Xini.loader().scripts(ScriptMode.ALLOW).load(XiniSource.text("flat.xini", text));
+
+        assertAll(
+                () -> assertThat(text).startsWith("#xini 1.1\n").contains("${ xini.prelude::clamp(12, 1, 8) }"),
+                () -> assertThat(again.getInt("k")).isEqualTo(8),
+                () -> assertThat(catchThrowableOfType(XiniExportException.class,
+                        () -> own.snapshot().export(SOURCE)).render()).contains("XINI4106")
+                        .contains("function `clamp`"),
+                () -> assertThat(catchThrowableOfType(XiniExportException.class,
+                        () -> alias.snapshot().export(SOURCE)).render()).contains("XINI4106")
+                        .contains("alias `larger`"));
+    }
+
+    @Test
     @DisplayName("a key that calls a function, directly or through another one, is refused with XINI4106")
     void refusesAKeyThatCallsAFunction() {
         final String items = "script {\n  fn double(x: int) -> int = x * 2;\n"
@@ -302,5 +325,67 @@ class SourceExportItemsTest {
         assertAll(
                 () -> assertThat(refusal(ambiguous)).contains("`k`").contains("unit `sec`"),
                 () -> assertThat(again.entry("k").value()).isEqualTo(typed.entry("k").value()));
+    }
+
+    @Test
+    @DisplayName("computed keys of a 1.0 and a 1.1 file that call the library load again from one exported file")
+    void roundTripsLibraryCallsOfBothVersions() {
+        final XiniConfig config = load(HEAD + "#include 'new.xini'\n[old]\na: int = ${ clamp(12, 1, 8) }\n"
+                        + "b: int = ${ match Some(3) { Some(n) => max(n, 2), None => 0 } }\n",
+                Map.of("new.xini", "#xini 1.1\n#scripts allow\nscript {\n  fn min(a: int) -> int = a;\n}\n[new]\n"
+                        + "a: int = ${ xini.prelude::clamp(12, 1, 7) }\nb: int = ${ max(4, 2) }\n"
+                        + "c: int = ${ xini.prelude::min(4, 2) }\n"));
+
+        final String text = config.snapshot().export(SOURCE);
+        final XiniConfig again = Xini.loader().scripts(ScriptMode.ALLOW).load(XiniSource.text("flat.xini", text));
+
+        assertAll(
+                () -> assertThat(text).startsWith("#xini 1.1\n"),
+                () -> assertThat(again.getInt("old.a")).isEqualTo(8),
+                () -> assertThat(again.getInt("old.b")).isEqualTo(3),
+                () -> assertThat(again.getInt("new.a")).isEqualTo(7),
+                () -> assertThat(again.getInt("new.b")).isEqualTo(4),
+                () -> assertThat(again.getInt("new.c")).isEqualTo(2));
+    }
+
+    /**
+     * The module that declares a unit type named like a built-in type.
+     */
+    private static final Map<String, String> LIST_MODULE = Map.of("m.xini",
+            "#xini 1.1\n#module m\npub unit List: long { n = 1 }\n");
+
+    @Test
+    @DisplayName("a script with the built-in List is refused when the written file declares a unit List too")
+    void refusesTheBuiltInTypeBesideAUnitTypeOfTheSameName() {
+        final String head = "#xini 1.1\n#scripts allow\n#include 'm.xini'\n[t]\nq: m::List = 4n\n";
+        final XiniConfig config = load(head + "k: int = ${ let xs: List<int> = [1, 2]; "
+                + "if self.q == 4n { xs.len() } else { 0 } }\n", LIST_MODULE);
+
+        assertThat(refusal(config)).contains("List");
+    }
+
+    @Test
+    @DisplayName("a word List in a string, a comment, a key name or a path with blanks does not refuse the key")
+    void doesNotRefuseTheWordWhereItIsNoType() {
+        final String head = "#xini 1.1\n#scripts allow\n#include 'm.xini'\n[t]\nq: m::List = 4n\nList: int = 1\n";
+        final XiniConfig config = load(head + "k: int = ${ let s = \"List\"; /* List */ self.List + s.len() }\n"
+                + "p: int = ${ let xs: xini.prelude :: List<int> = [1]; xs.len() }\n", LIST_MODULE);
+
+        final String text = config.snapshot().export(SOURCE);
+        final XiniConfig again = Xini.loader().scripts(ScriptMode.ALLOW).load(XiniSource.text("flat.xini", text));
+
+        assertAll(
+                () -> assertThat(again.getInt("t.k")).isEqualTo(config.getInt("t.k")),
+                () -> assertThat(again.getInt("t.p")).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("the same refusal holds when the root file is a file of version 1.0")
+    void refusesTheBuiltInTypeInAVersion10Root() {
+        final String head = "#xini 1\n#scripts allow\n#include 'm.xini'\n[t]\nq: m::List = 4n\n";
+        final XiniConfig config = load(head + "k: int = ${ let xs: List<int> = [1, 2]; "
+                + "if self.q == 4n { xs.len() } else { 0 } }\n", LIST_MODULE);
+
+        assertThat(refusal(config)).contains("List");
     }
 }

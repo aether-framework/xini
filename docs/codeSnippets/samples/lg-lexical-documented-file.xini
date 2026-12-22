@@ -1,0 +1,5 @@
+#xini 1.1
+//! Settings of the shop.
+
+/// The port the server listens on.
+port = 8080

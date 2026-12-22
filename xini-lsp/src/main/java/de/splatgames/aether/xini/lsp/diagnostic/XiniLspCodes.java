@@ -85,7 +85,16 @@ public enum XiniLspCodes implements CodeDeclaration {
      */
     LIBRARY_LINK_UNRESOLVED(CodeSpec.of("XINI7204", Severity.WARNING,
             "documentation link without a declaration",
-            "no declaration is named {link}"));
+            "no declaration is named {link}")),
+
+    /**
+     * Tells at a declaration, an import or a unit that the standard library has the name too.
+     *
+     * @since 0.2.0
+     */
+    ALSO_IN_PRELUDE(CodeSpec.of("XINI7205", Severity.HINT,
+            "name that the standard library has too",
+            "{name} is also in {prelude} since XINI {version}; {path} is the one of the library"));
 
     /**
      * Immutable declaration metadata.

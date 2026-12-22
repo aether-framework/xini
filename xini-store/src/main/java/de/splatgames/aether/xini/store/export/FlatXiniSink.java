@@ -248,7 +248,8 @@ final class FlatXiniSink implements ExportSink {
         appendModifiers(entry, line, cancellation);
         line.append(XiniPath.of(entry.path().last()));
         if (entry.type() != null) {
-            line.append(": ").append(TypeSpelling.spell(entry.type(), document::quantityName));
+            line.append(": ").append(TypeSpelling.spell(entry.type(), document::quantityName,
+                    document::declares));
         }
         line.append(" = ");
         final ExportContent content = entry.content();

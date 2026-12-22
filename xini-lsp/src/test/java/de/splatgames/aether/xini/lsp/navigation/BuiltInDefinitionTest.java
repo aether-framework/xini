@@ -108,6 +108,47 @@ final class BuiltInDefinitionTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("the full path and an import lead into the library beside own names")
+    @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
+            "a = ${ xini.prelude::^max(1, 2) } ~ xini:prelude/core/comparison"
+                    + " ~ pub fn max<T: ord>(a: T, b: T) -> T; ~ max",
+            "a = ${ xini.prelude::u16::^MAX } ~ xini:prelude/numeric/integer ~ const MAX: Self; ~ MAX",
+            "a = ${ xini.prelude::^u16::MAX } ~ xini:prelude/numeric/integer ~ pub type u16; ~ u16",
+            "a: int? = ${ xini.prelude::^Some(1) } ~ xini:prelude/outcome/option"
+                    + " ~ pub enum Option<T> { Some(T), None } ~ Some",
+            "a = ${ match [1].first() { Some(x) => x, xini.prelude::^None => 0 } } ~ xini:prelude/outcome/option"
+                    + " ~ pub enum Option<T> { Some(T), None } ~ None",
+            "script { use xini.prelude::^max as larger; } ~ xini:prelude/core/comparison"
+                    + " ~ pub fn max<T: ord>(a: T, b: T) -> T; ~ max",
+            "script { use xini.prelude::max as ^larger; } ~ xini:prelude/core/comparison"
+                    + " ~ pub fn max<T: ord>(a: T, b: T) -> T; ~ max",
+            "script { use xini.prelude::max as larger; fn f() -> int = ^larger(1, 2); } ~ xini:prelude/core/comparison"
+                    + " ~ pub fn max<T: ord>(a: T, b: T) -> T; ~ max",
+            "script { use xini.prelude::Some as Just; fn f() -> int? = ^Just(1); } ~ xini:prelude/outcome/option"
+                    + " ~ pub enum Option<T> { Some(T), None } ~ Some"})
+    void pathsAndImports(@NotNull final String line, @NotNull final String source, @NotNull final String head,
+                         @NotNull final String name) {
+        final String start = "#xini 1.1\n#scripts allow\nscript { fn max(a: int) -> int = a; }\n";
+        final String text = start + line.replace("^", "") + "\n";
+        try (XiniAnalysis fixture = withLibrary(text)) {
+            assertTarget(fixture, definition(fixture, (start + line).indexOf('^')), source, head, name);
+        }
+    }
+
+    @Test
+    @DisplayName("a call of an own function with a library name leads to the own function")
+    void ownFunctionInNewerFile() {
+        final String text = "#xini 1.1\n#scripts allow\nscript { fn max(a: int) -> int = a; }\n"
+                + "a = ${ max(1) + xini.prelude::max(1, 2) }\n";
+        try (XiniAnalysis fixture = withLibrary(text)) {
+            assertThat(definition(fixture, text.indexOf("max(1)"))).singleElement().satisfies(target -> {
+                assertThat(target.file()).isEqualTo(fixture.file());
+                assertThat(target.focusRange().start()).isEqualTo(text.indexOf("max(a"));
+            });
+        }
+    }
+
     @Test
     @DisplayName("the members of a quantity type lead to what every quantity type has")
     void quantityMembers() {

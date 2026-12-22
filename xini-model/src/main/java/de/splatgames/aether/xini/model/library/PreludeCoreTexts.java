@@ -51,6 +51,11 @@ final class PreludeCoreTexts {
 #xini 1.1
 #module xini.prelude
 //! What all types share.
+//!
+//! The methods here can be called on every value in a file that begins with `#xini 1.1`. A type that has a method of
+//! the same name uses its own. `Any` itself is no type that a key or a variable can have.
+//!
+//! @author Erik Pförtner
 
 script {
     /// What every value has, whatever its type.
@@ -99,9 +104,8 @@ script {
 
         /// Returns the name of the type of the value, such as `int` or `List<string>`.
         ///
-        /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`. \
-Diagnostics
-        /// leave the module out.
+        /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`.
+        /// Diagnostics leave the module out.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///
@@ -135,6 +139,8 @@ Diagnostics
 //! Stopping a script on purpose, and marking a value to look at.
 //!
 //! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Does nothing when `cond` is `true` and stops the evaluation with `msg` otherwise.
@@ -243,6 +249,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! The truth type.
+//!
+//! Conditions of `if` and `while` and the operators `&&`, `||` and `!` work on it. No other type stands in for it: a
+//! number or a text is never true or false.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A truth value, `true` or `false`.
@@ -280,6 +291,8 @@ script {
 //! types, dates and times. `bool`, `path`, `uri` and `period` have no order.
 //!
 //! Texts are compared character by character by their Unicode numbers, so `"B"` is smaller than `"a"`.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Returns the smaller of `a` and `b`, or `a` when they are equal.
@@ -363,6 +376,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! The text form of values.
+//!
+//! It is the form that a string template writes for `${...}`. Lists, maps, structs and enums have none; the methods of
+//! [Any] write every value, in a file that begins with `#xini 1.1`.
+//!
+//! @author Erik Pförtner
 
 script {
     impl<T: displayable> T {
@@ -403,6 +421,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! The type of code that does not go on.
+//!
+//! No value has this type, and a script rarely writes it. It explains why [fail()], [todo()] and [unreachable()] fit
+//! in any place.
+//!
+//! @author Erik Pförtner
 
 script {
     /// The type without a value. [fail()], `return`, `break` and `continue` have it, so they may stand where any other

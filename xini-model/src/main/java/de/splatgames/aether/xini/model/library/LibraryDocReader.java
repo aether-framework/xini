@@ -76,6 +76,12 @@ final class LibraryDocReader {
     private final List<Tag> tags = new ArrayList<>();
 
     /**
+     * Lines that begin like a tag and are none, with the word as written.
+     */
+    @NotNull
+    private final List<LibraryDoc.Tag> misses = new ArrayList<>();
+
+    /**
      * Lines of the paragraph being read, joined by single spaces; empty between paragraphs.
      */
     @NotNull
@@ -123,6 +129,28 @@ final class LibraryDocReader {
             reader.accept(line);
         }
         return reader.finish(lines);
+    }
+
+    /**
+     * Finds the tag lines and the lines that look like one in the lines of a doc comment.
+     *
+     * @param lines lines without their comment marks
+     * @return the tags and the near misses in the order written
+     */
+    @NotNull
+    static List<LibraryDoc.Tag> scan(@NotNull final List<Line> lines) {
+        final LibraryDocReader reader = new LibraryDocReader();
+        for (final Line line : lines) {
+            reader.accept(line);
+        }
+        final List<LibraryDoc.Tag> result = new ArrayList<>();
+        for (final Tag tag : reader.tags) {
+            result.add(new LibraryDoc.Tag(tag.name(), tag.text().toString(), TextRange.of(tag.start, tag.end),
+                    tag.stray, false));
+        }
+        result.addAll(reader.misses);
+        result.sort((left, right) -> Integer.compare(left.range().start(), right.range().start()));
+        return List.copyOf(result);
     }
 
     /**
@@ -211,7 +239,7 @@ final class LibraryDocReader {
     private void accept(@NotNull final Line line) {
         final Fence open = this.fence;
         if (open != null) {
-            this.keep(line);
+            this.keep(line, true);
             if (open.isClosedBy(line.text())) {
                 this.closeFence(open, line.end());
             } else {
@@ -223,32 +251,52 @@ final class LibraryDocReader {
         if (opened != null) {
             this.endParagraph();
             this.begun = true;
-            this.keep(line);
+            this.keep(line, true);
             this.fence = opened;
             return;
         }
-        final Tag tag = Tag.startedBy(line.text());
+        final Tag tag = Tag.startedBy(line);
         if (tag != null) {
             this.endParagraph();
             this.tags.add(tag);
             return;
         }
-        this.keep(line);
+        this.miss(line);
+        this.keep(line, false);
         if (this.tags.isEmpty()) {
             this.acceptProse(line.text());
         }
     }
 
     /**
+     * Notes a line that begins with {@code @} and a word that is no tag name, such as {@code @Author} or
+     * {@code @author:}.
+     *
+     * @param line line outside a fenced code block that is no tag line
+     */
+    private void miss(@NotNull final Line line) {
+        final String text = line.text();
+        final int mark = skipBlanks(text, 0);
+        if (!text.startsWith("@", mark) || mark + 1 >= text.length()
+                || !Character.isLetter(text.codePointAt(mark + 1))) {
+            return;
+        }
+        final String word = text.substring(mark + 1, wordEnd(text, mark));
+        this.misses.add(new LibraryDoc.Tag(word, "", TextRange.of(line.start() + mark,
+                line.start() + mark + 1 + word.length()), null, true));
+    }
+
+    /**
      * Adds the written line to the last tag, or to the description before the first tag.
      *
      * @param line line to keep
+     * @param code whether the line belongs to a fenced code block
      */
-    private void keep(@NotNull final Line line) {
+    private void keep(@NotNull final Line line, final boolean code) {
         if (this.tags.isEmpty()) {
             this.description.add(line.text());
         } else {
-            appendWords(this.tags.getLast().text(), line.text());
+            this.tags.getLast().take(line, code);
         }
     }
 
@@ -319,20 +367,30 @@ final class LibraryDocReader {
         final SequencedMap<String, String> parameters = new LinkedHashMap<>();
         final SequencedMap<String, String> traps = new LinkedHashMap<>();
         final List<String> see = new ArrayList<>();
+        final List<LibraryDoc.Author> authors = new ArrayList<>();
         String returns = null;
+        String since = null;
         for (final Tag tag : this.tags) {
             final String text = tag.text().toString();
             switch (tag.name()) {
                 case "param" -> putNamed(parameters, text);
                 case "trap" -> putNamed(traps, text);
                 case "see" -> see.add(text);
+                case "author" -> {
+                    final LibraryDoc.Author author = LibraryDoc.Author.of(text);
+                    if (author != null) {
+                        authors.add(author);
+                    }
+                }
                 case "return" -> returns = returns == null ? text : returns;
+                case "since" -> since = since == null ? text : since;
                 default -> {
                     // An unknown tag has no place in the result.
                 }
             }
         }
-        return new LibraryDoc(this.markdown(), this.summary, this.cost, parameters, returns, traps, see, this.examples);
+        return new LibraryDoc(this.markdown(), this.summary, this.cost, parameters, returns, traps, see, since,
+                authors, this.examples);
     }
 
     /**
@@ -562,12 +620,102 @@ final class LibraryDocReader {
     /**
      * One tag with the words collected for it.
      *
-     * @param name tag name without {@code @}
-     * @param text words of the tag, extended by the lines below it
+     * <p>The text of an {@code @author} tag ends at the first blank line or fenced code block below it; what follows
+     * is no part of the name and is noted as {@code stray}. Every other tag takes all lines up to the next tag.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Tag(@NotNull String name, @NotNull StringBuilder text) {
+    private static final class Tag {
+
+        /**
+         * Tag name without {@code @}.
+         */
+        @NotNull
+        private final String name;
+
+        /**
+         * Words of the tag, extended by the lines below it.
+         */
+        @NotNull
+        private final StringBuilder text;
+
+        /**
+         * Offset of the {@code @}.
+         */
+        private final int start;
+
+        /**
+         * Offset behind the tag line.
+         */
+        private final int end;
+
+        /**
+         * Whether the text has ended, after a blank line or a code block, for a tag that ends there.
+         */
+        private boolean closed;
+
+        /**
+         * Range of the first line below the end of the text, or {@code null}.
+         */
+        @Nullable
+        private TextRange stray;
+
+        /**
+         * Creates a tag.
+         *
+         * @param name tag name without {@code @}
+         * @param text words of the tag line
+         * @param start offset of the {@code @}
+         * @param end offset behind the tag line
+         */
+        private Tag(@NotNull final String name, @NotNull final StringBuilder text, final int start, final int end) {
+            this.name = name;
+            this.text = text;
+            this.start = start;
+            this.end = end;
+        }
+
+        /**
+         * Returns the tag name.
+         *
+         * @return the name without {@code @}
+         */
+        @NotNull
+        private String name() {
+            return this.name;
+        }
+
+        /**
+         * Returns the words of the tag.
+         *
+         * @return the text collected so far
+         */
+        @NotNull
+        private StringBuilder text() {
+            return this.text;
+        }
+
+        /**
+         * Takes a line below the tag line.
+         *
+         * @param line the line
+         * @param code whether it belongs to a fenced code block
+         */
+        private void take(@NotNull final Line line, final boolean code) {
+            if (!this.name.equals("author")) {
+                appendWords(this.text, line.text());
+            } else if (line.text().isBlank()) {
+                this.closed = true;
+            } else if (code || this.closed) {
+                this.closed = true;
+                if (this.stray == null) {
+                    this.stray = TextRange.of(line.start(), line.start() + line.text().stripTrailing().length());
+                }
+            } else {
+                appendWords(this.text, line.text());
+            }
+        }
 
         /**
          * Recognises a tag line.
@@ -576,23 +724,25 @@ final class LibraryDocReader {
          * @return the tag, or {@code null} when the line is none
          */
         @Nullable
-        private static Tag startedBy(@NotNull final String line) {
-            final int mark = skipBlanks(line, 0);
-            if (!line.startsWith("@", mark)) {
+        private static Tag startedBy(@NotNull final Line line) {
+            final String text = line.text();
+            final int mark = skipBlanks(text, 0);
+            if (!text.startsWith("@", mark)) {
                 return null;
             }
-            final int end = wordEnd(line, mark);
+            final int end = wordEnd(text, mark);
             for (int index = mark + 1; index < end; index++) {
-                if (line.charAt(index) < 'a' || line.charAt(index) > 'z') {
+                if (text.charAt(index) < 'a' || text.charAt(index) > 'z') {
                     return null;
                 }
             }
             if (end == mark + 1) {
                 return null;
             }
-            final StringBuilder text = new StringBuilder();
-            appendWords(text, line.substring(end));
-            return new Tag(line.substring(mark + 1, end), text);
+            final StringBuilder words = new StringBuilder();
+            appendWords(words, text.substring(end));
+            return new Tag(text.substring(mark + 1, end), words, line.start() + mark,
+                    line.start() + text.stripTrailing().length());
         }
     }
 

@@ -213,7 +213,8 @@ final class ToolingCaseSubject implements CaseSubject {
     public boolean hasErrors(@NotNull final ConformanceCase subject) {
         final String text = FormatRun.decode(subject.bytes(subject.manifest().root()));
         return XiniLanguage.of(subject.manifest().level(),
-                        XiniFormatOptions.defaults().parseOptions().withProfile(subject.manifest().profile()))
+                        XiniSyntax.versioned(XiniFormatOptions.defaults().parseOptions()
+                                .withProfile(subject.manifest().profile()), text))
                 .parse(SourceUnit.standalone(SourceText.of(subject.manifest().root(), text))).hasErrors();
     }
 

@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class InferenceTest {
     private static final Span SPAN = Span.of(0, 0, 1);
     private final Diagnostics diagnostics = Diagnostics.create();
-    private final Inference inference = new Inference(new CheckReports(this.diagnostics));
+    private final Inference inference = new Inference(new CheckReports(this.diagnostics), _ -> false);
 
     @NotNull
     private List<String> codes() {

@@ -23,7 +23,7 @@ import { bundleTarget, selectBundleSource } from '../tools/bundle';
 
 const EXTENSION_PATH = '/repo/editors/vscode';
 const BUNDLED = '/repo/editors/vscode/out/server/xini-lsp-all.jar';
-const CHECKOUT = '/repo/xini-lsp/target/xini-lsp-0.1.0-all.jar';
+const CHECKOUT = '/repo/xini-lsp/target/xini-lsp-0.2.0-SNAPSHOT-all.jar';
 
 /** Creates an injected lookup environment with only the named files. */
 function environment(
@@ -78,7 +78,7 @@ test('reports several checkout jars when bundling', () => {
         {
             ok: false,
             message: 'More than one server jar is in /repo/xini-lsp/target: xini-lsp-0.0.9-all.jar, '
-                + 'xini-lsp-0.1.0-all.jar. Remove the stale jars or set xini.server.jar.'
+                + 'xini-lsp-0.2.0-SNAPSHOT-all.jar. Remove the stale jars or set xini.server.jar.'
         }
     );
 });

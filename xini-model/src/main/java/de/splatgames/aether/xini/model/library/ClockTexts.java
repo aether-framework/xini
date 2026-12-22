@@ -54,6 +54,8 @@ final class ClockTexts {
 //! The current time.
 //!
 //! A file asks for it with `extern clock;`, and the host must grant it. Two calls can give different values.
+//!
+//! @author Erik Pförtner
 
 script {
     /// Returns the current date and time in UTC. The offset is always `0`.

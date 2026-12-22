@@ -22,7 +22,7 @@
 
     <groupId>de.splatgames.aether.xini</groupId>
     <artifactId>xini-parent</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>XINI</name>
@@ -109,12 +109,14 @@
             machine's whole heap while leaving enough space for the deep-input fixtures. Jazzer attaches its agent at
             run time, which JDK 25 refuses while Surefire captures the warning it prints; the flag permits the attach.
             A property rather than plugin configuration lets the JaCoCo agent of the qa profile prepend itself.
+            Two JIT compiler threads and a view of four processors keep each test JVM from sizing its compiler and
+            collector threads for the whole machine, which saves CPU time when several builds share it.
         -->
-        <argLine>-Xmx1g -XX:+EnableDynamicAgentLoading</argLine>
+        <argLine>-Xmx1g -XX:+EnableDynamicAgentLoading -XX:CICompilerCount=2 -XX:ActiveProcessorCount=4</argLine>
 
         <!--
-            The framework XINI is built on. Until Aether Nodes 0.1.0 is published, the snapshot is resolved from the
-            local Maven repository. Becomes 0.1.0 at release.
+            The framework XINI is built on, a released version from Maven Central. A snapshot is set here only while
+            XINI is built against an unreleased framework.
         -->
         <aether-nodes.version>0.1.0</aether-nodes.version>
 
@@ -472,6 +474,7 @@
                                 <requireMavenVersion>
                                     <version>[3.9.9,)</version>
                                 </requireMavenVersion>
+                                <banDuplicatePomDependencyVersions/>
                                 <dependencyConvergence/>
                                 <bannedDependencies>
                                     <message>

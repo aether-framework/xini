@@ -75,6 +75,7 @@ final class CoreConformanceTest {
             Map.entry("modifiers/sections", 14),
             Map.entry("quantity/declaration", 64),
             Map.entry("quantity/literals", 62),
+            Map.entry("docs", 60),
             Map.entry(CoreLayout.SHARED_GROUP, 12));
 
     /**
@@ -96,6 +97,11 @@ final class CoreConformanceTest {
      * Minimum manifest-bearing cases below the quantity round-trip group.
      */
     private static final long MINIMUM_QUANTITY_ROUNDTRIP_CASES = 4L;
+
+    /**
+     * Minimum manifest-bearing cases below the cross-file documentation group.
+     */
+    private static final long MINIMUM_DOCS_INCLUDE_CASES = 2L;
 
     @TestFactory
     @DisplayName("core corpus cases match their snapshots")
@@ -136,6 +142,9 @@ final class CoreConformanceTest {
         assertThat(directoryCases(root.resolve("quantity/roundtrip")))
                 .as("quantity round-trip cases")
                 .isGreaterThanOrEqualTo(MINIMUM_QUANTITY_ROUNDTRIP_CASES);
+        assertThat(directoryCases(root.resolve("docs/includes")))
+                .as("cross-file documentation cases")
+                .isGreaterThanOrEqualTo(MINIMUM_DOCS_INCLUDE_CASES);
     }
 
     @Test

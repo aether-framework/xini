@@ -65,6 +65,17 @@ import java.util.Set;
 public final class ExportDocument {
 
     /**
+     * The built-in types that a type of a file can hide, in alphabetical order.
+     */
+    @NotNull
+    private static final @Unmodifiable List<String> HIDING = List.of("List", "Map", "Result", "Section", "Value");
+
+    /**
+     * The minor version from which on a file may declare a type of such a name.
+     */
+    private static final int HIDING_SINCE = 1;
+
+    /**
      * Number of walk steps between cancellation checks.
      */
     private static final int CANCELLATION_INTERVAL = 1_024;
@@ -110,7 +121,7 @@ public final class ExportDocument {
     private final boolean runs;
 
     /**
-     * The highest minor version among the files whose script texts the document holds.
+     * The minor version of the language that the document needs.
      */
     private final int versionMinor;
 
@@ -123,7 +134,7 @@ public final class ExportDocument {
      * @param quantityNames the quantity types with their written names, in order of first use
      * @param script whether some entry holds a script text
      * @param runs whether the text of a script that runs when the document is loaded is among them
-     * @param versionMinor the highest minor version among the files of the script texts
+     * @param versionMinor the minor version of the language that the document needs
      */
     private ExportDocument(@NotNull final XiniExport options, @NotNull final List<ExportEntry> entries,
                            @NotNull final List<XiniPath> sections, @NotNull final Map<XiniType, String> quantityNames,
@@ -203,7 +214,11 @@ public final class ExportDocument {
         if (options.order() == XiniExport.Order.SORTED) {
             sections.sort(XiniPath::compareTo);
         }
-        return new ExportDocument(options, copy, List.copyOf(sections), name(used), script, runs, versionMinor);
+        final Map<XiniType, String> names = name(used);
+        if (!Collections.disjoint(names.values(), HIDING)) {
+            versionMinor = Math.max(versionMinor, HIDING_SINCE);
+        }
+        return new ExportDocument(options, copy, List.copyOf(sections), names, script, runs, versionMinor);
     }
 
     /**
@@ -379,12 +394,26 @@ public final class ExportDocument {
     }
 
     /**
-     * Returns the minor version of the language that the script texts of the document need.
+     * Reports whether the document declares a unit type under a name.
+     *
+     * @param name the name of a type
+     * @return whether the name is the written name of a type of {@link #quantityTypes()}
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    boolean declares(@NotNull final String name) {
+        return this.quantityNames.containsValue(Objects.requireNonNull(name, "name"));
+    }
+
+    /**
+     * Returns the minor version of the language that the document needs.
      *
      * <p>A script may use what the version of its file brings, so the document needs the highest version among the
-     * files of its scripts. Values need no newer version than {@code 1.0}.
+     * files of its scripts. A unit type named like a type of the prelude, as {@code List}, needs {@code 1.1}. All other
+     * keys and values need no newer version than {@code 1.0}.
      *
-     * @return the highest minor version among the files of the script texts, zero when there is no script text
+     * @return the minor version of the written header
      * @since 0.2.0
      */
     @Contract(pure = true)

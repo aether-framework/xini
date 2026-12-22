@@ -164,12 +164,14 @@ final class PostfixUnits {
             }
         }
         final List<CheckType> found = new ArrayList<>(2);
-        for (final CheckType candidate : this.environment.quantitiesInScope()) {
-            if (this.literals.declaresUnit(candidate, unit)) {
-                found.add(candidate);
-                if (found.size() > 1) {
-                    break;
+        for (final List<CheckType> rank : this.environment.quantityRanks()) {
+            for (final CheckType candidate : rank) {
+                if (found.size() < 2 && this.literals.declaresUnit(candidate, unit)) {
+                    found.add(candidate);
                 }
+            }
+            if (!found.isEmpty()) {
+                break;
             }
         }
         if (found.isEmpty()) {

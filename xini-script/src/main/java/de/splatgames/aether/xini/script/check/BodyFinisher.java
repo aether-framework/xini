@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeMembers;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
@@ -44,6 +45,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Finishes a checked body: solves what is left open, runs the deferred checks and lints, and builds the typed tree.
@@ -99,6 +101,10 @@ final class BodyFinisher {
      * Budget charged per rebuilt node.
      */
     @NotNull private final Budget budget;
+    /**
+     * Whether a local at a place is reported when it hides a check function.
+     */
+    @NotNull private final Predicate<Span> reportsHidden;
 
     /**
      * Stores the state of the checking pass.
@@ -111,12 +117,14 @@ final class BodyFinisher {
      * @param members declarations that decide whether an enum can be a map key
      * @param matches check of the arms of a {@code match} and of patterns that have to match always
      * @param budget budget charged per rebuilt node
+     * @param reportsHidden whether a local at a place is reported when it hides a check function
      * @throws NullPointerException if an argument is {@code null}
      */
     BodyFinisher(@NotNull final Inference inference, @NotNull final CheckReports reports,
                  @NotNull final LocalScopes scopes, @NotNull final List<Deferred> deferred,
                  @NotNull final List<Draft> discarded, @NotNull final TypeMembers members,
-                 @NotNull final MatchChecker matches, @NotNull final Budget budget) {
+                 @NotNull final MatchChecker matches, @NotNull final Budget budget,
+                 @NotNull final Predicate<Span> reportsHidden) {
         this.inference = Objects.requireNonNull(inference, "inference");
         this.reports = Objects.requireNonNull(reports, "reports");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
@@ -125,6 +133,7 @@ final class BodyFinisher {
         this.members = Objects.requireNonNull(members, "members");
         this.matches = Objects.requireNonNull(matches, "matches");
         this.budget = Objects.requireNonNull(budget, "budget");
+        this.reportsHidden = Objects.requireNonNull(reportsHidden, "reportsHidden");
     }
 
     /**
@@ -198,6 +207,9 @@ final class BodyFinisher {
             this.budget.step();
             if (!binding.parameter() && binding.reads() == 0 && !binding.id().name().startsWith("_")) {
                 this.reports.unusedVariable(binding.span(), binding.id().name());
+            }
+            if (PreludeNames.isCheckFunction(binding.id().name()) && this.reportsHidden.test(binding.span())) {
+                this.reports.checkFunctionHidden(binding.span(), binding.id().name());
             }
         }
     }

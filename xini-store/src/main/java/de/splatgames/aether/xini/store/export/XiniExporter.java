@@ -466,6 +466,11 @@ public final class XiniExporter {
                 case final ScriptReference.Item item -> {
                     return item.describe() + ", which a flattened export does not carry";
                 }
+                case final ScriptReference.BuiltInType builtIn -> {
+                    if (document.declares(builtIn.name())) {
+                        return reference.describe() + ", while the written file declares a unit type of that name";
+                    }
+                }
                 case final ScriptReference.Unsupported unsupported -> {
                     return unsupported.describe();
                 }

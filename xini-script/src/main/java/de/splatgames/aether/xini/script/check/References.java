@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.view.script.type.FunctionTypeView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
@@ -60,11 +61,6 @@ import java.util.TreeSet;
  * @since 0.1.0
  */
 final class References {
-
-    /**
-     * Names of the generic types of the language, which no file declares.
-     */
-    private static final Set<String> LANGUAGE_TYPES = Set.of("List", "Map", "Result", "Section", "Value");
 
     /**
      * The environment whose scopes resolve the names.
@@ -214,18 +210,55 @@ final class References {
             return;
         }
         final String name = ScriptIdentifiers.normalize(token.text());
+        if (PathTyping.isPrelude(view.qualifier())) {
+            return;
+        }
         if (!view.qualifier().isEmpty()) {
             this.unsupported("module-qualified name `" + String.join(".", view.qualifier().stream()
                     .map(SyntaxToken::text).toList()) + "::" + name + "`", view.syntax().span());
             return;
         }
-        if (CheckType.builtIn(name) != null || LANGUAGE_TYPES.contains(name)) {
+        final String builtIn = PreludeNames.typeOf(this.environment.scopes(), this.environment.file(), name);
+        if (builtIn != null) {
+            if (!builtIn.equals(name)) {
+                this.alias(name, view.syntax().span());
+            } else {
+                this.builtInType(name, view.syntax().span());
+            }
             return;
         }
         if (this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.TYPE)
                 .resolution() instanceof final Resolution.Found<XiniSymbol> found) {
             this.symbol(found.symbol(), null, name, view.syntax().span());
         }
+    }
+
+    /**
+     * Records the plain name of a built-in type that a file could give another meaning to.
+     *
+     * <p>Only the five names that a type of a file may hide are recorded; a primitive name always means the primitive
+     * type.
+     *
+     * @param name the normalised name as written, which means the built-in type of that name
+     * @param span the span of the name
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    void builtInType(@NotNull final String name, @NotNull final Span span) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(span, "span");
+        if (CheckType.isBuiltInName(name) && !CheckType.isPrimitiveName(name)) {
+            this.found.add(new CheckedBody.Reference(new ScriptReference.BuiltInType(name), span));
+        }
+    }
+
+    /**
+     * Records the use of a name that an import gives to a member of the language.
+     *
+     * @param name the normalised name as written
+     * @param span the span of the name
+     */
+    void alias(@NotNull final String name, @NotNull final Span span) {
+        this.unsupported("alias `" + name + "` made by a use declaration", span);
     }
 
     /**

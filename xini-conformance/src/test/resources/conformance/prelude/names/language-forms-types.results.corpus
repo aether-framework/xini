@@ -1,0 +1,51 @@
+===
+literals-beside-own-types
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    struct List { n: int }
+    struct Map { n: int }
+    enum Result { Won }
+    struct Value { n: int }
+    fn half(x: int) -> xini.prelude::Result<int, string> = if x % 2 == 0 { Ok(x / 2) } else { Err("odd") };
+    fn quarter(x: int) -> xini.prelude::Result<int, string> { let h = half(x)?; half(h) }
+    fn pick(x: int?) -> int = x ?? 9;
+}
+[t]
+a = ${ [1, 2] }
+b = ${ ["k": 1] }
+c = ${ quarter(8) ?? 0 }
+d = ${ quarter(6) ?? 0 }
+e = ${ pick(None) }
+f = ${ let mut sum = 0; for x in [1, 2, 3] { sum += x; } sum }
+g = ${ let mut sum = 0; for (_, v) in ["a": 4, "b": 5] { sum += v; } sum }
+h = ${ "a,b".split(",").len() }
+---
+t.a = List<int> [1, 2]
+t.b = Map<string, int> {k = 1}
+t.c = int 2
+t.d = int 0
+t.e = int 9
+t.f = int 6
+t.g = int 9
+t.h = int 2
+
+===
+pattern-of-value-without-an-own-type
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    fn kind(x: Value?) -> string = match x { Some(Value::Int(_)) => "int", _ => "other" };
+}
+k = 7
+l = x
+[t]
+a = ${ kind(root.get("k")) }
+b = ${ kind(root.get("l")) }
+---
+t.a = string int
+t.b = string other

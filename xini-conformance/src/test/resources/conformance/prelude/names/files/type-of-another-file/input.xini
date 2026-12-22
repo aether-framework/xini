@@ -1,0 +1,8 @@
+#xini 1.1
+#include 'm.xini'
+#include 'old.xini'
+#scripts allow
+[t]
+a = ${ let x: List<int> = [1]; x }
+b = ${ m::size(m::make()) }
+c = ${ old::first([7]) }

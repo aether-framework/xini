@@ -1,0 +1,7 @@
+error[XINI0008]: `xini.prelude::max` needs language version 1.1; this file declares 1.0
+ --> mem:/input.xini:3:8
+  |
+3 | a = ${ xini.prelude::max(1, 2) }
+  |        ^^^^^^^^^^^^^^^^^
+  |
+  | = help: raise the header to `#xini 1.1`

@@ -9,8 +9,8 @@ each input with all three; see [Loader profiles](#loader-profiles).
 ## Groups
 
 The top-level groups, in runner order, are `ini-1`, `profile-windows`, `profile-configparser`, `profile-matrix`,
-`level`, `migrate`, `core`, `header`, `include`, `safety`, `named`, `override`, `preprocess`, `script`, `security`,
-`limits`, `diagnostics`, `save`, `export`, and `tooling`. A populated group always has a runner.
+`level`, `migrate`, `core`, `header`, `include`, `safety`, `named`, `override`, `preprocess`, `script`, `prelude`,
+`security`, `limits`, `diagnostics`, `save`, `export`, and `tooling`. A populated group always has a runner.
 
 The `ini-1/ok` axes are `comments`, `delimiter`, `quoting`, `global-keys`, `duplicate-keys`, `empty-sections`,
 `section-names`, `byte-order-mark`, `line-endings`, `end-of-file-character`, `empty-values`, `blank-characters`,
@@ -264,6 +264,11 @@ of each kind of value, an own method that wins, the name of a type with its modu
 what a call charges with the limits at and one below the cost, a `secret` result, and the help in a file of version 1.0,
 also when files of both versions include each other.
 
+The `prelude/` directory holds the same kinds of corpora as `script/`. `prelude/names` covers the names that a file
+shares with the library in files of version 1.1: own functions, constants and imports that win over the library, the
+path `xini.prelude::name`, the constructors in expressions and patterns, a name that is declared and imported, the
+warning for a hidden check function, the same texts in a file of version 1.0, and files of both versions in one load.
+
 `script/traps` covers each runtime trap with its code and key chain, `?` in its contexts, that no construct swallows a
 trap, and the masking of a trap in a `secret` body. `script/evaluation` covers laziness, memo hits, which outcomes are
 kept, and invalidation through static, dynamic and membership reads after a file is replaced. `script/budgets` covers
@@ -305,11 +310,15 @@ values and section declarations; `values` lists each value's kind, adaptability,
 strict and lenient outcomes for the fixed built-in type set, followed by every quantity type `Q` the file declares,
 `List<Q>` and `Map<string, Q>`; `diagnostics` lists only sorted severity, code and one-based
 line and code-point column; `ini` records the INI-1 mapping and diagnostics for reserved-syntax comparisons. Every XINI
-corpus input starts with `#xini 1`, while an `ini` input has no marker on line one. Every corpus case explicitly carries
+corpus input starts with the line `#xini 1` or with a minor version such as `#xini 1.1`, while an `ini` input has no
+marker on line one. A case is parsed with the forms of the version its marker names. Every corpus case explicitly carries
 `:ok` or `:error`; ordinary error cases use `diagnostics` so unspecified recovery values do not become expectations.
 Secret values are always masked and never appear in a snapshot. The `core/modifiers/files/` and
 `core/quantity/modes-and-files/` groups are directory-only and use graph-backed loading because their cases combine
 several files or set a script ceiling; all other core directory cases keep the core subject.
+`core/docs/` holds the documentation comments of version 1.1: what `///` and `//!` lines are, what they document, where
+they are errors, and that version 1.0 does not read them. Its subgroup `core/docs/includes/` is directory-only and uses
+graph-backed loading, because its cases mix files of two versions.
 `core/quantity/roundtrip/` is directory-only as well and uses the save runner described under [Save](#save): its cases
 set quantities by count and pin the saved bytes, or save unedited quantity literals and pin that nothing changed.
 

@@ -1,0 +1,21 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+script {
+    use m::Seq as List;
+    use xini.prelude::Map as Dict;
+    use xini.prelude::Value as Any_;
+    use xini.prelude::u16 as Port;
+    fn own() -> List = List { n: 3 };
+    fn table(d: Dict<string, int>) -> int = d.len();
+    fn kind(v: Any_?) -> string = match v { Some(Any_::Int(_)) => "int", _ => "other" };
+    fn top() -> Port = Port::MAX;
+}
+k = 7
+[t]
+a = ${ own().n }
+b = ${ table(["a": 1, "b": 2]) }
+c = ${ kind(root.get("k")) }
+d = ${ top() }
+e = ${ m::own(m::Seq { n: 6 }) }
+f = ${ [1, 2].len() }

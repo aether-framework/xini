@@ -4,7 +4,7 @@ XINI is a configuration file format and language. A program that loads a XINI fi
 follows the includes that text names and, when both the file and the program agree, runs scripts contained in it. This
 policy says what XINI is designed to guarantee in that position, what it does not, and how to report a problem.
 
-The model below describes version `0.1.0`. The script host API and the isolation module are experimental in that
+The model below describes version `0.1.1`. The script host API and the isolation module are experimental in that
 version: their API can change, the rules below still apply to them.
 
 ---
@@ -126,7 +126,7 @@ The public key is in [`KEYS`](KEYS) at the root of this repository. It is the re
 
 ```bash
 gpg --keyserver keyserver.ubuntu.com --recv-keys 37B59B93DC756EE8
-gpg --verify xini-0.1.0.jar.asc xini-0.1.0.jar
+gpg --verify xini-0.1.1.jar.asc xini-0.1.1.jar
 ```
 
 Check the fingerprint against a source that is not this repository, such as the keyserver: whoever could replace a file

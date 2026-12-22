@@ -53,6 +53,7 @@ public final class XiniCodeSpace {
             .displayName("XINI")
             .explanationRequirement(ExplanationRequirement.ERRORS_AND_WARNINGS)
             .range(1, 99, "levels, lexical structure, entry syntax")
+            .range(100, 199, "documentation comments")
             .range(200, 249, "header and directive recognition")
             .range(1_000, 1_099, "values and literals")
             .range(1_100, 1_199, "types and conversion, quantity types")

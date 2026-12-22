@@ -16,8 +16,20 @@ change what is marked experimental; each such change is listed here with the ste
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.
 - IntelliJ IDEA lists the modules of the XINI library under *External Libraries*, where you can browse their sources.
+- IntelliJ IDEA shows the `///` comments in scripts and all documentation comments of the XINI library as formatted text,
+  with its own icon beside the comment, *Toggle Rendered View* and the setting *Render documentation comments*. Tags
+  such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
+- In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
+  `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
+  rendered view for both. A documentation that repeats the value of a `secret` key, in whatever spelling, is hidden and
+  the hover says so; the editor knows the secrets of the files of the loaded files only. Only web and mail addresses
+  become links, and an image is shown as a link.
+- Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
+  under *Color Scheme | XINI*.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
+- The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
+  `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
@@ -25,24 +37,69 @@ change what is marked experimental; each such change is listed here with the ste
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+- A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
+  definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
+  hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
+  of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
+
+📝 **Language**
+
+- Files with `#xini 1.1` can document themselves: `///` lines describe the key, section, unit, unit member, script
+  function or `#define` below them, and `//!` lines in the header describe the file. They change no value. Files with
+  `#xini 1` or `#xini 1.0` and plain INI files are read as before; the error `XINI0029` at such a line now also says
+  that documentation comments need `#xini 1.1`.
+- A `///` line that documents nothing is the error `XINI0100`, a `//!` line below the header, behind a `///` line or
+  inside an `#if` is `XINI0101`, and a `///` line above two unit members on one line is `XINI0102`.
+- The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
+  `///` lines go with it, whatever the comment policy says. The formatter leaves a unit list with a misplaced `///` line
+  as it is.
+
+- A key written with `secret` beside a section of the same path that is not secret, such as `secret db = 1` and `[db]`,
+  gets the new warning `XINI1306`, also across files and in files of every version: the keys of the section stay
+  readable in every export. Write `secret [db]` to mask them too. A build with `--werror` can fail because of it;
+  `-A secret-key-section` switches it off.
 
 📜 **Scripts**
 
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.
-- Nothing else changes with `#xini 1.1`. Interpolating a list, a struct or another value without a text form is still an
-  error, and so are the forms of the standard library files: `#[...]` attributes, `where` clauses, generic
-  declarations and declarations without a body.
+- A file with `#xini 1.1` may use the names of built-in functions and of `Some`, `None`, `Ok` and `Err` for its own
+  functions, constants and imports. The own name wins in the whole file, and `xini.prelude::clamp(x, 1, 8)` always means
+  the built-in function. `use xini.prelude::clamp as limit;` gives it another name.
+  - A name that a file both declares and imports is the error `XINI2203` at the `use`; rename the import with `as`.
+  - An own `assert`, `fail`, `todo` or `unreachable` gets the new warning `XINI2814`. Silence it with
+    `@allow("shadowed-check")` before the item or with `-A shadowed-check` on the command line.
+  - In a file with `#xini 1` or `#xini 1.0` such a declaration is still `XINI2203`, now with the help to raise the
+    header, and `xini.prelude::` is the new error `XINI0008`.
+  - The same holds for types: a struct, an enum, an alias or an import may be named `List`, `Map`, `Result`, `Section`
+    or `Value` in a script, and `xini.prelude::List<int>` always means the built-in type. The names of the primitive
+    types, such as `int` and `string`, stay reserved.
+  - The types of keys follow the same rule, also when the scripts of the file do not run. Beside an own `List`, the key
+    `ports: List<int>` is the error `XINI1101`; write `ports: xini.prelude::List<int>`. A `unit` may have one of the
+    five names too.
+  - Messages, edits through the Java API and exports write `xini.prelude::List<int>` where the plain name means a type
+    of the file. Such an export has the header `#xini 1.1`. When two types of one name come from two files, the message
+    of `XINI2301` says which file declares which. At a key whose own type cannot stand there, `XINI1100` has the help to
+    write `xini.prelude::List` or `xini.prelude::Map` for the built-in type.
+  - A unit that the file declares wins over an imported one with the same name. Two units of the file with the same name
+    are still ambiguous.
+- Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
+  forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
+  without a body.
 - The symbol `xini.minor` is `1` in a file with `#xini 1.1`, so `#if xini.minor >= 1` changes its result when you
   raise the header.
 - A flattened export with `Computed.SOURCE` writes `#xini 1.1` when a script text comes from such a file. It refuses
   with `XINI4106` a script that reads `xini.minor` when the written header names another minor version, and a script
-  whose `type_name()` names a type of a module, because the export writes no module name.
-- Experimental API: `XiniFile.versionMinor()` and `ExportDocument.versionMinor()` give the minor version. A new
-  variant `ScriptReference.Minor` breaks an exhaustive `switch` over `ScriptReference`; add a case for it, which
-  compares its `minor()` with the minor version of the file you write.
+  whose `type_name()` names a type of a module, because the export writes no module name. It refuses a script that
+  writes `List`, `Map`, `Result`, `Section` or `Value` without its path as a type when the written file declares a unit
+  with that name; a word in a string or a comment, a key of that name and `xini.prelude::List` are fine.
+- Experimental API: `XiniFile.versionMinor()` and `ExportDocument.versionMinor()` give the minor version. The new
+  variants `ScriptReference.Minor` and `ScriptReference.BuiltInType` break an exhaustive `switch` over
+  `ScriptReference`; add a case for each. `Minor` compares its `minor()` with the minor version of the file you write;
+  `BuiltInType` names a built-in type that the script writes without its path, which the written file must not hide
+  with a unit of the same name. `CheckType.isPrimitiveName` and `CheckType.name(Function, Predicate)` are experimental.
   
 ### 🐛 Fixed
 
@@ -64,6 +121,18 @@ change what is marked experimental; each such change is listed here with the ste
 - An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
   whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
   normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.
+
+## [0.1.1] - 2026-12-22
+
+### 🔒 Security
+
+- When a configuration file with a mistake in it failed to load, an error message could show the value of a `secret`
+  key in the library, on the command line and in the editors. Please upgrade from 0.1.0. If the error output of a
+  failed load was logged or shared, check it for secret values and replace those you find.
+- To close this, messages of a failed load are shorter more often than before: when any of its files contains the word
+  `secret` or one spelled much like it, even in a comment, or has an unknown modifier, the load shows only the place and
+  a fixed text for each code. This rule reduces what a failed load can show; it cannot promise that no message ever
+  shows a secret value, so keep treating error output of configuration files with care.
 
 ## [0.1.0] - 2026-12-18
 
@@ -120,5 +189,6 @@ command-line tool and the editor support that go with it.
 - A key whose script uses something declared with `extern` cannot be exported as source text; its value can.
 - With isolated scripts, a change to a large configuration with many checks can take several seconds.
 
-[Unreleased]: https://github.com/aether-framework/xini/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/aether-framework/xini/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/aether-framework/xini/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aether-framework/xini/releases/tag/v0.1.0

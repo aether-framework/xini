@@ -148,7 +148,7 @@ public final class NameableQuantities {
      */
     @Nullable
     @Contract(pure = true)
-    Module module(@NotNull final ModuleName name) {
+    public Module module(@NotNull final ModuleName name) {
         return this.modules.get(Objects.requireNonNull(name, "name"));
     }
 

@@ -3,6 +3,8 @@
 //! Conversions between number types.
 //!
 //! XINI never converts a number on its own. The target type is written at the call: `n.to<long>()`.
+//!
+//! @author Erik Pförtner
 
 script {
     impl<T: numeric> T {

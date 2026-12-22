@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! Lengths of time.
+//!
+//! A duration is written with its unit, such as `1h30min` in a value or `30.s` in a script. It has a fixed length;
+//! days, months and years of the calendar are a `period`. A calculation that leaves the range traps with `XINI3001`.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A length of time, counted in nanoseconds in a signed 64-bit number. It can be negative.

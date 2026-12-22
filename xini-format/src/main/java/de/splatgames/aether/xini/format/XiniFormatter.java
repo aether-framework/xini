@@ -175,7 +175,8 @@ public final class XiniFormatter {
      * Detects, parses and formats one source unit with cooperative cancellation.
      *
      * <p>Level detection uses {@link XiniFormatOptions#forcedLevel()} first, then a marker and the source name. Parsing
-     * uses {@link XiniFormatOptions#parseOptions()}; script forms are formatted when those options structure them.
+     * uses {@link XiniFormatOptions#parseOptions()} with the version of the marker; script forms are
+     * formatted when those options structure them.
      *
      * @param unit complete materialized source unit
      * @param cancellation token checked throughout proportional work
@@ -188,9 +189,10 @@ public final class XiniFormatter {
         Objects.requireNonNull(unit, "unit");
         Objects.requireNonNull(cancellation, "cancellation");
         cancellation.checkCancelled();
-        final XiniLevel level = XiniLanguage.detectLevel(
-                unit.text(), this.options.forcedLevel(), unit.name()).level();
-        final XiniParse parse = XiniLanguage.of(level, this.options.parseOptions()).parse(unit, cancellation);
+        final LevelDetection detection = XiniLanguage.detectLevel(
+                unit.text(), this.options.forcedLevel(), unit.name());
+        final XiniParse parse = XiniLanguage.of(detection.level(),
+                this.options.parseOptions().forVersion(detection)).parse(unit, cancellation);
         return this.format(parse, cancellation);
     }
 

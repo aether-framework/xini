@@ -84,6 +84,7 @@ class CheckSecretTest {
         fixtures.put("astral.xini", "#xini 1\nsecret s: int = \uD83D\uDE00" + MARKER + "\uD83D\uDE00\n");
         fixtures.put("script.xini", "#xini 1\n#scripts allow\nsecret k = ${ \"" + MARKER + "\" + 1 }\n");
         fixtures.put("typed.xini", "#xini 1\n#scripts allow\nsecret k: int = ${ \"" + MARKER + "\" }\n");
+        fixtures.put("doc.xini", "#xini 1.1\n/// pw " + MARKER + "\n\nsecret token = " + MARKER + "\n");
         for (final Map.Entry<String, String> fixture : fixtures.entrySet()) {
             Files.writeString(directory.resolve(fixture.getKey()), fixture.getValue());
         }
@@ -108,7 +109,7 @@ class CheckSecretTest {
             }
         }
         // The script fixtures only warn that their scripts will not run; the warning's line holds the secret.
-        assertThat(checked).hasSize(8 * FORMS.size()).allMatch(entry -> !entry.endsWith(" 0")
+        assertThat(checked).hasSize(9 * FORMS.size()).allMatch(entry -> !entry.endsWith(" 0")
                 || entry.contains("--print-plan") || entry.startsWith("script.xini ")
                 || entry.startsWith("typed.xini "));
     }

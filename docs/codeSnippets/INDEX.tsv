@@ -395,6 +395,7 @@ samples/lg-lexical-attribute-in-section-expected.txt	sample	xini-conformance/src
 samples/lg-lexical-attribute-in-section.xini	sample	xini-conformance/src/test/resources/conformance/core/reserved/xini.diagnostics.corpus#attribute-in-section	85	4	7
 samples/lg-lexical-banner-example-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/strings/text-blocks.values.corpus#banner-example	96	1	71
 samples/lg-lexical-banner-example.xini	sample	xini-conformance/src/test/resources/conformance/core/strings/text-blocks.values.corpus#banner-example	89	6	14
+samples/lg-lexical-documented-file.xini	sample	xini-conformance/src/test/resources/conformance/core/docs/file.entries.corpus#documented-file	28	5	35
 samples/lg-lexical-hash-first-with-comment-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/lexical/inline-comments.entries.corpus#hash-first-with-comment	40	1	22
 samples/lg-lexical-hash-first-with-comment.xini	sample	xini-conformance/src/test/resources/conformance/core/lexical/inline-comments.entries.corpus#hash-first-with-comment	37	2	21
 samples/lg-lexical-pattern-example-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/strings/raw-text-blocks.values.corpus#pattern-example	95	1	82
@@ -407,6 +408,7 @@ samples/lg-modifiers-read-only-refused-expected.txt	sample	xini-conformance/src/
 samples/lg-modifiers-read-only-refused.xini	sample	xini-conformance/src/test/resources/conformance/save/read-only-refused/input.xini	1	2	15
 samples/lg-modifiers-recognition-02-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/modifiers/syntax/recognition.entries.corpus#recognition-02	16	1	30
 samples/lg-modifiers-recognition-02.xini	sample	xini-conformance/src/test/resources/conformance/core/modifiers/syntax/recognition.entries.corpus#recognition-02	13	2	30
+samples/lg-modifiers-secret-key.xini	sample	xini-conformance/src/test/resources/conformance/core/modifiers/sections/secret-key.diagnostics.corpus#map-and-section	5	4	19
 samples/lg-modifiers-sticky-base.xini	sample	xini-conformance/src/test/resources/conformance/core/modifiers/files/sticky-not-restated/base.xini	1	2	33
 samples/lg-modifiers-sticky-expected.txt	sample	xini-conformance/src/test/resources/conformance/core/modifiers/files/sticky-not-restated/expected.merged	1	1	55
 samples/lg-modifiers-sticky-input.xini	sample	xini-conformance/src/test/resources/conformance/core/modifiers/files/sticky-not-restated/input.xini	1	3	20
@@ -478,6 +480,8 @@ samples/lg-script-syntax-c09-minus-expected.txt	sample	xini-conformance/src/test
 samples/lg-script-syntax-c09-minus.xini	sample	xini-conformance/src/test/resources/conformance/script/lexing/conflicts.diagnostics.corpus#c09-minus	110	4	22
 samples/lg-script-syntax-larger-expression-deny-expected.txt	sample	xini-conformance/src/test/resources/conformance/script/lexing/symbol-references.diagnostics.corpus#larger-expression-deny	103	1	20
 samples/lg-script-syntax-larger-expression-deny.xini	sample	xini-conformance/src/test/resources/conformance/script/lexing/symbol-references.diagnostics.corpus#larger-expression-deny	97	5	31
+samples/lg-script-syntax-library-names-expected.txt	sample	xini-conformance/src/test/resources/conformance/prelude/names/path.results.corpus#beside-own-names	70	2	11
+samples/lg-script-syntax-library-names.xini	sample	xini-conformance/src/test/resources/conformance/prelude/names/path.results.corpus#beside-own-names	60	9	89
 samples/lg-script-syntax-line-body-continuation-expected.txt	sample	xini-conformance/src/test/resources/conformance/script/lexing/region-ends.diagnostics.corpus#line-body-continuation	94	3	20
 samples/lg-script-syntax-line-body-continuation.xini	sample	xini-conformance/src/test/resources/conformance/script/lexing/region-ends.diagnostics.corpus#line-body-continuation	89	4	23
 samples/lg-script-syntax-section-example.xini	sample	xini-conformance/src/test/resources/conformance/script/lexing/computed-values.diagnostics.corpus#section-example	113	12	62

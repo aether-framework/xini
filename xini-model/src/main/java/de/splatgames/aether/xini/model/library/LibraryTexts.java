@@ -27,6 +27,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The texts that declare everything XINI supplies itself: the prelude and the capability modules.
@@ -52,6 +54,13 @@ public final class LibraryTexts {
      */
     @NotNull
     private static final Map<ResourceId, LibraryPart> BY_RESOURCE = byResource(PARTS);
+
+    /**
+     * Stage mark of a whole module, on a line of its own.
+     */
+    @NotNull
+    private static final Pattern MODULE_STABLE =
+            Pattern.compile("(?m)^#!\\[stable\\(version = \"1\\.([0-9]{1,4})\"\\)]$");
 
     /**
      * Rejects instantiation.
@@ -87,6 +96,37 @@ public final class LibraryTexts {
     @Contract(pure = true)
     public static LibraryPart find(@NotNull final ResourceId resource) {
         return BY_RESOURCE.get(Objects.requireNonNull(resource, "resource"));
+    }
+
+    /**
+     * Returns the language version that introduced the module of a part.
+     *
+     * <p>The stage mark {@code #![stable(version = "1.N")]} states it once, in the first part of the module.
+     *
+     * @param part part of a library module
+     * @return the minor number of the XINI 1 version, {@code 0} when the module has no part here or no stage mark
+     * @throws NullPointerException if {@code part} is {@code null}
+     */
+    @Contract(pure = true)
+    public static int moduleMinor(@NotNull final LibraryPart part) {
+        return moduleMinor(PARTS, Objects.requireNonNull(part, "part"));
+    }
+
+    /**
+     * Returns the language version that introduced the module of a part, for a given list of parts.
+     *
+     * @param parts parts to search, the first part of each module before its others
+     * @param part part of a module
+     * @return the minor number of the XINI 1 version, {@code 0} when the module has no part here or no stage mark
+     */
+    static int moduleMinor(@NotNull final List<LibraryPart> parts, @NotNull final LibraryPart part) {
+        for (final LibraryPart each : parts) {
+            if (each.module().equals(part.module())) {
+                final Matcher mark = MODULE_STABLE.matcher(each.text());
+                return mark.find() ? Integer.parseInt(mark.group(1)) : 0;
+            }
+        }
+        return 0;
     }
 
     /**

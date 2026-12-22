@@ -431,7 +431,15 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a new binding whose name looks like a variant of an enum.
      */
     BINDING_LOOKS_LIKE_VARIANT(CodeSpec.of("XINI2811", Severity.WARNING, "binding that looks like a variant",
-            "{name} binds a new variable; a variant is written {path}"));
+            "{name} binds a new variable; a variant is written {path}")),
+    /**
+     * Reports a name of the file that hides one of the functions that check a program.
+     *
+     * @since 0.2.0
+     */
+    CHECK_FUNCTION_HIDDEN(CodeSpec.of("XINI2814", Severity.WARNING, "name that hides a check function",
+            "{name} hides the check function {path}"),
+            new LintInfo("shadowed-check", LintLevel.WARN, null));
 
     /**
 
