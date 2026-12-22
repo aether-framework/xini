@@ -262,10 +262,13 @@ public final class SecretSummaries {
      * @param text raw text of one file
      * @param cancellation cooperative cancellation token
      * @return whether the text holds such a word
+     * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      * @since 0.1.1
      */
-    private static boolean mentionsSecret(@NotNull final String text, @NotNull final Cancellation cancellation) {
+    public static boolean mentionsSecret(@NotNull final String text, @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(cancellation, "cancellation");
         final StringBuilder word = new StringBuilder();
         int piece = 0;
         int nextPoll = 0;
