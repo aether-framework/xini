@@ -87,6 +87,11 @@ final class KeyOverridesRequest {
     private static final Duration BUDGET = Duration.ofSeconds(3);
 
     /**
+     * Places in one answer after which the remaining keys are left out, so that a message stays small.
+     */
+    private static final int MAX_PLACES = 10_000;
+
+    /**
      * The search for including files, which remembers what it read.
      */
     @NotNull
@@ -257,8 +262,13 @@ final class KeyOverridesRequest {
         @NotNull
         private KeyOverridesCodec.Answer answer(@NotNull final KeyOverrides relations) {
             final List<KeyOverridesCodec.Key> keys = new ArrayList<>();
+            int places = 0;
             for (final KeyOverrides.Key key : relations.keys()) {
                 this.context.cancellation().checkCancelled();
+                places += key.overrides().size() + key.overriddenBy().size();
+                if (places > MAX_PLACES) {
+                    return new KeyOverridesCodec.Answer(false, keys);
+                }
                 keys.add(new KeyOverridesCodec.Key(key.name(), this.location(key.range()).range(),
                         this.locations(key.overrides()), this.locations(key.overriddenBy())));
             }

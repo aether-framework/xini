@@ -52,6 +52,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -306,6 +307,29 @@ final class KeyOverridesRequestTest {
                 assertThat(answer.keys()).singleElement().satisfies(
                         key -> assertThat(key.overriddenBy()).hasSize(20).doesNotHaveDuplicates());
             }
+        }
+    }
+
+    @Test
+    @DisplayName("ten thousand places are complete, the keys beyond them are cut and reported")
+    void placeBound() throws IOException {
+        final String keys = IntStream.range(0, 1_000).mapToObj(index -> "k" + index + " = 1\n")
+                .collect(Collectors.joining());
+        for (int index = 0; index < 10; index++) {
+            this.write("top" + index + ".xini", HEAD + "#include 'base.xini'\n" + keys);
+        }
+        try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+            client.open(this.uri("base.xini"), "xini", HEAD + keys);
+            final KeyOverridesCodec.Answer whole = KeyOverridesCodec.ANSWER.decode(
+                    client.request(METHOD, this.params("base.xini")));
+            assertThat(whole.complete()).isTrue();
+            assertThat(whole.keys()).hasSize(1_000);
+
+            client.open(this.uri("one.xini"), "xini", HEAD + "#include 'base.xini'\nk0 = 1\n");
+            final KeyOverridesCodec.Answer cut = KeyOverridesCodec.ANSWER.decode(
+                    client.request(METHOD, this.params("base.xini")));
+            assertThat(cut.complete()).isFalse();
+            assertThat(cut.keys()).hasSize(999);
         }
     }
 
