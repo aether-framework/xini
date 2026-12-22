@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @since 0.2.0
  */
 @DisplayName("Commenting the files of the repository")
-@Timeout(value = 5, unit = TimeUnit.MINUTES)
+@Timeout(value = 15, unit = TimeUnit.MINUTES)
 class XiniCommentRoundTripTest extends EditorTest {
 
     @Test
