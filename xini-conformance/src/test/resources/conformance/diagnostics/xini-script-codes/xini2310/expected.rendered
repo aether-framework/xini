@@ -3,3 +3,5 @@ error[XINI2310]: struct `P` has no field `y`
   |
 4 | v = ${ P { y: 1 } }
   |            ^
+  |
+  | = help: missing: `x`
