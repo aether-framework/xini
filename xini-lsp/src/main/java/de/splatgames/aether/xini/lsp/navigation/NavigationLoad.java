@@ -40,8 +40,10 @@ import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.DeclarationChain;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.script.ScriptSyntax;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
@@ -59,9 +61,11 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * One load of a provider call with the site indexes of the files it read.
@@ -319,6 +323,49 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Locates the last part of the name of a declared key.
+     *
+     * @param declaration a declaration of the load
+     * @return the host range of the last part, with its quotes; {@code null} when the key is no name site of its file
+     *         or cannot be placed
+     */
+    @Nullable
+    FileRange lastName(@NotNull final Declaration declaration) {
+        final Span key = declaration.keySpan();
+        final SiteIndex index = this.index(declaration.resource());
+        final XiniDocument read = index.document();
+        if (read == null || !index.isName(key)) {
+            return null;
+        }
+        final SyntaxToken last = key.isEmpty() ? null
+                : read.syntax().root().tokenAtOffset(key.end() - 1).preferRight();
+        final int start = last == null ? key.start() : Math.max(key.start(), last.range().start());
+        return this.load.locate(new Span(key.unit(), start, key.end()));
+    }
+
+    /**
+     * Reports whether a name of a file can be the rest of a secret value.
+     *
+     * <p>In a file with a syntax error an open quote or bracket can swallow a {@code secret} modifier, and a part of
+     * the value then stands where a key is expected. No token of the file tells, so every word like {@code secret}
+     * in its text counts.
+     *
+     * @param file a file of the load
+     * @return whether no name of the file may be shown; {@code false} when the load did not read the file
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean hidesNames(@NotNull final ResourceId file) {
+        Boolean hidden = this.indexes.hidden.get(file);
+        if (hidden == null) {
+            final XiniDocument read = this.load.graph().find(file);
+            hidden = read != null && SecretSummaries.mentionsSecret(read.text(), this.cancellation())
+                    && !BrokenElements.syntaxErrors(this.load, file, read).isEmpty();
+            this.indexes.hidden.put(file, hidden);
+        }
+        return hidden;
+    }
+
+    /**
      * Locates the start of a file of the load.
      *
      * @param file a file of the load
@@ -373,6 +420,32 @@ final class NavigationLoad implements AutoCloseable {
             }
         }
         return List.of();
+    }
+
+    /**
+     * Returns the occurrences of a key that override one another, in ascending rank.
+     *
+     * <p>A file whose definition the override rules refuse takes no part, with none of its occurrences.
+     *
+     * @param path the key path
+     * @return the occurrences of the accepted files; {@code local} definitions are not among them
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    List<Declaration> overriding(@NotNull final XiniPath path) {
+        final DeclarationChain chain = this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN,
+                new KeyRef(this.load.key(), path));
+        if (chain.refused().isEmpty()) {
+            return chain.occurrences();
+        }
+        final Set<ResourceId> refused = new HashSet<>();
+        for (final Declaration declaration : chain.refused()) {
+            refused.add(declaration.resource());
+        }
+        return chain.occurrences().stream()
+                .filter(occurrence -> !refused.contains(occurrence.resource()))
+                .toList();
     }
 
     /**
@@ -778,6 +851,11 @@ final class NavigationLoad implements AutoCloseable {
          * The elements with a syntax error by file.
          */
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
+
+        /**
+         * Whether the names of a file may not be shown, by file.
+         */
+        private final Map<ResourceId, Boolean> hidden = new HashMap<>();
 
         /**
          * The secret values of all files, or {@code null} until they are asked for.
