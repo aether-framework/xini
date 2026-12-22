@@ -207,7 +207,8 @@ final class SecretMarkerTest {
     void derivedFromSecretIsSummarised() {
         final List<String> files = List.of(DERIVED);
         assertThat(published(files)).allSatisfy(SecretMarkerTest::assertNoWindow)
-                .contains("script that hides a secret it reads");
+                .contains("script that hides a secret it reads\n"
+                        + "note: some messages are shortened, because this file may contain a secret");
         assertThat(analysed(files)).allSatisfy(SecretMarkerTest::assertNoWindow);
 
         final List<String> raw = new ArrayList<>();

@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.conformance;
 import com.code_intelligence.jazzer.junit.FuzzTest;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
@@ -90,6 +91,18 @@ class SecretRedactionFuzzTest {
         }
         if (!result.hasErrors()) {
             assertRevealingKeys(generated.marker(), result.config(), generated.revealingKeys());
+        }
+        assertReportTellsNothing(generated);
+    }
+
+    @Test
+    @DisplayName("the report of a failed load is the same for a longer secret and for one that somebody guessed")
+    void reportDoesNotDependOnTheSecret() {
+        final java.util.Random random = new java.util.Random(17L);
+        for (int index = 0; index < 300; index++) {
+            final byte[] data = new byte[64];
+            random.nextBytes(data);
+            assertReportTellsNothing(generate(data));
         }
     }
 
@@ -364,6 +377,53 @@ class SecretRedactionFuzzTest {
     @NotNull
     private static String path(@NotNull final String section, @NotNull final String key) {
         return section.isEmpty() ? key : section + '.' + key;
+    }
+
+    /**
+     * Compares what is shown of a failed load when only its secret changes.
+     *
+     * <p>A guess is written as a key into another section, where a report could treat it as a known word.
+     *
+     * @param generated generated case
+     * @throws AssertionError if a report differs
+     */
+    private static void assertReportTellsNothing(@NotNull final GeneratedCase generated) {
+        final String marker = generated.marker();
+        final String shown = failed(generated.input(), generated.base(), "other");
+        final String longer = failed(generated.input().replace(marker, marker + marker),
+                generated.base().replace(marker, marker + marker), "other");
+        if (!longer.equals(shown)) {
+            throw new AssertionError("the report tells how long the secret is\n" + shown + "\n<>\n" + longer);
+        }
+        final String guessed = failed(generated.input(), generated.base(), marker);
+        if (!guessed.equals(shown)) {
+            throw new AssertionError("the report confirms a guess\n" + shown + "\n<>\n" + guessed);
+        }
+    }
+
+    /**
+     * Lets a generated load fail and shows it with the library and the editor.
+     *
+     * @param input text of the root file
+     * @param base text of the other file
+     * @param name key in a section of its own
+     * @return the report, every diagnostic and what the editor publishes
+     */
+    @NotNull
+    private static String failed(@NotNull final String input, @NotNull final String base, @NotNull final String name) {
+        final String text = input + "\n[free]\n" + name + " = 1\n[open]\nport: Portt = 5\n";
+        final XiniLoadResult result = Xini.tryLoad(XiniSource.memory(XiniMemoryFiles.create()
+                .putBytes("input.xini", text.getBytes(StandardCharsets.UTF_8))
+                .putBytes("base.xini", base.getBytes(StandardCharsets.UTF_8)), "input.xini"));
+        assertThat(result.hasErrors()).isTrue();
+        final StringBuilder shown = new StringBuilder(result.render());
+        for (final XiniDiagnostic diagnostic : result.diagnostics()) {
+            shown.append('\n').append(String.join(" ", diagnostic.code(), String.valueOf(diagnostic.file()),
+                    diagnostic.line() + ":" + diagnostic.column(),
+                    diagnostic.endLine() + ":" + diagnostic.endColumn(), diagnostic.message(),
+                    String.valueOf(diagnostic.help()), String.valueOf(diagnostic.sourceLine())));
+        }
+        return shown.append('\n').append(ToolViews.editor("input.xini", text)).toString();
     }
 
     /**

@@ -20,11 +20,10 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
-import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
-import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
@@ -34,7 +33,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
-import de.splatgames.aether.xini.model.secret.SecretSummaries;
+import de.splatgames.aether.xini.model.secret.SecretJudge;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -70,17 +69,16 @@ import java.util.Set;
  * <p>Five things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
  * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
  * of the host that will load the file, and a configuration is not wrong because the editor lacks them; symbols set in
- * the editor settings (see {@link EditorSymbols}) are seen. When one of the diagnostics of the check fails it, hidden
- * ones included, and a file of the load holds the word {@code secret} or one close to it, or a modifier is unknown or
- * reserved, every shown diagnostic of the check is published in the summary form of {@link SecretSummaries}, the rule
- * the library applies when it renders such a load, because a message can quote secret text that no mask of the source
- * covers. The body of every branch not taken in the root document is one {@code XINI7200} hint tagged
+ * the editor settings (see {@link EditorSymbols}) are seen. When the check may contain a secret that nobody can
+ * delimit, {@link SecretJudge} decides what is published of each diagnostic, from all diagnostics of the check, hidden
+ * ones included. The library shows such a load with the same judge, and each shortened diagnostic ends with its note.
+ * The body of every branch not taken in the root document is one {@code XINI7200} hint tagged
  * {@link DiagnosticTag#UNNECESSARY}, which clients grey. A name in the root document that nothing uses is greyed by one
- * {@code XINI7202} hint with the same tag, unless the document has an error or the check is summarised. And one check
+ * {@code XINI7202} hint with the same tag, unless the document has an error or the check is shortened. And one check
  * publishes at most {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first, followed by one {@code XINI7201} at
  * the start of the root that counts the rest, over every file of the check.
  *
- * <p>Each open file is checked as its own root: a {@code secret} written by a root summarises the diagnostics of that
+ * <p>Each open file is checked as its own root: a {@code secret} written by a root shortens the diagnostics of that
  * root's check, but not the check of an included file that is open too, which publishes what a load of that file alone
  * would report. The client already holds the text of every open file.
  *
@@ -111,12 +109,6 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      * server's own limit per published file still applies on top of it.
      */
     public static final int MAX_DIAGNOSTICS = 1_000;
-
-    /**
-     * Message of an uncoded diagnostic in a check whose diagnostics are shown as summaries.
-     */
-    @NotNull
-    private static final String UNCODED_SUMMARY = "internal error";
 
     /**
      * Number of diagnostics between cancellation polls.
@@ -174,14 +166,16 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
             }
         }
         final List<Diagnostic> shown;
-        if (SecretSummaries.summarise(load.graph(), DiagnosticList.of(new ArrayList<>(collected)), cancellation)) {
+        final SecretJudge judge = SecretJudge.of(load.graph(), DiagnosticList.of(new ArrayList<>(collected)),
+                cancellation);
+        if (judge.shortens()) {
             shown = new ArrayList<>(filtered.size());
             count = 0;
             for (final Diagnostic diagnostic : filtered) {
                 if (count++ % POLL_INTERVAL == 0) {
                     cancellation.checkCancelled();
                 }
-                shown.add(summary(diagnostic));
+                shown.add(judged(judge, diagnostic));
             }
             shown.addAll(inactiveHints(load));
         } else {
@@ -343,25 +337,19 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
     }
 
     /**
-     * Returns one diagnostic of a failed check that may hold a secret, in summary form.
+     * Returns what is published of one diagnostic of a check that may contain a secret.
      *
-     * <p>A coded diagnostic gets the form the library gives it when it renders such a load. An uncoded one, a defect
-     * report of the framework, keeps only its severity, its label spans and a fixed message.
+     * <p>A client shows each diagnostic on its own, so each shortened one ends with the note that a report of the
+     * library has once.
      *
+     * @param judge judge of the check
      * @param diagnostic filtered diagnostic of the check
-     * @return the summary diagnostic
+     * @return its safe form
      */
     @NotNull
-    private static Diagnostic summary(@NotNull final Diagnostic diagnostic) {
-        final DiagnosticCode code = diagnostic.code();
-        if (code != null) {
-            return SecretSummaries.summary(diagnostic, code);
-        }
-        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), Message.text(UNCODED_SUMMARY));
-        for (final Label label : diagnostic.labels()) {
-            Objects.requireNonNull(builder.label(new Label(
-                    label.span(), null, label.style())), "summary builder");
-        }
-        return builder.build();
+    private static Diagnostic judged(@NotNull final SecretJudge judge, @NotNull final Diagnostic diagnostic) {
+        final SecretJudge.Shown shown = judge.project(diagnostic, diagnostic.code());
+        final String note = shown.kept() ? null : judge.note();
+        return note == null ? shown.diagnostic() : shown.diagnostic().withNote(Note.note(note));
     }
 }

@@ -27,6 +27,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -117,6 +118,30 @@ public final class XiniHost {
                     sources == null ? SourceMap.create() : sources));
         }
         return result.toString();
+    }
+
+    /**
+     * Returns the note that closes a report with these diagnostics.
+     *
+     * <p>A load that may contain a secret shows shortened messages, and each report of it ends with one note that says
+     * so. {@link #render} leaves the note out, because it cannot know what the renderer writes.
+     *
+     * @param diagnostics facade diagnostics created by XINI in this process
+     * @return the text of the note, or {@code null} when no message is shortened
+     * @throws NullPointerException if {@code diagnostics} or an element is {@code null}
+     * @throws IllegalArgumentException if an element did not come from XINI or was deserialised
+     * @since 0.2.0
+     */
+    @Nullable
+    @ApiStatus.Internal
+    @Contract(pure = true)
+    public static String closingNote(@NotNull final List<XiniDiagnostic> diagnostics) {
+        for (final ShownDiagnostic diagnostic : shown(diagnostics)) {
+            if (diagnostic.note() != null) {
+                return diagnostic.note();
+            }
+        }
+        return null;
     }
 
     /**

@@ -16,12 +16,9 @@
 
 package de.splatgames.aether.xini.conformance;
 
-import de.splatgames.aether.nodes.diagnostic.Label;
-import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
-import de.splatgames.aether.xini.cli.XiniMain;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
@@ -124,6 +121,8 @@ class SwallowedSecretSweepTest {
             "#xini 1\nsecret\uFFFDpassword = \"@\"\n",
             "#xini 1\nsec\uFFFDret password = \"@\"\n",
             "#xini 1\ns\uFFFDc\uFFFDe\uFFFDret password = \"@\"\n",
+            "#xini 1\nsec\u200Bret\u200Bpassword = \"@\"\n",
+            "#xini 1\nse\u200Bcr\u200Bet\u200Bpassword = \"@\"\n",
             "#xini 1\n\u24E2\u24D4\u24D2\u24E1\u24D4\u24E3 password = \"@\"\n");
 
     /**
@@ -286,12 +285,9 @@ class SwallowedSecretSweepTest {
             checked++;
             Files.writeString(directory.resolve(ROOT), item.text());
             for (final String form : List.of("human", "json")) {
-                final StringBuilder out = new StringBuilder();
-                final StringBuilder err = new StringBuilder();
-                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
-                final String text = out + "\n" + err;
-                assertThat(text).as(form + " " + item.name()).contains("XINI");
-                if (SecretViews.containsWindow(text, SecretViews.MARKER)) {
+                final String printed = ToolViews.commandLine(directory, ROOT, form);
+                assertThat(printed).as(form + " " + item.name()).contains("XINI");
+                if (SecretViews.containsWindow(printed, SecretViews.MARKER)) {
                     leaks.putIfAbsent(form + " " + item.group(), item.name());
                 }
             }
@@ -310,7 +306,7 @@ class SwallowedSecretSweepTest {
             }
             try (EditorHost host = EditorHost.open("file:///" + ROOT, item.text())) {
                 for (final FileDiagnostic diagnostic : host.diagnostics()) {
-                    if (SecretViews.containsWindow(texts(diagnostic), SecretViews.MARKER)) {
+                    if (SecretViews.containsWindow(ToolViews.texts(diagnostic), SecretViews.MARKER)) {
                         leaks.putIfAbsent(item.group(), item.name() + " " + diagnostic.diagnostic().code());
                     }
                 }
@@ -332,16 +328,14 @@ class SwallowedSecretSweepTest {
             }
             Files.writeString(directory.resolve(ROOT), text);
             for (final String form : List.of("human", "json")) {
-                final StringBuilder out = new StringBuilder();
-                final StringBuilder err = new StringBuilder();
-                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
-                if (SecretViews.containsWindow(out + "\n" + err, SecretViews.MARKER)) {
+                final String printed = ToolViews.commandLine(directory, ROOT, form);
+                if (SecretViews.containsWindow(printed, SecretViews.MARKER)) {
                     leaks.add(form + " " + escape(shape));
                 }
             }
             try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
                 if (host.diagnostics().stream()
-                        .anyMatch(item -> SecretViews.containsWindow(texts(item), SecretViews.MARKER))) {
+                        .anyMatch(item -> SecretViews.containsWindow(ToolViews.texts(item), SecretViews.MARKER))) {
                     leaks.add("editor " + escape(shape));
                 }
             }
@@ -366,15 +360,13 @@ class SwallowedSecretSweepTest {
             }
             Files.write(directory.resolve(ROOT), bytes(text));
             for (final String form : List.of("human", "json")) {
-                final StringBuilder out = new StringBuilder();
-                final StringBuilder err = new StringBuilder();
-                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
-                if (shows(out + "\n" + err)) {
+                final String printed = ToolViews.commandLine(directory, ROOT, form);
+                if (shows(printed)) {
                     leaks.add(form + " " + escape(shape));
                 }
             }
             try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
-                if (host.diagnostics().stream().anyMatch(item -> shows(texts(item)))) {
+                if (host.diagnostics().stream().anyMatch(item -> shows(ToolViews.texts(item)))) {
                     leaks.add("editor " + escape(shape));
                 }
             }
@@ -441,14 +433,12 @@ class SwallowedSecretSweepTest {
             assertThat(result.render()).as(line).contains("unknown type `hunter2`", "port: hunter2 = 5");
 
             Files.writeString(directory.resolve(ROOT), text);
-            final StringBuilder out = new StringBuilder();
-            final StringBuilder err = new StringBuilder();
-            XiniMain.run(List.of("check", "--diagnostic-format", "human", ROOT), out, err, directory);
-            assertThat(out + "\n" + err).as(line).contains("unknown type `hunter2`", "port: hunter2 = 5");
+            final String printed = ToolViews.commandLine(directory, ROOT, "human");
+            assertThat(printed).as(line).contains("unknown type `hunter2`", "port: hunter2 = 5");
 
             try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
                 assertThat(host.diagnostics()).as(line)
-                        .anyMatch(item -> texts(item).contains("unknown type `hunter2`"));
+                        .anyMatch(item -> ToolViews.texts(item).contains("unknown type `hunter2`"));
             }
         }
     }
@@ -537,24 +527,6 @@ class SwallowedSecretSweepTest {
             }
         }
         return false;
-    }
-
-    /**
-     * Joins every text of one editor diagnostic.
-     *
-     * @param item editor diagnostic
-     * @return message, label messages, notes and suggestions
-     */
-    @NotNull
-    private static String texts(@NotNull final FileDiagnostic item) {
-        final StringBuilder text = new StringBuilder(item.diagnostic().message().toPlainString());
-        for (final Label label : item.diagnostic().labels()) {
-            text.append('\n').append(label.message() == null ? "" : label.message().toPlainString());
-        }
-        for (final Note note : item.diagnostic().notes()) {
-            text.append('\n').append(note.message().toPlainString());
-        }
-        return text.append('\n').append(item.diagnostic().suggestions()).toString();
     }
 
     /**

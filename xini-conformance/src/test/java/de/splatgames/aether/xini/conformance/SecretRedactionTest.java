@@ -127,6 +127,37 @@ final class SecretRedactionTest {
     }
 
     @Test
+    @DisplayName("a report without a shortened message has no note")
+    void reportWithoutShortenedMessageHasNoNote() {
+        assertThat(report("[socket]\nsecure = true\nport: Portt = 1\n"))
+                .contains("unknown type `Portt`").doesNotContain("note: some messages are shortened");
+        assertThat(report("secret k = 1\n")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the note comes once, behind the count of the messages left out")
+    void noteComesAfterTheCount() {
+        final XiniLoadResult result = Xini.tryLoad(XiniSource.text("input.xini",
+                "#xini 1\n" + "secret k = 1 = \"open\n".repeat(80)));
+        final String note = "note: some messages are shortened, because this file may contain a secret";
+
+        assertThat(result.render()).endsWith('\n' + note).containsOnlyOnce(note);
+        assertThatThrownBy(result::configOrThrow).message()
+                .endsWith(" more errors\n" + note).containsOnlyOnce(note);
+    }
+
+    /**
+     * Loads one file and renders its report.
+     *
+     * @param text text below the header line
+     * @return the report
+     */
+    @NotNull
+    private static String report(@NotNull final String text) {
+        return Xini.tryLoad(XiniSource.text("input.xini", "#xini 1\n" + text)).render();
+    }
+
+    @Test
     @DisplayName("the oracle finds a partial marker")
     void oracleFindsAPieceOfTheMarker() {
         assertThat(SecretViews.containsWindow(

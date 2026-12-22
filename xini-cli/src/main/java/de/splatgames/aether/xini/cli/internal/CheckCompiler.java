@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.cli.internal;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.CodeRegistry;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
@@ -30,9 +31,10 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
-import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.audit.XiniAudit;
 import de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes;
+import de.splatgames.aether.xini.host.XiniHost;
+import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -151,7 +153,8 @@ final class CheckCompiler {
      *
      * <p>Every file a diagnostic names is shown relative to the working directory, with control and format characters
      * replaced, so a file name cannot break a report line or reorder it; the conversion keeps each
-     * diagnostic's severity and its already masked message. Cancellation is observed between diagnostics.
+     * diagnostic's severity and its already masked message. The note about shortened messages is a note of the last
+     * diagnostic, so it stands once. Cancellation is observed between diagnostics.
      *
      * @param context active job context
      * @param working absolute working directory of the run
@@ -171,11 +174,13 @@ final class CheckCompiler {
                     return name == null ? null : CliText.clean(name);
                 }, CheckCompiler::realText);
         final CodeRegistry registry = CliCodes.registry();
-        for (final XiniDiagnostic diagnostic : diagnostics) {
+        final String note = XiniHost.closingNote(diagnostics);
+        for (int index = 0; index < diagnostics.size(); index++) {
             context.cancellation().checkCancelled();
-            final String help = diagnostic.help();
-            context.diagnostics().emit(convert(diagnostic, shown.span(diagnostic), registry,
-                    diagnostic.message(), help));
+            final XiniDiagnostic diagnostic = diagnostics.get(index);
+            final Diagnostic converted = convert(diagnostic, shown.span(diagnostic), registry);
+            context.diagnostics().emit(note == null || index < diagnostics.size() - 1 ? converted
+                    : converted.withNote(Note.note(note)));
         }
     }
 
@@ -266,26 +271,6 @@ final class CheckCompiler {
     static Diagnostic convert(@NotNull final XiniDiagnostic diagnostic,
                               @Nullable final Span span,
                               @NotNull final CodeRegistry registry) {
-        return convert(diagnostic, span, registry, diagnostic.message(), diagnostic.help());
-    }
-
-    /**
-     * Converts one facade diagnostic with the texts to present.
-     *
-     * @param diagnostic facade diagnostic
-     * @param span synthetic position, or {@code null} for no label
-     * @param registry codes the command line knows
-     * @param text message to present
-     * @param helpText help to present, or {@code null}
-     * @return converted diagnostic
-     */
-    @NotNull
-    @SuppressWarnings("CheckReturnValue")
-    private static Diagnostic convert(@NotNull final XiniDiagnostic diagnostic,
-                                      @Nullable final Span span,
-                                      @NotNull final CodeRegistry registry,
-                                      @NotNull final String text,
-                                      @Nullable final String helpText) {
         final Severity severity = switch (diagnostic.severity()) {
             case ERROR -> Severity.ERROR;
             case WARNING -> Severity.WARNING;
@@ -298,12 +283,13 @@ final class CheckCompiler {
             final XiniCliCodes fallback = severity == Severity.ERROR || severity == Severity.BUG
                     ? XiniCliCodes.UNKNOWN_ERROR_CODE : XiniCliCodes.UNKNOWN_WARNING_CODE;
             builder = Diagnostic.builder(severity, fallback.message(
-                    Arg.code("code", diagnostic.code()), Arg.text("message", text))).code(fallback);
+                    Arg.code("code", diagnostic.code()), Arg.text("message", diagnostic.message()))).code(fallback);
         } else {
-            builder = Diagnostic.builder(severity, Message.text(text)).code(code);
+            builder = Diagnostic.builder(severity, Message.text(diagnostic.message())).code(code);
         }
-        if (helpText != null) {
-            for (final String line : helpText.lines().toList()) {
+        final String help = diagnostic.help();
+        if (help != null) {
+            for (final String line : help.lines().toList()) {
                 builder.help(line);
             }
         }

@@ -78,7 +78,7 @@ class RenderPlanTest {
         final LoadOutcome outcome = load("secret.xini", "#xini 1\nsecret k \"hunter2\"\n");
         assertAll(
                 () -> assertThat(outcome.isLoaded()).isFalse(),
-                () -> assertThat(outcome.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
+                () -> assertThat(outcome.failure().plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED),
                 () -> assertThat(outcome.failure().shown()).allSatisfy(diagnostic ->
                         assertThat(diagnostic.message()).isEqualTo(diagnostic.source().code().summary())));
     }
@@ -149,10 +149,10 @@ class RenderPlanTest {
         final LoadOutcome key = load("key.xini", "#xini 1\nsecret = value\n = invalid\n");
         final LoadOutcome ini = load("legacy.ini", "secret k = value\n = invalid\n");
         assertAll(
-                () -> assertThat(modifier.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
+                () -> assertThat(modifier.failure().plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED),
                 () -> assertThat(client.failure().plan().mode()).isEqualTo(RenderPlan.Mode.HUMAN),
-                () -> assertThat(key.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
-                () -> assertThat(ini.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY));
+                () -> assertThat(key.failure().plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED),
+                () -> assertThat(ini.failure().plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED));
     }
 
     @Test
@@ -215,7 +215,7 @@ class RenderPlanTest {
 
         assertAll(
                 () -> assertThat(outcome.isLoaded()).isFalse(),
-                () -> assertThat(failure.plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
+                () -> assertThat(failure.plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED),
                 () -> assertThat(failure.plan().render(failure.shown(), false, 10_000)).doesNotContain(marker));
     }
 

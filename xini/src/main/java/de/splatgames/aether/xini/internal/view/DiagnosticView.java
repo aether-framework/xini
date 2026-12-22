@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.internal.view;
 
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
+import de.splatgames.aether.xini.internal.render.ReportText;
 import de.splatgames.aether.xini.internal.bridge.ShownCarrier;
 import de.splatgames.aether.xini.internal.render.ShownDiagnostic;
 import de.splatgames.aether.xini.read.XiniRender;
@@ -37,7 +38,7 @@ import java.util.Objects;
 /**
  * Implements the serializable scalar facade view of one safely projected diagnostic.
  *
- * <p>The internal projection reference is transient. All public behavior after deserialization uses the nine retained
+ * <p>The internal projection reference is transient. All public behavior after deserialization uses the retained
  * scalar values, making instances immutable and thread-safe.
  *
  * @author Erik Pförtner
@@ -120,6 +121,12 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
     private final String sourceLine;
 
     /**
+     * Note that closes a report with this diagnostic, or {@code null}.
+     */
+    @Nullable
+    private final String note;
+
+    /**
      * Live internal rendering projection, absent after deserialization.
      */
     @Nullable
@@ -145,6 +152,7 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
         this.help = shown.help();
         this.block = shown.block();
         this.sourceLine = shown.sourceLine();
+        this.note = shown.note();
     }
 
     /**
@@ -196,22 +204,14 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
             return plan.render(shown, options.isTerminal(), options.maxDiagnostics());
         }
         final int count = Math.min(diagnostics.size(), options.maxDiagnostics());
-        final StringBuilder result = new StringBuilder();
+        final List<ReportText.Part> parts = new ArrayList<>(count);
         for (int index = 0; index < count; index++) {
-            if (index > 0) {
-                result.append(humanBlocks ? "\n\n" : "\n");
-            }
-            result.append(Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']').render());
+            final XiniDiagnostic diagnostic =
+                    Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']');
+            parts.add(new ReportText.Part(diagnostic.render(), diagnostic.sourceLine() != null,
+                    diagnostic instanceof final DiagnosticView view ? view.note : null));
         }
-        if (count < diagnostics.size()) {
-            final int remaining = diagnostics.size() - count;
-            if (!result.isEmpty()) {
-                result.append('\n');
-            }
-            result.append("... and ").append(remaining)
-                    .append(remaining == 1 ? " more diagnostic" : " more diagnostics");
-        }
-        return result.toString();
+        return ReportText.of(parts, humanBlocks, "diagnostic", diagnostics.size() - count);
     }
 
     /**
@@ -354,7 +354,7 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
     }
 
     /**
-     * Compares all nine retained facade values structurally.
+     * Compares all retained facade values structurally.
      *
      * @param other candidate value
      * @return {@code true} when every retained value is equal
@@ -373,18 +373,19 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
                 && Objects.equals(this.file, view.file)
                 && Objects.equals(this.resource, view.resource)
                 && this.block.equals(view.block)
-                && Objects.equals(this.sourceLine, view.sourceLine));
+                && Objects.equals(this.sourceLine, view.sourceLine)
+                && Objects.equals(this.note, view.note));
     }
 
     /**
-     * Hashes all nine retained facade values.
+     * Hashes all retained facade values.
      *
      * @return structural hash
      */
     @Override
     public int hashCode() {
         return Objects.hash(this.code, this.severity, this.message, this.file, this.resource, this.line, this.column,
-                this.endLine, this.endColumn, this.help, this.block, this.sourceLine);
+                this.endLine, this.endColumn, this.help, this.block, this.sourceLine, this.note);
     }
 
     /**

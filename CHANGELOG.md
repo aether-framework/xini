@@ -113,6 +113,10 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- When a file may contain a `secret`, its messages are shown shortened in more cases than before, also when the load only
+  has warnings, and a position no longer depends on the text in front of it. A report with a shortened message ends with
+  a note that says so.
+- A misspelled `secret` modifier, such as `secrt key = ...`, now asks "did you mean `secret`?".
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you
   install the new one.
