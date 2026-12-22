@@ -1,0 +1,5 @@
+#xini 1
+#scripts deny
+port = 1
+override port = 2
+override other = 3
