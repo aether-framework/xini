@@ -5,9 +5,10 @@
 #
 # No pull request waits for a macOS runner, because hosted macOS capacity is not always there. Every test tagged
 # `case-insensitive` is in a class tagged `windows` as well and needs a file system that ignores and preserves case,
-# and symbolic links: the Windows job runs it on each pull request. Only the macOS job covers these tests on a macOS
-# file system, which also ignores the Unicode normal form of a name, and with the real paths that the JDK reads there.
-# It runs on pushes to main, once a week and by hand.
+# and symbolic links. The Windows build of build.yml runs it on each pull request, and the Windows job below on each
+# one that touches these modules. Only the macOS job covers these tests on a macOS file system, which also ignores the
+# Unicode normal form of a name, and with the real paths that the JDK reads there. It runs on pushes to main, once a
+# week and by hand.
 #
 # Linux cannot stand in: on a file system that ignores case (ext4 casefold, vfat) the real path keeps the spelling
 # that was asked for, so the stored spelling that these tests expect cannot be read there.
