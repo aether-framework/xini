@@ -257,12 +257,12 @@ class XiniMapTest {
         final XiniMap map = XiniMap.adopt(keys, keys);
         final ExecutionContext context = context(0L);
 
-        final long comparing = fastest(() -> {
+        final long comparing = cost(() -> {
             for (int number = 0; number < count; number++) {
                 assertThat(keys[number].equals(wanted[number])).isTrue();
             }
         });
-        final long reading = fastest(() -> {
+        final long reading = cost(() -> {
             for (int number = 0; number < count; number++) {
                 assertThat(map.at(context, wanted[number], XiniType.STRING)).isSameAs(keys[number]);
             }
@@ -460,24 +460,26 @@ class XiniMapTest {
     /**
      * Measures the processor time of an operation on the current thread.
      *
-     * <p>The clock of a thread may advance by about 16 milliseconds at once. A run of less than five such steps is
-     * measured by the elapsed time, which is never less than the processor time.
+     * <p>The clock of a thread may advance by about 16 milliseconds at once. The operation is therefore run at least
+     * ten times and until the runs together span half a second, and the cost is their mean. The elapsed time is not
+     * used, so that two costs compare by one clock.
      *
-     * @param operation operation to run ten times
-     * @return nanoseconds of the fastest run
+     * @param operation operation to run
+     * @return nanoseconds of one run, at least one
+     * @throws AssertionError if the processor time does not advance
      */
-    private static long fastest(@NotNull final Runnable operation) {
+    private static long cost(@NotNull final Runnable operation) {
         final ThreadMXBean threads = ManagementFactory.getThreadMXBean();
-        long fastest = Long.MAX_VALUE;
-        for (int run = 0; run < 10; run++) {
-            final long begun = System.nanoTime();
-            final long before = threads.getCurrentThreadCpuTime();
+        final long before = threads.getCurrentThreadCpuTime();
+        long spent = 0L;
+        int runs = 0;
+        while (runs < 10 || spent < 500_000_000L) {
+            assertThat(runs).as("runs until %s ns of processor time", spent).isLessThan(100_000);
             operation.run();
-            final long spent = threads.getCurrentThreadCpuTime() - before;
-            final long elapsed = System.nanoTime() - begun;
-            fastest = Math.min(fastest, spent >= 80_000_000L ? spent : elapsed);
+            spent = threads.getCurrentThreadCpuTime() - before;
+            runs++;
         }
-        return Math.max(1L, fastest);
+        return Math.max(1L, spent / runs);
     }
 
     /**

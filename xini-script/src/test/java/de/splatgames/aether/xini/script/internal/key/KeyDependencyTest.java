@@ -398,17 +398,14 @@ class KeyDependencyTest {
      *
      * @param count number of values
      * @param annotation text between a name and its value
-     * @return nanoseconds of this thread, the least of three runs
+     * @return nanoseconds of this thread for one run
      */
     private static long connected(final int count, @NotNull final String annotation) {
-        long best = Long.MAX_VALUE;
-        for (int run = 0; run < 3; run++) {
+        return CpuCost.of(() -> {
             final KeyLoads loads = KeyLoads.script(chain(count, annotation));
             loads.table();
-            best = Math.min(best, CpuCost.of(() ->
-                    loads.load().evaluator().get(XiniScriptQueries.KEY_DEPENDENCIES, loads.load().key())));
-        }
-        return best;
+            return () -> loads.load().evaluator().get(XiniScriptQueries.KEY_DEPENDENCIES, loads.load().key());
+        });
     }
 
     @ParameterizedTest(name = "annotation `{0}`")
