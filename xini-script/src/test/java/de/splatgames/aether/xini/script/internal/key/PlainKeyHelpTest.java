@@ -77,6 +77,48 @@ class PlainKeyHelpTest {
                 .isEqualTo(expected.replace(" ~ ", " | "));
     }
 
+    @ParameterizedTest(name = "{1}")
+    @DisplayName("a key is not offered where the script would not load with it")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            read-only slots: int = 4   | mut fn set(x: int) { slots = x; }
+            slots: int = 4             | mut fn set(x: int) { slots[0] = x; }
+            slots: List<int> = [1]     | mut fn set(x: int) { slots[0] = x; }
+            fn slots(x: int) -> int = x | v = ${ slots * 2 }
+            b = ${ self.v }            | v = ${ b }
+            mut fn store(x: int) { }   | v = ${ self.stroe(1) }
+            total: int = ${ 1 + 2 }    | mut fn set() { self.totla = 2; }
+            slots: List<int> = [1]     | mut fn set() { self.slot[0] = 2; }
+            read-only slots: int = 4   | mut fn set() { self.slot = 2; }
+            """)
+    void offersNoKeyThatWouldNotLoad(@NotNull final String key, @NotNull final String script) {
+        final String name = script.startsWith("v =") ? "s.v" : "s.set";
+
+        assertThat(KeyLoads.script("[s]\n" + key + "\n" + script + "\n").verdict(name))
+                .doesNotContain("did you mean").doesNotContain("with its section");
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @DisplayName("a key that fits is offered, also behind one that does not")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            check porta = true^^portb: int = 1 | self.portx | did you mean `portb`?
+            fn fact(n: int) -> int = n         | 1          | 1
+            total: int = ${ 1 + 2 }            | self.totla | did you mean `total`?
+            """)
+    void offersTheOneThatFits(@NotNull final String key, @NotNull final String expression,
+                              @NotNull final String expected) {
+        final String verdict = KeyLoads.script("[s]\n" + key.replace("^^", "\n") + "\nv = ${ " + expression + " }\n")
+                .verdict("s.v");
+
+        assertThat(verdict).contains(expected.equals("1") ? "int" : expected);
+    }
+
+    @Test
+    @DisplayName("a function that calls itself is offered its own key")
+    void recursion() {
+        assertThat(KeyLoads.script("[s]\nfn fact(n: int) -> int = if n < 2 { 1 } else { n * fact(n - 1) }\n")
+                .verdict("s.fact")).contains("a key is read with its section: `self.fact`");
+    }
+
     @Test
     @DisplayName("an assignment offers a key only where the function may write it")
     void assignments() {
