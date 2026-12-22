@@ -52,7 +52,7 @@ class XiniSymbolsTest {
                 () -> assertThat(symbols.find("os.arch")).isEqualTo(SymbolValue.ofString("amd64")),
                 () -> assertThat(symbols.find("os.family")).isEqualTo(SymbolValue.ofString("linux")),
                 () -> assertThat(symbols.find("os.name")).isEqualTo(SymbolValue.ofString("Linux")),
-                () -> assertThat(symbols.find("xini.impl")).isEqualTo(SymbolValue.ofString("0.1.1")),
+                () -> assertThat(symbols.find("xini.impl")).isEqualTo(SymbolValue.ofString("0.2.0")),
                 () -> assertThat(symbols.find("xini.minor")).isEqualTo(SymbolValue.ofLong(0)),
                 () -> assertThat(symbols.find("xini.version")).isEqualTo(SymbolValue.ofLong(1)),
                 () -> assertThat(symbols.originOf("xini.version")).isEqualTo(XiniSymbols.Origin.BUILT_IN));

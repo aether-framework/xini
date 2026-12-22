@@ -70,7 +70,7 @@ public final class XiniSymbols {
     /**
      * Implementation version exposed by the language-version-1 built-in set.
      */
-    static final String IMPLEMENTATION = "0.1.1";
+    static final String IMPLEMENTATION = "0.2.0";
 
     /**
      * Namespaces that a file cannot define or remove.

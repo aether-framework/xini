@@ -25,7 +25,7 @@ mvn -B -pl xini-lsp -am package -DskipTests
 ```
 
 It creates the shaded server jar `xini-lsp/target/xini-lsp-<version>-all.jar`, for example
-`xini-lsp-0.1.1-all.jar`.
+`xini-lsp-0.2.0-SNAPSHOT-all.jar`.
 
 ## Build and try the extension
 
@@ -116,8 +116,8 @@ npm run package
 
 `npm run bundle` copies the development-checkout jar to `out/server/xini-lsp-all.jar` and prints both paths; it stops
 with the lookup message when `xini-lsp/target/` holds no matching jar or more than one. `npm run package` writes
-`out/xini-0.1.1.vsix`. Install it with **Extensions: Install from VSIX...** or
-`code --install-extension out/xini-0.1.1.vsix`.
+`out/xini-0.2.0.vsix`. Install it with **Extensions: Install from VSIX...** or
+`code --install-extension out/xini-0.2.0.vsix`.
 
 The package command never publishes or signs the extension. It supplies the packaging tool's `--skip-license` option
 because this directory holds no copy of the license file, so packaging does not stop for interactive confirmation. The

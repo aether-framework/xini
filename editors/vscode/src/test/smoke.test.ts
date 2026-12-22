@@ -368,7 +368,7 @@ test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exi
         const legend = semanticTokens.legend as JsonObject;
         const tokenTypes = legend.tokenTypes as unknown[];
 
-        deepStrictEqual(result.serverInfo, { name: 'xini-lsp', version: '0.1.1' });
+        deepStrictEqual(result.serverInfo, { name: 'xini-lsp', version: '0.2.0' });
         equal(capabilities.positionEncoding, 'utf-16');
         equal(sync.change, 2);
         equal(sync.openClose, true);

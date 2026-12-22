@@ -316,7 +316,7 @@ class XiniServerLocationTest {
     @DisplayName("does not find a server jar that kept its versioned build name")
     void ignoresVersionedServerJar(@TempDir @NotNull final Path temporary) throws Exception {
         Files.createFile(Files.createDirectories(temporary.resolve("server"))
-                .resolve("xini-lsp-0.1.1-all.jar"));
+                .resolve("xini-lsp-0.2.0-SNAPSHOT-all.jar"));
 
         assertThrows(FileNotFoundException.class, () -> XiniServerLocation.serverJar(null, temporary));
     }

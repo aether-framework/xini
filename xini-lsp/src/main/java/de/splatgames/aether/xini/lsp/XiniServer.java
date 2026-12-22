@@ -67,7 +67,7 @@ public final class XiniServer {
     /**
      * Version advertised to Language Server Protocol clients.
      */
-    public static final String SERVER_VERSION = "0.1.1";
+    public static final String SERVER_VERSION = "0.2.0";
 
     /**
      * Prevents construction of the server namespace.
