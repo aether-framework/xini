@@ -95,6 +95,12 @@ final class KeptTypes {
             "XINI3014", "XINI3015", "XINI3016", "XINI3027", "XINI5010", "XINI6005");
 
     /**
+     * Characters other than letters and digits with which a value starts that proves the type before it.
+     */
+    @NotNull
+    private static final String VALUE_STARTS = "\"'[{+-.";
+
+    /**
      * Number of diagnostics between cancellation polls.
      */
     private static final int POLL_INTERVAL = 1_024;
@@ -239,6 +245,7 @@ final class KeptTypes {
         final SyntaxNode entry = first == null ? null : EntryHead.entry(first);
         final Span value = declaration.valueSpan();
         if (entry == null || name.end() > end || value == null || value.isEmpty() || value.end() > end
+                || !hasContent(text, value)
                 || !isAssigned(first, text, value.start())) {
             return null;
         }
@@ -256,6 +263,22 @@ final class KeptTypes {
         final MaskedLine masked = MaskedLine.of(text, root, lines.lineStart(line), end, entry, name);
         return masked == null || !diagnostic.message().toPlainString().equals(source.message().toPlainString()) ? null
                 : new SecretJudge.Shown(diagnostic, true, masked);
+    }
+
+    /**
+     * Returns whether a value certainly has content of its own.
+     *
+     * <p>A secret behind a {@code :} can end with {@code =} or have a comment, so an empty value, a second {@code =}
+     * and a text like a comment do not prove that the name before it is a type.
+     *
+     * @param text text of the file
+     * @param value position of the value, on one line
+     * @return whether it starts like a literal, a list or a table and has a letter or a digit
+     */
+    private static boolean hasContent(@NotNull final String text, @NotNull final Span value) {
+        final int first = text.codePointAt(value.start());
+        return (Character.isLetterOrDigit(first) || VALUE_STARTS.indexOf(first) >= 0)
+                && text.substring(value.start(), value.end()).codePoints().anyMatch(Character::isLetterOrDigit);
     }
 
     /**
