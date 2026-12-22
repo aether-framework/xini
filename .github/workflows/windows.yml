@@ -2,10 +2,23 @@
 # replace on save, the isolated worker JVM, drive letters, backslash separators and device names in include paths) on
 # a Windows runner, and the tests tagged `case-insensitive` (file identity when two spellings name one file) on a
 # macOS runner.
+#
+# No pull request waits for a macOS runner, because hosted macOS capacity is not always there. Every test tagged
+# `case-insensitive` is in a class tagged `windows` as well and needs a file system that ignores and preserves case,
+# and symbolic links: the Windows job runs it on each pull request. Only the macOS job covers these tests on a macOS
+# file system, which also ignores the Unicode normal form of a name, and with the real paths that the JDK reads there.
+# It runs on pushes to main, once a week and by hand.
+#
+# Linux cannot stand in: on a file system that ignores case (ext4 casefold, vfat) the real path keeps the spelling
+# that was asked for, so the stored spelling that these tests expect cannot be read there.
 name: Windows and case-insensitive file systems
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 1'
+  push:
+    branches: [ main ]
   pull_request:
     paths:
       - 'xini-isolation/**'
@@ -40,6 +53,7 @@ jobs:
 
   case-insensitive:
     name: Case-insensitive file system tests
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 120
 
