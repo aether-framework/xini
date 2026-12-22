@@ -19,7 +19,7 @@
         <download-page>https://central.sonatype.com/artifact/de.splatgames.aether.xini/xini</download-page>
         <download-title>Get XINI</download-title>
         <showDownloadButton>true</showDownloadButton>
-        <custom-banner bg-theme="default" link="stability-levels.html" label="Preview">XINI 0.1.0: APIs marked Experimental can still change in any release</custom-banner>
+        <custom-banner bg-theme="default" link="stability-levels.html" label="Preview">XINI 0.1.1: APIs marked Experimental can still change in any release</custom-banner>
     </variables>
     <footer>
         <link href="home.html">Get started</link>

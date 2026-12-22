@@ -1790,7 +1790,7 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
         "snippets": {"src": "codeSnippets"},
         "vars": {"src": "v.list"},
         "categories": {"src": "c.list"},
-        "instance": {"src": "xini.tree", "web-path": "/", "version": "0.1.0", "keymaps-mode": "none"},
+        "instance": {"src": "xini.tree", "web-path": "/", "version": "0.1.1", "keymaps-mode": "none"},
     }
     for tag, attrs in expected_config.items():
         element = config.find(tag)

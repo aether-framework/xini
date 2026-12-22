@@ -64,9 +64,9 @@ final class InactiveSecretTest {
     }
 
     @Test
-    @DisplayName("The same malformed entry without a secret keeps its quoted text (positive control).")
+    @DisplayName("A malformed entry without a secret keeps its quoted text (positive control).")
     void nonSecretKeepsQuotedText() {
-        final XiniLoadResult result = Xini.tryParse("#xini 1\n#if false\nplain " + MARKER + "\n#endif\n");
+        final XiniLoadResult result = Xini.tryParse("#xini 1\n#if false\nplain = \"" + MARKER + "\n#endif\n");
 
         assertThat(result.codes()).contains("XINI1716");
         assertThat(result.render()).contains(MARKER);

@@ -2,7 +2,7 @@
   "name": "xini",
   "displayName": "XINI",
   "description": "XINI language support for VS Code: diagnostics, hover, navigation, semantic highlighting, outline, folding, links and formatting through the XINI language server.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "publisher": "splatgames",
   "license": "Apache-2.0",
@@ -84,7 +84,7 @@
     "watch": "tsc -watch -p ./",
     "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
     "bundle": "npm run compile && node out/tools/bundle.js",
-    "package": "vsce package --skip-license --out out/xini-0.1.0.vsix",
+    "package": "vsce package --skip-license --out out/xini-0.1.1.vsix",
     "vscode:prepublish": "npm run compile"
   },
   "dependencies": {
