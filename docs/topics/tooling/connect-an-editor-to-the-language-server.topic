@@ -84,8 +84,7 @@
         <list>
             <li>Undefined symbols (<code>XINI1721</code>) and host-grant findings (<code>XINI2610</code> to
                 <code>XINI2613</code>) are not shown.</li>
-            <li>A file with an error that may hold a secret shows summaries only, as in
-                <a href="mark-a-value-as-secret.topic" anchor="where-the-value-appears">Where the clear value appears</a>.</li>
+            <li>A file with an error that mentions <code>secret</code> shows summaries only.</li>
             <li>A branch not taken is greyed with <code>XINI7200</code>.</li>
             <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
         </list>
