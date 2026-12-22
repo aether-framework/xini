@@ -16,6 +16,15 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
+import java.util.TreeSet;
+import java.util.NavigableSet;
+import de.splatgames.aether.xini.syntax.view.SectionView;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
+import de.splatgames.aether.xini.syntax.view.value.ComputedValueView;
+import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -25,7 +34,6 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
-import de.splatgames.aether.xini.model.condition.SymbolReference;
 import de.splatgames.aether.xini.model.condition.SymbolValue;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.entry.FileEntries;
@@ -63,8 +71,9 @@ import java.util.TreeMap;
  *
  * <p>The syntax is walked once. The walk collects the directives that define and remove symbols and the places that
  * read them; each place is resolved afterwards against the directives in front of it. As in the model, every condition
- * of a conditional group reads the symbols at the start of the group, and a value reads them after all directives. A
- * directive that the model refuses changes nothing. A file of the INI level has no directives and so no sites.
+ * of a conditional group reads the symbols at the start of the group, and a value reads them after all directives.
+ * Whether the model refuses a directive is read from its diagnostics and not decided a second time; a refused one
+ * changes nothing. A file of the INI level has no directives and so no sites.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -75,6 +84,12 @@ final class DirectiveSites {
      * Steps between two cancellation polls.
      */
     private static final int POLL_INTERVAL = 1_024;
+
+    /**
+     * Words that a computed value reads as a value of the language although they are written like a name.
+     */
+    @NotNull
+    private static final Set<String> LITERALS = Set.of("true", "false", "NaN", "Infinity");
 
     /**
      * The file.
@@ -111,6 +126,12 @@ final class DirectiveSites {
      */
     @NotNull
     private final Cancellation cancellation;
+
+    /**
+     * Starts of the errors that the model reports in the file.
+     */
+    @NotNull
+    private final NavigableSet<Integer> refused = new TreeSet<>();
 
     /**
      * The effective {@code #define} and {@code #undef} directives of each symbol by their start.
@@ -164,6 +185,8 @@ final class DirectiveSites {
      * @param document the parsed file
      * @param entries the entries of the file
      * @param secrets masked ranges of the file
+     * @param scripts the sites the checked script bodies of the file give; a value they claim is not a symbol
+     * @param symbolReads the spans where a checked script body reads a symbol
      * @param cancellation request cancellation
      * @return the sites, none for a file of the INI level
      * @throws NullPointerException if an argument is {@code null}
@@ -173,12 +196,15 @@ final class DirectiveSites {
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                          @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final SecretView secrets, @NotNull final Cancellation cancellation) {
+                         @NotNull final SecretView secrets, @NotNull final List<Site> scripts,
+                         @NotNull final List<Span> symbolReads, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
         Objects.requireNonNull(secrets, "secrets");
+        Objects.requireNonNull(scripts, "scripts");
+        Objects.requireNonNull(symbolReads, "symbolReads");
         Objects.requireNonNull(cancellation, "cancellation");
         final ActiveItems active = load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, new FileKey(load.key(), file));
         if (!active.isEvaluated()) {
@@ -189,13 +215,21 @@ final class DirectiveSites {
                 .withMinor(Math.max(0, document.detection().markerMinor()));
         final DirectiveSites sites = new DirectiveSites(file, document.unit().id(), active, host, secrets,
                 cancellation);
-        sites.walk(document, sites.keys(entries));
+        for (final Diagnostic diagnostic : load.evaluator().accumulated(XiniModelQueries.ACTIVE_ITEMS,
+                new FileKey(load.key(), file), Accumulator.DIAGNOSTICS)) {
+            final Span anchor = diagnostic.anchorSpan();
+            if (diagnostic.severity() == Severity.ERROR && anchor != null && anchor.unit().equals(sites.unit)) {
+                sites.refused.add(anchor.start());
+            }
+        }
+        sites.walk(document, sites.keys(entries), XiniPaths.headers(entries));
+        sites.values(document, entries, scripts, symbolReads);
         sites.resolve();
         return List.copyOf(sites.found);
     }
 
     /**
-     * Maps the start of each key to its declaration and collects the values that are a symbol.
+     * Maps the start of each key to its declaration.
      *
      * @param entries the entries of the file
      * @return the declarations by the start of their key
@@ -210,14 +244,82 @@ final class DirectiveSites {
                 keys.put(key.start(), declaration);
             }
         }
+        return keys;
+    }
+
+    /**
+     * Collects the values that read a symbol: a computed value that is one name, and the names that a checked script
+     * body reads.
+     *
+     * <p>A computed value that the script bodies claim reads a key. A name that only a key has, in no directive and
+     * unknown to the host, is left without a site rather than called a symbol.
+     *
+     * @param document the parsed file
+     * @param entries the entries of the file
+     * @param scripts the sites of the checked script bodies
+     * @param symbolReads the spans where a checked script body reads a symbol
+     */
+    private void values(@NotNull final XiniDocument document, @NotNull final FileEntries entries,
+                        @NotNull final List<Site> scripts, @NotNull final List<Span> symbolReads) {
+        final Set<Integer> seen = new HashSet<>();
+        final NavigableSet<Integer> claimed = new TreeSet<>();
+        for (final Site site : scripts) {
+            this.poll();
+            claimed.add(site.span().start());
+        }
+        final Set<String> keys = new HashSet<>();
         for (final Declaration declaration : entries.declarations()) {
             this.poll();
-            final SymbolReference value = entries.symbolReference(declaration);
-            if (value != null && value.nameSpan().unit().equals(this.unit)) {
-                this.uses.add(new Use(value.name(), Integer.MAX_VALUE, true, value.nameSpan()));
+            keys.add(declaration.path().last());
+        }
+        for (final Span read : symbolReads) {
+            this.poll();
+            if (read.unit().equals(this.unit) && seen.add(read.start())) {
+                this.uses.add(new Use(document.text().substring(read.start(), read.end()), Integer.MAX_VALUE, true,
+                        read));
             }
         }
-        return keys;
+        for (final SyntaxNode node : document.syntax().root().descendants()) {
+            this.poll();
+            if (!node.kind().equals(XiniKind.COMPUTED_VALUE.kind())) {
+                continue;
+            }
+            final ComputedValueView computed = new ComputedValueView(node);
+            final SyntaxToken open = computed.open();
+            final SyntaxToken close = computed.close();
+            if (open == null || close == null) {
+                continue;
+            }
+            int start = open.range().end();
+            int end = close.range().start();
+            while (start < end && isSpace(document.text().charAt(start))) {
+                start++;
+            }
+            while (end > start && isSpace(document.text().charAt(end - 1))) {
+                end--;
+            }
+            final String name = document.text().substring(start, end);
+            if (!XiniSymbols.isValidName(name)) {
+                continue;
+            }
+            final boolean known = this.steps.containsKey(name) || this.host.find(name) != null;
+            if ((known || !keys.contains(name) && !LITERALS.contains(name))
+                    && claimed.subSet(start, true, end, false).isEmpty()
+                    && seen.add(start)) {
+                this.uses.add(new Use(name, Integer.MAX_VALUE, this.active.isActive(node.range().start()),
+                        Span.of(this.unit, start, end)));
+            }
+        }
+    }
+
+    /**
+     * Reports whether a character is blank within a line.
+     *
+     * @param character the character
+     * @return whether it is a space or a tab
+     */
+    private static boolean isSpace(final char character) {
+        return character == ' ' || character == '\t';
     }
 
     /**
@@ -225,8 +327,10 @@ final class DirectiveSites {
      *
      * @param document the parsed file
      * @param keys the declarations by the start of their key
+     * @param headers the section paths by the start of their header
      */
-    private void walk(@NotNull final XiniDocument document, @NotNull final Map<Integer, Declaration> keys) {
+    private void walk(@NotNull final XiniDocument document, @NotNull final Map<Integer, Declaration> keys,
+                      @NotNull final Map<Integer, XiniPath> headers) {
         final Set<Integer> misplaced = new HashSet<>();
         for (final Diagnostic diagnostic : document.diagnostics()) {
             this.poll();
@@ -256,6 +360,7 @@ final class DirectiveSites {
                 }
                 case UNDEF_DIRECTIVE -> {
                     final UndefDirectiveView view = new UndefDirectiveView(node);
+                    this.word(Site.Directive.UNDEF, view.keyword());
                     final SyntaxToken name = view.name();
                     if (name != null) {
                         this.use(name.text(), node.range().start(), name, name);
@@ -263,6 +368,7 @@ final class DirectiveSites {
                     this.step(view, name, null, misplaced);
                 }
                 case IF_DIRECTIVE, ELIF_DIRECTIVE -> {
+                    this.word(Site.Directive.IF, keyword(node));
                     group = groupStart(node);
                     final SyntaxToken symbol = new ConditionalDirectiveView(node).symbol();
                     if (symbol != null) {
@@ -277,7 +383,22 @@ final class DirectiveSites {
                                 parts.getLast());
                     }
                 }
+                case ELSE_DIRECTIVE, ENDIF_DIRECTIVE -> this.word(Site.Directive.IF, keyword(node));
+                case INCLUDE_DIRECTIVE -> this.word(Site.Directive.INCLUDE, keyword(node));
+                case MODULE_DIRECTIVE -> this.word(Site.Directive.MODULE, keyword(node));
                 case ENTRY -> this.overrides(new EntryView(node), keys);
+                case FN_ITEM -> {
+                    final FunctionItemView view = new FunctionItemView(node);
+                    this.overrides(Site.Overriding.FUNCTION, view.modifiers(),
+                            XiniPaths.item(node, view.name(), headers));
+                }
+                case CHECK_ITEM -> {
+                    final CheckItemView view = new CheckItemView(node);
+                    this.overrides(Site.Overriding.CHECK, view.modifiers(),
+                            XiniPaths.item(node, view.name(), headers));
+                }
+                case SECTION -> this.overrides(Site.Overriding.SECTION, new SectionView(node).modifiers(),
+                        headers.get(node.range().start()));
                 default -> {
                     // Every other node names nothing here.
                 }
@@ -296,6 +417,22 @@ final class DirectiveSites {
         final SyntaxNode group = branch == null ? null : branch.parent();
         return group != null && group.kind().equals(XiniKind.CONDITIONAL_GROUP.kind()) ? group.range().start()
                 : directive.range().start();
+    }
+
+    /**
+     * Returns the word that starts a directive.
+     *
+     * @param directive the node of the directive
+     * @return the word, or {@code null} without one
+     */
+    @Nullable
+    private static SyntaxToken keyword(@NotNull final SyntaxNode directive) {
+        for (int index = 0; index < directive.elementCount(); index++) {
+            if (directive.element(index) instanceof final SyntaxToken token && !token.text().isBlank()) {
+                return token;
+            }
+        }
+        return null;
     }
 
     /**
@@ -325,13 +462,35 @@ final class DirectiveSites {
         for (final ModifierView modifier : entry.modifiers()) {
             final SyntaxToken word = modifier.nameToken();
             if (modifier.keyword() == XiniKind.OVERRIDE && word != null) {
-                this.add(new Site.OverrideWord(declaration, Span.of(this.unit, word.range()), this.file));
+                this.add(new Site.OverrideWord(Site.Overriding.KEY, declaration.path(), declaration,
+                        Span.of(this.unit, word.range()), this.file));
             }
         }
     }
 
     /**
-     * Remembers a directive that defines or removes a symbol, unless the model refuses it.
+     * Adds the {@code override} words of a function, a check or a section header that is read.
+     *
+     * @param what the kind of the definition
+     * @param modifiers its modifiers
+     * @param path its path, or {@code null} when it has none
+     */
+    private void overrides(@NotNull final Site.Overriding what, @NotNull final List<ModifierView> modifiers,
+                           @Nullable final XiniPath path) {
+        if (path == null) {
+            return;
+        }
+        for (final ModifierView modifier : modifiers) {
+            final SyntaxToken word = modifier.nameToken();
+            if (modifier.keyword() == XiniKind.OVERRIDE && word != null
+                    && this.active.isActive(word.range().start())) {
+                this.add(new Site.OverrideWord(what, path, null, Span.of(this.unit, word.range()), this.file));
+            }
+        }
+    }
+
+    /**
+     * Remembers a directive that defines or removes a symbol, unless the model does not read it or refuses it.
      *
      * @param directive the directive
      * @param token the name of the symbol, or {@code null} when it is missing
@@ -346,17 +505,11 @@ final class DirectiveSites {
                 || misplaced.contains(keyword.range().start()) || !this.active.isActive(keyword.range().start())) {
             return;
         }
-        final String name = token.text();
-        if (!XiniSymbols.isValidName(name) || XiniSymbols.isReservedForFiles(name)
-                || this.host.find(name) != null && !this.host.isOverridable(name)) {
+        if (!this.refused.subSet(start, true, directive.syntax().range().end(), false).isEmpty()) {
             return;
         }
-        final TreeMap<Integer, Step> before = this.steps.computeIfAbsent(name, _ -> new TreeMap<>());
-        if (define != null && !before.isEmpty() && before.lastEntry().getValue().written() != null) {
-            // The first definition stays until an #undef removes it.
-            return;
-        }
-        before.put(start, new Step(define == null ? null : written(define), Span.of(this.unit, token.range())));
+        this.steps.computeIfAbsent(token.text(), _ -> new TreeMap<>())
+                .put(start, new Step(define == null ? null : written(define), Span.of(this.unit, token.range())));
     }
 
     /**
@@ -406,31 +559,50 @@ final class DirectiveSites {
     @NotNull
     private Site.SymbolUse site(@NotNull final Use use) {
         if (!use.active()) {
-            return this.site(use, Site.SymbolState.INACTIVE, null, null, null);
+            return this.site(use, Site.SymbolState.INACTIVE, null, null);
         }
         final TreeMap<Integer, Step> directives = this.steps.get(use.name());
         final Map.Entry<Integer, Step> before = directives == null ? null : directives.lowerEntry(use.decided());
         if (before == null) {
             final SymbolValue value = this.host.find(use.name());
             if (value == null) {
-                return this.site(use, Site.SymbolState.UNDEFINED, null, null, null);
+                return this.site(use, Site.SymbolState.UNDEFINED, null, null);
             }
-            return this.site(use, this.host.originOf(use.name()) == XiniSymbols.Origin.BUILT_IN
-                    ? Site.SymbolState.BUILT_IN : Site.SymbolState.HOST, value, null, null);
+            // What the host set is shown nowhere, as in the diagnostics and the audit.
+            return this.host.originOf(use.name()) == XiniSymbols.Origin.BUILT_IN
+                    ? this.site(use, Site.SymbolState.BUILT_IN, value, null)
+                    : this.site(use, Site.SymbolState.HOST, null, null);
         }
         final Step step = before.getValue();
         if (step.written() == null) {
-            return this.site(use, Site.SymbolState.UNDEFINED, null, null, null);
+            return this.site(use, Site.SymbolState.UNDEFINED, null, null);
         }
         if (directives.higherKey(before.getKey()) != null) {
-            return step.written().isEmpty()
-                    ? this.site(use, Site.SymbolState.FILE, SymbolValue.ofBool(true), null, step.name())
-                    : this.site(use, Site.SymbolState.FILE, null, step.written(), step.name());
+            if (step.written().isEmpty()) {
+                return this.site(use, Site.SymbolState.FILE, SymbolValue.ofBool(true), step.name());
+            }
+            return new Site.SymbolUse(use.name(), Site.SymbolState.FILE, type(step.written()), step.written(),
+                    step.name(), use.span(), this.file);
         }
-        // A directive whose value the model could not read defines nothing.
+        // Past the symbol limit the model defines nothing and reports it only once.
         final SymbolValue value = this.active.symbols().find(use.name());
-        return value == null ? this.site(use, Site.SymbolState.UNDEFINED, null, null, null)
-                : this.site(use, Site.SymbolState.FILE, value, null, step.name());
+        return value == null ? this.site(use, Site.SymbolState.UNDEFINED, null, null)
+                : this.site(use, Site.SymbolState.FILE, value, step.name());
+    }
+
+    /**
+     * Names the type of a value that the model accepted, which is a boolean, a number or a string.
+     *
+     * @param written the value as written, not empty
+     * @return the keyword of its type
+     */
+    @NotNull
+    private static String type(@NotNull final String written) {
+        if (written.equals("true") || written.equals("false")) {
+            return "bool";
+        }
+        final char first = written.charAt(0);
+        return first >= '0' && first <= '9' || first == '-' || first == '+' ? "long" : "string";
     }
 
     /**
@@ -439,17 +611,15 @@ final class DirectiveSites {
      * @param use the place
      * @param state where the symbol comes from
      * @param value the value of the symbol, or {@code null} when it is not known
-     * @param written the value as the directive writes it, or {@code null}
      * @param define the name in the directive in force, or {@code null}
      * @return the site
      */
     @NotNull
     private Site.SymbolUse site(@NotNull final Use use, @NotNull final Site.SymbolState state,
-                                @Nullable final SymbolValue value, @Nullable final String written,
-                                @Nullable final Span define) {
+                                @Nullable final SymbolValue value, @Nullable final Span define) {
         final SymbolValue.Constant constant = value instanceof final SymbolValue.Constant known ? known : null;
         return new Site.SymbolUse(use.name(), state, constant == null ? null : constant.type().keyword(),
-                constant == null ? written : constant.literal(), define, use.span(), this.file);
+                constant == null ? null : constant.literal(), define, use.span(), this.file);
     }
 
     /**

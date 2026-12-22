@@ -16,6 +16,22 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
+import java.util.function.Function;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.condition.ActiveItems;
+import de.splatgames.aether.xini.model.secret.SecretSummaries;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.model.diagnostic.XiniOverrideCodes;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
@@ -43,7 +59,6 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.script.ScriptSyntax;
-import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
@@ -390,19 +405,205 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the definition that a declaration with {@code override} takes the place of.
+     * Returns the definition that a word {@code override} takes the place of, the nearest one below its file that
+     * the model accepts.
+     *
+     * @param word the site of the word
+     * @return the definition, or {@code null} without one or when the override is refused
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    Overridden overridden(@NotNull final Site.OverrideWord word) {
+        return switch (word.what()) {
+            case KEY -> this.overridden(Objects.requireNonNull(word.declaration(), "declaration"));
+            case CHECK -> null;
+            case SECTION -> this.below(word.file(), document -> this.section(document, word.path()));
+            case FUNCTION -> this.function(word);
+        };
+    }
+
+    /**
+     * Returns the key definition that a declaration with {@code override} takes the place of.
      *
      * @param declaration a declaration of the load
      * @return the next lower occurrence of its chain, or {@code null} without one or when the override is refused
      */
     @Nullable
-    Declaration overridden(@NotNull final Declaration declaration) {
+    private Overridden overridden(@NotNull final Declaration declaration) {
         if (this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN,
                 new KeyRef(this.load.key(), declaration.path())).isRefused(declaration)) {
             return null;
         }
         final List<Declaration> lower = this.lower(declaration);
-        return lower.isEmpty() ? null : lower.getFirst();
+        if (lower.isEmpty()) {
+            return null;
+        }
+        final Declaration found = lower.getFirst();
+        return new Overridden(found.path(), found.resource(), found.keySpan());
+    }
+
+    /**
+     * Returns the function that a function with {@code override} takes the place of.
+     *
+     * @param word the site of the word in front of the function
+     * @return the function, or {@code null} without one or when the override is refused
+     */
+    @Nullable
+    private Overridden function(@NotNull final Site.OverrideWord word) {
+        final XiniDocument own = this.load.graph().find(word.file());
+        if (own == null) {
+            return null;
+        }
+        for (final SyntaxNode node : own.syntax().root().descendants()) {
+            if (node.kind().equals(XiniKind.FN_ITEM.kind()) && node.range().start() <= word.span().start()
+                    && word.span().end() <= node.range().end() && this.isRefused(own, node)) {
+                return null;
+            }
+        }
+        return this.below(word.file(), document -> this.function(document, word.path()));
+    }
+
+    /**
+     * Returns the last function of a path in a file that is read and accepted.
+     *
+     * @param document the parsed file
+     * @param path the path
+     * @return the function, or {@code null} without one
+     */
+    @Nullable
+    private Overridden function(@NotNull final XiniDocument document, @NotNull final XiniPath path) {
+        final ResourceId resource = Objects.requireNonNull(document.unit().resource(), "resource");
+        final FileKey file = new FileKey(this.load.key(), resource);
+        final ActiveItems active = this.load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, file);
+        final Map<Integer, XiniPath> headers =
+                XiniPaths.headers(this.load.evaluator().get(XiniModelQueries.FILE_ENTRIES, file));
+        Overridden found = null;
+        for (final SyntaxNode node : document.syntax().root().descendants()) {
+            this.cancellation().checkCancelled();
+            if (!node.kind().equals(XiniKind.FN_ITEM.kind())) {
+                continue;
+            }
+            final FunctionItemView view = new FunctionItemView(node);
+            final SyntaxToken name = view.nameToken();
+            if (name != null && active.isActive(node.range().start())
+                    && view.modifiers().stream().noneMatch(modifier -> modifier.keyword() == XiniKind.LOCAL)
+                    && path.equals(XiniPaths.item(node, view.name(), headers)) && !this.isRefused(document, node)) {
+                found = new Overridden(path, resource, name.span());
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Reports whether the model or the script layer refuses a definition for how it overrides.
+     *
+     * @param document the file of the definition
+     * @param item the node of the definition
+     * @return whether an override error stands in it
+     */
+    private boolean isRefused(@NotNull final XiniDocument document, @NotNull final SyntaxNode item) {
+        for (final Diagnostic diagnostic : this.diagnostics()) {
+            final Span anchor = diagnostic.anchorSpan();
+            if (anchor != null && anchor.unit().equals(document.unit().id()) && diagnostic.severity() == Severity.ERROR
+                    && (diagnostic.code() instanceof XiniOverrideCodes
+                    || diagnostic.code() == XiniScriptCodes.OVERRIDE_CHANGES_KIND)
+                    && anchor.start() >= item.range().start() && anchor.end() <= item.range().end()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns where a file defines a section path: its last header, or without one the first key below the path.
+     *
+     * @param document the parsed file
+     * @param path the section path
+     * @return the definition, or {@code null} without one
+     */
+    @Nullable
+    private Overridden section(@NotNull final XiniDocument document, @NotNull final XiniPath path) {
+        final ResourceId resource = Objects.requireNonNull(document.unit().resource(), "resource");
+        final FileEntries entries =
+                this.load.evaluator().get(XiniModelQueries.FILE_ENTRIES, new FileKey(this.load.key(), resource));
+        Overridden found = null;
+        for (final SectionDeclaration section : entries.sections()) {
+            if (section.path().equals(path)) {
+                found = new Overridden(path, resource, section.pathSpan());
+            }
+        }
+        if (found != null) {
+            return found;
+        }
+        for (final Declaration declaration : entries.declarations()) {
+            if (declaration.path().length() > path.length() && declaration.path().startsWith(path)) {
+                return new Overridden(path, resource, declaration.keySpan());
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Searches the files below one, nearest first.
+     *
+     * @param file the file
+     * @param search what a file holds, or {@code null}
+     * @return the first find, or {@code null} without one
+     */
+    @Nullable
+    private Overridden below(@NotNull final ResourceId file,
+                             @NotNull final Function<XiniDocument, Overridden> search) {
+        final List<XiniDocument> documents = this.load.graph().documents();
+        int rank = 0;
+        while (rank < documents.size() && !file.equals(documents.get(rank).unit().resource())) {
+            rank++;
+        }
+        for (int index = Math.min(rank, documents.size()) - 1; index >= 0; index--) {
+            this.cancellation().checkCancelled();
+            if (documents.get(index).unit().resource() == null) {
+                continue;
+            }
+            final Overridden found = search.apply(documents.get(index));
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns what the load reports, collecting it on first use.
+     *
+     * @return the diagnostics of the model and the script checks
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private DiagnosticList diagnostics() {
+        DiagnosticList diagnostics = this.indexes.diagnostics;
+        if (diagnostics == null) {
+            final Set<Diagnostic> collected = new LinkedHashSet<>(this.load.evaluator()
+                    .accumulated(XiniModelQueries.MODEL_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
+            collected.addAll(this.load.evaluator()
+                    .accumulated(XiniScriptQueries.SCRIPT_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
+            diagnostics = DiagnosticList.of(new ArrayList<>(collected));
+            this.indexes.diagnostics = diagnostics;
+        }
+        return diagnostics;
+    }
+
+    /**
+     * Reports whether the load may hold a secret that nothing marks, by the rule that shortens the diagnostics.
+     *
+     * @return whether a value of the load may be such a secret
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean mayHoldSecret() {
+        Boolean possible = this.indexes.possibleSecret;
+        if (possible == null) {
+            possible = SecretSummaries.summarise(this.load.graph(), this.diagnostics(), this.cancellation());
+            this.indexes.possibleSecret = possible;
+        }
+        return possible;
     }
 
     /**
@@ -810,6 +1011,16 @@ final class NavigationLoad implements AutoCloseable {
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
 
         /**
+         * What the load reports.
+         */
+        private DiagnosticList diagnostics;
+
+        /**
+         * Whether the load may hold a secret that nothing marks.
+         */
+        private Boolean possibleSecret;
+
+        /**
          * The secret values of all files, or {@code null} until they are asked for.
          */
         @Nullable
@@ -820,5 +1031,17 @@ final class NavigationLoad implements AutoCloseable {
          */
         private Indexes() {
         }
+    }
+
+    /**
+     * A definition that another one overrides.
+     *
+     * @param path its path
+     * @param file its file
+     * @param name the span of its name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Overridden(@NotNull XiniPath path, @NotNull ResourceId file, @NotNull Span name) {
     }
 }

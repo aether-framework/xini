@@ -31,10 +31,10 @@ change what is marked experimental; each such change is listed here with the ste
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
   `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
 - Symbols answer wherever conditions and values read them, such as `FAST` in `#ifdef FAST` or `${FAST}`: hovering shows
-  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. A symbol that a
-  `secret` key uses does not show its value.
+  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. The value of a
+  symbol that the host sets is never shown, and no value is shown where it may be a secret.
 - More places explain themselves on hover: the words `#xini`, `#scripts` with the effective mode, `#define` and
-  `override` with the definition it overrides, `@allow` with what it silences, the wildcard `_`, and built-in units with
+  `override` with the definition it overrides, also before a function or a section, the other directive words, `@allow` with what it silences, the wildcard `_`, and built-in units with
   their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
   its type in the library and the module name in a type such as `shop.base::Wait` to its `#module` line.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that

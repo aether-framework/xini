@@ -388,6 +388,12 @@ final class ScriptSites {
     private int steps;
 
     /**
+     * Spans where a body reads a symbol.
+     */
+    @NotNull
+    private final List<Span> symbolReads = new ArrayList<>();
+
+    /**
      * Prepares a collection.
      *
      * @param load the load of the provider call
@@ -426,6 +432,7 @@ final class ScriptSites {
      * @param document the parsed file
      * @param entries the model's entries of the file
      * @param secrets masked ranges of the file
+     * @param symbolReads receives the spans where a body reads a symbol
      * @return the sites in discovery order, empty when the file's scripts are not analysed
      * @throws NullPointerException if an argument is {@code null}
      * @throws CancelledException if cancellation is observed
@@ -434,12 +441,13 @@ final class ScriptSites {
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                          @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final SecretView secrets) {
+                         @NotNull final SecretView secrets, @NotNull final List<Span> symbolReads) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
         Objects.requireNonNull(secrets, "secrets");
+        Objects.requireNonNull(symbolReads, "symbolReads");
         final ScriptScopes scopes = load.evaluator().get(XiniScriptQueries.SCOPES, load.key());
         if (!scopes.analysedFiles().contains(file)) {
             return List.of();
@@ -458,6 +466,7 @@ final class ScriptSites {
             sites.typeNames(syntax.tree().root());
             sites.wildcards();
         }
+        symbolReads.addAll(sites.symbolReads);
         return sites.result();
     }
 
@@ -896,6 +905,9 @@ final class ScriptSites {
     /**
      * Adds the word and the arguments of an {@code @allow} attribute.
      *
+     * <p>Every argument counts, as in {@code de.splatgames.aether.xini.script.internal.item.ItemCollector} and
+     * {@code de.splatgames.aether.xini.lsp.analysis.UnusedNames}, which read the same attribute.
+     *
      * @param node a node of the script syntax
      */
     private void allow(@NotNull final SyntaxNode node) {
@@ -908,10 +920,10 @@ final class ScriptSites {
             return;
         }
         final List<SyntaxToken> arguments = attribute.arguments();
-        this.add(new Site.AllowAttribute(arguments.isEmpty() ? null : unquoted(arguments.getFirst()), name.span(),
+        this.add(new Site.AllowAttribute(arguments.stream().map(ScriptSites::unquoted).toList(), name.span(),
                 this.file));
         for (final SyntaxToken argument : arguments) {
-            this.add(new Site.AllowAttribute(unquoted(argument), argument.span(), this.file));
+            this.add(new Site.AllowAttribute(List.of(unquoted(argument)), argument.span(), this.file));
         }
     }
 
@@ -1783,8 +1795,8 @@ final class ScriptSites {
             }
             case final HirExpr.Matches test -> later(open, test.value(), test.pattern());
             case final HirExpr.Literal literal -> this.literal(literal.type(), literal.span());
-            case final HirExpr.Unit _, final HirExpr.Symbol _,
-                    final HirExpr.Continue _, final HirExpr.Error _, final HirExpr.KeyRead _,
+            case final HirExpr.Symbol symbol -> this.symbolReads.add(symbol.span());
+            case final HirExpr.Unit _, final HirExpr.Continue _, final HirExpr.Error _, final HirExpr.KeyRead _,
                     final HirExpr.SectionRead _ -> {
                 // names no item; reads come from the read set, which knows the span of the path
             }
@@ -2219,7 +2231,7 @@ final class ScriptSites {
      * @return the path, or {@code null} when the item stands in no active section
      */
     @Nullable
-    private static XiniPath sectionOf(@NotNull final SyntaxNode node,
+    static XiniPath sectionOf(@NotNull final SyntaxNode node,
                                       @NotNull final Map<Integer, XiniPath> headers) {
         for (final SyntaxNode ancestor : node.ancestors()) {
             if (ancestor.kind().equals(XiniKind.SECTION.kind())) {

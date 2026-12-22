@@ -170,9 +170,9 @@ public final class XiniDefinition implements DefinitionProvider {
                     }
                 }
                 case Site.OverrideWord word -> {
-                    final Declaration overridden = load.overridden(word.declaration());
+                    final NavigationLoad.Overridden overridden = load.overridden(word);
                     if (overridden != null) {
-                        targets.add(load.name(overridden.resource(), overridden.keySpan()));
+                        targets.add(load.name(overridden.file(), overridden.name()));
                     }
                 }
                 case Site.CallName _, Site.Wildcard _, Site.HeaderName _ -> {
