@@ -115,11 +115,87 @@ final class KeyOverridesTest {
     }
 
     @Test
+    @DisplayName("only the branch that a condition takes is in a chain")
+    void conditionBranches() {
+        for (final boolean taken : new boolean[] {true, false}) {
+            final MapFileLoader disk = new MapFileLoader().put(FOLDER + "branch.xini",
+                    HEAD + "#include 'base.xini'\n#if " + taken + "\nx = 2\n#else\nx = 3\n#endif\n");
+
+            assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "branch.xini")).as("#if %s", taken)
+                    .containsExactly("complete", "x 8..9 |  | branch.xini:" + (taken ? "38..39" : "51..52"));
+        }
+    }
+
+    @Test
+    @DisplayName("an including file in an include cycle does not reverse the order that the document's own load gives")
+    void includeCycle() {
+        final String b = HEAD + "#include 'c.xini'\nx = 2\n";
+        final MapFileLoader disk = new MapFileLoader()
+                .put(FOLDER + "b.xini", b)
+                .put(FOLDER + "c.xini", HEAD + "#include 'b.xini'\nx = 3\n");
+
+        assertThat(answer("b.xini", b, disk, "c.xini")).containsExactly("complete", "x 26..27 | c.xini:26..27 | ");
+        assertThat(answer("b.xini", b, disk)).containsExactly("complete", "x 26..27 | c.xini:26..27 | ");
+    }
+
+    @Test
+    @DisplayName("an occurrence that one including file puts below and another above counts as overriding")
+    void rootsThatDisagree() {
+        final MapFileLoader disk = new MapFileLoader()
+                .put(FOLDER + "z.xini", HEAD + "x = 5\n")
+                .put(FOLDER + "a.xini", HEAD + "#include 'z.xini'\n#include 'base.xini'\n")
+                .put(FOLDER + "b.xini", HEAD + "#include 'base.xini'\n#include 'z.xini'\n");
+        final String[] expected = {"complete", "x 8..9 |  | z.xini:8..9"};
+
+        assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "a.xini", "b.xini")).containsExactly(expected);
+        assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "b.xini", "a.xini")).containsExactly(expected);
+    }
+
+    @Test
+    @DisplayName("a broken document with a modifier that does not exist gives no names")
+    void brokenFilesWithUnknownModifiers() {
+        final String text = HEAD + "geheim pw HUNTER2 = 1\nHUNTER2 = 1\nHUNTER2=2\n";
+        try (Fixture fixture = new Fixture("bad.xini", text, new MapFileLoader())) {
+            assertThat(fixture.compute(true, Cancellation.none())).isEqualTo(KeyOverrides.EMPTY);
+        }
+        final MapFileLoader disk = new MapFileLoader()
+                .put(FOLDER + "top.xini", HEAD + "#include 'base.xini'\ngeheim pw HUNTER2 = 1\nx = 2\n");
+        assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "top.xini")).containsExactly("complete");
+        // a word close to a modifier that exists is unknown all the same
+        try (Fixture fixture = new Fixture("bad.xini", HEAD + "x = 1\nsecure socket\n", new MapFileLoader())) {
+            assertThat(fixture.compute(true, Cancellation.none())).isEqualTo(KeyOverrides.EMPTY);
+        }
+    }
+
+    @Test
+    @DisplayName("an including file costs what it contributes, not the size of the document")
+    void rootsCostTheirOwnSize() {
+        final MapFileLoader disk = new MapFileLoader();
+        final String[] roots = new String[64];
+        for (int index = 0; index < roots.length; index++) {
+            roots[index] = "r" + (100 + index) + ".xini";
+            disk.put(FOLDER + roots[index], HEAD + "#include 'base.xini'\nk10000 = 2\n");
+        }
+        try (Fixture fixture = new Fixture("base.xini", HEAD + keys(5_000), disk)) {
+            final AtomicInteger polls = new AtomicInteger();
+            final Cancellation counting = () -> {
+                polls.incrementAndGet();
+                return false;
+            };
+            fixture.compute(true, Cancellation.none(), roots);
+            fixture.compute(true, counting);
+            final int alone = polls.getAndSet(0);
+            fixture.compute(true, counting, roots);
+            assertThat(polls.get()).isLessThan(alone + 64 * 100);
+        }
+    }
+
+    @Test
     @DisplayName("a local key, a branch not taken and a refused override are in no chain")
     void notInTheChain() {
         final MapFileLoader disk = new MapFileLoader()
                 .put(FOLDER + "local.xini", HEAD + "#include 'base.xini'\nlocal x = 2\n")
-                .put(FOLDER + "branch.xini", HEAD + "#include 'base.xini'\n#if false\nx = 2\n#end\n")
+                .put(FOLDER + "branch.xini", HEAD + "#include 'base.xini'\n#if false\nx = 2\n#endif\n")
                 .put(FOLDER + "refused.xini", HEAD + "#include 'fixed.xini'\nx = 2\n")
                 .put(FOLDER + "fixed.xini", HEAD + "final x = 1\n")
                 .put(FOLDER + "base.xini", HEAD + "x = 1\n");
@@ -220,7 +296,7 @@ final class KeyOverridesTest {
     void brokenWithoutSecrets() {
         final MapFileLoader disk = new MapFileLoader()
                 .put(FOLDER + "top.xini", HEAD + "#include 'base.xini'\nx = 2\n");
-        assertThat(answer("base.xini", HEAD + "x = 1\nsecure socket\n", disk, "top.xini"))
+        assertThat(answer("base.xini", HEAD + "x = 1\nnames = [\"a\n", disk, "top.xini"))
                 .containsExactly("complete", "x 8..9 |  | top.xini:29..30");
     }
 
@@ -467,7 +543,7 @@ final class KeyOverridesTest {
             final KeyOverrides found = this.compute(complete, Cancellation.none(), candidates);
             for (final String name : List.of("low.xini", "mid.xini", "top.xini", "shared.xini", "base.xini", "a.xini",
                     "b.xini", "z.xini", "a.ini", "open.xini", "cycle.xini", "bad.xini", "badtop.xini", "over.xini",
-                    "fixed.xini", "refused.xini", "local.xini", "branch.xini")) {
+                    "fixed.xini", "refused.xini", "local.xini", "branch.xini", "c.xini")) {
                 this.names.put(this.analysis.file(FOLDER + name), name);
             }
             final List<String> lines = new ArrayList<>();
