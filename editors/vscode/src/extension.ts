@@ -15,11 +15,14 @@
  */
 
 import {
+    CancellationToken,
+    CodeLens,
     commands,
     ExtensionContext,
     ExtensionMode,
     EventEmitter,
     languages,
+    Location,
     TextDocument,
     Uri,
     window,
@@ -32,6 +35,7 @@ import {
 } from 'vscode-languageclient/node';
 
 import { DOCUMENT_SELECTOR, LIBRARY_SCHEME, SendRequest, libraryText } from './library';
+import { OVERRIDES_REQUEST, announcesOverrides, overrideLenses } from './overrides';
 import {
     LANGUAGE_ID,
     configurationString,
@@ -40,6 +44,9 @@ import {
     realEnvironment,
     ServerSettings
 } from './server';
+
+/** Milliseconds without a change after which the overrides of a document are asked for. */
+const OVERRIDES_PAUSE = 1_000;
 
 /** Active language client, retained so extension deactivation can stop it cleanly. */
 let client: LanguageClient | undefined;
@@ -56,6 +63,57 @@ export async function activate(context: ExtensionContext): Promise<void> {
     const starting = startServer(context);
     registerLibraryTexts(context, starting);
     await starting;
+    registerOverrides(context);
+}
+
+/**
+ * Shows above a key how many occurrences it overrides and how many override it, when the running server can tell.
+ *
+ * VS Code asks again after every change and cancels the earlier call, so a request is only sent after a pause. Saving a
+ * document asks for the others again, because they may include it.
+ *
+ * @param context disposal registrations
+ */
+function registerOverrides(context: ExtensionContext): void {
+    const activeClient = client;
+    if (activeClient === undefined || !announcesOverrides(activeClient.initializeResult?.capabilities)) {
+        return;
+    }
+    const changed = new EventEmitter<void>();
+    const provideCodeLenses = async (document: TextDocument, token: CancellationToken): Promise<CodeLens[]> => {
+        const parameters = {
+            textDocument: { uri: activeClient.code2ProtocolConverter.asUri(document.uri) }
+        };
+        const lenses = await overrideLenses(
+            () => new Promise((resolve) => setTimeout(resolve, OVERRIDES_PAUSE)),
+            () => token.isCancellationRequested || !activeClient.isRunning(),
+            () => activeClient.sendRequest<unknown>(OVERRIDES_REQUEST, parameters, token)
+        );
+        const convert = activeClient.protocol2CodeConverter;
+        return (lenses ?? []).map((lens) => {
+            const range = convert.asRange(lens.range);
+            const targets = lens.targets.map(
+                (target) => new Location(convert.asUri(target.uri), convert.asRange(target.range)));
+            return new CodeLens(range, {
+                title: lens.title,
+                // Jumps to a single place and lists several.
+                command: 'editor.action.goToLocations',
+                arguments: [document.uri, range.start, targets, 'peek']
+            });
+        });
+    };
+    context.subscriptions.push(
+        changed,
+        languages.registerCodeLensProvider({ scheme: 'file', language: LANGUAGE_ID }, {
+            onDidChangeCodeLenses: changed.event,
+            provideCodeLenses
+        }),
+        workspace.onDidSaveTextDocument((document) => {
+            if (document.languageId === LANGUAGE_ID) {
+                changed.fire();
+            }
+        })
+    );
 }
 
 /**

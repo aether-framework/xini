@@ -65,6 +65,14 @@ server setting.
 text of open files, secrets included; leave it `off` unless you are diagnosing the server. The extension itself never
 reads, logs, or echoes document values.
 
+## Overrides of a key
+
+Above a key stand `overrides 1` and `overridden by 2` when other entries of the same key are below or above it in the
+include chain, in any file of the workspace. A click jumps to a single place and lists several. `at least` stands before
+the number when the server could not read every file in time. The extension sends the request `xini/keyOverrides` once a
+document has been unchanged for a second, and again when a XINI document is saved. The setting `editor.codeLens` of VS
+Code turns the entries off.
+
 ## Library texts
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
