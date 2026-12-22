@@ -216,7 +216,7 @@ class ConfigurationCostTest {
     @Test
     @DisplayName("a suggestion examines a bounded number of names, and finds a name that differs in case among all")
     void suggestions() {
-        assertThat(misspelled("KEY4999")).isEqualTo("`s.key4999` exists 400");
-        assertThat(misspelled("kez100")).isEqualTo("`s.key100` exists 400");
+        assertThat(misspelled("KEY4999")).isEqualTo("did you mean `key4999`? 400");
+        assertThat(misspelled("kez100")).isEqualTo("did you mean `key100`? 400");
     }
 }

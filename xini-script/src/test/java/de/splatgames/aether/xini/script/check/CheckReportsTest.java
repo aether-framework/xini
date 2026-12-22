@@ -131,4 +131,24 @@ class CheckReportsTest {
                 .allSatisfy(text -> assertThat(text).doesNotContainIgnoringCase("hidden"))
                 .hasSize(3);
     }
+
+    @Test
+    @DisplayName("a secret script gets no help about a name")
+    void namesGetNoHelpInASecretScript() {
+        final Diagnostics open = Diagnostics.create();
+        final CheckReports openReports = new CheckReports(open, false);
+        final Diagnostics secret = Diagnostics.create();
+        final CheckReports secretReports = new CheckReports(secret, true);
+        for (final CheckReports reports : List.of(openReports, secretReports)) {
+            reports.nameNotFound(SPAN, "x", "this scope", "help");
+            reports.noMember(SPAN, "x", "int", "help");
+            reports.structField(SPAN, "P", "has no", "x", "help");
+            reports.hostFunctionNotDeclared(SPAN, "x", "help");
+        }
+
+        assertThat(openReports.showsHelp()).isTrue();
+        assertThat(secretReports.showsHelp()).isFalse();
+        assertThat(open.snapshot().all()).hasSize(4).allSatisfy(item -> assertThat(item.notes()).hasSize(1));
+        assertThat(secret.snapshot().all()).hasSize(4).allSatisfy(item -> assertThat(item.notes()).isEmpty());
+    }
 }

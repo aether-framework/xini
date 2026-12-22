@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
@@ -33,6 +34,7 @@ import de.splatgames.aether.xini.syntax.view.script.expression.LiteralExprView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -181,7 +183,10 @@ final class ExternTyping {
      * @param span the span of the function name
      */
     private void unknownFunction(@NotNull final String module, @NotNull final String name, @NotNull final Span span) {
-        this.reports.nameNotFound(span, CheckReports.bounded(name), "module `" + module + "`", null);
+        this.reports.nameNotFound(span, CheckReports.bounded(name), "module `" + module + "`",
+                this.reports.showsHelp() ? NearNames.help(name, Arrays.stream(CapabilityFunction.values())
+                        .filter(function -> function.module().equals(module))
+                        .map(CapabilityFunction::functionName).toList()) : null);
     }
 
     /**
@@ -198,11 +203,17 @@ final class ExternTyping {
     @Nullable
     private Draft hostCall(@NotNull final String name, @NotNull final Span calleeSpan, @NotNull final Span span) {
         final ExternDeclarations declared = this.environment.externs();
-        if (!(this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.EXTERN).resolution()
-                instanceof final Resolution.Found<XiniSymbol> found)
+        final Resolution<XiniSymbol> resolution = this.environment.scopes()
+                .resolve(this.environment.file(), name, XiniNamespace.EXTERN).resolution();
+        if (!(resolution instanceof final Resolution.Found<XiniSymbol> found)
                 || !(found.symbol() instanceof final XiniSymbol.Item item)) {
             if (!declared.isRejected(name)) {
-                this.reports.hostFunctionNotDeclared(calleeSpan, name);
+                final String near = this.reports.showsHelp()
+                        && resolution instanceof final Resolution.NotFound<XiniSymbol> missing
+                        ? NearNames.closest(name, missing.suggestions().stream()
+                        .map(symbol -> symbol.name().text()).toList()) : null;
+                this.reports.hostFunctionNotDeclared(calleeSpan, name,
+                        near == null ? null : NearNames.question(HOST + "::" + near));
             }
             return null;
         }

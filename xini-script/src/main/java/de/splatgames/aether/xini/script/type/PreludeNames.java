@@ -17,15 +17,16 @@
 package de.splatgames.aether.xini.script.type;
 
 import de.splatgames.aether.nodes.analysis.Resolution;
-import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
 import java.util.Objects;
@@ -242,9 +243,18 @@ public final class PreludeNames {
      */
     @Nullable
     public static String closest(@NotNull final String name, final int minor) {
-        Objects.requireNonNull(name, "name");
-        final List<String> candidates = Stream.concat(CONSTRUCTORS.stream(),
+        return NearNames.closest(name, values(minor));
+    }
+
+    /**
+     * Lists the constructors and the functions that a file of a version can use.
+     *
+     * @param minor minor version of the language that the file uses
+     * @return the immutable names, the constructors first
+     */
+    @NotNull
+    public static @Unmodifiable List<String> values(final int minor) {
+        return Stream.concat(CONSTRUCTORS.stream(),
                 BuiltinSignatures.standard().functions(minor).stream().map(BuiltinSignature::name)).toList();
-        return EditDistance.bestMatch(name, candidates);
     }
 }

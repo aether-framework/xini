@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
@@ -169,6 +170,10 @@ final class PathTyping {
      * Application of a unit, which the constructor form {@code M::u(e)} shares with the postfix form.
      */
     @NotNull private final PostfixUnits units;
+    /**
+     * Help for names that mean nothing.
+     */
+    @NotNull private final NameHelp help;
 
     /**
      * Stores the collaborators.
@@ -198,6 +203,7 @@ final class PathTyping {
         this.data = Objects.requireNonNull(data, "data");
         this.flow = Objects.requireNonNull(flow, "flow");
         this.externs = new ExternTyping(checker, environment, reports);
+        this.help = new NameHelp(environment, reports, inference, scopes);
         this.units = Objects.requireNonNull(units, "units");
     }
 
@@ -234,7 +240,7 @@ final class PathTyping {
                 return Draft.error(span);
             }
         }
-        final Target target = this.resolve(view, XiniNamespace.VALUE, "value", expected);
+        final Target target = this.resolve(view, NamePosition.VALUE, expected);
         return target == null ? Draft.error(span) : this.use(target, pathText(view), span, expected);
     }
 
@@ -248,6 +254,21 @@ final class PathTyping {
      */
     @NotNull
     Draft named(@NotNull final String name, @NotNull final Span span, @NotNull final Expectation<CheckType> expected) {
+        return this.named(name, span, NamePosition.VALUE, expected);
+    }
+
+    /**
+     * Types a plain name used as a value or as the shorthand of a field.
+     *
+     * @param name the normalised name
+     * @param span the span of the name
+     * @param position what the place of the name needs
+     * @param expected the expectation that flows in
+     * @return the draft node
+     */
+    @NotNull
+    Draft named(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition position,
+                @NotNull final Expectation<CheckType> expected) {
         final LocalScopes.Binding local = this.scopes.find(name);
         if (local != null) {
             return this.read(local, span);
@@ -260,7 +281,7 @@ final class PathTyping {
         if ((name.equals("NaN") || name.equals("Infinity")) && this.isUndeclared(name)) {
             return this.literals.number(name, span, expected, true);
         }
-        final Target target = this.lookup(null, name, span, XiniNamespace.VALUE, "value", expected);
+        final Target target = this.lookup(null, name, span, position, expected);
         return target == null ? Draft.error(span) : this.use(target, name, span, expected);
     }
 
@@ -520,7 +541,7 @@ final class PathTyping {
                     ScriptIdentifiers.normalize(builtInUnitOwner(nameView).text()));
             return Draft.error(span);
         }
-        final Target target = this.resolve(nameView, XiniNamespace.VALUE, "value", expected);
+        final Target target = this.resolve(nameView, NamePosition.CALL, expected);
         if (target == null) {
             this.checker.inferAll(arguments, 0);
             return Draft.error(span);
@@ -816,16 +837,15 @@ final class PathTyping {
      * Resolves a plain name or a path, reporting why there is none.
      *
      * @param view the name
-     * @param namespace the namespace of the last name
-     * @param wanted the kind that the position needs, for a report
+     * @param position what the place of the name needs
      * @param expected the expectation of the position, which decides between variants of one name
      * @return the target, or {@code null} after a report; also {@code null} without one for malformed syntax
      */
     @Nullable
-    Target resolve(@NotNull final NameExprView view, @NotNull final XiniNamespace namespace,
-                   @NotNull final String wanted, @NotNull final Expectation<CheckType> expected) {
+    Target resolve(@NotNull final NameExprView view, @NotNull final NamePosition position,
+                   @NotNull final Expectation<CheckType> expected) {
         return view.isQualified() && view.qualifier().isEmpty() ? null : this.resolve(view.qualifier(), view.names(),
-                view.syntax().span(), namespace, wanted, expected);
+                view.syntax().span(), position, expected);
     }
 
     /**
@@ -834,27 +854,26 @@ final class PathTyping {
      * @param qualifier the parts of the dotted qualifier; empty for a plain name
      * @param names the names behind the qualifier
      * @param span the span of the whole path
-     * @param namespace the namespace of the last name
-     * @param wanted the kind that the position needs, for a report
+     * @param position what the place of the path needs
      * @param expected the expectation of the position, which decides between variants of one name
      * @return the target, or {@code null} after a report; also {@code null} without one for malformed syntax
      */
     @Nullable
     Target resolve(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names,
-                   @NotNull final Span span, @NotNull final XiniNamespace namespace, @NotNull final String wanted,
+                   @NotNull final Span span, @NotNull final NamePosition position,
                    @NotNull final Expectation<CheckType> expected) {
         if (qualifier.isEmpty()) {
             return names.size() != 1 ? null : this.lookup(null, ScriptIdentifiers.normalize(names.getFirst().text()),
-                    names.getFirst().span(), namespace, wanted, expected);
+                    names.getFirst().span(), position, expected);
         }
         if (names.isEmpty()) {
             return null;
         }
         if (isPrelude(qualifier)) {
-            return this.preludeTarget(qualifier, names, span, wanted);
+            return this.preludeTarget(qualifier, names, span, position.wanted());
         }
         if (this.externs.isHostPath(qualifier, names)) {
-            this.externs.notCalled(qualifier.getFirst(), names, span, wanted);
+            this.externs.notCalled(qualifier.getFirst(), names, span, position.wanted());
             return null;
         }
         final Span qualifierSpan = qualifier.getFirst().span().cover(qualifier.getLast().span());
@@ -865,7 +884,8 @@ final class PathTyping {
             if (type instanceof final Resolution.Found<XiniSymbol> found) {
                 this.checker.references().symbol(found.symbol(), null, first, qualifierSpan);
                 final Target owner = targetOf(found.symbol());
-                return owner == null || owner.item() == null ? null : this.member(owner.item(), names.getFirst());
+                return owner == null || owner.item() == null ? null
+                        : this.member(owner.item(), names.getFirst(), position);
             }
         }
         final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
@@ -883,13 +903,13 @@ final class PathTyping {
         final SyntaxToken token = names.getFirst();
         final String name = ScriptIdentifiers.normalize(token.text());
         if (names.size() == 1) {
-            return this.lookup(module, name, token.span(), namespace, wanted, expected);
+            return this.lookup(module, name, token.span(), position, expected);
         }
-        final Target owner = this.lookup(module, name, token.span(), XiniNamespace.TYPE, "type", expected);
+        final Target owner = this.lookup(module, name, token.span(), NamePosition.OWNER, expected);
         if (owner == null || owner.item() == null) {
             return null;
         }
-        final Target member = this.member(owner.item(), names.get(1));
+        final Target member = this.member(owner.item(), names.get(1), position);
         if (member != null && names.size() > 2) {
             this.reports.noMember(names.get(2).span(), ScriptIdentifiers.normalize(names.get(2).text()), name);
             return null;
@@ -971,7 +991,9 @@ final class PathTyping {
             return null;
         }
         if (PreludeNames.minorOf(name) == PreludeNames.ABSENT) {
-            this.reports.nameNotFound(token.span(), name, PreludeNames.SCOPE, PreludeNames.closest(name, minor));
+            final String near = PreludeNames.closest(name, minor);
+            this.reports.nameNotFound(token.span(), name, PreludeNames.SCOPE,
+                    near == null ? null : NearNames.question(near));
             return null;
         }
         return name;
@@ -1053,15 +1075,14 @@ final class PathTyping {
      * @param module the module, which the file can see, or {@code null} for the file itself
      * @param name the normalised name
      * @param span the span of the name
-     * @param namespace the namespace to search
-     * @param wanted the kind that the position needs, for a report
+     * @param position what the place of the name needs
      * @param expected the expectation of the position, or {@code null}
      * @return the target, or {@code null} after a report
      */
     @Nullable
     Target lookup(@Nullable final ModuleName module, @NotNull final String name, @NotNull final Span span,
-                  @NotNull final XiniNamespace namespace, @NotNull final String wanted,
-                  @Nullable final Expectation<CheckType> expected) {
+                  @NotNull final NamePosition position, @Nullable final Expectation<CheckType> expected) {
+        final XiniNamespace namespace = position.namespace();
         final Resolution<XiniSymbol> resolution = this.resolution(module, name, namespace);
         if (resolution instanceof final Resolution.Found<XiniSymbol> found) {
             this.checker.references().symbol(found.symbol(), module == null ? null : module.toString(), name, span);
@@ -1082,7 +1103,7 @@ final class PathTyping {
         final XiniNamespace other = namespace == XiniNamespace.VALUE ? XiniNamespace.TYPE : XiniNamespace.VALUE;
         if (this.resolution(module, name, other) instanceof final Resolution.Found<XiniSymbol> found) {
             final Target target = targetOf(found.symbol());
-            this.reports.wrongKind(span, wanted, target == null || target.item() == null ? "constant"
+            this.reports.wrongKind(span, position.wanted(), target == null || target.item() == null ? "constant"
                     : target.item().kind().phrase(), name);
             return null;
         }
@@ -1091,8 +1112,13 @@ final class PathTyping {
             this.reports.unqualifiedVariant(span, path);
             return null;
         }
-        this.reports.nameNotFound(span, name, module == null ? "this scope" : "module `" + module + "`",
-                missing.suggestions().isEmpty() ? null : missing.suggestions().getFirst().name().text());
+        if (module == null) {
+            this.reports.nameNotFound(span, name, "this scope", this.help.plain(name, span, position,
+                    missing.suggestions(), member -> member.equals(this.preludeName(member))));
+        } else {
+            this.reports.nameNotFound(span, name, "module `" + module + "`",
+                    this.help.exported(name, position, missing.suggestions()));
+        }
         return null;
     }
 
@@ -1165,10 +1191,12 @@ final class PathTyping {
      *
      * @param type the type item, possibly an alias
      * @param token the name of the member
+     * @param position what the place of the path needs
      * @return the variant, method, associated function or constant, or {@code null} after a report
      */
     @Nullable
-    private Target member(@NotNull final XiniSymbol.Item type, @NotNull final SyntaxToken token) {
+    private Target member(@NotNull final XiniSymbol.Item type, @NotNull final SyntaxToken token,
+                          @NotNull final NamePosition position) {
         if (type.kind() == ItemKind.QUANTITY) {
             final CheckType quantity = this.environment.types().typeOf(type);
             return quantity.hasError() ? null : this.constant(quantity, type.name().text(), token);
@@ -1192,9 +1220,49 @@ final class PathTyping {
             return new Target(owner, null, -1, method);
         }
         if (enumType != null || types.struct(owner) != null) {
-            this.reports.noMember(token.span(), name, owner.name().text());
+            this.reports.noMember(token.span(), name, owner.name().text(),
+                    this.reports.showsHelp() ? NearNames.help(name, this.members(owner, enumType, position)) : null);
         }
         return null;
+    }
+
+    /**
+     * Lists the members of a declared type that would be correct behind its name.
+     *
+     * @param owner the struct or enum
+     * @param type the enum, or {@code null} for a struct
+     * @param position what the place of the path needs
+     * @return the names of the variants of a fitting form, then of the associated functions if the path is called
+     */
+    @NotNull
+    private List<String> members(@NotNull final XiniSymbol.Item owner, @Nullable final TypeTable.EnumType type,
+                                 @NotNull final NamePosition position) {
+        final TypeTable.Form form = switch (position) {
+            case CALL, TUPLE_PATTERN -> TypeTable.Form.TUPLE;
+            case STRUCT -> TypeTable.Form.STRUCT;
+            default -> TypeTable.Form.UNIT;
+        };
+        final List<String> names = new ArrayList<>();
+        if (type != null) {
+            type.variants().stream().filter(variant -> variant.form() == form).limit(NearNames.MAX_CANDIDATES)
+                    .forEach(variant -> names.add(variant.name()));
+        }
+        if (position == NamePosition.CALL) {
+            this.environment.types().methods(owner).stream().filter(method -> !method.hasSelf())
+                    .limit(NearNames.MAX_CANDIDATES).forEach(method -> names.add(method.name()));
+        }
+        this.budget.step(names.size());
+        return names;
+    }
+
+    /**
+     * Returns the help for names that mean nothing.
+     *
+     * @return the help
+     */
+    @NotNull
+    NameHelp help() {
+        return this.help;
     }
 
     /**

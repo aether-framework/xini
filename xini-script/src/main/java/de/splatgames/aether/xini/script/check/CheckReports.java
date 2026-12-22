@@ -148,6 +148,16 @@ final class CheckReports {
     }
 
     /**
+     * Reports whether the next report would be shown together with a help, so that it is worth to search for one.
+     *
+     * @return {@code false} in a secret script and once the limit of reports is reached
+     * @since 0.2.0
+     */
+    boolean showsHelp() {
+        return !this.masked && this.count < TypeChecker.MAX_DIAGNOSTICS;
+    }
+
+    /**
      * Reserves one report slot for a warning.
      *
      * @return whether the caller may emit
@@ -615,33 +625,24 @@ final class CheckReports {
     }
 
     /**
-     * Reports a name that the scope of the file does not have.
-     *
-     * @param span span of the name
-     * @param name the name
-     * @param suggestion a similar visible name, or {@code null}
-     */
-    void nameNotFound(@NotNull final Span span, @NotNull final String name, @Nullable final String suggestion) {
-        this.nameNotFound(span, name, "this scope", suggestion);
-    }
-
-    /**
      * Reports a name that a scope does not have.
+     *
+     * <p>In a secret script the help is left out, because it tells something about the name.
      *
      * @param span span of the name
      * @param name the name
      * @param scope phrase for the scope
-     * @param suggestion a similar visible name, or {@code null}
+     * @param help what to write instead, or {@code null}
      */
     void nameNotFound(@NotNull final Span span, @NotNull final String name, @NotNull final String scope,
-                      @Nullable final String suggestion) {
+                      @Nullable final String help) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
                             XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
                                     Arg.text("scope", scope)))
                     .primary(span, null);
-            if (suggestion != null) {
-                builder.help("did you mean `" + suggestion + "`?");
+            if (help != null && !this.masked) {
+                builder.help(help);
             }
             this.diagnostics.emit(builder.build());
         }
@@ -818,16 +819,21 @@ final class CheckReports {
      *
      * @param span span of the field, or of the struct name when fields are missing
      * @param name name of the struct, or the path of the variant
+     * @param problem what the struct has to do with the field: {@code has no}, {@code needs} or {@code repeats}
      * @param field the first offending field
-     * @param help what is wrong with the field
+     * @param help the field to write instead or all missing fields, or {@code null}; left out in a secret script
      */
-    void structField(@NotNull final Span span, @NotNull final String name, @NotNull final String field,
-                     @NotNull final String help) {
+    void structField(@NotNull final Span span, @NotNull final String name, @NotNull final String problem,
+                     @NotNull final String field, @Nullable final String help) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.STRUCT_FIELD,
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.STRUCT_FIELD,
                             XiniScriptCodes.STRUCT_FIELD.message(Arg.code("name", name),
-                                    Arg.code("field", bounded(field))))
-                    .primary(span, null).help(help).build());
+                                    Arg.text("problem", problem), Arg.code("field", bounded(field))))
+                    .primary(span, null);
+            if (help != null && !this.masked) {
+                builder.help(help);
+            }
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -1484,14 +1490,19 @@ final class CheckReports {
      *
      * @param span span of the path
      * @param name name of the host function
+     * @param help a declared function to call instead, or {@code null}; left out in a secret script
      */
-    void hostFunctionNotDeclared(@NotNull final Span span, @NotNull final String name) {
+    void hostFunctionNotDeclared(@NotNull final Span span, @NotNull final String name, @Nullable final String help) {
         if (this.reserve()) {
             final String shown = bounded(name);
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.HOST_FUNCTION_NOT_DECLARED,
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.HOST_FUNCTION_NOT_DECLARED,
                             XiniScriptCodes.HOST_FUNCTION_NOT_DECLARED.message(Arg.code("name", shown),
                                     Arg.code("item", "extern fn " + shown + "(...)")))
-                    .primary(span, null).build());
+                    .primary(span, null);
+            if (help != null && !this.masked) {
+                builder.help(help);
+            }
+            this.diagnostics.emit(builder.build());
         }
     }
 

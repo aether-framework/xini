@@ -1651,7 +1651,9 @@ experimental public final class de.splatgames.aether.xini.script.name.ReadSet @A
     public method failedAt(de.splatgames.aether.nodes.source.Span): boolean
     public method hasDynamicReads(): boolean
     public method hashCode(): int
+    public method keyNamedAt(de.splatgames.aether.nodes.source.Span): @Nullable java.lang.String
     public static method of(java.util.List<ReadSite>, java.util.List<WriteSite>, java.util.List<de.splatgames.aether.nodes.source.Span>): ReadSet
+    public static method of(java.util.List<ReadSite>, java.util.List<WriteSite>, java.util.List<de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.Span, java.lang.String>): ReadSet
     public method sites(): java.util.List<ReadSite>
     public method toString(): java.lang.String
     public method writes(): java.util.List<WriteSite>

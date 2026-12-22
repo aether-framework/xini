@@ -10,9 +10,9 @@
     <p>The chapters explain 78 codes from <code>XINI2201</code> to <code>XINI2814</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI2201: script name not found" id="XINI2201">
         <secondary-label ref="error"/>
-        <p>A script name requested by a <code>use</code> item was not found in the selected module. The module is visible and has script declarations available, but none of its accepted public or private items has that exact normalized name.</p>
-        <p>Check the exported declaration spelling and the module named before <code>::</code>. A nearby exported name may be offered as help; otherwise add the missing public item or remove the import.</p>
-        <p>For example: <code>script { use app.base::Missing; }</code>.</p>
+        <p>A script uses a name that does not exist where it is written: no local variable, item, import or built-in function that is visible there has it, or the module before <code>::</code> has no such public item. Upper and lower case differ.</p>
+        <p>Check the spelling; the help offers a similar name that would work at that place. A local variable is visible only after its <code>let</code> and inside its block. A key of the configuration is read with its section, such as <code>self.slots</code> for the key <code>slots</code> of the same section. A value that is empty is written <code>None</code>. For a <code>use</code> item, check the name of the module and that the item is <code>pub</code> there.</p>
+        <p>For example: <code>script { use app.base::Missing; }</code>, or <code>total = ${ slots * 4 }</code> where <code>slots</code> is a key.</p>
     </chapter>
     <chapter title="XINI2202: unknown type in a script" id="XINI2202">
         <secondary-label ref="error"/>
@@ -129,7 +129,7 @@
     <chapter title="XINI2310: fields that do not match the declaration" id="XINI2310">
         <secondary-label ref="error"/>
         <p>A struct value, or the value of an enum variant with named fields, gives a field its declaration does not have, gives one field twice, or leaves out a field. Every field is required; there are no default values.</p>
-        <p>Add the missing fields, remove the unknown or repeated ones, or take the remaining fields from another value of the same struct with <code>..</code> and that value at the end. The help text of the diagnostic says which of the three problems was found. Enum variants take no base value.</p>
+        <p>Add the missing fields, remove the unknown or repeated ones, or take the remaining fields from another value of the same struct with <code>..</code> and that value at the end. The message says which of the three problems was found, and its help offers a declared field with a similar name or lists all missing fields. Enum variants take no base value.</p>
         <p>For example: with <code>struct Server { host: string, port: int }</code>, the value <code>Server { host: "a" }</code> lacks the field <code>port</code>.</p>
     </chapter>
     <chapter title="XINI2311: assignment to an immutable binding" id="XINI2311">
