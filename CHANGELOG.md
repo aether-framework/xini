@@ -15,9 +15,12 @@ Nothing yet.
 ### 🔒 Security
 
 - When a configuration file with a mistake in it failed to load, an error message could show the value of a `secret`
-  key in the library, on the command line and in the editors. Such a load now shows only the place and a fixed text for
-  each code. Please upgrade from 0.1.0. If the error output of a failed load was logged or shared, check it for
-  secret values and replace those you find.
+  key in the library, on the command line and in the editors. Please upgrade from 0.1.0. If the error output of a
+  failed load was logged or shared, check it for secret values and replace those you find.
+- To close this, messages of a failed load are shorter more often than before: when any of its files contains the word
+  `secret` or one spelled much like it, even in a comment, or has an unknown modifier, the load shows only the place and
+  a fixed text for each code. This rule reduces what a failed load can show; it cannot promise that no message ever
+  shows a secret value, so keep treating error output of configuration files with care.
 
 ## [0.1.0] - 2026-12-18
 

@@ -70,9 +70,9 @@ import java.util.Set;
 /**
  * Selects and retains the safe rendering strategy for one completed load.
  *
- * <p>Ordinary loads use annotated human rendering against the real source map. A failed load that mentions the word
- * {@code secret} anywhere in its files, or a misspelling of it as a modifier, or an unknown modifier, uses fixed code
- * summaries and never renders source lines. A successful secret-bearing load uses a masked map with equivalent
+ * <p>Ordinary loads use annotated human rendering against the real source map. A failed load whose files hold the
+ * word {@code secret} or one close to it, or which reports an unknown modifier or a reserved annotation, uses fixed
+ * code summaries and never renders source lines. A successful secret-bearing load uses a masked map with equivalent
  * coordinates only for a one-file graph when masking can be proven complete. A multi-file graph uses short rendering
  * until every effective secret definition has a common masking proof. Plans are immutable and thread-safe.
  *

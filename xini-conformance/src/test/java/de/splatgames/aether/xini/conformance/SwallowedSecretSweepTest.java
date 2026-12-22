@@ -39,7 +39,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,17 +70,32 @@ class SwallowedSecretSweepTest {
     private static final Map<String, String> OPENERS = openers();
 
     /**
-     * Modifier runs a reader takes for {@code secret}: written, misspelled, behind another word, and in full-width
-     * letters.
+     * Modifier runs a reader takes for {@code secret}: written, misspelled, behind another word or modifier, behind
+     * {@code @}, and in full-width letters.
      */
     private static final List<String> MODIFIERS =
             List.of("secret", "secert", "SECRET", "Sercet", "required secret", "requierd secert", "ecert",
+                    "secrt", "@secrt", "deprecated(\"don't\") secrt", "deprecated(\"a \\\"b\") secrt",
                     "\uFF53\uFF45\uFF43\uFF52\uFF45\uFF54");
 
     /**
-     * Modifiers that count only in the place of a modifier: at the start of a line, behind other modifiers at most.
+     * Files with a misspelled {@code secret} away from the start of a line, behind {@code @} or behind an argument,
+     * swallowed by a block left open or written as they are; {@code @} stands for the marker.
      */
-    private static final Set<String> MISSPELLED = Set.of("secert", "Sercet", "requierd secert", "ecert");
+    private static final List<String> SHAPES = List.of(
+            "@secrt key = \"@\"\n",
+            "@sensitive password = \"@\"\n",
+            "#if NOPE\n@secrt key = \"@\"\n#endif\n",
+            "#if NOPE\n@sensitive password = \"@\"\n#endif\n",
+            "note = \"\"\"\nhello\n@secrt key = \"\"\"\n@\n\"\"\"\n",
+            "note = \"\"\"\ndeprecated(\"don't\") secrt key = \"\"\"\n@\n\"\"\"\n",
+            "note = \"\"\"\ndeprecated(\"a \\\"b\") secrt key = \"\"\"\n@\n\"\"\"\n",
+            "n = \"\"\" secrt key = \"\"\"\n@\n\"\"\"\n",
+            "note = \"\"\"\nhello\u2028secrt key = \"\"\"\n@\n\"\"\"\n",
+            "note = \"\"\"\n[secrt db]\npw = \"\"\"\n@\n\"\"\"\n",
+            "key: secrt = \"@\"\n",
+            "socket key: imt = \"@\"\n",
+            "m = { a = 1, secrt k: imt = \"@\" }\n");
 
     /**
      * Rest of the entry after its key.
@@ -269,11 +283,44 @@ class SwallowedSecretSweepTest {
     }
 
     @Test
+    @DisplayName("a near miss anywhere in a failed load hides the value in every view")
+    void nearMissAnywhereShowsSummaries(@TempDir @NotNull final Path directory) throws IOException {
+        final List<String> leaks = new ArrayList<>();
+        for (final String shape : SHAPES) {
+            final String text = "#xini 1\n" + shape.replaceAll("(?<![\\w])@(?![\\w])", SecretViews.MARKER);
+            final XiniLoadResult result = load(text);
+            assertThat(fails(result)).as(shape).isTrue();
+            if (diagnosticsLeak(result)) {
+                leaks.add("library " + escape(shape));
+            }
+            Files.writeString(directory.resolve(ROOT), text);
+            for (final String form : List.of("human", "json")) {
+                final StringBuilder out = new StringBuilder();
+                final StringBuilder err = new StringBuilder();
+                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
+                if (SecretViews.containsWindow(out + "\n" + err, SecretViews.MARKER)) {
+                    leaks.add(form + " " + escape(shape));
+                }
+            }
+            try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
+                if (host.diagnostics().stream()
+                        .anyMatch(item -> SecretViews.containsWindow(texts(item), SecretViews.MARKER))) {
+                    leaks.add("editor " + escape(shape));
+                }
+            }
+        }
+        assertThat(leaks).isEmpty();
+    }
+
+    @Test
     @DisplayName("a broken file with a word that is only similar keeps its full messages in every view")
     void similarWordsKeepFullMessages(@TempDir @NotNull final Path directory) throws IOException {
         for (final String line : List.of(
                 "secure = true",
                 "secure: bool = true",
+                "secured = true",
+                "socket = 1",
+                "[socket]",
                 "# secure connections only",
                 "mode = \"secure connections\"",
                 "client_secret = 1")) {
@@ -318,9 +365,6 @@ class SwallowedSecretSweepTest {
         final List<Case> cases = new ArrayList<>();
         for (final Map.Entry<String, String> opener : OPENERS.entrySet()) {
             for (final String modifier : MODIFIERS) {
-                if (MISSPELLED.contains(modifier) && !startsLine(opener.getValue())) {
-                    continue;
-                }
                 for (final String value : VALUES) {
                     for (final String closer : CLOSERS) {
                         final String text = "#xini 1\n" + opener.getValue() + modifier + " key"
@@ -331,16 +375,6 @@ class SwallowedSecretSweepTest {
             }
         }
         return List.copyOf(cases);
-    }
-
-    /**
-     * Returns whether what follows an opener stands at the start of a line.
-     *
-     * @param opener text of the opener
-     * @return whether the opener shows nothing on the line it ends in
-     */
-    private static boolean startsLine(@NotNull final String opener) {
-        return opener.isEmpty() || opener.endsWith("\n") || opener.equals("\u0001") || opener.equals("\uFEFF");
     }
 
     /**

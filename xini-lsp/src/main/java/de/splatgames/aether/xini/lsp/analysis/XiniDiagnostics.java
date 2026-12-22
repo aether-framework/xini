@@ -66,9 +66,9 @@ import java.util.Set;
  * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
  * of the host that will load the file, and a configuration is not wrong because the editor lacks them; symbols set in
  * the editor settings (see {@link EditorSymbols}) are seen. When one of the diagnostics of the check fails it, hidden
- * ones included, and a file of the load mentions {@code secret}, or a modifier is misspelled or unknown,
- * every shown diagnostic of the check is published in the summary form of {@link SecretSummaries}, the rule the
- * library applies when it renders such a load, because a message can quote secret text that no mask of the source
+ * ones included, and a file of the load holds the word {@code secret} or one close to it, or a modifier is unknown or
+ * reserved, every shown diagnostic of the check is published in the summary form of {@link SecretSummaries}, the rule
+ * the library applies when it renders such a load, because a message can quote secret text that no mask of the source
  * covers. The body of every branch not taken in the root document is one {@code XINI7200} hint tagged
  * {@link DiagnosticTag#UNNECESSARY}, which clients grey. And one check publishes at most {@link #MAX_DIAGNOSTICS}
  * diagnostics, the most severe first, followed by one {@code XINI7201} at the start of the root that counts the rest,

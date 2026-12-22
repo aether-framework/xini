@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
@@ -186,6 +187,19 @@ final class SecretMarkerTest {
     }
 
     /**
+     * Verifies the oracle of every summary case: the diagnostics of the check itself, before any of them is reduced,
+     * quote the marker.
+     */
+    @Test
+    @DisplayName("before the summary rule every summary case quotes the marker")
+    void summaryCasesQuoteTheMarkerBeforeTheSummaryRule() {
+        for (final List<String> files : SUMMARY_CASES) {
+            assertThat(unreduced(files)).as("raw diagnostics of %s", files)
+                    .anyMatch(text -> text.contains(WINDOWED));
+        }
+    }
+
+    /**
      * Verifies that the derived-from-secret error, which names the secret's path, is published as its summary.
      */
     @Test
@@ -271,6 +285,42 @@ final class SecretMarkerTest {
             assertThat(own).extracting(item -> item.diagnostic().message().toPlainString())
                     .anyMatch(message -> message.contains(WINDOWED));
         }
+    }
+
+    /**
+     * Checks the root of a case and returns the texts of the diagnostics as the check produces them, not as the editor
+     * publishes them.
+     *
+     * @param files root text, optionally followed by the text of {@link #INCLUDED}
+     * @return messages and label messages
+     */
+    @NotNull
+    private static List<String> unreduced(@NotNull final List<String> files) {
+        final MapFileLoader loader = new MapFileLoader();
+        if (files.size() > 1) {
+            loader.put(INCLUDED, files.get(1));
+        }
+        final List<String> texts = new ArrayList<>();
+        final LanguageFeatures probing = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics((context, diagnostics) -> {
+                    final XiniEditorLoad load = XiniEditorLoad.open(context);
+                    final List<Diagnostic> found = new ArrayList<>(load.evaluator().accumulated(
+                            XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+                    found.addAll(load.evaluator().accumulated(
+                            XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+                    for (final Diagnostic diagnostic : found) {
+                        texts.add(diagnostic.message().toPlainString());
+                        for (final Label label : diagnostic.labels()) {
+                            final Message message = label.message();
+                            texts.add(message == null ? "" : message.toPlainString());
+                        }
+                    }
+                })
+                .build();
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, files.getFirst(), probing, loader)) {
+            assertThat(fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)).isEmpty();
+        }
+        return texts;
     }
 
     /**

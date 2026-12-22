@@ -87,7 +87,19 @@ final class SecretSummariesTest {
             "note = \"se\u200Bcret key\nk = 1\n",
             "note = \"\uFF53\uFF45\uFF43\uFF52\uFF45\uFF54 key\nk = 1\n",
             "# a secret comes later\nk = \"open\n",
-            "k = \"open\n# secret"})
+            "k = \"open\n# secret",
+            "n = \"\"\" secrt key = 1\n",
+            "note = \"\"\"\nhello\u2028secrt key = 1\n",
+            "note = \"\"\"\n[secrt db]\n",
+            "key: secrt = \"open\n",
+            "m = { a = 1, secrt k: imt = 1 }\n",
+            "k = \"open\n# @secrt",
+            "k = \"open\n# SECRT2",
+            "k = \"open\n# x.se_cret",
+            "k = \"open\n# secure_",
+            "k = \"open\n# secures",
+            "k = \"open\n# secrecy",
+            "k = \"open\n# regret"})
     void failedLoadThatMentionsASecretIsSummarised(@NotNull final String text) {
         final Checked checked = check("#xini 1\n" + text);
         assertThat(SecretSummaries.fails(checked.diagnostics())).isTrue();
@@ -99,14 +111,17 @@ final class SecretSummariesTest {
     @ValueSource(strings = {
             "ecert key: imt = \"hidden\"\n",
             "hidden key = 1\n",
-            "#if false\nhidden key = 1\n#endif\n"})
+            "#if false\nhidden key = 1\n#endif\n",
+            "socket key: imt = \"hidden\"\n",
+            "@sensitive password = \"hidden\"\n",
+            "#if false\n@sensitive password = \"hidden\"\n#endif\n"})
     void unknownModifierIsSummarised(@NotNull final String text) {
         final Checked checked = check("#xini 1\n" + text);
         assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
     @ParameterizedTest(name = "[{index}]")
-    @DisplayName("a failed load with a similar word in no modifier place keeps its messages")
+    @DisplayName("a failed load without a word close to the modifier keeps its messages")
     @ValueSource(strings = {
             "server = 1\nselect = 2\ndirect = 3\nsection = 4\n",
             "client_secret = 1\n",
@@ -115,6 +130,12 @@ final class SecretSummariesTest {
             "secure=true\n",
             "# keep it secure at all times\n",
             "# secure connections only\n",
+            "# Secure and SECURE\n",
+            "[socket]\n",
+            "socket = 1\n",
+            "SOCKET = 1\n",
+            "secured = true\n",
+            "mode = \"\uFF53\uFF45\uFF43\uFF55\uFF52\uFF45\"\n",
             "mode = \"secure connections\"\n",
             "note = \"\"\"\nmake it secure now\nsecure\nsecure = true\n\"\"\"\n"})
     void failedLoadWithoutTheWordKeepsItsMessages(@NotNull final String text) {
@@ -139,15 +160,15 @@ final class SecretSummariesTest {
     @Timeout(60)
     @DisplayName("a long text of near misses is read once: twice the text polls cancellation twice as often")
     void searchGrowsWithTheText() {
-        final int small = polls(16_384);
-        final int large = polls(32_768);
-        assertThat(small).isBetween(4, 12);
-        assertThat(large - small).isBetween(3, 5);
+        final int small = polls(32_000);
+        final int large = polls(64_000);
+        assertThat(small).isBetween(8, 20);
+        assertThat(large - small).isBetween(7, 9);
     }
 
     /**
      * Counts the cancellation polls of the decision for a failed load whose one comment holds many words that are
-     * nearly close to the modifier.
+     * nearly close to the modifier. 64 000 words are just below 1 MiB, the most a file may hold by default.
      *
      * @param words number of words of 16 characters
      * @return polls of the decision
