@@ -30,6 +30,13 @@ change what is marked experimental; each such change is listed here with the ste
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
   `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
+- Symbols answer wherever conditions and values read them, such as `FAST` in `#ifdef FAST` or `${FAST}`: hovering shows
+  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. A symbol that a
+  `secret` key uses does not show its value.
+- More places explain themselves on hover: the words `#xini`, `#scripts` with the effective mode, `#define` and
+  `override` with the definition it overrides, `@allow` with what it silences, the wildcard `_`, and built-in units with
+  their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
+  its type in the library and the module name in a type such as `shop.base::Wait` to its `#module` line.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.

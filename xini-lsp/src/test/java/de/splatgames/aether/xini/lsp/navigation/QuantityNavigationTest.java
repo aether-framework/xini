@@ -99,8 +99,8 @@ final class QuantityNavigationTest {
     @DisplayName("a compound duration literal gives one built-in unit per part")
     void builtInUnits() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, QUANTITY)) {
-            assertHover(fixture, 109, TextRange.of(108, 111), "unit min of duration");
-            assertHover(fixture, 113, TextRange.of(113, 114), "unit s of duration");
+            assertHover(fixture, 109, TextRange.of(108, 111), "unit min of duration = 60 s");
+            assertHover(fixture, 113, TextRange.of(113, 114), "unit s of duration = 1000 ms");
             assertThat(definition(fixture, 109)).isEmpty();
             assertThat(references(fixture, 109, true)).isEmpty();
         }
@@ -247,7 +247,7 @@ final class QuantityNavigationTest {
             assertHover(fixture, 73, TextRange.of(72, 75), "unit sec of Ticks = 20 t");
             assertHover(fixture, 72, TextRange.of(72, 75), "unit sec of Ticks = 20 t");
             assertHover(fixture, 100, TextRange.of(99, 102), "unit sec of Ticks = 20 t");
-            assertHover(fixture, 128, TextRange.of(127, 130), "unit min of duration");
+            assertHover(fixture, 128, TextRange.of(127, 130), "unit min of duration = 60 s");
             assertHover(fixture, 94, TextRange.of(92, 97),
                     "unit Ticks: long\nunits: t = 1, sec = 20 t\ndefined in a.xini, line 3");
             assertThat(hover(fixture, 70)).as("the key around a script says nothing about a number in it").isNull();

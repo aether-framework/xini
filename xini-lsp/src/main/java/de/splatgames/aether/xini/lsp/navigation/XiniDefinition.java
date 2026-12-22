@@ -25,6 +25,8 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
@@ -40,8 +42,10 @@ import java.util.Objects;
  * <p>A key name goes to the occurrence it overrides, the next lower one of its chain, and has none when it is the
  * lowest; a section path goes to the other headers of the same path; an include path goes to the start of the file it
  * entered; a quantity type's name and a unit go to their declaration. A built-in function, method, constant,
- * constructor or type goes to its declaration in the standard library, also from a text of the library itself. Values,
- * built-in units and refused includes have none. Only the load of the requesting document and the library are read.
+ * constructor or type goes to its declaration in the standard library, also from a text of the library itself, and a
+ * built-in unit to the type it belongs to. A symbol goes to the {@code #define} in force, {@code override} to what it
+ * overrides, a module in an annotation to the name in its header. Values and refused includes have none. Only the load
+ * of the requesting document and the library are read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -142,8 +146,10 @@ public final class XiniDefinition implements DefinitionProvider {
                         targets.add(load.name(unit.declaration().resource(), unit.unit().nameSpan()));
                     }
                 }
-                case Site.BuiltInUnit _ -> {
-                    // A built-in unit has no declaration in any file.
+                case Site.BuiltInUnit unit -> {
+                    final BuiltinDeclaration type =
+                            BuiltinSignatures.standard().typeDeclaration(unit.type().name());
+                    library = type == null ? null : NavigationLoad.library(context, type);
                 }
                 case Site.BuiltInName name -> library = NavigationLoad.library(context, name.declaration());
                 case Site.BuiltInType type -> library = NavigationLoad.library(context, type.declaration());
@@ -155,11 +161,25 @@ public final class XiniDefinition implements DefinitionProvider {
                 }
                 case Site.ModulePart part -> {
                     if (part.target() != null) {
-                        targets.add(load.start(part.target()));
+                        targets.add(part.annotation() ? load.module(part.target()) : load.start(part.target()));
+                    }
+                }
+                case Site.SymbolUse use -> {
+                    if (use.define() != null) {
+                        targets.add(load.load().locate(use.define()));
+                    }
+                }
+                case Site.OverrideWord word -> {
+                    final Declaration overridden = load.overridden(word.declaration());
+                    if (overridden != null) {
+                        targets.add(load.name(overridden.resource(), overridden.keySpan()));
                     }
                 }
                 case Site.CallName _, Site.Wildcard _, Site.HeaderName _ -> {
                     // The name of a section function, check or directive is the definition; a wildcard names nothing.
+                }
+                case Site.DirectiveWord _, Site.AllowAttribute _ -> {
+                    // The standard library declares neither directives nor attributes.
                 }
             }
             final List<NavigationTarget> result = new ArrayList<>();

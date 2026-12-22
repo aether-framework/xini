@@ -176,6 +176,7 @@ final class SiteIndex {
         merged.addAll(ScriptSites.of(load, file, document, entries, secrets));
         merged.addAll(QuantitySites.of(load, file, document, entries, secrets, ambiguous));
         merged.addAll(annotations(load, file, document, secrets));
+        merged.addAll(DirectiveSites.of(load, file, document, entries, secrets, cancellation));
         if (document.options().docComments()) {
             merged.addAll(header(file, document, secrets, cancellation));
         }
