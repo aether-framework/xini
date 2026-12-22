@@ -444,7 +444,12 @@ range from its first to its last line, sorted by start and then by end descendin
 the editor marks inactive. Both take the first symbol set of the manifest, or none. `tooling/hover-sites/<case>/` has kind
 `hover`, one line `L:C-L:C <text>` per range that answers with a hover, ` | ` for a line break of the text, and
 `tooling/definition-sites/<case>/` has kind `definition`, one line `L:C-L:C -> <file> L:C-L:C` per run of neighbouring
-caret positions with the same targets, both ends of the run inclusive. Both use the symbols as the outline does. No snapshot prints the text of a
+caret positions with the same targets, both ends of the run inclusive. Both use the symbols as the outline does.
+`tooling/overrides/<case>/` runs the language server with the case directory as its workspace. Kind `overrides` prints
+`[<file>]` for each file of the case, ` not complete` behind it when a bound cut the answer, then `<key> L:C-L:C` per key
+that overrides another occurrence or is overridden, with one line `  overrides <file> L:C-L:C` or
+`  overridden by <file> L:C-L:C` per occurrence, the nearest first. A file below `unsaved/` is the text the editor holds
+for the file of the same name; every other file is open only while the server is asked about it. No snapshot prints the text of a
 range, and a text expectation may hold neither a `secret` value of the input nor a window of the secret marker. A
 condition never reads a platform built-in (`os.`, `java.`, `file.`): the editor takes those from the machine.
 

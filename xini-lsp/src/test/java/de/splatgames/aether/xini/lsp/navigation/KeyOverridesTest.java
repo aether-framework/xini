@@ -326,7 +326,8 @@ final class KeyOverridesTest {
     @Test
     @DisplayName("null arguments are rejected")
     void rejectsNull() {
-        assertThatThrownBy(() -> KeyOverrides.of(null, List.of(), true)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> KeyOverrides.of(null, List.of(), true, () -> false))
+                .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new KeyOverrides(true, null)).isInstanceOf(NullPointerException.class);
         assertThat(KeyOverrides.EMPTY).isEqualTo(new KeyOverrides(true, List.of()));
     }
@@ -431,7 +432,7 @@ final class KeyOverridesTest {
                         @NotNull final MapFileLoader disk) {
             this.analysis = XiniAnalysis.open(FOLDER + document, text,
                     XiniLanguageFeatures.builder(XiniParseOptions.defaults()).documentHighlights((context, _) -> {
-                        this.answers.add(KeyOverrides.of(context, this.roots, this.searched));
+                        this.answers.add(KeyOverrides.of(context, this.roots, this.searched, () -> false));
                         return List.of();
                     }).build(), disk);
         }

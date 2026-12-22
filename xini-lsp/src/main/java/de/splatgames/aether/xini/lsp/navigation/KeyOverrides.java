@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * The override relations of one document: which of its keys override another occurrence, and which are overridden.
@@ -102,14 +103,17 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
      * @param roots files that may include the document, in search order; repeated files and the document itself are
      *              ignored, and at most {@value #MAX_ROOTS} others are loaded
      * @param complete whether {@code roots} holds every candidate; {@code false} when the caller's search hit a bound
+     * @param spent tells before each root whether the time is over; the remaining roots are then left out and the
+     *              answer is not complete
      * @return the relations of the document
-     * @throws NullPointerException if {@code context}, {@code roots} or an element is {@code null}
+     * @throws NullPointerException if an argument or an element of {@code roots} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     public static KeyOverrides of(@NotNull final FeatureContext context, @NotNull final List<VfsPath> roots,
-                                  final boolean complete) {
+                                  final boolean complete, @NotNull final BooleanSupplier spent) {
         Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(spent, "spent");
         final Set<VfsPath> others = new LinkedHashSet<>(List.copyOf(Objects.requireNonNull(roots, "roots")));
         others.remove(context.path());
         if (LibraryDocuments.isLibraryDocument(context)) {
@@ -128,7 +132,7 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         int searched = 0;
         for (final VfsPath root : others) {
             context.cancellation().checkCancelled();
-            if (searched == MAX_ROOTS) {
+            if (searched == MAX_ROOTS || spent.getAsBoolean()) {
                 return collector.result(false);
             }
             searched++;
