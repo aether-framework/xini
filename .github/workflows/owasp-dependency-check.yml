@@ -34,8 +34,13 @@ jobs:
           restore-keys: |
             depcheck-${{ runner.os }}-
 
+      # By full coordinates: Maven does not resolve the prefix `dependency-check` in this reactor. The version is the one
+      # the parent POM pins, so that an update of the property reaches this step too.
       - name: Run OWASP Dependency Check
-        run: mvn -B dependency-check:aggregate -Pqa
+        run: |
+          VERSION="$(sed -n 's/.*<plugin\.owasp\.version>\(.*\)<\/plugin\.owasp\.version>.*/\1/p' pom.xml)"
+          test -n "$VERSION"
+          mvn -B -Pqa "org.owasp:dependency-check-maven:$VERSION:aggregate"
 
       - name: Upload Dependency Check Report
         uses: actions/upload-artifact@v7
