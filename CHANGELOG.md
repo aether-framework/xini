@@ -10,6 +10,15 @@ change what is marked experimental; each such change is listed here with the ste
 
 Nothing yet.
 
+## [0.1.1] - 2026-12-22
+
+### 🔒 Security
+
+- When a configuration file with a mistake in it failed to load, an error message could show the value of a `secret`
+  key in the library, on the command line and in the editors. Such a load now shows only the place and a fixed text for
+  each code. Please upgrade from 0.1.0. If the error output of a failed load was logged or shared, check it for
+  secret values and replace those you find.
+
 ## [0.1.0] - 2026-12-18
 
 The first public release: a configuration language that reads the INI files you already have, and the Java library, the
@@ -65,5 +74,6 @@ command-line tool and the editor support that go with it.
 - A key whose script uses something declared with `extern` cannot be exported as source text; its value can.
 - With isolated scripts, a change to a large configuration with many checks can take several seconds.
 
-[Unreleased]: https://github.com/aether-framework/xini/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/aether-framework/xini/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/aether-framework/xini/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aether-framework/xini/releases/tag/v0.1.0

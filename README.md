@@ -121,7 +121,7 @@ secret and does not load, the report names the place and leaves the text of the 
 <dependency>
     <groupId>de.splatgames.aether.xini</groupId>
     <artifactId>xini</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
 </dependency>
 ```
 
@@ -130,12 +130,12 @@ secret and does not load, the report names the place and leaves the text of the 
 
 ```groovy
 // Groovy
-implementation 'de.splatgames.aether.xini:xini:0.1.0'
+implementation 'de.splatgames.aether.xini:xini:0.1.1'
 ```
 
 ```kotlin
 // Kotlin
-implementation("de.splatgames.aether.xini:xini:0.1.0")
+implementation("de.splatgames.aether.xini:xini:0.1.1")
 ```
 
 </details>
@@ -226,24 +226,24 @@ limits.
 
 ## 🖥️ Command Line and Maven
 
-The command-line tool is one jar, `xini-cli-0.1.0-all.jar`, from the
+The command-line tool is one jar, `xini-cli-0.1.1-all.jar`, from the
 [releases page](https://github.com/aether-framework/xini/releases):
 
 ```bash
 # every problem of every file
-java -jar xini-cli-0.1.0-all.jar check config
+java -jar xini-cli-0.1.1-all.jar check config
 
 # format the files in place
-java -jar xini-cli-0.1.0-all.jar format config
+java -jar xini-cli-0.1.1-all.jar format config
 
 # write legacy/client.xini from it
-java -jar xini-cli-0.1.0-all.jar migrate legacy/client.ini
+java -jar xini-cli-0.1.1-all.jar migrate legacy/client.ini
 
 # write the values as JSON
-java -jar xini-cli-0.1.0-all.jar export --format json --omit-computed -o build/json config
+java -jar xini-cli-0.1.1-all.jar export --format json --omit-computed -o build/json config
 
 # what does this code mean?
-java -jar xini-cli-0.1.0-all.jar explain XINI1102
+java -jar xini-cli-0.1.1-all.jar explain XINI1102
 ```
 
 The tool never runs a script, so an export leaves computed values out. `check` ends with exit status 1 when a file has
@@ -255,9 +255,9 @@ message.
 
 | Editor | What you need | Guide |
 |---|---|---|
-| **IntelliJ IDEA** 2026.2 or later | `xini-intellij-0.1.0.zip` | [Edit XINI in IntelliJ IDEA](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) |
-| **VS Code** 1.91 or later | `xini-0.1.0.vsix` | [Edit XINI in VS Code](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html) |
-| Any editor with a language client | `xini-lsp-0.1.0-all.jar` | [Connect an editor](https://docs.splatgames.de/user/aether/xini/connect-an-editor-to-the-language-server.html) |
+| **IntelliJ IDEA** 2026.2 or later | `xini-intellij-0.1.1.zip` | [Edit XINI in IntelliJ IDEA](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) |
+| **VS Code** 1.91 or later | `xini-0.1.1.vsix` | [Edit XINI in VS Code](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html) |
+| Any editor with a language client | `xini-lsp-0.1.1-all.jar` | [Connect an editor](https://docs.splatgames.de/user/aether/xini/connect-an-editor-to-the-language-server.html) |
 
 All three files are on the [releases page](https://github.com/aether-framework/xini/releases). You get errors while you
 type, semantic colours, hover, go to definition across included files, find references, highlighting of every use of a
@@ -291,13 +291,13 @@ tooling in plain Java.
 
 ## 🧭 Project Status
 
-Version 0.1.0 is the first release.
+Version 0.1.1 is the current release.
 
 | | What it covers |
 |---|---|
 | ✅ **Stable** | The configuration API: loading, reading, binding, schemas, change events and saving |
 | 🧪 **Experimental** | The script host and audit API, direct document access, the isolation module, the command-line tool, the formatter, the language server and the editor plugins. They can change in any release |
-| 🔜 **Not in 0.1.0** | Completion, rename and quick fixes in the editors |
+| 🔜 **Not in 0.1.1** | Completion, rename and quick fixes in the editors |
 
 The layer modules are experimental except for the types named on the page
 [Stability levels](https://docs.splatgames.de/user/aether/xini/stability-levels.html).

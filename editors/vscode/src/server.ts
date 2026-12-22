@@ -26,7 +26,7 @@ export const SERVER_JAR_NAME = 'xini-lsp-all.jar';
 
 /**
  * Name of the shaded server jar a development checkout builds; the Maven version sits between prefix and suffix,
- * as in `xini-lsp-0.1.0-all.jar`.
+ * as in `xini-lsp-0.1.1-all.jar`.
  */
 export const DEVELOPMENT_JAR_PATTERN = /^xini-lsp-.+-all\.jar$/;
 
