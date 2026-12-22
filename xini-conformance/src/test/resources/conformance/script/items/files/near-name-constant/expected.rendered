@@ -1,0 +1,9 @@
+error[XINI2201]: cannot find LIMTI in this scope
+ --> mem:/input.xini:4:8
+  |
+4 | v = ${ LIMTI }
+  |        ^^^^^
+  |
+  | = help: did you mean `LIMIT`?
+
+error: aborting due to 1 previous error
