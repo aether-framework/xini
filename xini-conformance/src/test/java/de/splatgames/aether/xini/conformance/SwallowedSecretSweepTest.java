@@ -32,7 +32,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -40,6 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -96,6 +100,39 @@ class SwallowedSecretSweepTest {
             "key: secrt = \"@\"\n",
             "socket key: imt = \"@\"\n",
             "m = { a = 1, secrt k: imt = \"@\" }\n");
+
+    /**
+     * Files that fail to load and in which the letters of a written {@code secret}, or of a misspelled one, are glued
+     * to what follows or cut apart by characters a reader does not see; {@code @} stands for the marker.
+     */
+    private static final List<String> CUTS = List.of(
+            utf16("secret=\"@\"\n", StandardCharsets.UTF_16LE),
+            utf16("secret=\"@\"\n", StandardCharsets.UTF_16BE),
+            utf16("secret password = \"@\"\n", StandardCharsets.UTF_16LE),
+            utf16("secret password = \"@\"\n", StandardCharsets.UTF_16BE),
+            utf16("#xini 1\nsecret password = \"@\"\n", StandardCharsets.UTF_16LE),
+            utf16("#xini 1\nsecret password = \"@\"\n", StandardCharsets.UTF_16BE),
+            "#xini 1\nsecret\u200Bpassword = \"@\"\n",
+            "#xini 1\nsecrt\u200Bpassword = \"@\"\n",
+            "#xini 1\nsecret\u00ADpassword = \"@\"\n",
+            "#xini 1\nsecret\u0001password = \"@\"\n",
+            "#xini 1\nsecret\u007Fpassword = \"@\"\n",
+            "#xini 1\nsec\u0000ret password = \"@\"\n",
+            "#xini 1\nsecret\u0301password = \"@\n",
+            "#xini 1\ns\u0301e\u0301c\u0301ret password = \"@\"\n",
+            "#xini 1\nsecret\u3164password = \"@\n",
+            "#xini 1\nsecret\uFFFDpassword = \"@\"\n",
+            "#xini 1\nsec\uFFFDret password = \"@\"\n",
+            "#xini 1\ns\uFFFDc\uFFFDe\uFFFDret password = \"@\"\n",
+            "#xini 1\n\u24E2\u24D4\u24D2\u24E1\u24D4\u24E3 password = \"@\"\n");
+
+    /**
+     * What a view may put between the letters of a text without changing what a reader makes of it: escapes of the
+     * JSON form, names of characters in angle brackets and characters that show nothing.
+     */
+    private static final Pattern UNSEEN =
+            Pattern.compile("\\\\u[0-9a-fA-F]{4}|<U\\+[0-9A-F]{4,6}>|["
+                    + "\\x00-\\x1F\\x7F-\\x9F\\p{Cf}\\p{M}\\x{FFFD}\\x{2400}-\\x{243F}]");
 
     /**
      * Rest of the entry after its key.
@@ -310,6 +347,80 @@ class SwallowedSecretSweepTest {
             }
         }
         assertThat(leaks).isEmpty();
+    }
+
+    @Test
+    @DisplayName("letters glued or cut apart by characters a reader does not see hide the value in every view")
+    void cutWordsShowSummaries(@TempDir @NotNull final Path directory) throws IOException {
+        final List<String> leaks = new ArrayList<>();
+        for (final String shape : CUTS) {
+            final String spread = SecretViews.MARKER.replaceAll("(?<=.)(?=.)", "\u0000");
+            final String text = shape.replace("\u0000@", "\u0000" + spread)
+                    .replace("@", SecretViews.MARKER);
+            final XiniLoadResult result = load(text);
+            if (!fails(result)) {
+                leaks.add("loads " + escape(shape));
+            }
+            if (diagnosticsLeak(result) || shows(result.render())) {
+                leaks.add("library " + escape(shape));
+            }
+            Files.write(directory.resolve(ROOT), bytes(text));
+            for (final String form : List.of("human", "json")) {
+                final StringBuilder out = new StringBuilder();
+                final StringBuilder err = new StringBuilder();
+                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
+                if (shows(out + "\n" + err)) {
+                    leaks.add(form + " " + escape(shape));
+                }
+            }
+            try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
+                if (host.diagnostics().stream().anyMatch(item -> shows(texts(item)))) {
+                    leaks.add("editor " + escape(shape));
+                }
+            }
+        }
+        assertThat(leaks).isEmpty();
+    }
+
+    /**
+     * Reads the UTF-16 bytes of an ASCII text as UTF-8, as a load does with such a file without a byte order mark.
+     * The marker stays a placeholder.
+     *
+     * @param text ASCII text
+     * @param charset UTF-16 in one byte order
+     * @return the text a load sees
+     */
+    @NotNull
+    private static String utf16(@NotNull final String text, @NotNull final Charset charset) {
+        return new String(text.getBytes(charset), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Encodes a text as UTF-8, with one invalid byte for every replacement character.
+     *
+     * @param text file text
+     * @return bytes of the file
+     */
+    private static byte @NotNull [] bytes(@NotNull final String text) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final String[] parts = text.split("\uFFFD", -1);
+        for (int index = 0; index < parts.length; index++) {
+            if (index > 0) {
+                out.write(0xFF);
+            }
+            out.writeBytes(parts[index].getBytes(StandardCharsets.UTF_8));
+        }
+        return out.toByteArray();
+    }
+
+    /**
+     * Searches a view for the marker as a reader sees it.
+     *
+     * @param view text of a view
+     * @return whether a window of the marker appears
+     */
+    private static boolean shows(@NotNull final String view) {
+        return SecretViews.containsWindow(UNSEEN.matcher(view).replaceAll(""), SecretViews.MARKER);
     }
 
     @Test

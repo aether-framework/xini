@@ -99,6 +99,10 @@ final class SecretSummariesTest {
             "k = \"open\n# secure_",
             "k = \"open\n# secures",
             "k = \"open\n# secrecy",
+            "k = \"open\n# s\u0000e\u0000c\u0000r\u0000e\u0000t\u0000 ",
+            "k = \"open\n# secret\u200Bpassword",
+            "k = \"open\n# secret\u0301password",
+            "k = \"open\n# sec\uFFFDret",
             "k = \"open\n# regret"})
     void failedLoadThatMentionsASecretIsSummarised(@NotNull final String text) {
         final Checked checked = check("#xini 1\n" + text);

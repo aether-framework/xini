@@ -64,7 +64,10 @@ import java.util.Set;
  * or a script left open takes the modifiers after it into its own text, and the closing quote of a later secret can
  * end that literal, so that the secret value stands in the open and no {@code secret} token is left. For the same
  * reason the place of a word on its line does not decide. Letters are compared without case and in their
- * compatibility form, so full-width letters count as well. The words {@code secure}, {@code secured} and
+ * compatibility form, so full-width letters count as well. Characters that show nothing or stand for a broken byte,
+ * such as control, format and combining characters or the replacement character, neither join nor part words for
+ * certain: the word around them and the pieces between them both count. A UTF-16 file read as UTF-8 is covered by
+ * this. The words {@code secure}, {@code secured} and
  * {@code socket} count for nothing: they are ordinary words of configuration files and no plausible misspelling. Other
  * ordinary words that are as close, such as {@code regret} or {@code secrecy}, and a file that mentions
  * {@code secret} only in a comment get summaries too; that is accepted, because a summary too many
@@ -252,9 +255,9 @@ public final class SecretSummaries {
     /**
      * Returns whether a text contains {@code secret} or a word close to it.
      *
-     * <p>The text is read once. A word is a run of the characters a name may hold; format characters, which show
-     * nothing, are left out of it. Each word is compared with one short word, so the work grows with the length of the
-     * text and with nothing else.
+     * <p>The text is read once. A word is a run of letters and of the characters a name may hold. At a character a
+     * reader does not see, the word is tested cut there and also carried on without it. Each word and each piece is
+     * compared with one short word, so the work grows with the length of the text and with nothing else.
      *
      * @param text raw text of one file
      * @param cancellation cooperative cancellation token
@@ -264,6 +267,7 @@ public final class SecretSummaries {
      */
     private static boolean mentionsSecret(@NotNull final String text, @NotNull final Cancellation cancellation) {
         final StringBuilder word = new StringBuilder();
+        int piece = 0;
         int nextPoll = 0;
         int offset = 0;
         while (offset < text.length()) {
@@ -273,19 +277,43 @@ public final class SecretSummaries {
             }
             final int codePoint = text.codePointAt(offset);
             offset += Character.charCount(codePoint);
-            if (Character.getType(codePoint) == Character.FORMAT) {
-                continue;
-            }
-            if (codePoint == '-' || Character.isUnicodeIdentifierPart(codePoint)) {
+            if (isUnseen(codePoint)) {
+                if (isClose(word.substring(piece))) {
+                    return true;
+                }
+                piece = word.length();
+            } else if (codePoint == '-' || Character.isUnicodeIdentifierPart(codePoint)
+                    || Character.isAlphabetic(codePoint)) {
                 appendFolded(word, codePoint);
             } else if (!word.isEmpty()) {
-                if (isClose(word.toString())) {
+                if (isClose(word.toString()) || isClose(word.substring(piece))) {
                     return true;
                 }
                 word.setLength(0);
+                piece = 0;
             }
         }
-        return isClose(word.toString());
+        return isClose(word.toString()) || isClose(word.substring(piece));
+    }
+
+    /**
+     * Returns whether a reader does not see a character, so that it may stand inside a word or between two.
+     *
+     * <p>These are the control characters other than white space, the format characters, the combining marks, the
+     * Hangul fillers and the replacement character of a broken byte.
+     *
+     * @param codePoint the character
+     * @return whether the character is unseen
+     * @since 0.1.1
+     */
+    private static boolean isUnseen(final int codePoint) {
+        final int type = Character.getType(codePoint);
+        return Character.isIdentifierIgnorable(codePoint)
+                || type == Character.NON_SPACING_MARK
+                || type == Character.ENCLOSING_MARK
+                || type == Character.COMBINING_SPACING_MARK
+                || codePoint == 0x115F || codePoint == 0x1160 || codePoint == 0x3164 || codePoint == 0xFFA0
+                || codePoint == 0xFFFD;
     }
 
     /**
