@@ -21,21 +21,26 @@ import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.cli.XiniMain;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniSource;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,6 +60,12 @@ final class SecretJudgeAgreementTest {
      * Start of the note about shortened messages.
      */
     private static final String NOTE = "some messages are shortened, because th";
+
+    /**
+     * Unknown type in a short report of the command line, with its position and its message.
+     */
+    @NotNull
+    private static final Pattern UNKNOWN_TYPE = Pattern.compile("input\\.xini:(\\d+:\\d+): error\\[XINI1100]: (.*)");
 
     @Test
     @DisplayName("library and editor agree on message, column, help and note in every secret case of one file")
@@ -100,6 +111,47 @@ final class SecretJudgeAgreementTest {
         assertThat(differences).isEmpty();
         assertThat(compared).as("diagnostics that both show").isGreaterThan(30);
         assertThat(shortened).as("shortened ones among them").isGreaterThan(20);
+    }
+
+    @Test
+    @DisplayName("library, command line and editor keep the message of the same unknown types")
+    void everyOutputKeepsTheSameMessages(@TempDir @NotNull final Path directory) throws IOException {
+        final List<String> differences = new ArrayList<>();
+        int kept = 0;
+        for (final Path source : directories()) {
+            if (fileCount(source) > 1) {
+                continue;
+            }
+            final byte[] bytes = Files.readAllBytes(source.resolve("input.xini"));
+            final String text = new String(bytes, StandardCharsets.UTF_8);
+            final List<String> library = Xini.tryLoad(XiniSource.text("input.xini", text)).diagnostics().stream()
+                    .filter(diagnostic -> diagnostic.code().equals("XINI1100"))
+                    .map(diagnostic -> diagnostic.line() + ":" + diagnostic.column() + " " + diagnostic.message())
+                    .sorted().toList();
+            Files.write(directory.resolve("input.xini"), bytes);
+            final StringBuilder report = new StringBuilder();
+            XiniMain.run(List.of("check", "--diagnostic-format", "short", "input.xini"), report, report, directory);
+            final List<String> command = report.toString().lines().map(UNKNOWN_TYPE::matcher).filter(Matcher::matches)
+                    .map(match -> match.group(1) + " " + match.group(2)).sorted().toList();
+            final List<String> editor = new ArrayList<>();
+            try (EditorHost host = EditorHost.open("file:///input.xini", text)) {
+                for (final FileDiagnostic item : host.diagnostics()) {
+                    final Diagnostic diagnostic = item.diagnostic();
+                    if (diagnostic.code() != null && diagnostic.code().id().equals("XINI1100")
+                            && diagnostic.anchorSpan() != null) {
+                        editor.add(host.position(diagnostic.anchorSpan().start()) + " "
+                                + diagnostic.message().toPlainString());
+                    }
+                }
+            }
+            Collections.sort(editor);
+            kept += (int) library.stream().filter(line -> line.contains("`")).count();
+            if (!command.equals(library) || !editor.equals(library)) {
+                differences.add(source.getFileName() + ": " + library + " <> " + command + " <> " + editor);
+            }
+        }
+        assertThat(differences).isEmpty();
+        assertThat(kept).as("messages that are kept").isGreaterThan(8);
     }
 
     /**
