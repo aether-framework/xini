@@ -38,16 +38,21 @@
         <fileType name="XINI"
                   implementationClass="de.splatgames.aether.xini.intellij.XiniFileType"
                   fieldName="INSTANCE"
+                  language="XINI"
                   extensions="xini"/>
+        <lang.parserDefinition language="XINI"
+                               implementationClass="de.splatgames.aether.xini.intellij.lang.XiniParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="XINI"
+                                       implementationClass="de.splatgames.aether.xini.intellij.XiniHighlighterFactory"/>
+        <spellchecker.support language="XINI"
+                              implementationClass="com.intellij.spellchecker.tokenizer.SpellcheckingStrategy"/>
         <platform.lsp.integrationProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider"/>
         <colorSettingsPage implementation="de.splatgames.aether.xini.intellij.XiniColorSettingsPage"/>
         <additionalTextAttributes scheme="GitHub Dark (Material)" file="colorSchemes/XiniGitHubDarkMaterial.xml"/>
         <additionalLibraryRootsProvider implementation="de.splatgames.aether.xini.intellij.XiniLibraryRootsProvider"/>
         <postStartupActivity implementation="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Search"/>
-        <syntaxHighlighter key="XINI"
-                           factoryClass="de.splatgames.aether.xini.intellij.XiniLibraryHighlighterProvider"/>
-        <psi.referenceContributor language="TEXT"
+        <psi.referenceContributor language="XINI"
                                   implementation="de.splatgames.aether.xini.intellij.XiniLibraryReferences"/>
         <platform.backend.documentation.targetProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLibraryDocumentation"/>
@@ -55,7 +60,7 @@
                 implementation="de.splatgames.aether.xini.intellij.XiniInlineDocumentation"/>
         <platform.backend.documentation.linkHandler
                 implementation="de.splatgames.aether.xini.intellij.XiniDocLinks"/>
-        <lang.foldingBuilder language="TEXT"
+        <lang.foldingBuilder language="XINI"
                              implementationClass="de.splatgames.aether.xini.intellij.XiniLibraryFolding"/>
     </extensions>
 </idea-plugin>

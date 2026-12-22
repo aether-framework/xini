@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -134,7 +135,8 @@ class PluginDescriptorTest {
     @ParameterizedTest
     @CsvSource({"additionalLibraryRootsProvider, implementation, XiniLibraryRootsProvider",
             "postStartupActivity, implementation, XiniLibraryPresence$Search",
-            "syntaxHighlighter, factoryClass, XiniLibraryHighlighterProvider",
+            "lang.syntaxHighlighterFactory, implementationClass, XiniHighlighterFactory",
+            "lang.parserDefinition, implementationClass, lang.XiniParserDefinition",
             "psi.referenceContributor, implementation, XiniLibraryReferences",
             "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
             "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
@@ -160,11 +162,13 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("the library extensions answer for the XINI file type and for plain text")
-    void libraryExtensionKeys() {
-        assertEquals("XINI", only("syntaxHighlighter").getAttribute("key"));
-        assertEquals("TEXT", only("psi.referenceContributor").getAttribute("language"));
-        assertEquals("TEXT", only("lang.foldingBuilder").getAttribute("language"));
+    @DisplayName("the file type and the extensions of the language name it")
+    void languageKeys() {
+        for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
+                "psi.referenceContributor", "lang.foldingBuilder")) {
+            assertEquals("XINI", only(tag).getAttribute("language"), tag);
+        }
+        assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());
     }
 
     @Test

@@ -154,8 +154,8 @@ class PackedLibraryTest {
         final Set<String> missing = new TreeSet<>();
         for (final String address : addresses()) {
             for (final XiniLibraryIndex.Token token : XiniLibraryIndex.of(address).tokens()) {
-                if (XiniLibraryHighlighterProvider.Highlighter.typeOf(token)
-                        == XiniLibraryHighlighterProvider.Highlighter.PLAIN && !PLAIN_TYPES.contains(token.type())) {
+                if (XiniLibraryHighlighter.typeOf(token)
+                        == XiniLibraryHighlighter.PLAIN && !PLAIN_TYPES.contains(token.type())) {
                     missing.add(token.type());
                 }
             }

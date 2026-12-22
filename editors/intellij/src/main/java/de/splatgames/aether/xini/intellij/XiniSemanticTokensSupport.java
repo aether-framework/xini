@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.intellij;
 
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport;
+import com.intellij.psi.PsiFile;
+import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,7 +33,10 @@ import java.util.List;
  * server sends, such as {@code namespace}, {@code macro}, {@code modifier} and {@code decorator}, uncoloured. This
  * support maps every type the server sends to an entry of {@link XiniColors}, which inherits the colour of the
  * matching Java element. A type without such an entry keeps the platform colour, with {@code unit} still mapped to a
- * static {@code enumMember}. Which files are asked for semantic tokens stays the platform default.
+ * static {@code enumMember}.
+ *
+ * <p>The platform asks a server for semantic tokens only in plain-text and TextMate files, because it expects a
+ * language of its own to colour its files itself. XINI leaves the colours to the server, so its files are asked too.
  *
  * <p>Instances hold no state and are safe for the platform's concurrent highlighting passes.
  *
@@ -47,6 +52,18 @@ final class XiniSemanticTokensSupport extends LspSemanticTokensSupport {
      * Creates the semantic-token support of the XINI client.
      */
     XiniSemanticTokensSupport() {
+    }
+
+    /**
+     * Reports whether the server colours a file.
+     *
+     * @param file file in an editor
+     * @return {@code true} for a file of the XINI language, otherwise the platform's answer
+     * @throws NullPointerException if {@code file} is {@code null}
+     */
+    @Override
+    public boolean shouldAskServerForSemanticTokens(@NotNull final PsiFile file) {
+        return file.getLanguage() == XiniPsiLanguage.INSTANCE || super.shouldAskServerForSemanticTokens(file);
     }
 
     /**

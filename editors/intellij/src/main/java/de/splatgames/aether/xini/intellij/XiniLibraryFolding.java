@@ -31,8 +31,7 @@ import java.util.List;
 /**
  * Folds the parts of a library text that its index names.
  *
- * <p>The platform joins all folding builders of plain text, so a file of a project keeps the parts the language server
- * names and gets none from here.
+ * <p>A file of a project gets no part from here: it keeps those the language server names.
  *
  * @author Erik Pförtner
  * @since 0.2.0

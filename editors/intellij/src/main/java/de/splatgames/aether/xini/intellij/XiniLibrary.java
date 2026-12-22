@@ -52,7 +52,7 @@ import java.util.regex.Pattern;
  * @since 0.2.0
  * @see XiniLibraryIndex
  */
-final class XiniLibrary {
+public final class XiniLibrary {
 
     /**
      * Log of the plugin for a library that cannot be read.
@@ -204,7 +204,7 @@ final class XiniLibrary {
      * @throws NullPointerException if {@code file} is {@code null}
      */
     @Nullable
-    static String address(@NotNull final VirtualFile file) {
+    public static String address(@NotNull final VirtualFile file) {
         Objects.requireNonNull(file, "file");
         if (!file.getName().endsWith(SUFFIX) || !(file.getFileSystem() instanceof JarFileSystem)
                 || !file.getPath().contains(JarFileSystem.JAR_SEPARATOR + DIRECTORY + "/")) {

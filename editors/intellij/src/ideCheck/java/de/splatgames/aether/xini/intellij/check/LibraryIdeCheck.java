@@ -16,10 +16,18 @@
 
 package de.splatgames.aether.xini.intellij.check;
 
+import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.documentation.render.DocRenderItem;
 import com.intellij.codeInsight.documentation.render.DocRenderItemManager;
 import com.intellij.codeInsight.documentation.render.DocRenderManager;
 import com.intellij.codeInsight.documentation.render.DocRenderPassFactory;
+import com.intellij.find.actions.FindUsagesAction;
+import com.intellij.find.usages.api.PsiUsage;
+import com.intellij.find.usages.api.SearchTarget;
+import com.intellij.find.usages.api.Usage;
+import com.intellij.find.usages.api.UsageOptions;
+import com.intellij.find.usages.impl.AllSearchOptions;
+import com.intellij.find.usages.impl.ImplKt;
 import com.intellij.ide.GeneralSettings;
 import com.intellij.ide.plugins.IdeaPluginDescriptor;
 import com.intellij.ide.plugins.PluginManagerCore;
@@ -36,16 +44,21 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.IdeActions;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
+import com.intellij.openapi.actionSystem.impl.Utils;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ApplicationStarter;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
+import com.intellij.openapi.editor.impl.DocumentMarkupModel;
+import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.extensions.PluginId;
@@ -68,10 +81,14 @@ import com.intellij.platform.backend.documentation.LinkResolveResult;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.platform.lsp.api.LspClientManager;
 import com.intellij.platform.lsp.api.LspIntegrationProvider;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.impl.DebugUtil;
+import com.intellij.psi.search.GlobalSearchScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -83,6 +100,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -111,6 +129,45 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      */
     @NotNull
     private static final String APP = "#xini 1\n[server]\nport: int = 8080\nhosts: List<string> = []\n";
+
+    /**
+     * Text of a file whose key another file reads.
+     */
+    @NotNull
+    private static final String SHARED = "#xini 1\n# A sentense.\n[server]\nport: int = 8080\n";
+
+    /**
+     * Text of the file that reads the key.
+     */
+    @NotNull
+    private static final String READER =
+            "#xini 1\n#scripts allow\n#include \"shared.xini\"\ncopy = ${ root.server.port }\n";
+
+    /**
+     * Text of the file that is edited.
+     */
+    @NotNull
+    private static final String TYPED = """
+            #xini 1.1
+            #scripts allow
+            /// The server.
+            [server]
+            port: int = 8080 # one
+            hosts = ["a", "b", { name = "c" }]
+
+            script {
+                fn twice(x: int) -> int {
+                    return x * 2;
+                }
+            }
+            copy = ${ twice(root.server.port) }
+            """;
+
+    /**
+     * Parts of a text that are typed into another one.
+     */
+    private static final List<String> TYPING = List.of("a", " ", "\n", "=", "[", "]", "{", "}", "\"", "#", "/// d\n",
+            "${ 1 }", "script {\n", ", ", "\n[x]\n", "#xini 1\n");
 
     /**
      * Text of a file in the project that looks like a part of the library.
@@ -233,6 +290,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final Path documented = Files.writeString(xini.resolve("config/documented.xini"), DOCUMENTED);
         final Path configuration = Files.writeString(xini.resolve("config/configuration.xini"), CONFIGURATION);
         final Path legacy = Files.writeString(xini.resolve("config/legacy.ini"), "/// Text.\na = 1\n");
+        final Path shared = Files.writeString(xini.resolve("config/shared.xini"), SHARED);
+        final Path reader = Files.writeString(xini.resolve("config/reader.xini"), READER);
+        final Path typed = Files.writeString(xini.resolve("config/typed.xini"), TYPED);
         final Path prelude = Files.createDirectories(xini.resolve("sources/prelude"));
         Files.writeString(xini.resolve("sources/.xini-library"), "");
         Files.writeString(prelude.resolve("module.xini"),
@@ -272,6 +332,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             this.checkOwnFile(project, client,
                     LocalFileSystem.getInstance().refreshAndFindFileByNioFile(source));
         }
+        this.checkTwoFiles(project, shared, reader);
+        this.checkSpelling(project, shared);
+        this.checkTyping(project, typed);
         this.checkUntouched(xini);
 
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
@@ -724,6 +787,152 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("the file of the project gets no documentation", documentation(file, 12).isEmpty(), app);
         final int folds = folds(file, read(() -> FileDocumentManager.getInstance().getDocument(app)));
         this.expect("the file of the project gets no folds", folds == 0, folds);
+    }
+
+    /**
+     * Checks that a name leads to its declaration and its uses once, although its file has a tree of its own, and that
+     * the server colours the file.
+     *
+     * @param project project of the files
+     * @param shared file that declares a key
+     * @param reader file that reads the key
+     * @throws Exception if the IDE or the server cannot answer
+     */
+    private void checkTwoFiles(@NotNull final Project project, @NotNull final Path shared, @NotNull final Path reader)
+            throws Exception {
+        final VirtualFile declaring = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(shared);
+        final VirtualFile reading = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(reader);
+        final Editor editor = openEditor(project, reading);
+        final int use = READER.indexOf("root.server.port");
+        final int name = SHARED.indexOf("port:");
+        this.expect("the server colours a file of the project",
+                await(() -> serverColours(project, editor).contains("copy XINI_KEY")), serverColours(project, editor));
+        // Opened only now: a file that opens while the server works out the colours makes it drop them, and the platform
+        // does not ask again before the next edit.
+        openEditor(project, declaring);
+
+        final PsiFile file = read(() -> PsiManager.getInstance(project).findFile(reading));
+        final DataContext context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+                .add(CommonDataKeys.EDITOR, editor).add(CommonDataKeys.PSI_FILE, file)
+                .add(CommonDataKeys.VIRTUAL_FILE, reading).build();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getCaretModel().moveToOffset(READER.indexOf("port }"));
+            final AnAction action = ActionManager.getInstance().getAction(IdeActions.ACTION_GOTO_DECLARATION);
+            // The platform asks the server only while it knows which action runs. A second target would open a list.
+            ActionUtil.performAction(action,
+                    AnActionEvent.createEvent(action, context, null, "", ActionUiKind.NONE, null));
+        });
+        this.expect("go to declaration leads to the one declaration in the other file", await(() -> {
+            final boolean[] there = new boolean[1];
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                final Editor selected = FileEditorManager.getInstance(project).getSelectedTextEditor();
+                there[0] = selected != null && selected.getCaretModel().getOffset() == name
+                        && declaring.equals(FileDocumentManager.getInstance().getFile(selected.getDocument()));
+            });
+            return there[0];
+        }), List.of(FileEditorManager.getInstance(project).getSelectedFiles()));
+
+        final Collection<? extends SearchTarget> targets = read(() -> {
+            final Collection<? extends SearchTarget> found = FindUsagesAction.SEARCH_TARGETS.getData(
+                    Utils.createAsyncDataContext(context));
+            return found == null ? List.<SearchTarget>of() : found;
+        });
+        this.expect("find usages has one target", targets.size() == 1, targets);
+        final List<String> uses = new ArrayList<>();
+        for (final SearchTarget target : targets) {
+            final AllSearchOptions options = new AllSearchOptions(
+                    UsageOptions.createOptions(GlobalSearchScope.projectScope(project)), false);
+            for (final Usage usage : ImplKt.buildQuery(project, target, options).findAll()) {
+                uses.add(read(() -> usage instanceof PsiUsage part
+                        ? part.getFile().getName() + " " + part.getRange().getStartOffset() : usage.toString()));
+            }
+        }
+        this.expect("find usages lists the declaration and the use once each",
+                uses.stream().sorted().toList().equals(List.of("reader.xini " + use, "shared.xini " + name)), uses);
+    }
+
+    /**
+     * Returns the coloured parts of an editor that come from the language server.
+     *
+     * @param project project of the editor
+     * @param editor editor
+     * @return for each part its text, a space and the name of its colour
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private static List<String> serverColours(@NotNull final Project project, @NotNull final Editor editor)
+            throws Exception {
+        return read(() -> {
+            final List<String> colours = new ArrayList<>();
+            for (final RangeHighlighter part : DocumentMarkupModel.forDocument(editor.getDocument(), project, true)
+                    .getAllHighlighters()) {
+                final HighlightInfo info = HighlightInfo.fromRangeHighlighter(part);
+                if (info != null && info.forcedTextAttributesKey != null) {
+                    colours.add(editor.getDocument().getText(part.getTextRange()) + " "
+                            + info.forcedTextAttributesKey.getExternalName());
+                }
+            }
+            return colours;
+        });
+    }
+
+    /**
+     * Checks that the IDE checks the spelling of a comment, but not of a key or a value.
+     *
+     * @param project project of the file
+     * @param shared file with a comment and a key
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSpelling(@NotNull final Project project, @NotNull final Path shared) throws Exception {
+        final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(shared);
+        final PsiFile source = read(() -> PsiManager.getInstance(project).findFile(file));
+        // The spell checker is a module of its own, which the check is not compiled against.
+        final ClassLoader plugin = PluginManagerCore.getPlugin(PluginId.getId("de.splatgames.aether.xini"))
+                .getPluginClassLoader();
+        final Class<?> spelling = Class.forName("com.intellij.spellchecker.tokenizer.SpellcheckingStrategy", true,
+                plugin);
+        final Method strategyOf = spelling.getMethod("getSpellcheckingStrategy", PsiElement.class);
+        final Method tokenizer = spelling.getMethod("getTokenizer", PsiElement.class);
+        final Object nothing = spelling.getField("EMPTY_TOKENIZER").get(null);
+        for (final String text : List.of("sentense", "port", "8080")) {
+            final PsiElement element = read(() -> source.findElementAt(SHARED.indexOf(text)));
+            final Object way = read(() -> tokenizer.invoke(strategyOf.invoke(null, element), element));
+            this.expect("the IDE checks the spelling of the comment only, not of " + text,
+                    way.equals(nothing) != text.equals("sentense"), way);
+        }
+    }
+
+    /**
+     * Checks that the tree after an edit is the one a new file with the same text has.
+     *
+     * @param project project of the file
+     * @param typed file to edit
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkTyping(@NotNull final Project project, @NotNull final Path typed) throws Exception {
+        final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(typed);
+        final Document document = openEditor(project, file).getDocument();
+        final PsiFile source = read(() -> PsiManager.getInstance(project).findFile(file));
+        final Random random = new Random(20_261_222L);
+        final List<String> wrong = new ArrayList<>();
+        for (int edit = 0; edit < 200; edit++) {
+            final int start = random.nextInt(document.getTextLength() + 1);
+            final int end = Math.min(document.getTextLength(), start + random.nextInt(4));
+            final String part = TYPING.get(random.nextInt(TYPING.size()));
+            final String place = edit + " at " + start;
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                WriteCommandAction.runWriteCommandAction(project, () -> {
+                    document.replaceString(start, end, part);
+                    PsiDocumentManager.getInstance(project).commitDocument(document);
+                });
+                final PsiFile fresh = PsiFileFactory.getInstance(project).createFileFromText("typed.xini",
+                        source.getLanguage(), document.getText());
+                if (!DebugUtil.psiToString(source, true, true).equals(DebugUtil.psiToString(fresh, true, true))) {
+                    wrong.add(place);
+                }
+            });
+        }
+        this.expect("the tree after each edit equals a fresh one", wrong.isEmpty(), wrong);
     }
 
     /**
