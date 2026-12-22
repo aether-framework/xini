@@ -142,8 +142,8 @@ class RenderPlanTest {
     }
 
     @Test
-    @DisplayName("the token scan distinguishes a modifier from a key and INI text")
-    void tokenScanDistinguishesModifierKeyAndIniText() {
+    @DisplayName("a failed load that holds the word secret is a summary, one that holds client_secret is not")
+    void wordSecretSelectsTheSummary() {
         final LoadOutcome modifier = load("modifier.xini", "#xini 1\nsecret k \"value\"\n");
         final LoadOutcome client = load("client.xini", "#xini 1\nclient_secret = value\n = invalid\n");
         final LoadOutcome key = load("key.xini", "#xini 1\nsecret = value\n = invalid\n");
@@ -151,8 +151,8 @@ class RenderPlanTest {
         assertAll(
                 () -> assertThat(modifier.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
                 () -> assertThat(client.failure().plan().mode()).isEqualTo(RenderPlan.Mode.HUMAN),
-                () -> assertThat(key.failure().plan().mode()).isEqualTo(RenderPlan.Mode.HUMAN),
-                () -> assertThat(ini.failure().plan().mode()).isEqualTo(RenderPlan.Mode.HUMAN));
+                () -> assertThat(key.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
+                () -> assertThat(ini.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY));
     }
 
     @Test

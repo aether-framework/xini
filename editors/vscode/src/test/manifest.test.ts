@@ -139,7 +139,7 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(manifest.name, 'xini');
     equal(manifest.displayName, 'XINI');
     equal(manifest.publisher, 'splatgames');
-    equal(manifest.version, '0.1.0');
+    equal(manifest.version, '0.1.1');
     equal(manifest.private, true);
     equal(manifest.main, './out/extension.js');
     equal(manifest.contributes.languages.length, 1);
@@ -212,7 +212,7 @@ test('manifest declares only approved direct packages at exact versions and no d
     equal(manifest.devDependencies['@types/vscode'], engine.slice(1));
     equal(
         manifest.scripts.package,
-        'vsce package --skip-license --out out/xini-0.1.0.vsix'
+        'vsce package --skip-license --out out/xini-0.1.1.vsix'
     );
     equal(manifest.scripts.test, 'npm run compile && node --test "out/test/**/*.test.js"');
     equal(manifest.scripts.bundle, 'npm run compile && node out/tools/bundle.js');

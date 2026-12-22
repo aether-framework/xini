@@ -22,7 +22,7 @@
 
     <groupId>de.splatgames.aether.xini</groupId>
     <artifactId>xini-parent</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
     <packaging>pom</packaging>
 
     <name>XINI</name>
@@ -115,8 +115,8 @@
         <argLine>-Xmx1g -XX:+EnableDynamicAgentLoading -XX:CICompilerCount=2 -XX:ActiveProcessorCount=4</argLine>
 
         <!--
-            The framework XINI is built on. Until Aether Nodes 0.1.0 is published, the snapshot is resolved from the
-            local Maven repository. Becomes 0.1.0 at release.
+            The framework XINI is built on, a released version from Maven Central. A snapshot is set here only while
+            XINI is built against an unreleased framework.
         -->
         <aether-nodes.version>0.1.0</aether-nodes.version>
 

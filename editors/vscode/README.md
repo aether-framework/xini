@@ -3,10 +3,10 @@
 This extension gives `.xini` files the XINI language server: diagnostics, hover, go to definition, find references,
 highlighting of the name under the cursor, semantic highlighting (quantity units included), an outline, folding,
 document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
-the server has started, and wherever it cannot start. Version 0.1.0 is experimental and offers no completion, rename or
+the server has started, and wherever it cannot start. Version 0.1.1 is experimental and offers no completion, rename or
 code actions.
 
-The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.1.0.vsix`; it has
+The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.1.1.vsix`; it has
 no marketplace listing. The [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html)
 describes the installation. The rest of this page is about building the extension and how it works.
 
@@ -25,7 +25,7 @@ mvn -B -pl xini-lsp -am package -DskipTests
 ```
 
 It creates the shaded server jar `xini-lsp/target/xini-lsp-<version>-all.jar`, for example
-`xini-lsp-0.1.0-all.jar`.
+`xini-lsp-0.1.1-all.jar`.
 
 ## Build and try the extension
 
@@ -116,8 +116,8 @@ npm run package
 
 `npm run bundle` copies the development-checkout jar to `out/server/xini-lsp-all.jar` and prints both paths; it stops
 with the lookup message when `xini-lsp/target/` holds no matching jar or more than one. `npm run package` writes
-`out/xini-0.1.0.vsix`. Install it with **Extensions: Install from VSIX...** or
-`code --install-extension out/xini-0.1.0.vsix`.
+`out/xini-0.1.1.vsix`. Install it with **Extensions: Install from VSIX...** or
+`code --install-extension out/xini-0.1.1.vsix`.
 
 The package command never publishes or signs the extension. It supplies the packaging tool's `--skip-license` option
 because this directory holds no copy of the license file, so packaging does not stop for interactive confirmation. The

@@ -2,10 +2,10 @@
 
 This directory builds the XINI plugin for IntelliJ-based IDEs. It connects `.xini` files to the XINI language server
 (`xini-lsp`) through the LSP client that the IntelliJ Platform provides. The server runs as a separate Java process;
-the plugin contains no parser of its own, only a small reader that finds documentation comments. Version 0.1.0 is
+the plugin contains no parser of its own, only a small reader that finds documentation comments. Version 0.1.1 is
 experimental.
 
-The [XINI releases](https://github.com/aether-framework/xini/releases) carry the plugin as `xini-intellij-0.1.0.zip`; it
+The [XINI releases](https://github.com/aether-framework/xini/releases) carry the plugin as `xini-intellij-0.1.1.zip`; it
 has no marketplace listing. The
 [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) describes the installation. The
 rest of this page is about building the plugin and how it works.
@@ -54,18 +54,18 @@ Then test and build the plugin from this directory:
 The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
 `build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
 
-The installable archive is `build/distributions/xini-intellij-0.1.0.zip`. In an IDE, choose **Install Plugin from
+The installable archive is `build/distributions/xini-intellij-0.1.1.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
 `./gradlew runIde` starts a sandbox IDE, includes the bundled server jar, and requires a graphical display.
 
 The archive holds the plugin jar below `xini-intellij/lib/` and the server below `xini-intellij/server/`:
 
 ```text
-xini-intellij/lib/xini-intellij-0.1.0.jar
+xini-intellij/lib/xini-intellij-0.1.1.jar
 xini-intellij/server/xini-lsp-all.jar
 ```
 
-The server jar is read from `../../xini-lsp/target/xini-lsp-0.1.0-all.jar` (set in `gradle.properties`). Pass
+The server jar is read from `../../xini-lsp/target/xini-lsp-0.1.1-all.jar` (set in `gradle.properties`). Pass
 `-PserverJar=<path>` to package a different jar. The jar is copied to `server/xini-lsp-all.jar` inside the plugin, not
 to `lib/`: it runs as a separate process and never enters the plugin class path.
 

@@ -145,6 +145,18 @@ final class EditorHost implements AutoCloseable {
     }
 
     /**
+     * Returns every diagnostic the editor shows for the document.
+     *
+     * @return diagnostics in provider order
+     * @since 0.1.1
+     */
+    @NotNull
+    @Unmodifiable
+    List<FileDiagnostic> diagnostics() {
+        return this.host.snapshot().diagnostics(this.file(), Cancellation.NONE);
+    }
+
+    /**
      * Returns the inactive-range hints of the document, and no other diagnostic.
      *
      * @return hints with the code {@code XINI7200} in provider order
