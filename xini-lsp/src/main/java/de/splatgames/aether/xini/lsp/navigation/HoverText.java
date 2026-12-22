@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -244,7 +245,8 @@ final class HoverText {
     }
 
     /**
-     * Builds the hover of a unit of a built-in type.
+     * Builds the hover of a unit of a built-in type: the unit, and what it is worth in the next smaller unit that
+     * divides it.
      *
      * @param site the unit site
      * @return the hover text
@@ -253,7 +255,102 @@ final class HoverText {
     @NotNull
     static String builtInUnit(@NotNull final Site.BuiltInUnit site) {
         Objects.requireNonNull(site, "site");
-        return cap("unit " + site.unit() + " of " + site.type().name());
+        final StringBuilder result = new StringBuilder("unit ").append(site.unit()).append(" of ")
+                .append(site.type().name());
+        final UnitLiterals literals = UnitLiterals.of(site.type());
+        final BigInteger factor = literals.factor(site.unit());
+        if (factor == null) {
+            return cap(result);
+        }
+        for (final String smaller : literals.units()) {
+            final BigInteger other = Objects.requireNonNull(literals.factor(smaller), "factor");
+            if (other.compareTo(factor) < 0) {
+                final BigInteger[] parts = factor.divideAndRemainder(other);
+                if (parts[1].signum() == 0) {
+                    return cap(result.append(" = ").append(parts[0]).append(' ').append(smaller));
+                }
+            }
+        }
+        return cap(result);
+    }
+
+    /**
+     * Builds the hover of a symbol where it is read.
+     *
+     * @param use the site
+     * @param hidden whether a secret uses the value, which then does not appear
+     * @param line the one-based line of the {@code #define} in force, or {@code null} without one
+     * @return the hover text
+     * @throws NullPointerException if {@code use} is {@code null}
+     */
+    @NotNull
+    static String symbol(@NotNull final Site.SymbolUse use, final boolean hidden, @Nullable final Integer line) {
+        Objects.requireNonNull(use, "use");
+        final StringBuilder result = new StringBuilder("symbol ").append(use.name());
+        if (use.value() != null) {
+            if (hidden) {
+                line(result, "value: hidden, a secret key uses it");
+            } else {
+                result.append(use.type() == null ? "" : ": " + use.type()).append(" = ").append(use.value());
+            }
+        }
+        line(result, switch (use.state()) {
+            case FILE -> "defined in " + shown(use.file()) + (line == null ? "" : ", line " + line);
+            case HOST -> "set by the host";
+            case BUILT_IN -> "built in";
+            case UNDEFINED -> "not defined here";
+            case INACTIVE -> "in a branch not taken";
+        });
+        return cap(result);
+    }
+
+    /**
+     * Builds the hover of a word of a directive.
+     *
+     * @param directive the directive
+     * @param mode the mode in which the scripts of the file run, shown for {@code #scripts} only
+     * @return the hover text
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static String directive(@NotNull final Site.Directive directive, @NotNull final String mode) {
+        Objects.requireNonNull(mode, "mode");
+        return switch (Objects.requireNonNull(directive, "directive")) {
+            case XINI -> "#xini: the version of the language this file is written in";
+            case SCRIPTS -> "#scripts: what the scripts of this file ask to do\neffective mode: " + mode;
+            case DEFINE -> "#define: gives a name a value that conditions and values of this file read";
+        };
+    }
+
+    /**
+     * Builds the hover of the word {@code override}.
+     *
+     * @param overridden the definition that the key overrides, or {@code null} when it overrides none
+     * @param line the one-based line of that definition, or {@code null} when it is not known
+     * @return the hover text
+     */
+    @NotNull
+    static String override(@Nullable final Declaration overridden, @Nullable final Integer line) {
+        return overridden == null ? "overrides nothing" : cap("overrides " + overridden.path() + " in "
+                + shown(overridden.resource()) + (line == null ? "" : ", line " + line));
+    }
+
+    /**
+     * Builds the hover of an {@code @allow} attribute.
+     *
+     * @param lint the name of the check that it silences, or {@code null} when none is written
+     * @return the hover text
+     */
+    @NotNull
+    static String allow(@Nullable final String lint) {
+        if ("unused".equals(lint)) {
+            return "@allow(\"unused\"): silences XINI2801, which reports an unused value or variable";
+        }
+        if (PreludeNames.SHADOWED_CHECK.equals(lint)) {
+            return "@allow(\"" + lint + "\"): silences XINI2814, which reports a name that hides a check function";
+        }
+        // An unknown name can be any text, so the answer does not repeat it.
+        return "@allow: silences nothing";
     }
 
     /**

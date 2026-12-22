@@ -39,7 +39,8 @@ import java.util.Objects;
  * <p>A site's span is the model span of the name or value token, in the source unit of the file the model read. Sites
  * never start inside a masked secret range; the index that builds them drops those. The model's entries give the key,
  * value, section and include sites; the checked script bodies of the file give the reads and the item sites; quantity
- * declarations, type annotations and unit literals give the quantity and unit sites.
+ * declarations, type annotations and unit literals give the quantity and unit sites; directives, conditions and
+ * attributes give the rest.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -47,7 +48,8 @@ import java.util.Objects;
 sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Site.IncludePath, Site.KeyRead,
         Site.SectionRead, Site.ItemUse, Site.ItemName, Site.QuantityName, Site.UnitName, Site.BuiltInUnit,
         Site.VariantName, Site.LocalName, Site.KeyWrite, Site.BuiltInType, Site.CallName, Site.ModulePart,
-        Site.Wildcard, Site.BuiltInName, Site.FieldName, Site.MethodName, Site.HeaderName {
+        Site.Wildcard, Site.BuiltInName, Site.FieldName, Site.MethodName, Site.HeaderName, Site.SymbolUse,
+        Site.DirectiveWord, Site.OverrideWord, Site.AllowAttribute {
 
     /**
      * Returns the model span of the site's token.
@@ -609,7 +611,7 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
     }
 
     /**
-     * A unit of the built-in {@code duration} or {@code size} type in a literal; it has a hover and nothing else.
+     * A unit of the built-in {@code duration} or {@code size} type in a literal.
      *
      * @param unit the unit as written
      * @param type {@link XiniType#DURATION} or {@link XiniType#SIZE}
@@ -676,14 +678,15 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
      * @param module the whole module path that the name belongs to
      * @param target the file that the module names, or {@code null} when none is loaded for it
      * @param span the span of the name token
-     * @param file the file whose script holds the name
+     * @param file the file that holds the name
      * @param imported whether the name stands in a {@code use} declaration, which names a file that is loaded and
      *                 never a module of the standard library
+     * @param annotation whether the name stands in the annotation of a key instead of a script
      * @author Erik Pförtner
      * @since 0.1.0
      */
     record ModulePart(@NotNull String module, @Nullable ResourceId target, @NotNull Span span,
-                      @NotNull ResourceId file, boolean imported) implements Site {
+                      @NotNull ResourceId file, boolean imported, boolean annotation) implements Site {
 
         /**
          * Checks the components.
@@ -743,6 +746,172 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
         @SuppressWarnings("RequireJavadocComplete")
         public HeaderName {
             Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(span, "span");
+            Objects.requireNonNull(file, "file");
+        }
+    }
+
+    /**
+     * A symbol where it is read: in a condition, in {@code #ifdef}, {@code #ifndef} or {@code #undef}, or as the value
+     * of a key.
+     *
+     * @param name the name of the symbol, its parts joined by dots
+     * @param state where the symbol comes from
+     * @param type the keyword of the symbol's type, or {@code null} when it is not known
+     * @param value the value of the symbol, which a secret may use, or {@code null} when there is none
+     * @param define the span of the name in the {@code #define} in force, or {@code null} when no directive defines it
+     * @param span the span of the name
+     * @param file the file that reads the symbol
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record SymbolUse(@NotNull String name, @NotNull SymbolState state, @Nullable String type, @Nullable String value,
+                     @Nullable Span define, @NotNull Span span, @NotNull ResourceId file) implements Site {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if a required argument is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public SymbolUse {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(state, "state");
+            Objects.requireNonNull(span, "span");
+            Objects.requireNonNull(file, "file");
+        }
+
+        /**
+         * Describes the site without the value, which a secret may use.
+         *
+         * @return the name, the state and the span
+         */
+        @NotNull
+        @Override
+        public String toString() {
+            return "SymbolUse[" + this.name + ", " + this.state + ", " + this.span + "]";
+        }
+    }
+
+    /**
+     * Where a symbol comes from at the place that reads it.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    enum SymbolState {
+        /**
+         * A {@code #define} of the file defines it.
+         */
+        FILE,
+        /**
+         * The application defines it.
+         */
+        HOST,
+        /**
+         * The language defines it.
+         */
+        BUILT_IN,
+        /**
+         * Nothing defines it, or an {@code #undef} removed it.
+         */
+        UNDEFINED,
+        /**
+         * The place stands in a branch that is not taken, so nothing reads the symbol.
+         */
+        INACTIVE
+    }
+
+    /**
+     * The word of a directive or its argument, such as {@code #scripts} and {@code allow}.
+     *
+     * @param directive the directive
+     * @param span the span of the word
+     * @param file the file of the directive
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record DirectiveWord(@NotNull Directive directive, @NotNull Span span, @NotNull ResourceId file)
+            implements Site {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public DirectiveWord {
+            Objects.requireNonNull(directive, "directive");
+            Objects.requireNonNull(span, "span");
+            Objects.requireNonNull(file, "file");
+        }
+    }
+
+    /**
+     * A directive whose words have an answer.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    enum Directive {
+        /**
+         * The marker {@code #xini} with the version of the language.
+         */
+        XINI,
+        /**
+         * The request {@code #scripts} with its mode.
+         */
+        SCRIPTS,
+        /**
+         * The directive {@code #define}, without the name it gives.
+         */
+        DEFINE
+    }
+
+    /**
+     * The word {@code override} in front of a key.
+     *
+     * @param declaration the declaration of the key
+     * @param span the span of the word
+     * @param file the file of the key
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record OverrideWord(@NotNull Declaration declaration, @NotNull Span span, @NotNull ResourceId file)
+            implements Site {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public OverrideWord {
+            Objects.requireNonNull(declaration, "declaration");
+            Objects.requireNonNull(span, "span");
+            Objects.requireNonNull(file, "file");
+        }
+    }
+
+    /**
+     * The attribute {@code @allow} of a script, or one of its arguments.
+     *
+     * @param lint the name of the check that it silences, without quotes, or {@code null} when none is written; the
+     *             word {@code allow} has the name of the first argument
+     * @param span the span of the word or of the argument
+     * @param file the file whose script holds the attribute
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record AllowAttribute(@Nullable String lint, @NotNull Span span, @NotNull ResourceId file) implements Site {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if a required argument is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public AllowAttribute {
             Objects.requireNonNull(span, "span");
             Objects.requireNonNull(file, "file");
         }

@@ -90,6 +90,7 @@ import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.NamePatternView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.PatternView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.AttributeView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FieldDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
@@ -650,7 +651,7 @@ final class ScriptSites {
         }
         for (final ScriptItems.Declaration capability : this.items.capabilities()) {
             this.add(new Site.ModulePart(capability.symbol().name().text(), null, capability.nameSpan(), this.file,
-                    false));
+                    false, false));
         }
         for (final ScriptItems.Declaration declaration : this.items.declarations()) {
             this.poll();
@@ -771,6 +772,7 @@ final class ScriptSites {
             if (!node.kind().equals(XiniKind.TYPE_REFERENCE.kind())) {
                 this.declaredName(node);
                 this.callsAndPaths(node);
+                this.allow(node);
                 continue;
             }
             if (!inScript(node)) {
@@ -892,6 +894,40 @@ final class ScriptSites {
     }
 
     /**
+     * Adds the word and the arguments of an {@code @allow} attribute.
+     *
+     * @param node a node of the script syntax
+     */
+    private void allow(@NotNull final SyntaxNode node) {
+        if (!node.kind().equals(XiniKind.ATTRIBUTE.kind())) {
+            return;
+        }
+        final AttributeView attribute = new AttributeView(node);
+        final SyntaxToken name = attribute.nameToken();
+        if (name == null || !ScriptIdentifiers.normalize(name.text()).equals("allow")) {
+            return;
+        }
+        final List<SyntaxToken> arguments = attribute.arguments();
+        this.add(new Site.AllowAttribute(arguments.isEmpty() ? null : unquoted(arguments.getFirst()), name.span(),
+                this.file));
+        for (final SyntaxToken argument : arguments) {
+            this.add(new Site.AllowAttribute(unquoted(argument), argument.span(), this.file));
+        }
+    }
+
+    /**
+     * Returns the text of a string token between its quotes.
+     *
+     * @param token the string token
+     * @return the text, empty for a string without an end
+     */
+    @NotNull
+    private static String unquoted(@NotNull final SyntaxToken token) {
+        final String text = token.text();
+        return text.length() < 2 ? "" : text.substring(1, text.length() - 1);
+    }
+
+    /**
      * Adds a module part for every identifier of a module path.
      *
      * @param qualifier the tokens in front of the {@code ::}
@@ -905,7 +941,7 @@ final class ScriptSites {
         final ResourceId target = this.module(qualifier);
         for (final SyntaxToken part : qualifier) {
             if (part.kind().equals(XiniKind.IDENT.kind())) {
-                this.add(new Site.ModulePart(module, target, part.span(), this.file, imported));
+                this.add(new Site.ModulePart(module, target, part.span(), this.file, imported, false));
             }
         }
     }

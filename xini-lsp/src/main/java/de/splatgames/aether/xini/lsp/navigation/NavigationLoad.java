@@ -357,6 +357,20 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Locates the name that the header of a file gives its module.
+     *
+     * @param file a file of the load
+     * @return the name, or the start of the file when its header names no module
+     */
+    @Nullable
+    FileRange module(@NotNull final ResourceId file) {
+        final Span name = this.load.evaluator().get(XiniModelQueries.HEADER, new FileKey(this.load.key(), file))
+                .moduleNameSpan();
+        final FileRange range = name == null ? null : this.load.locate(name);
+        return range == null ? this.start(file) : range;
+    }
+
+    /**
      * Returns the occurrences a declaration overrides, nearest first.
      *
      * @param declaration a declaration of the load
@@ -373,6 +387,22 @@ final class NavigationLoad implements AutoCloseable {
             }
         }
         return List.of();
+    }
+
+    /**
+     * Returns the definition that a declaration with {@code override} takes the place of.
+     *
+     * @param declaration a declaration of the load
+     * @return the next lower occurrence of its chain, or {@code null} without one or when the override is refused
+     */
+    @Nullable
+    Declaration overridden(@NotNull final Declaration declaration) {
+        if (this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN,
+                new KeyRef(this.load.key(), declaration.path())).isRefused(declaration)) {
+            return null;
+        }
+        final List<Declaration> lower = this.lower(declaration);
+        return lower.isEmpty() ? null : lower.getFirst();
     }
 
     /**
