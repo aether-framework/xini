@@ -1,3 +1,4 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
 import java.time.Duration
 import java.util.zip.ZipFile
@@ -13,20 +14,26 @@ version = "0.2.0"
 repositories {
     mavenCentral()
     intellijPlatform {
-        // The build needs only the IDE installer and locally described installer artifacts. Add
-        // defaultRepositories() only for tasks that need a separate runtime, verifier, or platform test framework.
+        // The IDE comes from its installer, and only the test framework from the repositories of JetBrains. Add
+        // defaultRepositories() only for tasks that need a separate runtime or verifier.
         jetbrainsIdeInstallers()
         localPlatformArtifacts()
+        releases()
+        intellijDependencies()
     }
 }
 
 dependencies {
     intellijPlatform {
         intellijIdea("2026.2")
+        // Tests press keys in an editor with it. Without a version it takes the build number of the IDE above.
+        testFramework(TestFrameworkType.Platform)
     }
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // The classes of the test framework extend those of JUnit 4. No test is written with it, so its engine is not here.
+    testRuntimeOnly("junit:junit:4.13.2")
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -132,8 +139,11 @@ tasks.processResources {
     from(exportLibrary)
 }
 
+// Some tests start a small part of the platform and some the whole IDE. Both run in one process, and the IDE stays until
+// its end. By their names the packages with the small part come first.
 tasks.test {
     useJUnitPlatform()
+    systemProperty("junit.jupiter.testclass.order.default", "org.junit.jupiter.api.ClassOrderer\$ClassName")
 }
 
 // A check in a real IDE without a window. A second plugin starts with it, opens projects below the build directory and
