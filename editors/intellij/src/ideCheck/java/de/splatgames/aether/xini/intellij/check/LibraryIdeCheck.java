@@ -16,6 +16,10 @@
 
 package de.splatgames.aether.xini.intellij.check;
 
+import java.io.UncheckedIOException;
+import com.intellij.openapi.fileTypes.FileTypeManager;
+import com.intellij.openapi.fileTypes.ExactFileNameMatcher;
+import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.documentation.render.DocRenderItem;
 import com.intellij.codeInsight.documentation.render.DocRenderItemManager;
@@ -335,6 +339,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkTwoFiles(project, shared, reader);
         this.checkSpelling(project, shared);
         this.checkTyping(project, typed);
+        this.checkRename(project, xini);
         this.checkUntouched(xini);
 
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
@@ -807,8 +812,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final int name = SHARED.indexOf("port:");
         this.expect("the server colours a file of the project",
                 await(() -> serverColours(project, editor).contains("copy XINI_KEY")), serverColours(project, editor));
-        // Opened only now: a file that opens while the server works out the colours makes it drop them, and the platform
-        // does not ask again before the next edit.
+        // The order matters. The server drops the colours it is working out when another file opens meanwhile, which is
+        // a defect of its framework, and the platform does not ask again before the next edit. So the second file opens
+        // only once the first has its colours.
         openEditor(project, declaring);
 
         final PsiFile file = read(() -> PsiManager.getInstance(project).findFile(reading));
@@ -933,6 +939,84 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             });
         }
         this.expect("the tree after each edit equals a fresh one", wrong.isEmpty(), wrong);
+    }
+
+    /**
+     * Checks that a file that was INI reads as XINI in its tree and its editor once its name ends in {@code .xini},
+     * although its file type stays the same.
+     *
+     * @param project project of the file
+     * @param directory directory of the project
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkRename(@NotNull final Project project, @NotNull final Path directory) throws Exception {
+        final String text = "a = [1, 2]\n";
+        final Path ini = Files.writeString(directory.resolve("config/renamed.ini"), text);
+        final Path twin = Files.writeString(directory.resolve("config/twin.xini"), text);
+        ApplicationManager.getApplication().invokeAndWait(() -> ApplicationManager.getApplication()
+                .runWriteAction(() -> FileTypeManager.getInstance().associate(
+                        FileTypeManager.getInstance().findFileTypeByName("XINI"),
+                        new ExactFileNameMatcher("renamed.ini"))));
+        final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(ini);
+        final Editor editor = openEditor(project, file);
+        final Editor fresh = openEditor(project, LocalFileSystem.getInstance().refreshAndFindFileByNioFile(twin));
+        final String tree = treeOf(project, fresh);
+        final List<String> tokens = tokensOf(fresh);
+        this.expect("a list in an INI file is one value", !treeOf(project, editor).equals(tree),
+                treeOf(project, editor));
+        ApplicationManager.getApplication().invokeAndWait(() -> WriteCommandAction.runWriteCommandAction(project,
+                () -> {
+                    try {
+                        file.rename(this, "renamed.xini");
+                    } catch (final IOException failed) {
+                        throw new UncheckedIOException(failed);
+                    }
+                }));
+        final Editor renamed = openEditor(project, file);
+        this.expect("the tree of a renamed file has the language of its new name",
+                await(() -> treeOf(project, renamed).equals(tree)), treeOf(project, renamed));
+        this.expect("the editor of a renamed file splits the text by its new name",
+                await(() -> tokensOf(renamed).equals(tokens)), tokensOf(renamed));
+    }
+
+    /**
+     * Returns the tree of the file in an editor, without the name of the file.
+     *
+     * @param project project of the editor
+     * @param editor editor
+     * @return the elements below the file
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private static String treeOf(@NotNull final Project project, @NotNull final Editor editor) throws Exception {
+        return read(() -> {
+            final StringBuilder tree = new StringBuilder();
+            final PsiFile file = PsiDocumentManager.getInstance(project).getPsiFile(editor.getDocument());
+            for (PsiElement child = file.getFirstChild(); child != null; child = child.getNextSibling()) {
+                tree.append(DebugUtil.psiToString(child, true, false));
+            }
+            return tree.toString();
+        });
+    }
+
+    /**
+     * Returns the tokens of the highlighter of an editor.
+     *
+     * @param editor editor
+     * @return the text of each token
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private static List<String> tokensOf(@NotNull final Editor editor) throws Exception {
+        return read(() -> {
+            final List<String> tokens = new ArrayList<>();
+            final CharSequence text = editor.getDocument().getImmutableCharSequence();
+            for (final HighlighterIterator token = ((EditorEx) editor).getHighlighter().createIterator(0);
+                    !token.atEnd(); token.advance()) {
+                tokens.add(text.subSequence(token.getStart(), token.getEnd()).toString());
+            }
+            return tokens;
+        });
     }
 
     /**

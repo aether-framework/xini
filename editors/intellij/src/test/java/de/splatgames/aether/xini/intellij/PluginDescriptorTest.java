@@ -141,7 +141,8 @@ class PluginDescriptorTest {
             "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
             "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
-            "lang.foldingBuilder, implementationClass, XiniLibraryFolding"})
+            "lang.foldingBuilder, implementationClass, XiniLibraryFolding",
+            "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
     @DisplayName("the library extensions name their classes")
     void libraryExtensions(final String tag, final String attribute, final String type) throws Exception {
         final String name = "de.splatgames.aether.xini.intellij." + type;

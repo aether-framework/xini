@@ -17,17 +17,30 @@
 package de.splatgames.aether.xini.intellij;
 
 import com.intellij.lexer.Lexer;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.openapi.editor.ex.EditorEx;
+import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileTypes.SyntaxHighlighter;
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase;
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.AsyncFileListener;
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
+import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
 import com.intellij.psi.tree.IElementType;
+import com.intellij.util.FileContentUtilCore;
 import de.splatgames.aether.xini.intellij.lang.XiniEditorLexer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -69,6 +82,71 @@ public final class XiniHighlighterFactory extends SyntaxHighlighterFactory {
         final XiniLibraryIndex index = address == null ? null : XiniLibraryIndex.of(address);
         return index != null ? new XiniLibraryHighlighter(index)
                 : new Plain(file == null ? NAME : file.getName(), address != null);
+    }
+
+    /**
+     * Parses a renamed XINI file anew and gives its open editors a new highlighter.
+     *
+     * <p>The name of a file decides whether its text is INI or XINI. The platform replaces a highlighter when a rename
+     * changes the file type, which a file mapped to XINI keeps when its name then ends in {@code .xini}.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public static final class Renames implements AsyncFileListener {
+
+        /**
+         * Creates the extension-point implementation.
+         */
+        public Renames() {
+        }
+
+        /**
+         * Picks the renames out of changes that are about to happen.
+         *
+         * @param events the changes
+         * @return what replaces the highlighters once the files have their new names, or {@code null} without a rename
+         */
+        @Override
+        @Nullable
+        public ChangeApplier prepareChange(@NotNull final List<? extends VFileEvent> events) {
+            final List<VirtualFile> renamed = new ArrayList<>();
+            for (final VFileEvent event : events) {
+                if (event instanceof final VFilePropertyChangeEvent change && change.isRename()) {
+                    renamed.add(change.getFile());
+                }
+            }
+            return renamed.isEmpty() ? null : new ChangeApplier() {
+                @Override
+                public void afterVfsChange() {
+                    // A file must not be parsed anew while the platform still handles its rename.
+                    ApplicationManager.getApplication().invokeLater(() -> renamed.forEach(Renames::readAgain));
+                }
+            };
+        }
+
+        /**
+         * Parses one file anew and replaces its highlighters, if it is a XINI file.
+         *
+         * @param file renamed file
+         */
+        private static void readAgain(@NotNull final VirtualFile file) {
+            if (!file.isValid() || file.getFileType() != XiniFileType.INSTANCE) {
+                return;
+            }
+            // The platform does not always do so itself when the file type stays the same.
+            ApplicationManager.getApplication().runWriteAction(() -> FileContentUtilCore.reparseFiles(file));
+            final Document document = FileDocumentManager.getInstance().getCachedDocument(file);
+            if (document == null) {
+                return;
+            }
+            for (final Editor editor : EditorFactory.getInstance().getEditors(document)) {
+                if (editor instanceof final EditorEx open) {
+                    open.setHighlighter(EditorHighlighterFactory.getInstance()
+                            .createEditorHighlighter(editor.getProject(), file));
+                }
+            }
+        }
     }
 
     /**
