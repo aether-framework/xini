@@ -16,15 +16,27 @@
 
 package de.splatgames.aether.xini.script.check;
 
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -69,6 +81,19 @@ final class NameHelp {
     @Nullable private String own;
 
     /**
+     * Declaration of the constant whose value is checked, or {@code null}.
+     */
+    @Nullable private SyntaxNode declaration;
+    /**
+     * Constants whose value leads back to the checked one, found when a help first asks.
+     */
+    @Nullable private Set<String> circular;
+    /**
+     * Span of the name that an assignment changes only a part of, such as an element, or {@code null}.
+     */
+    @Nullable private Span assignedPart;
+
+    /**
      * Stores the collaborators.
      *
      * @param environment environment of the file
@@ -89,10 +114,22 @@ final class NameHelp {
      * Starts the value of a constant, which can name neither itself nor a function.
      *
      * @param name the name of the constant, or {@code null} for malformed syntax
+     * @param declaration the declaration of the constant, or {@code null} for malformed syntax
      */
-    void beginConstant(@Nullable final String name) {
+    void beginConstant(@Nullable final String name, @Nullable final SyntaxNode declaration) {
         this.constant = true;
         this.own = name;
+        this.declaration = declaration;
+    }
+
+    /**
+     * Notes that an assignment changes a part of what a name stands for, so the name needs what an assigned name needs.
+     *
+     * @param span the span of the name at the start of the place
+     * @throws NullPointerException if {@code span} is {@code null}
+     */
+    void assigningPart(@NotNull final Span span) {
+        this.assignedPart = Objects.requireNonNull(span, "span");
     }
 
     /**
@@ -104,15 +141,18 @@ final class NameHelp {
      * @param span the span of the name
      * @param position what the place of the name needs
      * @param items the items and symbols of the file with a similar name, the closest ones first
+     * @param functionWanted whether the place expects a function, so that the name of one can stand for a value
      * @param library whether a name of the library has its own meaning in the file
      * @return the help, or {@code null} when nothing would be correct
      */
     @Nullable
-    String plain(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition position,
-                 @NotNull final List<XiniSymbol> items, @NotNull final Predicate<String> library) {
+    String plain(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition wanted,
+                 @NotNull final List<XiniSymbol> items, final boolean functionWanted,
+                 @NotNull final Predicate<String> library) {
         if (!this.reports.showsHelp()) {
             return null;
         }
+        final NamePosition position = span.equals(this.assignedPart) ? NamePosition.ASSIGN : wanted;
         if (position == NamePosition.VALUE && (name.equals("null") || name.equals("nil"))) {
             return "the empty value is `None`";
         }
@@ -121,7 +161,8 @@ final class NameHelp {
             return position == NamePosition.ASSIGN ? "a key is written with its section: `" + key + "`"
                     : "a key is read with its section: `" + key + "`";
         }
-        return this.near(name, position, items, library);
+        return this.near(name, position, this.all(items, this.environment.scopes()
+                .fileScope(this.environment.file()).visible(position.namespace()), position, functionWanted), library);
     }
 
     /**
@@ -130,13 +171,58 @@ final class NameHelp {
      * @param name the normalised name
      * @param position what the place of the name needs
      * @param items the exported items of the module with a similar name, the closest ones first
+     * @param module the file of the module
+     * @param functionWanted whether the place expects a function
      * @return the help, or {@code null} when nothing would be correct
      */
     @Nullable
     String exported(@NotNull final String name, @NotNull final NamePosition position,
-                    @NotNull final List<XiniSymbol> items) {
-        return this.reports.showsHelp() ? NearNames.help(name, items.stream()
-                .filter(item -> this.accepts(item, position)).map(item -> item.name().text()).toList()) : null;
+                    @NotNull final List<XiniSymbol> items, @NotNull final ResourceId module,
+                    final boolean functionWanted) {
+        if (!this.reports.showsHelp()) {
+            return null;
+        }
+        return NearNames.help(name, this.all(items, this.environment.scopes().exports(module).stream()
+                        .filter(item -> item.namespace().equals(position.namespace())).toList(), position,
+                functionWanted).stream().filter(item -> this.accepts(item, position))
+                .filter(item -> this.fitsValue(item, position, functionWanted))
+                .map(item -> item.name().text()).toList());
+    }
+
+    /**
+     * Puts the names with a similar spelling in front of all other declarations, so that what fits the place is chosen
+     * from all of them and not from the few most similar ones.
+     *
+     * @param similar the similar ones, the closest ones first
+     * @param others all declarations
+     * @param position what the place needs
+     * @param functionWanted whether the place expects a function
+     * @return the similar ones, then the others that could stand there
+     */
+    @NotNull
+    private List<XiniSymbol> all(@NotNull final List<XiniSymbol> similar, @NotNull final List<XiniSymbol> others,
+                                 @NotNull final NamePosition position, final boolean functionWanted) {
+        final Set<XiniSymbol> result = new LinkedHashSet<>(similar);
+        result.addAll(others);
+        this.environment.budget().step(result.size());
+        // a function is no value where none is expected, though its name still hides the one of the language
+        return result.stream().filter(item -> !this.accepts(item, position)
+                || this.fitsValue(item, position, functionWanted)).toList();
+    }
+
+    /**
+     * Reports whether a symbol that the position accepts also has a type that fits it.
+     *
+     * @param symbol the symbol
+     * @param position what the place needs
+     * @param functionWanted whether the place expects a function
+     * @return {@code false} for a function read as a value where no function is expected
+     */
+    private boolean fitsValue(@NotNull final XiniSymbol symbol, @NotNull final NamePosition position,
+                              final boolean functionWanted) {
+        final XiniSymbol target = symbol instanceof final XiniSymbol.Import binding ? binding.target() : symbol;
+        return functionWanted || position != NamePosition.VALUE
+                || !(target instanceof final XiniSymbol.Item item && item.kind() == ItemKind.FN);
     }
 
     /**
@@ -198,12 +284,14 @@ final class NameHelp {
      */
     private boolean accepts(@NotNull final LocalScopes.Binding local, @NotNull final NamePosition position) {
         final CheckType type = this.inference.resolve(local.type());
-        if (type.hasError() || local.id().name().equals(PathTyping.RECEIVER)) {
+        // a local whose value is already reported is still the name that was meant
+        if (local.id().name().equals(PathTyping.RECEIVER)) {
             return false;
         }
         return switch (position) {
             case VALUE -> true;
-            case CALL -> type.form() == CheckType.Form.FUNCTION || type.form() == CheckType.Form.VARIABLE;
+            case CALL -> type.hasError() || type.form() == CheckType.Form.FUNCTION
+                    || type.form() == CheckType.Form.VARIABLE;
             case ASSIGN -> local.mutable() && !this.scopes.isCaptured(local);
             case CONSTANT, TUPLE_PATTERN, SHORTHAND, STRUCT, OWNER -> false;
         };
@@ -221,10 +309,81 @@ final class NameHelp {
         if (target instanceof final XiniSymbol.Item item) {
             return position.accepts(item.kind()) && !(this.constant && position == NamePosition.CALL)
                     && !(this.own != null && item.file().equals(this.environment.file())
-                    && item.name().text().equals(this.own));
+                    && item.name().text().equals(this.own))
+                    && !(this.constant && item.kind() == ItemKind.CONST
+                    && item.file().equals(this.environment.file()) && this.circular().contains(item.name().text()));
         }
         return target instanceof XiniSymbol.Constant
                 && (position == NamePosition.VALUE || position == NamePosition.CONSTANT);
+    }
+
+    /**
+     * Finds the constants of the file whose value leads back to the checked constant.
+     *
+     * @return their names
+     */
+    @NotNull
+    private Set<String> circular() {
+        if (this.circular != null) {
+            return this.circular;
+        }
+        final Set<String> found = new HashSet<>();
+        this.circular = found;
+        if (this.declaration == null || this.own == null) {
+            return found;
+        }
+        SyntaxNode root = this.declaration;
+        while (root.parent() != null) {
+            root = root.parent();
+        }
+        final Map<String, List<String>> users = new HashMap<>();
+        final ArrayDeque<SyntaxNode> open = new ArrayDeque<>();
+        open.push(root);
+        while (!open.isEmpty()) {
+            final SyntaxNode node = open.pop();
+            this.environment.budget().step();
+            if (node.kind().equals(XiniKind.CONST_DECL.kind())) {
+                this.uses(node, users);
+            } else {
+                node.children().forEach(open::push);
+            }
+        }
+        final ArrayDeque<String> reached = new ArrayDeque<>();
+        reached.push(this.own);
+        while (!reached.isEmpty()) {
+            for (final String user : users.getOrDefault(reached.pop(), List.of())) {
+                if (found.add(user)) {
+                    reached.push(user);
+                }
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Records which plain names the value of one constant reads.
+     *
+     * @param constantNode the declaration
+     * @param users the constants that read a name, by that name
+     */
+    private void uses(@NotNull final SyntaxNode constantNode, @NotNull final Map<String, List<String>> users) {
+        final SyntaxToken token = new ConstDeclView(constantNode).nameToken();
+        if (token == null) {
+            return;
+        }
+        final String name = ScriptIdentifiers.normalize(token.text());
+        final ArrayDeque<SyntaxNode> open = new ArrayDeque<>(constantNode.children());
+        while (!open.isEmpty()) {
+            final SyntaxNode node = open.pop();
+            this.environment.budget().step();
+            if (node.kind().equals(XiniKind.NAME_EXPR.kind())) {
+                final String read = PathTyping.plainName(new NameExprView(node));
+                if (read != null) {
+                    users.computeIfAbsent(read, key -> new ArrayList<>()).add(name);
+                }
+            }
+            node.children().forEach(open::push);
+        }
     }
 
     /**

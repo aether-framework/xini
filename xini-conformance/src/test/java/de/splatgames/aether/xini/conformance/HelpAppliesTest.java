@@ -91,6 +91,9 @@ final class HelpAppliesTest {
             Mode::Fsat == Mode::Slow         | Fsat     | Fast
             Mode::Cutsom(1) == Mode::Slow    | Cutsom   | Custom
             int::MXA                         | MXA      | MAX
+            let mut counts = [1]; cuonts[0] = 2; counts.len() | cuonts | counts
+            [1].map(haf).len()               | haf      | half
+            let width = 1; Pt { widht, height: 3 }.width | widht | width
             """)
     void theCorrectedFileLoads(@NotNull final String script, @NotNull final String wrong,
                                @NotNull final String right) {

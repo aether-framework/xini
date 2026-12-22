@@ -36,7 +36,8 @@ import java.util.function.UnaryOperator;
 /**
  * Compares the fields that a struct literal or a struct pattern writes with the declared ones.
  *
- * <p>One mistake gets one report: a field that does not exist is not reported as a missing field as well.
+ * <p>One mistake gets one report: a field that does not exist is not reported as a missing field as well. Its help
+ * names the fields that are missing besides.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -78,6 +79,15 @@ final class GivenFields {
     private boolean unclear;
 
     /**
+     * Whether every declared field has to be given.
+     */
+    private final boolean required;
+    /**
+     * Number of written names that are no declared field.
+     */
+    private int strangers;
+
+    /**
      * Starts the fields of one literal or pattern.
      *
      * @param reports report sink
@@ -85,10 +95,13 @@ final class GivenFields {
      * @param owner name of the struct or path of the variant
      * @param declared the declared fields, or {@code null} when they are unknown
      * @param written the normalised names of all fields that the source gives
+     * @param required whether every declared field has to be given
      * @throws NullPointerException if an argument other than {@code declared} is {@code null}
      */
     GivenFields(@NotNull final CheckReports reports, @NotNull final Budget budget, @NotNull final String owner,
-                @Nullable final List<TypeTable.Field> declared, @NotNull final List<String> written) {
+                @Nullable final List<TypeTable.Field> declared, @NotNull final List<String> written,
+                final boolean required) {
+        this.required = required;
         this.reports = Objects.requireNonNull(reports, "reports");
         this.owner = Objects.requireNonNull(owner, "owner");
         this.declared = declared;
@@ -98,6 +111,7 @@ final class GivenFields {
             for (int index = 0; index < declared.size(); index++) {
                 this.positions.put(declared.get(index).name(), index);
             }
+            this.strangers = (int) written.stream().filter(name -> !this.positions.containsKey(name)).count();
         }
     }
 
@@ -150,7 +164,7 @@ final class GivenFields {
             this.unclear = true;
             if (this.declared != null) {
                 this.reports.structField(span, this.owner, "has no", name,
-                        repair == null || !this.reports.showsHelp() ? null : this.near(name, repair));
+                        this.reports.showsHelp() ? this.help(name, repair) : null);
             }
             return false;
         }
@@ -176,6 +190,38 @@ final class GivenFields {
         this.reports.structField(span, this.owner, "needs", missing.getFirst(),
                 missing.size() == 1 ? null : CheckReports.bounded("missing: `" + String.join("`, `", missing) + "`"));
         return false;
+    }
+
+    /**
+     * Writes the help of a report about an unknown field.
+     *
+     * @param name the normalised name
+     * @param repair writes the field with the right name, or {@code null} if no other name would be correct
+     * @return the field that was meant and the fields that are missing besides, or {@code null} for neither
+     */
+    @Nullable
+    private String help(@NotNull final String name, @Nullable final UnaryOperator<String> repair) {
+        final String near = repair == null ? null : this.near(name, repair);
+        // with several unknown names a later one can still mean one of the fields that are missing now
+        final List<String> missing = !this.required || this.strangers > 1 ? List.of()
+                : this.free().stream().filter(field -> !this.taken.contains(field)).toList();
+        if (missing.isEmpty()) {
+            return near;
+        }
+        final String list = "missing: `" + String.join("`, `", missing) + "`";
+        return CheckReports.bounded(near == null ? list : near + " " + list);
+    }
+
+    /**
+     * Finds the declared field that an unknown name most likely means, without offering it.
+     *
+     * @param name the normalised name
+     * @return the field, or {@code null}
+     */
+    @Nullable
+    String meant(@NotNull final String name) {
+        return this.position(name) != null ? null : NearNames.closest(name, this.free().stream()
+                .filter(field -> !this.taken.contains(field)).toList());
     }
 
     /**

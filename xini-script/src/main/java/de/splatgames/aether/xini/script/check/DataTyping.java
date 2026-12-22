@@ -474,7 +474,8 @@ final class DataTyping {
         final List<FieldInitView> fields = view.fields();
         final GivenFields given = new GivenFields(this.reports, this.budget, text, declared,
                 fields.stream().map(FieldInitView::nameToken).filter(Objects::nonNull)
-                        .map(token -> ScriptIdentifiers.normalize(token.text())).toList());
+                        .map(token -> ScriptIdentifiers.normalize(token.text())).toList(),
+                !based && !view.syntax().containsError());
         boolean valid;
         try {
             valid = this.fields(fields, declared, node, given);
@@ -577,6 +578,12 @@ final class DataTyping {
             final String name = token == null ? null : ScriptIdentifiers.normalize(token.text());
             final Integer position = given.position(name);
             final CheckType type = position == null || declared == null ? null : declared.get(position).type();
+            final String meant = name == null || !field.isShorthand() ? null : given.meant(name);
+            if (meant != null && this.checker.paths().readInstead(name, meant)) {
+                // the local of the field is what the shorthand names, so writing it repairs both
+                valid &= given.give(token.span(), name, near -> near);
+                continue;
+            }
             final Draft value = this.fieldValue(field, name, type);
             if (name == null || value == null) {
                 valid = false;

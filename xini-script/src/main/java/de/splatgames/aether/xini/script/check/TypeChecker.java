@@ -696,7 +696,8 @@ public final class TypeChecker {
             final SyntaxNode declaration = tail == null ? null : tail.syntax().parent();
             final SyntaxToken name = declaration == null || !declaration.kind().equals(XiniKind.CONST_DECL.kind())
                     ? null : new ConstDeclView(declaration).nameToken();
-            this.paths.help().beginConstant(name == null ? null : ScriptIdentifiers.normalize(name.text()));
+            this.paths.help().beginConstant(name == null ? null : ScriptIdentifiers.normalize(name.text()),
+                    name == null ? null : declaration);
         }
         this.flow.begin(kind == BodyKind.CHECK ? FlowTyping.Owner.CHECK : FlowTyping.Owner.VALUE, CheckType.ERROR);
         this.budget.step();

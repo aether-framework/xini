@@ -465,6 +465,9 @@ final class MemberTyping {
             }
             root = inner;
         }
+        if (root != place && root instanceof NameExprView) {
+            this.checker.paths().help().assigningPart(root.syntax().span());
+        }
         final LocalScopes.Binding local = this.root(root);
         if (root != null && local == null) {
             final Draft written = this.configuration.write(root, links, place, operator, valueView, span);

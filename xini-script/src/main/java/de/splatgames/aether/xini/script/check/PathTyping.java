@@ -1114,12 +1114,43 @@ final class PathTyping {
         }
         if (module == null) {
             this.reports.nameNotFound(span, name, "this scope", this.help.plain(name, span, position,
-                    missing.suggestions(), member -> member.equals(this.preludeName(member))));
+                    missing.suggestions(), this.isFunctionWanted(expected),
+                    member -> member.equals(this.preludeName(member))));
         } else {
             this.reports.nameNotFound(span, name, "module `" + module + "`",
-                    this.help.exported(name, position, missing.suggestions()));
+                    this.help.exported(name, position, missing.suggestions(), Objects.requireNonNull(
+                            this.environment.scopes().module(this.environment.file(), module), "module"),
+                            this.isFunctionWanted(expected)));
         }
         return null;
+    }
+
+    /**
+     * Takes a local for a name that means nothing, because a report offers it in place of that name.
+     *
+     * @param name the normalised name that is written
+     * @param meant the name that is offered
+     * @return {@code true} if the written name means nothing and the offered one is a local, which then counts as read
+     */
+    boolean readInstead(@NotNull final String name, @NotNull final String meant) {
+        final LocalScopes.Binding local = this.scopes.find(meant);
+        if (local == null || this.scopes.find(name) != null || this.preludeName(name) != null
+                || !this.isUndeclared(name)) {
+            return false;
+        }
+        local.read();
+        return true;
+    }
+
+    /**
+     * Reports whether a place expects a function.
+     *
+     * @param expected the expectation of the position, or {@code null}
+     * @return {@code true} for an expected function type
+     */
+    private boolean isFunctionWanted(@Nullable final Expectation<CheckType> expected) {
+        return expected instanceof final Expectation.Check<CheckType> check
+                && this.inference.resolve(check.expected()).form() == CheckType.Form.FUNCTION;
     }
 
     /**

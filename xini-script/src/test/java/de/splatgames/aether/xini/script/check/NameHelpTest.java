@@ -130,6 +130,43 @@ class NameHelpTest {
     }
 
     @Test
+    @DisplayName("what fits the place is found behind names that do not fit")
+    void looksPastNamesThatDoNotFit() {
+        final String declarations = "const LIMITA: int = 1; const LIMITB: int = 2; const LIMITC: int = 3;\n"
+                + "fn LIMITS(x: int) -> int = x;\n";
+
+        assertThat(CheckSupport.bodyWith(declarations, "", "int", "LIMITX(1)").first("XINI2201").helps())
+                .containsExactly("did you mean `LIMITS`?");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a function is no value, and an element of a list that cannot change is not assigned")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            twcie * 2
+            let counts = [1]; cuonts[0] = 2; counts.len()
+            """)
+    void offersNeitherFunctionNorImmutable(@NotNull final String body) {
+        assertThat(CheckSupport.bodyWith(DECLARATIONS, "", "int", body).first("XINI2201").helps()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a local that can change is offered for an element, and a function where one is expected")
+    void offersWhatFits() {
+        assertThat(CheckSupport.body("", "int", "let mut counts = [1]; cuonts[0] = 2; counts.len()")
+                .first("XINI2201").helps()).containsExactly("did you mean `counts`?");
+        assertThat(CheckSupport.bodyWith(DECLARATIONS, "", "int", "[1].map(twcie).len()")
+                .first("XINI2201").helps()).containsExactly("did you mean `twice`?");
+    }
+
+    @Test
+    @DisplayName("a local whose value is already reported is offered and counts as used")
+    void offersAPoisonedLocal() {
+        assertThat(lines(CheckSupport.body("", "int", "let count = missing(); cuont"))).containsExactly(
+                "XINI2201 cannot find `missing` in this scope",
+                "XINI2201 cannot find `cuont` in this scope ~ did you mean `count`?");
+    }
+
+    @Test
     @DisplayName("a method of a later version of the language is not offered")
     void knowsTheVersion() {
         final String body = "[1].type_nmae().len()";
@@ -160,7 +197,8 @@ class NameHelpTest {
             Pt { widht: 1, height: 2 }             | struct `Pt` has no field `widht` ~ did you mean `width`?
             Pt { height: 2, widht: 1 }             | struct `Pt` has no field `widht` ~ did you mean `width`?
             Pt { widht: 1, width: 1, height: 2 }   | struct `Pt` has no field `widht`
-            Pt { depth: 1, height: 2 }             | struct `Pt` has no field `depth`
+            Pt { depth: 1, height: 2 }             | struct `Pt` has no field `depth` ~ missing: `width`
+            Pt { width: 1, colour: 2 }             | struct `Pt` has no field `colour` ~ missing: `height`
             Pt { width: 1 }                        | struct `Pt` needs field `height`
             Pt { }                                 | struct `Pt` needs field `width` ~ missing: `width`, `height`
             Pt { width: 1, height: 2, height: 3 }  | struct `Pt` repeats field `height`
@@ -193,6 +231,17 @@ class NameHelpTest {
         assertThat(lines(CheckSupport.bodyWith(DECLARATIONS, "", "int",
                 "let widht = 1; let _v = Pt { widht, height: 2 }; 0"))).containsExactly(
                 "XINI2310 struct `Pt` has no field `widht` ~ did you mean `width: widht`?");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a mistyped shorthand beside the local that was meant is one report")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            let width = 1; let _v = Pt { widht, height: 3 }; 0
+            match p { Pt { widht, height } => width + height }
+            """)
+    void oneMistakeInAShorthand(@NotNull final String body) {
+        assertThat(lines(CheckSupport.bodyWith(DECLARATIONS, "p: Pt", "int", body)))
+                .containsExactly("XINI2310 struct `Pt` has no field `widht` ~ did you mean `width`?");
     }
 
     @Test
