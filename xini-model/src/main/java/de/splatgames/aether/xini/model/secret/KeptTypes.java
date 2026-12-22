@@ -36,6 +36,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
 import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
 import de.splatgames.aether.xini.model.internal.entry.TypeAnnotations;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -44,6 +45,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.FileView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -133,11 +135,16 @@ final class KeptTypes {
             final ResourceId resource = document.unit().resource();
             final FileEntries entries = resource == null ? null
                     : evaluator.get(XiniModelQueries.FILE_ENTRIES, new FileKey(key, resource));
-            if (entries == null || !entries.maskedRangesComplete() || entries.isTruncated()) {
+            final FileView view = document.view();
+            if (entries == null || view == null || !entries.maskedRangesComplete() || entries.isTruncated()) {
                 return Map.of();
             }
             documents.put(document.unit().id(), document);
             secrets.add(entries);
+            if (!secrets.addFunctions(ItemWalk.steps(view,
+                    evaluator.get(XiniModelQueries.ACTIVE_ITEMS, new FileKey(key, resource)), cancellation), entries)) {
+                return Map.of();
+            }
             for (final List<Declaration> list : SecretSections.declarations(entries)) {
                 for (final Declaration declaration : list) {
                     if (declaration.typeSpan() != null && candidates.containsKey(declaration.typeSpan())) {

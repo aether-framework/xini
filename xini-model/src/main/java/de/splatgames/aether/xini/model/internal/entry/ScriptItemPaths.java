@@ -92,20 +92,11 @@ public final class ScriptItemPaths {
         }
         final ActiveItems active = context.get(XiniModelQueries.ACTIVE_ITEMS, key);
         final FileEntries entries = context.get(XiniModelQueries.FILE_ENTRIES, key);
-        final Map<Integer, SectionDeclaration> headers = new HashMap<>();
-        for (final SectionDeclaration section : entries.sections()) {
-            headers.put(section.span().start(), section);
-        }
-        final Map<Integer, SectionDeclaration> byNumber = new HashMap<>();
+        final List<ItemWalk.Step> steps = ItemWalk.steps(view, active, context.cancellation());
+        final Map<Integer, SectionDeclaration> byNumber = sections(steps, entries);
         final Set<XiniPath> result = new HashSet<>();
-        for (final ItemWalk.Step step : ItemWalk.steps(view, active, context.cancellation())) {
-            if (step instanceof final ItemWalk.Header header) {
-                final SyntaxNode node = header.view().syntax().child(XiniKind.SECTION_HEADER.kind());
-                final SectionDeclaration declaration = node == null ? null : headers.get(node.span().start());
-                if (declaration != null) {
-                    byNumber.put(header.section(), declaration);
-                }
-            } else if (step instanceof final ItemWalk.ScriptItem item && item.active()) {
+        for (final ItemWalk.Step step : steps) {
+            if (step instanceof final ItemWalk.ScriptItem item && item.active()) {
                 final XiniPath path = path(item, byNumber);
                 if (path != null) {
                     result.add(path);
@@ -113,6 +104,34 @@ public final class ScriptItemPaths {
             }
         }
         return Set.copyOf(result);
+    }
+
+    /**
+     * Finds the declarations of the headers of one file.
+     *
+     * @param steps steps of the file
+     * @param entries entries of the file
+     * @return declarations by section number, without a header that has none
+     * @since 0.2.0
+     */
+    @NotNull
+    public static Map<Integer, SectionDeclaration> sections(@NotNull final List<ItemWalk.Step> steps,
+                                                            @NotNull final FileEntries entries) {
+        final Map<Integer, SectionDeclaration> headers = new HashMap<>();
+        for (final SectionDeclaration section : entries.sections()) {
+            headers.put(section.span().start(), section);
+        }
+        final Map<Integer, SectionDeclaration> result = new HashMap<>();
+        for (final ItemWalk.Step step : steps) {
+            if (step instanceof final ItemWalk.Header header) {
+                final SyntaxNode node = header.view().syntax().child(XiniKind.SECTION_HEADER.kind());
+                final SectionDeclaration declaration = node == null ? null : headers.get(node.span().start());
+                if (declaration != null) {
+                    result.put(header.section(), declaration);
+                }
+            }
+        }
+        return result;
     }
 
     /**

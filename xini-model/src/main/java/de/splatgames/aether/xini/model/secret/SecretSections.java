@@ -16,20 +16,27 @@
 
 package de.splatgames.aether.xini.model.secret;
 
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
+import de.splatgames.aether.xini.model.internal.entry.ScriptItemPaths;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.NotNull;
 
+import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Sections of a load in which a secret stands.
+ * Sections of a load in which a secret key or a secret function stands.
  *
  * <p>Paths are compared without case, although only some loads do so: two names that differ in case are more likely one
  * section than two.
@@ -43,7 +50,7 @@ import java.util.Set;
 final class SecretSections {
 
     /**
-     * Sections with a secret key, and secret sections.
+     * Sections with a secret key or function, and secret sections.
      */
     @NotNull
     private final Set<XiniPath> sections = new HashSet<>();
@@ -55,7 +62,7 @@ final class SecretSections {
     private final Set<XiniPath> above = new HashSet<>();
 
     /**
-     * Whether a secret key with a single name stands in front of the first header of a file.
+     * Whether a secret key with a single name or a secret function stands in front of the first header of a file.
      */
     private boolean top;
 
@@ -84,6 +91,47 @@ final class SecretSections {
                 }
             }
         }
+    }
+
+    /**
+     * Adds the secret functions of one file, those in branches not taken as well.
+     *
+     * @param steps items of the file
+     * @param entries entries of the file
+     * @return {@code false} when the section of one of them is not known, so that any section can be its own
+     */
+    boolean addFunctions(@NotNull final List<ItemWalk.Step> steps, @NotNull final FileEntries entries) {
+        final Map<Integer, SectionDeclaration> headers = ScriptItemPaths.sections(steps, entries);
+        for (final ItemWalk.Step step : steps) {
+            if (!(step instanceof final ItemWalk.ScriptItem item) || !isSecret(item.node())) {
+                continue;
+            }
+            if (item.section() < 0) {
+                this.top = true;
+                final String name = new FunctionItemView(item.node()).name();
+                if (name != null && !name.isEmpty()) {
+                    this.add(XiniPath.of(Normalizer.normalize(name, Normalizer.Form.NFC)));
+                }
+                continue;
+            }
+            final SectionDeclaration header = headers.get(item.section());
+            if (header == null) {
+                return false;
+            }
+            this.add(header.path());
+        }
+        return true;
+    }
+
+    /**
+     * Returns whether an item is a secret function.
+     *
+     * @param item function, check or block
+     * @return whether it is a function with that modifier
+     */
+    private static boolean isSecret(@NotNull final SyntaxNode item) {
+        return item.kind().equals(XiniKind.FN_ITEM.kind()) && new FunctionItemView(item).modifiers().stream()
+                .anyMatch(modifier -> modifier.keyword() == XiniKind.SECRET);
     }
 
     /**

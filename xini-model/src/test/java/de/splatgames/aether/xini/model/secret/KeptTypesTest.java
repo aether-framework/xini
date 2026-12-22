@@ -21,9 +21,12 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.xini.model.ModelLoads;
 import de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
+import de.splatgames.aether.xini.model.header.ScriptCeiling;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -106,6 +109,24 @@ final class KeptTypesTest {
             assertThat(shown.line()).isNull();
         }
         assertThat(judge.kept()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("a secret function protects its section like a secret key")
+    @ValueSource(strings = {
+            "[a]\nsecret fn f() -> string { return \"x\" }\nuser: Hunter2 = 5\n",
+            "[a]\nuser: Hunter2 = 5\nsecret fn f() -> string { return \"x\" }\n",
+            "[a]\nsecret fn f() -> string { return \"x\" }\n[A.b]\nuser: Hunter2 = 5\n",
+            "[a.b]\nsecret fn f() -> string { return \"x\" }\n[a]\nuser: Hunter2 = 5\n",
+            "[a]\n#if false\nsecret fn f() -> string { return \"x\" }\n#endif\nuser: Hunter2 = 5\n",
+            "[a]\n#if false\n[b]\nk = 1\n#endif\n[a]\nsecret fn f() -> string { return \"x\" }\nuser: Hunter2 = 5\n",
+            "secret fn f() -> string { return \"x\" }\nuser: Hunter2 = 5\n",
+            "secret fn f() -> string { return \"x\" }\n[f]\nuser: Hunter2 = 5\n"})
+    void secretFunctionProtectsItsSection(@NotNull final String text) {
+        final CheckedLoad load = CheckedLoad.of(ModelLoads.load(CheckedLoad.ROOT,
+                "#xini 1\n#scripts allow\n" + text + "[web]\nport: Portt = 5\n",
+                options -> options.withScriptCeiling(ScriptCeiling.of(ScriptMode.ALLOW))));
+        assertThat(load.judge().kept()).extracting(shown -> shown.line().text()).containsExactly("port: Portt = ***");
     }
 
     @Test
