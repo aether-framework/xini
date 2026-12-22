@@ -8,6 +8,10 @@
 # contributors it exists to help. `pull_request_target` runs in the base repository's context with
 # a writable token — which is only safe because this job **checks out nothing and executes no code
 # from the pull request**. It reads a number and calls the API. Never add a checkout step here.
+#
+# GitHub blocks `pull_request_target` in a public repository by default. An Actions event policy in the
+# settings of the repository or the organization has to allow it; without one every run ends as a startup
+# failure with no job and no log. https://gh.io/securely-using-pull_request_target
 # ---------------------------------------------------------------------------------------------
 name: Retarget pull requests from main to develop
 
