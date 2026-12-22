@@ -1,0 +1,173 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.intellij.typing;
+
+import com.intellij.lang.Language;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.highlighter.HighlighterIterator;
+import com.intellij.openapi.project.Project;
+import com.intellij.psi.TokenType;
+import com.intellij.psi.codeStyle.lineIndent.LineIndentProvider;
+import com.intellij.util.text.CharArrayUtil;
+import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
+import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Says how far a new line is indented.
+ *
+ * <p>Only brackets and the beginning of a text block change the indentation. Everywhere else the new line keeps that of
+ * the line above, because a deeper line below a plain value would continue the value.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+public final class XiniLineIndentProvider implements LineIndentProvider {
+
+    /**
+     * Number of quotes at the beginning of a text block.
+     */
+    private static final int BLOCK_QUOTES = 3;
+
+    /**
+     * Creates the provider; the platform calls this.
+     */
+    public XiniLineIndentProvider() {
+    }
+
+    /**
+     * Reports whether the provider knows a language.
+     *
+     * @param language language at the caret, or {@code null}
+     * @return {@code true} for XINI
+     */
+    @Override
+    public boolean isSuitableFor(@Nullable final Language language) {
+        return language == XiniPsiLanguage.INSTANCE;
+    }
+
+    /**
+     * Returns the indentation of a line.
+     *
+     * @param project project of the editor
+     * @param editor editor with XINI
+     * @param language language at the caret, or {@code null}
+     * @param offset offset between the start of the line and its first text
+     * @return the indentation, or {@link #DO_NOT_ADJUST} to leave the line as it is
+     */
+    @Override
+    @NotNull
+    public String getLineIndent(@NotNull final Project project, @NotNull final Editor editor,
+                                @Nullable final Language language, final int offset) {
+        final Document document = editor.getDocument();
+        if (offset <= 0 || offset > document.getTextLength()) {
+            return DO_NOT_ADJUST;
+        }
+        final HighlighterIterator before = XiniTypingContext.tokensAt(editor, offset - 1);
+        if (before.atEnd()) {
+            return DO_NOT_ADJUST;
+        }
+        if (before.getTokenType() != TokenType.WHITE_SPACE) {
+            // The line belongs to a text or a comment that began above.
+            final int block = blockOpener(document, before, offset);
+            return block < 0 ? DO_NOT_ADJUST : XiniTypingContext.deeper(editor, block);
+        }
+        final int first = CharArrayUtil.shiftForward(document.getCharsSequence(), offset, XiniTypingContext.BLANKS);
+        if (XiniTypingContext.isCloser(XiniTypingContext.kindAt(editor, first))) {
+            final int opener = XiniTypingContext.openerBefore(editor, first);
+            return opener < 0 ? DO_NOT_ADJUST : XiniTypingContext.indentOfLine(document, opener);
+        }
+        return below(editor, before);
+    }
+
+    /**
+     * Returns the indentation below the last token that is neither blank nor a comment.
+     *
+     * @param editor editor with XINI
+     * @param tokens tokens of the editor at the blank in front of the line; moved
+     * @return the indentation, or {@link #DO_NOT_ADJUST}
+     */
+    @NotNull
+    private static String below(@NotNull final Editor editor, @NotNull final HighlighterIterator tokens) {
+        final Document document = editor.getDocument();
+        for (int count = 0; count < XiniTypingContext.MAX_TOKENS && !tokens.atEnd(); count++, tokens.retreat()) {
+            final int start = tokens.getStart();
+            if (XiniElementTypes.COMMENTS.contains(tokens.getTokenType())) {
+                if (XiniTypingContext.isFirstOnLine(document, start)) {
+                    return DO_NOT_ADJUST;
+                }
+            } else if (tokens.getTokenType() != TokenType.WHITE_SPACE) {
+                return below(editor, XiniTypingContext.kindAt(tokens), start);
+            }
+        }
+        return DO_NOT_ADJUST;
+    }
+
+    /**
+     * Returns the indentation below a token.
+     *
+     * @param editor editor with XINI
+     * @param kind kind of the token, or {@code null} for one of another language
+     * @param start offset of the token
+     * @return the indentation, or {@link #DO_NOT_ADJUST}
+     */
+    @NotNull
+    private static String below(@NotNull final Editor editor, @Nullable final XiniKind kind, final int start) {
+        final Document document = editor.getDocument();
+        if (XiniTypingContext.isOpener(kind)) {
+            // A section header without its closing bracket is not open for the lines below.
+            return XiniTypingContext.openerBefore(editor, start + 1) < 0 ? DO_NOT_ADJUST
+                    : XiniTypingContext.deeper(editor, start);
+        }
+        if (XiniTypingContext.isCloser(kind)) {
+            final int opener = XiniTypingContext.openerBefore(editor, start);
+            if (opener >= 0 && document.getLineNumber(opener) < document.getLineNumber(start)) {
+                return XiniTypingContext.indentOfLine(document, opener);
+            }
+        }
+        return DO_NOT_ADJUST;
+    }
+
+    /**
+     * Finds the quotes of a text block whose first line is the one at an offset.
+     *
+     * @param document text
+     * @param tokens tokens of the editor at the character before the offset; moved
+     * @param offset offset in the line
+     * @return the offset of the quotes, or -1 when they do not end the line directly above
+     */
+    private static int blockOpener(@NotNull final Document document, @NotNull final HighlighterIterator tokens,
+                                   final int offset) {
+        if (XiniTypingContext.kindAt(tokens) == XiniKind.TEMPLATE_TEXT) {
+            tokens.retreat();
+        }
+        final XiniKind kind = XiniTypingContext.kindAt(tokens);
+        if (kind != XiniKind.TEXT_BLOCK && kind != XiniKind.RAW_TEXT_BLOCK && kind != XiniKind.TEMPLATE_START) {
+            return -1;
+        }
+        final int start = tokens.getStart();
+        final CharSequence text = document.getCharsSequence();
+        final int lineEnd = CharArrayUtil.shiftForward(text, start + BLOCK_QUOTES, offset, XiniTypingContext.BLANKS);
+        final boolean directlyAbove = lineEnd < offset
+                && document.getLineNumber(lineEnd) + 1 == document.getLineNumber(offset)
+                && document.getLineEndOffset(document.getLineNumber(lineEnd)) == lineEnd;
+        return directlyAbove ? start : -1;
+    }
+}

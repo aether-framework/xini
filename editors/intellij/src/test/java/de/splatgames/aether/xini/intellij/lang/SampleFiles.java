@@ -84,7 +84,7 @@ public final class SampleFiles {
      * @return the files, taken at equal distances
      */
     @NotNull
-    static @Unmodifiable List<Sample> ten() {
+    public static @Unmodifiable List<Sample> ten() {
         final List<Sample> fitting = all().stream()
                 .filter((@NotNull final Sample sample) ->
                         sample.text().length() >= 200 && sample.text().length() <= 2_000)
