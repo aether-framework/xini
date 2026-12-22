@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.DeclarationChain;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import org.jetbrains.annotations.ApiStatus;
@@ -199,6 +200,20 @@ public final class XiniModelQueries {
     @NotNull
     public static final QueryDef<FileKey, QuantityTypes> QUANTITY_TYPES =
             QueryDef.of("xini.model.quantityTypes", ModelProviders::quantityTypes);
+
+    /**
+     * Meanings that one file gives to names in the type annotations of its keys by a declaration or an import.
+     *
+     * <p>The names are the quantity types, the structs, enums and aliases of the file and its imports of types. They
+     * are the same in every script mode and whatever the host grants. A name that the
+     * version of the file reserves for the language, as {@code List} below {@code #xini 1.1}, has no entry. The query
+     * reports nothing.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final QueryDef<FileKey, AnnotationNames> ANNOTATION_NAMES =
+            QueryDef.of("xini.model.annotationNames", ModelProviders::annotationNames);
 
     /**
      * Module names of every loaded file in source-graph post-order.

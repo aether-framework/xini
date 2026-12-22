@@ -240,6 +240,10 @@ No XIP proposes these away:
 
 - 🧊 **`INI-1` is frozen.** A plain INI file loads with the same meaning and is written back byte for byte.
 - ➕ **A minor version only adds.** A new language version never changes what existing syntax means.
+- 🏷️ **The library takes no name from a file.** A name that a file declares or imports keeps its meaning, whatever the
+  library adds later. XIP-0001 lists what a raised header can still change.
+- 🧭 **The syntax decides what is valid.** Beyond that, XINI forbids something only for a strong reason: secrets, the
+  rights of scripts, or ambiguity. Code style is a recommendation that the library follows, never an error.
 - 🔒 **Scripts have no ambient authority.** No script runs unless the file asks and the host allows; silence means no.
 - 🤫 **Secrets stay masked.** A `secret` value leaves only through typed getters and binding, never in messages or
   logs.
@@ -401,7 +405,7 @@ row in the same commit.
 | [0033](XIP-0033-adapters-to-the-framework-kits.md) | Adapters to the framework kits | Kabuki | Draft | unscheduled |
 | [0034](XIP-0034-api-stability-from-0-2-0.md) | API stability from 0.2.0 | Kabuki | Draft | 0.2.0 |
 | [0035](XIP-0035-language-server-completion.md) | Language server completion | Kanna | Draft | 0.2.0 |
-| [0036](XIP-0036-language-server-editing-assistance.md) | Language server editing assistance | Kanna | Draft | unscheduled |
+| [0036](XIP-0036-language-server-editing-assistance.md) | Language server editing assistance | Kanna | Draft | 0.2.0 |
 | [0037](XIP-0037-language-server-analysis-settings.md) | Language server analysis settings | Kanna | Draft | unscheduled |
 | [0038](XIP-0038-editor-plugin-colours.md) | Editor plugin colours | Kanna | Draft | 0.2.0 |
 | [0039](XIP-0039-editor-plugin-publication.md) | Editor plugin publication | Kanna | Draft | unscheduled |

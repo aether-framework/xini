@@ -1,6 +1,12 @@
 #xini 1.1
 #module xini.prelude
 //! Sections of the configuration as values.
+//!
+//! A script has a section as `self`, the section it stands in, and as `root`, the whole file. Write `self.port` when
+//! the key is known: its name and its type are checked when the file loads. Use [Section::get] when the script
+//! computes the name; it returns a [Value] in a `Some`, or `None` for a key that is missing.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A section of the configuration, as `self` and `root` give it when they stand alone.

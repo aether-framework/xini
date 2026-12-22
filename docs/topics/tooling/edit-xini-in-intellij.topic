@@ -71,6 +71,14 @@
             <a href="connect-an-editor-to-the-language-server.topic" anchor="features">what the server offers</a>
             lists every feature. The IDE shows the structure in the <control>Structure</control> tool window and the
             breadcrumbs. Reformat code formats the whole file or a selection.</p>
+        <p>The IDE can show the <code>///</code> comments in scripts as formatted text, as it does for Java. In a file
+            with <code>#xini 1.1</code>, this covers every
+            <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a>: the
+            <code>//!</code> lines of the file and the <code>///</code> lines of keys, sections and units. Click the icon
+            beside a comment to switch between text and rendered view, or turn on
+            <control>Render documentation comments</control> under
+            <control>Settings | Editor | General | Appearance</control> for all files. The tags <code>@author</code> and
+            <code>@since</code> then appear as sections of their own.</p>
         <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">
@@ -84,6 +92,8 @@
         <p>Go to declaration on <code>clamp</code> opens the file that declares it. In a library file you find colors, folding,
             quick documentation and go to declaration. These files are read-only and come with the plugin, so they always
             match the bundled server. Find usages and the <control>Structure</control> tool window do not cover them.</p>
+        <p>The documentation comments of a library file have the same rendered view. Click a name in one to see what it
+            stands for.</p>
     </chapter>
     <chapter title="Change the colors" id="colors">
         <p>Most XINI colors start as the color of the Java element with the same role. A key looks like a field and

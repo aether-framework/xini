@@ -78,7 +78,7 @@ final class XiniServerTest {
             assertThat(initialization.capabilities().has("documentLinkProvider")).isTrue();
             assertThat(initialization.capabilities().has("documentFormattingProvider")).isTrue();
             assertThat(serverInfo.name()).isEqualTo("xini-lsp");
-            assertThat(serverInfo.version()).isEqualTo("0.1.0");
+            assertThat(serverInfo.version()).isEqualTo("0.2.0");
 
             client.open(URI, "xini", "#xini 1\n[s]\nk = \"open");
             final LspPublishDiagnosticsParams opened = client.awaitDiagnostics(URI);

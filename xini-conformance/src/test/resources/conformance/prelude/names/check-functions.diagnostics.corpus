@@ -1,0 +1,69 @@
+===
+declared-imported-and-local
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    fn assert(a: bool) -> bool = a;
+    use xini.prelude::max as fail;
+    fn f(todo: int) -> int { let unreachable: int = todo; unreachable }
+}
+---
+warning XINI2814 4:8
+warning XINI2814 5:30
+warning XINI2814 6:10
+warning XINI2814 6:34
+===
+silenced
+:ok
+===
+#xini 1.1
+#scripts allow
+script {
+    @allow("shadowed-check") fn assert(a: bool) -> bool = a;
+    @allow("shadowed-check") use xini.prelude::max as fail;
+    @allow("shadowed-check") fn f(todo: int) -> int { let unreachable: int = todo; unreachable }
+    @allow("unused") fn g(todo: int) -> int { todo }
+}
+---
+warning XINI2814 7:27
+===
+other-names
+:ok
+===
+#xini 1.1
+#scripts allow
+script { fn clamp(a: int) -> int = a; fn debug(max: int) -> int = max; }
+---
+===
+older-file
+:ok
+===
+#xini 1
+#scripts allow
+script { fn f(todo: int) -> int { let unreachable: int = todo; unreachable } }
+[t]
+a = ${ let assert: int = 1; assert }
+---
+
+===
+symbol
+:ok
+===
+#xini 1.1
+#scripts allow
+#define assert 1
+#define clamp 1
+script { fn f() -> int = assert; }
+---
+warning XINI2814 3:9
+===
+symbol-in-an-older-file
+:ok
+===
+#xini 1
+#scripts allow
+#define assert 1
+script { fn f() -> int = assert; }
+---

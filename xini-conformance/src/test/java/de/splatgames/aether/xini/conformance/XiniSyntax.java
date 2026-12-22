@@ -58,7 +58,21 @@ final class XiniSyntax {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(text, "text");
         final SourceText source = SourceText.of(UNIT_NAME, text);
-        return XiniLanguage.xini(options).parse(SourceUnit.standalone(source));
+        return XiniLanguage.xini(versioned(options, text)).parse(SourceUnit.standalone(source));
+    }
+
+    /**
+     * Returns the options that fit the language version a text names in its marker.
+     *
+     * @param options parser configuration to adapt
+     * @param text exact decoded source text
+     * @return the options with the forms of that version
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    static XiniParseOptions versioned(@NotNull final XiniParseOptions options, @NotNull final String text) {
+        return options.forVersion(XiniLanguage.detectLevel(SourceText.of(UNIT_NAME, text), null, UNIT_NAME));
     }
 
     /**

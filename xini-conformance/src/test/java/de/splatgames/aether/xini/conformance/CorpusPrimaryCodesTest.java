@@ -75,7 +75,8 @@ final class CorpusPrimaryCodesTest {
         final SourceUnit unit = SourceUnit.standalone(source);
         final LevelDetection detection = XiniLanguage.detectLevel(source, null, name);
         for (final SyntaxLimits limits : List.of(SyntaxLimits.defaults(), SyntaxLimits.strict())) {
-            final XiniParseOptions options = XiniParseOptions.defaults().withProfile(profile).withLimits(limits);
+            final XiniParseOptions options = XiniParseOptions.defaults().withProfile(profile).withLimits(limits)
+                    .forVersion(detection);
             final XiniParse parse = XiniLanguage.of(detection.level(), options).parse(unit);
             final String description = name + " under " + profile.id() + " and " + limits;
 

@@ -36,7 +36,7 @@
             <p>A keyword before a key or a section that changes how it may be overridden, read or written.</p>
         </def>
         <def title="Module name" id="term-module-name">
-            <p>The name a file gives itself so that other files can include it by that name.</p>
+            <p>The name a file gives itself with #module, which grants, scripts and quantity types use to refer to it.</p>
         </def>
         <def title="Path" id="term-path">
             <p>The full name of a key or a section, made of its section names and its key name.</p>

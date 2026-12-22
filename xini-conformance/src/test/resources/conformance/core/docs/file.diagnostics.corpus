@@ -1,0 +1,89 @@
+===
+behind-a-key
+:error
+===
+#xini 1.1
+k = 1
+//! f
+//! g
+j = 2
+//! h
+---
+error XINI0101 3:1
+error XINI0101 6:1
+===
+behind-a-section
+:error
+===
+#xini 1.1
+[s]
+//! f
+k = 1
+---
+error XINI0101 3:1
+===
+in-a-list
+:error
+===
+#xini 1.1
+k = [
+//! f
+1
+]
+---
+error XINI0101 3:1
+===
+behind-a-doc-comment
+:error
+===
+#xini 1.1
+/// d
+//! f
+k = 1
+---
+error XINI0101 3:1
+===
+behind-a-doc-comment-and-a-section
+:error
+===
+#xini 1.1
+/// Doc of s
+//! f
+[s]
+z = 1
+---
+error XINI0101 3:1
+===
+behind-a-doc-comment-and-a-directive
+:error
+===
+#xini 1.1
+/// d
+#define A 1
+//! f
+k = 1
+---
+error XINI0101 4:1
+===
+in-an-active-branch
+:error
+===
+#xini 1.1
+#if true
+//! f
+k = 1
+#endif
+---
+error XINI0101 3:1
+===
+in-an-inactive-branch
+:ok
+===
+#xini 1.1
+#define A false
+#if A
+//! f
+k = 1
+#endif
+---
+warning XINI1716 4:1

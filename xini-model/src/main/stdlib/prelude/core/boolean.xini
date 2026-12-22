@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! The truth type.
+//!
+//! Conditions of `if` and `while` and the operators `&&`, `||` and `!` work on it. No other type stands in for it: a
+//! number or a text is never true or false.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A truth value, `true` or `false`.

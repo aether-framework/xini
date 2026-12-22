@@ -1,6 +1,6 @@
 v = integer adaptable int 1 | 1
 m = integer adaptable int 0 | 0
-i = string fixed string - | 0.1.0
+i = string fixed string - | 0.2.0
 j = integer adaptable int 25 | 25
 f = string fixed string - | linux
 n = string fixed string - | Linux

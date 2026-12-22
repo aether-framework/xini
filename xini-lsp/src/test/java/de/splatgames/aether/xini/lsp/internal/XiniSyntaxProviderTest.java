@@ -76,6 +76,18 @@ final class XiniSyntaxProviderTest {
         assertThat(codeIds(parseDiagnostics("file:///xini:clock", text))).isNotEmpty();
     }
 
+    @Test
+    @DisplayName("documentation comments follow the version the marker names")
+    void documentationCommentsFollowTheVersionTheMarkerNames() {
+        assertThat(codeIds(parseDiagnostics("file:///docs.xini", "#xini 1.1\n//! The file.\n/// The key.\nk = 1\n")))
+                .isEmpty();
+        assertThat(codeIds(parseDiagnostics("file:///docs.xini", "#xini 1.1\n/// The key.\n\nk = 1\n")))
+                .containsExactly("XINI0100");
+        assertThat(codeIds(parseDiagnostics("file:///docs.xini", "#xini 1.0\n/// The key.\nk = 1\n")))
+                .contains("XINI0029")
+                .doesNotContain("XINI0100");
+    }
+
     /**
      * Verifies the returned syntax tree belongs to the exact host source unit.
      */

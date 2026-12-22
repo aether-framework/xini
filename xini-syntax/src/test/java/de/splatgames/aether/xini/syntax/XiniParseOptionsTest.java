@@ -16,9 +16,13 @@
 
 package de.splatgames.aether.xini.syntax;
 
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -74,8 +78,59 @@ final class XiniParseOptionsTest {
         assertThat(XiniParseOptions.defaults()).hasToString(
                 "XiniParseOptions[profile=ini-1, limits=SyntaxLimits[maxTokens=1000000, maxModeDepth=256, "
                         + "maxNesting=128, maxParserFuel=1000000, maxRepeatedErrors=50, "
-                        + "maxConditionalNesting=64, maxConditionNesting=64, maxPathDepth=32], scripts=OPAQUE]");
+                        + "maxConditionalNesting=64, maxConditionNesting=64, maxPathDepth=32], "
+                        + "scripts=OPAQUE, docs=false]");
         assertThat(XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED).toString())
-                .endsWith(", scripts=STRUCTURED]");
+                .endsWith(", scripts=STRUCTURED, docs=false]");
+        assertThat(XiniParseOptions.defaults().withDocComments(true).toString()).endsWith(", docs=true]");
+    }
+
+    @Test
+    @DisplayName("documentation comments are off by default and survive every other copy")
+    void documentationIsOneMoreValue() {
+        final XiniParseOptions defaults = XiniParseOptions.defaults();
+        final XiniParseOptions docs = defaults.withDocComments(true);
+
+        assertThat(defaults.docComments()).isFalse();
+        assertThat(defaults.withDocComments(false)).isSameAs(defaults);
+        assertThat(docs.docComments()).isTrue();
+        assertThat(docs).isNotEqualTo(defaults).isEqualTo(defaults.withDocComments(true))
+                .hasSameHashCodeAs(defaults.withDocComments(true));
+        assertThat(docs.hashCode()).isNotEqualTo(defaults.hashCode());
+        assertThat(docs.withProfile(XiniProfile.WINDOWS).docComments()).isTrue();
+        assertThat(docs.withLimits(SyntaxLimits.strict()).docComments()).isTrue();
+        assertThat(docs.withScriptStructure(ScriptStructure.STRUCTURED).docComments()).isTrue();
+        assertThat(docs.withDocComments(false)).isEqualTo(defaults);
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            #xini 1           | false
+            #xini 1.0         | false
+            #xini 1.1         | true
+            #xini 1.2         | false
+            #xini 2           | false
+            #xini one         | false
+            a = 1             | false
+            """)
+    @DisplayName("the version of the marker decides about documentation comments")
+    void versionDecides(@NotNull final String firstLine, final boolean docs) {
+        final LevelDetection detection = XiniLanguage.detectLevel(
+                SourceText.of("app.xini", firstLine + "\n"), null, "app.xini");
+
+        assertThat(XiniParseOptions.defaults().forVersion(detection).docComments()).isEqualTo(docs);
+        assertThat(XiniParseOptions.defaults().withDocComments(true).forVersion(detection).docComments())
+                .isEqualTo(docs);
+    }
+
+    @Test
+    @DisplayName("a file at a forced INI level has no documentation comments whatever its marker says")
+    void iniLevelHasNone() {
+        final LevelDetection detection = XiniLanguage.detectLevel(
+                SourceText.of("app.ini", "#xini 1.1\n"), XiniLevel.INI, "app.ini");
+
+        assertThat(XiniParseOptions.defaults().forVersion(detection)).isSameAs(XiniParseOptions.defaults());
+        assertThatNullPointerException().isThrownBy(() -> XiniParseOptions.defaults().forVersion(null))
+                .withMessage("detection");
     }
 }

@@ -457,6 +457,15 @@ final class UnusedNames {
                 this.unitsOf(quantity, node);
             }
         }
+        for (final ScriptItems.PreludeUse use : this.items.preludeUses()) {
+            this.poll();
+            final Span span = use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan();
+            final Node node = new Node("import", use.localName().text(), span, use.span().end());
+            node.imported = true;
+            node.used = node.name.startsWith("_");
+            imports.add(node);
+            this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
+        }
         return imports;
     }
 

@@ -1,0 +1,5 @@
+#xini 1.1
+#scripts deny
+script { fn assert(a: bool) -> bool = a; use xini.prelude::max as fail; }
+[t]
+a = 1

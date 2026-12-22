@@ -60,6 +60,7 @@ import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ReadSite;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.WriteSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
@@ -68,6 +69,7 @@ import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.KeyFacts;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
@@ -337,6 +339,12 @@ final class ScriptSites {
     private final Set<String> redeclared;
 
     /**
+     * Members of the library by the normalised name that a {@code use} item of the file gives them.
+     */
+    @NotNull
+    private final Map<String, String> libraryNames = new HashMap<>();
+
+    /**
      * Ranges of the root document's inactive branches, empty for any other file.
      */
     @NotNull
@@ -401,6 +409,7 @@ final class ScriptSites {
         this.scopes = scopes;
         this.items = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS, this.key);
         this.redeclared = redeclared(this.items);
+        this.items.preludeUses().forEach(use -> this.libraryNames.put(use.localName().text(), use.name().text()));
         this.inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
         this.tokens = tree == null ? List.of() : this.tokensOf(tree);
         this.pathNames = new PathNames(tree == null ? null : tree.root(), document.unit().id(), this.cancellation);
@@ -640,7 +649,8 @@ final class ScriptSites {
             return;
         }
         for (final ScriptItems.Declaration capability : this.items.capabilities()) {
-            this.add(new Site.ModulePart(capability.symbol().name().text(), null, capability.nameSpan(), this.file));
+            this.add(new Site.ModulePart(capability.symbol().name().text(), null, capability.nameSpan(), this.file,
+                    false));
         }
         for (final ScriptItems.Declaration declaration : this.items.declarations()) {
             this.poll();
@@ -694,6 +704,22 @@ final class ScriptSites {
                 if (use.aliasSpan() != null) {
                     this.add(new Site.QuantityName(quantity, use.aliasSpan(), use.aliasSpan(), this.file));
                 }
+            }
+        }
+        for (final ScriptItems.PreludeUse use : this.items.preludeUses()) {
+            this.poll();
+            final BuiltinDeclaration type = CheckType.isBuiltInName(use.name().text())
+                    ? BuiltinSignatures.standard().typeDeclaration(use.name().text()) : null;
+            if (type != null) {
+                this.add(new Site.BuiltInType(type, false, use.nameSpan(), this.file));
+                if (use.aliasSpan() != null) {
+                    this.add(new Site.BuiltInType(type, false, use.aliasSpan(), this.file));
+                }
+                continue;
+            }
+            this.builtIn(BuiltInSites.imported(use, use.nameSpan(), this.file));
+            if (use.aliasSpan() != null) {
+                this.builtIn(BuiltInSites.imported(use, use.aliasSpan(), this.file));
             }
         }
     }
@@ -751,7 +777,7 @@ final class ScriptSites {
                 continue;
             }
             final NamedTypeView view = new NamedTypeView(node);
-            this.moduleParts(view.qualifier());
+            this.moduleParts(view.qualifier(), false);
             if (view.nameToken() != null) {
                 this.typeName(view.qualifier(), view.nameToken(), false);
             }
@@ -763,24 +789,36 @@ final class ScriptSites {
      *
      * @param qualifier the parts of the module before the name; empty when the name stands alone
      * @param token the name
-     * @param owner whether the name stands before a {@code ::} that follows a value path; a {@code use} item that
-     * binds the name then wins over a built-in type of that name, as it does in the checker, while a type annotation
-     * always means the built-in type
+     * @param owner whether the name stands before a {@code ::}, where a visible module of that name hides a built-in
+     *              type that a file can take, and where in a file older than 1.1 a {@code use} item that binds the
+     *              name wins over a built-in type, as it does in the checker
      * @return {@code true} when the name is a type
      */
     private boolean typeName(@NotNull final List<SyntaxToken> qualifier, @NotNull final SyntaxToken token,
                              final boolean owner) {
         final String name = ScriptIdentifiers.normalize(token.text());
-        final boolean rebound = owner && this.imports(name);
-        if (qualifier.isEmpty() && !rebound && CheckType.isBuiltInName(name)) {
-            final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(name);
+        final String module = moduleName(qualifier);
+        final boolean prelude = ScriptModuleNames.isPrelude(module);
+        final boolean rebound = owner && this.scopes.minor(this.file) < PreludeNames.RANKED_SINCE
+                && this.imports(name);
+        final String builtIn;
+        if (prelude) {
+            builtIn = CheckType.isBuiltInName(name) ? name : null;
+        } else if (!qualifier.isEmpty() || rebound) {
+            builtIn = null;
+        } else {
+            builtIn = owner ? PreludeNames.typeBeforeModule(this.scopes, this.file, name,
+                    ModuleName.check(name) == null ? ModuleName.of(name) : null)
+                    : PreludeNames.typeOf(this.scopes, this.file, name);
+        }
+        if (builtIn != null) {
+            final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(builtIn);
             if (declaration != null) {
                 this.add(new Site.BuiltInType(declaration, false, token.span(), this.file));
             }
             return true;
         }
-        final String module = moduleName(qualifier);
-        if (!qualifier.isEmpty() && ModuleName.check(module) != null) {
+        if (prelude || !qualifier.isEmpty() && ModuleName.check(module) != null) {
             return false;
         }
         final XiniSymbol.Item item = qualifier.isEmpty() ? this.localType(name, rebound)
@@ -813,7 +851,7 @@ final class ScriptSites {
                 && this.typeName(List.of(), qualifier.getFirst(), true)) {
             return;
         }
-        this.moduleParts(qualifier);
+        this.moduleParts(qualifier, false);
         if (names.size() > 1) {
             this.typeName(qualifier, names.getFirst(), false);
         }
@@ -849,7 +887,7 @@ final class ScriptSites {
             final NamePatternView path = new NamePatternView(node);
             this.owner(path.qualifier(), path.names());
         } else if (kind.equals(XiniKind.USE_DECL.kind())) {
-            this.moduleParts(new UseDeclView(node).module());
+            this.moduleParts(new UseDeclView(node).module(), true);
         }
     }
 
@@ -857,8 +895,9 @@ final class ScriptSites {
      * Adds a module part for every identifier of a module path.
      *
      * @param qualifier the tokens in front of the {@code ::}
+     * @param imported whether the path is the one of a {@code use} declaration
      */
-    private void moduleParts(@NotNull final List<SyntaxToken> qualifier) {
+    private void moduleParts(@NotNull final List<SyntaxToken> qualifier, final boolean imported) {
         if (qualifier.isEmpty()) {
             return;
         }
@@ -866,7 +905,7 @@ final class ScriptSites {
         final ResourceId target = this.module(qualifier);
         for (final SyntaxToken part : qualifier) {
             if (part.kind().equals(XiniKind.IDENT.kind())) {
-                this.add(new Site.ModulePart(module, target, part.span(), this.file));
+                this.add(new Site.ModulePart(module, target, part.span(), this.file, imported));
             }
         }
     }
@@ -1190,7 +1229,7 @@ final class ScriptSites {
      */
     @Nullable
     private QuantityDeclaration localQuantity(@NotNull final String name, final boolean rebound) {
-        if (!rebound && CheckType.isBuiltInName(name)) {
+        if (!rebound && PreludeNames.typeOf(this.scopes, this.file, name) != null) {
             return null;
         }
         final QuantityDeclaration own = QuantitySites.resolve(this.load, this.file, null, name);
@@ -1291,16 +1330,16 @@ final class ScriptSites {
     }
 
     /**
-     * Resolves an unqualified type name the way the checker does: built-in names first, then the file's own items,
-     * then its {@code use} items.
+     * Resolves an unqualified type name that means no built-in type the way the checker does: the file's own items
+     * first, then its {@code use} items.
      *
      * @param name the normalised name
      * @param rebound whether a {@code use} item binds the name in place of a built-in type of that name
-     * @return the item, or {@code null} when the name is built in or resolves to no item
+     * @return the item, or {@code null} when the name means a built-in type or resolves to no item
      */
     @Nullable
     private XiniSymbol.Item localType(@NotNull final String name, final boolean rebound) {
-        if (!rebound && CheckType.isBuiltInName(name)) {
+        if (!rebound && PreludeNames.typeOf(this.scopes, this.file, name) != null) {
             return null;
         }
         final ScriptItems.Declaration own = this.items.find(name, XiniNamespace.TYPE);
@@ -1607,7 +1646,7 @@ final class ScriptSites {
      * @param open the nodes still to visit
      */
     private void expression(@NotNull final HirExpr node, @NotNull final ArrayDeque<Object> open) {
-        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.file));
+        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.libraryNames, this.file));
         if (this.members != null) {
             this.members.of(node).forEach(this::add);
         }
@@ -1769,7 +1808,7 @@ final class ScriptSites {
         } else {
             this.otherPatternStarts.add(node.span().start());
         }
-        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.file));
+        this.builtIn(BuiltInSites.of(node, this.pathNames, this::imports, this.libraryNames, this.file));
         if (this.members != null) {
             this.members.of(node).forEach(this::add);
         }

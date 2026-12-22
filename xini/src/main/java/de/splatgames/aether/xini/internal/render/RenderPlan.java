@@ -46,6 +46,9 @@ import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
+import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -70,13 +73,11 @@ import java.util.Set;
 /**
  * Selects and retains the safe rendering strategy for one completed load.
  *
- * <p>Ordinary loads use annotated human rendering against the real source map. A failed load that contains a token
- * registered as the {@code secret} modifier, or an unknown modifier that the parser matches to {@code secret}, uses
- * fixed code summaries and never renders source lines. The same unknown modifier in an inactive branch uses compact
- * rendering: it may hold a secret intended for another condition even though it does not define one in this load. A
- * successful secret-bearing load uses a masked map with equivalent coordinates only for a one-file graph when masking
- * can be proven complete. A multi-file graph uses short rendering until every effective secret definition has a common
- * masking proof. Plans are immutable and thread-safe.
+ * <p>Ordinary loads use annotated human rendering against the real source map. A failed load whose files hold the
+ * word {@code secret} or one close to it, or which reports an unknown modifier or a reserved annotation, uses fixed
+ * code summaries and never renders source lines. A successful secret-bearing load uses a masked map with equivalent
+ * coordinates only for a one-file graph when masking can be proven complete. A multi-file graph uses short rendering
+ * until every effective secret definition has a common masking proof. Plans are immutable and thread-safe.
  *
  * <p>Whether a load writes a secret, whether it counts as failed and what a summary looks like is decided by
  * {@link SecretSummaries}, the same rule the language server applies to the diagnostics it publishes.
@@ -200,11 +201,11 @@ public final class RenderPlan {
         Objects.requireNonNull(cancellation, "cancellation");
         final SourceMap real = graph.sources();
         final List<XiniDocument> documents = graph.documents();
+        if (SecretSummaries.summarise(graph, diagnostics, cancellation)) {
+            return new RenderPlan(Mode.SUMMARY, real, null, true);
+        }
         if (!SecretSummaries.writtenSecret(graph, diagnostics, cancellation)) {
             return new RenderPlan(Mode.HUMAN, real, real, false);
-        }
-        if (SecretSummaries.fails(diagnostics)) {
-            return new RenderPlan(Mode.SUMMARY, real, null, true);
         }
         if (SecretSummaries.matchesSecretModifier(diagnostics)) {
             return new RenderPlan(Mode.SHORT, real, null, true);
@@ -229,14 +230,56 @@ public final class RenderPlan {
             if (!entries.maskedRangesComplete()) {
                 return new RenderPlan(Mode.SHORT, real, null, true);
             }
-            ranges.put(unit.id(), WrittenLiterals.merge(entries.maskedRanges(),
-                    writtenLiterals(evaluator, key, document, unit, cancellation)));
+            ranges.put(unit.id(), WrittenLiterals.merge(WrittenLiterals.merge(entries.maskedRanges(),
+                    writtenLiterals(evaluator, key, document, unit, cancellation)),
+                    openBelowSecretKeys(entries, cancellation)));
             seen.add(unit.id());
         }
         if (seen.size() != documents.size()) {
             return new RenderPlan(Mode.SHORT, real, null, true);
         }
         return maskedSecretPlan(real, ranges, cancellation);
+    }
+
+    /**
+     * Collects the values of keys that are not secret but lie below a key written with {@code secret}.
+     *
+     * <p>The warning about these keys shows their lines, and it exists because such a value can be a secret by mistake.
+     * One file is enough to look at, because a load of several files renders without source lines.
+     *
+     * @param entries entries of the file
+     * @param cancellation cooperative cancellation token
+     * @return the spans in document order, possibly empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private static List<Span> openBelowSecretKeys(@NotNull final FileEntries entries,
+                                                  @NotNull final Cancellation cancellation) {
+        final List<Declaration> keys = entries.writtenKeys();
+        final Set<XiniPath> secrets = new HashSet<>();
+        for (final Declaration declaration : keys) {
+            cancellation.checkCancelled();
+            if (declaration.modifiers().contains(XiniModifier.SECRET)) {
+                secrets.add(declaration.path());
+            }
+        }
+        final List<Span> result = new ArrayList<>();
+        if (secrets.isEmpty()) {
+            return result;
+        }
+        for (final Declaration declaration : keys) {
+            cancellation.checkCancelled();
+            final Span value = declaration.valueSpan();
+            XiniPath above = declaration.path();
+            while (value != null && above.length() > 1) {
+                above = above.parent();
+                if (secrets.contains(above)) {
+                    result.add(value);
+                    break;
+                }
+            }
+        }
+        return result;
     }
 
     /**

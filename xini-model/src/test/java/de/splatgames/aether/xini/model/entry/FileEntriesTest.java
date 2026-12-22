@@ -200,7 +200,7 @@ class FileEntriesTest {
     @Test
     @DisplayName("deferred unit elements are retained without becoming file declarations")
     void deferredUnitElementsAreIndexed() {
-        final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\nplain = [1]\nwaves = [20t]\n");
+        final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\nplain = [1]\nwaves = [20t]\nlast = 1\n");
         final FileKey file = new FileKey(load.key(), load.key().root());
         final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES, file);
         final Declaration plain = entries.declarations().getFirst();
@@ -210,7 +210,7 @@ class FileEntriesTest {
                 FileEntries.WalkTermination.COMPLETE, entries.maskedRanges(), entries.maskedRangesComplete(),
                 Map.of(), List.of());
 
-        assertThat(entries.declarations()).containsExactly(plain);
+        assertThat(entries.declarations()).containsExactly(plain, entries.declarations().getLast());
         assertThat(entries.find(XiniPath.of("waves"))).isEmpty();
         assertThat(entries.chainFind(XiniPath.of("waves"))).isEmpty();
         assertThat(entries.deferredFind(XiniPath.of("waves"))).containsExactly(deferred);
@@ -221,8 +221,11 @@ class FileEntriesTest {
         });
         assertThat(entries.findWithheld(XiniPath.of("plain"))).isEmpty();
         assertThat(entries.find(XiniPath.of("waves"))).isEmpty();
-        assertThat(entries.paths()).containsExactly(XiniPath.of("plain"));
-        assertThat(entries.chainPaths()).containsExactly(XiniPath.of("plain"), XiniPath.of("waves"));
+        assertThat(entries.writtenKeys()).extracting(Declaration::path)
+                .containsExactly(XiniPath.of("plain"), XiniPath.of("waves"), XiniPath.of("last"));
+        assertThat(entries.paths()).containsExactly(XiniPath.of("plain"), XiniPath.of("last"));
+        assertThat(entries.chainPaths()).containsExactly(XiniPath.of("plain"), XiniPath.of("waves"),
+                XiniPath.of("last"));
         assertThat(load.evaluator().accumulated(
                 XiniModelQueries.FILE_ENTRIES, file, Accumulator.DIAGNOSTICS)).isEmpty();
         assertThat(withoutDeferred).isNotEqualTo(entries);

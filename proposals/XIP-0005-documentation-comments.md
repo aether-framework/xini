@@ -102,15 +102,16 @@ write; the reader most needs to know what a key means, which values it takes and
 
 - **Two line forms, one for the whole language.** `///` documents the declaration on the next line; `//!` documents
   the file and stands in its header. Script code has used `///` since 0.1.0; the data level gains both forms at
-  version 1.1. At the data level both are errors at version 1.0, so no valid line changes its meaning.
+  version 1.1. At the data level a file at version 1.0 that holds such a line does not load, so no valid file
+  changes its meaning.
 - **Every declaration can be documented.** Keys, sections, quantity types and their units, data enums and their
   variants, restricted types and their facets, entry-form functions and checks, script items, methods, fields and
   variants, declared attributes, symbols, and the file or module. The intrinsics of the prelude are script items
   and are documented the same way.
-- **Markdown with tags.** A doc comment is CommonMark with pipe tables. Its first paragraph is the summary. Five block
-  tags - `@param`, `@return`, `@trap`, `@see`, `@since` - state what the declaration cannot. What the declaration
-  states - type, unit, default value, modifiers, deprecation, stage, signature - is never written in the doc: tools
-  read it from the declaration and show it beside the text.
+- **Markdown with tags.** A doc comment is CommonMark with pipe tables. Its first paragraph is the summary. Six block
+  tags - `@param`, `@return`, `@trap`, `@see`, `@since`, `@author` - state what the declaration cannot. What the
+  declaration states - type, unit, default value, modifiers, deprecation, stage, signature - is never written in the
+  doc: tools read it from the declaration and show it beside the text.
 - **Links and examples are checked.** `[Ticks]`, `[xini.units::Ratio]` and `[server.port]` are links resolved by the
   rules of the language. A fenced `xini` block is an example: a complete file that must load. Both are checked by the
   documentation check of `xini check`, `xini doc` and the language server.
@@ -119,7 +120,7 @@ write; the reader most needs to know what a key means, which values it takes and
   a link, never loads an example and never runs anything for documentation, unless the host asks for the check.
 - **Secrets stay masked.** No tool ever writes a value into documentation, the default of a `secret` key shows as
   `***`, and a doc text that contains the value of a `secret` key is an error of the documentation check and is
-  masked in every view.
+  hidden in every view.
 
 This document says **doc comment** for a run of `///` lines, **file doc** for the `//!` lines of a file, **target**
 for the declaration a doc comment documents, and **documentation check** for the checks of links, tags, examples,
@@ -228,14 +229,20 @@ its doc comment, in the order written.
   other than `#define` after it ("a directive takes no doc comment"); the end of the file or of a body; a line inside
   a multi-line list or map value ("an element of a value takes no doc comment; document the key that holds it"); a
   `///` before `#module` or another header line ("document the file with `//!`"). Each such line is an error at
-  version 1.0 as well, so no file that loads in 0.1.0 meets this code.
+  version 1.0 as well, so no file that loads in 0.1.0 meets this code (a bare `///` line in a list is read by the parser and rejected by the load with `XINI1011`).
 - **One member per line.** A unit, a variant or a facet that has a doc comment stands alone on the line after it,
   with its trailing comma. A second member on that line is `XINI0102` with the help "put `{name}` on its own line
   after the doc comment". A doc comment never applies to one of several names without saying which.
 - **The file doc stands in the header,** the leading run of blank, comment, directive, inner attribute and `//!` lines
   that XIP-0003 calls the header; a `//!` line does not end that run. Several runs of `//!` lines in one header form
-  one file doc, in order. A `//!` line after the header is `XINI0101` with the help "a file doc stands in the header,
-  before the first section or declaration".
+  one file doc, in order. A `//!` line after the header is `XINI0101` with the help "move the `//!` lines above the
+  first section or declaration". The documentation of the file stands before every other documentation: a `//!` line
+  behind a `///` line, whatever stands between them, is `XINI0101` as well, with the help "move the `//!` lines to the
+  top of the file, before any `///` line", and the `///` line still documents its declaration. What a file is does not
+  depend on a condition, so a `//!` line inside `#if` to `#endif` is `XINI0101` with the help "move the `//!` lines
+  out of the condition to the top of the file"; in an inactive branch it is the warning `XINI1716`. Only a `//!`
+  line before the first declaration, outside every condition and ahead of every `///` line is a file doc, so the
+  editor never has to place a new first key between two parts of a file doc.
 - **In script code** `///` before a statement, inside an expression, before an `impl` block, a `use` item or the end
   of a block, and `//!` anywhere in script code, are valid comments at version 1.0. From version 1.1 they are the
   lint `XINI0103` (`dangling-doc-comment`, warning), with the help "`///` documents an item, a method, a field or a
@@ -273,6 +280,7 @@ line. Tags may come in any order.
 | `@trap` | `@trap XINInnnn text` | a function, a method, a computed key, a check | the code is a code of XINI; one tag per code |
 | `@see` | `@see target-or-URL [text]` | every target | the target resolves as a link |
 | `@since` | `@since text` | every target, except in the standard library | at most 64 Unicode scalar values; given once |
+| `@author` | `@author name` or `@author name <URL>` | every target | the name is not empty; the URL is an `https` or `http` URL; one tag per person |
 
 - An unknown tag is `XINI0123` (`unknown-doc-tag`), with "did you mean" when one is close (`@returns`, `@params`).
 - A tag that breaks its rule in the last column is `XINI0124` (`invalid-doc-tag`). A fenced code block inside the
@@ -280,6 +288,16 @@ line. Tags may come in any order.
 - `@param` is not required for every parameter, as in Rust and Pkl; a missing parameter is not reported.
 - In the standard library `@since` is not written: the stage attributes of XIP-0004 and the member table give the
   version and the stage of every member, and a build test fails on the tag there.
+- `@author` gives credit to a person. The name is free text in any script, and each person has a tag of their own,
+  shown in the order written. Who changes a file or a declaration may add their name; a change never replaces or
+  removes the name of another person.
+- In the standard library the text of an `@author` ends at an empty line or a fenced code block. What follows is no
+  part of the name, and the library check reports it. Two tags naming one person, whatever the form of the letters,
+  are reported once as a duplicate. A line that starts with `@` and a name that is no tag, such as `@Author`, is
+  reported with the closest tag.
+- A declaration without `@author` says nothing about its author, and no view fills the gap from the file doc.
+- A name and its URL are public text: every view of the documentation shows them, and they go wherever the file goes.
+  Name a person only with their consent.
 
 #### What the declaration says
 
@@ -329,7 +347,8 @@ language chapters.
     included; `module::Type::unit`, `::Variant`, `::facet` and `::field` name a part of it.
   - A `member-path` without a module names a declaration of the same file or of the prelude: `Ticks`, `Length::km`,
     `LogLevel::INFO`, `max()`, `List::find` (a method of the prelude's `impl` block for `List`), `List` and `int` (types
-    of the prelude), a symbol `FAST`, a declared attribute `audited`.
+    of the prelude), a symbol `FAST`, a declared attribute `audited`. A declaration of the file comes before one of the
+    prelude, by the rank of names of XIP-0001, and is no ambiguity. `xini.prelude::List` always names the built-in.
   - A `key-path` such as `server.port` names a key or a section of the load by its absolute path.
   - A `module-name` alone names a module of the load; `module@` selects that reading.
 - **Ambiguity.** When a target names declarations of more than one kind - a type and a root-level key `Ticks`, a
@@ -408,7 +427,8 @@ pub type Port: u16 {
 - **Members of a module** have one declaration and one doc comment. A file that uses `xini.units::Length` sees the
   doc of `Length` in the part `measure/length` of `xini:units`.
 - **The prelude** documents every built-in name. A file at any version that calls `max` or `list.find(p)` shows the
-  doc of the prelude declaration on hover.
+  doc of the prelude declaration on hover. A name that the file declares or imports shows the doc of its own
+  declaration.
 
 ### Secrets
 
@@ -420,8 +440,16 @@ pub type Port: u16 {
   values. A match is `XINI0127`, an error that no lint level lowers, labelled at the doc line. The message names the
   key's path, never the value, and the excerpt shows the matched characters as `***`. Shorter values are not compared:
   a secret `on` would match every doc that says "on". A computed value is not compared; the file does not hold it.
-- **Every view masks.** Hover, completion, signature help, the generated site and the Java views show each such match
-  as `***`, whether or not the check ran. `xini doc` writes no site while `XINI0127` is reported.
+- **Every view masks.** Hover, completion, signature help, the generated site and the Java views show no doc text that
+  repeats a secret value, whether or not the check ran. The language server hides such a doc as a whole and shows the
+  line "This documentation is hidden because it repeats a secret value." in its place, as a match is found by the
+  visible text and not by one spelling: the doc text and the value are compared in letters and digits of one case, so
+  emphasis, character references, separators such as `1_234_567`, blanks and the case of hexadecimal digits change
+  nothing, and a number also matches in its plain decimal form. `xini doc` writes no site while `XINI0127` is
+  reported.
+- **The editor knows what the load knows.** It compares with the secrets of the files of the load it has. A file that
+  is open alone, an include in an inactive branch and a value that a script computes are not known to it; where it
+  cannot tell whether a value is secret it shows no doc at all.
 - **Diagnostics stay masked.** The masking of a `secret` key's value in diagnostics is unchanged, and every diagnostic
   of the documentation check masks a matched secret in its excerpt.
 
@@ -479,8 +507,8 @@ Docs are read through the views a host already has. `XiniDoc` lives in `de.splat
  * The documentation of one declaration: its Markdown text, its summary and its block tags.
  *
  * <p>The text is the doc comment as written, without its {@code ///} or {@code //!} markers, joined with U+000A and
- * without the tag lines. Each occurrence of the value of a {@code secret} key of the load in it is replaced by
- * {@code ***}. Facts that the declaration states - type, default, modifiers, deprecation, stage - are not part of a
+ * without the tag lines. A text that repeats the value of a {@code secret} key of the load is not returned; the
+ * line "This documentation is hidden because it repeats a secret value." takes its place. Facts that the declaration states - type, default, modifiers, deprecation, stage - are not part of a
  * {@code XiniDoc}; the views that describe the declaration return them.
  *
  * @param markdown   the description in CommonMark, examples included; may be empty
@@ -490,6 +518,7 @@ Docs are read through the views a host already has. `XiniDoc` lives in `de.splat
  * @param traps      the text of each {@code @trap} tag by code, in the order written
  * @param see        the target or URL of each {@code @see} tag with its text, in the order written
  * @param since      the text of the {@code @since} tag, or {@code null}
+ * @param authors    the text of each {@code @author} tag, in the order written
  * @param origin     the first line of the doc comment
  * @author Erik Pförtner
  * @since 0.2.0
@@ -500,6 +529,7 @@ public record XiniDoc(@NotNull String markdown, @NotNull String summary,
                       @NotNull @Unmodifiable SequencedMap<String, String> traps,
                       @NotNull @Unmodifiable List<String> see,
                       @Nullable String since,
+                      @NotNull @Unmodifiable List<String> authors,
                       @NotNull XiniOrigin origin) {
     // compact constructor: copies the collections; NullPointerException for a null component, key or element,
     // IllegalArgumentException when a parameter name is not an identifier or a trap key is not XINI and four digits
@@ -656,6 +686,9 @@ until then the language server ships hover, definition, references and semantic 
   of XIP-0001 reads it there.
 - A build test runs the documentation check over every module with every lint of this proposal denied, `missing-docs`
   included, and fails on any `@since` tag in the library.
+- Every file doc of the library names the author of the file with `@author`. A member carries the tag only when another
+  person wrote it. Views show the version of a module from its stage attribute, such as "Since XINI 1.0" for
+  `#![stable(version = "1.0")]`; a part of a module takes the attribute of the module's main file.
 
 ### Limits
 
@@ -684,14 +717,14 @@ maintainer's approval of the row:
 | Code | Severity | Message | Help |
 |---|---|---|---|
 | `XINI0100` | error | this doc comment documents nothing | per case: "remove the blank line between the doc comment and its declaration"; "a directive takes no doc comment"; "an element of a value takes no doc comment; document the key that holds it"; "document the file with `//!` in the header"; "a doc comment stands before a declaration" |
-| `XINI0101` | error | a file doc stands in the header | "move the `//!` lines above the first section or declaration" |
+| `XINI0101` | error | a file doc stands in the header | "move the `//!` lines above the first section or declaration"; behind a `///` line "move the `//!` lines to the top of the file, before any `///` line"; in a condition "move the `//!` lines out of the condition to the top of the file" |
 | `XINI0102` | error | a doc comment documents one member, and `{name}` shares its line | "put `{name}` on its own line after the doc comment" |
 | `XINI0103` | lint `dangling-doc-comment`, warn | this doc comment in script code documents nothing | "`///` documents an item, a method, a field or a variant"; for `//!`: "file documentation is written `//!` in the header" |
 | `XINI0120` | lint `broken-doc-link`, warn | unresolved link `{target}` | "did you mean `{close}`?"; for a destination that is not a target: "a link goes to a declaration or to an `https`, `http` or `mailto` URL" |
 | `XINI0121` | lint `ambiguous-doc-link`, warn | `{target}` names {kinds} | "write `{kind}@{target}`" for each kind |
 | `XINI0122` | lint `private-doc-link`, warn | the doc of `pub` member `{member}` links to `{target}`, which other files cannot see | "make `{target}` `pub`, or remove the link" |
 | `XINI0123` | lint `unknown-doc-tag`, warn | unknown tag `@{tag}`; or: unknown example option `{option}` | "did you mean `@{close}`?"; for `@type`, `@unit`, `@default`, `@deprecated`, `@example` the place the fact lives (see Tags); the options `ignore` and `fails=XINInnnn` |
-| `XINI0124` | lint `invalid-doc-tag`, warn | `@{tag}` {detail} | per detail: "`{name}` is no parameter of `{target}`", "given twice", "`{target}` has no return type", "applies to {kinds}", "`{code}` is no XINI code", "at most 64 characters", "an example stands in the description, before the first tag" |
+| `XINI0124` | lint `invalid-doc-tag`, warn | `@{tag}` {detail} | per detail: "`{name}` is no parameter of `{target}`", "given twice", "`{target}` has no return type", "applies to {kinds}", "`{code}` is no XINI code", "at most 64 characters", "has no name", "the address is an `https` or `http` URL in angle brackets", "an example stands in the description, before the first tag" |
 | `XINI0125` | lint `broken-doc-example`, warn | example {n} of `{target}` {detail} | per detail: "does not load" with its diagnostics as notes; "loads, but `fails={code}` expects an error"; "fails with {codes}, not {code}"; "an example is a file; begin it with `#xini 1.1`" |
 | `XINI0126` | warning | the documentation of `{target}` exceeds {limit} | "split the text, or move examples to the module's file doc" |
 | `XINI0127` | error | the documentation contains the value of secret key `{path}` | "remove the value; documentation shows a secret as `***`" |
@@ -718,32 +751,35 @@ maintainer's approval of the row:
   outcome, the standard library needs them from its first day, and the parts most likely to grow - tags, lints, the
   generator - change tools and never a load.
 - **What an older file sees.** A `///` or `//!` line at the data level of a `#xini 1` file is the error it is in
-  0.1.0 (`XINI0029`, `XINI1010` or `XINI1120` by position, probed), now with the added help "documentation comments
-  need `#xini 1.1`". Nothing changes silently. `///` in script code is valid at 1.0 and stays so; the language server
-  shows it, and the documentation check does not run.
+  0.1.0: `XINI0029` in key position, `XINI1011` as an element of a list, `XINI0031` or `XINI1010` in a map, and
+  `XINI1120` in a unit body. `XINI0029` gains a second help, "documentation comments need `#xini 1.1`"; the other
+  codes stay as they are, since their lines stand inside a value or a body. Nothing changes silently. `///` in script
+  code is valid at 1.0 and stays so; the language server shows it, and the documentation check does not run.
 - **The contract of minor versions holds.** Every line that is valid at version 1.0 keeps its meaning at 1.1. The
   data-level forms give meaning only to lines that are errors at 1.0. The one valid 1.0 form this proposal touches is
   `///` in script code: at 1.1 a misplaced one is a warning of the documentation check, never an error, and its text
   documents what it always claimed to document.
 - **A file read by 0.1.0.** `#xini 1.1` is `XINI0001` in 0.1.0, so no 0.1.0 load sees a doc comment at the data level.
 - **Tags and options added later** arrive with a language version. A file at a lower version gets `XINI0123` for
-  them, with the help "`@{tag}` needs `#xini {n}`". Lints added later follow the lint rules of the command line;
-  they never change a load.
+  them, with the help "`@{tag}` needs `#xini {n}`". Lints added later apply from their version on
+  (XIP-0003); they never change a load.
 
 ## Compatibility
 
 - **Files.** No file that loads in 0.1.0 changes its values, types, diagnostics or effects. At the data level every
   doc line is an error at version 1.0 in every position where it documents something (probed: in the header, before
   a section header, before a key, before a `#define`, after a blank line, inside a unit body, inside a list and a
-  map). After a bare value on the same line, `///` stays part of the value at every version.
+  map). In a list the parser accepts the line as bare text, and the load rejects it with `XINI1011`; `"/// text"` in
+  quotes is an element at every version. After a bare value on the same line, `///` stays part of the value at every
+  version.
 - **`INI-1`.** Untouched. At INI level a `///` or `//!` line is a key without a value (`XINI0022`), as `INI-1` rule 24
   specifies (probed: `//! file`, `[server]`, `/// Port`, `port = 1` gives the keys `"//! file"`, `server."/// Port"`
   and `server.port`). Doc comments exist at XINI level only, and no `INI-1` case changes.
 - **Script code.** The lexer's `DOC_COMMENT` is unchanged. A file at version 1.0 gains no diagnostic.
 - **Host loads.** A host load reports only `XINI0100` to `XINI0102`, in files at version 1.1, which 0.1.0 cannot
   load. The documentation check runs only when the host asks for it.
-- **Outputs.** The help of `XINI0029`, `XINI1010` and `XINI1120` gains the line "documentation comments need
-  `#xini 1.1`" when the offending line starts with `///` or `//!`. The code and severity stay; only the help grows.
+- **Outputs.** `XINI0029` gains a second help, "documentation comments need `#xini 1.1`", when the offending line
+  starts with `///` or `//!`. The code, the severity, the position and the first help stay.
 - **Tools.** Hover becomes Markdown for every file and shows prelude docs at every version. `xini check` reports doc
   lints for files at version 1.1; a 1.1 file that passed `xini check --werror` before its docs were written can fail
   it after. `xini format` indents doc lines.
@@ -791,17 +827,17 @@ diagnostics of the documentation check in the form of `diagnostics`.
 | Group / case | Expectation |
 |---|---|
 | `core/docs/syntax/forms` | `///`, `/// text`, `///text` and `//!` lines give the texts written, without one blank; `////` at the data level is `XINI0029` |
-| `core/docs/syntax/v10` | at version 1.0 each data-level position is the 0.1.0 error with the added help; `b = 8080 /// note` reads the text `8080 /// note` at 1.0 and 1.1 |
+| `core/docs/syntax/v10` | at version 1.0 each data-level position is the 0.1.0 error, `XINI0029` with the added help; `b = 8080 /// note` reads the text `8080 /// note` at 1.0 and 1.1 |
 | `core/docs/targets/data` | a doc comment before a key, a typed declaration, a computed key, a section header, an entry `fn`, a `check`, a `unit`, an `enum`, a `type` and an `attribute` declaration attaches to it |
 | `core/docs/targets/members` | a doc comment before a unit, a variant and a facet alone on the next line attaches to it; a second member on that line is `XINI0102` |
 | `core/docs/targets/symbol` | a doc comment before `#define FAST 1` documents `FAST`; before `#include` it is `XINI0100` |
-| `core/docs/file` | `//!` lines anywhere in the header, also among directives and inner attributes, form one file doc; a `#feature` line after them stays in the header; `//!` after the first section is `XINI0101` |
+| `core/docs/file` | `//!` lines anywhere in the header, also among directives and inner attributes, form one file doc; a `#feature` line after them stays in the header; `//!` after the first section, behind a `///` line or inside a condition is `XINI0101` |
 | `core/docs/placement` | a blank line, the end of the file and the end of a body after a doc comment, and a doc line inside a multi-line list and map, are each `XINI0100` with their help |
 | `core/docs/leading-block` | doc lines, plain comments and attribute lines interleaved above a key form its doc in order; attributes are unaffected |
 | `core/docs/conditional` | a doc comment in an active branch attaches; a misplaced one in an inactive branch is the warning `XINI1716` |
 | `core/docs/overrides` | a key documented in a base file and overridden with and without a doc in two other files: `documentation()` lists the docs lowest first; hover shows the base doc first |
 | `core/docs/markdown` | raw HTML stays text, an image shows its alt text, a pipe table and a fenced block survive in `markdown`; the summary is the first paragraph |
-| `core/docs/tags` | `@param`, `@return`, `@trap`, `@see`, `@since` fill the view; each detail of `XINI0124`; `@returns` and each fact tag are `XINI0123` with their help |
+| `core/docs/tags` | `@param`, `@return`, `@trap`, `@see`, `@since` and a repeated `@author`, with and without a URL, fill the view; each detail of `XINI0124`; `@returns` and each fact tag are `XINI0123` with their help |
 | `core/docs/links` | `[Ticks]`, `` [`Ticks`] ``, `[t][Ticks]`, `[Ticks][]`, `[t](Ticks)`, `[Length::km]`, `[xini.units::Ratio]`, `[server.port]`, `[max()]`, `[List::find]` resolve; `[0, 1]` is text without a diagnostic |
 | `core/docs/links-broken` | an unknown target is `XINI0120` with "did you mean"; `javascript:x` and a relative path are `XINI0120` |
 | `core/docs/links-ambiguous` | a type and a root key `Ticks` make `[Ticks]` `XINI0121`; `[type@Ticks]` and `[key@Ticks]` resolve |
@@ -816,6 +852,7 @@ diagnostics of the documentation check in the form of `diagnostics`.
 | `script/docs/items` | `///` before a `fn`, `struct`, `enum`, `const`, `type`, `extern` item, a method, an associated constant, a field and a variant attaches; `@param` names are checked against the item |
 | `script/docs/dangling` | `///` inside a body and before an `impl` block, `//!` in script code: `XINI0103` at 1.1; at 1.0 no diagnostic |
 | `script/docs/prelude` | a `#xini 1` file calling `max` and `list.find(p)`: hover shows the prelude doc |
+| `script/docs/own-name` | at 1.1, a file with its own `fn max`: hover and the link `[max()]` lead to it, `[xini.prelude::max()]` to the built-in |
 | `tooling/docs/format` | doc lines are indented like their target and saved byte for byte when unchanged |
 | `tooling/docs/editor` | `setDocumentation` writes, replaces and removes a run of `///` lines above the attribute lines; `setComment` keeps them; removal under each `CommentPolicy` removes them; a 1.0 file throws `IllegalStateException` |
 | `tooling/docs/generator` | `xini doc` over a module writes the pages and anchors above with the same bytes twice; a secret default shows `***`; `XINI0127` stops the run with `XINI7170`; a foreign directory is `XINI7172`; an `.ini` input is `XINI7171` |
@@ -849,7 +886,7 @@ the quick fixes; fuzz targets for the doc-line lexer, the Markdown parser and th
 - **Markdown section headings for parameters and examples** (Rust's `# Examples`). Not checkable against a signature,
   and a heading inside `///` reads as `/// # Examples`. Rejected for tags.
 - **No tags at all** (Go, Pkl). Simple, but parameters and traps could not be checked against the declaration.
-  Rejected; five tags.
+  Rejected; six tags.
 - **Tags for facts the declaration states** (`@type`, `@default`, `@unit`, `@deprecated`). Two sources for one fact,
   and a deprecation no checker sees. Rejected; tools show the facts.
 - **The nearest definition documents a key** (Javadoc's override replaces). An override changes a value, not what the

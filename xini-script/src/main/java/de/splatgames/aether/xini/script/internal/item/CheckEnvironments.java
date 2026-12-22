@@ -94,7 +94,8 @@ public final class CheckEnvironments {
                     final ModuleName named = context.get(XiniModelQueries.HEADER,
                             new FileKey(load, declaring)).moduleName();
                     return named == null ? null : named.text();
-                });
+                })
+                .withAllowances((lint, at) -> context.get(XiniScriptQueries.SCRIPT_ITEMS, key).isAllowed(lint, at));
     }
 
     /**

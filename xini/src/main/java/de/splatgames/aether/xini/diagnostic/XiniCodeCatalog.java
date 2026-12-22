@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.store.diagnostic.XiniExportCodes;
 import de.splatgames.aether.xini.store.diagnostic.XiniSaveCodes;
 import de.splatgames.aether.xini.store.diagnostic.XiniWriteCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
@@ -142,6 +143,7 @@ public final class XiniCodeCatalog {
             final List<DiagnosticCode> codes = new ArrayList<>();
             codes.addAll(List.of(XiniSyntaxCodes.values()));
             codes.addAll(List.of(XiniDirectiveCodes.values()));
+            codes.addAll(List.of(XiniDocSyntaxCodes.values()));
             codes.addAll(List.of(XiniModifierSyntaxCodes.values()));
             codes.addAll(List.of(XiniPathSyntaxCodes.values()));
             codes.addAll(List.of(XiniPreprocessSyntaxCodes.values()));

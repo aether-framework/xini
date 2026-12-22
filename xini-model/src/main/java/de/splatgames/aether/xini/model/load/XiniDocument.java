@@ -189,7 +189,7 @@ public final class XiniDocument {
         final SourceText source = SourceText.of(name, text);
         final SourceUnit unit = SourceUnit.standalone(source);
         final LevelDetection detection = XiniLanguage.detectLevel(source, null, name);
-        final XiniParseOptions options = languageOptions(detection.level(), XiniProfile.INI_1, SyntaxLimits.defaults());
+        final XiniParseOptions options = languageOptions(detection, XiniProfile.INI_1, SyntaxLimits.defaults());
         final XiniParse parse = languageFor(detection.level(), options).parse(unit, cancellation);
         return new XiniDocument(null, detection, unit, options, XiniProfile.INI_1,
                 XiniLoadOptions.NO_INI_SECTION_SEPARATOR, false, false, parse);
@@ -221,7 +221,7 @@ public final class XiniDocument {
         final LevelDetection detection = XiniLanguage.detectLevel(
                 image.text(), options.forcedLevel(), image.text().name());
         final XiniParseOptions parseOptions = languageOptions(
-                detection.level(), options.profile(), options.syntaxLimits());
+                detection, options.profile(), options.syntaxLimits());
         final XiniParse parse = languageFor(detection.level(), parseOptions).parse(unit, cancellation);
         return new XiniDocument(image, detection, unit, parseOptions, options.profile(),
                 options.iniSectionSeparator(), options.isMarkerRequired(), false, parse);
@@ -230,7 +230,8 @@ public final class XiniDocument {
     /**
      * Returns an edited copy reparsed with the retained source and language choices.
      *
-     * <p>Level detection runs again so adding or removing a marker can change an automatically selected level. A
+     * <p>Level detection runs again so adding or removing a marker can change an automatically selected level, and
+     * a changed version decides anew about the forms that depend on it. A
      * host-forced level stays forced. The loaded image, removed byte-order-mark length, source name, INI profile,
      * syntax limits, marker requirement and INI section separator are retained. Malformed edited text is represented
      * by the returned document and its diagnostics rather than by an exception.
@@ -252,8 +253,8 @@ public final class XiniDocument {
         final XiniLevel forced = this.detection.reason() == LevelDetection.Reason.FORCED ? this.level() : null;
         final LevelDetection editedDetection = XiniLanguage.detectLevel(source, forced, this.unit.name());
         final XiniParseOptions editedOptions = editedDetection.level() == this.level()
-                ? this.options : languageOptions(editedDetection.level(), this.retainedProfile,
-                this.options.limits());
+                ? this.options.forVersion(editedDetection)
+                : languageOptions(editedDetection, this.retainedProfile, this.options.limits());
         final XiniParse parse = languageFor(editedDetection.level(), editedOptions).parse(editedUnit, cancellation);
         return new XiniDocument(this.image, editedDetection, editedUnit, editedOptions, this.retainedProfile,
                 this.iniSectionSeparator, this.markerRequired, true, parse);
@@ -262,17 +263,17 @@ public final class XiniDocument {
     /**
      * Selects actual grammar options after level detection.
      *
-     * @param level detected level
+     * @param detection detected level and version
      * @param profile requested INI profile
      * @param limits syntax limits
      * @return immutable parse options
      */
     @NotNull
-    private static XiniParseOptions languageOptions(@NotNull final XiniLevel level,
+    private static XiniParseOptions languageOptions(@NotNull final LevelDetection detection,
                                                     @NotNull final XiniProfile profile,
                                                     @NotNull final SyntaxLimits limits) {
-        final XiniProfile selected = level == XiniLevel.INI ? profile : XiniProfile.INI_1;
-        return XiniParseOptions.defaults().withProfile(selected).withLimits(limits);
+        final XiniProfile selected = detection.level() == XiniLevel.INI ? profile : XiniProfile.INI_1;
+        return XiniParseOptions.defaults().withProfile(selected).withLimits(limits).forVersion(detection);
     }
 
     /**

@@ -122,16 +122,16 @@ final class ConformanceLayout {
      */
     static final @Unmodifiable List<String> GROUPS = List.of(
             "ini-1", "profile-windows", "profile-configparser", "profile-matrix", "level", "migrate", "core",
-            "header", "include", "safety", "named", "override", "preprocess", "script", "security", "limits",
-            "diagnostics", "save", "export", "tooling");
+            "header", "include", "safety", "named", "override", "preprocess", "script", "prelude", "security",
+            "limits", "diagnostics", "save", "export", "tooling");
 
     /**
      * Groups that currently have an executable runner.
      */
     static final @Unmodifiable Set<String> RUNNABLE = Set.of(
             "ini-1", "profile-windows", "profile-configparser", "profile-matrix", "level", "migrate", "core", "header",
-            "include", "safety", "named", "override", "preprocess", "script", "security", "limits", "diagnostics",
-            "save", "export", "tooling");
+            "include", "safety", "named", "override", "preprocess", "script", "prelude", "security", "limits",
+            "diagnostics", "save", "export", "tooling");
 
     /**
      * Prevents instantiation of the resource-layout utility.

@@ -1,0 +1,2 @@
+warning XINI2814 mem:/input.xini:3:13-3:19
+  help: rename it, or call `xini.prelude::assert` where the check is meant

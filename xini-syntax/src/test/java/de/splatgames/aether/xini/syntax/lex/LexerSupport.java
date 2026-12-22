@@ -107,6 +107,29 @@ final class LexerSupport {
     }
 
     /**
+     * Tokenizes complete text at XINI level with documentation comments.
+     *
+     * @param text complete source text
+     * @return the immutable token buffer
+     */
+    @NotNull
+    static TokenBuffer docTokens(@NotNull final String text) {
+        return docTokens(text, xiniOptions());
+    }
+
+    /**
+     * Tokenizes complete text at XINI level with documentation comments and explicit options.
+     *
+     * @param text complete source text
+     * @param options complete lexer-run options, including initial modes
+     * @return the immutable token buffer
+     */
+    @NotNull
+    static TokenBuffer docTokens(@NotNull final String text, @NotNull final LexOptions options) {
+        return Tokenizer.tokenize(unit(text), XiniKind.VOCABULARY, XiniLexer.xiniDocs().lexer(), options);
+    }
+
+    /**
      * Creates strict whole-file options for the XINI-level lexer.
      *
      * @return options carrying the XINI lexer's initial modes

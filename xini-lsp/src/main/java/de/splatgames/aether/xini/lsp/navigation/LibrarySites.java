@@ -34,6 +34,7 @@ import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.lsp.internal.XiniHighlighting;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
@@ -211,7 +212,8 @@ final class LibrarySites {
         final Cancellation cancellation = context.cancellation();
         final SyntaxNode root = this.document.root();
         SyntaxPaint.paint(root, range, XiniHighlighting.CLASSIFIER,
-                SecretView.ofSyntax(this.document.unit().id(), root, cancellation), List.of(), sink, cancellation);
+                SecretView.ofSyntax(this.document.unit().id(), root, cancellation), AnnotationNames.NONE,
+                List.of(), true, sink, cancellation);
         int steps = 0;
         for (final Name name : this.names) {
             if (++steps % POLL_INTERVAL == 0) {

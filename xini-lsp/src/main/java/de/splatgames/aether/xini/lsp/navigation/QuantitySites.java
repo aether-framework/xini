@@ -33,11 +33,17 @@ import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.XiniNamespace;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.syntax.view.value.ListValueView;
@@ -167,6 +173,7 @@ final class QuantitySites {
             }
         }
         if (!annotations.isEmpty()) {
+            final AnnotationNames names = names(load, file);
             for (final SyntaxNode node : document.syntax().root().descendants()) {
                 if (++steps % POLL_INTERVAL == 0) {
                     cancellation.checkCancelled();
@@ -183,9 +190,9 @@ final class QuantitySites {
                 if (token == null) {
                     continue;
                 }
-                final QuantityDeclaration declaration = resolve(load, file, qualifier(view), token.text());
-                if (declaration != null) {
-                    found.add(new Site.QuantityName(declaration, null, token.span(), file));
+                final Site site = annotation(load, file, names, qualifier(view), token);
+                if (site != null) {
+                    found.add(site);
                 }
             }
         }
@@ -197,6 +204,97 @@ final class QuantitySites {
             }
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * Returns the meanings that a file gives to the type names of its keys.
+     *
+     * @param load the load of the provider call
+     * @param file a file the load read
+     * @return the meanings, none for a file of a version in which the built-in types come first
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static AnnotationNames names(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file) {
+        Objects.requireNonNull(load, "load");
+        Objects.requireNonNull(file, "file");
+        final FileKey key = new FileKey(load.key(), file);
+        return load.evaluator().get(XiniModelQueries.HEADER, key).versionMinor() < PreludeNames.RANKED_SINCE
+                ? AnnotationNames.NONE : load.evaluator().get(XiniModelQueries.ANNOTATION_NAMES, key);
+    }
+
+    /**
+     * Finds the type of a file that a name in the annotation of a key means.
+     *
+     * @param load the load of the provider call
+     * @param file the file that writes the name
+     * @param names the meanings that the file gives to the type names of its keys
+     * @param qualifier the written module, or {@code null} for a name that stands alone
+     * @param token the name
+     * @return the use of a quantity type or of an item of a script, or {@code null} for a built-in type and for a name
+     *         that names no type
+     */
+    @Nullable
+    private static Site annotation(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                   @NotNull final AnnotationNames names, @Nullable final String qualifier,
+                                   @NotNull final SyntaxToken token) {
+        if (SyntaxPaint.builtInType(token, names) != null) {
+            return null;
+        }
+        final String written = ScriptIdentifiers.normalize(token.text());
+        final AnnotationNames.Meaning meaning = qualifier == null ? names.find(written) : null;
+        final String module = meaning == null ? qualifier : meaning.module();
+        final String name = meaning == null ? written : meaning.name();
+        final Span alias = name.equals(written) ? null : alias(load, file, written);
+        final QuantityDeclaration quantity = resolve(load, file, module, name);
+        if (quantity != null) {
+            return new Site.QuantityName(quantity, alias, token.span(), file);
+        }
+        final ResourceId declaring = module == null ? file : moduleFile(load, file, module);
+        final ScriptItems.Declaration item = declaring == null ? null : load.evaluator()
+                .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(load.key(), declaring))
+                .find(name, XiniNamespace.TYPE);
+        return item == null || !item.isPublic() && !declaring.equals(file) ? null
+                : new Site.ItemUse(item.symbol(), alias, token.span(), file);
+    }
+
+    /**
+     * Finds where an import gives a type another name.
+     *
+     * @param load the load of the provider call
+     * @param file the file with the import
+     * @param name the normalized other name
+     * @return the span of the name in the import, or {@code null} when no import gives the name
+     */
+    @Nullable
+    private static Span alias(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                              @NotNull final String name) {
+        for (final ScriptItems.UseItem use : load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS,
+                new FileKey(load.key(), file)).uses()) {
+            if (use.aliasSpan() != null && use.localName().text().equals(name)) {
+                return use.aliasSpan();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds the file of a module that another file sees.
+     *
+     * @param load the load of the provider call
+     * @param viewer the file that writes the module
+     * @param module the written module
+     * @return the file, or {@code null} when no visible file has the name
+     */
+    @Nullable
+    private static ResourceId moduleFile(@NotNull final XiniEditorLoad load, @NotNull final ResourceId viewer,
+                                         @NotNull final String module) {
+        if (ModuleName.check(module) != null) {
+            return null;
+        }
+        final ResourceId target = load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key())
+                .find(ModuleName.of(module));
+        return target == null || !load.graph().visibleFrom(viewer).contains(target) ? null : target;
     }
 
     /**
@@ -219,12 +317,8 @@ final class QuantitySites {
         if (module == null) {
             return load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load.key(), viewer)).find(name);
         }
-        if (ModuleName.check(module) != null) {
-            return null;
-        }
-        final ResourceId target = load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key())
-                .find(ModuleName.of(module));
-        if (target == null || !load.graph().visibleFrom(viewer).contains(target)) {
+        final ResourceId target = moduleFile(load, viewer, module);
+        if (target == null) {
             return null;
         }
         final QuantityDeclaration found = load.evaluator()

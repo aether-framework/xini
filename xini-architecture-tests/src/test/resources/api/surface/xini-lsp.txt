@@ -9,7 +9,7 @@ experimental public final class de.splatgames.aether.xini.lsp.XiniLanguageFeatur
 
 experimental public final class de.splatgames.aether.xini.lsp.XiniServer
     public static final field SERVER_NAME: java.lang.String = "xini-lsp"
-    public static final field SERVER_VERSION: java.lang.String = "0.1.0"
+    public static final field SERVER_VERSION: java.lang.String = "0.2.0"
     public static method builder(): de.splatgames.aether.nodes.lsp.LanguageServer$Builder
     public static method builder(de.splatgames.aether.nodes.ide.LanguageFeatures): de.splatgames.aether.nodes.lsp.LanguageServer$Builder
     public static method main(java.lang.String[]): void
@@ -20,6 +20,7 @@ experimental public enum de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes i
     constant UNUSED_NAME
     constant LIBRARY_SOURCE_PROBLEM
     constant LIBRARY_LINK_UNRESOLVED
+    constant ALSO_IN_PRELUDE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec

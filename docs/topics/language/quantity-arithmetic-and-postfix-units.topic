@@ -70,7 +70,9 @@
     <chapter title="Postfix units" id="postfix-units">
         <p>The postfix form <code>e.u</code> counts the integer <code>e</code> in the unit <code>u</code>, so
             <code>n.sec</code> equals <code>n * 1sec</code>. A unit of <code>duration</code> or <code>size</code> is
-            looked up first, then the expected type, the other operand and the types in scope.</p>
+            looked up first, then the expected type, the other operand and the types in scope. In a file with
+            <code>#xini 1.1</code>, the types that the file declares come before the types that it imports
+            (<code>prelude/units/files/own-before-imported</code>).</p>
         <code-block lang="ini" src="samples/lg-script-quantities-postfix-variable.xini"/>
         <p>Both receivers widen to the base type <code>long</code>, and both results are <code>Ticks</code>:</p>
         <code-block lang="plain text" src="samples/lg-script-quantities-postfix-variable-expected.txt"/>
@@ -125,7 +127,7 @@
             <tr id="not-public"><td><code>use</code> of a type without <code>pub</code></td><td><a href="script-diagnostics.topic" anchor="XINI2204"><code>XINI2204</code></a></td><td><code>private-use</code></td></tr>
             <tr><td>A key typed with a type without <code>pub</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1132"><code>XINI1132</code></a></td><td><code>private-qualified</code></td></tr>
             <tr><td><code>use</code> of a module that no include reaches</td><td><a href="script-diagnostics.topic" anchor="XINI2513"><code>XINI2513</code></a></td><td><code>module-not-visible</code></td></tr>
-            <tr><td>An imported and an own type both declare the unit</td><td><code>XINI2212</code></td><td><code>ambiguous-unit</code></td></tr>
+            <tr><td>An imported and an own type both declare the unit</td><td><code>XINI2212</code> in a file of version 1.0; the own type from version 1.1 on</td><td><code>ambiguous-unit</code>, <code>prelude/units/files/own-before-imported</code></td></tr>
             <tr><td><code>override wait = ${ 80t }</code> for a lower <code>wait: Ticks</code></td><td>The lower type; no <code>use</code> needed</td><td><code>override-without-use</code></td></tr>
             <tr><td>A type of a file whose scripts do not run</td><td>Usable</td><td><code>use-deny</code>, <code>use-text</code></td></tr>
         </table>

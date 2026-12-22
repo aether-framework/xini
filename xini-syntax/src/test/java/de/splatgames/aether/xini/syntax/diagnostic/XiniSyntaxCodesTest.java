@@ -48,12 +48,12 @@ class XiniSyntaxCodesTest {
     }
 
     @Test
-    @DisplayName("the enum declares twenty-five codes in id order")
-    void declaresTwentyFiveCodes() {
+    @DisplayName("the enum declares twenty-six codes in id order")
+    void declaresTwentySixCodes() {
         assertAll(
                 () -> assertThat(XiniSyntaxCodes.values()).extracting(Enum::name).containsExactly(
                         "UNSUPPORTED_VERSION", "MALFORMED_MARKER", "MISPLACED_MARKER", "MARKER_IS_COMMENT",
-                        "MISSING_MARKER", "MARKER_REQUIRED", "FORCED_INI_LEVEL", "MALFORMED_INPUT",
+                        "MISSING_MARKER", "MARKER_REQUIRED", "FORCED_INI_LEVEL", "NEEDS_VERSION", "MALFORMED_INPUT",
                         "CONTROL_CHARACTER", "EOF_CHARACTER", "TEXT_FLOW_CONTROL", "UNCLOSED_SECTION_HEADER",
                         "TEXT_AFTER_SECTION_HEADER", "KEY_WITHOUT_VALUE", "MISSING_DELIMITER", "EMPTY_KEY",
                         "TEXT_AFTER_VALUE", "COMMENT_LIKE_VALUE", "INVALID_NAME_CHARACTER", "UNEXPECTED_CHARACTER",
@@ -61,12 +61,12 @@ class XiniSyntaxCodesTest {
                         "RESERVED_ATTRIBUTE"),
                 () -> assertThat(XiniSyntaxCodes.values()).extracting(XiniSyntaxCodes::id).containsExactly(
                         "XINI0001", "XINI0002", "XINI0003", "XINI0004", "XINI0005", "XINI0006", "XINI0007",
-                        "XINI0010", "XINI0011", "XINI0012", "XINI0013", "XINI0020", "XINI0021", "XINI0022",
+                        "XINI0008", "XINI0010", "XINI0011", "XINI0012", "XINI0013", "XINI0020", "XINI0021", "XINI0022",
                         "XINI0023", "XINI0024", "XINI0026", "XINI0028", "XINI0029", "XINI0030", "XINI0031",
                         "XINI0040", "XINI0050", "XINI0051", "XINI0052"),
                 () -> assertThat(XiniSyntaxCodes.values()).extracting(XiniSyntaxCodes::defaultSeverity).containsExactly(
                         Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.WARNING,
-                        Severity.ERROR, Severity.INFO, Severity.ERROR, Severity.ERROR, Severity.WARNING,
+                        Severity.ERROR, Severity.INFO, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING,
                         Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.ERROR,
                         Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.ERROR, Severity.ERROR,
                         Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR));
@@ -107,6 +107,7 @@ class XiniSyntaxCodesTest {
                 "unsupported XINI version", "malformed `#xini` marker", "`#xini` marker outside the marker position",
                 "`#xini` line read as a comment", "file without a `#xini` marker",
                 "missing `#xini` marker that the host requires", "`#xini` marker ignored at a forced INI level",
+                "name that needs a later language version",
                 "malformed encoded input", "control character in source text", "trailing end-of-file character",
                 "text-flow control character", "section header is not closed", "text after a section header",
                 "key without `=`", "entry without `=` or `:`", "empty key", "text after a closed value",

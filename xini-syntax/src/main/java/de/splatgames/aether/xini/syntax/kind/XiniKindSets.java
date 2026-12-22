@@ -35,21 +35,21 @@ import java.util.Set;
 public final class XiniKindSets {
 
     /**
-     * Contains whitespace, newlines, retained file marks and all five comment kinds.
+     * Contains whitespace, newlines, retained file marks and all seven comment kinds.
      */
     @NotNull
     public static final KindSet TRIVIA = XiniKind.KINDS.setOf(
             XiniKind.WHITESPACE, XiniKind.NEWLINE, XiniKind.BYTE_ORDER_MARK, XiniKind.EOF_CHARACTER,
             XiniKind.HASH_COMMENT, XiniKind.SEMI_COMMENT, XiniKind.LINE_COMMENT, XiniKind.BLOCK_COMMENT,
-            XiniKind.DOC_COMMENT);
+            XiniKind.DOC_COMMENT, XiniKind.DOC_LINE, XiniKind.INNER_DOC_LINE);
 
     /**
-     * Contains hash, semicolon, line, block and documentation comments.
+     * Contains hash, semicolon, line and block comments and the three forms of documentation comments.
      */
     @NotNull
     public static final KindSet COMMENTS = XiniKind.KINDS.setOf(
             XiniKind.HASH_COMMENT, XiniKind.SEMI_COMMENT, XiniKind.LINE_COMMENT, XiniKind.BLOCK_COMMENT,
-            XiniKind.DOC_COMMENT);
+            XiniKind.DOC_COMMENT, XiniKind.DOC_LINE, XiniKind.INNER_DOC_LINE);
 
     /**
      * Contains all nine contextual modifier kinds.

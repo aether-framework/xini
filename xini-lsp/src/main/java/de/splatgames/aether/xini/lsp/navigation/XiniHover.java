@@ -26,10 +26,15 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
+import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.KeyFacts;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,13 +45,15 @@ import java.util.Objects;
 
 /**
  * Describes the key, section, include, script item, quantity type or unit under the caret in plain text, and a
- * built-in name in Markdown.
+ * built-in name or a declaration with a documentation comment in Markdown.
  *
  * <p>A key shows its path and type, its value as written, its effective modifiers, where it is declared and the
  * occurrences it overrides; a section its path, modifiers and place; an include path the file it names or why it
  * failed; a quantity type its base type and units; a unit its factor, or in a literal the literal's count in base
  * units. A built-in function, method, constant, constructor or type shows its declaration and its documentation from
- * the standard library. A secret key shows {@code ***} as its value, and no hover starts inside a masked range. Only
+ * the standard library. In a file with documentation comments, a declaration shows its own below the
+ * same facts. A secret key shows {@code ***} as its value, also where a documentation repeats it, and no hover starts
+ * inside a masked range. Only
  * the load of the requesting document and the library are read.
  *
  * @author Erik Pförtner
@@ -97,42 +104,126 @@ public final class XiniHover implements HoverProvider {
             if (range == null) {
                 return null;
             }
-            final String text = switch (site) {
-                case Site.KeyName name -> key(load, name.declaration());
-                case Site.KeyValue value -> key(load, value.declaration());
-                case Site.SectionName name -> HoverText.section(name.section());
-                case Site.IncludePath include -> HoverText.include(include.edge());
-                case Site.KeyRead read -> read(load, read.target());
-                case Site.KeyWrite write -> read(load, write.target());
-                case Site.SectionRead read -> {
-                    final List<SectionDeclaration> sections = load.sections(read.target().path());
-                    yield sections.isEmpty() ? "section " + read.target().path()
-                            : HoverText.section(sections.getFirst());
-                }
-                case Site.ItemUse use -> load.itemHover(use.item());
-                case Site.ItemName name -> load.itemHover(name.item());
-                case Site.VariantName variant -> load.variantHover(variant);
-                case Site.BuiltInName name -> NavigationLoad.libraryHover(name.declaration(), name.minor());
-                case Site.BuiltInType type -> NavigationLoad.libraryHover(type.declaration(), 0);
-                case Site.FieldName field -> load.fieldHover(field);
-                case Site.MethodName method -> load.methodHover(method);
-                case Site.LocalName local -> HoverText.local(local, load.written(local));
-                case Site.ModulePart part -> HoverText.module(part);
-                case Site.CallName call -> call(load, call);
-                case Site.Wildcard _ -> null;
-                case Site.QuantityName name -> {
-                    final Integer line = load.line(name.declaration().resource(), name.declaration().nameSpan());
-                    yield line == null ? null : HoverText.quantity(name.declaration(), line);
-                }
-                case Site.UnitName unit -> HoverText.unit(unit);
-                case Site.BuiltInUnit unit -> HoverText.builtInUnit(unit);
-            };
-            if (text == null) {
-                return null;
-            }
-            final boolean library = site instanceof Site.BuiltInName || site instanceof Site.BuiltInType;
-            return new Hover(range, library ? Markup.markdown(text) : Markup.plaintext(text));
+            final Markup contents = contents(load, site);
+            return contents == null ? null : new Hover(range, contents);
         }
+    }
+
+    /**
+     * Describes a site, with the documentation of what it names where there is one.
+     *
+     * @param load the load of the request
+     * @param site the site under the caret
+     * @return the contents, or {@code null} for a site that answers nothing
+     */
+    @Nullable
+    private static Markup contents(@NotNull final NavigationLoad load, @NotNull final Site site) {
+        final DocView docs = new DocView(load);
+        return switch (site) {
+            case Site.KeyName name -> key(load, name.declaration());
+            case Site.KeyValue value -> key(load, value.declaration());
+            case Site.SectionName name -> section(docs, name.section());
+            case Site.KeyRead read -> read(load, read.target());
+            case Site.KeyWrite write -> read(load, write.target());
+            case Site.SectionRead read -> {
+                final List<SectionDeclaration> sections = load.sections(read.target().path());
+                yield sections.isEmpty() ? Markup.plaintext("section " + read.target().path())
+                        : section(docs, sections.getFirst());
+            }
+            case Site.ItemUse use -> item(load, use.item());
+            case Site.ItemName name -> item(load, name.item());
+            case Site.MethodName method -> {
+                final Site declaration = load.declared(method);
+                yield docs.item(load.methodHover(method), method.owner().file(),
+                        declaration == null ? null : declaration.span());
+            }
+            case Site.ModulePart part -> {
+                final String library = NavigationLoad.libraryModuleHover(part);
+                yield library != null ? Markup.markdown(library) : docs.module(HoverText.module(part), part.target());
+            }
+            case Site.HeaderName name -> name.module()
+                    ? docs.module(HoverText.module(name.name(), name.file()), name.file())
+                    : symbol(load, name);
+            case Site.CallName call -> call(load, call);
+            case Site.QuantityName name -> {
+                final QuantityDeclaration type = name.declaration();
+                final Integer line = load.line(type.resource(), type.nameSpan());
+                yield line == null ? null
+                        : docs.declaration(HoverText.quantity(type, line), type.resource(), type.nameSpan(), false);
+            }
+            case Site.UnitName unit -> docs.declaration(HoverText.unit(unit), unit.declaration().resource(),
+                    unit.unit().nameSpan(), false);
+            case Site.BuiltInName name -> markdown(NavigationLoad.libraryHover(name.declaration(), name.minor()));
+            case Site.BuiltInType type -> markdown(NavigationLoad.libraryHover(type.declaration(), 0));
+            case Site.VariantName variant -> plain(load.variantHover(variant));
+            case Site.FieldName field -> plain(load.fieldHover(field));
+            case Site.LocalName local -> plain(HoverText.local(local, load.written(local)));
+            case Site.IncludePath include -> plain(HoverText.include(include.edge()));
+            case Site.BuiltInUnit unit -> plain(HoverText.builtInUnit(unit));
+            case Site.Wildcard _ -> null;
+        };
+    }
+
+    /**
+     * Wraps a plain text.
+     *
+     * @param text the text, or {@code null}
+     * @return the contents, or {@code null} without a text
+     */
+    @Nullable
+    private static Markup plain(@Nullable final String text) {
+        return text == null ? null : Markup.plaintext(text);
+    }
+
+    /**
+     * Wraps a text of the standard library.
+     *
+     * @param text the Markdown, or {@code null}
+     * @return the contents, or {@code null} without a text
+     */
+    @Nullable
+    private static Markup markdown(@Nullable final String text) {
+        return text == null ? null : Markup.markdown(text);
+    }
+
+    /**
+     * Describes a section.
+     *
+     * @param docs the documentation of the load
+     * @param section the declaration of the section
+     * @return the contents
+     */
+    @Nullable
+    private static Markup section(@NotNull final DocView docs, @NotNull final SectionDeclaration section) {
+        return docs.declaration(HoverText.section(section), section.resource(), section.pathSpan(), true);
+    }
+
+    /**
+     * Describes a script item.
+     *
+     * @param load the load of the request
+     * @param item the item
+     * @return the contents, or {@code null} when its declaration is not found
+     */
+    @Nullable
+    private static Markup item(@NotNull final NavigationLoad load, @NotNull final XiniSymbol.Item item) {
+        final ScriptItems.Declaration declaration = load.declaration(item);
+        return new DocView(load).item(load.itemHover(item), item.file(),
+                declaration == null ? null : declaration.nameSpan());
+    }
+
+    /**
+     * Describes a symbol that a {@code #define} directive defines.
+     *
+     * @param load the load of the request
+     * @param name the site of the symbol
+     * @return the contents, or {@code null} when the line of the directive is not known
+     */
+    @Nullable
+    private static Markup symbol(@NotNull final NavigationLoad load, @NotNull final Site.HeaderName name) {
+        final Integer line = load.line(name.file(), name.span());
+        return line == null ? null : new DocView(load).declaration(
+                HoverText.item("symbol", name.name(), null, name.file(), line), name.file(), name.span(), false);
     }
 
     /**
@@ -140,18 +231,20 @@ public final class XiniHover implements HoverProvider {
      *
      * @param load the navigation load
      * @param call the site of the name
-     * @return the text, or {@code null} for a call that the checker does not resolve
+     * @return the contents, or {@code null} for a call that the checker does not resolve
      */
     @Nullable
-    private static String call(@NotNull final NavigationLoad load, @NotNull final Site.CallName call) {
+    private static Markup call(@NotNull final NavigationLoad load, @NotNull final Site.CallName call) {
         if (!call.declaration()) {
             return null;
         }
         if (call.key() == null) {
             final Integer line = load.line(call.file(), call.span());
-            return line == null ? null : HoverText.item("check", load.written(call), null, call.file(), line);
+            return line == null ? null : new DocView(load).declaration(
+                    HoverText.item("check", load.written(call), null, call.file(), line), call.file(), call.span(),
+                    false);
         }
-        return load.functionHover(call.key(), call);
+        return function(load, call.key(), call);
     }
 
     /**
@@ -160,16 +253,34 @@ public final class XiniHover implements HoverProvider {
      *
      * @param load the load of the request
      * @param target the key the script names
-     * @return the text, or {@code null} when the winning declaration's file is not parsed
+     * @return the contents, or {@code null} when the winning declaration's file is not parsed
      */
     @Nullable
-    private static String read(@NotNull final NavigationLoad load, @NotNull final ConfigurationTarget.Key target) {
+    private static Markup read(@NotNull final NavigationLoad load, @NotNull final ConfigurationTarget.Key target) {
         final List<Declaration> targets = load.readTargets(target);
         if (!targets.isEmpty()) {
             return key(load, targets.getFirst());
         }
         final Site function = load.function(target);
-        return function == null ? "key " + target.path() : load.functionHover(target.path(), function);
+        return function == null ? Markup.plaintext("key " + target.path())
+                : function(load, target.path(), function);
+    }
+
+    /**
+     * Describes the function that a section declares.
+     *
+     * @param load the load of the request
+     * @param path the path of the function
+     * @param function the site of its name
+     * @return the contents, or {@code null} when the function has no signature
+     */
+    @Nullable
+    private static Markup function(@NotNull final NavigationLoad load, @NotNull final XiniPath path,
+                                   @NotNull final Site function) {
+        final boolean secret = load.load().evaluator().get(XiniScriptQueries.KEY_FACTS,
+                new KeyDefinition(new FileKey(load.load().key(), function.file()), path)).secret();
+        return new DocView(load).declaration(load.functionHover(path, function), function.file(), function.span(),
+                secret);
     }
 
     /**
@@ -177,10 +288,10 @@ public final class XiniHover implements HoverProvider {
      *
      * @param load the load of the request
      * @param declaration the declaration under the caret
-     * @return the text, or {@code null} when the declaration's file is not parsed
+     * @return the contents, or {@code null} when the declaration's file is not parsed
      */
     @Nullable
-    private static String key(@NotNull final NavigationLoad load, @NotNull final Declaration declaration) {
+    private static Markup key(@NotNull final NavigationLoad load, @NotNull final Declaration declaration) {
         final SiteIndex index = load.index(declaration.resource());
         final XiniDocument document = index.document();
         if (document == null) {
@@ -188,9 +299,10 @@ public final class XiniHover implements HoverProvider {
         }
         final DeclaredType declared = QuantitySites.declaredType(load.load(), declaration);
         final XiniType quantity = declared.quantity() == null ? null : declared.type();
-        final boolean secretFacts = load.load().evaluator().get(XiniScriptQueries.KEY_FACTS,
-                new KeyDefinition(new FileKey(load.load().key(), declaration.resource()), declaration.path())).secret();
-        return HoverText.key(declaration, document.text(), document.level(), index.secrets(), load.lower(declaration),
-                quantity, secretFacts);
+        final KeyFacts facts = load.load().evaluator().get(XiniScriptQueries.KEY_FACTS,
+                new KeyDefinition(new FileKey(load.load().key(), declaration.resource()), declaration.path()));
+        final String text = HoverText.key(declaration, document.text(), document.level(), index.secrets(),
+                load.lower(declaration), quantity, facts.secret());
+        return new DocView(load).key(text, declaration, facts.secret(), facts.deprecated());
     }
 }

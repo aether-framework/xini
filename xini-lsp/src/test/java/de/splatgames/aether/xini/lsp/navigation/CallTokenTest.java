@@ -116,6 +116,29 @@ final class CallTokenTest {
     }
 
     /**
+     * Verifies the tokens of paths into the library, of imports from it and of a function that hides one of it.
+     */
+    @Test
+    @DisplayName("paths into the library and names that hide one of its functions carry their own tokens")
+    void libraryPaths() {
+        final String text = "#xini 1.1\n#scripts allow\nscript {\n use xini.prelude::max as larger;\n"
+                + " fn clamp(n: int) -> int = n;\n fn f() -> int = larger(clamp(1), xini.prelude::min(2, 3));\n"
+                + " fn g() -> xini.prelude::u16 = xini.prelude::u16::MAX;\n}\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "xini.prelude::max", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "prelude::max", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "max as", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "larger(", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "clamp(1", 0)).isEqualTo("function");
+            assertThat(on(tokens, text, "prelude::min", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "min(2", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "u16 =", 0)).isEqualTo("type+defaultLibrary");
+            assertThat(on(tokens, text, "u16::MAX", 0)).isEqualTo("type+defaultLibrary");
+        }
+    }
+
+    /**
      * Verifies that a call of a local closure stays a local, while a call of a function is a function.
      */
     @Test
@@ -212,6 +235,25 @@ final class CallTokenTest {
             assertThat(on(tokens, text, "zones", 0)).isEqualTo("module");
             assertThat(on(tokens, text, "harbor::", 0)).isEqualTo("module");
             assertThat(on(tokens, text, "LOOT_TIER", 0)).isEqualTo("variable+readonly");
+        }
+    }
+
+    /**
+     * Verifies the tokens of a path into the library and of an own function with the name of a library function.
+     */
+    @Test
+    @DisplayName("a path into the library is a module and a built-in name, an own function of that name is not")
+    void libraryPathBesideOwnName() {
+        final String text = "#xini 1.1\n#scripts allow\nscript { fn clamp(v: int) -> int = v; }\n"
+                + "a = ${ xini.prelude::clamp(5, 1, 3) }\nb = ${ clamp(5) }\nc = ${ xini.prelude::u16::MAX }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture);
+            assertThat(on(tokens, text, "xini.prelude::clamp", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "prelude::clamp", 0)).isEqualTo("module");
+            assertThat(on(tokens, text, "clamp(5, 1", 0)).isEqualTo("function+defaultLibrary");
+            assertThat(on(tokens, text, "clamp(5) ", 0)).isEqualTo("function");
+            assertThat(on(tokens, text, "u16", 0)).isEqualTo("type+defaultLibrary");
+            assertThat(on(tokens, text, "MAX", 0)).isEqualTo("variable+readonly+defaultLibrary");
         }
     }
 

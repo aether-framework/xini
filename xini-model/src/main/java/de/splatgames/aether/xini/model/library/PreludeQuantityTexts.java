@@ -51,6 +51,11 @@ final class PreludeQuantityTexts {
 #xini 1.1
 #module xini.prelude
 //! Lengths of time.
+//!
+//! A duration is written with its unit, such as `1h30min` in a value or `30.s` in a script. It has a fixed length;
+//! days, months and years of the calendar are a `period`. A calculation that leaves the range traps with `XINI3001`.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A length of time, counted in nanoseconds in a signed 64-bit number. It can be negative.
@@ -175,6 +180,8 @@ script {
 //!
 //! A quantity type is declared with `unit`, such as `unit Ticks { t = 1, sec = 20t }`. The unit with the factor `1` is
 //! the base unit. The base type is `long` unless the declaration names another, as `unit Ticks: int { t = 1 }` does.
+//!
+//! @author Erik Pförtner
 
 script {
     impl<Q: quantity> Q {
@@ -248,6 +255,11 @@ script {
 #xini 1.1
 #module xini.prelude
 //! Amounts of data.
+//!
+//! A size is written with its unit, such as `10MiB` in a value or `10.MiB` in a script, and it is never negative. A
+//! calculation that leaves the range traps with `XINI3001`.
+//!
+//! @author Erik Pförtner
 
 script {
     /// An amount of data, counted in bytes. It is never negative.

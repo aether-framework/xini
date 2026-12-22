@@ -408,8 +408,22 @@ final class HoverText {
     @NotNull
     static String module(@NotNull final Site.ModulePart part) {
         Objects.requireNonNull(part, "part");
-        final StringBuilder result = new StringBuilder("module ").append(part.module());
-        line(result, part.target() == null ? "" : "defined in " + shown(part.target()));
+        return module(part.module(), part.target());
+    }
+
+    /**
+     * Describes a module.
+     *
+     * @param name the name of the module
+     * @param file the file of the module, or {@code null} when none is loaded for it
+     * @return the hover text
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    static String module(@NotNull final String name, @Nullable final ResourceId file) {
+        final StringBuilder result = new StringBuilder("module ").append(Objects.requireNonNull(name, "name"));
+        line(result, file == null ? "" : "defined in " + shown(file));
         return cap(result);
     }
 
@@ -514,7 +528,7 @@ final class HoverText {
      * @return the last segment of the resource's path, or its canonical form when it has none
      */
     @NotNull
-    private static String shown(@NotNull final ResourceId resource) {
+    static String shown(@NotNull final ResourceId resource) {
         final String canonical = resource.canonical();
         final int slash = canonical.lastIndexOf('/');
         return slash >= 0 && slash < canonical.length() - 1 ? canonical.substring(slash + 1) : canonical;

@@ -213,8 +213,8 @@
                 <td>Reported as</td>
             </tr>
             <tr id="reserved-lifecycle">
-                <td>Lifecycle directives</td>
-                <td><code>#feature</code>, <code>#preview</code>, <code>#unsafe</code></td>
+                <td>Reserved directive names</td>
+                <td><code>#elifdef</code>, <code>#elifndef</code>, <code>#feature</code>, <code>#once</code>, <code>#open</code>, <code>#pragma</code>, <code>#preview</code>, <code>#require</code>, <code>#schema</code>, <code>#strict</code>, <code>#unsafe</code></td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a></td>
             </tr>
             <tr id="reserved-attribute">
@@ -251,8 +251,8 @@
             </tr>
             <tr id="reserved-sections">
                 <td>Section forms</td>
-                <td><code>[.sub]</code>, <code>[[servers]]</code>, <code>[a] {</code></td>
-                <td><a href="syntax-diagnostics.topic" anchor="XINI1210"><code>XINI1210</code></a> to <code>XINI1212</code></td>
+                <td><code>[.sub]</code>, <code>[[servers]]</code>, <code>[a] {</code>, <code>[remote "origin"]</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1210"><code>XINI1210</code></a> to <code>XINI1213</code></td>
             </tr>
         </table>
     </chapter>

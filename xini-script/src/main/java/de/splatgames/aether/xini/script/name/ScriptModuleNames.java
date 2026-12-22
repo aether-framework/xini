@@ -34,6 +34,13 @@ import java.util.Objects;
 @ApiStatus.Internal
 public final class ScriptModuleNames {
     /**
+     * Name of the library module that every script sees without an include.
+     *
+     * @since 0.2.0
+     */
+    public static final String PRELUDE = "xini.prelude";
+
+    /**
      * Prevents construction of the static helper.
      */
     private ScriptModuleNames() {
@@ -52,5 +59,18 @@ public final class ScriptModuleNames {
         Objects.requireNonNull(text, "text");
         return "host".contentEquals(text) || "clock".contentEquals(text) || "random".contentEquals(text)
                 || "env".contentEquals(text);
+    }
+
+    /**
+     * Reports whether a module qualifier is the path of the library module that every script sees.
+     *
+     * @param text complete module qualifier text, its parts joined by dots
+     * @return whether the text is exactly {@value #PRELUDE}
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static boolean isPrelude(@NotNull final CharSequence text) {
+        return PRELUDE.contentEquals(Objects.requireNonNull(text, "text"));
     }
 }

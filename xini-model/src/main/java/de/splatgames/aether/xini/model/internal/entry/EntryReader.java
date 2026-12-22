@@ -52,6 +52,7 @@ import de.splatgames.aether.xini.model.path.PathSegment;
 import de.splatgames.aether.xini.model.path.SectionPath;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.InferredValue;
 import de.splatgames.aether.xini.model.value.ScriptText;
@@ -82,6 +83,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Iteratively reads typed entry views into bounded model declarations.
@@ -119,6 +121,8 @@ public final class EntryReader {
      * @param scriptText whether computed sites retain their source
      * @param scriptsRun whether computed sites execute as scripts
      * @param active evaluated branch activity and symbols
+     * @param minor minor version of the language that the file uses
+     * @param annotationNames meanings of names in annotations, asked only when an annotation needs them
      * @return immutable declarations and charged work
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -127,7 +131,8 @@ public final class EntryReader {
     public static FileEntries read(@NotNull final FileKey file, @NotNull final XiniDocument document,
                             @NotNull final XiniLoadOptions options, @NotNull final LoadProtection protection,
                             @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
-                            final boolean scriptText, final boolean scriptsRun, @NotNull final ActiveItems active) {
+                            final boolean scriptText, final boolean scriptsRun, @NotNull final ActiveItems active,
+                            final int minor, @NotNull final Supplier<AnnotationNames> annotationNames) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(options, "options");
@@ -135,6 +140,7 @@ public final class EntryReader {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(cancellation, "cancellation");
         Objects.requireNonNull(active, "active");
+        Objects.requireNonNull(annotationNames, "annotationNames");
         final FileView view = document.view();
         if (document.image() == null || view == null) {
             return new FileEntries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE);
@@ -156,13 +162,13 @@ public final class EntryReader {
         final ReadContext read = new ReadContext(file, document, names, options, protection, diagnostics, budget,
                 cancellation, scriptText, scriptsRun, declarations, sections, paths, conditional, symbolReferences,
                 deferredComposites, active, true,
-                FileEntries.WalkTermination.COMPLETE);
+                FileEntries.WalkTermination.COMPLETE, minor, annotationNames);
         final Diagnostics discarded = Diagnostics.builder().sink(DiagnosticSink.discarding()).retain(false).build();
         final List<Declaration> inactive = new ArrayList<>();
         final ReadContext inactiveRead = new ReadContext(file, document, names, options, protection, discarded,
                 budget, cancellation, false, scriptsRun, inactive, new ArrayList<>(), new LinkedHashSet<>(),
                 new BitSet(), new LinkedHashMap<>(), new ArrayList<>(), active,
-                false, FileEntries.WalkTermination.COMPLETE);
+                false, FileEntries.WalkTermination.COMPLETE, minor, annotationNames);
         final List<ItemWalk.Step> steps = ItemWalk.steps(view, active, cancellation);
         if (document.level() == XiniLevel.XINI && !scanModifiers(steps, read, inactiveRead)) {
             return finish(read, inactiveRead, active);
@@ -965,6 +971,14 @@ public final class EntryReader {
          * Whether the diagnostic cap ended this walk.
          */
         private boolean diagnosticLimitReached;
+        /**
+         * Minor version of the language that the file uses.
+         */
+        private final int minor;
+        /**
+         * Meanings of names in annotations, asked only when an annotation needs them.
+         */
+        @NotNull private final Supplier<AnnotationNames> annotationNames;
 
         /**
          * Stores one confined walk state.
@@ -988,6 +1002,8 @@ public final class EntryReader {
          * @param active evaluated active-item index
          * @param retainConditional whether to record active conditional bits
          * @param termination initial walk outcome
+         * @param minor minor version of the language that the file uses
+         * @param annotationNames meanings of names in annotations
          * @throws NullPointerException if {@code termination} is {@code null}
          */
         private ReadContext(@NotNull final FileKey file, @NotNull final XiniDocument document,
@@ -1002,7 +1018,8 @@ public final class EntryReader {
                             @NotNull final Map<Integer, SymbolReference> symbolReferences,
                             @NotNull final List<FileEntries.DeferredComposite> deferredComposites,
                             @NotNull final ActiveItems active, final boolean retainConditional,
-                            @NotNull final FileEntries.WalkTermination termination) {
+                            @NotNull final FileEntries.WalkTermination termination, final int minor,
+                            @NotNull final Supplier<AnnotationNames> annotationNames) {
             this.file = file;
             this.document = document;
             this.names = names;
@@ -1023,6 +1040,8 @@ public final class EntryReader {
             this.retainConditional = retainConditional;
             this.scope = ModifierScope.builder().build();
             this.termination = Objects.requireNonNull(termination, "termination");
+            this.minor = minor;
+            this.annotationNames = annotationNames;
         }
 
         /**
@@ -1040,8 +1059,8 @@ public final class EntryReader {
                 this.reserveDiagnostic();
                 return new TypeAnnotations.Reading(null, null, 0);
             }
-            final TypeAnnotations.Reading reading = TypeAnnotations.read(entry, this.diagnostics,
-                    this.document.unit().name());
+            final TypeAnnotations.Reading reading = TypeAnnotations.read(entry, this.minor, this.annotationNames,
+                    this.diagnostics, this.document.unit().name());
             this.diagnosticCount += reading.reported();
             return reading;
         }

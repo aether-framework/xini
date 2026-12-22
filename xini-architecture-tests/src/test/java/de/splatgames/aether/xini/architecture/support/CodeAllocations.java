@@ -267,8 +267,9 @@ public final class CodeAllocations {
                 allocation("syntax.diagnostic.XiniModifierSyntaxCodes", "syntax",
                         range(1_300, 1_301, "modifiers"), range(1_305, 1_305, "modifiers")),
                 allocation("model.diagnostic.XiniModifierCodes", "model",
-                        range(1_302, 1_304, "modifiers"), range(1_310, 1_312, "modifiers"),
-                        range(1_315, 1_316, "modifiers"), range(1_319, 1_319, "modifiers")),
+                        range(1_302, 1_304, "modifiers"), range(1_306, 1_306, "modifiers"),
+                        range(1_310, 1_312, "modifiers"), range(1_315, 1_316, "modifiers"),
+                        range(1_319, 1_319, "modifiers")),
                 allocation("model.diagnostic.XiniIncludeCodes", "model",
                         range(1_401, 1_413, "includes"), range(1_415, 1_417, "includes")),
                 allocation("model.diagnostic.XiniModuleCodes", "model",
@@ -280,6 +281,8 @@ public final class CodeAllocations {
                         range(1_700, 1_706, "preprocessor"), range(1_716, 1_716, "preprocessor"),
                         range(1_721, 1_724, "preprocessor"), range(1_726, 1_726, "preprocessor"),
                         range(1_727, 1_727, "preprocessor"), range(1_730, 1_731, "preprocessor")),
+                allocation("syntax.diagnostic.XiniDocSyntaxCodes", "syntax",
+                        range(100, 102, "documentation comments")),
                 allocation("syntax.diagnostic.XiniPreprocessSyntaxCodes", "syntax",
                         range(1_710, 1_715, "preprocessor"), range(1_720, 1_720, "preprocessor"),
                         range(1_725, 1_725, "preprocessor")),
@@ -306,7 +309,8 @@ public final class CodeAllocations {
                         range(2_801, 2_802, "script language: lexing, names, types, checks"),
                         range(2_806, 2_806, "script language: lexing, names, types, checks"),
                         range(2_808, 2_808, "script language: lexing, names, types, checks"),
-                        range(2_811, 2_811, "script language: lexing, names, types, checks")),
+                        range(2_811, 2_811, "script language: lexing, names, types, checks"),
+                        range(2_814, 2_814, "script language: lexing, names, types, checks")),
                 allocation("runtime.diagnostic.XiniRuntimeCodes", "runtime",
                         range(3_001, 3_027,
                                 "script execution: traps, limits, capabilities, host functions")),
@@ -334,7 +338,7 @@ public final class CodeAllocations {
                 allocation("cli.diagnostic.XiniCliCodes", "cli",
                         range(7_100, 7_112, "command line"), range(7_150, 7_153, "command line")),
                 allocation("lsp.diagnostic.XiniLspCodes", "lsp",
-                        range(7_200, 7_204, "language server")));
+                        range(7_200, 7_205, "language server")));
     }
 
     /**
@@ -346,6 +350,7 @@ public final class CodeAllocations {
     private static List<TopicBlock> createTopicBlocks() {
         return List.of(
                 block(1, 99, "levels, lexical structure, entry syntax", "xini-syntax"),
+                block(100, 199, "documentation comments", "xini-syntax", "xini-model"),
                 block(200, 249, "header and directive recognition", "xini-syntax", "xini-model"),
                 block(1_000, 1_099, "values and literals", "xini-syntax", "xini-model"),
                 block(1_100, 1_199, "types and conversion, quantity types", "xini-syntax", "xini-model"),

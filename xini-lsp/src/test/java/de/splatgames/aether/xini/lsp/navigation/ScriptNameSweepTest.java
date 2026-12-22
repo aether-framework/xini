@@ -82,6 +82,11 @@ final class ScriptNameSweepTest {
     private static final Pattern CASE = Pattern.compile("(?m)^===\\n([^\\n]+)\\n(?::[^\\n]*\\n)*===\\n");
 
     /**
+     * The name that a directive of the header gives.
+     */
+    private static final Pattern HEADER_NAME = Pattern.compile("(?m)^#(?:module|define)[ \\t]+'?([A-Za-z_][\\w.]*)");
+
+    /**
      * Units of the built-in quantities.
      */
     private static final Set<String> BUILT_IN_UNITS = Set.of("h", "min", "s", "ms", "us", "ns", "B", "KB", "MB", "GB",
@@ -109,15 +114,15 @@ final class ScriptNameSweepTest {
             "ENV");
 
     /**
-     * Documents with an error that the walk left out, in the run under test.
+     * Documents with an error that the walk left out although no case expects an error there, in the run under test.
      */
     private static final AtomicInteger SKIPPED = new AtomicInteger();
 
     /**
-     * Number of documents with an error that the corpus holds on purpose, such as the cases of the
-     * diagnostics; a rise means that a document the walk used to ask has dropped out.
+     * Number of documents with an error that nothing marks as faulty, such as scripts that need a host; a rise means
+     * that a document the walk used to ask has dropped out. Cases marked {@code :error} do not count.
      */
-    private static final int MAX_SKIPPED = 709;
+    private static final int MAX_SKIPPED = 93;
 
     /**
      * Every form in which a script writes the name of a field, a method or an associated function.
@@ -166,7 +171,7 @@ final class ScriptNameSweepTest {
         final AtomicInteger asked = new AtomicInteger();
         SKIPPED.set(0);
         final Path root = root();
-        walk("forms", "forms.xini", Map.of("forms.xini", FORMS), missing, asked);
+        walk("forms", "forms.xini", Map.of("forms.xini", FORMS), false, missing, asked);
         assertThat(asked.get()).as("names of the fixture").isGreaterThan(100);
         final List<Runnable> walks = new ArrayList<>();
         for (final Path corpus : below(root.resolve("xini-conformance/src/test/resources/conformance/script"),
@@ -181,7 +186,8 @@ final class ScriptNameSweepTest {
                 if (end > 0 && text.substring(header.end(), end).contains("#scripts allow")) {
                     final String input = text.substring(header.end(), end) + "\n";
                     final String label = corpus.getFileName() + "#" + header.group(1);
-                    walks.add(() -> walk(label, "a.xini", Map.of("a.xini", input), missing, asked));
+                    final boolean faulty = header.group().contains("\n:error\n");
+                    walks.add(() -> walk(label, "a.xini", Map.of("a.xini", input), faulty, missing, asked));
                 }
             }
         }
@@ -194,8 +200,8 @@ final class ScriptNameSweepTest {
             }
             for (final Map.Entry<Path, Map<String, String>> files : siblings.entrySet()) {
                 for (final String name : files.getValue().keySet()) {
-                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), missing,
-                            asked));
+                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), false,
+                            missing, asked));
                 }
             }
         }
@@ -206,8 +212,55 @@ final class ScriptNameSweepTest {
         missing.forEach((lacks, places) -> report.add("\n" + lacks + " " + places.size() + " times, such as "
                 + String.join("\n    ", places.subList(0, Math.min(places.size(), 40)))));
         assertThat(report).isEmpty();
-        assertThat(SKIPPED.get()).as("documents with an error, left out").isLessThanOrEqualTo(MAX_SKIPPED);
+        assertThat(SKIPPED.get()).as("documents with an unexpected error, left out").isLessThanOrEqualTo(MAX_SKIPPED);
 
+    }
+
+    @Test
+    @DisplayName("every name of a #module or #define in a 1.1 file has a hover, and no request fails on it")
+    void everyHeaderNameAnswers() throws IOException {
+        final Map<String, String> documents = new TreeMap<>();
+        final Path conformance = root().resolve("xini-conformance/src/test/resources/conformance");
+        for (final Path file : below(conformance, ".xini")) {
+            if (Files.isRegularFile(file)) {
+                documents.put(file.toString(), read(file));
+            }
+        }
+        for (final Path corpus : below(conformance.resolve("core/docs"), ".corpus")) {
+            final String text = read(corpus);
+            final Matcher header = CASE.matcher(text);
+            while (header.find()) {
+                final int end = text.indexOf("\n---\n", header.end());
+                if (end > 0) {
+                    documents.put(corpus.getFileName() + "#" + header.group(1),
+                            text.substring(header.end(), end) + "\n");
+                }
+            }
+        }
+        final List<String> missing = new ArrayList<>();
+        int asked = 0;
+        for (final Map.Entry<String, String> document : documents.entrySet()) {
+            final String text = document.getValue();
+            final Matcher name = HEADER_NAME.matcher(text);
+            if (!text.startsWith("#xini 1.1\n") || !name.find()) {
+                continue;
+            }
+            try (XiniAnalysis fixture = XiniAnalysis.open(FOLDER + "a.xini", text)) {
+                do {
+                    asked++;
+                    final FilePosition position = new FilePosition(fixture.file(), name.start(1));
+                    final Hover hover = fixture.analysis().hover(position, Cancellation.none());
+                    if (hover == null || !hover.contents().value().contains(name.group(1))) {
+                        missing.add(document.getKey() + ": " + name.group(1));
+                    }
+                    assertThat(fixture.analysis().hover(position, Cancellation.none())).isEqualTo(hover);
+                    assertThat(fixture.analysis().definition(position, Cancellation.none())).isEmpty();
+                    assertThat(fixture.analysis().references(position, true, Cancellation.none())).isEmpty();
+                } while (name.find());
+            }
+        }
+        assertThat(missing).isEmpty();
+        assertThat(asked).as("names of all documents").isGreaterThan(10);
     }
 
     /**
@@ -216,11 +269,12 @@ final class ScriptNameSweepTest {
      * @param label name of the document in the report
      * @param open name of the document
      * @param files texts of the workspace by name
+     * @param faulty whether the case expects an error
      * @param missing places without an answer, by what is missing
      * @param asked counter of the identifiers
      */
     private static void walk(@NotNull final String label, @NotNull final String open,
-                             @NotNull final Map<String, String> files,
+                             @NotNull final Map<String, String> files, final boolean faulty,
                              @NotNull final Map<String, List<String>> missing, @NotNull final AtomicInteger asked) {
         final MapFileLoader loader = new MapFileLoader();
         files.forEach((name, text) -> loader.put(FOLDER + name, text));
@@ -238,7 +292,9 @@ final class ScriptNameSweepTest {
                     .toList();
             if (!errors.isEmpty()) {
                 assertThat(label.equals("forms") ? errors : List.of()).as("errors of the fixture").isEmpty();
-                SKIPPED.incrementAndGet();
+                if (!faulty) {
+                    SKIPPED.incrementAndGet();
+                }
                 return;
             }
             final List<TextRange> secrets = secretRanges(analysis, file);

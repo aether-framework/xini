@@ -45,12 +45,12 @@ final class ConformanceLayoutTest {
     }
 
     @Test
-    @DisplayName("the group list contains the twenty stable directories in order")
-    void groupsAreTheTwentyDirectories() {
+    @DisplayName("the group list contains the stable directories in order")
+    void groupsAreTheStableDirectories() {
         assertThat(ConformanceLayout.GROUPS).containsExactly(
                 "ini-1", "profile-windows", "profile-configparser", "profile-matrix", "level", "migrate", "core",
-                "header", "include", "safety", "named", "override", "preprocess", "script", "security", "limits",
-                "diagnostics", "save", "export", "tooling");
+                "header", "include", "safety", "named", "override", "preprocess", "script", "prelude", "security",
+                "limits", "diagnostics", "save", "export", "tooling");
     }
 
     @Test

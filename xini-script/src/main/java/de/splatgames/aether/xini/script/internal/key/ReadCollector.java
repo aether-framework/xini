@@ -44,6 +44,7 @@ import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
@@ -510,15 +511,15 @@ public final class ReadCollector {
         }
         final boolean root = XiniKind.of(names.getFirst().kind()) == XiniKind.ROOT;
         final String name = ScriptIdentifiers.normalize(names.getFirst().text());
-        if (!root && qualifier.size() == 1
-                && this.isType(ScriptIdentifiers.normalize(qualifier.getFirst().text()))) {
-            return;
-        }
         final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
         if (ScriptModuleNames.isReserved(moduleText) || ModuleName.check(moduleText) != null) {
             return;
         }
         final ModuleName module = ModuleName.of(moduleText);
+        if (!root && qualifier.size() == 1
+                && this.isType(ScriptIdentifiers.normalize(qualifier.getFirst().text()), module)) {
+            return;
+        }
         final ResourceId target = this.scopes.module(this.file, module);
         if (target == null) {
             return;
@@ -556,10 +557,11 @@ public final class ReadCollector {
      * Reports whether a name before {@code ::} is a type, which wins over a module.
      *
      * @param name normalised name
-     * @return {@code true} for a declared or built-in type
+     * @param module the module of that name
+     * @return {@code true} for a declared type and for a built-in type that the module does not hide
      */
-    private boolean isType(@NotNull final String name) {
-        return CheckType.isBuiltInName(name)
+    private boolean isType(@NotNull final String name, @NotNull final ModuleName module) {
+        return PreludeNames.typeBeforeModule(this.scopes, this.file, name, module) != null
                 || this.scopes.resolve(this.file, name, XiniNamespace.TYPE).resolution()
                 instanceof Resolution.Found<XiniSymbol>;
     }

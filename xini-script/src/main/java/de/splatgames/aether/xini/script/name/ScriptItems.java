@@ -30,7 +30,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Objects;
+import java.util.TreeMap;
 
 /**
  * Describes the script items collected from one source file.
@@ -80,6 +82,14 @@ public final class ScriptItems {
      */
     @NotNull private final List<Declaration> capabilities;
     /**
+     * Collected imports from the library module {@code xini.prelude}.
+     */
+    @NotNull private final List<PreludeUse> preludeUses;
+    /**
+     * Spans of the items that silence a lint, by lint name and start offset; the spans of one lint are disjoint.
+     */
+    @NotNull private final Map<String, NavigableMap<Integer, Span>> allowances;
+    /**
      * Sum of all list sizes.
      */
     private final int size;
@@ -93,13 +103,16 @@ public final class ScriptItems {
      * @param impls implementation blocks in source order
      * @param uses imports in source order
      * @param capabilities capability requests in source order
+     * @param preludeUses imports from {@code xini.prelude} in source order
+     * @param allowances items that silence a lint, in source order
      * @throws NullPointerException if a reference argument or list element is {@code null}
      * @throws IllegalArgumentException if a capability appears in {@code declarations}, a non-capability appears in
      *         {@code capabilities}, or the combined size exceeds {@link Integer#MAX_VALUE}
      */
     private ScriptItems(@NotNull final ResourceId file, final boolean analysed,
                         @NotNull final List<Declaration> declarations, @NotNull final List<ImplBlock> impls,
-                        @NotNull final List<UseItem> uses, @NotNull final List<Declaration> capabilities) {
+                        @NotNull final List<UseItem> uses, @NotNull final List<Declaration> capabilities,
+                        @NotNull final List<PreludeUse> preludeUses, @NotNull final List<Allowance> allowances) {
         this.file = Objects.requireNonNull(file, "file");
         this.analysed = analysed;
         this.declarations = List.copyOf(Objects.requireNonNull(declarations, "declarations"));
@@ -128,6 +141,8 @@ public final class ScriptItems {
         this.methods = methods;
         this.uses = List.copyOf(Objects.requireNonNull(uses, "uses"));
         this.capabilities = List.copyOf(Objects.requireNonNull(capabilities, "capabilities"));
+        this.preludeUses = List.copyOf(Objects.requireNonNull(preludeUses, "preludeUses"));
+        this.allowances = disjoint(Objects.requireNonNull(allowances, "allowances"));
         for (final Declaration declaration : this.declarations) {
             if (declaration.symbol().kind() == ItemKind.EXTERN_CAPABILITY) {
                 throw new IllegalArgumentException("capability requests belong in capabilities");
@@ -139,11 +154,43 @@ public final class ScriptItems {
             }
         }
         final long total = (long) this.declarations.size() + this.impls.size() + this.uses.size()
-                + this.capabilities.size();
+                + this.capabilities.size() + this.preludeUses.size();
         if (total > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("combined item count exceeds Integer.MAX_VALUE");
         }
         this.size = (int) total;
+    }
+
+    /**
+     * Indexes the items that silence a lint and drops an item inside another one that silences the same lint.
+     *
+     * @param allowances the items in source order
+     * @return the spans by lint name and start offset
+     */
+    @NotNull
+    private static Map<String, NavigableMap<Integer, Span>> disjoint(@NotNull final List<Allowance> allowances) {
+        final Map<String, NavigableMap<Integer, Span>> result = new HashMap<>();
+        for (final Allowance allowance : allowances) {
+            final NavigableMap<Integer, Span> spans = result.computeIfAbsent(allowance.lint(),
+                    ignored -> new TreeMap<>());
+            if (!covers(spans, allowance.span())) {
+                spans.put(allowance.span().start(), allowance.span());
+            }
+        }
+        // the maps stay private and are never changed again
+        return result;
+    }
+
+    /**
+     * Reports whether one of some disjoint spans contains a place.
+     *
+     * @param spans the disjoint spans by start offset
+     * @param at the place
+     * @return whether one of them contains the whole place
+     */
+    private static boolean covers(@NotNull final NavigableMap<Integer, Span> spans, @NotNull final Span at) {
+        final Map.Entry<Integer, Span> before = spans.floorEntry(at.start());
+        return before != null && at.end() <= before.getValue().end();
     }
 
     /**
@@ -155,7 +202,7 @@ public final class ScriptItems {
      */
     @NotNull
     public static ScriptItems empty(@NotNull final ResourceId file) {
-        return new ScriptItems(file, false, List.of(), List.of(), List.of(), List.of());
+        return new ScriptItems(file, false, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     /**
@@ -176,7 +223,33 @@ public final class ScriptItems {
                                  @NotNull final List<Declaration> declarations,
                                  @NotNull final List<ImplBlock> impls, @NotNull final List<UseItem> uses,
                                  @NotNull final List<Declaration> capabilities) {
-        return new ScriptItems(file, analysed, declarations, impls, uses, capabilities);
+        return new ScriptItems(file, analysed, declarations, impls, uses, capabilities, List.of(), List.of());
+    }
+
+    /**
+     * Creates the result of one collection, with the imports from the library and the silenced lints.
+     *
+     * @param file file identity
+     * @param declarations declarations in source order
+     * @param impls implementation blocks in source order
+     * @param uses imports in source order
+     * @param capabilities capability requests in source order
+     * @param preludeUses imports from {@code xini.prelude} in source order
+     * @param allowances items that silence a lint, in source order; an outer item comes before an inner one
+     * @return immutable result of an analysed file
+     * @throws NullPointerException if a reference argument or list element is {@code null}
+     * @throws IllegalArgumentException if an item is in the wrong list or the combined size is too large
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static ScriptItems collected(@NotNull final ResourceId file,
+                                        @NotNull final List<Declaration> declarations,
+                                        @NotNull final List<ImplBlock> impls, @NotNull final List<UseItem> uses,
+                                        @NotNull final List<Declaration> capabilities,
+                                        @NotNull final List<PreludeUse> preludeUses,
+                                        @NotNull final List<Allowance> allowances) {
+        return new ScriptItems(file, true, declarations, impls, uses, capabilities, preludeUses, allowances);
     }
 
     /**
@@ -273,6 +346,36 @@ public final class ScriptItems {
     }
 
     /**
+     * Returns the imports from the library module {@code xini.prelude} in source order.
+     *
+     * <p>They are not part of {@link #uses()}, because the library is no module that a file can declare or include.
+     *
+     * @return immutable import list
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    public List<PreludeUse> preludeUses() {
+        return this.preludeUses;
+    }
+
+    /**
+     * Reports whether an item around a place silences a lint with {@code @allow("...")}.
+     *
+     * @param lint name of the lint
+     * @param at the place, in the file of this result
+     * @return whether an item with the attribute contains the place
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    public boolean isAllowed(@NotNull final String lint, @NotNull final Span at) {
+        Objects.requireNonNull(lint, "lint");
+        Objects.requireNonNull(at, "at");
+        final NavigableMap<Integer, Span> spans = this.allowances.get(lint);
+        return spans != null && covers(spans, at);
+    }
+
+    /**
      * Returns the number of declarations, implementation blocks, imports, and capabilities.
      *
      * @return combined item count
@@ -293,7 +396,8 @@ public final class ScriptItems {
         return this == other || (other instanceof final ScriptItems that && this.analysed == that.analysed
                 && this.file.equals(that.file) && this.declarations.equals(that.declarations)
                 && this.impls.equals(that.impls) && this.uses.equals(that.uses)
-                && this.capabilities.equals(that.capabilities));
+                && this.capabilities.equals(that.capabilities) && this.preludeUses.equals(that.preludeUses)
+                && this.allowances.equals(that.allowances));
     }
 
     /**
@@ -308,6 +412,7 @@ public final class ScriptItems {
         result = 31 * result + this.declarations.hashCode();
         result = 31 * result + this.impls.hashCode();
         result = 31 * result + this.uses.hashCode();
+        // the imports from the library and the silenced lints are rare, so only equals compares them
         return 31 * result + this.capabilities.hashCode();
     }
 
@@ -446,6 +551,60 @@ public final class ScriptItems {
             if (!ScriptIdentifiers.isNormalized(name.text()) || !ScriptIdentifiers.isNormalized(localName.text())) {
                 throw new IllegalArgumentException("item names must be NFC");
             }
+        }
+    }
+
+    /**
+     * Describes one import from the library module {@code xini.prelude}.
+     *
+     * @param name normalized name of the imported member
+     * @param nameSpan member name span
+     * @param localName normalized name that the import binds
+     * @param aliasSpan span of the name behind {@code as}, or {@code null} without one
+     * @param span whole import span
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    public record PreludeUse(@NotNull Name name, @NotNull Span nameSpan, @NotNull Name localName,
+                             @Nullable Span aliasSpan, @NotNull Span span) {
+        /**
+         * Validates import components.
+         *
+         * @throws NullPointerException if a required component is {@code null}
+         * @throws IllegalArgumentException if a name is not NFC
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public PreludeUse {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(nameSpan, "nameSpan");
+            Objects.requireNonNull(localName, "localName");
+            Objects.requireNonNull(span, "span");
+            if (!ScriptIdentifiers.isNormalized(name.text()) || !ScriptIdentifiers.isNormalized(localName.text())) {
+                throw new IllegalArgumentException("item names must be NFC");
+            }
+        }
+    }
+
+    /**
+     * Describes one item that silences a lint with {@code @allow("...")}.
+     *
+     * @param lint name of the lint as written
+     * @param span span of the item that carries the attribute
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public record Allowance(@NotNull String lint, @NotNull Span span) {
+        /**
+         * Validates the components.
+         *
+         * @throws NullPointerException if a component is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Allowance {
+            Objects.requireNonNull(lint, "lint");
+            Objects.requireNonNull(span, "span");
         }
     }
 }

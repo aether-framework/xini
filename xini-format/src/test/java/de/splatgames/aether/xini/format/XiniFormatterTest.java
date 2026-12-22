@@ -371,6 +371,10 @@ final class XiniFormatterTest {
                 Arguments.of("include quote", "#include \"a.xini\"\n", "#include 'a.xini'\n"),
                 Arguments.of("include escape", "#include \"c\\\\d.xini\"\n", "#include \"c\\\\d.xini\"\n"),
                 Arguments.of("include apostrophe", "#include \"it's\"\n", "#include \"it's\"\n"),
+                Arguments.of("documentation comments", "#xini 1.1\n  //! f\n   ///  d\nk=v\n",
+                        "#xini 1.1\n//! f\n///  d\nk = v\n"),
+                Arguments.of("file documentation without a final terminator", "#xini 1.1\n  //! f",
+                        "#xini 1.1\n//! f\n"),
                 Arguments.of("canonical marker version", "#xini 1.0\nk=v\n", "#xini 1\nk = v\n"),
                 Arguments.of("modifier ordering",
                         "deprecated(\"x\") read-only required open k2 = 2\n",
@@ -442,6 +446,21 @@ final class XiniFormatterTest {
             result.append('\n');
         }
         return result.append("}\n").toString();
+    }
+
+    @Test
+    @DisplayName("a file with a misplaced doc comment is formatted around it and never refused as a formatter bug")
+    void misplacedDocsAreNotFormatterBugs() {
+        for (final String text : List.of(
+                "#xini 1.1\nunit T: long {\n  /// One.\n  t = 1, many = 20t\n}\n",
+                "#xini 1.1\nunit T: long {\n  t = 1\n  /// One.\n  , many = 20t\n}\n")) {
+            final XiniFormatResult result = format(XiniFormatter.create(), "app.xini", text);
+
+            assertThat(codes(result)).as(text).doesNotContain("XINI7001", "XINI7002", "XINI7003", "XINI7004",
+                    "XINI7007");
+            assertThat(result.status()).as(text).isNotEqualTo(XiniFormatResult.Status.REFUSED);
+            assertThat(result.text()).as(text).isEqualTo(text);
+        }
     }
 
     @ParameterizedTest(name = "{0}")

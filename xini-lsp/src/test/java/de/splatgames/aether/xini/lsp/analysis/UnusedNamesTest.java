@@ -71,6 +71,31 @@ final class UnusedNamesTest {
     }
 
     @Test
+    @DisplayName("an import from the library that nothing uses is greyed")
+    void unusedLibraryImportIsGreyed() {
+        assertThat(unused("#xini 1.1\n#scripts allow\n"
+                + "script {\n"
+                + "use xini.prelude::clamp as limit;\n"
+                + "use xini.prelude::max;\n"
+                + "use xini.prelude::min as least;\n"
+                + "}\n"
+                + "k = ${ least(1, 2) }\n"))
+                .containsExactly("unused import `limit`", "unused import `max`");
+    }
+
+    @Test
+    @DisplayName("a type with the name of a built-in one is used at a key, but not by the path of the library")
+    void ownTypeNames() {
+        final String list = "unit List: long { li = 1 }\n";
+        assertThat(unused(HEADER + list + "a: List = 1li\n")).isEmpty();
+        assertThat(unused(HEADER + list + "a: xini.prelude::List<int> = [1]\n"))
+                .containsExactly("unused quantity type `List`");
+        assertThat(unused(HEADER + "script {\nuse xini.prelude::List as Seq;\n}\na: Seq<int> = [1]\n")).isEmpty();
+        assertThat(unused(HEADER + "script {\nuse xini.prelude::List as Seq;\n}\na: List<int> = [1]\n"))
+                .containsExactly("unused import `Seq`");
+    }
+
+    @Test
     @DisplayName("a function that only calls itself is greyed")
     void recursionIsNoUse() {
         assertThat(unused(HEADER

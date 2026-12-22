@@ -1,0 +1,3 @@
+file mem:/old.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:3:10 include old.xini entered -> mem:/old.xini

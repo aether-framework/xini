@@ -2,5 +2,5 @@ h.p = string fixed string - | prod
 h.w = integer fixed u16 64 | 64
 h.d = boolean fixed boolean true | true
 h.f = string fixed string - | linux
-h.i = string fixed string - | 0.1.0
+h.i = string fixed string - | 0.2.0
 h.j = integer adaptable int 25 | 25

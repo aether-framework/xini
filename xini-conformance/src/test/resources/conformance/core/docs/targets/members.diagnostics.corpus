@@ -1,0 +1,34 @@
+===
+shared-line
+:error
+===
+#xini 1.1
+unit Ticks: long {
+  /// One.
+  t = 1, many = 20t, more = 1200t
+}
+---
+error XINI0102 4:10
+===
+behind-the-last-name
+:error
+===
+#xini 1.1
+unit Ticks: long {
+  t = 1
+  /// One.
+}
+---
+error XINI0100 4:3
+===
+above-a-comma
+:error
+===
+#xini 1.1
+unit Ticks: long {
+  t = 1
+  /// One.
+  , many = 20t
+}
+---
+error XINI0100 4:3

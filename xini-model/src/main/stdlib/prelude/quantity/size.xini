@@ -1,6 +1,11 @@
 #xini 1.1
 #module xini.prelude
 //! Amounts of data.
+//!
+//! A size is written with its unit, such as `10MiB` in a value or `10.MiB` in a script, and it is never negative. A
+//! calculation that leaves the range traps with `XINI3001`.
+//!
+//! @author Erik Pförtner
 
 script {
     /// An amount of data, counted in bytes. It is never negative.

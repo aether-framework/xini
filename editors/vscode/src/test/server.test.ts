@@ -39,7 +39,7 @@ import {
 
 const EXTENSION_PATH = '/repo/editors/vscode';
 const BUNDLED = '/repo/editors/vscode/out/server/xini-lsp-all.jar';
-const CHECKOUT = '/repo/xini-lsp/target/xini-lsp-0.1.0-all.jar';
+const CHECKOUT = '/repo/xini-lsp/target/xini-lsp-0.2.0-SNAPSHOT-all.jar';
 const NOT_FOUND = 'The server jar was not found. Tried: /repo/editors/vscode/out/server/xini-lsp-all.jar, '
     + '/repo/xini-lsp/target/xini-lsp-*-all.jar. '
     + 'Build it with "mvn -B -pl xini-lsp -am package -DskipTests" in the XINI project directory, '
@@ -178,7 +178,7 @@ test('requires an absolute configured server jar', () => {
 test('uses Windows paths for configured, bundled, and checkout server jars', () => {
     const extensionPath = 'C:\\repo\\editors\\vscode';
     const bundled = 'C:\\repo\\editors\\vscode\\out\\server\\xini-lsp-all.jar';
-    const checkout = 'C:\\repo\\xini-lsp\\target\\xini-lsp-0.1.0-all.jar';
+    const checkout = 'C:\\repo\\xini-lsp\\target\\xini-lsp-0.2.0-SNAPSHOT-all.jar';
 
     deepStrictEqual(
         locateJar(
@@ -310,8 +310,8 @@ test('uses the one versioned server jar of the development checkout', () => {
 });
 
 test('ignores checkout jars that are not the shaded server jar', () => {
-    const plain = '/repo/xini-lsp/target/xini-lsp-0.1.0.jar';
-    const sources = '/repo/xini-lsp/target/xini-lsp-0.1.0-sources.jar';
+    const plain = '/repo/xini-lsp/target/xini-lsp-0.2.0-SNAPSHOT.jar';
+    const sources = '/repo/xini-lsp/target/xini-lsp-0.2.0-SNAPSHOT-sources.jar';
     const unversioned = '/repo/xini-lsp/target/xini-lsp-all.jar';
 
     deepStrictEqual(
@@ -332,7 +332,7 @@ test('reports several shaded checkout jars by sorted name', () => {
         {
             ok: false,
             message: 'More than one server jar is in /repo/xini-lsp/target: xini-lsp-0.0.9-all.jar, '
-                + 'xini-lsp-0.1.0-all.jar. Remove the stale jars or set xini.server.jar.'
+                + 'xini-lsp-0.2.0-SNAPSHOT-all.jar. Remove the stale jars or set xini.server.jar.'
         }
     );
 });
@@ -360,10 +360,10 @@ test('reports every automatic server jar location', () => {
 test('lists file names of a real directory and nothing for a missing one', () => {
     const directory = mkdtempSync(path.join(__dirname, 'listing-'));
     try {
-        writeFileSync(path.join(directory, 'xini-lsp-0.1.0-all.jar'), '', 'utf8');
+        writeFileSync(path.join(directory, 'xini-lsp-0.2.0-SNAPSHOT-all.jar'), '', 'utf8');
         const real = realEnvironment(EXTENSION_PATH, true);
 
-        deepStrictEqual(real.listFiles(directory), ['xini-lsp-0.1.0-all.jar']);
+        deepStrictEqual(real.listFiles(directory), ['xini-lsp-0.2.0-SNAPSHOT-all.jar']);
         deepStrictEqual(real.listFiles(path.join(directory, 'missing')), []);
     } finally {
         rmSync(directory, { recursive: true, force: true });

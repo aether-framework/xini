@@ -1,6 +1,6 @@
 v	1	mem:/input.xini:2:1	[]	1
 m	1	mem:/input.xini:3:1	[]	1
-i	0.1.0	mem:/input.xini:4:1	[]	1
+i	0.2.0	mem:/input.xini:4:1	[]	1
 j	25	mem:/input.xini:5:1	[]	1
 f	linux	mem:/input.xini:6:1	[]	1
 n	Linux	mem:/input.xini:7:1	[]	1

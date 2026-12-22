@@ -1,6 +1,12 @@
 #xini 1.1
 #module xini.prelude
 //! Text.
+//!
+//! A text never changes: every method returns a new value. Positions count Unicode characters from `0`.
+//! [string::char_at] and [string::find] return `None` when there is nothing to return, and [string::substring] traps
+//! with `XINI3004` on a position outside the text.
+//!
+//! @author Erik Pförtner
 
 script {
     /// A text: a sequence of Unicode characters that never changes.

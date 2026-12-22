@@ -1,0 +1,6 @@
+#xini 1.1
+#include 'm.xini'
+#scripts allow
+script { fn max(a: string) -> string = a; }
+[t]
+a = ${ max("a") }
