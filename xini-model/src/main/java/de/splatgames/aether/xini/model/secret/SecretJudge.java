@@ -21,7 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.render.Provenance;
-import de.splatgames.aether.nodes.kind.SyntaxKind;
+import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceUnit;
@@ -29,6 +29,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.LineMap;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
@@ -40,15 +41,16 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
-import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -56,7 +58,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>A load that may contain a secret is shown shortened: {@link SecretSummaries#summarise} names the failed loads,
  * {@link SecretHits#shortensWarnings()} the others. Then {@link #project} is the only way from a diagnostic to a view,
- * and it gives the summary of its code. The library facade and the language server both ask this class, so a file never
+ * and it gives the summary of its code, or, where it is certain that a message quotes no secret, that message and its
+ * masked line. The library facade and the language server both ask this class, so a file never
  * shows more in one of them.
  *
  * <p>A summary has a position, but one that tells nothing about a text in front of it. The column stays when only
@@ -80,28 +83,6 @@ public final class SecretJudge {
      * Number of diagnostics between cancellation polls.
      */
     private static final int POLL_INTERVAL = 1_024;
-
-    /**
-     * Known modifiers.
-     */
-    @NotNull
-    private static final Set<SyntaxKind> MODIFIERS = Set.of(XiniKind.READ_ONLY.kind(), XiniKind.VOLATILE.kind(),
-            XiniKind.SECRET.kind(), XiniKind.FINAL.kind(), XiniKind.OPEN.kind(), XiniKind.OVERRIDE.kind(),
-            XiniKind.DEPRECATED.kind(), XiniKind.REQUIRED.kind(), XiniKind.LOCAL.kind());
-
-    /**
-     * Tokens of a key, of a type name and between them.
-     */
-    @NotNull
-    private static final Set<SyntaxKind> HEAD_TOKENS = Set.of(XiniKind.KEY_TEXT.kind(), XiniKind.DOT.kind(),
-            XiniKind.IDENT.kind(), XiniKind.COLON.kind(), XiniKind.COLON_COLON.kind(), XiniKind.EQUALS.kind());
-
-    /**
-     * Nodes between the tokens of {@link #HEAD_TOKENS} and the entry they belong to.
-     */
-    @NotNull
-    private static final Set<SyntaxKind> HEAD_NODES = Set.of(XiniKind.KEY_PATH.kind(), XiniKind.TYPE_ANNOTATION.kind(),
-            XiniKind.TYPE_REFERENCE.kind(), XiniKind.TYPE_QUALIFIER.kind());
 
     /**
      * Sources of the load.
@@ -132,6 +113,12 @@ public final class SecretJudge {
     private final boolean corrects;
 
     /**
+     * Diagnostics that keep their text, by position.
+     */
+    @NotNull
+    private final Map<Span, Shown> kept;
+
+    /**
      * Places of the lines asked for so far.
      */
     @NotNull
@@ -150,6 +137,7 @@ public final class SecretJudge {
         this.hits = hits;
         this.clean = hits != null && hits.allModifiers() && syntax == Syntax.CLEAN;
         this.corrects = hits != null && hits.allModifiersOrMisspelled() && syntax != Syntax.BROKEN;
+        this.kept = new HashMap<>();
         this.roots = new HashMap<>();
         if (hits != null) {
             for (final XiniDocument document : graph.documents()) {
@@ -164,6 +152,8 @@ public final class SecretJudge {
      * <p>A load without a diagnostic is not searched.
      *
      * @param graph source graph of the load, complete or failed
+     * @param evaluator evaluator that owns the model of the load
+     * @param key key of the load
      * @param diagnostics every diagnostic of the load, also those a view hides
      * @param cancellation cooperative cancellation token
      * @return a new judge of the load
@@ -171,9 +161,12 @@ public final class SecretJudge {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    public static SecretJudge of(@NotNull final XiniSourceGraph graph, @NotNull final DiagnosticList diagnostics,
+    public static SecretJudge of(@NotNull final XiniSourceGraph graph, @NotNull final QueryEvaluator evaluator,
+                                 @NotNull final LoadKey key, @NotNull final DiagnosticList diagnostics,
                                  @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(graph, "graph");
+        Objects.requireNonNull(evaluator, "evaluator");
+        Objects.requireNonNull(key, "key");
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(cancellation, "cancellation");
         final boolean fails = SecretSummaries.fails(diagnostics);
@@ -181,9 +174,15 @@ public final class SecretJudge {
             return new SecretJudge(graph, null, Syntax.CLEAN);
         }
         final SecretHits hits = SecretHits.of(graph, cancellation);
-        return fails || hits.shortensWarnings()
-                ? new SecretJudge(graph, hits, syntax(graph, hits, diagnostics, cancellation))
-                : new SecretJudge(graph, null, Syntax.CLEAN);
+        if (!fails && !hits.shortensWarnings()) {
+            return new SecretJudge(graph, null, Syntax.CLEAN);
+        }
+        final SecretJudge judge = new SecretJudge(graph, hits, syntax(graph, hits, diagnostics, cancellation));
+        if (judge.clean) {
+            judge.kept.putAll(
+                    KeptTypes.of(graph, evaluator, key, diagnostics, judge::placeOfName, cancellation));
+        }
+        return judge;
     }
 
     /**
@@ -207,17 +206,33 @@ public final class SecretJudge {
     public Shown project(@NotNull final Diagnostic source, @Nullable final DiagnosticCode code) {
         Objects.requireNonNull(source, "source");
         if (this.hits == null) {
-            return new Shown(source, true);
+            return new Shown(source, true, null);
+        }
+        final Span word = source.anchorSpan();
+        final Shown text = word == null || source.labels().size() != 1 || code == null
+                || !KeptTypes.CODES.contains(code) ? null : this.kept.get(word);
+        if (text != null) {
+            return text;
         }
         final Diagnostic summary = SecretSummaries.summary(source, code, this::place);
-        final Span word = source.anchorSpan();
         if (word == null || !XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.equals(code) || !this.hits.isMisspelled(word)) {
-            return new Shown(summary, false);
+            return new Shown(summary, false, null);
         }
         final Diagnostic.Builder builder = summary.toBuilder().help("did you mean `secret`?");
         return new Shown(this.corrects && Provenance.isEditable(word.unit(), this.sources)
                 ? builder.suggestReplace(word, "secret", "a modifier with a similar name exists").build()
-                : builder.build(), false);
+                : builder.build(), false, null);
+    }
+
+    /**
+     * Returns every diagnostic that keeps its text although the load is shortened.
+     *
+     * @return the safe forms, each with its line
+     */
+    @NotNull
+    @Unmodifiable
+    public Collection<Shown> kept() {
+        return Collections.unmodifiableCollection(this.kept.values());
     }
 
     /**
@@ -230,6 +245,18 @@ public final class SecretJudge {
         return this.hits == null ? null : this.hits.files() > 1
                 ? "some messages are shortened, because these files may contain a secret"
                 : "some messages are shortened, because this file may contain a secret";
+    }
+
+    /**
+     * Returns where a name is shown.
+     *
+     * @param name position of a name that is shown
+     * @return the same position, or an empty span in front of it when hidden text stands between them
+     */
+    @NotNull
+    private Span placeOfName(@NotNull final Span name) {
+        final Span place = this.place(name);
+        return place.start() == name.start() ? name : place;
     }
 
     /**
@@ -295,18 +322,7 @@ public final class SecretJudge {
      * @return whether it is a known modifier, or a part of a key or a type in a load where these are delimited
      */
     private boolean isOpen(@NotNull final SyntaxToken token) {
-        if (MODIFIERS.contains(token.kind())) {
-            return true;
-        }
-        if (!this.clean || !HEAD_TOKENS.contains(token.kind())) {
-            return false;
-        }
-        for (final SyntaxNode node : token.ancestors()) {
-            if (!HEAD_NODES.contains(node.kind())) {
-                return node.kind().equals(XiniKind.ENTRY.kind());
-            }
-        }
-        return false;
+        return EntryHead.isModifier(token) || this.clean && EntryHead.entry(token) != null;
     }
 
     /**
@@ -363,12 +379,13 @@ public final class SecretJudge {
      *
      * @param diagnostic safe form of the diagnostic
      * @param kept whether it has its own message and not a summary
+     * @param line source line of a message that is kept in a shortened load, or {@code null}
      *
      * @author Erik Pförtner
      * @since 0.2.0
      */
     @ApiStatus.Internal
-    public record Shown(@NotNull Diagnostic diagnostic, boolean kept) {
+    public record Shown(@NotNull Diagnostic diagnostic, boolean kept, @Nullable MaskedLine line) {
 
         /**
          * Rejects a missing diagnostic.

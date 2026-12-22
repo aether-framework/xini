@@ -52,6 +52,7 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MaskedLine;
 import de.splatgames.aether.xini.model.secret.SecretJudge;
 import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -132,6 +133,12 @@ public final class RenderPlan {
     private final SecretJudge judge;
 
     /**
+     * Masked lines of the messages the judge keeps, or {@code null} without a judge.
+     */
+    @Nullable
+    private final MaskedExcerpts excerpts;
+
+    /**
      * Whether a plan that masks a written secret reports the end of a span at its start.
      *
      * <p>The length of a span next to a secret would tell how long the secret is, so such a plan states where a span
@@ -147,16 +154,18 @@ public final class RenderPlan {
      * @param real real source lineage
      * @param renderMap masked human-render lineage or {@code null}
      * @param judge judge of the load, or {@code null}
+     * @param excerpts masked lines of the messages the judge keeps, or {@code null} without a judge
      * @param hidesEnd whether the plan masks because a secret is written, and so reports no span length
      * @throws NullPointerException if {@code mode} or {@code real} is {@code null}
      */
     private RenderPlan(@NotNull final Mode mode, @NotNull final SourceMap real,
                        @Nullable final SourceMap renderMap, @Nullable final SecretJudge judge,
-                       final boolean hidesEnd) {
+                       @Nullable final MaskedExcerpts excerpts, final boolean hidesEnd) {
         this.mode = Objects.requireNonNull(mode, "mode");
         this.real = Objects.requireNonNull(real, "real");
         this.renderMap = renderMap;
         this.judge = judge;
+        this.excerpts = excerpts;
         this.hidesEnd = hidesEnd;
     }
 
@@ -169,7 +178,7 @@ public final class RenderPlan {
      */
     @NotNull
     public static RenderPlan human(@NotNull final SourceMap sources) {
-        return new RenderPlan(Mode.HUMAN, Objects.requireNonNull(sources, "sources"), sources, null, false);
+        return new RenderPlan(Mode.HUMAN, Objects.requireNonNull(sources, "sources"), sources, null, null, false);
     }
 
     /**
@@ -181,7 +190,7 @@ public final class RenderPlan {
      */
     @NotNull
     public static RenderPlan shortPlan(@NotNull final SourceMap sources) {
-        return new RenderPlan(Mode.SHORT, Objects.requireNonNull(sources, "sources"), null, null, false);
+        return new RenderPlan(Mode.SHORT, Objects.requireNonNull(sources, "sources"), null, null, null, false);
     }
 
     /**
@@ -209,18 +218,19 @@ public final class RenderPlan {
         Objects.requireNonNull(cancellation, "cancellation");
         final SourceMap real = graph.sources();
         final List<XiniDocument> documents = graph.documents();
-        final SecretJudge judge = SecretJudge.of(graph, diagnostics, cancellation);
+        final SecretJudge judge = SecretJudge.of(graph, evaluator, key, diagnostics, cancellation);
         if (judge.shortens()) {
-            return new RenderPlan(Mode.JUDGED, real, null, judge, false);
+            return new RenderPlan(Mode.JUDGED, real, null, judge,
+                    MaskedExcerpts.of(real, judge, cancellation), false);
         }
         if (!SecretSummaries.writtenSecret(graph, diagnostics, cancellation)) {
-            return new RenderPlan(Mode.HUMAN, real, real, null, false);
+            return new RenderPlan(Mode.HUMAN, real, real, null, null, false);
         }
         if (SecretSummaries.matchesSecretModifier(diagnostics)) {
-            return new RenderPlan(Mode.SHORT, real, null, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, null, null, true);
         }
         if (documents.size() > 1) {
-            return new RenderPlan(Mode.SHORT, real, null, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, null, null, true);
         }
         final Map<SourceId, XiniDocument> byUnit = new HashMap<>(documents.size());
         for (final XiniDocument document : documents) {
@@ -232,12 +242,12 @@ public final class RenderPlan {
             cancellation.checkCancelled();
             final XiniDocument document = byUnit.get(unit.id());
             if (document == null || unit.resource() == null) {
-                return new RenderPlan(Mode.SHORT, real, null, null, true);
+                return new RenderPlan(Mode.SHORT, real, null, null, null, true);
             }
             final FileEntries entries = evaluator.get(XiniModelQueries.FILE_ENTRIES,
                     new FileKey(key, unit.resource()));
             if (!entries.maskedRangesComplete()) {
-                return new RenderPlan(Mode.SHORT, real, null, null, true);
+                return new RenderPlan(Mode.SHORT, real, null, null, null, true);
             }
             ranges.put(unit.id(), WrittenLiterals.merge(WrittenLiterals.merge(entries.maskedRanges(),
                     writtenLiterals(evaluator, key, document, unit, cancellation)),
@@ -245,7 +255,7 @@ public final class RenderPlan {
             seen.add(unit.id());
         }
         if (seen.size() != documents.size()) {
-            return new RenderPlan(Mode.SHORT, real, null, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, null, null, true);
         }
         return maskedSecretPlan(real, ranges, cancellation);
     }
@@ -334,8 +344,8 @@ public final class RenderPlan {
         cancellation.checkCancelled();
         final SourceMap masked = RenderMaps.replay(real, ranges, cancellation);
         cancellation.checkCancelled();
-        return masked == null ? new RenderPlan(Mode.SHORT, real, null, null, true)
-                : new RenderPlan(Mode.HUMAN, real, masked, null, false);
+        return masked == null ? new RenderPlan(Mode.SHORT, real, null, null, null, true)
+                : new RenderPlan(Mode.HUMAN, real, masked, null, null, false);
     }
 
     /**
@@ -504,10 +514,12 @@ public final class RenderPlan {
         final SourceMap sources = this.mode == Mode.HUMAN
                 ? Objects.requireNonNull(this.renderMap, "human render map") : this.real;
         final DiagnosticRenderer renderer = this.mode == Mode.HUMAN ? humanRenderer(false) : shortRenderer();
-        final String block = trimTrailingLineFeeds(
-                renderer.renderToString(DiagnosticList.of(List.of(shown)), sources));
+        final MaskedLine masked = judged == null ? null : judged.line();
+        final String block = trimTrailingLineFeeds(masked == null
+                ? renderer.renderToString(DiagnosticList.of(List.of(shown)), sources)
+                : Objects.requireNonNull(this.excerpts, "excerpts").render(shown, column, humanRenderer(false)));
         return new ShownDiagnostic(source, shown, code.id(), source.severity(), message, file, resource, line, column,
-                endLine, endColumn, help, block, this.sourceLine(anchor),
+                endLine, endColumn, help, block, masked == null ? this.sourceLine(anchor) : masked.text(),
                 this.mode == Mode.HUMAN ? this.renderMap : null,
                 judged == null || judged.kept() ? null : this.judge.note());
     }

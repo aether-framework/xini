@@ -100,6 +100,18 @@ record CheckedLoad(@NotNull ModelLoads.Load load, @NotNull XiniSourceGraph graph
      */
     @NotNull
     SecretJudge judge() {
-        return SecretJudge.of(this.graph, this.diagnostics, Cancellation.NONE);
+        return this.judge(this.diagnostics, Cancellation.NONE);
+    }
+
+    /**
+     * Judges the load as if it had other diagnostics.
+     *
+     * @param found diagnostics
+     * @param cancellation token to check
+     * @return a new judge
+     */
+    @NotNull
+    SecretJudge judge(@NotNull final DiagnosticList found, @NotNull final Cancellation cancellation) {
+        return SecretJudge.of(this.graph, this.load.evaluator(), this.load.key(), found, cancellation);
     }
 }

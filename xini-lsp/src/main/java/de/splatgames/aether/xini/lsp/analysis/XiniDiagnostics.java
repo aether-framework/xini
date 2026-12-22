@@ -166,8 +166,8 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
             }
         }
         final List<Diagnostic> shown;
-        final SecretJudge judge = SecretJudge.of(load.graph(), DiagnosticList.of(new ArrayList<>(collected)),
-                cancellation);
+        final SecretJudge judge = SecretJudge.of(load.graph(), load.evaluator(), load.key(),
+                DiagnosticList.of(new ArrayList<>(collected)), cancellation);
         if (judge.shortens()) {
             shown = new ArrayList<>(filtered.size());
             count = 0;

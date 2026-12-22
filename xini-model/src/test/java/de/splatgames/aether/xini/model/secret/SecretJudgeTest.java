@@ -16,7 +16,6 @@
 
 package de.splatgames.aether.xini.model.secret;
 
-import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.Label;
@@ -54,7 +53,7 @@ final class SecretJudgeTest {
     void noDiagnosticShortensNothing() {
         for (final String text : List.of("", "#xini 1\n# secret key = \"\"\"\na = 1\n")) {
             final CheckedLoad load = CheckedLoad.of(text);
-            final SecretJudge judge = SecretJudge.of(load.graph(), DiagnosticList.empty(), () -> {
+            final SecretJudge judge = load.judge(DiagnosticList.empty(), () -> {
                 throw new AssertionError("a load without a diagnostic is not searched");
             });
             assertThat(judge.shortens()).isFalse();
@@ -69,7 +68,8 @@ final class SecretJudgeTest {
         final SecretJudge judge = load.judge();
         final Diagnostic diagnostic = load.diagnostics().all().getFirst();
         assertThat(judge.shortens()).isFalse();
-        assertThat(judge.project(diagnostic, diagnostic.code())).isEqualTo(new SecretJudge.Shown(diagnostic, true));
+        assertThat(judge.project(diagnostic, diagnostic.code()))
+                .isEqualTo(new SecretJudge.Shown(diagnostic, true, null));
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
@@ -216,6 +216,35 @@ final class SecretJudgeTest {
         assertThat(ten).as("ten times the lines, %d ns for one", one).isLessThan(one * 40);
     }
 
+    @Test
+    @DisplayName("judging unknown types that keep their text takes time in proportion to the length of the file")
+    @Timeout(120)
+    void judgingKeptTypesIsLinear() {
+        final CheckedLoad small = types(5_000);
+        final CheckedLoad big = types(50_000);
+        assertThat(small.judge().kept()).hasSizeGreaterThanOrEqualTo(100);
+        assertThat(big.judge().kept()).hasSameSizeAs(big.diagnostics().all());
+        fastest(small, 60);
+        final long one = fastest(small, 60);
+        final long ten = fastest(big, 20);
+        assertThat(ten).as("ten times the lines, %d ns for one", one).isLessThan(one * 40);
+    }
+
+    /**
+     * Builds a load with a secret and an unknown type on every fiftieth line.
+     *
+     * @param lines number of lines
+     * @return the checked load
+     */
+    @NotNull
+    private static CheckedLoad types(final int lines) {
+        final StringBuilder text = new StringBuilder("#xini 1\n[db]\nsecret k = \"Hunter2\"\n[a]\n");
+        for (int line = 5; line <= lines; line++) {
+            text.append("key").append(line).append(line % 50 == 0 ? ": Portt = 1\n" : " = \"value\"\n");
+        }
+        return CheckedLoad.of(text.toString());
+    }
+
     /**
      * Builds a load with an error on every fiftieth line.
      *
@@ -242,13 +271,13 @@ final class SecretJudgeTest {
         long fastest = Long.MAX_VALUE;
         for (int round = 0; round < rounds; round++) {
             final long start = System.nanoTime();
-            final SecretJudge judge = SecretJudge.of(load.graph(), load.diagnostics(), Cancellation.NONE);
+            final SecretJudge judge = load.judge();
             int summaries = 0;
             for (final Diagnostic diagnostic : load.diagnostics()) {
                 summaries += judge.project(diagnostic, diagnostic.code()).kept() ? 0 : 1;
             }
             fastest = Math.min(fastest, System.nanoTime() - start);
-            assertThat(summaries).isEqualTo(load.diagnostics().all().size());
+            assertThat(summaries).isEqualTo(load.diagnostics().all().size() - judge.kept().size());
         }
         return fastest;
     }
