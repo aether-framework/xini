@@ -472,6 +472,7 @@ final class PatternTyping {
      * Binds a name to the tested value, or to the value a further alternative shares with the first one.
      *
      * @param token the name
+     * @param name the normalised name of the local
      * @param span the span of the pattern
      * @param type the type of the tested value
      * @param names the names bound so far

@@ -927,8 +927,14 @@ public final class ReadCollector {
         if (name.isEmpty() || name.length() > MAX_TEXT) {
             return null;
         }
-        return NearNames.closest(name, candidates.first(NearNames.MAX_CANDIDATES, MAX_TEXT, this.budget).stream()
-                .filter(candidate -> this.offers(base, candidate, last, called)).toList());
+        // only the closest name is examined, and the next one when it does not fit
+        final List<String> names = new ArrayList<>(candidates.first(NearNames.MAX_CANDIDATES, MAX_TEXT, this.budget));
+        String near = NearNames.closest(name, names);
+        while (near != null && !this.offers(base, near, last, called)) {
+            names.remove(near);
+            near = NearNames.closest(name, names);
+        }
+        return near;
     }
 
     /**

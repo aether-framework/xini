@@ -139,7 +139,7 @@ final class NameHelp {
      *
      * @param name the normalised name
      * @param span the span of the name
-     * @param position what the place of the name needs
+     * @param wanted what the place of the name needs
      * @param items the items and symbols of the file with a similar name, the closest ones first
      * @param functionWanted whether the place expects a function, so that the name of one can stand for a value
      * @param library whether a name of the library has its own meaning in the file
