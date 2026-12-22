@@ -7,17 +7,17 @@
 | Project | Kanna |
 | Author | Erik Pförtner |
 | Status | Draft |
-| Target | unscheduled |
+| Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
 | Issues | none yet |
 
 ## Summary
 
-The XINI language server gains code actions with quick fixes, rename, inlay hints and semantic-token deltas, and hover
-and definition reach the script sites that answer nothing today: locals, enum variants, method calls, module paths and
-`_`. Every feature is a view of the editor load, runs no script and shows no `secret` value. It waits for provider
-slots that Aether Nodes does not have yet, so no version is planned.
+The XINI language server gains code actions with quick fixes, rename, inlay hints and a request for the overrides of a
+key, and definition and hover reach the last sites that answer nothing today, such as directives, attributes and `_`.
+Every feature is a view of the editor load, runs no script and shows no `secret` value. All of it is planned for 0.2.0
+with the slots of Aether Nodes 0.2.0; semantic-token deltas follow later.
 
 ## Motivation
 
@@ -40,38 +40,75 @@ Line 5 is `XINI2501` "no key or section `world.respwn`" with the help "`world.re
 Other gaps of today, each visible in `xini-lsp`:
 
 - **Rename.** Renaming a `fn`, a local or a unit is a text search by hand. References already find every site.
-- **Hover and definition stop at some script sites.** `XiniHover` and `XiniDefinition` answer for key and section
-  names, include paths, key and section reads, script items, quantity types and units. A local or parameter, an enum
-  variant, a method call on a value (`departures.push(at)`), a module path before `::` and `_` get no answer.
+- **Definition stops at a few sites.** It answers for keys, sections, include paths, script items, locals, parameters,
+  fields, enum variants, methods, quantity types and units, also in a file with errors. It gives nothing on `#if FAST`,
+  on `@allow`, on the word `override`, on the module in `wait: app.base::Ticks` and on a unit of a built-in type.
+- **Overrides are visible in one direction only.** From a key, definition goes to the next lower occurrence. Nobody who
+  edits a base file sees that another file overrides the key, and a chain of three files shows one step.
 - **Inlay hints.** A `let` without a type and a unit literal (`5minute` in `Ticks`) say nothing about what they become.
 - **Semantic tokens** are sent in full on every change; a large file resends every token.
 
-The Aether Nodes IDE layer has no slot for code actions, rename, inlay hints or semantic-token deltas
-(`LanguageFeatures.Builder` registers hover, definition, references, links, symbols, folding, highlighting and
-formatting). XINI does not build these on the raw-request hook of the framework server.
+The Aether Nodes IDE layer of 0.1.0 has no slot for code actions, rename or inlay hints (`LanguageFeatures.Builder`
+registers hover, definition, references, links, symbols, folding, highlighting and formatting). Aether Nodes 0.2.0 adds
+them. XINI does not build standard requests on the raw-request hook of the framework server.
 
 ## Design
 
 ### Overview
 
-Like XIP-0035, the work has two owners. Aether Nodes adds provider slots for code actions, rename (with prepare),
-inlay hints and semantic-token deltas, under its own rules. XINI registers providers for them and extends hover and
-definition to the missing sites, which needs no framework change and may come earlier.
+Like XIP-0035, the work has two owners. Aether Nodes adds provider slots for code actions, rename (with prepare) and
+inlay hints, under its own rules. XINI registers providers for them. The missing sites of hover and definition and the
+request for overrides need no new slot and come first.
+
+| Part | Release |
+|---|---|
+| hover and definition for the missing sites, overrides of a key | 0.2.0, first |
+| code actions with quick fixes, rename, inlay hints | 0.2.0, with the slots of Aether Nodes 0.2.0 |
+| semantic-token deltas | later |
 
 ### Code actions and quick fixes
 
 - A diagnostic whose help names one replacement (`XINI1100` "did you mean `string`?", `XINI2501` "`world.respawn`
   exists") becomes a quick fix that writes it. Where the model has the replacement only as help text today, it
   attaches it as a structured suggestion with a span. `HostDiagnostics` keeps the suggestion and translates its span
-  to the host's source map; a suggestion whose span cannot be translated is dropped.
+  to the host's source map; a suggestion whose span cannot be translated is dropped. A diagnostic that is reduced
+  to its summary beside a secret gives no quick fix, except the one that corrects a misspelled `secret`.
 - The quick fixes that other proposals name are registered here: XIP-0001 (raise the header), XIP-0003 (`#feature`
   lines), XIP-0004 (`@name` to `#[name]`), XIP-0005 (doc comments).
 - **Rules no quick fix breaks.** No quick fix inserts `unsafe`, except the one case that XIP-0002 names. No quick fix
-  writes `#scripts allow` or `#scripts text`: requesting script execution is the author's decision, and `XINI2015`
-  says how. No quick fix writes a symbol grant or a host grant into the editor settings. No quick fix reads, moves or
-  shows a `secret` value; a quick fix whose edit would lie inside a masked value is not offered.
+  writes a symbol grant or a host grant into the editor settings. No quick fix reads, moves or shows a `secret` value; a
+  quick fix whose edit would lie inside a masked value is not offered.
+- A quick fix is *preferred* only when its diagnostic names exactly one replacement and the replacement cannot change
+  what the file is allowed to do. Only preferred fixes are part of a fix-all action.
 - Source actions: "format document" (the existing formatter) and "sort keys of this section" are not offered; sorting
   changes the meaning of duplicate keys.
+
+#### The quick fix for `#scripts allow`
+
+`XINI2015` says that the scripts of a file will not run. When the header has no `#scripts` directive, the server offers
+one quick fix that writes `#scripts allow` below the `#xini` line. Requesting script execution is a decision of the
+author, so this fix differs from every other one:
+
+- Its title is "Request script execution with `#scripts allow` (the host must still grant it)".
+- It is never preferred and never part of a fix-all action. It has the kind `quickfix.scripts.allow`, so that an editor
+  or a user can filter it.
+- It is offered for the one file whose diagnostic was asked about, and it edits only that file.
+- It is not offered for `#scripts deny` or `#scripts text`: there the author has already decided. The editor
+  does not know what the host will grant, which is why the title says it.
+- It changes the text and nothing else. The editor analyses the scripts of the file as before and still runs none.
+
+What the server enforces and what it cannot:
+
+| | Who |
+|---|---|
+| the title, the missing `isPreferred`, the kind, the cases without the fix | the server |
+| no answer to a request that asks for `source.fixAll` or another `source` kind | the server |
+| no edit without a request: the server never sends this change on its own | the server |
+| that a person picks the entry from a menu | the editor |
+| that an editor does not run every `quickfix` of a file at once, on save or by a script | the editor and its settings |
+
+An applied fix grants nothing. The host application decides at every load whether the scripts of this file run, and a
+host without a grant runs none.
 
 ### Rename
 
@@ -95,16 +132,68 @@ No inlay hint shows a value read from a key. A hint never stands inside a masked
 
 | Site | Hover | Definition |
 |---|---|---|
-| local, parameter | the declared or inferred type | the `let`, the parameter or the pattern binding |
-| enum variant | the variant with its fields | the variant in the `enum` item |
-| method call on a value | the method's signature (built-in: once XIP-0001 declares it) | the `impl` method or the prelude declaration |
-| module path before `::` | the module name and the file that declares it | the `#module` line of that file |
+| the symbol in `#if`, `#elif`, `#ifdef`, `#ifndef`, `#undef` and `${FAST}` | the value the load sees, and where it comes from | the `#define` in force there; none for a symbol of the host |
+| `#xini`, `#scripts`, `#define` and their values | what the directive does, and the effective script mode | none; the `#define` name is its own definition |
+| the word `override` before a key | the key it overrides, with its file | the next lower occurrence of the key |
+| the module in a key annotation (`app.base::Ticks`) | the module name and its file | the `#module` line of that file |
+| a unit of a built-in type (`5min`) | the unit and its factor | the type in the XINI library |
+| `@allow` and its argument | what the attribute silences | its entry in the XINI library, when it has one |
 | `_` | "matches anything and binds nothing" | none |
+
+A value shown for a symbol is masked when a `secret` key uses the symbol. "None" is an answer by design: the site is
+known, and a test lists each such site with its reason, so that a new form of the language cannot be forgotten.
+
+### Overrides of a key
+
+A new request answers for a whole document which of its keys override another occurrence and which are overridden. It is
+a request of XINI's own, because LSP has none with this meaning.
+
+- Method: `xini/keyOverrides`. The server announces it in `initialize` as `experimental.xiniKeyOverrides: true`.
+- Parameters: `{ "textDocument": { "uri": string } }`.
+- Result:
+
+```json
+{
+  "complete": true,
+  "keys": [
+    {
+      "name": "world.respawn",
+      "range": {"start": {"line": 4, "character": 9}, "end": {"line": 4, "character": 16}},
+      "overrides": [{"uri": "file:///app/base.xini", "range": {}}],
+      "overriddenBy": [{"uri": "file:///app/test.xini", "range": {}}]
+    }
+  ]
+}
+```
+
+What the answer contains:
+
+- **The whole chain in both directions.** `overrides` lists every lower occurrence and `overriddenBy` every higher one,
+  the nearest first. A key that does neither is left out. Every range is the last part of the key's name.
+- **All files.** The occurrences come from the load of the document itself and from the loads of the files that include
+  it, directly or through others: open documents first, then the `.xini` and `.ini` files of the workspace folders. A
+  file outside of them is not searched. An unsaved buffer wins over the file on disk.
+- **Several roots.** When two files include the same base and each overrides a key, both are listed, although they never
+  meet in one load. An occurrence that several loads contain is listed once.
+- **What does not count.** A `local` key has no relation to a public key of the same path. An entry in a branch not
+  taken and an override that the load rejects are not part of a chain.
+- **Order.** The keys stand in document order. Occurrences of the same distance are ordered by URI and position.
+- **Bounds.** At most 1,000 keys, 100 occurrences for each direction of a key, 64 including files that are loaded and
+  2,000 files that are searched for includes. When a bound is reached, `complete` is false and the rest is correct.
+- **Secrets.** The answer has names and positions, never a value or a type. In a file with a syntax error that
+  contains a word like `secret`, the answer is empty, because a name can be the rest of a password.
+- **Errors.** An unknown document gives an empty list, a cancelled request the usual LSP error.
+
+VS Code shows the answer as code lenses above the key ("overrides 1", "overridden by 2"), and IntelliJ IDEA shows it as
+icons in the gutter, like the ones of Java methods. A click with one target jumps there, and with more targets it opens
+a list. An editor without support for the request loses nothing else. Definition on the word `override` is the same
+relation, one step down, for every LSP client.
 
 ### Semantic-token deltas
 
-When the framework serves `textDocument/semanticTokens/full/delta`, XINI needs no change of its own: the provider
-keeps producing full token lists, and the framework computes the delta.
+Deltas are not part of 0.2.0. When the framework serves `textDocument/semanticTokens/full/delta`, XINI needs no change
+of its own: the provider keeps producing full token lists, and the framework computes the delta. IntelliJ IDEA 2026.2
+asks for full lists only, so today the gain would be limited to VS Code.
 
 ### Syntax
 
@@ -125,7 +214,9 @@ None.
 ### Language server
 
 As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source`, `renameProvider` with
-`prepareProvider`, `inlayHintProvider`, and the delta form of semantic tokens, each once the framework slot exists.
+`prepareProvider`, `inlayHintProvider` and the experimental capability of the overrides request. Code actions and hover
+are answered in less than 50 ms in a document of 5,000 lines once the load is warm; the overrides request has the same
+target when no file on disk has to be searched.
 
 ### Diagnostics
 
@@ -143,20 +234,35 @@ untouched: an INI-level file gets no quick fix that changes its level, and no re
 
 ## Security
 
-- **Authority.** A quick fix never requests scripts, never grants a capability and never inserts `unsafe` beyond
-  XIP-0002. A rename edits only files of the loads the editor has open.
+- **Authority.** A quick fix never grants a capability and never inserts `unsafe` beyond XIP-0002. One quick fix writes
+  the *request* for scripts, only by hand and with a title that says what is still missing; the grant stays with the
+  host. A person who applies it without reading gives a file no more rights than the host already allows it. A rename
+  edits only files of the loads the editor has open.
+- **Files.** The overrides request reads `.xini` and `.ini` files of the workspace folders to find their includes. It
+  follows no symbolic link out of them and returns nothing of a file but names and positions.
 - **Secrets.** No hover, inlay hint, quick fix title or edit carries a `secret` value; no edit lies inside one. The
-  secret token sweep test covers each new provider.
+  secret token sweep test covers each new provider and the overrides request.
 - **Limits.** Rename and code actions reuse the bounds of references; inlay hints are computed for the visible range
-  only.
+  only; the overrides request has the bounds above.
 - **Supply chain.** None.
 
 ## Conformance
 
 `tooling/quick-fix` (one case per fix: input, diagnostic code, expected edited file), `tooling/rename` (sites renamed
 across two files; a key refused with its message; a collision refused), `tooling/inlay` (types, unit literals,
-parameter names, nothing in a secret value), `tooling/hover-sites` and `tooling/definition-sites` (the five sites of
-the table). The secret sweep test adds one fixture per provider.
+parameter names, nothing in a secret value), `tooling/hover-sites` and `tooling/definition-sites` (the sites of the
+table). The secret sweep test adds one fixture per provider.
+
+- `quick-fix/scripts-allow`: the directive is written below `#xini`, the action is not preferred, and its title names
+  the host.
+- `quick-fix/scripts-allow-not-offered`: none for `#scripts deny`, for `#scripts text`, for an INI-level file and for a
+  request of the kind `source.fixAll`.
+- `overrides/chain`: three files, seen from the lowest, the middle and the highest one.
+- `overrides/two-roots`: two files override the same base key and do not include each other.
+- `overrides/not-in-chain`: a `local` key, a branch not taken and a rejected override.
+- `overrides/unsaved` and `overrides/closed-file`: an unsaved buffer wins; an including file need not be open.
+- `overrides/secret`: a `secret` key in the chain gives positions and no value.
+- `overrides/bounds`: a reached bound sets `complete` to false.
 
 ## Alternatives
 
@@ -165,8 +271,12 @@ the table). The secret sweep test adds one fixture per provider.
   the host leaves the application broken while the files look consistent.
 - **Value inlay hints** (the effective value of an overridden key). Rejected: a value hint is one more view a
   `secret` could leak through, and hover already shows the value of a non-secret key.
-- **Do nothing.** Hover and definition stay blind at five script sites, and suggestions computed by the model are
-  thrown away.
+- **Overrides through a standard request.** `textDocument/implementation` has the right direction upwards only, and
+  IntelliJ IDEA does not send it. The type hierarchy answers for one key at a time and calls keys types.
+- **Overrides in the hover only.** Hover lists them already, but one has to know which key to point at.
+- **No quick fix for `#scripts allow`.** Safe, but `XINI2015` is the first thing a new user meets, and its help asks for
+  exactly this line. The danger is an unnoticed change, and the rules above rule that out as far as a server can.
+- **Do nothing.** The suggestions that the model computes are thrown away, and nobody sees that a key is overridden.
 
 ## Prior art
 
@@ -186,12 +296,11 @@ the table). The secret sweep test adds one fixture per provider.
 
 ## Open questions
 
-1. **Key and section rename.** Default: refused with a message. A later version could offer it with a confirmation
-   that names the host code it cannot see.
-2. **Hover and definition first.** The five sites need no framework change. Default: they may be built in any
-   release before the rest, as a change of this proposal's scope.
-3. **Parameter-name hints.** Default: on for calls with two or more parameters; a setting `xini.inlayHints.*` could
+1. **Key and section rename.** Default: refused with a message. A later version could offer it with a confirmation that
+   names the host code it cannot see.
+2. **Parameter-name hints.** Default: on for calls with two or more parameters; a setting `xini.inlayHints.*` could
    switch each kind off.
-4. **Quick fix for `XINI2015`.** Default: none; the help text names the directive. Writing `#scripts allow` stays a
-   human edit.
-5. **Target.** Default: `unscheduled` until Aether Nodes plans the slots; then the release after theirs.
+
+Decided: IntelliJ IDEA sends a request of a language's own only through LSP4J classes, which it ships itself. One class
+of the plugin uses them for the overrides. The plugin bundles nothing and gets no dependency, and XINI itself still does
+not use LSP4J.

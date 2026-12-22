@@ -405,7 +405,7 @@ row in the same commit.
 | [0033](XIP-0033-adapters-to-the-framework-kits.md) | Adapters to the framework kits | Kabuki | Draft | unscheduled |
 | [0034](XIP-0034-api-stability-from-0-2-0.md) | API stability from 0.2.0 | Kabuki | Draft | 0.2.0 |
 | [0035](XIP-0035-language-server-completion.md) | Language server completion | Kanna | Draft | 0.2.0 |
-| [0036](XIP-0036-language-server-editing-assistance.md) | Language server editing assistance | Kanna | Draft | unscheduled |
+| [0036](XIP-0036-language-server-editing-assistance.md) | Language server editing assistance | Kanna | Draft | 0.2.0 |
 | [0037](XIP-0037-language-server-analysis-settings.md) | Language server analysis settings | Kanna | Draft | unscheduled |
 | [0038](XIP-0038-editor-plugin-colours.md) | Editor plugin colours | Kanna | Draft | 0.2.0 |
 | [0039](XIP-0039-editor-plugin-publication.md) | Editor plugin publication | Kanna | Draft | unscheduled |

@@ -17,8 +17,8 @@
 The XINI language server gains completion and signature help: directives, section and key names, types, modifiers,
 units after a number on a quantity key, script items and `self.`/`root.` paths are offered where they may stand.
 Completion is read-only analysis of the same load the editor already builds, never runs a script and never shows a
-`secret` value. It needs a change of Aether Nodes first, because the framework's IDE layer has no slot for completion
-or signature help.
+`secret` value. It is planned for 0.2.0 together with Aether Nodes 0.2.0, which adds the slots for completion and
+signature help that the framework lacks today.
 
 ## Motivation
 
@@ -70,8 +70,8 @@ The proposal has two parts with one owner each:
    answer from the editor load that hover and definition already open (`XiniEditorLoad`), with the same symbols from
    `xini.symbols.*`, the same unsaved buffers and the same masking.
 
-If the framework change is not released in Aether Nodes 0.2.0, this proposal moves to the next XINI release together
-with it; nothing of it is built on a private hook.
+Both slots are part of Aether Nodes 0.2.0, and XINI 0.2.0 is built on that release. Nothing of this proposal is built
+on a private hook.
 
 ### The framework slot
 
@@ -124,7 +124,7 @@ does not see that branch.
 | `#` at the start of a header line | `#`, typing | the directives the file's level allows in this release |
 | after `#scripts ` | typing | `deny`, `text`, `allow` |
 | after `#xini ` | typing | the language versions this release reads |
-| inside the quotes of `#include` and `#include?` | `'`, `"`, `/` | files and directories below the include root, then `xini:` and the library modules once XIP-0001 is built |
+| inside the quotes of `#include` and `#include?` | `'`, `"`, `/` | see [Include paths](#include-paths), then `xini:` and the library modules once XIP-0001 is built |
 | after `#if`, `#elif`, `#ifdef`, `#ifndef` | typing | the symbols the load sees: built-ins of the platform and the editor's `xini.symbols.*` |
 | inside `[` of a section header | `[`, `.` | the section names of the load, path segment by segment |
 | at the start of a key line | typing | the modifiers that may stand there, then key names of the section (see below) |
@@ -148,6 +148,21 @@ directive becomes an item in the release in which its proposal is built. After t
 may stand in the body are offered. An INI-level file gets no directive items.
 
 Each item carries the directive's one-line summary as detail. `#xini` is offered only on line 1.
+
+#### Include paths
+
+Inside the quotes of `#include` and `#include?` the server offers what the loader could open from this file:
+
+- Directories, and files that end in `.xini` or `.ini`, one path segment at a time. The segment before the caret
+  selects the directory, and nothing below it is read ahead.
+- Only from the workspace folders of the editor and the include roots the load uses. A path that leaves all of them, by
+  `..`, by an absolute path or through a symbolic link, gets no items, and its directory is not listed. The answer does
+  not say whether such a path exists.
+- Without a workspace folder and without an include root, only the directory of the file itself and what is below it.
+- The file itself and hidden entries, whose name starts with a dot, are left out.
+- At most 1,000 entries of one directory are read; a longer list is marked incomplete.
+
+A directory that cannot be read gives an empty list and no error.
 
 #### Sections and keys
 
@@ -224,6 +239,25 @@ Items are sorted by context relevance first (locals before items before built-in
 a key position after a modifier), then by name. The server returns at most 500 items per request and marks a longer
 list incomplete. A request polls the cancellation of the request at the same interval as the semantic-token provider.
 
+#### Response time
+
+A completion request in a document of 5,000 lines is answered in less than 50 ms on a developer machine once the load
+is warm, and a request in a document of 10,000 lines takes at most about twice as long. A benchmark measures both
+sizes. The time counts from the request to the list; the documentation of one item, resolved lazily, has the same
+target. A server that is cold or a load that an edit made stale may take longer, and the client can cancel such a
+request at any time.
+
+#### Files with a secret
+
+- No item, detail, documentation, filter text or sort text carries a value, neither of a `secret` key nor of any other
+  key.
+- A name that the parser recovered from a broken `secret` entry is not offered. It can be the rest of a password: after
+  `secret k = "ab` and a line break the next line looks like a key. So a load that contains a word like `secret`
+  offers its names only when it has no syntax error besides the one at the cursor, and when each of these words is a
+  modifier the parser found. Otherwise the next rule applies.
+- In such a load, and when the secret values of the load are not fully known, the server offers only what does not
+  come from the file: directives, modifiers, keywords, built-in types and units.
+
 ### Syntax
 
 None. Completion adds no syntax.
@@ -231,8 +265,8 @@ None. Completion adds no syntax.
 ### Meaning
 
 Completion and signature help are views of the editor load. They never change a file, never evaluate a script, a
-condition with side effects or a value trap, and never read a file that the load does not read, except the directory
-listing for include paths below the include root.
+condition with side effects or a value trap, and never read a file that the load does not read. The one exception is the
+directory listing for include paths, which stays inside the workspace folders and the include roots.
 
 ### Java API
 
@@ -272,12 +306,12 @@ file, and an INI-level file gets no XINI items at all.
 ## Security
 
 - **Authority.** None new. Completion runs no script and calls no host function. The include-path items list
-  directory entries below the include root that the editor load already uses; nothing outside it is listed, and a
-  symbolic link that leaves the root is not followed.
+  directory entries of the workspace folders and the include roots; nothing outside them is listed, and a symbolic link
+  that leaves them is not followed. A file opened from elsewhere cannot make the server list the home directory.
 - **Secrets.** A completion item never carries a value. A `secret` key is offered by name with the detail
   `secret <type>`. A position inside the value of a `secret` key gets no items, so no item can be anchored in masked
-  text. Documentation resolved lazily is masked by the rule of hover. A conformance case and the secret token sweep
-  test cover every item kind.
+  text. Names recovered from a broken `secret` entry are not offered. Documentation resolved lazily is masked by the
+  rule of hover. A conformance case and the secret token sweep test cover every item kind.
 - **Limits.** 500 items per list; the providers poll cancellation; the load is the one hover already builds, with its
   bounds.
 - **Supply chain.** None. No dependency is added; the framework change adds none either.
@@ -291,7 +325,8 @@ tab-separated, in the order the server returns them.
 - `directives-header`: `#` on line 2 lists the body and header directives of the release and no reserved one.
 - `directives-ini-level`: an INI-level file gets no items.
 - `scripts-modes`: after `#scripts ` the three modes.
-- `include-paths`: files below the root, nothing outside it, no link that leaves it.
+- `include-paths`: files and directories of the root, nothing outside it, no link that leaves it.
+- `include-paths-outside`: `../../` beyond the root and an absolute path give no items, whether or not they exist.
 - `section-path`: `[server.` lists only the children of `server`.
 - `key-modifiers`: the nine modifiers in order at the start of a key line.
 - `override-keys`: after `override` the keys of an included section not yet declared.
@@ -302,12 +337,14 @@ tab-separated, in the order the server returns them.
 - `self-path` and `root-path`: key and section names along the path.
 - `secret-key-name`: a `secret` key offered with `secret <type>` and no value.
 - `secret-value-position`: no items inside a masked value.
+- `secret-broken-name`: the rest of an unclosed `secret` literal is not offered as a key.
 - `inactive-branch`: data-level items only.
 - `script-scope`: locals, items, `use` names, built-ins and keywords in that order.
 - `struct-fields` and `enum-variants`: `.` and `::` on user types.
 - `signature-help-fn`: the active parameter moves with `,`.
 
-The language-server tests check the capabilities, the 500-item bound and cancellation.
+The language-server tests check the capabilities, the 500-item bound and cancellation. A benchmark checks the response
+time at 5,000 and 10,000 lines.
 
 ## Alternatives
 
@@ -343,8 +380,6 @@ The language-server tests check the capabilities, the 500-item bound and cancell
    0.2.0; snippets only for closing brackets, once the framework item supports them.
 2. **Keys of other open files.** A key that another open document declares in the same section, without an include
    between them. Default: not offered; only the load counts.
-3. **Item bound.** Default: 500, the framework's bound when it has one.
+3. **Item bound.** Default: 500, or the framework's bound when that is lower.
 4. **Fuzzy matching.** Default: the client filters; the server sends filter text equal to the label.
 5. **Order of modifiers.** Default: the order the language defines; an alternative is frequency in the workspace.
-6. **Dependency.** If Aether Nodes 0.2.0 ships without the slots, this proposal moves to the next release with it.
-   Default: it moves; no hook in XINI.
