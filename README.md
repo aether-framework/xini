@@ -95,8 +95,8 @@ error[XINI1102]: `client.port` expects `int`, found string `8080`
 ```
 
 Every diagnostic has a number, and every number has an
-[explanation](https://docs.splatgames.de/user/aether/xini/diagnostic-codes.html). In a file that holds a secret, the
-report names the place and leaves the text of the line out.
+[explanation](https://docs.splatgames.de/user/aether/xini/diagnostic-codes.html). In a file that mentions a
+secret and does not load, the report names the place and leaves the text of the line out.
 
 ## ✨ Why XINI
 

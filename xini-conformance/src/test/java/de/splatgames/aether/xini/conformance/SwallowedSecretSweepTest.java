@@ -1,0 +1,448 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.conformance;
+
+import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.xini.Xini;
+import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.cli.XiniMain;
+import de.splatgames.aether.xini.load.XiniLoadResult;
+import de.splatgames.aether.xini.load.XiniMemoryFiles;
+import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.xini.model.header.ScriptMode;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Sweeps broken files in which something left open before a {@code secret} modifier swallows it.
+ *
+ * <p>Each file is one combination of an opener, a modifier, a value holding the marker and a closer. The marker must
+ * not appear in any view of the diagnostics: the library, the command line and the editor analysis.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.1
+ */
+class SwallowedSecretSweepTest {
+
+    /**
+     * Name of the root in every load.
+     */
+    private static final String ROOT = "input.xini";
+
+    /**
+     * Name of the included file in the include sweep.
+     */
+    private static final String INCLUDED = "part";
+
+    /**
+     * Text placed before the modifier, by name. The first one opens nothing and is the comparison.
+     */
+    private static final Map<String, String> OPENERS = openers();
+
+    /**
+     * Modifier runs a reader takes for {@code secret}: written, misspelled, behind another word, and in full-width
+     * letters.
+     */
+    private static final List<String> MODIFIERS =
+            List.of("secret", "secert", "SECRET", "Sercet", "required secret", "requierd secert", "ecert",
+                    "\uFF53\uFF45\uFF43\uFF52\uFF45\uFF54");
+
+    /**
+     * Modifiers that count only in the place of a modifier: at the start of a line, behind other modifiers at most.
+     */
+    private static final Set<String> MISSPELLED = Set.of("secert", "Sercet", "requierd secert", "ecert");
+
+    /**
+     * Rest of the entry after its key.
+     */
+    private static final List<String> VALUES = List.of(
+            " = @",
+            " = \"@\"",
+            " = \"@",
+            " = '@'",
+            " = '@",
+            " = \"\"\"\n@\n\"\"\"",
+            " = '''\n@\n'''",
+            " = \"\"\"\n@",
+            ": int = \"@\"",
+            " = ${ \"@\" + }",
+            " = ${ @",
+            " = {@ = @",
+            " = [@, @",
+            " = \"\\q@\"",
+            " = \"\"\"\n@ @ = @\n@: @ = \"@\n\"\"\"",
+            " = \"\"\"\nport: @ = 5 # abc\"\"\"",
+            ": imt = \"@\"",
+            " @ @",
+            "\n@ @");
+
+    /**
+     * Text placed after the entry.
+     */
+    private static final List<String> CLOSERS = List.of(
+            "", "\"\"\"\n", "'''\n", "*/\n}\n", "}\n", "]\n", "\"\n", "x = \"\"\"\n\"\"\"\n[broken\n",
+            "x: int = \"\"\"\n");
+
+    /**
+     * Builds the openers in their reported order.
+     *
+     * @return openers by name
+     */
+    @NotNull
+    @Unmodifiable
+    private static Map<String, String> openers() {
+        final Map<String, String> openers = new LinkedHashMap<>();
+        openers.put("nothing", "");
+        openers.put("text block", "note = \"\"\"\nhello\n\n[db]\n");
+        openers.put("typed text block", "note: int = \"\"\"\nhello\n");
+        openers.put("text block on the line", "note = \"\"\" ");
+        openers.put("raw block", "note = '''\nhello\n\n[db]\n");
+        openers.put("typed raw block", "note: int = '''\nhello\n");
+        openers.put("quoted", "note = \"hello ");
+        openers.put("raw", "note = 'hello ");
+        openers.put("bare value", "note: int = hello ");
+        openers.put("template", "note = \"a ${ ");
+        openers.put("expression", "note = ${ 1 +\n");
+        openers.put("expression text", "note = ${ \"\n");
+        openers.put("map", "note = {\n");
+        openers.put("list", "note = [\n");
+        openers.put("list text", "note = [\"\"\"\n");
+        openers.put("header", "[db ");
+        openers.put("header line", "[db\n");
+        openers.put("quoted header", "[\"db ");
+        openers.put("quoted key", "\"note ");
+        openers.put("script", "script {\n");
+        openers.put("script comment", "script {\n/* open\n");
+        openers.put("script doc comment", "script {\n/** open\n");
+        openers.put("script text", "script {\nlet a = \"\"\"\n");
+        openers.put("script raw", "script {\nlet a = r#\"\n");
+        openers.put("comment", "# ");
+        openers.put("semicolon comment", "; ");
+        openers.put("condition", "#if (A\n");
+        openers.put("condition text", "#if A == \"");
+        openers.put("inactive", "#if NOPE\n");
+        openers.put("inactive text block", "#if NOPE\nnote = \"\"\"\n");
+        openers.put("include", "#include 'a ");
+        openers.put("define", "#define A \"");
+        openers.put("warning", "#warning ");
+        openers.put("error", "#error ");
+        openers.put("joined word", "x.");
+        openers.put("joined quote", "'x'");
+        openers.put("control", "\u0001");
+        openers.put("mark", "\uFEFF");
+        return openers;
+    }
+
+    @Test
+    @DisplayName("a failed load of a broken file shows no value of a swallowed secret in the library")
+    void libraryShowsNoSwallowedSecret() {
+        final Map<String, String> leaks = new TreeMap<>();
+        int shown = 0;
+        for (final Case item : cases()) {
+            final XiniLoadResult result = load(item.text());
+            shown += fails(result) ? 1 : 0;
+            if (fails(result) && diagnosticsLeak(result)) {
+                leaks.putIfAbsent(item.group(), item.name() + " " + result.codes());
+            }
+        }
+        assertThat(shown).as("failed loads").isGreaterThan(5_000);
+        assertThat(leaks).isEmpty();
+    }
+
+    @Test
+    @DisplayName("every view of a failed load hides the value of a swallowed secret")
+    void everyLibraryViewHidesASwallowedSecret() {
+        final Map<String, String> leaks = new TreeMap<>();
+        int failed = 0;
+        for (final Case item : cases()) {
+            if (!item.modifier().equals("secret") && !item.modifier().equals("requierd secert")) {
+                continue;
+            }
+            final XiniSource source = XiniSource.memory(XiniMemoryFiles.create().put(ROOT, item.text()), ROOT);
+            final XiniLoadResult result = Xini.tryLoad(source);
+            if (result.hasErrors()) {
+                failed++;
+                final List<String> views = new ArrayList<>(SecretViews.leaks(SecretViews.MARKER, result));
+                views.addAll(SecretViews.leaksOfLoad(SecretViews.MARKER, source));
+                if (!views.isEmpty()) {
+                    leaks.putIfAbsent(item.group(), item.name() + " " + views.getFirst());
+                }
+            }
+        }
+        assertThat(failed).as("failed loads").isGreaterThan(1_000);
+        assertThat(leaks).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an included XINI or INI file shows no value of a swallowed secret")
+    void includedFileShowsNoSwallowedSecret() {
+        final Map<String, String> leaks = new TreeMap<>();
+        for (final String extension : List.of(".xini", ".ini")) {
+            final String root = "#xini 1\n#include '" + INCLUDED + extension + "'\n";
+            for (final Case item : cases()) {
+                final String text = extension.equals(".ini") ? item.text().substring("#xini 1\n".length())
+                        : item.text();
+                final XiniLoadResult result = Xini.tryLoad(XiniSource.memory(
+                        XiniMemoryFiles.create().put(ROOT, root).put(INCLUDED + extension, text), ROOT));
+                if (fails(result) && diagnosticsLeak(result)) {
+                    leaks.putIfAbsent(extension + " " + item.group(), item.name() + " " + result.codes());
+                }
+            }
+        }
+        assertThat(leaks).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the command line prints no value of a swallowed secret as text or as JSON")
+    void commandLinePrintsNoSwallowedSecret(@TempDir @NotNull final Path directory) throws IOException {
+        final Map<String, String> leaks = new TreeMap<>();
+        int checked = 0;
+        for (final Case item : cases()) {
+            if (!item.modifier().equals("secret") || !fails(load(item.text()))) {
+                continue;
+            }
+            checked++;
+            Files.writeString(directory.resolve(ROOT), item.text());
+            for (final String form : List.of("human", "json")) {
+                final StringBuilder out = new StringBuilder();
+                final StringBuilder err = new StringBuilder();
+                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
+                final String text = out + "\n" + err;
+                assertThat(text).as(form + " " + item.name()).contains("XINI");
+                if (SecretViews.containsWindow(text, SecretViews.MARKER)) {
+                    leaks.putIfAbsent(form + " " + item.group(), item.name());
+                }
+            }
+        }
+        assertThat(checked).as("checked files").isGreaterThan(1_000);
+        assertThat(leaks).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the editor analysis publishes no value of a swallowed secret")
+    void editorPublishesNoSwallowedSecret() {
+        final Map<String, String> leaks = new TreeMap<>();
+        for (final Case item : cases()) {
+            if (!fails(load(item.text()))) {
+                continue;
+            }
+            try (EditorHost host = EditorHost.open("file:///" + ROOT, item.text())) {
+                for (final FileDiagnostic diagnostic : host.diagnostics()) {
+                    if (SecretViews.containsWindow(texts(diagnostic), SecretViews.MARKER)) {
+                        leaks.putIfAbsent(item.group(), item.name() + " " + diagnostic.diagnostic().code());
+                    }
+                }
+            }
+        }
+        assertThat(leaks).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a broken file with a word that is only similar keeps its full messages in every view")
+    void similarWordsKeepFullMessages(@TempDir @NotNull final Path directory) throws IOException {
+        for (final String line : List.of(
+                "secure = true",
+                "secure: bool = true",
+                "# secure connections only",
+                "mode = \"secure connections\"",
+                "client_secret = 1")) {
+            final String text = "#xini 1\n" + line + "\nport: hunter2 = 5\n";
+            final XiniLoadResult result = load(text);
+            assertThat(result.codes()).as(line).containsExactly("XINI1100");
+            assertThat(result.render()).as(line).contains("unknown type `hunter2`", "port: hunter2 = 5");
+
+            Files.writeString(directory.resolve(ROOT), text);
+            final StringBuilder out = new StringBuilder();
+            final StringBuilder err = new StringBuilder();
+            XiniMain.run(List.of("check", "--diagnostic-format", "human", ROOT), out, err, directory);
+            assertThat(out + "\n" + err).as(line).contains("unknown type `hunter2`", "port: hunter2 = 5");
+
+            try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
+                assertThat(host.diagnostics()).as(line)
+                        .anyMatch(item -> texts(item).contains("unknown type `hunter2`"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("positive control: the same files without a secret do show the marker")
+    void filesWithoutASecretShowTheMarker() {
+        int shown = 0;
+        for (final Case item : cases()) {
+            if (item.modifier().equals("secret")) {
+                shown += diagnosticsLeak(load(item.text().replace("secret ", ""))) ? 1 : 0;
+            }
+        }
+        assertThat(shown).isGreaterThan(1_000);
+    }
+
+    /**
+     * Builds every combination.
+     *
+     * @return named files in a fixed order
+     */
+    @NotNull
+    @Unmodifiable
+    private static List<Case> cases() {
+        final List<Case> cases = new ArrayList<>();
+        for (final Map.Entry<String, String> opener : OPENERS.entrySet()) {
+            for (final String modifier : MODIFIERS) {
+                if (MISSPELLED.contains(modifier) && !startsLine(opener.getValue())) {
+                    continue;
+                }
+                for (final String value : VALUES) {
+                    for (final String closer : CLOSERS) {
+                        final String text = "#xini 1\n" + opener.getValue() + modifier + " key"
+                                + value.replace("@", SecretViews.MARKER) + "\n" + closer;
+                        cases.add(new Case(opener.getKey(), modifier, escape(value) + " | " + escape(closer), text));
+                    }
+                }
+            }
+        }
+        return List.copyOf(cases);
+    }
+
+    /**
+     * Returns whether what follows an opener stands at the start of a line.
+     *
+     * @param opener text of the opener
+     * @return whether the opener shows nothing on the line it ends in
+     */
+    private static boolean startsLine(@NotNull final String opener) {
+        return opener.isEmpty() || opener.endsWith("\n") || opener.equals("\u0001") || opener.equals("\uFEFF");
+    }
+
+    /**
+     * Loads one text as the root, with scripts denied.
+     *
+     * @param text file text
+     * @return result of the load
+     */
+    @NotNull
+    private static XiniLoadResult load(@NotNull final String text) {
+        return Xini.loader().scripts(ScriptMode.DENY)
+                .tryLoad(XiniSource.memory(XiniMemoryFiles.create().put(ROOT, text), ROOT));
+    }
+
+    /**
+     * Returns whether a load failed, or reports the copy of a problem in a branch not taken, which counts the same.
+     *
+     * @param result load result
+     * @return whether its diagnostics must hide every value
+     */
+    private static boolean fails(@NotNull final XiniLoadResult result) {
+        return result.hasErrors() || result.codes().contains("XINI1716");
+    }
+
+    /**
+     * Writes a fragment on one line.
+     *
+     * @param fragment fragment of a generated file
+     * @return fragment with visible line breaks
+     */
+    @NotNull
+    private static String escape(@NotNull final String fragment) {
+        return fragment.replace("\n", "\\n");
+    }
+
+    /**
+     * Searches the rendering and the messages of a result, whether it failed or not.
+     *
+     * @param result load result
+     * @return whether a window of the marker appears
+     */
+    private static boolean diagnosticsLeak(@NotNull final XiniLoadResult result) {
+        if (SecretViews.containsWindow(result.render(), SecretViews.MARKER)) {
+            return true;
+        }
+        for (final XiniDiagnostic diagnostic : result.diagnostics()) {
+            if (SecretViews.containsWindow(diagnostic.message() + "\n" + diagnostic.render(), SecretViews.MARKER)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Joins every text of one editor diagnostic.
+     *
+     * @param item editor diagnostic
+     * @return message, label messages, notes and suggestions
+     */
+    @NotNull
+    private static String texts(@NotNull final FileDiagnostic item) {
+        final StringBuilder text = new StringBuilder(item.diagnostic().message().toPlainString());
+        for (final Label label : item.diagnostic().labels()) {
+            text.append('\n').append(label.message() == null ? "" : label.message().toPlainString());
+        }
+        for (final Note note : item.diagnostic().notes()) {
+            text.append('\n').append(note.message().toPlainString());
+        }
+        return text.append('\n').append(item.diagnostic().suggestions()).toString();
+    }
+
+    /**
+     * One generated file.
+     *
+     * @param opener name of the opener
+     * @param modifier written modifiers
+     * @param rest value and closer
+     * @param text file text
+     * @author Erik Pförtner
+     * @since 0.1.1
+     */
+    private record Case(@NotNull String opener, @NotNull String modifier, @NotNull String rest,
+                        @NotNull String text) {
+
+        /**
+         * Returns the group a leak is reported under.
+         *
+         * @return opener and modifier
+         */
+        @NotNull
+        private String group() {
+            return this.opener + " | " + this.modifier;
+        }
+
+        /**
+         * Returns the full name of the combination.
+         *
+         * @return opener, modifier, value and closer
+         */
+        @NotNull
+        private String name() {
+            return this.group() + " | " + this.rest;
+        }
+    }
+}

@@ -77,14 +77,22 @@ final class SecretMarkerTest {
 
     /**
      * Summary cases: the root text, optionally followed by the text of {@link #INCLUDED}. Each one writes a secret
-     * and has an error whose message would quote {@link #WINDOWED} without the {@code secret} modifier.
+     * and has an error. Without the {@code secret} modifier the cases from {@link #FIRST_CONTROL} on quote
+     * {@link #WINDOWED}; the ones before it then have an unknown modifier, which is a summary as well.
      */
     @NotNull
     private static final List<List<String>> SUMMARY_CASES = List.of(
             List.of("#xini 1\nsecret k \"" + WINDOWED + "\"\n"),
             List.of("#xini 1\nsecret k = \"a\r" + WINDOWED + "\"\n"),
             List.of("#xini 1\n#include 'b.xini'\n[db]\npw = \"a\r" + WINDOWED + "\"\n", "#xini 1\nsecret [db]\n"),
-            List.of("#xini 1\n#scripts allow\nsecret k = ${ " + WINDOWED + " }\n"));
+            List.of("#xini 1\n#scripts allow\nsecret k = ${ " + WINDOWED + " }\n"),
+            List.of("#xini 1\nsecret k: " + WINDOWED + " = 1\n"),
+            List.of("#xini 1\n#include 'b.xini'\n[db]\npw: " + WINDOWED + " = 1\n", "#xini 1\nsecret [db]\n"));
+
+    /**
+     * Index of the first of the {@link #SUMMARY_CASES} that quotes the marker without {@code secret}.
+     */
+    private static final int FIRST_CONTROL = 3;
 
     /**
      * A computed value that reads a secret key and is not secret itself, which the script check reports with the
@@ -167,7 +175,7 @@ final class SecretMarkerTest {
     @Test
     @DisplayName("without secret the summary cases quote the marker")
     void summaryCasesQuoteTheMarkerWithoutSecret() {
-        for (final List<String> files : SUMMARY_CASES) {
+        for (final List<String> files : SUMMARY_CASES.subList(FIRST_CONTROL, SUMMARY_CASES.size())) {
             final List<String> open = new ArrayList<>(files.size());
             for (final String text : files) {
                 open.add(text.replace("secret ", ""));
@@ -246,7 +254,7 @@ final class SecretMarkerTest {
     @DisplayName("a secret in the root summarises the included file's errors in the root's check only")
     void secretOfTheRootSummarisesOnlyTheRootsCheck() {
         final String root = "#xini 1\n#include 'b.xini'\nsecret other = 1\n";
-        final String included = "#xini 1\nk = \"a\r" + WINDOWED + "\"\n";
+        final String included = "#xini 1\nk: " + WINDOWED + " = 1\n";
         final MapFileLoader loader = new MapFileLoader().put(INCLUDED, included);
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, root, XiniLanguageFeatures.create(), loader)) {
             final List<FileDiagnostic> viaRoot = fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE);
