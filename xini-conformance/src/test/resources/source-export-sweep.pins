@@ -100,12 +100,25 @@ refused security/modes/request-silent-host-text	XINI4102
 refused security/modes/request-text-host-deny	XINI4102
 refused security/modes/request-text-host-silent	XINI4102
 refused security/secrets/audit-secret-host-call	XINI4102
+refused security/secrets/commented-bracket-warning	XINI4102
+refused security/secrets/commented-first-line-warning	XINI4102
 refused security/secrets/computed-secret	XINI4102
 refused security/secrets/computed-secret-text-mode	XINI4102
 refused security/secrets/dynamic-read-fails	XINI4102
+refused security/secrets/swallowed-annotation-warning	XINI4102
+refused security/secrets/swallowed-behind-comment-warning	XINI4102
+refused security/secrets/swallowed-behind-modifier-warning	XINI4102
+refused security/secrets/swallowed-behind-separator-warning	XINI4102
+refused security/secrets/swallowed-behind-value-warning	XINI4102
+refused security/secrets/swallowed-entry-warning	XINI4102
+refused security/secrets/swallowed-in-bare-value-warning	XINI4102
+refused security/secrets/swallowed-in-script-warning	XINI4102
+refused security/secrets/swallowed-map-warning	XINI4102
+refused security/secrets/swallowed-section-warning	XINI4102
+refused security/secrets/warning-healthy	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 689
+skipped load-errors 729
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit

@@ -1,1 +1,2 @@
 mem:/input.xini:2:1: error[XINI0050]: reserved `@` annotation
+note: some messages are shortened, because this file may contain a secret

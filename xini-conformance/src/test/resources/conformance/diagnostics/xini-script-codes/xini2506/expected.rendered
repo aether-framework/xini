@@ -1,1 +1,2 @@
-mem:/input.xini:4:8: error[XINI2506]: script that hides a secret it reads
+mem:/input.xini:4:1: error[XINI2506]: script that hides a secret it reads
+note: some messages are shortened, because this file may contain a secret

@@ -60,7 +60,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>A load that may contain a secret is shown shortened: {@link SecretSummaries#summarise} names the failed loads,
  * {@link SecretHits#shortensWarnings()} the others. Then {@link #project} is the only way from a diagnostic to a view,
  * and it gives the summary of its code, or, where it is certain that a message quotes no secret, that message and its
- * masked line. The library facade and the language server both ask this class, so a file never
+ * masked line. The library facade and the language server both ask here, so a file never
  * shows more in one of them.
  *
  * <p>A summary has a position, but one that tells nothing about a text in front of it. The column stays when only
