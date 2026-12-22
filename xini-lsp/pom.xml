@@ -64,6 +64,10 @@
         </dependency>
         <dependency>
             <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-json</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
             <artifactId>aether-nodes-lsp</artifactId>
         </dependency>
         <dependency>
