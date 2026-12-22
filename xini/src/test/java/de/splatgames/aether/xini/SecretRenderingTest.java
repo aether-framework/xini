@@ -238,7 +238,7 @@ class SecretRenderingTest {
     void ordinaryClientSecretKeyDoesNotSelectSummaryOnly() {
         final String marker = "visible-data";
         final XiniLoadResult result = Xini.tryLoad(XiniSource.text("ordinary.xini",
-                "#xini 1\nclient_secret " + marker + "\n"));
+                "#xini 1\nclient_secret: int = " + marker + "\n"));
         assertAll(
                 () -> assertThat(result.hasErrors()).isTrue(),
                 () -> assertThat(result.render()).contains(marker),

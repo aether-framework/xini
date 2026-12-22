@@ -70,14 +70,15 @@ import java.util.Set;
  * <p>Five things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
  * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
  * of the host that will load the file, and a configuration is not wrong because the editor lacks them; symbols set in
- * the editor settings (see {@link EditorSymbols}) are seen. When the load writes a {@code secret} and one of the
- * diagnostics of the check fails it, hidden ones included, every shown diagnostic of the check is published in the
- * summary form of {@link SecretSummaries}, the rule the library applies when it renders such a load, because a message
- * can quote secret text that no mask of the source covers. The body of every branch not taken in the root document is
- * one {@code XINI7200} hint tagged {@link DiagnosticTag#UNNECESSARY}, which clients grey. A name in the root document
- * that nothing uses is greyed by one {@code XINI7202} hint with the same tag, unless the document has an error or the
- * check is summarised. And one check publishes at most {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first,
- * followed by one {@code XINI7201} at the start of the root that counts the rest, over every file of the check.
+ * the editor settings (see {@link EditorSymbols}) are seen. When one of the diagnostics of the check fails it, hidden
+ * ones included, and a file of the load holds the word {@code secret} or one close to it, or a modifier is unknown or
+ * reserved, every shown diagnostic of the check is published in the summary form of {@link SecretSummaries}, the rule
+ * the library applies when it renders such a load, because a message can quote secret text that no mask of the source
+ * covers. The body of every branch not taken in the root document is one {@code XINI7200} hint tagged
+ * {@link DiagnosticTag#UNNECESSARY}, which clients grey. A name in the root document that nothing uses is greyed by one
+ * {@code XINI7202} hint with the same tag, unless the document has an error or the check is summarised. And one check
+ * publishes at most {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first, followed by one {@code XINI7201} at
+ * the start of the root that counts the rest, over every file of the check.
  *
  * <p>Each open file is checked as its own root: a {@code secret} written by a root summarises the diagnostics of that
  * root's check, but not the check of an included file that is open too, which publishes what a load of that file alone
@@ -342,7 +343,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
     }
 
     /**
-     * Returns one diagnostic of a check that writes a secret and fails, in summary form.
+     * Returns one diagnostic of a failed check that may hold a secret, in summary form.
      *
      * <p>A coded diagnostic gets the form the library gives it when it renders such a load. An uncoded one, a defect
      * report of the framework, keeps only its severity, its label spans and a fixed message.

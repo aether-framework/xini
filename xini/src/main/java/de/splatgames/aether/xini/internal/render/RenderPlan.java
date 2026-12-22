@@ -73,13 +73,11 @@ import java.util.Set;
 /**
  * Selects and retains the safe rendering strategy for one completed load.
  *
- * <p>Ordinary loads use annotated human rendering against the real source map. A failed load that contains a token
- * registered as the {@code secret} modifier, or an unknown modifier that the parser matches to {@code secret}, uses
- * fixed code summaries and never renders source lines. The same unknown modifier in an inactive branch uses compact
- * rendering: it may hold a secret intended for another condition even though it does not define one in this load. A
- * successful secret-bearing load uses a masked map with equivalent coordinates only for a one-file graph when masking
- * can be proven complete. A multi-file graph uses short rendering until every effective secret definition has a common
- * masking proof. Plans are immutable and thread-safe.
+ * <p>Ordinary loads use annotated human rendering against the real source map. A failed load whose files hold the
+ * word {@code secret} or one close to it, or which reports an unknown modifier or a reserved annotation, uses fixed
+ * code summaries and never renders source lines. A successful secret-bearing load uses a masked map with equivalent
+ * coordinates only for a one-file graph when masking can be proven complete. A multi-file graph uses short rendering
+ * until every effective secret definition has a common masking proof. Plans are immutable and thread-safe.
  *
  * <p>Whether a load writes a secret, whether it counts as failed and what a summary looks like is decided by
  * {@link SecretSummaries}, the same rule the language server applies to the diagnostics it publishes.
@@ -203,11 +201,11 @@ public final class RenderPlan {
         Objects.requireNonNull(cancellation, "cancellation");
         final SourceMap real = graph.sources();
         final List<XiniDocument> documents = graph.documents();
+        if (SecretSummaries.summarise(graph, diagnostics, cancellation)) {
+            return new RenderPlan(Mode.SUMMARY, real, null, true);
+        }
         if (!SecretSummaries.writtenSecret(graph, diagnostics, cancellation)) {
             return new RenderPlan(Mode.HUMAN, real, real, false);
-        }
-        if (SecretSummaries.fails(diagnostics)) {
-            return new RenderPlan(Mode.SUMMARY, real, null, true);
         }
         if (SecretSummaries.matchesSecretModifier(diagnostics)) {
             return new RenderPlan(Mode.SHORT, real, null, true);

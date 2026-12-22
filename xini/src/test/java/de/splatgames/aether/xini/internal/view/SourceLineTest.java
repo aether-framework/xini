@@ -58,15 +58,15 @@ class SourceLineTest {
     @DisplayName("an ordinary load returns the real line without its terminator")
     void ordinaryLoadReturnsRealLine() {
         final XiniDiagnostic lf = first(Xini.tryLoad(XiniSource.text(
-                "plain.xini", "#xini 1\nclient_secret visible-data\n")));
+                "plain.xini", "#xini 1\nclient_secret: int = visible-data\n")));
         final XiniDiagnostic crlf = first(Xini.tryLoad(XiniSource.text(
-                "crlf.xini", "#xini 1\r\nclient_secret visible-data\r\n")));
+                "crlf.xini", "#xini 1\r\nclient_secret: int = visible-data\r\n")));
         assertAll(
                 () -> assertThat(lf.line()).isEqualTo(2),
-                () -> assertThat(lf.sourceLine()).isEqualTo("client_secret visible-data"),
-                () -> assertThat(lf.render()).contains("client_secret visible-data"),
+                () -> assertThat(lf.sourceLine()).isEqualTo("client_secret: int = visible-data"),
+                () -> assertThat(lf.render()).contains("client_secret: int = visible-data"),
                 () -> assertThat(crlf.line()).isEqualTo(2),
-                () -> assertThat(crlf.sourceLine()).isEqualTo("client_secret visible-data"));
+                () -> assertThat(crlf.sourceLine()).isEqualTo("client_secret: int = visible-data"));
     }
 
     @Test
@@ -107,7 +107,7 @@ class SourceLineTest {
         final XiniLoadResult result = Xini.tryLoad(XiniSource.text(
                 "residue.xini", "#xini 1\nsecret k \"hunter2\"\n"));
         final XiniLoadResult control = Xini.tryLoad(XiniSource.text(
-                "control.xini", "#xini 1\nk \"hunter2\"\n"));
+                "control.xini", "#xini 1\nk = \"hunter2\n"));
         assertAll(
                 () -> assertThat(result.hasErrors()).isTrue(),
                 () -> assertThat(result.diagnostics()).anyMatch(diagnostic -> diagnostic.line() > 0),

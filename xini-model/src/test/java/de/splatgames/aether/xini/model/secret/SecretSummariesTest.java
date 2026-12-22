@@ -34,8 +34,12 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -65,6 +69,122 @@ final class SecretSummariesTest {
         final Checked open = check("#xini 1\npw = \"x\"\nk = \"open\n");
         assertThat(SecretSummaries.writtenSecret(open.graph(), open.diagnostics(), Cancellation.NONE)).isFalse();
         assertThat(SecretSummaries.summarise(open.graph(), open.diagnostics(), Cancellation.NONE)).isFalse();
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("a failed load that mentions secret or a near miss anywhere is summarised")
+    @ValueSource(strings = {
+            "note = \"\"\"\nsecret key = \"\"\"\nhidden\n\"\"\"\n",
+            "note = \"\"\"\nrequired secret key = \"\"\"\nport: hidden = 5 # abc\"\"\"\n",
+            "note = '''\nSECRET key = \"hidden\"\n'''\nk = \"open\n",
+            "note = \"\"\"\n  secert key = 1\n",
+            "note = \"\"\"\necert key = 1\n",
+            "note = \"\"\"\nsecert [db]\n",
+            "note = \"\"\"\nsecert \"my key\" = 1\n",
+            "note = \"\"\"\r\nfinal requierd secert key = 1\n",
+            "note = \"\"\"\ndeprecated(\"use b (old)\") secert key = 1\n",
+            "[se\uFF43ret\nk = 1\n",
+            "note = \"se\u200Bcret key\nk = 1\n",
+            "note = \"\uFF53\uFF45\uFF43\uFF52\uFF45\uFF54 key\nk = 1\n",
+            "# a secret comes later\nk = \"open\n",
+            "k = \"open\n# secret",
+            "n = \"\"\" secrt key = 1\n",
+            "note = \"\"\"\nhello\u2028secrt key = 1\n",
+            "note = \"\"\"\n[secrt db]\n",
+            "key: secrt = \"open\n",
+            "m = { a = 1, secrt k: imt = 1 }\n",
+            "k = \"open\n# @secrt",
+            "k = \"open\n# SECRT2",
+            "k = \"open\n# x.se_cret",
+            "k = \"open\n# secure_",
+            "k = \"open\n# secures",
+            "k = \"open\n# secrecy",
+            "k = \"open\n# s\u0000e\u0000c\u0000r\u0000e\u0000t\u0000 ",
+            "k = \"open\n# secret\u200Bpassword",
+            "k = \"open\n# secret\u0301password",
+            "k = \"open\n# sec\uFFFDret",
+            "k = \"open\n# regret"})
+    void failedLoadThatMentionsASecretIsSummarised(@NotNull final String text) {
+        final Checked checked = check("#xini 1\n" + text);
+        assertThat(SecretSummaries.fails(checked.diagnostics())).isTrue();
+        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("a load with an unknown modifier is summarised, whatever the word is")
+    @ValueSource(strings = {
+            "ecert key: imt = \"hidden\"\n",
+            "hidden key = 1\n",
+            "#if false\nhidden key = 1\n#endif\n",
+            "socket key: imt = \"hidden\"\n",
+            "@sensitive password = \"hidden\"\n",
+            "#if false\n@sensitive password = \"hidden\"\n#endif\n"})
+    void unknownModifierIsSummarised(@NotNull final String text) {
+        final Checked checked = check("#xini 1\n" + text);
+        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("a failed load without a word close to the modifier keeps its messages")
+    @ValueSource(strings = {
+            "server = 1\nselect = 2\ndirect = 3\nsection = 4\n",
+            "client_secret = 1\n",
+            "secure = true\n",
+            "secure: bool = true\n",
+            "secure=true\n",
+            "# keep it secure at all times\n",
+            "# secure connections only\n",
+            "# Secure and SECURE\n",
+            "[socket]\n",
+            "socket = 1\n",
+            "SOCKET = 1\n",
+            "secured = true\n",
+            "mode = \"\uFF53\uFF45\uFF43\uFF55\uFF52\uFF45\"\n",
+            "mode = \"secure connections\"\n",
+            "note = \"\"\"\nmake it secure now\nsecure\nsecure = true\n\"\"\"\n"})
+    void failedLoadWithoutTheWordKeepsItsMessages(@NotNull final String text) {
+        final Checked checked = check("#xini 1\n" + text + "k = \"open\n");
+        assertThat(SecretSummaries.fails(checked.diagnostics())).isTrue();
+        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("a load without an error keeps its messages when it only mentions the word")
+    @ValueSource(strings = {
+            "# this secret is only mentioned\nk = 1\n",
+            "note = \"\"\"\nsecret key = 1\n\"\"\"\n"})
+    void loadWithoutAnErrorKeepsItsMessages(@NotNull final String text) {
+        final Checked checked = check("#xini 1\n" + text);
+        assertThat(SecretSummaries.fails(checked.diagnostics())).isFalse();
+        assertThat(SecretSummaries.writtenSecret(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
+        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a long text of near misses is read once: twice the text polls cancellation twice as often")
+    void searchGrowsWithTheText() {
+        final int small = polls(32_000);
+        final int large = polls(64_000);
+        assertThat(small).isBetween(8, 20);
+        assertThat(large - small).isBetween(7, 9);
+    }
+
+    /**
+     * Counts the cancellation polls of the decision for a failed load whose one comment holds many words that are
+     * nearly close to the modifier. 64 000 words are just below 1 MiB, the most a file may hold by default.
+     *
+     * @param words number of words of 16 characters
+     * @return polls of the decision
+     */
+    private static int polls(final int words) {
+        final Checked checked = check("#xini 1\nk = \"open\n# " + "serverr regrett ".repeat(words));
+        final AtomicInteger polls = new AtomicInteger();
+        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), () -> {
+            polls.incrementAndGet();
+            return false;
+        })).isFalse();
+        return polls.get();
     }
 
     @Test
