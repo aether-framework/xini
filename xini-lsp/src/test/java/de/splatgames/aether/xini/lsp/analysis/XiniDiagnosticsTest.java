@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.ide.IdeLimits;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.diagnostics.RelatedLocation;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
@@ -357,6 +358,60 @@ final class XiniDiagnosticsTest {
             assertThat(error.range().start().character()).isEqualTo(11);
             assertThat(client.shutdownAndExit()).isZero();
         }
+    }
+
+    /**
+     * Verifies that a mistake of an included file reads the same from the including file as from the file itself, so
+     * that the host shows it once.
+     */
+    @Test
+    @DisplayName("an included file's mistake reads the same from the including file as from the file itself")
+    void includedMistakeReadsTheSame() {
+        final String below = "#xini 1.1\n#scripts allow\nopen x = ${ 1 }\n";
+        final String middle = "#xini 1.1\n#include 'c.xini'\nx = 2\n";
+        final MapFileLoader disk = new MapFileLoader().put("file:///w/b.xini", middle)
+                .put("file:///w/c.xini", below);
+        try (XiniAnalysis above = XiniAnalysis.open(ROOT, "#xini 1.1\n#include 'b.xini'\n",
+                XiniLanguageFeatures.create(), disk);
+             XiniAnalysis itself = XiniAnalysis.open("file:///w/b.xini", middle, XiniLanguageFeatures.create(),
+                     disk)) {
+            final FileDiagnostic seen = only(diagnostics(above));
+            final FileDiagnostic own = only(diagnostics(itself));
+
+            assertThat(code(seen)).isEqualTo(code(own)).isEqualTo("XINI1602");
+            assertThat(seen.range()).isEqualTo(own.range());
+            assertThat(shown(seen)).isEqualTo(shown(own)).contains("note: file:///w/c.xini is included from here");
+        }
+    }
+
+    /**
+     * Verifies that a mistake that only the including file causes is still reported, with what leads to it.
+     */
+    @Test
+    @DisplayName("a mistake that only the including file causes stays in the file it shows in")
+    void includingFileIsTheCause() {
+        final MapFileLoader disk = new MapFileLoader()
+                .put("file:///w/b.xini", "#xini 1.1\nx = 2\n")
+                .put("file:///w/c.xini", "#xini 1.1\n#scripts allow\nopen x = ${ 1 }\n");
+        try (XiniAnalysis above = XiniAnalysis.open(ROOT, "#xini 1.1\n#include 'c.xini'\n#include 'b.xini'\n",
+                XiniLanguageFeatures.create(), disk)) {
+            final FileDiagnostic seen = only(diagnostics(above));
+
+            assertThat(code(seen)).isEqualTo("XINI1602");
+            assertThat(shown(seen)).contains("note: file:///w/c.xini is included from here")
+                    .noneMatch(text -> text.endsWith("b.xini is included from here"));
+        }
+    }
+
+    /**
+     * Returns the texts a client shows beside a diagnostic.
+     *
+     * @param item mapped diagnostic
+     * @return the messages of the related places
+     */
+    @NotNull
+    private static List<String> shown(@NotNull final FileDiagnostic item) {
+        return item.related().stream().map(RelatedLocation::message).toList();
     }
 
     /**

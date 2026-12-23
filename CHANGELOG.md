@@ -214,6 +214,8 @@ change what is marked experimental; each such change is listed here with the ste
 - `FileEntries.isConditional` no longer refuses a key that stands behind a list with an unresolved unit.
 - `function(path)` on a key whose signature holds a type that cannot cross to Java, such as a function type or a tuple,
   throws a `XiniTypeException` with `XINI5006` instead of an `IllegalArgumentException`.
+- The editors showed a mistake of an included file twice while the including file was open, once with a second
+  "is included from here".
 
 ### 🔄 Changed
 

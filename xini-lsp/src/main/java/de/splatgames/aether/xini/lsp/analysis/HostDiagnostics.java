@@ -22,6 +22,10 @@ import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.load.XiniSourceGraph;
+import de.splatgames.aether.xini.model.source.XiniFileImage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,6 +41,10 @@ import java.util.Objects;
  * secondary label that cannot be translated is dropped. When the anchor cannot be translated the diagnostic loses all
  * labels: a diagnostic with labels needs a primary one, and the host places a locationless diagnostic at the start of
  * the requested file. Notes keep their kind and message and keep only their translated labels.
+ *
+ * <p>A note that names an include above the file of the anchor is dropped: a check of that file alone does not have it,
+ * and the host shows a mistake once only when both checks say the same about it. An include between other files keeps
+ * its note, also when the including file is what causes the mistake.
  *
  * <p>A suggestion is kept when {@link XiniEditorLoad#hostSuggestion(Suggestion)} finds the exact place of each of its
  * edits, and dropped as a whole otherwise. {@link XiniQuickFixes} decides which quick fix it becomes. Trace frames and
@@ -80,7 +88,11 @@ final class HostDiagnostics {
                 }
             }
         }
+        final List<Span> above = anchor == null ? List.of() : includesAbove(anchor, load);
         for (final Note note : diagnostic.notes()) {
+            if (note.isLocated() && note.labels().stream().allMatch(label -> above.contains(label.span()))) {
+                continue;
+            }
             final List<Label> labels = new ArrayList<>(note.labels().size());
             for (final Label label : note.labels()) {
                 final Label translated = translate(label, load);
@@ -100,6 +112,32 @@ final class HostDiagnostics {
             Objects.requireNonNull(builder.tag(tag), "builder");
         }
         return builder.build();
+    }
+
+    /**
+     * Returns the include directives through which the load entered the file of a span, from that file up to the root.
+     *
+     * @param span a span of the load's source map
+     * @param load the load
+     * @return the directives, none for the root and for a span of no loaded file
+     * @since 0.2.0
+     */
+    @NotNull
+    private static List<Span> includesAbove(@NotNull final Span span, @NotNull final XiniEditorLoad load) {
+        final XiniSourceGraph graph = load.graph();
+        final List<Span> directives = new ArrayList<>();
+        for (final XiniDocument document : graph.documents()) {
+            final XiniFileImage image = document.image();
+            if (image != null && document.unit().id().equals(span.unit())) {
+                IncludeEdgeInfo edge = graph.enteredBy(image.resource());
+                while (edge != null) {
+                    directives.add(edge.directive());
+                    edge = graph.enteredBy(edge.includer());
+                }
+                break;
+            }
+        }
+        return directives;
     }
 
     /**
