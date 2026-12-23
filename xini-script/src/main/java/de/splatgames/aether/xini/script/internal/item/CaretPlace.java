@@ -46,16 +46,18 @@ record CaretPlace(@NotNull Span caret, @Nullable Span value, @Nullable Span memb
      * Finds the nodes around the token at the caret.
      *
      * @param anchor the token
+     * @param behind whether the caret stands behind the token instead of writing it, so that only the call around it
+     *               and the locals there are asked for
      * @return the place
      */
     @NotNull
-    static CaretPlace of(@NotNull final SyntaxToken anchor) {
+    static CaretPlace of(@NotNull final SyntaxToken anchor, final boolean behind) {
         final SyntaxNode parent = Objects.requireNonNull(anchor.parent(), "parent");
         final XiniKind kind = XiniKind.of(parent.kind());
         SyntaxNode value = null;
         Span member = null;
         SyntaxNode receiver = null;
-        switch (kind) {
+        switch (behind ? XiniKind.ERROR : kind) {
             case NAME_EXPR, ANCHOR_EXPR, LITERAL_EXPR, NAME_PATTERN, BINDING_PATTERN, LITERAL_PATTERN ->
                     value = parent;
             case FIELD_EXPR, METHOD_CALL_EXPR -> {
