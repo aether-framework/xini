@@ -131,6 +131,7 @@ public final class CaretRecorder {
      * @param solver the type solver
      * @param visible the locals
      * @param rules the effect rules
+     * @throws NullPointerException if an argument is {@code null}
      */
     void attach(@NotNull final Inference solver, @NotNull final LocalScopes visible,
                 @NotNull final EffectChecker rules) {
@@ -181,6 +182,7 @@ public final class CaretRecorder {
      *
      * @param span span of the call
      * @param called what is called
+     * @throws NullPointerException if {@code called} is {@code null} and the caret is in the call
      */
     void callee(@NotNull final Span span, @NotNull final CaretTypes.Callee called) {
         if (span.equals(this.call)) {

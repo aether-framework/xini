@@ -183,6 +183,15 @@ class CaretPlacesTest {
     }
 
     @Test
+    @DisplayName("a caret behind a chain of thousands of operators ends without an exception")
+    void longChain() {
+        assertThat(file("#xini 1\n#scripts allow\nv = ${ let a = 1; " + "a + ".repeat(20_000) + "a.¦ }\n"))
+                .isNotNull();
+        assertThat(file("#xini 1\n#scripts allow\nv = ${ let a = 1; a" + ".abs()".repeat(20_000) + ".¦ }\n"))
+                .isNotNull();
+    }
+
+    @Test
     @DisplayName("a body beyond the limit of an answer ends in time")
     void hugeBody() {
         final StringBuilder text = new StringBuilder("#xini 1\n#scripts allow\nv = ${ let a = 1;\n");

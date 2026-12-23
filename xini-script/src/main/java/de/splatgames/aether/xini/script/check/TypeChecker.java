@@ -412,6 +412,8 @@ public final class TypeChecker {
      * @param declaration the function's syntax
      * @param first whether the caller knows that the signature belongs to the declaration
      * @return the checked function
+     * @throws NullPointerException if a symbol or a declaration is missing
+     * @throws IllegalArgumentException if {@code function} is not an {@code fn} item or belongs to another file
      */
     @NotNull
     private HirFunction function(@NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration,

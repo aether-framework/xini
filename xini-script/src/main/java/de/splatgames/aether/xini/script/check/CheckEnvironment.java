@@ -148,6 +148,7 @@ public final class CheckEnvironment {
      * @param minor minor version of the language that the file uses
      * @param modules the name of the module of a file, or {@code null} for a file without one
      * @param allowances tells whether an item around a place of the file silences a lint
+     * @param caret collector of what is known at a caret, or {@code null} for an ordinary check
      */
     private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
