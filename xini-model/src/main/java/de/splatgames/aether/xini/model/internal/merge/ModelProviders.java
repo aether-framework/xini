@@ -587,7 +587,7 @@ public final class ModelProviders {
                     final TypeAnnotations.Resolution resolution = TypeAnnotations.resolve(
                             declaration.typeRef(), Objects.requireNonNull(quantities, "quantities"), modules,
                             resolver, exported, Objects.requireNonNull(declaration.typeSpan(), "typeSpan"),
-                            context.diagnostics(), MAX_FORWARDED - reports);
+                            document.text(), context.diagnostics(), MAX_FORWARDED - reports);
                     reports += resolution.reports();
                     resolved = resolution.type();
                     resolvedQuantity = resolution.quantity();

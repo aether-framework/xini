@@ -16,16 +16,21 @@
 
 package de.splatgames.aether.xini.syntax.diagnostic;
 
+import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.SuggestionStyle;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.source.Span;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Builds the changes that diagnostics carry for tools, with a title that says in the imperative what is changed.
@@ -43,6 +48,15 @@ public final class TextFixes {
      * Longest title, in UTF-16 units.
      */
     public static final int MAX_TITLE = 120;
+
+    /**
+     * Most changes that one report offers for a wrong name.
+     */
+    public static final int MAX_CHANGES = 2;
+    /**
+     * Largest limit that {@link EditDistance#distance} takes.
+     */
+    private static final int MAX_DISTANCE = 256;
 
     /**
      * Prevents construction of the static helper.
@@ -77,6 +91,105 @@ public final class TextFixes {
     @NotNull
     public static Suggestion likely(@NotNull final String title, @NotNull final TextEdit... edits) {
         return fix(title, Applicability.MAYBE_INCORRECT, edits);
+    }
+
+    /**
+     * Builds a change for each text that can stand in place of a wrong name. Each is a guess, so a person has to
+     * choose.
+     *
+     * @param span the span of the wrong name
+     * @param texts the texts, equally likely
+     * @return the changes; none for more than {@value #MAX_CHANGES} texts, because each would most likely be wrong
+     * @throws NullPointerException if an argument or a text is {@code null}
+     */
+    @NotNull
+    public static List<Suggestion> changes(@NotNull final Span span, @NotNull final List<String> texts) {
+        Objects.requireNonNull(span, "span");
+        return texts.size() > MAX_CHANGES ? List.of() : texts.stream().map(text ->
+                likely("Change to `" + text + "`", TextEdit.replace(span, text))).toList();
+    }
+
+    /**
+     * Finds the candidates that are equally close to a wrong name, none of them closer than another.
+     *
+     * @param name the wrong name
+     * @param candidates the names that are correct there, the most likely ones first
+     * @return the closest candidates in their order, the one that {@link EditDistance#bestMatch} finds first; empty
+     *         when none is close
+     * @throws NullPointerException if an argument or a candidate is {@code null}
+     */
+    @NotNull
+    public static List<String> nearest(@NotNull final String name, @NotNull final Collection<String> candidates) {
+        final String best = EditDistance.bestMatch(name, candidates);
+        if (best == null) {
+            return List.of();
+        }
+        final int limit = Math.min(Math.max(name.length(), 3) / 3, MAX_DISTANCE);
+        final int distance = distance(name, best, limit);
+        final Set<String> nearest = new LinkedHashSet<>();
+        nearest.add(best);
+        for (final String candidate : candidates) {
+            // beyond the limit only the same words in another order are close
+            if (distance(name, candidate, limit) == distance
+                    && (distance <= limit || EditDistance.bestMatch(name, List.of(candidate)) != null)) {
+                nearest.add(candidate);
+            }
+        }
+        return List.copyOf(nearest);
+    }
+
+    /**
+     * Measures how far a candidate is from a name.
+     *
+     * @param name the wrong name
+     * @param candidate the candidate
+     * @param limit the largest distance of a typing mistake
+     * @return zero for a name that differs in its case only, otherwise the distance, at most one more than the limit
+     */
+    private static int distance(@NotNull final String name, @NotNull final String candidate, final int limit) {
+        return candidate.equalsIgnoreCase(name) ? 0 : EditDistance.distance(name, candidate, limit);
+    }
+
+    /**
+     * Finds the characters that end a line, so that a new line ends like the lines around it.
+     *
+     * @param text the text of the file
+     * @param offset a place in the text
+     * @return the end of the line that holds the place, that of the line before if it is the last line without an end,
+     *         and a line feed for a text of one line
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws IndexOutOfBoundsException if {@code offset} is outside of the text
+     */
+    @NotNull
+    public static String terminatorAt(@NotNull final String text, final int offset) {
+        Objects.checkIndex(offset, Objects.requireNonNull(text, "text").length() + 1);
+        int end = lineEnd(text, offset);
+        if (end == text.length()) {
+            end = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r'));
+            if (end < 0) {
+                return "\n";
+            }
+            if (end > 0 && text.charAt(end) == '\n' && text.charAt(end - 1) == '\r') {
+                end--;
+            }
+        }
+        return text.startsWith("\r\n", end) ? "\r\n" : text.substring(end, end + 1);
+    }
+
+    /**
+     * Finds the end of a line.
+     *
+     * @param text the text of the file
+     * @param offset a place in the text
+     * @return the offset of the line break behind the place, or the length of the text
+     * @throws NullPointerException if {@code text} is {@code null}
+     */
+    public static int lineEnd(@NotNull final String text, final int offset) {
+        int end = offset;
+        while (end < text.length() && text.charAt(end) != '\n' && text.charAt(end) != '\r') {
+            end++;
+        }
+        return end;
     }
 
     /**

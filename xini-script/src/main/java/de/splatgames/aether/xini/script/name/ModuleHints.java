@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.analysis.scope.Scope;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,8 +29,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Finds the module that a name, or a mistyped module name, was meant to come from.
@@ -68,33 +71,38 @@ public final class ModuleHints {
     }
 
     /**
-     * Finds the module whose export an import would bring into the file under its own name.
+     * Finds the import that would bring a missing name into the file under its own name.
      *
      * <p>Nothing is offered for a name that a rejected import was to bring: the report of that import already names the
      * mistake, and a second import of the name would be an error.
      *
      * @param scopes scopes of the load
      * @param file the file that lacks the name
+     * @param span the span of the missing name, in that file
      * @param need the name and what it has to be
-     * @return {@code module::Name} of the first such module by name, or {@code null} when there is none or the file has
-     *         something else with this name, beside which an import is an error
+     * @param site gives the place for the import; asked only when there is something to import
+     * @return the import from the first such module by name, with one change for each module; it is certain when only
+     *         one module has the name, and {@code null} when none has it or the file has something else with this name,
+     *         beside which an import is an error
      * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
-    public static String importOf(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
-                                  @NotNull final Need need) {
+    public static Repair importOf(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                                  @NotNull final Span span, @NotNull final Need need,
+                                  @NotNull final Supplier<Optional<UseSite>> site) {
         Objects.requireNonNull(need, "need");
         if (scopes.isRejectedImport(file, need.name())) {
             return null;
         }
-        String best = null;
-        for (final ModuleName module : scopes.visibleModules(file).keySet()) {
-            final String text = module.toString();
-            if ((best == null || text.compareTo(best) < 0) && exports(scopes, file, module, need)) {
-                best = text;
-            }
+        final List<String> paths = scopes.visibleModules(file).keySet().stream()
+                .filter(module -> exports(scopes, file, module, need))
+                .map(module -> module + "::" + need.name()).sorted().toList();
+        if (paths.isEmpty() || isTaken(scopes, file, need.name())) {
+            return null;
         }
-        return best == null || isTaken(scopes, file, need.name()) ? null : best + "::" + need.name();
+        final Optional<UseSite> place = paths.size() > TextFixes.MAX_CHANGES ? Optional.empty() : site.get();
+        return new Repair("add `use " + paths.getFirst() + ";` to a `script { }` block", place.map(found -> paths
+                .stream().map(path -> found.add(span.unit(), path, paths.size() == 1)).toList()).orElse(List.of()));
     }
 
     /**
@@ -123,18 +131,6 @@ public final class ModuleHints {
         }
         final List<String> ending = near.keySet().stream().filter(text -> text.endsWith("." + written)).toList();
         return ending.isEmpty() ? NearNames.nearest(written, near.keySet()) : ending;
-    }
-
-    /**
-     * Writes the help that offers an import.
-     *
-     * @param path the path of the name, {@code module::Name}
-     * @return the help
-     * @throws NullPointerException if {@code path} is {@code null}
-     */
-    @NotNull
-    public static String importHelp(@NotNull final String path) {
-        return "add `use " + Objects.requireNonNull(path, "path") + ";` to a `script { }` block";
     }
 
     /**

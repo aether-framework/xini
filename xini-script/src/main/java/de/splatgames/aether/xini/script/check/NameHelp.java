@@ -171,10 +171,10 @@ final class NameHelp {
         if (this.environment.scopes().isRejectedImport(this.environment.file(), name)) {
             return null;
         }
-        final String imported = ModuleHints.importOf(this.environment.scopes(), this.environment.file(),
-                this.need(name, position, functionWanted));
+        final Repair imported = ModuleHints.importOf(this.environment.scopes(), this.environment.file(), span,
+                this.need(name, position, functionWanted), this.environment.useSite());
         if (imported != null) {
-            return new Repair(ModuleHints.importHelp(imported));
+            return imported;
         }
         return this.near(span, name, position, this.all(items, this.environment.scopes()
                 .fileScope(this.environment.file()).visible(position.namespace()), position, functionWanted), library);

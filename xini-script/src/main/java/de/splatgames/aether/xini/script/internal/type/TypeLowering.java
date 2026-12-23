@@ -36,11 +36,13 @@ import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.type.FunctionTypeView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
@@ -57,7 +59,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Lowers script type syntax to bounded checker terms without recursive syntax traversal.
@@ -111,6 +115,10 @@ final class TypeLowering {
      * Whether the types belong to a secret script, whose reports offer no name.
      */
     private final boolean masked;
+    /**
+     * Gives the place of the file for another import.
+     */
+    @NotNull private final Supplier<Optional<UseSite>> useSite;
 
     /**
      * Stores one lowering environment.
@@ -122,6 +130,7 @@ final class TypeLowering {
      * @param diagnostics diagnostic sink
      * @param cancellation cancellation token
      * @param reportCount shared one-element diagnostic count
+     * @param useSite gives the place of the file for another import; asked only by a report
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code reportCount} does not contain exactly one element
      */
@@ -129,9 +138,10 @@ final class TypeLowering {
                  @NotNull final Function<XiniSymbol.Item, QuantityDeclaration> quantities,
                  @NotNull final Map<XiniSymbol.Item, CheckType> aliases,
                  @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
-                 @NotNull final int[] reportCount) {
+                 @NotNull final int[] reportCount,
+                 @NotNull final Supplier<Optional<UseSite>> useSite) {
         this(file, scopes, quantities, Objects.requireNonNull(aliases, "aliases")::get, diagnostics, cancellation,
-                reportCount);
+                reportCount, useSite);
     }
 
     /**
@@ -144,6 +154,7 @@ final class TypeLowering {
      * @param diagnostics diagnostic sink
      * @param cancellation cooperative cancellation token
      * @param reportCount shared one-element diagnostic count
+     * @param useSite gives the place of the file for another import; asked only by a report
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code reportCount} does not contain exactly one element
      */
@@ -151,7 +162,8 @@ final class TypeLowering {
                  @NotNull final Function<XiniSymbol.Item, QuantityDeclaration> quantities,
                  @NotNull final Function<XiniSymbol.Item, CheckType> aliases,
                  @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
-                 @NotNull final int[] reportCount) {
+                 @NotNull final int[] reportCount,
+                 @NotNull final Supplier<Optional<UseSite>> useSite) {
         this.file = Objects.requireNonNull(file, "file");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
         this.quantities = Objects.requireNonNull(quantities, "quantities");
@@ -160,6 +172,7 @@ final class TypeLowering {
         this.cancellation = Objects.requireNonNull(cancellation, "cancellation");
         this.reportCount = Objects.requireNonNull(reportCount, "reportCount");
         this.masked = false;
+        this.useSite = Objects.requireNonNull(useSite, "useSite");
         if (reportCount.length != 1) {
             throw new IllegalArgumentException("reportCount must have one element");
         }
@@ -179,6 +192,7 @@ final class TypeLowering {
         this.cancellation = open.cancellation;
         this.reportCount = open.reportCount;
         this.masked = true;
+        this.useSite = open.useSite;
     }
 
     /**
@@ -411,14 +425,11 @@ final class TypeLowering {
         }
         final List<XiniSymbol> suggestions = resolution instanceof final Resolution.NotFound<XiniSymbol> missing
                 ? missing.suggestions() : List.of();
-        final String imported = module == null && !this.masked
-                ? ModuleHints.importOf(this.scopes, this.file, need(name)) : null;
-        Repair repair = null;
-        if (imported != null) {
-            repair = new Repair(ModuleHints.importHelp(imported));
-        } else if (!suggestions.isEmpty()) {
+        Repair repair = module == null && !this.masked
+                ? ModuleHints.importOf(this.scopes, this.file, span, need(name), this.useSite) : null;
+        if (repair == null && !suggestions.isEmpty()) {
             final List<String> names = suggestions.stream().map(symbol -> symbol.name().text()).toList();
-            repair = new Repair(NearNames.question(names.getFirst()), NearNames.changes(
+            repair = new Repair(NearNames.question(names.getFirst()), TextFixes.changes(
                     Objects.requireNonNull(view.nameToken(), "nameToken").span(), NearNames.nearest(name, names)));
         }
         this.unknownType(span, name, repair);

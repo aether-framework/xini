@@ -1342,10 +1342,10 @@ final class PathTyping {
             if (visible.isRejectedImport(file, type)) {
                 return null;
             }
-            final String imported = ModuleHints.importOf(visible, file, new ModuleHints.Need(type, XiniNamespace.TYPE,
-                    item -> this.hasMember(item, name, position)));
+            final Repair imported = ModuleHints.importOf(visible, file, span, new ModuleHints.Need(type,
+                    XiniNamespace.TYPE, item -> this.hasMember(item, name, position)), this.environment.useSite());
             if (imported != null) {
-                return new Repair(ModuleHints.importHelp(imported));
+                return imported;
             }
         }
         final List<String> modules = ModuleHints.modules(visible, file, written, names.size() == 1

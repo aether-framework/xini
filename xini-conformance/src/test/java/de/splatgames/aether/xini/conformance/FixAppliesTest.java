@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.testkit.diagnostic.FixApplier;
@@ -30,17 +31,22 @@ import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicContainer;
 import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -50,13 +56,17 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -84,7 +94,11 @@ final class FixAppliesTest {
     /**
      * Fewest cases that the directory has to hold.
      */
-    private static final int MINIMUM_CASES = 11;
+    private static final int MINIMUM_CASES = 30;
+    /**
+     * Most rounds that a case needs until nothing is offered.
+     */
+    private static final int MAX_ROUNDS = 10;
     /**
      * Longest run of one variant of a case.
      */
@@ -114,6 +128,87 @@ final class FixAppliesTest {
                                 () -> check(directory, variant))))), LIMIT);
     }
 
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every change of the corpus lies in its file, splits no character and shows no secret")
+    void corpus() throws IOException {
+        final List<Path> cases;
+        try (Stream<Path> found = Files.walk(ConformanceLayout.resolved())) {
+            cases = found.filter(file -> file.getFileName().toString().matches("input\\.(xini|ini)")).sorted().toList();
+        }
+        int changes = 0;
+        for (final Path input : cases) {
+            final Map<String, byte[]> files = new TreeMap<>();
+            try (Stream<Path> found = Files.walk(input.getParent())) {
+                for (final Path file : found.filter(Files::isRegularFile).toList()) {
+                    files.put(input.getParent().relativize(file).toString().replace('\\', '/'),
+                            Files.readAllBytes(file));
+                }
+            }
+            final ScriptLoad load = ScriptLoad.of(files, input.getFileName().toString(), XiniProfile.INI_1,
+                    ScriptLoad.CORPUS_HOST);
+            final boolean plain = input.toString().contains("ini-1");
+            for (final Diagnostic diagnostic : load.diagnostics()) {
+                for (final Suggestion change : diagnostic.suggestions()) {
+                    changes++;
+                    assertThat(plain).as("%s offers %s", input, change).isFalse();
+                    requireSound(input.toString(), load, change);
+                }
+            }
+        }
+        assertThat(changes).isGreaterThan(MINIMUM_CASES);
+    }
+
+    @Test
+    @DisplayName("a script beside a secret offers no change where its message names nothing")
+    void secretScript() {
+        final String text = "#xini 1\n#scripts allow\n%sv = ${ let code = 1; codex }\n";
+        final ScriptLoad open = load(Map.of(ScriptLoad.CORPUS_FILE, text.replace("%s", "")), ScriptLoad.CORPUS_FILE);
+        final ScriptLoad secret = load(Map.of(ScriptLoad.CORPUS_FILE, text.replace("%s", "secret ")),
+                ScriptLoad.CORPUS_FILE);
+
+        assertThat(open.diagnostics()).flatExtracting(Diagnostic::suggestions).hasSize(1);
+        assertThat(secret.diagnostics()).isNotEmpty();
+        assertThat(secret.diagnostics()).flatExtracting(Diagnostic::suggestions).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a name that is not finished gets no change")
+    @ValueSource(strings = {"::x", "self.", "app::", "", "1.", "match", "if", "use", "Mode::"})
+    void unfinished(@NotNull final String script) {
+        final String text = "#xini 1\n#scripts allow\na = ${ " + script + " }\n";
+        final ScriptLoad load = load(Map.of(ScriptLoad.CORPUS_FILE, text), ScriptLoad.CORPUS_FILE);
+
+        assertThat(load.diagnostics()).isNotEmpty();
+        assertThat(load.diagnostics()).flatExtracting(Diagnostic::suggestions).isEmpty();
+    }
+
+    /**
+     * Requires that a change can be applied and that neither its title nor its text shows a secret of the corpus.
+     *
+     * @param name the case
+     * @param load the load that offers the change
+     * @param change the change
+     */
+    private static void requireSound(@NotNull final String name, @NotNull final ScriptLoad load,
+                                     @NotNull final Suggestion change) {
+        final String title = change.message().toPlainString();
+        assertThat(SecretViews.containsWindow(title, SecretViews.MARKER)).as("%s: %s", name, title).isFalse();
+        assertThat(title.length()).as("%s: %s", name, title).isLessThanOrEqualTo(TextFixes.MAX_TITLE);
+        assertThat(change.edits()).as("%s: %s", name, title).isNotEmpty();
+        for (final TextEdit edit : change.edits()) {
+            final String text = load.graph().sources().unit(edit.span().unit()).text().asString();
+            assertThat(SecretViews.containsWindow(edit.replacement(), SecretViews.MARKER)).as("%s: %s", name, title)
+                    .isFalse();
+            assertThat(edit.span().end()).as("%s: %s", name, title).isLessThanOrEqualTo(text.length());
+            for (final int offset : new int[] {edit.span().start(), edit.span().end()}) {
+                assertThat(offset > 0 && offset < text.length() && (text.startsWith("\r\n", offset - 1)
+                        || Character.isSurrogatePair(text.charAt(offset - 1), text.charAt(offset))))
+                        .as("%s: %s splits a character at %s", name, title, offset).isFalse();
+            }
+        }
+    }
+
     /**
      * Runs one variant of a case.
      *
@@ -132,55 +227,63 @@ final class FixAppliesTest {
 
         assertThat(String.join("\n", offered) + "\n").isEqualTo(text(directory.resolve("expected.fixes")));
         assertThat(sorted(load(files, variant.root()))).as("diagnostics of a second load").isEqualTo(before);
+        final Map<String, String> right = meaning(load(expected, variant.root()));
         for (final Diagnostic diagnostic : before) {
             for (final Suggestion change : diagnostic.suggestions()) {
                 final Map<String, String> changed = apply(files, load, before, change);
-                compare(load, load(changed, variant.root()), diagnostic);
+                compare(load, load(changed, variant.root()), diagnostic, right);
             }
         }
-        final Map<String, String> all = new LinkedHashMap<>(files);
         // of two changes for one mistake the case expects the first
-        final List<Suggestion> first = once(before.stream().filter(diagnostic -> !diagnostic.suggestions().isEmpty())
-                .map(diagnostic -> diagnostic.suggestions().getFirst()));
-        all.putAll(texts(files, load, FixApplier.apply(DiagnosticList.of(before), load.graph().sources(),
-                change -> first.stream().anyMatch(chosen -> chosen == change))));
+        final Map<String, String> all = rounds(files, variant,
+                diagnostic -> diagnostic.suggestions().stream().limit(1));
         assertThat(all).isEqualTo(expected);
         assertThat(load(all, variant.root()).diagnostics().stream().filter(diagnostic -> diagnostic.severity()
                 .isAtLeast(Severity.WARNING)).toList()).isEmpty();
         assertThat(values(all, variant.root())).isEqualTo(text(directory.resolve("expected.values")));
-        certain(files, load, before, variant);
+        final Map<String, String> certain = rounds(files, variant, FixAppliesTest::certain);
+        assertThat(load(certain, variant.root()).diagnostics().stream().flatMap(FixAppliesTest::certain)).isEmpty();
     }
 
     /**
-     * Applies all certain changes of a load at once and requires that they repair their mistakes.
+     * Applies changes and loads the result again until nothing is offered.
+     *
+     * <p>Two imports go to the same place, so only one of them is applied in a round, and the next round finds the
+     * place behind it.
      *
      * @param files the files
-     * @param load the load that found the mistakes
-     * @param before its diagnostics
      * @param variant the variant
+     * @param choice the changes to apply for one diagnostic
+     * @return all files, the changed ones replaced
      */
-    private static void certain(@NotNull final Map<String, String> files, @NotNull final ScriptLoad load,
-                                @NotNull final List<Diagnostic> before, @NotNull final Variant variant) {
-        final List<Suggestion> certain = once(before.stream().flatMap(diagnostic -> diagnostic.suggestions().stream())
-                .filter(change -> change.applicability() == Applicability.MACHINE_APPLICABLE));
+    @NotNull
+    private static Map<String, String> rounds(@NotNull final Map<String, String> files, @NotNull final Variant variant,
+                                              @NotNull final Function<Diagnostic, Stream<Suggestion>> choice) {
         final Map<String, String> changed = new LinkedHashMap<>(files);
-        changed.putAll(texts(files, load, FixApplier.apply(DiagnosticList.of(before), load.graph().sources(),
-                change -> certain.stream().anyMatch(chosen -> chosen == change))));
-        assertThat(load(changed, variant.root()).diagnostics()).flatExtracting(Diagnostic::suggestions)
-                .noneMatch(change -> change.applicability() == Applicability.MACHINE_APPLICABLE);
+        for (int round = 0; round < MAX_ROUNDS; round++) {
+            final ScriptLoad load = load(changed, variant.root());
+            final List<Diagnostic> found = sorted(load);
+            final Set<Suggestion> chosen = Collections.newSetFromMap(new IdentityHashMap<>());
+            found.stream().flatMap(choice).forEach(chosen::add);
+            if (chosen.isEmpty()) {
+                return changed;
+            }
+            changed.putAll(texts(changed, load,
+                    FixApplier.apply(DiagnosticList.of(found), load.graph().sources(), chosen::contains)));
+        }
+        throw new AssertionError("changes are still offered after " + MAX_ROUNDS + " rounds");
     }
 
     /**
-     * Keeps the first of equal changes, because two reports of one mistake carry the same one.
+     * Selects the certain changes of a diagnostic.
      *
-     * @param changes the changes
-     * @return the changes, each once
+     * @param diagnostic the diagnostic
+     * @return its certain changes
      */
     @NotNull
-    private static List<Suggestion> once(@NotNull final Stream<Suggestion> changes) {
-        final Map<Suggestion, Suggestion> once = new LinkedHashMap<>();
-        changes.forEach(change -> once.putIfAbsent(change, change));
-        return List.copyOf(once.values());
+    private static Stream<Suggestion> certain(@NotNull final Diagnostic diagnostic) {
+        return diagnostic.suggestions().stream()
+                .filter(change -> change.applicability() == Applicability.MACHINE_APPLICABLE);
     }
 
     /**
@@ -189,9 +292,10 @@ final class FixAppliesTest {
      * @param before the load with the mistake
      * @param after the load of the changed files
      * @param repaired the diagnostic whose change was applied
+     * @param right the values of the expected files, which a value with a mistake may turn into
      */
     private static void compare(@NotNull final ScriptLoad before, @NotNull final ScriptLoad after,
-                                @NotNull final Diagnostic repaired) {
+                                @NotNull final Diagnostic repaired, @NotNull final Map<String, String> right) {
         final Map<String, Integer> old = counts(before);
         final Map<String, Integer> now = counts(after);
         final String mistake = describe(repaired);
@@ -199,7 +303,8 @@ final class FixAppliesTest {
         now.forEach((report, count) -> assertThat(count).as("new report %s", report)
                 .isLessThanOrEqualTo(old.getOrDefault(report, 0)));
         final Map<String, String> meaning = meaning(after);
-        meaning(before).forEach((path, value) -> assertThat(meaning).containsEntry(path, value));
+        meaning(before).forEach((path, value) -> assertThat(meaning.get(path)).as("value of %s", path)
+                .isIn(value, right.get(path)).isNotNull());
     }
 
     /**
@@ -216,8 +321,10 @@ final class FixAppliesTest {
                                              @NotNull final List<Diagnostic> diagnostics,
                                              @NotNull final Suggestion change) {
         final Map<String, String> changed = new LinkedHashMap<>(files);
-        final Map<String, String> texts = texts(files, load, FixApplier.apply(DiagnosticList.of(diagnostics),
-                load.graph().sources(), candidate -> candidate == change));
+        final FixResult result = FixApplier.apply(DiagnosticList.of(diagnostics), load.graph().sources(),
+                candidate -> candidate == change);
+        assertThat(result.skipped()).isEmpty();
+        final Map<String, String> texts = texts(files, load, result);
         assertThat(texts).as("files that %s changes", change.message().toPlainString()).hasSize(1);
         changed.putAll(texts);
         return changed;
@@ -228,13 +335,12 @@ final class FixAppliesTest {
      *
      * @param files the files before the change
      * @param load the load that owns the units
-     * @param result the applied changes, of which none may have been refused
+     * @param result the applied changes
      * @return the texts by relative file name; a byte order mark is put back, because no offset counts it
      */
     @NotNull
     private static Map<String, String> texts(@NotNull final Map<String, String> files, @NotNull final ScriptLoad load,
                                              @NotNull final FixResult result) {
-        assertThat(result.skipped()).isEmpty();
         final Map<String, String> texts = new TreeMap<>();
         for (final Map.Entry<SourceId, String> text : result.texts().entrySet()) {
             final ResourceId file = Objects.requireNonNull(
@@ -340,8 +446,27 @@ final class FixAppliesTest {
         final XiniConfig config = result.configOrNull();
         assertThat(config).as(result.render()).isNotNull();
         final StringBuilder values = new StringBuilder();
-        config.keys().forEach(key -> values.append(key).append(" = ").append(config.getString(key)).append('\n'));
+        final Map<String, String> meaning = meaning(load(files, root));
+        config.keys().forEach(key -> values.append(key).append(" = ").append(read(config, key, meaning)).append('\n'));
         return values.toString();
+    }
+
+    /**
+     * Reads one key as text.
+     *
+     * @param config the configuration
+     * @param key the key
+     * @param meaning the types and values by key, for a list, a map and an enum value, which are no text
+     * @return the text
+     */
+    @NotNull
+    private static String read(@NotNull final XiniConfig config, @NotNull final Object key,
+                               @NotNull final Map<String, String> meaning) {
+        try {
+            return config.getString(key.toString());
+        } catch (final XiniTypeException notText) {
+            return Objects.requireNonNull(meaning.get(key.toString()), notText.getMessage());
+        }
     }
 
     /**

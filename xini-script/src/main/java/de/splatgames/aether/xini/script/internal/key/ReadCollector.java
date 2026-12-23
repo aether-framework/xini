@@ -46,6 +46,7 @@ import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
@@ -833,7 +834,7 @@ public final class ReadCollector {
                     hit.next(), last, last && links.getLast().form() == Form.METHOD);
             if (!near.isEmpty()) {
                 repair = new Repair(NearNames.question(shown(List.of(near.getFirst()))),
-                        NearNames.changes(links.get(unknown).label(), near.stream().map(ReadCollector::quoted)
+                        TextFixes.changes(links.get(unknown).label(), near.stream().map(ReadCollector::quoted)
                                 .toList()));
             } else if (hit.length() == segments.size() - 1 && links.getLast().form() == Form.METHOD) {
                 final BuiltinSignature newer = BuiltinSignatures.standard().member(CheckType.SECTION,
