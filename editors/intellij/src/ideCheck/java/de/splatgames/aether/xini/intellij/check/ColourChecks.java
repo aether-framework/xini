@@ -115,8 +115,7 @@ final class ColourChecks {
                 "'abc' XINI_STRING", "/// Doubles. XINI_DOC_COMMENT", "fn XINI_KEYWORD",
                 "// text XINI_COMMENT", "-> XINI_OPERATOR")), shown);
         this.check.expect("the lexer colours no name", onlyLexerColours(shown), shown);
-        this.checkSteady(project, editor, "twice XINI_FUNCTION_CALL");
-        this.checkTyping(project, editor);
+        this.checkTyping(project, this.checkSteady(project, editor, "twice XINI_FUNCTION_CALL"));
         this.checkLongFile(project, directory);
     }
 
@@ -135,15 +134,16 @@ final class ColourChecks {
      * Waits for the server and compares its colours with those below them.
      *
      * @param project project of the editor
-     * @param editor editor
+     * @param shown editor of the file
      * @param last colour that shows that the server has answered
+     * @return the editor that shows the file now
      * @throws Exception if the IDE cannot answer
      */
-    private void checkSteady(@NotNull final Project project, @NotNull final Editor editor, @NotNull final String last)
+    @NotNull
+    private Editor checkSteady(@NotNull final Project project, @NotNull final Editor shown, @NotNull final String last)
             throws Exception {
-        this.check.expect("the server colours the file", LibraryIdeCheck.await(() ->
-                LibraryIdeCheck.serverColours(project, editor).contains(last)),
-                LibraryIdeCheck.serverColours(project, editor));
+        final Editor editor = this.check.awaitServerColours("the server colours the file", project, shown,
+                (@NotNull final List<String> colours) -> colours.contains(last));
         final List<String> changed = LibraryIdeCheck.read(() -> {
             final List<String> found = new ArrayList<>();
             for (final Part above : serverParts(project, editor)) {
@@ -158,6 +158,7 @@ final class ColourChecks {
             return found;
         });
         this.check.expect("no colour changes when the server answers", changed.isEmpty(), changed);
+        return editor;
     }
 
     /**

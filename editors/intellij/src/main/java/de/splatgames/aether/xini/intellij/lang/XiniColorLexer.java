@@ -23,6 +23,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.tree.IElementType;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
+import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,7 +41,9 @@ import java.util.regex.Pattern;
  *   <li>A modifier word is a modifier when another word, a string or a bracket follows it.
  *   <li>The word {@code mut} before {@code fn} is a keyword.
  *   <li>A value before an equals sign is the name of a key or a unit.
- *   <li>A number with letters behind it may be an amount of a unit or a plain text, which only the type decides.
+ *   <li>A value of XINI in the form of an amount of a unit, as {@code 20t}, may be an amount or a plain text, which
+ *       only its type decides. It stays plain unless the line names a built-in type that holds no amount. INI has no
+ *       amounts.
  * </ul>
  *
  * <p>The names and amounts get the kind of a name, {@link XiniKind#IDENT}. The lexer looks at the same line only, so
@@ -58,10 +61,19 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
     private static final Map<String, IElementType> MODIFIERS = modifiers();
 
     /**
-     * Value that may be an amount of a unit.
+     * Type annotation that ends in front of a value and names a built-in type other than {@code duration} and
+     * {@code size}. No file can give such a name a type of its own, so its value is never an amount.
      */
     @NotNull
-    private static final Pattern AMOUNT = Pattern.compile("[+-]?\\d[\\d_]*(\\.\\d[\\d_]*)?\\p{L}[\\p{L}\\d_]*");
+    private static final Pattern WITHOUT_AMOUNTS = Pattern.compile(":[ \\t]*(string|char|bool|boolean|i8|i16|i32|int"
+            + "|i64|long|u8|u16|u32|u64|f32|float|f64|double|bigint|decimal|period|date|time|datetime|offsetdatetime"
+            + "|path|uri)[ \\t]*\\??[ \\t]*=[ \\t]*$");
+
+    /**
+     * Beginning of an integer in another base, which has the form of an amount and is none.
+     */
+    @NotNull
+    private static final Pattern RADIX = Pattern.compile("[+-]?0[xob]");
 
     /**
      * Lexer that splits the text.
@@ -118,17 +130,39 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
         if (type == XiniElementTypes.of(XiniKind.KEY_TEXT.kind())) {
             final String word = this.getTokenText();
             final int next = this.next();
-            if ("mut".equals(word) && StringUtil.startsWith(this.getBufferSequence(), next, "fn ")) {
+            // A sign in front of the word, as in "@deprecated", makes the parser read a key.
+            if (this.getTokenStart() > 0 && this.characterAt(this.getTokenStart() - 1) == '@') {
+                return type;
+            }
+            if ("mut".equals(word) && StringUtil.startsWith(this.getBufferSequence(), next, "fn")
+                    && (this.characterAt(next + 2) == ' ' || this.characterAt(next + 2) == '\t')) {
                 return XiniElementTypes.of(XiniKind.KW_MUT.kind());
             }
             final IElementType modifier = MODIFIERS.get(word);
             return modifier != null && startsWord(this.characterAt(next)) ? modifier : type;
         }
         if (type == XiniElementTypes.of(XiniKind.BARE_VALUE.kind())
-                && (this.characterAt(this.next()) == '=' || AMOUNT.matcher(this.getTokenSequence()).matches())) {
+                && (this.characterAt(this.next()) == '=' || this.mayBeAmount())) {
             return XiniElementTypes.of(XiniKind.IDENT.kind());
         }
         return type;
+    }
+
+    /**
+     * Tells whether only the type of the current value can tell whether it is an amount.
+     *
+     * @return whether the text is XINI, the value has the form of an amount and its line names no type without amounts
+     */
+    private boolean mayBeAmount() {
+        final CharSequence value = this.getTokenSequence();
+        if (!this.lexer.readsXini() || UnitLiteralShape.split(value) == null || RADIX.matcher(value).lookingAt()) {
+            return false;
+        }
+        int line = this.getTokenStart();
+        while (line > 0 && this.characterAt(line - 1) != '\n' && this.characterAt(line - 1) != '\r') {
+            line--;
+        }
+        return !WITHOUT_AMOUNTS.matcher(this.getBufferSequence().subSequence(line, this.getTokenStart())).find();
     }
 
     /**
@@ -162,7 +196,7 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
      * @return whether it begins a word, a string, the arguments of the modifier or a section
      */
     private static boolean startsWord(final char character) {
-        return Character.isLetterOrDigit(character) || "_-\"'([".indexOf(character) >= 0;
+        return Character.isLetterOrDigit(character) || "_\"'([".indexOf(character) >= 0;
     }
 
     /**

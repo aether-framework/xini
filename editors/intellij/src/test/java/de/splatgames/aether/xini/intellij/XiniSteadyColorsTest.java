@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.xini.intellij.lang.SampleFiles;
 import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +36,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -70,6 +72,71 @@ class XiniSteadyColorsTest {
                 }
             }
             """;
+
+    /**
+     * Lines whose first look misleads: amounts, numbers that look like amounts, and words that look like modifiers.
+     */
+    private static final String LOOKALIKES = """
+            timeout = 30s
+            size = 10px
+            id = 1a2b3c
+            mode = 0x1F
+            mask = -0b1010
+            big: int = 1e5
+            name: string = 3rd
+            other: int? = 3rd
+            mut\tfn a() = 1
+            mut fn\tb() = 1
+            secret -k = 1
+            secret _k = 1
+            @deprecated a = 1
+            """;
+
+    /**
+     * Built-in types whose values are never amounts, as alternatives of a pattern.
+     */
+    private static final String WITHOUT_AMOUNTS = "string|char|bool|boolean|i8|i16|i32|int|i64|long|u8|u16|u32|u64"
+            + "|f32|float|f64|double|bigint|decimal|period|date|time|datetime|offsetdatetime|path|uri";
+
+    /**
+     * Colours that the server gives to a name, which the lexer cannot know.
+     */
+    private static final Set<TextAttributesKey> NAMES = Set.of(XiniColors.BUILTIN_TYPE, XiniColors.CONSTANT,
+            XiniColors.DECORATOR, XiniColors.ENUM, XiniColors.ENUM_MEMBER, XiniColors.FIELD,
+            XiniColors.FUNCTION_CALL, XiniColors.FUNCTION_DECLARATION, XiniColors.KEY, XiniColors.LOCAL_VARIABLE,
+            XiniColors.METHOD_CALL, XiniColors.MODULE, XiniColors.NUMBER, XiniColors.PARAMETER, XiniColors.SECTION,
+            XiniColors.STRUCT, XiniColors.TYPE, XiniColors.TYPE_PARAMETER, XiniColors.UNIT);
+
+    @Test
+    @DisplayName("agree on lines that look like something else")
+    void agreeOnLookalikes() throws IOException {
+        final Map<String, List<String>> flickers = new TreeMap<>();
+        try (ServerProcess server = new ServerProcess()) {
+            for (final String text : List.of("#xini 1\n" + LOOKALIKES, "#xini 1.1\n" + LOOKALIKES,
+                    "#xini 1\n//! About.\n/// Of a.\na = 1\n")) {
+                compare(server, "x.xini", text, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
+            }
+            compare(server, "x.ini", LOOKALIKES, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
+        }
+        assertEquals(Map.of(), flickers);
+    }
+
+    @Test
+    @DisplayName("agree on an amount behind each built-in type")
+    void agreeBehindBuiltInTypes() throws IOException {
+        final StringBuilder text = new StringBuilder("#xini 1.1\n");
+        int key = 0;
+        for (final String type : (WITHOUT_AMOUNTS + "|duration|size").split("\\|")) {
+            text.append('k').append(key++).append(": ").append(type).append(" = 3d\n");
+            text.append('k').append(key++).append(": ").append(type).append("? = 5s\n");
+            text.append('k').append(key++).append(": ").append(type).append(" = 4KB\n");
+        }
+        final Map<String, List<String>> flickers = new TreeMap<>();
+        try (ServerProcess server = new ServerProcess()) {
+            compare(server, "x.xini", text.toString(), new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
+        }
+        assertEquals(Map.of(), flickers);
+    }
 
     @Test
     @DisplayName("agree in every sample file")
@@ -137,7 +204,8 @@ class XiniSteadyColorsTest {
     @Test
     @DisplayName("show no script and no directive in an INI file")
     void coloursOfAnIniFile() {
-        final String text = "; text\n# text\n[s]\nkey: value\na = \"b\"\n#if x\nscript {\nlet = 1\n}\n";
+        final String text = "; text\n# text\n[s]\nkey: value\na = \"b\"\n#if x\nscript {\nlet = 1\n}\n"
+                + "timeout = 30s\nsize = 10px\nid = 1a2b3c\nmode = 0x1F\n";
         final List<String> colours = new ArrayList<>();
         for (final Token token : tokens("x.ini", text)) {
             if (token.colour() != null) {
@@ -147,7 +215,9 @@ class XiniSteadyColorsTest {
         assertEquals(List.of("; text XINI_COMMENT", "# text XINI_COMMENT", "s XINI_SECTION", "key: value XINI_KEY",
                 "a XINI_KEY", "= XINI_OPERATOR", "\"b\" XINI_STRING",
                 "#if x XINI_COMMENT", "script { XINI_KEY", "let XINI_KEY", "= XINI_OPERATOR", "1 XINI_STRING",
-                "} XINI_KEY"), colours);
+                "} XINI_KEY", "timeout XINI_KEY", "= XINI_OPERATOR", "30s XINI_STRING", "size XINI_KEY",
+                "= XINI_OPERATOR", "10px XINI_STRING", "id XINI_KEY", "= XINI_OPERATOR", "1a2b3c XINI_STRING",
+                "mode XINI_KEY", "= XINI_OPERATOR", "0x1F XINI_STRING"), colours);
     }
 
     /**
@@ -182,7 +252,9 @@ class XiniSteadyColorsTest {
                     continue;
                 }
                 final String colour = part.colour() == null ? "none" : part.colour().getExternalName();
-                if (onlyTheServerKnows(token.kind(), part.colour())) {
+                if (onlyTheServerKnows(token.kind(), part.colour())
+                        || plainAmount(name, text, token, part.colour())
+                        || inOpenList(text, token, part.colour())) {
                     found.merge(token.kind() + " " + colour, 1, Integer::sum);
                 } else {
                     final List<String> places = flickers.computeIfAbsent(token.kind() + " " + colour,
@@ -197,6 +269,40 @@ class XiniSteadyColorsTest {
     }
 
     /**
+     * Tells whether a token is an amount that the lexer leaves plain and the server reads as a text, because nothing on
+     * its line says whether it is one.
+     *
+     * @param name name of the file
+     * @param text its text
+     * @param token the token
+     * @param colour colour of the server
+     * @return whether only the declaration of a unit could tell
+     */
+    private static boolean plainAmount(@NotNull final String name, @NotNull final String text,
+                                       @NotNull final Token token, @Nullable final TextAttributesKey colour) {
+        final String value = text.substring(token.start(), token.end());
+        final String before = text.substring(text.lastIndexOf('\n', token.start()) + 1, token.start());
+        return token.kind() == XiniKind.IDENT && colour == XiniColors.STRING && !name.endsWith(".ini")
+                && UnitLiteralShape.split(value) != null && !value.matches("[+-]?0[xob].*")
+                && !before.matches(".*:\\s*(" + WITHOUT_AMOUNTS + ")\\??\\s*=\\s*");
+    }
+
+    /**
+     * Tells whether a token is a name behind a list that is never closed, which the server reads as a part of its text.
+     *
+     * @param text the text of the file
+     * @param token the token
+     * @param colour colour of the server
+     * @return whether the token is such a name
+     */
+    private static boolean inOpenList(@NotNull final String text, @NotNull final Token token,
+                                      @Nullable final TextAttributesKey colour) {
+        final String before = text.substring(0, token.start());
+        return token.kind() == XiniKind.IDENT && colour == XiniColors.STRING
+                && before.lastIndexOf("= [") > before.lastIndexOf(']');
+    }
+
+    /**
      * Tells whether the meaning of a file decides about a colour.
      *
      * @param kind kind of the lexer
@@ -205,12 +311,13 @@ class XiniSteadyColorsTest {
      */
     private static boolean onlyTheServerKnows(@NotNull final XiniKind kind, @Nullable final TextAttributesKey colour) {
         return switch (kind) {
-            case IDENT, UNDERSCORE -> true;
+            case IDENT -> NAMES.contains(colour);
+            case UNDERSCORE -> colour == XiniColors.WILDCARD;
             case UNIT_LITERAL, DURATION_LITERAL, SIZE_LITERAL -> colour == XiniColors.UNIT;
             case AT -> colour == XiniColors.OPERATOR;
             // The lexer reads documentation comments in every version, so changing the version leaves no stale tokens.
             case DOC_COMMENT -> colour == XiniColors.COMMENT;
-            case DOC_LINE -> colour == XiniColors.KEY;
+            case DOC_LINE, INNER_DOC_LINE -> colour == XiniColors.KEY;
             default -> false;
         };
     }
