@@ -69,9 +69,10 @@ import java.util.Set;
  * are seen, so a no-break space parts two words as a plain space does; every other character, such as a control or
  * format character or the replacement character of a broken byte, neither joins nor parts words for certain: the word
  * around it, the pieces between two of them and each run of pieces as long as the modifier count. A UTF-16 file read
- * as UTF-8 is covered by this. The words {@code secure}, {@code secured} and {@code socket} count for nothing: they are ordinary words of
- * configuration files and no plausible misspelling. Other ordinary words that are as close, such as {@code regret} or
- * {@code secrecy}, and a file that mentions {@code secret} only in a comment get summaries too; that is accepted,
+ * as UTF-8 is covered by this. The words {@code secure}, {@code secured} and {@code socket} count for nothing: they
+ * are ordinary words of configuration files and no plausible misspelling. Other ordinary words that are as close, such
+ * as {@code regret} or {@code secrecy}, and a file that mentions {@code secret} only in a comment get summaries too;
+ * that is accepted,
  * because a summary too many costs a message and a message too many costs a secret. A close word decides nothing else:
  * it neither adds a diagnostic nor changes one.
  *

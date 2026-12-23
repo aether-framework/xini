@@ -431,6 +431,7 @@ final class LayerMerge {
         final List<ConformedSite> accepted = new ArrayList<>(conformanceOccurrences.size());
         final List<Declaration> conformedLocals = new ArrayList<>();
         DeclaredType localType = DeclaredType.undeclared(reference.path());
+        final boolean masksSecrets = MessageMasking.masks(context, reference.load());
         for (int index = 0; index < prepared.size(); index++) {
             if ((index & 1_023) == 0) {
                 context.checkCancelled();
@@ -452,7 +453,7 @@ final class LayerMerge {
                     typeResolver(context, reference.load(), expected, occurrence, resolvers.get(index)),
                     context.cancellation(), deferredUnits.get(index), deferredFindingsTruncated.get(index),
                     deferredElementMismatches.get(index),
-                    MessageMasking.masks(context, reference.load()), quantities.get(index),
+                    masksSecrets, quantities.get(index),
                     conformanceOccurrences.get(index).names(), reportCounter);
             if (!(deferredUnits.get(index) && conformedOccurrence.value() == null)) {
                 final ConformedSite site = new ConformedSite(conformedOccurrence, documents.get(index),

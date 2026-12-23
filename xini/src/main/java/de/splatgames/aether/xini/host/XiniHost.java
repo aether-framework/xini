@@ -97,10 +97,9 @@ public final class XiniHost {
      *
      * <p>Each diagnostic is rendered on its own against the source map described in the type comment, in list order,
      * and the renderings are joined as the renderer writes them, every one with its terminating line feed. When a
-     * message is shortened because a file may contain a secret, the last diagnostic carries a note that says so, which a renderer shows as it shows
-     * any note. An
-     * exception of the renderer propagates; an {@link java.io.IOException} it reports arrives as
-     * {@link java.io.UncheckedIOException}.
+     * message is shortened because a file may contain a secret, the last diagnostic carries a note that says so, which
+     * a renderer shows as it shows any note. An exception of the renderer propagates; an {@link java.io.IOException}
+     * it reports arrives as {@link java.io.UncheckedIOException}.
      *
      * @param diagnostics facade diagnostics created by XINI in this process
      * @param renderer renderer of the host
