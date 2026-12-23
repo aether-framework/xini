@@ -120,9 +120,10 @@ final class ScriptNameSweepTest {
 
     /**
      * Number of documents with an error that nothing marks as faulty, such as scripts that need a host; a rise means
-     * that a document the walk used to ask has dropped out. Cases marked {@code :error} do not count.
+     * that a document the walk used to ask has dropped out. Cases marked {@code :error} and cases whose expected
+     * diagnostics name an error do not count.
      */
-    private static final int MAX_SKIPPED = 93;
+    private static final int MAX_SKIPPED = 4;
 
     /**
      * Every form in which a script writes the name of a field, a method or an associated function.
@@ -199,8 +200,9 @@ final class ScriptNameSweepTest {
                         .put(file.getFileName().toString(), read(file));
             }
             for (final Map.Entry<Path, Map<String, String>> files : siblings.entrySet()) {
+                final boolean faulty = expectsError(files.getKey());
                 for (final String name : files.getValue().keySet()) {
-                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), false,
+                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), faulty,
                             missing, asked));
                 }
             }
@@ -261,6 +263,18 @@ final class ScriptNameSweepTest {
         }
         assertThat(missing).isEmpty();
         assertThat(asked).as("names of all documents").isGreaterThan(10);
+    }
+
+    /**
+     * Reports whether the case in a folder expects an error.
+     *
+     * @param folder folder of the case
+     * @return {@code true} if its expected diagnostics name an error
+     * @throws IOException if the expectation cannot be read
+     */
+    private static boolean expectsError(@NotNull final Path folder) throws IOException {
+        final Path expected = folder.resolve("expected.diagnostics");
+        return Files.exists(expected) && read(expected).lines().anyMatch(line -> line.startsWith("error "));
     }
 
     /**
