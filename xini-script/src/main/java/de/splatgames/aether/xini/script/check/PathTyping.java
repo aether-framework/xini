@@ -59,7 +59,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -1369,7 +1368,7 @@ final class PathTyping {
         if (typed && modules.isEmpty()) {
             // the written name is a type of another file, so the name behind it is the mistake and not a module
             final ModuleHints.Need exported = new ModuleHints.Need(type, XiniNamespace.TYPE, item -> true);
-            if (ModuleHints.importOf(visible, file, span, exported, Optional::empty, List::of) != null
+            if (ModuleHints.importOf(visible, file, span, exported, List::of, List::of) != null
                     || this.isPrivateElsewhere(type)) {
                 return null;
             }

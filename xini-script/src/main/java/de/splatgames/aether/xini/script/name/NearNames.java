@@ -78,7 +78,7 @@ public final class NearNames {
      * @param candidates the names that are correct there
      * @return those that differ from the name and are not too short for a mistake, from the first
      *         {@value #MAX_CANDIDATES}; empty for an empty name
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if an argument or a candidate is {@code null}
      */
     @NotNull
     private static List<String> comparable(@NotNull final String name, @NotNull final Iterable<String> candidates) {

@@ -29,8 +29,8 @@ import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -82,7 +82,7 @@ public final class AnnotationLowering implements TypeAnnotations {
                                         @NotNull final QuantityTypes quantities, @NotNull final TypeTable types,
                                         @NotNull final Diagnostics diagnostics,
                                         @NotNull final Cancellation cancellation,
-                                        @NotNull final Supplier<Optional<UseSite>> useSite) {
+                                        @NotNull final Supplier<List<UseSite>> useSite) {
         Objects.requireNonNull(types, "types");
         Objects.requireNonNull(quantities, "quantities");
         return new AnnotationLowering(new TypeLowering(file, scopes, types::quantity, types::alias, diagnostics,

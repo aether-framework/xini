@@ -60,7 +60,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -119,7 +118,7 @@ final class TypeLowering {
     /**
      * Gives the place of the file for another import.
      */
-    @NotNull private final Supplier<Optional<UseSite>> useSite;
+    @NotNull private final Supplier<List<UseSite>> useSite;
 
     /**
      * Stores one lowering environment.
@@ -140,7 +139,7 @@ final class TypeLowering {
                  @NotNull final Map<XiniSymbol.Item, CheckType> aliases,
                  @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
                  @NotNull final int[] reportCount,
-                 @NotNull final Supplier<Optional<UseSite>> useSite) {
+                 @NotNull final Supplier<List<UseSite>> useSite) {
         this(file, scopes, quantities, Objects.requireNonNull(aliases, "aliases")::get, diagnostics, cancellation,
                 reportCount, useSite);
     }
@@ -164,7 +163,7 @@ final class TypeLowering {
                  @NotNull final Function<XiniSymbol.Item, CheckType> aliases,
                  @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
                  @NotNull final int[] reportCount,
-                 @NotNull final Supplier<Optional<UseSite>> useSite) {
+                 @NotNull final Supplier<List<UseSite>> useSite) {
         this.file = Objects.requireNonNull(file, "file");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
         this.quantities = Objects.requireNonNull(quantities, "quantities");

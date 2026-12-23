@@ -36,7 +36,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -75,7 +74,7 @@ class AnnotationLoweringTest {
         return AnnotationLowering.of(load.key().root(), load.evaluator().get(XiniScriptQueries.SCOPES, load.key()),
                 load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file),
                 load.evaluator().get(XiniScriptQueries.TYPE_TABLE, load.key()), sink, Cancellation.NONE,
-                Optional::empty);
+                List::of);
     }
 
     @Test
@@ -118,6 +117,6 @@ class AnnotationLoweringTest {
 
         assertThatThrownBy(() -> seam.lower(null)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> AnnotationLowering.of(load.key().root(), null, null, null, Diagnostics.create(),
-                Cancellation.NONE, Optional::empty)).isInstanceOf(NullPointerException.class);
+                Cancellation.NONE, List::of)).isInstanceOf(NullPointerException.class);
     }
 }

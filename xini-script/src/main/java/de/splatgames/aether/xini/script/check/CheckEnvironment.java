@@ -47,7 +47,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
@@ -136,7 +135,7 @@ public final class CheckEnvironment {
     /**
      * Gives the place of the file for another import.
      */
-    @NotNull private final Supplier<Optional<UseSite>> useSite;
+    @NotNull private final Supplier<List<UseSite>> useSite;
 
     /**
      * Stores the components.
@@ -167,7 +166,7 @@ public final class CheckEnvironment {
                              @NotNull final Function<ResourceId, String> modules,
                              @NotNull final BiPredicate<String, Span> allowances,
                              @Nullable final CaretRecorder caret,
-                             @NotNull final Supplier<Optional<UseSite>> useSite) {
+                             @NotNull final Supplier<List<UseSite>> useSite) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -209,7 +208,7 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
                 ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null,
-                (lint, at) -> false, null, Optional::empty);
+                (lint, at) -> false, null, List::of);
     }
 
     /**
@@ -369,13 +368,13 @@ public final class CheckEnvironment {
      * <p>An environment made by {@link #of} knows no such place. The checker asks only when it reports a name that an
      * import would bring.
      *
-     * @param useSite gives the place, or an empty value for a file that takes no import
+     * @param useSite gives the one place, or nothing for a file that takes no import
      * @return a new environment that shares the sink and the budget with this one
      * @throws NullPointerException if {@code useSite} is {@code null}
      * @since 0.2.0
      */
     @NotNull
-    public CheckEnvironment withUseSite(@NotNull final Supplier<Optional<UseSite>> useSite) {
+    public CheckEnvironment withUseSite(@NotNull final Supplier<List<UseSite>> useSite) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
                 this.minor, this.modules, this.allowances, this.caret,
@@ -389,7 +388,7 @@ public final class CheckEnvironment {
      * @since 0.2.0
      */
     @NotNull
-    Supplier<Optional<UseSite>> useSite() {
+    Supplier<List<UseSite>> useSite() {
         return this.useSite;
     }
 

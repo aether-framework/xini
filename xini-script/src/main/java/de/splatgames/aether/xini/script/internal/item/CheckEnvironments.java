@@ -35,8 +35,8 @@ import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -135,7 +135,7 @@ public final class CheckEnvironments {
                                       @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
                                       @NotNull final QuantityTypes quantities, @NotNull final Diagnostics diagnostics,
                                       @NotNull final Budget budget,
-                                      @NotNull final Supplier<Optional<UseSite>> useSite) {
+                                      @NotNull final Supplier<List<UseSite>> useSite) {
         Objects.requireNonNull(budget, "budget");
         return CheckEnvironment.of(file, scopes, types, symbols,
                 AnnotationLowering.of(file, scopes, quantities, types, diagnostics, budget.cancellation(),

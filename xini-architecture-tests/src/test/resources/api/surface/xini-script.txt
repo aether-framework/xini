@@ -148,7 +148,7 @@ experimental public final class de.splatgames.aether.xini.script.XiniScriptQueri
     public static final field SCRIPT_ITEMS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, de.splatgames.aether.xini.script.name.ScriptItems>
     public static final field SCRIPT_SYNTAX: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, ScriptSyntax>
     public static final field TYPE_TABLE: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.TypeTable>
-    public static final field USE_SITE: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, java.util.Optional<de.splatgames.aether.xini.script.name.UseSite>>
+    public static final field USE_SITE: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.script.name.UseSite>>
 
 experimental public record de.splatgames.aether.xini.script.audit.AuditedFile @ApiStatus.Experimental
     component resource
@@ -424,7 +424,7 @@ experimental public final class de.splatgames.aether.xini.script.check.CheckEnvi
     public method withExterns(de.splatgames.aether.xini.script.type.ExternDeclarations): CheckEnvironment
     public method withMinor(int): CheckEnvironment
     public method withModules(java.util.function.Function<de.splatgames.aether.nodes.source.ResourceId, java.lang.String>): CheckEnvironment
-    public method withUseSite(java.util.function.Supplier<java.util.Optional<de.splatgames.aether.xini.script.name.UseSite>>): CheckEnvironment
+    public method withUseSite(java.util.function.Supplier<java.util.List<de.splatgames.aether.xini.script.name.UseSite>>): CheckEnvironment
 
 experimental public record de.splatgames.aether.xini.script.check.CheckedBody @ApiStatus.Experimental
     component body
