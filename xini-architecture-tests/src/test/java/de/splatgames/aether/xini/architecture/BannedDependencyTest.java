@@ -125,7 +125,7 @@ class BannedDependencyTest {
     /**
      * The one source that may import types of a banned library.
      *
-     * <p>The IntelliJ Platform talks to a language server through an interface of LSP4J, so a request of our own needs
+     * <p>The IntelliJ Platform talks to a language server through an interface of LSP4J, so a request that XINI adds needs
      * these types of it.
      */
     private static final String SERVER_INTERFACE = "editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/"
