@@ -195,6 +195,9 @@ final class RenameKeyTest {
             "script { const K: string = @\"port\"@; }\\nz = ${ root.s.has(K) }",
             "script { const K: string = @\"port\"@; const L: string = K; }\\nz = ${ let q = root.s; q.has(L) }",
             "script { const K: string = \"s.\" + @\"port\"@; }\\nz = ${ root.has(K) }",
+            "#ifdef P\\nscript { fn h(m: Map<string, int>) -> bool { let m = root.s; m.has(@\"port\"@) } }\\n#endif",
+            "#ifdef P\\nscript { fn h(m: Section) -> bool { m.has(@\"port\"@) } }\\n#endif",
+            "#ifdef P\\nscript { fn h(m: Map<string, int>) -> bool { (|m| m.has(@\"port\"@))(root.s) } }\\n#endif",
             "#ifdef P\\nz = ${ let q = root.s; q.has(@\"port\"@) }\\n#endif",
             "#ifdef P\\nz = ${ let q = root; q.has(@\"s.port\"@) }\\n#endif",
             "#ifdef P\\nscript { const K: string = @\"port\"@; }\\nz = ${ root.s.has(K) }\\n#endif"})
@@ -213,6 +216,9 @@ final class RenameKeyTest {
     @DisplayName("a text that cannot name the key does not refuse")
     @ValueSource(strings = {"script { fn h(m: Map<string, int>) -> int { m.get(\"port\") ?? 0 } }",
             "z = ${ let q = root.s; q.has(\"x.port\") }", "z = ${ let q = root.s; q.has(\"ports\") }",
+            "#ifdef P\nscript { fn h(m: Map<string, int>) -> int { m.get(\"port\") ?? 0 } }\n#endif",
+            "#ifdef P\nz = ${ let m: Map<string, int> = self.m; m.get(\"port\") ?? 0 }\n#endif",
+            "#ifdef P\nz = ${ let f = |m: Map<string, int>| m.get(\"port\") ?? 0; f(self.m) }\n#endif",
             "z = ${ root.r.has(\"port\") }", "script { const K: string = \"port\"; }\nz = ${ root.r.has(K) }",
             "script { struct B { a: int } impl B { fn has(self, k: string) -> bool { k == \"x\" } }"
                     + " fn h(b: B) -> bool { b.has(\"port\") } }"})
@@ -229,6 +235,46 @@ final class RenameKeyTest {
                 "a.xini", HEAD + "#include 'b.xini'\n[y]\nz = ${ let r = root; r.has(\"s.a\") }\n")) {
             assertThat(files.refused("t")).isEqualTo("This text names `s`, so nothing was renamed. @ a.xini:"
                     + (HEAD.length() + 49) + " \"s.a\"");
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a constant counts only where a script means it, not where another file has one of its name")
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
+            "script { const K: string = \"x\"; }\\nz = ${ root.s.has(K) } ~ false",
+            "#ifdef P\\nscript { const K: string = \"x\"; }\\nz = ${ root.s.has(K) }\\n#endif ~ false",
+            "script { use lib::K as L; const K: string = \"x\"; }\\nz = ${ root.s.has(K) && \"a\" != L } ~ false",
+            "#ifdef P\\nscript { use other::K; }\\nz = ${ root.s.has(K) }\\n#endif ~ false",
+            "script { use lib::K; }\\nz = ${ root.s.has(K) } ~ true",
+            "script { use lib::K as L; const K: string = \"x\"; }\\nz = ${ root.s.has(L) } ~ true",
+            "script { const K: string = \"x\"; }\\nz = ${ root.s.has(lib::K) } ~ true",
+            "#ifdef P\\nscript { use lib::K; }\\nz = ${ root.s.has(K) }\\n#endif ~ true",
+            "#ifdef P\\nscript { use lib::K as L; }\\nz = ${ root.s.has(L) }\\n#endif ~ true",
+            "#ifdef P\\nscript { const K: string = \"x\"; }\\nz = ${ root.s.has(lib::K) }\\n#endif ~ true"})
+    void followsTheConstantThatIsMeant(@NotNull final String body, final boolean refused) {
+        final String library = HEAD + "#module lib\nscript { pub const K: string = \"port\"; }\n";
+        final String own = HEAD + "#include 'lib.xini'\n#include 'other.xini'\n[s]\nport = 1\n[y]\n"
+                + body.replace("\\n", "\n") + "\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", own.replace("\nport", "\n^port"), "lib.xini", library,
+                "other.xini", HEAD + "#module other\nscript { pub const K: string = \"x\"; }\n")) {
+            if (refused) {
+                assertThat(files.refused("gate")).isEqualTo("This text names `port`, so nothing was renamed. @ "
+                        + "lib.xini:" + library.indexOf("\"port\"") + " \"port\"");
+            } else {
+                assertThat(files.renamed("gate").get("a.xini")).isEqualTo(own.replace("\nport", "\ngate"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a file that has another module name under another condition is searched under both")
+    void followsAConstantOfAConditionalModule() {
+        final String library = HEAD + "#ifdef P\n#module lib\n#else\n#module dev\n#endif\n"
+                + "script { pub const K: string = \"port\"; }\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", HEAD + "#include 'lib.xini'\n[s]\n^port = 1\n[y]\n"
+                + "#ifdef P\nz = ${ root.s.has(lib::K) }\n#endif\n", "lib.xini", library)) {
+            assertThat(files.refused("gate")).isEqualTo("This text names `port`, so nothing was renamed. @ lib.xini:"
+                    + library.indexOf("\"port\"") + " \"port\"");
         }
     }
 
@@ -255,7 +301,7 @@ final class RenameKeyTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("a section of an INI file that no separator makes the renamed path does not refuse")
     @ValueSource(strings = {"[server.tls]\nport = 9", "[server.http]\nhost = h", "[serverxhttp]\nport = 9",
-            "[server.http.]\nport = 9", "[server..http]\nport = 9"})
+            "[server.http.]\nport = 9", "[server..http]\nport = 9", "[server http]\nport = 9"})
     void renamesBesideOtherIniSections(@NotNull final String ini) {
         try (RenameFixture files = RenameFixture.open("base.xini", HEAD + "[server.http]\n^port = 8080\n",
                 "local.ini", ini + "\n", "root.xini", HEAD + "#include 'base.xini'\n#include 'local.ini'\n")) {

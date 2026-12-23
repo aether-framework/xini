@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.PathSegment;
 import de.splatgames.aether.xini.model.path.XiniPath;
@@ -48,12 +49,17 @@ import de.splatgames.aether.xini.syntax.view.entry.KeyPathView;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.ClosureParamView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.MethodCallExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
+import de.splatgames.aether.xini.syntax.view.script.statement.LetStmtView;
+import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
+import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -62,8 +68,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -93,6 +101,19 @@ final class RenamePaths {
      */
     @NotNull
     private static final Set<String> LOOKUPS = Set.of("get", "has");
+
+    /**
+     * Types with a type in angle brackets that have functions of these names too.
+     */
+    @NotNull
+    private static final Set<String> COLLECTIONS = Set.of("Map", "List");
+
+    /**
+     * Nodes whose names bind no local.
+     */
+    @NotNull
+    private static final Set<XiniKind> READING = Set.of(XiniKind.NAME_EXPR, XiniKind.FIELD_EXPR,
+            XiniKind.METHOD_CALL_EXPR);
 
     /**
      * The declarations of these functions.
@@ -167,10 +188,16 @@ final class RenamePaths {
     private final Set<NameText> texts;
 
     /**
-     * The constants of the load by the names that scripts give them, or {@code null} until one is asked for.
+     * The constants of the load by their names, or {@code null} until one is asked for.
      */
     @Nullable
     private Map<String, List<Constant>> constants;
+
+    /**
+     * What the files of the load import, found together with the constants.
+     */
+    @NotNull
+    private final List<Import> imports = new ArrayList<>();
 
     /**
      * Creates a search.
@@ -373,14 +400,14 @@ final class RenamePaths {
      * @return the path with the parts, or {@code null} when no separator behind the first part gives a path
      */
     @Nullable
-    private static XiniPath split(@NotNull final XiniPath written, @NotNull final String first) {
+    private XiniPath split(@NotNull final XiniPath written, @NotNull final String first) {
         final String section = written.segments().getFirst();
         if (!section.startsWith(first) || section.length() == first.length()) {
             return null;
         }
         final int separator = section.codePointAt(first.length());
         // the application chooses one visible character; one that names are made of would tear them apart
-        if (Character.isLetterOrDigit(separator)) {
+        if (Character.isLetterOrDigit(separator) || !this.isSeparator(separator)) {
             return null;
         }
         final String[] parts = section.split(Pattern.quote(Character.toString(separator)), -1);
@@ -392,6 +419,23 @@ final class RenamePaths {
             path = path.child(key);
         }
         return path;
+    }
+
+    /**
+     * Reports whether an application can choose a character that splits the sections of INI files.
+     *
+     * @param separator the character
+     * @return whether the options of a load accept it and it fits in one {@code char}
+     */
+    private boolean isSeparator(final int separator) {
+        final XiniLoadOptions options = Objects.requireNonNull(this.load.load().evaluator().inputOrNull(
+                XiniModelQueries.LOAD_OPTIONS, this.load.load().key()), "options");
+        try {
+            return options.withIniSectionSeparator(separator).iniSectionSeparator() == separator
+                    && Character.isBmpCodePoint(separator);
+        } catch (final IllegalArgumentException refused) {
+            return false;
+        }
     }
 
     /**
@@ -520,6 +564,31 @@ final class RenamePaths {
     }
 
     /**
+     * Returns the name of the type that is written behind a local.
+     *
+     * @param binding the node that holds the name of the local
+     * @return the name, or an empty text without a type or for a node that binds no single local
+     */
+    @NotNull
+    private static String typeOf(@NotNull final SyntaxNode binding) {
+        final SyntaxNode around = binding.parent();
+        final TypeView type;
+        if (binding.kind().equals(XiniKind.PARAM.kind())) {
+            type = new ParamView(binding).type();
+        } else if (around == null || !binding.kind().equals(XiniKind.BINDING_PATTERN.kind())) {
+            type = null;
+        } else if (around.kind().equals(XiniKind.LET_STMT.kind())) {
+            type = new LetStmtView(around).type();
+        } else if (around.kind().equals(XiniKind.CLOSURE_PARAM.kind())) {
+            type = new ClosureParamView(around).type();
+        } else {
+            type = null;
+        }
+        return type instanceof final NamedTypeView named && named.qualifier().isEmpty()
+                && !named.arguments().isEmpty() && named.nameToken() != null ? named.nameToken().text() : "";
+    }
+
+    /**
      * Reports whether an expression reads something from the result of a function.
      *
      * @param expression the expression
@@ -591,29 +660,91 @@ final class RenamePaths {
     }
 
     /**
-     * Returns the constants that a name can mean, in whatever file of the load they stand.
+     * Returns the constants that a name in an expression means, or can mean where the load does not check the script.
      *
-     * @param name the name without the module before it
+     * @param file the file of the expression
+     * @param written the names, with the module before the last one
      * @return the constants, none for another name
      */
     @NotNull
     @Unmodifiable
-    private List<Constant> constants(@NotNull final String name) {
+    private List<Constant> constants(@NotNull final ResourceId file, @NotNull final NameExprView written) {
         if (this.constants == null) {
             this.constants = this.constants();
         }
-        return this.constants.getOrDefault(name, List.of());
+        final SyntaxToken last = written.names().getLast();
+        for (final Site site : this.load.index(file).within(last.range())) {
+            if (site instanceof Site.LocalName) {
+                return List.of();
+            }
+            if (site instanceof final Site.ItemUse use) {
+                final String declared = ScriptSites.nameOf(this.load.load(), use.item());
+                return declared == null ? List.of() : this.constants.getOrDefault(declared, List.of()).stream()
+                        .filter(constant -> constant.file().equals(use.item().file())).toList();
+            }
+        }
+        final String name = ScriptIdentifiers.normalize(last.text());
+        if (written.isQualified()) {
+            return this.constants(module(written.qualifier()), name);
+        }
+        final Set<Constant> found = new LinkedHashSet<>();
+        for (final Constant constant : this.constants.getOrDefault(name, List.of())) {
+            if (constant.file().equals(file)) {
+                found.add(constant);
+            }
+        }
+        for (final Import line : this.imports) {
+            if (line.file().equals(file) && line.alias().equals(name)) {
+                found.addAll(this.constants(line.module(), line.name()));
+            }
+        }
+        return List.copyOf(found);
     }
 
     /**
-     * Collects the constants of all files, active or not.
+     * Returns the constants of a name in the files that can be a module.
      *
-     * @return the constants by name and by every other name that an import gives them
+     * @param module the name of the module
+     * @param name the name of the constant
+     * @return the constants
+     */
+    @NotNull
+    @Unmodifiable
+    private List<Constant> constants(@NotNull final String module, @NotNull final String name) {
+        final List<Constant> found = new ArrayList<>();
+        for (final Constant constant : Objects.requireNonNull(this.constants, "constants")
+                .getOrDefault(name, List.of())) {
+            final String declared = this.load.moduleName(constant.file());
+            final XiniDocument document = this.load.load().graph().find(constant.file());
+            // another condition can give the file a name, or another one
+            if (declared == null || declared.equals(module) || document == null
+                    || document.text().indexOf("#module") != document.text().lastIndexOf("#module")) {
+                found.add(constant);
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    /**
+     * Joins the parts of the name of a module.
+     *
+     * @param parts the parts
+     * @return the name as its header writes it
+     */
+    @NotNull
+    private static String module(@NotNull final List<SyntaxToken> parts) {
+        return parts.stream().map(SyntaxToken::text).filter(part -> !part.equals("."))
+                .map(ScriptIdentifiers::normalize).collect(Collectors.joining("."));
+    }
+
+    /**
+     * Collects the constants and the imports of all files, active or not.
+     *
+     * @return the constants by name
      */
     @NotNull
     private Map<String, List<Constant>> constants() {
         final Map<String, List<Constant>> found = new HashMap<>();
-        final Map<String, Set<String>> aliases = new HashMap<>();
         int visited = 0;
         for (final XiniDocument document : this.load.load().graph().documents()) {
             final ResourceId file = document.unit().resource();
@@ -639,26 +770,29 @@ final class RenamePaths {
                     final UseDeclView view = new UseDeclView(node);
                     final SyntaxToken name = view.nameToken();
                     final SyntaxToken alias = view.aliasToken();
-                    if (name != null && alias != null) {
-                        aliases.computeIfAbsent(ScriptIdentifiers.normalize(name.text()), _ -> new HashSet<>())
-                                .add(ScriptIdentifiers.normalize(alias.text()));
+                    if (name != null) {
+                        this.imports.add(new Import(file, module(view.module()),
+                                ScriptIdentifiers.normalize(name.text()),
+                                ScriptIdentifiers.normalize((alias == null ? name : alias).text())));
                     }
                 }
             }
         }
-        final Map<String, List<Constant>> named = new HashMap<>(found);
-        aliases.forEach((name, others) -> {
-            for (final String other : others) {
-                final List<Constant> both = new ArrayList<>(found.getOrDefault(other, List.of()));
-                both.addAll(found.getOrDefault(name, List.of()));
-                named.merge(other, both, (before, more) -> {
-                    final List<Constant> all = new ArrayList<>(before);
-                    all.addAll(more);
-                    return all;
-                });
-            }
-        });
-        return named;
+        return found;
+    }
+
+    /**
+     * A line that imports a name.
+     *
+     * @param file the file that holds it
+     * @param module the module that has the name
+     * @param name the name in the module
+     * @param alias the name in the file
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Import(@NotNull ResourceId file, @NotNull String module, @NotNull String name,
+                          @NotNull String alias) {
     }
 
     /**
@@ -1247,7 +1381,8 @@ final class RenamePaths {
                             @NotNull final Map<Long, XiniPath> sections) {
             final var receiver = new MethodCallExprView(call).receiver();
             final SyntaxNode arguments = call.child(XiniKind.ARG_LIST.kind());
-            if (receiver == null || arguments == null || this.isOther(name)) {
+            if (receiver == null || arguments == null || this.isOther(name)
+                    || !this.items.isActive(call.range().start()) && this.isCollection(receiver.syntax())) {
                 // without a receiver or arguments the call is a broken element, which is searched as a whole
                 return;
             }
@@ -1283,6 +1418,44 @@ final class RenamePaths {
                 }
             }
             return false;
+        }
+
+        /**
+         * Reports whether an expression is a local whose written type is a collection.
+         *
+         * <p>The load does not check the script, so every local of the name in the same function or value has to have
+         * such a type.
+         *
+         * @param expression the expression
+         * @return whether it is no section
+         */
+        private boolean isCollection(@NotNull final SyntaxNode expression) {
+            if (!expression.kind().equals(XiniKind.NAME_EXPR.kind())
+                    || new NameExprView(expression).names().size() != 1) {
+                return false;
+            }
+            final String name = ScriptIdentifiers.normalize(new NameExprView(expression).names().getFirst().text());
+            SyntaxNode scope = expression;
+            for (final SyntaxNode around : expression.ancestors()) {
+                if (around.kind().equals(XiniKind.SCRIPT_BLOCK.kind()) || around.parent() == null) {
+                    break;
+                }
+                scope = around;
+            }
+            boolean typed = false;
+            for (final SyntaxToken token : scope.descendantTokens()) {
+                this.poll();
+                final SyntaxNode parent = token.parent();
+                if (!ScriptIdentifiers.normalize(token.text()).equals(name)
+                        || READING.contains(XiniKind.of(parent.kind()))) {
+                    continue;
+                }
+                if (!COLLECTIONS.contains(typeOf(parent))) {
+                    return false;
+                }
+                typed = true;
+            }
+            return typed;
         }
 
         /**
@@ -1329,17 +1502,11 @@ final class RenamePaths {
             if (!node.kind().equals(XiniKind.NAME_EXPR.kind())) {
                 return;
             }
-            final List<SyntaxToken> names = new NameExprView(node).names();
-            if (names.isEmpty()) {
+            final NameExprView name = new NameExprView(node);
+            if (name.names().isEmpty()) {
                 return;
             }
-            for (final Site site : RenamePaths.this.load.index(given.file()).within(names.getLast().range())) {
-                if (site instanceof Site.LocalName) {
-                    return;
-                }
-            }
-            for (final Constant constant : RenamePaths.this.constants(ScriptIdentifiers.normalize(
-                    names.getLast().text()))) {
+            for (final Constant constant : RenamePaths.this.constants(given.file(), name)) {
                 open.add(new Given(constant.file(), constant.value(), section));
             }
         }
