@@ -23,6 +23,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Items in the order in which they are offered.
@@ -90,6 +91,19 @@ final class ItemList {
         this.fitting.sort(byName);
         this.others.sort(byName);
         this.close();
+    }
+
+    /**
+     * Keeps only the items that a test accepts, among the closed groups, unless it accepts none.
+     *
+     * @param test the test
+     */
+    void narrow(@NotNull final Predicate<CompletionItem> test) {
+        this.close();
+        final List<CompletionItem> accepted = this.items.stream().filter(test).toList();
+        if (!accepted.isEmpty()) {
+            this.items.retainAll(accepted);
+        }
     }
 
     /**

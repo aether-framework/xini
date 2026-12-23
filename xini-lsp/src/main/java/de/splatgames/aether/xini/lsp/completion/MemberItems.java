@@ -42,10 +42,12 @@ import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.KeyFacts;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -96,7 +98,9 @@ final class MemberItems {
         }
         final TypeTable.StructType struct = receiver.declaration() == null ? null
                 : caret.table().struct(receiver.declaration());
-        if (struct != null && !caret.place().isCalled()) {
+        final boolean fields = !caret.place().isCalled()
+                && (!caret.place().isWritten() || types.changeable());
+        if (struct != null && fields) {
             for (final TypeTable.Field field : struct.fields()) {
                 items.add(new ItemData(ItemData.Kind.MEMBER, struct.symbol().file(), struct.symbol().name().text()
                         + DeclaredItems.SEPARATOR + field.name()).addTo(CompletionItem.of(field.name(),
@@ -104,7 +108,7 @@ final class MemberItems {
             }
             items.close();
         }
-        if (receiver.form() == CheckType.Form.TUPLE && !caret.place().isCalled()) {
+        if (receiver.form() == CheckType.Form.TUPLE && fields) {
             for (int index = 0; index < receiver.arguments().size(); index++) {
                 final CheckType part = receiver.arguments().get(index);
                 items.add(CompletionItem.of(Integer.toString(index), CompletionKind.FIELD).withDetail(part.name()),
@@ -146,6 +150,7 @@ final class MemberItems {
             }
             items.closeByName();
         }
+        final List<CompletionItem> rare = new ArrayList<>();
         for (final BuiltinSignature member : BuiltinSignatures.standard().members(receiver, caret.minor())) {
             if (declared.contains(member.name()) || member.isMutating() && !caret.types().changeable()
                     || typed && !isExplicit(member)) {
@@ -161,12 +166,31 @@ final class MemberItems {
             final CompletionItem item = new ItemData(ItemData.Kind.BUILT_IN, null, member.id()).addTo(
                     CompletionItem.of(member.name(), CompletionKind.METHOD)
                             .withDetail(CalleeSignatures.text(member, bound)));
-            items.add(typed ? item : isExplicit(member) && !caret.place().isCalled()
-                            ? item.withInsertText(member.name() + "<>()").withCaret(member.name().length() + 1)
-                            : caret.call(item, member.name(), !member.parameters().isEmpty()),
-                    caret.fits(member, bound));
+            final CompletionItem written = typed ? item : isExplicit(member) && !caret.place().isCalled()
+                    ? item.withInsertText(member.name() + "<>()").withCaret(member.name().length() + 1)
+                    : caret.call(item, member.name(), !member.parameters().isEmpty());
+            final boolean fits = caret.fits(member, bound);
+            if (!fits && isRare(member)) {
+                rare.add(written);
+            } else {
+                items.add(written, fits);
+            }
         }
         items.closeByName();
+        rare.forEach(item -> items.add(item, false));
+        items.closeByName();
+    }
+
+    /**
+     * Reports whether a method is one that few scripts call: a checked operation or one on the bits of a number.
+     *
+     * @param method the method
+     * @return whether it follows the other methods
+     */
+    private static boolean isRare(@NotNull final BuiltinSignature method) {
+        final String name = method.name();
+        return name.startsWith("checked_") || name.startsWith("count_") || name.startsWith("rotate_")
+                || name.endsWith("_zeros") || name.equals("swap_bytes");
     }
 
     /**
@@ -328,10 +352,14 @@ final class MemberItems {
      *
      * @param at the caret
      * @param part the part of the file that holds the script
-     * @return the path of its key, or {@code null} for a script block
+     * @return the path of its key, function or check, or {@code null} for a script block
      */
     @Nullable
     static XiniPath own(@NotNull final LoadedCaret at, @NotNull final SyntaxNode part) {
+        final XiniKind kind = XiniKind.of(part.kind());
+        if (kind == XiniKind.FN_ITEM || kind == XiniKind.CHECK_ITEM) {
+            return ItemTexts.sectionItemPath(at.load(), at.file().resource(), part);
+        }
         for (final Declaration key : at.own(XiniModelQueries.FILE_ENTRIES).writtenKeys()) {
             if (part.range().contains(key.keySpan().start())) {
                 return key.path();

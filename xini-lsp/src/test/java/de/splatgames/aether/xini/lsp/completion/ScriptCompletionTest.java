@@ -93,6 +93,28 @@ final class ScriptCompletionTest {
             }
             """);
 
+    /**
+     * Included modules with a dotted name and with a public name that a prelude import can be renamed to.
+     */
+    private static final MapFileLoader OTHERS = new MapFileLoader()
+            .put("file:///w/base.xini", """
+                    #xini 1.1
+                    #module app.base
+                    #scripts allow
+                    script {
+                        pub struct Beats { n: int }
+                        pub fn beat() -> int { 1 }
+                    }
+                    """)
+            .put("file:///w/cap.xini", """
+                    #xini 1.1
+                    #module cap
+                    #scripts allow
+                    script {
+                        pub fn biggest(a: int, b: int) -> int { a }
+                    }
+                    """);
+
     @Test
     @DisplayName("locals come first, the newest at the top, then items, built-in functions and keywords")
     void freePlace() {
@@ -423,10 +445,141 @@ final class ScriptCompletionTest {
                 if (item.kind() == CompletionKind.KEYWORD || item.kind() == CompletionKind.MODULE) {
                     continue;
                 }
-                assertThat(ScriptItemsSweepTest.errorsAfter(ROOT, marked.replace("<|>", ""), list, item, WORLD))
+                assertThat(ScriptItemsSweepTest.errorsAfter(ROOT, marked.replace("<|>", ""), list, item, WORLD,
+                        false))
                         .as(sample + " with " + item.label()).isEmpty();
             }
         }
+    }
+
+    @Test
+    @DisplayName("a function in a section reads keys through self and super too")
+    void anchorsInFunctions() {
+        final String head = "#xini 1.1\n#scripts allow\n[s]\nx: int = 1\n";
+        for (final String body : List.of("fn k() -> int = <|>\n", "fn k() -> int { <|> }\n",
+                "mut fn k() { <|>.x = 2; }\n", "check positive = <|>\n")) {
+            assertThat(XiniCompletionTest.labels(head + body)).as(body).contains("root", "self", "super");
+        }
+        assertThat(XiniCompletionTest.labels(head + "fn k() -> int = self.<|>\n")).contains("x");
+        assertThat(XiniCompletionTest.labels("#xini 1.1\n#scripts allow\nfn k() -> int = <|>\n"))
+                .contains("root", "self").doesNotContain("super");
+    }
+
+    @Test
+    @DisplayName("an assignment into a value that cannot change offers no field")
+    void assignmentIntoFixed() {
+        assertThat(body("fn f() { let p = Point { x: 1, y: 2 }; p.<|> = 2; }")).isEmpty();
+        assertThat(body("fn f(p: Point) { p.<|> = 2; }")).isEmpty();
+        assertThat(body("fn f() { let l = [Point { x: 1, y: 2 }]; l[0].<|> = 2; }")).isEmpty();
+        assertThat(body("fn f() { let t = (1, 2); t.<|> = 3; }")).isEmpty();
+        assertThat(body("fn f() { let mut l = [Point { x: 1, y: 2 }]; l[0].<|> = 2; }")).containsExactly("y", "x");
+    }
+
+    @Test
+    @DisplayName("a renamed function of the language is offered, and no import takes its name")
+    void renamedBuiltin() {
+        final String head = "#xini 1.1\n#include 'cap.xini'\n#scripts allow\nscript {\n"
+                + "    use xini.prelude::max as biggest;\n";
+        final String marked = head + "    fn f() { let a = bigg<|>; }\n}\n";
+        final CompletionList list = complete(ROOT, marked, OTHERS);
+        assertThat(list.items()).extracting(CompletionItem::label).containsOnlyOnce("biggest");
+        assertThat(apply(marked, list, item(list, "biggest")))
+                .isEqualTo(head + "    fn f() { let a = biggest(); }\n}\n");
+    }
+
+    @Test
+    @DisplayName("a function goes by its name where a generic function takes one")
+    void functionArguments() {
+        assertThat(applied(block("fn f(l: List<int>) { let v = l.map(ha<|>); }"), "half")).contains("l.map(half)");
+        final String folded = block("fn add(a: int, b: int) -> int { a } fn f(l: List<int>) { l.fold(0, ad<|>); }");
+        assertThat(applied(folded, "add")).contains("l.fold(0, add)");
+    }
+
+    @Test
+    @DisplayName("a pattern is offered wherever one stands")
+    void patternPlaces() {
+        assertThat(body("fn f(o: int?) { if let <|> = o { } }")).contains("Some", "None");
+        assertThat(body("fn f(o: int?) { if let S<|> = o { } }")).contains("Some");
+        assertThat(body("fn f(o: int?) { while let <|> = o { } }")).contains("Some", "None");
+        assertThat(body("fn f(o: int?) -> int { match o { S<|>(v) => 1, _ => 2 } }")).contains("Some");
+        assertThat(body("fn f(c: Color) -> int { match c { <|>(a, b, d) => 1, _ => 2 } }")).contains("Color::Rgb");
+        assertThat(body("fn f(c: Color?) -> int { match c { Some(Color::<|>) => 1, _ => 2 } }"))
+                .contains("Red", "Green");
+        assertThat(body("fn f(c: Color?) -> int { match c { Some(Color::<|>(v)) => 1, _ => 2 } }")).contains("Rgb");
+    }
+
+    @Test
+    @DisplayName("host is offered in front of a declared function of the host")
+    void hostQualifier() {
+        assertThat(body("extern fn twice(n: int) -> int; fn f() { let a = <|>::twice(1); }")).contains("host");
+        assertThat(applied(block("extern fn twice(n: int) -> int; fn f() { let a = ho<|>::twice(1); }"), "host"))
+                .contains("= host::twice(1);");
+    }
+
+    @Test
+    @DisplayName("a qualifier in front of a name offers only what has that name, when something has it")
+    void qualifierOfName() {
+        final String head = "#xini 1.1\n#include 'world.xini'\n#scripts allow\n";
+        assertThat(complete(ROOT, head + "script { fn f() { let v = Mo<|>::Calm; } }\n", WORLD).items())
+                .extracting(CompletionItem::label).containsExactly("Mood");
+        assertThat(body("fn f() { let v = <|>::Red; }")).containsExactly("Color");
+    }
+
+    @Test
+    @DisplayName("an import stands outside a conditional block that the caret is not in")
+    void importOutsideCondition() {
+        final String head = "#xini 1.1\n#include 'world.xini'\n#scripts allow\n";
+        final String conditional = head + "#if !NOPE\nscript {\n    use world::TOP;\n}\n#endif\nscript {\n";
+        assertThat(applied(conditional + "    fn f() { let a = gr<|>; }\n}\n", "grow"))
+                .isEqualTo(conditional + "    use world::grow;\n    fn f() { let a = grow(); }\n}\n");
+    }
+
+    @Test
+    @DisplayName("the segments of a dotted module are offered in a path")
+    void modulePaths() {
+        final String head = "#xini 1.1\n#include 'base.xini'\n#scripts allow\n";
+        for (final String body : List.of("fn f(b: <P>Beats) { }", "fn f() { let v = <P>beat(); }")) {
+            final String first = head + "script { " + body.replace("<P>", "a<|>.base::") + " }\n";
+            assertThat(XiniCompletionTest.labels(ROOT, first, OTHERS)).as(first).contains("app");
+            final String second = head + "script { " + body.replace("<P>", "app.<|>::") + " }\n";
+            assertThat(XiniCompletionTest.labels(ROOT, second, OTHERS)).as(second).containsExactly("base");
+        }
+    }
+
+    @Test
+    @DisplayName("what fits a comparison, a condition or a result stands first")
+    void fittingFirst() {
+        assertThat(body("fn f(s: string, c: Color, n: int) { let a = c == <|>; }"))
+                .startsWith("c", "Color::Red", "Color::Green", "Color::Rgb", "Color::Named");
+        assertThat(body("fn f(ok: bool, s: string, n: int) { if <|> { } }"))
+                .startsWith("ok", "true", "false", "n", "s");
+        assertThat(body("fn f(s: string, c: Color, n: int) -> Color { return <|>; }"))
+                .startsWith("c", "Color::Red", "Color::Green", "Color::Rgb", "Color::Named");
+    }
+
+    @Test
+    @DisplayName("else stands first behind an if block")
+    void elseFirst() {
+        assertThat(body("fn f(n: int) { if n > 0 { } <|> }")).startsWith("else", "n");
+    }
+
+    @Test
+    @DisplayName("the checked and bit methods of a number stand behind the others")
+    void rareMethodsLast() {
+        final List<String> methods = body("fn f(n: int) { let v = n.<|>; }");
+        final List<Boolean> rare = methods.stream().map(ScriptCompletionTest::rare).toList();
+        assertThat(rare).contains(true, false).isSorted();
+    }
+
+    /**
+     * Tells whether a method of a number is one that is seldom written.
+     *
+     * @param method the name of the method
+     * @return {@code true} for a checked or a bit method
+     */
+    private static boolean rare(@NotNull final String method) {
+        return method.startsWith("checked_") || method.startsWith("count_") || method.endsWith("_zeros")
+                || method.startsWith("rotate_") || method.equals("swap_bytes");
     }
 
     /**

@@ -410,9 +410,36 @@ final class CaretScanner {
         while (before != null && before.range().end() > word.start()) {
             before = before.previousToken();
         }
-        return before != null
-                && DECLARING.contains(this.text.substring(before.range().start(), before.range().end()))
+        return before != null && DECLARING.contains(this.written(before)) && !this.isConditionLet(before)
                 ? this.none() : new CaretContext.ScriptName(word, script);
+    }
+
+    /**
+     * Returns the text of a token.
+     *
+     * @param token the token
+     * @return the text as written
+     */
+    @NotNull
+    private String written(@NotNull final SyntaxToken token) {
+        return this.text.substring(token.range().start(), token.range().end());
+    }
+
+    /**
+     * Reports whether a word opens the pattern of a condition, where a name is compared instead of declared.
+     *
+     * @param token the word in front of the caret
+     * @return whether it is the {@code let} of an {@code if let} or a {@code while let}
+     */
+    private boolean isConditionLet(@NotNull final SyntaxToken token) {
+        if (!this.written(token).equals("let")) {
+            return false;
+        }
+        SyntaxToken before = token.previousToken();
+        while (before != null && before.kind().isTrivia()) {
+            before = before.previousToken();
+        }
+        return before != null && (this.written(before).equals("if") || this.written(before).equals("while"));
     }
 
     /**

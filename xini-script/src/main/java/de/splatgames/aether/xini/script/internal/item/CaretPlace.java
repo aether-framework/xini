@@ -25,7 +25,9 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Tells which nodes of a syntax tree the caret is about.
@@ -41,6 +43,13 @@ import java.util.Objects;
  */
 record CaretPlace(@NotNull Span caret, @Nullable Span value, @Nullable Span member, @Nullable SyntaxNode receiver,
                   @Nullable Span call, int argument) {
+
+    /**
+     * Nodes whose first child names them, so that the type asked of that child is asked of the whole.
+     */
+    @NotNull
+    private static final Set<XiniKind> NAMED_WHOLES =
+            EnumSet.of(XiniKind.CALL_EXPR, XiniKind.TUPLE_STRUCT_PATTERN, XiniKind.STRUCT_PATTERN);
 
     /**
      * Finds the nodes around the token at the caret.
@@ -73,7 +82,7 @@ record CaretPlace(@NotNull Span caret, @Nullable Span value, @Nullable Span memb
             }
         }
         final SyntaxNode outer = value == null ? null : value.parent();
-        if (outer != null && XiniKind.of(outer.kind()) == XiniKind.CALL_EXPR && value.equals(outer.firstChild())) {
+        if (outer != null && NAMED_WHOLES.contains(XiniKind.of(outer.kind())) && value.equals(outer.firstChild())) {
             value = outer;
         }
         Span call = null;
