@@ -149,6 +149,8 @@ final class ServerFeatureChecks {
         this.checkNoList(library);
         this.checkSignatureHelp();
         this.checkWays();
+        this.checkSession();
+        new QuickFixChecks(this.check, this.project, this.folder).check(library);
     }
 
     /**
@@ -422,6 +424,42 @@ final class ServerFeatureChecks {
         this.type(editor, "1,");
         this.check.expect("a comma goes on to the next parameter", LibraryIdeCheck.await(() ->
                 seen.contains("1 fn grow(size: int, by: int) -> int")), seen);
+    }
+
+    /**
+     * Types a small file line by line, as a user does, and ends each line with Enter.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSession() throws Exception {
+        final Editor editor = this.open("|");
+        for (final String line : List.of("#xini 1.1", "#include 'parts/world.xini'", "#scripts allow", "", "[server]",
+                "port: int = 8080", "debug = true", "size: int = 3", "hosts = ['a', 'b']",
+                "total = ${ self.port + 1 }", "script {", "fn twice(n: int) -> int {", "let m = n * 2;", "tw")) {
+            this.type(editor, line);
+            Thread.sleep(500);
+            final List<Boolean> open = new ArrayList<>();
+            ApplicationManager.getApplication().invokeAndWait(
+                    () -> open.add(LookupManager.getActiveLookup(editor) != null));
+            this.run(editor, open.getFirst() ? ENTER : "EditorEnter");
+        }
+        this.expectText(editor, "a file that is typed line by line reads as it was typed", """
+                #xini 1.1
+                #include 'parts/world.xini'
+                #scripts allow
+
+                [server]
+                port: int = 8080
+                debug = true
+                size: int = 3
+                hosts = ['a', 'b']
+                total = ${ self.port + 1 }
+                script {
+                    fn twice(n: int) -> int {
+                        let m = n * 2;
+                        twice(|)
+                    }
+                }""");
     }
 
     /**
