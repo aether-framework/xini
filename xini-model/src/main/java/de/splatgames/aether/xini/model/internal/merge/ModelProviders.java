@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReader;
 import de.splatgames.aether.xini.model.internal.entry.EntryReader;
+import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.internal.entry.ScriptForms;
 import de.splatgames.aether.xini.model.internal.entry.ScriptTypeNames;
@@ -248,8 +249,8 @@ public final class ModelProviders {
             return QuantityTypes.empty(key.resource());
         }
         final ActiveItems active = context.get(XiniModelQueries.ACTIVE_ITEMS, key);
-        return QuantityReader.read(key.resource(), view, active, header.moduleName(), header.versionMinor(),
-                context.diagnostics(), context.cancellation());
+        return QuantityReader.read(key.resource(), view, context.get(ItemWalk.STEPS, key), active, header.moduleName(),
+                header.versionMinor(), context.diagnostics(), context.cancellation());
     }
 
     /**
@@ -453,13 +454,14 @@ public final class ModelProviders {
             return new FileEntries(key, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE,
                     List.of(), false);
         }
+        final List<ItemWalk.Step> steps = context.get(ItemWalk.STEPS, key);
         if (document.level() == XiniLevel.XINI) {
-            ModifierChecks.items(context.diagnostics(), view, active, context.cancellation(), MAX_FORWARDED);
+            ModifierChecks.items(context.diagnostics(), steps, context.cancellation(), MAX_FORWARDED);
         }
         final EffectiveScriptMode scripts = context.get(XiniModelQueries.SCRIPT_MODE, key);
         if (document.level() == XiniLevel.XINI && !scripts.runsScripts()) {
             final ScriptForms.Count forms = ScriptForms.count(
-                    view, document.text(), active, context.cancellation());
+                    steps, document.text(), active, context.cancellation());
             if (forms.count() > 0) {
                 HeaderReports.scriptsWillNotRun(context.diagnostics(),
                         Objects.requireNonNull(forms.first(), "first script form"), forms.count(), scripts.reason());
@@ -468,7 +470,7 @@ public final class ModelProviders {
         // the graph changes with every edit, the protection seldom, and entries of unchanged files depend on both
         final LoadProtection protection = context.get(ModelQueries.PROTECTION, key.load());
         return EntryReader.read(key, document, options, protection, context.diagnostics(), context.cancellation(),
-                scripts.retainsScriptText(), scripts.runsScripts(), active, header.versionMinor(),
+                scripts.retainsScriptText(), scripts.runsScripts(), active, steps, header.versionMinor(),
                 () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));
     }
 

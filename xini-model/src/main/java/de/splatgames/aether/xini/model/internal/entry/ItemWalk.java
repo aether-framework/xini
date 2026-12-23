@@ -17,13 +17,19 @@
 package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
-import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.SectionView;
+import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.unit.UnitDeclarationView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,10 +52,39 @@ import java.util.Objects;
 public final class ItemWalk {
 
     /**
+     * Items of one file, which several readers of the file need.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final QueryDef<FileKey, List<Step>> STEPS = QueryDef.of("xini.model.itemSteps", ItemWalk::steps);
+
+    /**
      * Prevents construction of the static walker.
      */
     private ItemWalk() {
         throw new AssertionError("no instances");
+    }
+
+    /**
+     * Walks one file of a load.
+     *
+     * @param context active query context
+     * @param key file key
+     * @return immutable source-ordered steps, none for a file without a tree
+     * @since 0.2.0
+     */
+    @NotNull
+    private static List<Step> steps(@NotNull final QueryContext context, @NotNull final FileKey key) {
+        final XiniDocument document = context.get(XiniModelQueries.DOCUMENT, key);
+        final FileView view = document.view();
+        if (view == null) {
+            return List.of();
+        }
+        final ActiveItems active = document.level() == XiniLevel.XINI
+                ? context.get(XiniModelQueries.ACTIVE_ITEMS, key)
+                : ActiveItems.unconditional(context.input(XiniModelQueries.LOAD_OPTIONS, key.load()).symbols());
+        return steps(view, active, context.cancellation());
     }
 
     /**

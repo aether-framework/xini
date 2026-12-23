@@ -121,6 +121,7 @@ public final class EntryReader {
      * @param scriptText whether computed sites retain their source
      * @param scriptsRun whether computed sites execute as scripts
      * @param active evaluated branch activity and symbols
+     * @param steps items of the file in source order
      * @param minor minor version of the language that the file uses
      * @param annotationNames meanings of names in annotations, asked only when an annotation needs them
      * @return immutable declarations and charged work
@@ -132,7 +133,8 @@ public final class EntryReader {
                             @NotNull final XiniLoadOptions options, @NotNull final LoadProtection protection,
                             @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
                             final boolean scriptText, final boolean scriptsRun, @NotNull final ActiveItems active,
-                            final int minor, @NotNull final Supplier<AnnotationNames> annotationNames) {
+                            @NotNull final List<ItemWalk.Step> steps, final int minor,
+                            @NotNull final Supplier<AnnotationNames> annotationNames) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(options, "options");
@@ -140,6 +142,7 @@ public final class EntryReader {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(cancellation, "cancellation");
         Objects.requireNonNull(active, "active");
+        Objects.requireNonNull(steps, "steps");
         Objects.requireNonNull(annotationNames, "annotationNames");
         final FileView view = document.view();
         if (document.image() == null || view == null) {
@@ -169,9 +172,8 @@ public final class EntryReader {
                 budget, cancellation, false, scriptsRun, inactive, new ArrayList<>(), new LinkedHashSet<>(),
                 new BitSet(), new LinkedHashMap<>(), new ArrayList<>(), active,
                 false, FileEntries.WalkTermination.COMPLETE, minor, annotationNames);
-        final List<ItemWalk.Step> steps = ItemWalk.steps(view, active, cancellation);
         if (document.level() == XiniLevel.XINI && !scanModifiers(steps, read, inactiveRead)) {
-            return finish(read, inactiveRead, active);
+            return finish(read, inactiveRead, active, steps);
         }
         final SectionView rootSection = view.rootSection();
         final XiniPath leading = rootSection == null || names.defines(rootSection) ? XiniPath.root() : null;
@@ -181,7 +183,7 @@ public final class EntryReader {
             cancellation.checkCancelled();
             if (step instanceof final ItemWalk.Header header) {
                 if (!readHeader(header, prefixes, read)) {
-                    return finish(read, inactiveRead, active);
+                    return finish(read, inactiveRead, active, steps);
                 }
                 continue;
             }
@@ -191,11 +193,11 @@ public final class EntryReader {
             final XiniPath prefix = entries.section() >= 0 ? prefixes.get(entries.section()) : leading;
             if (prefix == null) {
                 if (!skipSection(entries.entries(), read)) {
-                    return finish(read, inactiveRead, active);
+                    return finish(read, inactiveRead, active, steps);
                 }
             } else if (entries.active()) {
                 if (!readSection(entries.entries(), prefix, read)) {
-                    return finish(read, inactiveRead, active);
+                    return finish(read, inactiveRead, active, steps);
                 }
             } else if (!inactiveClosed && !readSection(entries.entries(), prefix, inactiveRead)) {
                 if (inactiveRead.termination == FileEntries.WalkTermination.STEP_LIMIT) {
@@ -203,12 +205,12 @@ public final class EntryReader {
                             options.limits().maxLoadSteps(), "load steps",
                             "raise the limit with `LoadLimits.withMaxLoadSteps(long)`");
                     read.termination = FileEntries.WalkTermination.STEP_LIMIT;
-                    return finish(read, inactiveRead, active);
+                    return finish(read, inactiveRead, active, steps);
                 }
                 inactiveClosed = true;
             }
         }
-        return finish(read, inactiveRead, active);
+        return finish(read, inactiveRead, active, steps);
     }
 
     /**
@@ -591,12 +593,14 @@ public final class EntryReader {
      * @param read completed or truncated active walk state
      * @param inactiveRead completed or closed inactive walk state
      * @param active evaluated active-item index
+     * @param steps items of the file in source order
      * @return immutable file entries
      */
     @NotNull
     private static FileEntries finish(@NotNull final ReadContext read,
                                       @NotNull final ReadContext inactiveRead,
-                                      @NotNull final ActiveItems active) {
+                                      @NotNull final ActiveItems active,
+                                      @NotNull final List<ItemWalk.Step> steps) {
         if (!read.diagnosticLimitReached) {
             read.reportValuesThatAreSections();
         }
@@ -610,10 +614,10 @@ public final class EntryReader {
                 && read.termination != FileEntries.WalkTermination.STEP_LIMIT;
         final boolean hasSecret = read.scope.mentionsSecret() || inactiveRead.scope.mentionsSecret()
                 || read.protection.mentionsSecret() || (read.document.view() != null
-                && SecretRanges.hasSecretScript(read.document.view(), active, read.cancellation));
+                && SecretRanges.hasSecretScript(steps, read.cancellation));
         if (read.document.view() != null && hasSecret) {
             final SecretRanges.Result secretRanges = SecretRanges.of(
-                    Objects.requireNonNull(read.document.view(), "document view"), read.document, active,
+                    Objects.requireNonNull(read.document.view(), "document view"), steps, read.document, active,
                     secretFileSymbolNames(read), read.scope, inactiveRead.scope, read.protection,
                     read.options.iniSectionSeparator(), read.names, read.options.limits().maxKeys(),
                     read.cancellation);
