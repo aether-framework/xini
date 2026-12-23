@@ -165,6 +165,16 @@ change what is marked experimental; each such change is listed here with the ste
     that returns a value but declares none.
   - A comparison for a condition that is a number or a text, and `==` for an assignment inside a condition.
   - The help to remove the last `;` when it hides the value of a block.
+- An error about a value, a type or an override says what to write instead as well:
+  - A number without a unit at a `duration` or a `size` gets the help to write `5s` or `5MB`, and a misspelled unit
+    such as `5minn` the question whether you meant `5min`. A wrong value at a `boolean` gets the help to write `true` or
+    `false`.
+  - `list<int>`, `[int]` and `map<string, int>` get the help to write `List<int>` or `Map<string, int>`.
+  - `XINI1600` says in which file the key is `final` or needs `open`, and whether `override` is missing as well.
+  - An unknown modifier, as in `port 80`, comes with the shape of a line. If the word is clearly a misspelled modifier, as
+    in `overide port = 80`, the help asks whether you meant `override`. It asks only when the files of the load have no
+    other syntax error and no other unknown word, and write neither `secret` nor a word close to it.
+    An editor always asks and offers the change.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
 - The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
   value is secret; the editor always shows the script. Before, it pointed at the start of the entry.
@@ -186,6 +196,10 @@ change what is marked experimental; each such change is listed here with the ste
   
 ### 🐛 Fixed
 
+- A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was
+  in `#ifdef`. Loading such a file ended in an internal error before.
+- A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the
+  load in an internal error when another key follows it in the branch.
 - A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no
   longer also reports the right field as missing. A field that is given twice says "repeats field", also when another
   field is missing.
@@ -199,6 +213,8 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- The language server answers faster after an edit. It keeps what it knows about a file and its includes and computes
+  only what the edit changed.
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
 - IntelliJ IDEA no longer underlines the path of an `#include` permanently and shows no tooltip for it. `Ctrl`+click and
   *Go to definition* still open the file.

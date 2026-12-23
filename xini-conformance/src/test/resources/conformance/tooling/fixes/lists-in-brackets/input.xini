@@ -1,0 +1,6 @@
+#xini 1
+a: [int] = [1, 2]
+b: List<[ string ]> = [["x"]]
+c: Map<string, [int]?> = { k = [3] }
+d: list<list<int>> = [[4]]
+e: array<int> = [5]

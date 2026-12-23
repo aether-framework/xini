@@ -102,7 +102,8 @@ public final class GraphAssembly {
 
         final IncludeReader reader = new IncludeReader(options);
         final GraphLoad.Result result = GraphLoad.run(root, options, reader,
-                resource -> context.inputOrNull(XiniModelQueries.FILE_TEXT, resource), context.cancellation());
+                resource -> context.inputOrNull(XiniModelQueries.FILE_TEXT, resource),
+                context.inputOrNull(XiniModelQueries.KNOWN_DOCUMENTS, key), context.cancellation());
         final EdgeIndexes edgeIndexes = edgeIndexes(result, context);
         int count = 0;
         boolean limited = false;

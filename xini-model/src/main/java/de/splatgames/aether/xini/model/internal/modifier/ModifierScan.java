@@ -20,7 +20,6 @@ import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.control.BudgetExceededException;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.source.Span;
-import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
 import de.splatgames.aether.xini.model.internal.entry.PathReader;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -29,7 +28,6 @@ import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.path.SectionPath;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
-import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -62,10 +60,9 @@ final class ModifierScan {
     /**
      * Scans one parsed file and returns its scope and positioned modifier contributions.
      *
-     * @param view parsed file view
+     * @param steps items of the file in source order
      * @param document owning document
      * @param options load options
-     * @param active evaluated active-item index
      * @param budget optional load-step budget
      * @param cancellation cooperative cancellation token
      * @param stepLimit callback for the syntax site refused by the budget
@@ -74,21 +71,19 @@ final class ModifierScan {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    static Result run(@NotNull final FileView view, @NotNull final XiniDocument document,
-                      @NotNull final XiniLoadOptions options, @NotNull final ActiveItems active,
-                      @Nullable final Budget budget, @NotNull final Cancellation cancellation,
-                      @NotNull final Consumer<Span> stepLimit) {
-        Objects.requireNonNull(view, "view");
+    static Result run(@NotNull final List<ItemWalk.Step> steps, @NotNull final XiniDocument document,
+                      @NotNull final XiniLoadOptions options, @Nullable final Budget budget,
+                      @NotNull final Cancellation cancellation, @NotNull final Consumer<Span> stepLimit) {
+        Objects.requireNonNull(steps, "steps");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(options, "options");
-        Objects.requireNonNull(active, "active");
         Objects.requireNonNull(cancellation, "cancellation");
         Objects.requireNonNull(stepLimit, "stepLimit");
         final ModifierScope.Builder scope = ModifierScope.builder();
         final List<Header> headers = new ArrayList<>();
         final List<Definition> definitions = new ArrayList<>();
         final List<XiniPath> prefixes = new ArrayList<>();
-        for (final ItemWalk.Step step : ItemWalk.steps(view, active, cancellation)) {
+        for (final ItemWalk.Step step : steps) {
             cancellation.checkCancelled();
             if (step instanceof final ItemWalk.Header header) {
                 final PathReader.Reading reading = PathReader.section(header.view(), document.level(),

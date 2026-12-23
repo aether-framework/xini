@@ -101,6 +101,7 @@ final class QuantitySites {
      * @param file the file
      * @param document the parsed file
      * @param entries the model's entries of the file
+     * @param place the part of the file; sites beside it may be missing
      * @return the sites, in no particular order
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -108,11 +109,13 @@ final class QuantitySites {
     @NotNull
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
-                         @NotNull final XiniDocument document, @NotNull final FileEntries entries) {
+                         @NotNull final XiniDocument document, @NotNull final FileEntries entries,
+                         @NotNull final SitePlace place) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
+        Objects.requireNonNull(place, "place");
         final Cancellation cancellation = load.cancellation();
         final SourceId unit = document.unit().id();
         final String text = document.text();
@@ -141,7 +144,7 @@ final class QuantitySites {
             }
         }
         final Map<Integer, SyntaxNode> containers = new HashMap<>();
-        for (final SyntaxNode node : document.syntax().root().descendants()) {
+        for (final SyntaxNode node : place.nodes(document.syntax().root())) {
             if (++steps % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
@@ -158,14 +161,17 @@ final class QuantitySites {
                 continue;
             }
             final Span annotation = declaration.typeSpan();
-            if (annotation != null && annotation.unit().equals(unit)) {
+            if (annotation != null && annotation.unit().equals(unit) && place.covers(annotation)) {
                 annotations.merge(annotation.start(), annotation.end(), Math::max);
             }
-            found.addAll(value(load, file, declaration, document, containers));
+            final Span value = declaration.valueSpan();
+            if (value != null && place.covers(value)) {
+                found.addAll(value(load, file, declaration, document, containers));
+            }
         }
         if (!annotations.isEmpty()) {
             final AnnotationNames names = names(load, file);
-            for (final SyntaxNode node : document.syntax().root().descendants()) {
+            for (final SyntaxNode node : place.nodes(document.syntax().root())) {
                 if (++steps % POLL_INTERVAL == 0) {
                     cancellation.checkCancelled();
                 }

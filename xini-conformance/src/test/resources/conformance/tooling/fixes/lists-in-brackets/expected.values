@@ -1,0 +1,5 @@
+a = List<int> [1, 2]
+b = List<List<string>> [["x"]]
+c = Map<string, List<int>?> {"k" = [3]}
+d = List<List<int>> [[4]]
+e = List<int> [5]

@@ -258,7 +258,8 @@ final class NavigationLoad implements AutoCloseable {
      */
     @Nullable
     Site siteAt(final int offset) {
-        return this.index(this.document).at(offset);
+        final SiteIndex index = this.indexes.sites.get(this.document);
+        return index != null ? index.at(offset) : SiteIndex.at(this.load, this.document, offset);
     }
 
     /**

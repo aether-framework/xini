@@ -17,28 +17,37 @@
 package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
-import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.SectionView;
+import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.unit.UnitDeclarationView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.AbstractList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.RandomAccess;
 
 /**
  * Iteratively linearizes model items through nested conditional containers.
  *
  * <p>Steps preserve source order and retain the section selected by the parser's structural containers. Adjacent
- * entries
- * with equal section and activity are grouped so consumers can process them without reconstructing section state.
+ * entries of one container with equal activity are grouped so consumers can process them without reconstructing section
+ * state.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -46,10 +55,39 @@ import java.util.Objects;
 public final class ItemWalk {
 
     /**
+     * Items of one file, which several readers of the file need.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final QueryDef<FileKey, List<Step>> STEPS = QueryDef.of("xini.model.itemSteps", ItemWalk::steps);
+
+    /**
      * Prevents construction of the static walker.
      */
     private ItemWalk() {
         throw new AssertionError("no instances");
+    }
+
+    /**
+     * Walks one file of a load.
+     *
+     * @param context active query context
+     * @param key file key
+     * @return immutable source-ordered steps, none for a file without a tree
+     * @since 0.2.0
+     */
+    @NotNull
+    private static List<Step> steps(@NotNull final QueryContext context, @NotNull final FileKey key) {
+        final XiniDocument document = context.get(XiniModelQueries.DOCUMENT, key);
+        final FileView view = document.view();
+        if (view == null) {
+            return List.of();
+        }
+        final ActiveItems active = document.level() == XiniLevel.XINI
+                ? context.get(XiniModelQueries.ACTIVE_ITEMS, key)
+                : ActiveItems.unconditional(context.input(XiniModelQueries.LOAD_OPTIONS, key.load()).symbols());
+        return steps(view, active, context.cancellation());
     }
 
     /**
@@ -96,7 +134,7 @@ public final class ItemWalk {
             final XiniKind kind = XiniKind.of(child.kind());
             if (kind == XiniKind.ENTRY) {
                 frame.clearPreviousSection();
-                appendEntries(raw, frame.section, active.isActive(child.range().start()), new EntryView(child));
+                appendEntry(raw, frame, active.isActive(child.range().start()));
                 continue;
             }
             if (kind == XiniKind.UNIT_DECLARATION) {
@@ -147,7 +185,7 @@ public final class ItemWalk {
             }
             final Object value = raw.get(index);
             if (value instanceof final EntryBatch batch) {
-                result.add(new Entries(batch.section, batch.active, batch.entries));
+                result.add(new Entries(batch.section, batch.active, batch.entries()));
             } else {
                 result.add((Step) value);
             }
@@ -156,21 +194,23 @@ public final class ItemWalk {
     }
 
     /**
-     * Appends an entry to a compatible mutable batch or starts a new batch.
+     * Appends the entry a cursor has just passed to a compatible batch or starts a new batch.
      *
      * @param steps mutable raw output
-     * @param section current section number
+     * @param frame cursor right behind the entry
      * @param active active-state flag
-     * @param entry entry view
      */
-    private static void appendEntries(@NotNull final List<Object> steps, final int section, final boolean active,
-                                      @NotNull final EntryView entry) {
+    private static void appendEntry(@NotNull final List<Object> steps, @NotNull final Frame frame,
+                                    final boolean active) {
+        final EntryBatch batch;
         if (!steps.isEmpty() && steps.getLast() instanceof final EntryBatch previous
-                && previous.section == section && previous.active == active) {
-            previous.entries.add(entry);
+                && previous.container == frame.node && previous.active == active) {
+            batch = previous;
         } else {
-            steps.add(new EntryBatch(section, active, entry));
+            batch = new EntryBatch(frame.section, active, frame.node);
+            steps.add(batch);
         }
+        batch.add(frame.next - 1);
     }
 
     /**
@@ -224,22 +264,21 @@ public final class ItemWalk {
      *
      * @param section section number, or {@code -1} for the root
      * @param active whether every entry is active
-     * @param entries non-empty immutable entry list
+     * @param entries non-empty immutable entry list, whose views are created when they are read
      * @author Erik Pförtner
      * @since 0.1.0
      */
     public record Entries(int section, boolean active, @NotNull List<EntryView> entries) implements Step {
 
         /**
-         * Copies and validates the entry list.
+         * Validates the entry list.
          *
          * @throws NullPointerException if {@code entries} is {@code null}
          * @throws IllegalArgumentException if {@code entries} is empty
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Entries {
-            entries = List.copyOf(Objects.requireNonNull(entries, "entries"));
-            if (entries.isEmpty()) {
+            if (Objects.requireNonNull(entries, "entries").isEmpty()) {
                 throw new IllegalArgumentException("entries must not be empty");
             }
         }
@@ -290,6 +329,65 @@ public final class ItemWalk {
     }
 
     /**
+     * Shows some children of a container as entries.
+     *
+     * <p>The steps of a file stay as long as its load. The list keeps the position of each entry and creates the view
+     * when it is read, so a large file does not hold a node and a view for each of its entries.
+     *
+     * <h2>Thread safety</h2>
+     * Immutable.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class EntryList extends AbstractList<EntryView> implements RandomAccess {
+        /**
+         * Node that contains the entries.
+         */
+        @NotNull
+        private final SyntaxNode container;
+        /**
+         * Child indexes of the entries in the container, ascending.
+         */
+        @NotNull
+        private final int[] children;
+
+        /**
+         * Creates a list.
+         *
+         * @param container node that contains the entries
+         * @param children child indexes of the entries, not changed afterwards
+         */
+        private EntryList(@NotNull final SyntaxNode container, @NotNull final int[] children) {
+            this.container = container;
+            this.children = children;
+        }
+
+        /**
+         * Creates the view of one entry.
+         *
+         * @param index position in the run
+         * @return the entry
+         * @throws IndexOutOfBoundsException if the run has no such entry
+         */
+        @Override
+        @NotNull
+        public EntryView get(final int index) {
+            return new EntryView((SyntaxNode) this.container.element(this.children[index]));
+        }
+
+        /**
+         * Counts the entries.
+         *
+         * @return the number of entries
+         */
+        @Override
+        public int size() {
+            return this.children.length;
+        }
+    }
+
+    /**
      * Accumulates one entry run before immutable steps are created.
      *
      * @author Erik Pförtner
@@ -305,22 +403,62 @@ public final class ItemWalk {
          */
         private final boolean active;
         /**
-         * Mutable source-ordered entries.
+         * Node that contains the run.
+         *
+         * @since 0.2.0
          */
         @NotNull
-        private final List<EntryView> entries = new ArrayList<>();
+        private final SyntaxNode container;
+        /**
+         * Child indexes of the entries, filled up to {@link #size}.
+         *
+         * @since 0.2.0
+         */
+        @NotNull
+        private int[] children = new int[4];
+        /**
+         * Number of entries.
+         *
+         * @since 0.2.0
+         */
+        private int size;
 
         /**
-         * Starts a batch with one entry.
+         * Starts an empty batch.
          *
          * @param section section number
          * @param active activity state
-         * @param entry first entry
+         * @param container node that contains the run
          */
-        private EntryBatch(final int section, final boolean active, @NotNull final EntryView entry) {
+        private EntryBatch(final int section, final boolean active, @NotNull final SyntaxNode container) {
             this.section = section;
             this.active = active;
-            this.entries.add(entry);
+            this.container = container;
+        }
+
+        /**
+         * Adds one entry.
+         *
+         * @param child child index of the entry in the container
+         * @since 0.2.0
+         */
+        private void add(final int child) {
+            if (this.size == this.children.length) {
+                this.children = Arrays.copyOf(this.children, this.size + (this.size >> 1));
+            }
+            this.children[this.size] = child;
+            this.size++;
+        }
+
+        /**
+         * Returns the entries of the run.
+         *
+         * @return immutable entries in source order
+         * @since 0.2.0
+         */
+        @NotNull
+        private List<EntryView> entries() {
+            return new EntryList(this.container, Arrays.copyOf(this.children, this.size));
         }
     }
 

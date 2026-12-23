@@ -23,7 +23,6 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.internal.condition.SymbolReferences;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
-import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
 import de.splatgames.aether.xini.syntax.view.value.ComputedValueView;
@@ -96,8 +95,8 @@ public final class ScriptForms {
     /**
      * Counts active computed values, functions, checks and script blocks in one file.
      *
-     * @param view typed file root
-     * @param text complete source text containing the view
+     * @param steps items of the file in source order
+     * @param text complete source text of the file
      * @param active evaluated active-item index
      * @param cancellation cooperative token
      * @return immutable count and the span of the opening token of the earliest form: the opening mark of a computed
@@ -106,14 +105,14 @@ public final class ScriptForms {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    public static Count count(@NotNull final FileView view, @NotNull final String text,
+    public static Count count(@NotNull final List<ItemWalk.Step> steps, @NotNull final String text,
                        @NotNull final ActiveItems active, @NotNull final Cancellation cancellation) {
-        Objects.requireNonNull(view, "view");
+        Objects.requireNonNull(steps, "steps");
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(active, "active");
         Objects.requireNonNull(cancellation, "cancellation");
         final Counter counter = new Counter(cancellation);
-        for (final ItemWalk.Step step : ItemWalk.steps(view, active, cancellation)) {
+        for (final ItemWalk.Step step : steps) {
             counter.inspect();
             if (step instanceof final ItemWalk.Entries entries && entries.active()) {
                 for (final EntryView entry : entries.entries()) {

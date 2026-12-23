@@ -412,7 +412,8 @@ public final class SectionItems {
         @Override
         public boolean equals(@Nullable final Object other) {
             return other instanceof final Item that && this.path.equals(that.path)
-                    && this.kind == that.kind && this.start == that.start && this.active == that.active
+                    && this.kind == that.kind && this.start == that.start && this.span.equals(that.span)
+                    && this.active == that.active
                     && this.local == that.local && this.secret == that.secret
                     && Objects.equals(this.deprecated, that.deprecated)
                     && this.open == that.open && this.override == that.override && this.targets.equals(that.targets);

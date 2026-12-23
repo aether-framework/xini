@@ -19,8 +19,10 @@ package de.splatgames.aether.xini.syntax;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.parse.InputStatus;
 import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -160,6 +162,46 @@ public final class XiniParse {
     @Contract(pure = true)
     public InputStatus status() {
         return this.status;
+    }
+
+    /**
+     * Returns what a parse of another unit with the same text gives.
+     *
+     * <p>The tree shares its nodes with this one, and every span of the diagnostics names the other unit.
+     *
+     * @param target unit whose text equals the parsed text; its display name may differ
+     * @return the parse of {@code target}
+     * @throws NullPointerException if {@code target} is {@code null}
+     * @throws IllegalArgumentException if the text or the length of the byte order mark differs
+     * @since 0.2.0
+     */
+    @NotNull
+    @CheckReturnValue
+    public XiniParse withUnit(@NotNull final SourceUnit target) {
+        Objects.requireNonNull(target, "target");
+        if (!this.isParseOf(target.text())) {
+            throw new IllegalArgumentException("the unit must have the text of the parse");
+        }
+        if (target.id().equals(this.unit.id())) {
+            return new XiniParse(this.language, target, this.tree, this.diagnostics, this.status);
+        }
+        return new XiniParse(this.language, target, this.tree.withUnit(target.id()),
+                DiagnosticUnits.moved(this.diagnostics, target.id()), this.status);
+    }
+
+    /**
+     * Reports whether this is the parse of a text.
+     *
+     * @param text text to compare; its display name does not matter
+     * @return whether the decoded text and the length of the byte order mark are the same
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean isParseOf(@NotNull final SourceText text) {
+        final SourceText own = this.unit.text();
+        return own.bomLength() == Objects.requireNonNull(text, "text").bomLength()
+                && own.asString().equals(text.asString());
     }
 
     /**

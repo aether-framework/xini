@@ -96,7 +96,7 @@ delay = 40t]]></code-block>
     <chapter title="XINI1102: value of another type than declared" id="XINI1102">
         <secondary-label ref="error"/>
         <p>A value has another type than its declared type accepts. The declaration requires one type, while the supplied value has a different kind.</p>
-        <p>The value is refused because it cannot satisfy the declared type contract. Replace the value with one of the declared type, or change the declaration to the intended type.</p>
+        <p>The value is refused because it cannot satisfy the declared type contract. Replace the value with one of the declared type, or change the declaration to the intended type. A <code>duration</code> or a <code>size</code> needs a unit, such as <code>5s</code> or <code>5MB</code>, and a <code>boolean</code> is <code>true</code> or <code>false</code>.</p>
         <code-block lang="plain text"><![CDATA[port: int = 80a]]></code-block>
     </chapter>
     <chapter title="XINI1104: value out of range for its declared type" id="XINI1104">

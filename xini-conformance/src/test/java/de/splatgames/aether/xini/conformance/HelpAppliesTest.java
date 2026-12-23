@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.conformance;
 
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.load.XiniLoadResult;
+import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import org.jetbrains.annotations.NotNull;
@@ -27,6 +28,10 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.lang.management.ManagementFactory;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -250,5 +255,275 @@ final class HelpAppliesTest {
 
         assertThat(alone.render()).contains("cannot find `LIMTI` in this scope").doesNotContain("did you mean");
         assertThat(beside.render()).contains("cannot find `LIMTI` in this scope").contains("did you mean `LIMTIS`?");
+    }
+
+    /**
+     * Loads a file of lines without scripts.
+     *
+     * @param lines the lines after the header, joined by {@code \\n}
+     * @return the result
+     */
+    @NotNull
+    private static XiniLoadResult loadLines(@NotNull final String lines) {
+        return Xini.tryLoad(XiniSource.text("input.xini", "#xini 1\n" + lines.replace("\\n", "\n") + "\n"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("the help for a value or a type names what the file loads with")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            t: duration = 5           | add a unit, for example `5s`           | t: duration = 5s
+            t: duration = -5          | add a unit, for example `-5s`          | t: duration = -5s
+            t: duration = 1.5         | add a unit, for example `1.5s`         | t: duration = 1.5s
+            t: duration = 1_000       | add a unit, for example `1_000s`       | t: duration = 1_000s
+            t: duration? = 5          | add a unit, for example `5s`           | t: duration? = 5s
+            t: List<duration> = [5]   | add a unit, for example `5s`           | t: List<duration> = [5s]
+            t: size = 5               | add a unit, for example `5MB`          | t: size = 5MB
+            t: size = 1.5             | add a unit, for example `1.5MB`        | t: size = 1.5MB
+            t: duration = 5minn       | did you mean `5min`?                   | t: duration = 5min
+            t: duration = 5mins       | did you mean `5min`?                   | t: duration = 5min
+            t: duration = 1h5imn      | did you mean `1h5min`?                 | t: duration = 1h5min
+            t: duration = 5mis        | did you mean `5min` or `5ms`?          | t: duration = 5min
+            t: duration = 5mis        | did you mean `5min` or `5ms`?          | t: duration = 5ms
+            t: size = 5MBB            | did you mean `5MB` or `5MiB`?          | t: size = 5MB
+            k: boolean = yes          | write `true` or `false`                | k: boolean = true
+            k: boolean = off          | write `true` or `false`                | k: boolean = false
+            k: boolean = 1            | write `true` or `false`                | k: boolean = true
+            k: boolean = "yes"        | write `true` or `false`                | k: boolean = true
+            k: List<boolean> = [1]    | write `true` or `false`                | k: List<boolean> = [true]
+            k: boolean = TRUE         | did you mean `true`?                   | k: boolean = true
+            k: bool? = False          | did you mean `false`?                  | k: bool? = false
+            k: list<int> = [1]        | a list type is written `List<int>`     | k: List<int> = [1]
+            k: LIST<int> = [1]        | a list type is written `List<int>`     | k: List<int> = [1]
+            k: array<int> = [1]       | a list type is written `List<int>`     | k: List<int> = [1]
+            k: list<int>? = [1]       | a list type is written `List<int>`     | k: List<int>? = [1]
+            k: List<list<int>> = [[1]] | a list type is written `List<int>`    | k: List<List<int>> = [[1]]
+            k: map<string, int> = {}  | a map type is written `Map<string, int>` | k: Map<string, int> = {}
+            k: [int] = [1]            | a list type is written `List<int>`     | k: List<int> = [1]
+            k: [int]? = [1]           | a list type is written `List<int>`     | k: List<int>? = [1]
+            k: List<[int]> = [[1]]    | a list type is written `List<int>`     | k: List<List<int>> = [[1]]
+            """)
+    void theCorrectedValueOrTypeLoads(@NotNull final String line, @NotNull final String help,
+                                      @NotNull final String corrected) {
+        final XiniLoadResult broken = loadLines(line);
+
+        assertThat(broken.codes()).hasSize(1);
+        assertThat(broken.render()).containsOnlyOnce("= help: ");
+        assertThat(broken.render().lines()).contains("  | = help: " + help);
+        assertThat(loadLines(corrected).codes()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a word before a key that is no modifier gets the shape of a line, and the line loads in that shape")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            port 80          | port = 80
+            port 80 = 1      | port = 80
+            ports [80]       | ports = [80]
+            server host = a  | "server host" = a
+            """)
+    void theShapeOfALineIsNamed(@NotNull final String line, @NotNull final String corrected) {
+        final XiniLoadResult broken = loadLines(line);
+
+        assertThat(broken.codes()).contains("XINI1300");
+        assertThat(broken.render()).containsOnlyOnce("help: ").contains("help: a line is `key = value`; only modifiers "
+                + "such as `read-only`, `override` or `secret` stand before a key or section");
+        assertThat(loadLines(corrected).codes()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("no unit, literal or type is offered where it would not load or is a guess")
+    @ValueSource(strings = {
+            "t: duration = 0x5", "t: duration = 1e3", "t: duration = 99999999999999999999", "t: duration = soon",
+            "t: size = -5", "t: duration = 5m", "t: duration = 5x", "t: duration = \"5\"", "t: size = 5qqq",
+            "t: duration = 5L", "t: duration = TRUE", "t: size = False", "k: int = TRUE", "k: int = yes",
+            "k: List<int, int> = [1]", "k: list<int, int> = [1]",
+            "k: map<int> = {}", "k: strng<int> = [1]", "k: [[int]] = [1]", "k: [] = [1]", "k: [int = [1]",
+            "unit Ticks: [int] { t = 1 }", "k: map<int, string> = {}", "k: [list] = [1]", "k: [strng] = [1]",
+            "k: list<strng> = [1]", "k: Map<[int], int> = {}", "k: [int]?? = [1]", "k: list<int??> = [1]"
+    })
+    void noGuessIsOffered(@NotNull final String line) {
+        final XiniLoadResult result = loadLines(line);
+
+        assertThat(result.hasErrors()).isTrue();
+        assertThat(result.render()).doesNotContain("add a unit").doesNotContain("did you mean")
+                .doesNotContain("is written").doesNotContain("write `true`");
+    }
+
+    /**
+     * Loads a file that overrides keys of an included one.
+     *
+     * @param upper the lines of the file after the include
+     * @param lower the lines of the included file {@code lib.xini} after its header
+     * @return the result
+     */
+    @NotNull
+    private static XiniLoadResult loadOver(@NotNull final String upper, @NotNull final String lower) {
+        return Xini.loader().scripts(ScriptMode.ALLOW).build().tryLoad(XiniSource.memory(XiniMemoryFiles.of(Map.of(
+                "app.xini", "#xini 1\n#scripts allow\n#include 'lib.xini'\n" + upper + "\n",
+                "lib.xini", "#xini 1\n#scripts allow\n" + lower + "\n")), "app.xini"));
+    }
+
+    @ParameterizedTest(name = "{0} over {1}")
+    @DisplayName("the help for a refused override names what closes the key, and the files load without it")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            override f = 2      | final f = 1   | `f` is `final` in mem:/lib.xini | f = 1
+            f = 2               | final f = 1   | `f` is `final` in mem:/lib.xini | f = 1
+            override f = 2      | f = ${ 1 }    | add `open` to `f` in mem:/lib.xini | open f = ${ 1 }
+            override f = ${ 2 } | f = 1         | add `open` to `f` in mem:/lib.xini | open f = 1
+            override s.f = 2    | s.f = ${ 1 }  | add `open` to `s.f` in mem:/lib.xini | open s.f = ${ 1 }
+            """)
+    void theOpenedKeyIsOverridden(@NotNull final String upper, @NotNull final String lower,
+                                  @NotNull final String help, @NotNull final String corrected) {
+        final XiniLoadResult broken = loadOver(upper, lower);
+
+        assertThat(broken.codes()).containsExactly("XINI1600");
+        assertThat(broken.render()).containsOnlyOnce("= help: ").contains("= help: " + help + "\n");
+        assertThat(loadOver(upper, corrected).codes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a replacement that also needs `override` gets a help with both steps")
+    void bothStepsAreNamed() {
+        final XiniLoadResult broken = loadOver("f = 2", "f = ${ 1 }");
+
+        assertThat(broken.codes()).containsExactly("XINI1600");
+        assertThat(broken.render()).containsOnlyOnce("= help: ")
+                .contains("= help: add `open` to `f` in mem:/lib.xini and write `override` before `f` here\n");
+        assertThat(loadOver("override f = 2", "open f = ${ 1 }").codes()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a key of a plain INI file is not asked to be open")
+    @ValueSource(strings = {"override f = ${ 2 } | f = 1", "f = ${ 2 } | f = 1",
+            "[s]\noverride f = ${ 2 } | [s]\nf = 1"})
+    void aKeyOfAPlainFileIsNotOpened(@NotNull final String files) {
+        final String[] parts = files.split(" \\| ");
+        final XiniLoadResult broken = Xini.loader().scripts(ScriptMode.ALLOW).build().tryLoad(XiniSource.memory(
+                XiniMemoryFiles.of(Map.of(
+                        "app.xini", "#xini 1\n#scripts allow\n#include 'leaf.ini'\n" + parts[0] + "\n",
+                        "leaf.ini", parts[1] + "\n")), "app.xini"));
+
+        assertThat(broken.codes()).contains("XINI1600");
+        assertThat(broken.render()).doesNotContain("`open`")
+                .contains("= help: mem:/leaf.ini is a plain INI file, and a script cannot replace a key of it\n");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("eight times as many errors with a help cost at most twelve times the processor time")
+    @CsvSource(delimiter = '|', textBlock = """
+            port@ k@ = 1           | XINI1300
+            overide k@ = 1         | XINI1300
+            t@: duration = 5minn   | XINI1102
+            t@: boolean = yes      | XINI1102
+            t@: list<int> = [1]    | XINI1101
+            t@: [int] = [1]        | XINI1101
+            override c@ = 2        | XINI1600
+            """)
+    void manyHelpsStayCheap(@NotNull final String line, @NotNull final String code) {
+        assertThat(loadOver(repeated(line, 4), repeated("final c@ = 1", 4)).codes()).contains(code);
+        processorTime(line, 4_000);
+
+        assertThat(processorTime(line, 8_000)).isLessThanOrEqualTo(12L * processorTime(line, 1_000));
+    }
+
+    /**
+     * Measures the lowest processor time of three loads.
+     *
+     * @param line line of the file, with {@code @} for its number
+     * @param count number of lines
+     * @return processor time in nanoseconds
+     */
+    private static long processorTime(@NotNull final String line, final int count) {
+        final String upper = repeated(line, count);
+        final String lower = repeated("final c@ = 1", count);
+        long lowest = Long.MAX_VALUE;
+        for (int run = 0; run < 3; run++) {
+            final long before = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+            final XiniLoadResult result = loadOver(upper, lower);
+            lowest = Math.min(lowest, ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - before);
+            assertThat(result.codes()).isNotEmpty();
+        }
+        return lowest;
+    }
+
+    /**
+     * Repeats a line with a number in place of each {@code @}.
+     *
+     * @param line line to repeat
+     * @param count number of lines
+     * @return the lines
+     */
+    @NotNull
+    private static String repeated(@NotNull final String line, final int count) {
+        final StringBuilder text = new StringBuilder();
+        for (int index = 0; index < count; index++) {
+            text.append(line.replace("@", Integer.toString(index))).append('\n');
+        }
+        return text.toString();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a misspelled modifier gets the question for the near one, and the files load with it")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            overide k = 2                | override   | override k = 2
+            overrride k = 2              | override   | override k = 2
+            ovreride k = 2               | override   | override k = 2
+            Override k = 2               | override   | override k = 2
+            overide k: int = 2           | override   | override k: int = 2
+            overide s.v = 2              | override   | override s.v = 2
+            overide [db]\\nx = 2          | override   | override [db]\\nx = 2
+            readonly n = 1               | read-only  | read-only n = 1
+            read_only n = 1              | read-only  | read-only n = 1
+            raed-only n = 1              | read-only  | read-only n = 1
+            volatil n = 1                | volatile   | volatile n = 1
+            fianl n = 1                  | final      | final n = 1
+            FINAL n = 1                  | final      | final n = 1
+            opne n = ${ 1 }              | open       | open n = ${ 1 }
+            loacl n = 1                  | local      | local n = 1
+            requird r: int               | required   | required r: int
+            depricated("old") n = 1      | deprecated | deprecated("old") n = 1
+            depricated( 'old' ) n = 1    | deprecated | deprecated( 'old' ) n = 1
+            opne("app.xini", 'app.xini') n = ${ 1 } | open | open("app.xini", 'app.xini') n = ${ 1 }
+            """)
+    void theNearModifierIsAccepted(@NotNull final String line, @NotNull final String modifier,
+                                   @NotNull final String corrected) {
+        final String lower = "k = 1\ns.v = 1\n[db]\nx = 1";
+        final XiniLoadResult broken = loadOver(line.replace("\\n", "\n"), lower);
+
+        assertThat(broken.codes()).contains("XINI1300");
+        assertThat(broken.render()).containsOnlyOnce("help: ")
+                .contains("help: did you mean `" + modifier + "`?");
+        assertThat(loadOver(corrected.replace("\\n", "\n"), lower).codes())
+                .filteredOn(code -> !(modifier.equals("required") && code.equals("XINI1310"))).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a word that means no modifier clearly, or whose line would not load with it, gets no question")
+    @ValueSource(strings = {
+            "port 80", "oven temperature = 1", "locale k = 2", "locals k = 2", "opens k = 2", "finale k = 2",
+            "finals k = 2", "overrode k = 2", "overtime k = 2", "overline k = 2", "overwrite k = 2", "repaired k = 2",
+            "retired k = 2", "rewired k = 2", "vocal k = 2", "focal k = 2", "penal k = 2", "pen k = 2", "pin k = 2",
+            "level k = 2", "legal k = 2", "loyal k = 2", "local-host k = 2", "socket k = 2", "secure k = 2",
+            "secrte k = 2", "Secret_ k = 2", "sacred k = 2", "decorated k = 2", "voltage k = 2", "read k = 2",
+            "overide k", "overide k 2", "overide my key = 2", "read-only overide k = 2", "overide read-only k = 2",
+            "overide(app) k = 2", "requird k = 2", "requird k: int = 2", "requird [db]", "depricated k = 2",
+            "overide = 2", "depricated() k = 2", "depricated(old) k = 2", "depricated(\"a\", \"b\") k = 2",
+            "depricated(\"a\",) k = 2", "depricated(\"a\" k = 2", "depricated(\"a) k = 2", "opne() k = ${ 1 }",
+            "opne(app,) k = ${ 1 }", "opne(app lib) k = ${ 1 }", "opne(app. ) k = ${ 1 }", "opne(,app) k = ${ 1 }"
+    })
+    void noModifierIsGuessed(@NotNull final String line) {
+        final XiniLoadResult result = loadOver(line, "k = 1\n[db]\nx = 1");
+
+        assertThat(result.render()).doesNotContain("did you mean");
+    }
+
+    @Test
+    @DisplayName("beside a secret, two files that differ only in the word before a key give the same report")
+    void noModifierIsNamedBesideASecret() {
+        for (final String lower : List.of("secret password = \"hunter2\"\nk = 1", "# a secrte\nk = 1")) {
+            assertThat(loadOver("overide k = 2", lower).render()).isEqualTo(loadOver("abcdefg k = 2", lower).render())
+                    .contains("help: a line is `key = value`").doesNotContain("hunter2");
+        }
+        assertThat(loadOver("overide k = 2", "k = 1").render())
+                .isNotEqualTo(loadOver("abcdefg k = 2", "k = 1").render());
     }
 }

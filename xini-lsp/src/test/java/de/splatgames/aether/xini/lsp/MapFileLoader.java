@@ -79,6 +79,19 @@ public final class MapFileLoader implements FileLoader {
     }
 
     /**
+     * Deletes a file.
+     *
+     * @param uri canonical path
+     * @return this loader
+     * @throws NullPointerException if {@code uri} is {@code null}
+     */
+    @NotNull
+    public MapFileLoader remove(@NotNull final String uri) {
+        this.files.remove(Objects.requireNonNull(uri, "uri"));
+        return this;
+    }
+
+    /**
      * Loads the stored text of a path.
      *
      * @param path canonical virtual-file path

@@ -606,6 +606,7 @@ public final class TypeReports {
                                 Arg.text("kind", secret ? "secret" : kind(offending)),
                                 Arg.code("text", shown(offending, masked))))
                 .primary(span, null);
+        boolean helped = false;
         if (!masked && LiteralClassifier.isBareText(offending)) {
             final String switched = switchWord(offending.text());
             if (switched != null && written && expected.nonOptional().kind() == XiniValueKind.BOOLEAN
@@ -616,11 +617,16 @@ public final class TypeReports {
             for (final LiteralFinding finding : LiteralClassifier.classify(offending.text()).findings()) {
                 if (finding.kind() == LiteralFinding.Kind.NEAR_LITERAL) {
                     final String detail = Objects.requireNonNull(finding.detail(), "detail");
+                    if (!accepts(expected, detail)) {
+                        break;
+                    }
                     builder = builder.help("did you mean `" + detail + "`?");
-                    if (written && expected.nonOptional().kind() == XiniValueKind.BOOLEAN
-                            && ("true".equals(detail) || "false".equals(detail)) && covers(span, offending)) {
-                        builder = builder.suggest(TextFixes.certain("Change to `" + detail + "`",
-                                TextEdit.replace(span, detail)));
+                    helped = true;
+                    if (written && covers(span, offending)) {
+                        final String title = "Change to `" + detail + "`";
+                        final TextEdit edit = TextEdit.replace(span, detail);
+                        builder = builder.suggest(expected.nonOptional().kind() == XiniValueKind.BOOLEAN
+                                ? TextFixes.certain(title, edit) : TextFixes.likely(title, edit));
                     }
                     break;
                 }
@@ -629,8 +635,33 @@ public final class TypeReports {
         if ((offending instanceof XiniValue.Int || offending instanceof XiniValue.Real)
                 && !offending.isAdaptable() && numeric(expected)) {
             builder = builder.help("a fixed literal must have the declared type; remove the suffix");
+            helped = true;
+        }
+        final String help = masked || !written || helped ? null : ValueHelp.find(expected, offending);
+        if (help == null) {
+            return builder;
+        }
+        builder = builder.help(help);
+        if (covers(span, offending)) {
+            for (final Suggestion change : TextFixes.changes(span, ValueHelp.near(expected, offending))) {
+                builder = builder.suggest(change);
+            }
         }
         return builder;
+    }
+
+    /**
+     * Returns whether a type accepts a literal.
+     *
+     * @param type type that a key declares
+     * @param literal text of the literal
+     * @return whether the text has a value of the type
+     * @since 0.2.0
+     */
+    private static boolean accepts(@NotNull final XiniType type, @NotNull final String literal) {
+        final XiniValue value = LiteralClassifier.classify(literal).value();
+        return value != null
+                && LiteralClassifier.conform(value, type).outcome() == Conformance.Outcome.CONFORMS;
     }
 
     /**

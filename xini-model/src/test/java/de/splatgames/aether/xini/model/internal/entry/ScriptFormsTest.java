@@ -148,17 +148,13 @@ class ScriptFormsTest {
     void cancellationAfterItemWalkingStopsTheCount() {
         final FileView view = view("#xini 1\n" + "x=1\n".repeat(5_000));
         final ActiveItems active = ActiveItems.unconditional(XiniSymbols.of("test", "test", 25));
-        final AtomicInteger walkPolls = new AtomicInteger();
-        ItemWalk.steps(view, active, () -> {
-            walkPolls.incrementAndGet();
-            return false;
-        });
-        final AtomicInteger allPolls = new AtomicInteger();
-        final Cancellation cancellation = () -> allPolls.incrementAndGet() > walkPolls.get();
+        final List<ItemWalk.Step> steps = ItemWalk.steps(view, active, Cancellation.NONE);
+        final AtomicInteger polls = new AtomicInteger();
+        final Cancellation cancellation = () -> polls.incrementAndGet() > 0;
 
-        assertThatThrownBy(() -> ScriptForms.count(view, view.syntax().text(), active, cancellation))
+        assertThatThrownBy(() -> ScriptForms.count(steps, view.syntax().text(), active, cancellation))
                 .isInstanceOf(CancelledException.class);
-        assertThat(allPolls.get()).isEqualTo(walkPolls.get() + 1);
+        assertThat(polls.get()).isEqualTo(1);
     }
 
     @Test
@@ -176,7 +172,8 @@ class ScriptFormsTest {
         final ActiveItems active = load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, file);
         final FileView view = Objects.requireNonNull(
                 load.evaluator().get(XiniModelQueries.DOCUMENT, file).view(), "file view");
-        final ScriptForms.Count forms = ScriptForms.count(view, source, active, Cancellation.NONE);
+        final ScriptForms.Count forms = ScriptForms.count(ItemWalk.steps(view, active, Cancellation.NONE), source,
+                active, Cancellation.NONE);
 
         assertAll(
                 () -> assertThat(forms.count()).isEqualTo(2),
@@ -201,7 +198,8 @@ class ScriptFormsTest {
         final ActiveItems active = load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, file);
         final FileView view = Objects.requireNonNull(
                 load.evaluator().get(XiniModelQueries.DOCUMENT, file).view(), "file view");
-        final ScriptForms.Count forms = ScriptForms.count(view, source, active, Cancellation.NONE);
+        final ScriptForms.Count forms = ScriptForms.count(ItemWalk.steps(view, active, Cancellation.NONE), source,
+                active, Cancellation.NONE);
 
         assertAll(
                 () -> assertThat(forms.count()).isEqualTo(1),
@@ -219,8 +217,9 @@ class ScriptFormsTest {
     @NotNull
     private static ScriptForms.Count count(@NotNull final FileView view,
                                            @NotNull final Cancellation cancellation) {
-        return ScriptForms.count(view, view.syntax().text(),
-                ActiveItems.unconditional(XiniSymbols.of("test", "test", 25)), cancellation);
+        final ActiveItems active = ActiveItems.unconditional(XiniSymbols.of("test", "test", 25));
+        return ScriptForms.count(ItemWalk.steps(view, active, cancellation), view.syntax().text(), active,
+                cancellation);
     }
 
     /**
