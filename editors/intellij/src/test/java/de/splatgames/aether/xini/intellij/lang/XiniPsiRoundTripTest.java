@@ -193,6 +193,15 @@ class XiniPsiRoundTripTest {
         assertSameTree("x.xini", text, text);
     }
 
+    @ParameterizedTest
+    @DisplayName("keeps carriage returns and a byte order mark")
+    @ValueSource(strings = {"#xini 1\r\n[s]\r\na = [1,\r\n    2]\r\nscript {\r\n    fn f() {\r\n        1\r\n    }\r\n}\r\n",
+            "a = 1\rb = 2\r", "\uFEFF", "\uFEFF#xini 1\n[s]\na = 1\n", "\uFEFF#xini 1\r\n[s]\r\na = 1\r\n"})
+    void copiesWindowsTexts(@NotNull final String text) {
+        assertSameTree("x.xini", text, text);
+        assertSameTree("x.ini", text, text);
+    }
+
     @Test
     @DisplayName("needs no deep stack for 5,000 open brackets")
     void copiesDeepNesting() {

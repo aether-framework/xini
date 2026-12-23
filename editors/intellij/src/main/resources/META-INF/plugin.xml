@@ -50,6 +50,7 @@
                 implementation="de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider"/>
         <colorSettingsPage implementation="de.splatgames.aether.xini.intellij.XiniColorSettingsPage"/>
         <additionalTextAttributes scheme="GitHub Dark (Material)" file="colorSchemes/XiniGitHubDarkMaterial.xml"/>
+        <vfs.asyncListener implementation="de.splatgames.aether.xini.intellij.XiniHighlighterFactory$Renames"/>
         <additionalLibraryRootsProvider implementation="de.splatgames.aether.xini.intellij.XiniLibraryRootsProvider"/>
         <postStartupActivity implementation="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Search"/>
         <psi.referenceContributor language="XINI"

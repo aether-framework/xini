@@ -149,7 +149,8 @@ class PluginDescriptorTest {
             "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
             "enterHandlerDelegate, implementation, typing.XiniEnterInComment",
             "typingActionsExtension, implementation, typing.XiniTypingActions",
-            "typedHandler, implementation, typing.XiniBracketHandler"})
+            "typedHandler, implementation, typing.XiniBracketHandler",
+            "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
     @DisplayName("the extensions name their classes")
     void extensions(final String tag, final String attribute, final String type) throws Exception {
         final String name = "de.splatgames.aether.xini.intellij." + type;
