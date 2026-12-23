@@ -171,8 +171,25 @@ record OverridePlaces(@NotNull Project project, @NotNull XiniOverridesService se
     private void jump(@NotNull final Row row) {
         final VirtualFile file = row.file();
         if (file != null && file.isValid()) {
-            new OpenFileDescriptor(this.project, file, row.line(), row.column()).navigate(true);
+            new OpenFileDescriptor(this.project, file, offsetOf(file, row.line(), row.column())).navigate(true);
         }
+    }
+
+    /**
+     * Returns the offset of a place. The platform's own way from a line and a column counts a tab as several columns.
+     *
+     * @param file the file
+     * @param line zero-based line
+     * @param column number of characters before the place in its line
+     * @return the offset, at most the end of the line, and the end of the file when it has no such line any more
+     */
+    private static int offsetOf(@NotNull final VirtualFile file, final int line, final int column) {
+        final Document document = FileDocumentManager.getInstance().getDocument(file);
+        if (document == null) {
+            return 0;
+        }
+        return line >= document.getLineCount() ? document.getTextLength()
+                : Math.min(document.getLineStartOffset(line) + column, document.getLineEndOffset(line));
     }
 
     /**

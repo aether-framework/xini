@@ -77,6 +77,7 @@ class XiniOverridesMarkersTest extends OverridesTestCase {
     @BeforeEach
     void create() {
         this.service = new XiniOverridesService(this.ide.getProject(), () -> this.client,
+                () -> List.of(FileEditorManager.getInstance(this.ide.getProject()).getSelectedFiles()),
                 (client, file) -> this.answer, 10, file -> { });
         ServiceContainerUtil.replaceService(this.ide.getProject(), XiniOverridesService.class, this.service,
                 this.ide.getTestRootDisposable());
@@ -215,6 +216,24 @@ class XiniOverridesMarkersTest extends OverridesTestCase {
 
         this.click(this.places(true, new KeyOverrides.Target(this.write("short.xini"), 90, 5)));
         assertTrue(until(() -> ("short.xini " + TEXT.length()).equals(this.caret())), this::caret);
+    }
+
+    @Test
+    @DisplayName("open the place the server means behind tabs and an emoji, and the end of a line that became shorter")
+    void opensThePlaceBehindTabs() throws Exception {
+        final Path path = this.inside.toRealPath().resolve("tabs.xini");
+        Files.writeString(path, "#xini 1\n[db]\n\t\tport = 1\n\t\"\uD83D\uDE00\".host = 2\n");
+        final String uri = path.toUri().toString();
+        find(path);
+
+        this.click(this.places(true, new KeyOverrides.Target(uri, 2, 2)));
+        assertTrue(until(() -> "tabs.xini 15".equals(this.caret())), this::caret);
+
+        this.click(this.places(true, new KeyOverrides.Target(uri, 3, 6)));
+        assertTrue(until(() -> "tabs.xini 30".equals(this.caret())), this::caret);
+
+        this.click(this.places(true, new KeyOverrides.Target(uri, 2, 40)));
+        assertTrue(until(() -> "tabs.xini 23".equals(this.caret())), this::caret);
     }
 
     /**

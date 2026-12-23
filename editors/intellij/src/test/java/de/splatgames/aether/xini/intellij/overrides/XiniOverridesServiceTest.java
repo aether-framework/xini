@@ -31,6 +31,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -86,6 +88,18 @@ class XiniOverridesServiceTest extends OverridesTestCase {
     private volatile Function<VirtualFile, @Nullable KeyOverrides> server = file -> answer(true, 2, "file:///a.xini");
 
     /**
+     * Files that editors show side by side, or {@code null} for the one that is selected.
+     */
+    @Nullable
+    private volatile List<VirtualFile> sideBySide;
+
+    /**
+     * What happens when the gutter is drawn again.
+     */
+    @NotNull
+    private volatile Runnable onRedraw = () -> { };
+
+    /**
      * Service under test.
      */
     private XiniOverridesService service;
@@ -95,14 +109,17 @@ class XiniOverridesServiceTest extends OverridesTestCase {
      */
     @BeforeEach
     void create() {
-        this.service = new XiniOverridesService(this.ide.getProject(), () -> this.client, (client, file) -> {
+        this.service = new XiniOverridesService(this.ide.getProject(), () -> this.client, this::shown, (client, file) -> {
             this.asked.add(file.getName());
             if (ApplicationManager.getApplication().isDispatchThread()
                     || ApplicationManager.getApplication().isReadAccessAllowed()) {
                 this.misplaced.incrementAndGet();
             }
             return this.server.apply(file);
-        }, PAUSE, file -> this.redrawn.incrementAndGet());
+        }, PAUSE, file -> {
+            this.redrawn.incrementAndGet();
+            this.onRedraw.run();
+        });
     }
 
     /**
@@ -275,6 +292,39 @@ class XiniOverridesServiceTest extends OverridesTestCase {
         assertEquals(2, this.asked.size(), "a complete answer is kept");
     }
 
+    @ParameterizedTest(name = "while the server works: {0}")
+    @DisplayName("waits for the pause before it asks for the second of two files when something changes")
+    @ValueSource(booleans = {true, false})
+    void pausesBetweenFiles(final boolean working) throws Exception {
+        final VirtualFile first = this.show(this.inside, "first.xini");
+        final VirtualFile second = this.show(this.inside, "second.xini");
+        this.sideBySide = List.of(first, second);
+        this.awaitMarks(first, 1);
+        this.awaitMarks(second, 1);
+        this.settle();
+        this.asked.clear();
+        final AtomicInteger changes = new AtomicInteger();
+        final Runnable change = () -> {
+            if (changes.getAndIncrement() == 0) {
+                this.service.changed();
+            }
+        };
+        if (!working) {
+            this.onRedraw = change;
+        }
+        this.server = file -> {
+            if (working) {
+                change.run();
+            }
+            return answer(true, 2, "file:///b.xini");
+        };
+
+        this.service.changed();
+        this.settle();
+
+        assertEquals(List.of("first.xini", "first.xini", "second.xini"), this.asked);
+    }
+
     @Test
     @DisplayName("asks after a change of an included file on disk, but not after one of another kind")
     void asksAfterChangesOnDisk() throws Exception {
@@ -302,6 +352,27 @@ class XiniOverridesServiceTest extends OverridesTestCase {
         EdtTestUtil.runInEdtAndWait(() -> WriteAction.run(() -> gone.delete(this)));
         this.settle();
         assertEquals(List.of("app.xini", "app.xini"), this.asked);
+    }
+
+    @Test
+    @DisplayName("asks after a file was copied into the project, but not after a copy out of it")
+    void asksAfterACopy() throws Exception {
+        final VirtualFile foreign = find(Files.writeString(this.outside.resolve("foreign.ini"), "a = 1\n"));
+        final VirtualFile own = find(Files.writeString(this.inside.resolve("own.ini"), "a = 1\n"));
+        final VirtualFile project = find(this.inside);
+        final VirtualFile elsewhere = find(this.outside);
+        final VirtualFile file = this.show(this.inside, "app.xini");
+        this.awaitMarks(file, 1);
+        this.settle();
+        this.asked.clear();
+
+        EdtTestUtil.runInEdtAndWait(() -> WriteAction.run(() -> foreign.copy(this, project, "base.ini")));
+        this.settle();
+        assertEquals(List.of("app.xini"), this.asked);
+
+        EdtTestUtil.runInEdtAndWait(() -> WriteAction.run(() -> own.copy(this, elsewhere, "copy.ini")));
+        this.settle();
+        assertEquals(List.of("app.xini"), this.asked);
     }
 
     @Test
@@ -390,6 +461,18 @@ class XiniOverridesServiceTest extends OverridesTestCase {
         assertEquals(List.of(), this.marks(file));
         assertEquals(2, this.asked.size());
         assertEquals(1, this.redrawn.get());
+    }
+
+    /**
+     * Returns the files that editors show.
+     *
+     * @return those that a test has set, else the selected one
+     */
+    @NotNull
+    private List<VirtualFile> shown() {
+        final List<VirtualFile> files = this.sideBySide;
+        return files != null ? files
+                : List.of(FileEditorManager.getInstance(this.ide.getProject()).getSelectedFiles());
     }
 
     /**

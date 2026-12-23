@@ -39,6 +39,7 @@ import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.openapi.vfs.newvfs.BulkFileListener;
+import com.intellij.openapi.vfs.newvfs.events.VFileCopyEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
@@ -104,6 +105,12 @@ public final class XiniOverridesService implements Disposable {
      */
     @NotNull
     private final Supplier<@Nullable LspClient> clients;
+
+    /**
+     * Finds the files that an editor shows.
+     */
+    @NotNull
+    private final Supplier<List<VirtualFile>> shown;
 
     /**
      * Asks the server once; the answer is {@code null} for a failure.
@@ -174,7 +181,9 @@ public final class XiniOverridesService implements Disposable {
      * @param project project of the files
      */
     public XiniOverridesService(@NotNull final Project project) {
-        this(project, () -> client(project), XiniOverridesServer::ask, PAUSE_MILLIS,
+        this(project, () -> client(project),
+                () -> List.of(FileEditorManager.getInstance(project).getSelectedFiles()), XiniOverridesServer::ask,
+                PAUSE_MILLIS,
                 file -> redraw(project, file));
     }
 
@@ -183,15 +192,18 @@ public final class XiniOverridesService implements Disposable {
      *
      * @param project project of the files
      * @param clients finds the client of the project
+     * @param shown finds the files that an editor shows; it is called with read access
      * @param server asks the server once
      * @param pauseMillis pause after the last change in milliseconds
      * @param redraw has the gutter of a file drawn again; it is called with read access
      */
     XiniOverridesService(@NotNull final Project project, @NotNull final Supplier<@Nullable LspClient> clients,
+                         @NotNull final Supplier<List<VirtualFile>> shown,
                          @NotNull final BiFunction<LspClient, VirtualFile, @Nullable KeyOverrides> server,
                          final long pauseMillis, @NotNull final Consumer<VirtualFile> redraw) {
         this.project = Objects.requireNonNull(project, "project");
         this.clients = Objects.requireNonNull(clients, "clients");
+        this.shown = Objects.requireNonNull(shown, "shown");
         this.server = Objects.requireNonNull(server, "server");
         this.pauseMillis = pauseMillis;
         this.redraw = Objects.requireNonNull(redraw, "redraw");
@@ -349,9 +361,13 @@ public final class XiniOverridesService implements Disposable {
 
     /**
      * Asks once for each shown file that waits for an answer, and starts another pause when one still does.
+     *
+     * <p>A change ends the round, because it has started a pause of its own.
      */
     private void round() {
+        final long state;
         synchronized (this) {
+            state = this.changes;
             this.pause = null;
         }
         final LspClient client = this.clients.get();
@@ -359,7 +375,7 @@ public final class XiniOverridesService implements Disposable {
         final boolean starting = client != null && client.getState() == LspServerState.Initializing;
         for (final VirtualFile file : ReadAction.nonBlocking(this::waiting).executeSynchronously()) {
             if (!starting) {
-                this.ask(client, file);
+                this.ask(client, file, state);
             }
         }
         final boolean again = !ReadAction.nonBlocking(this::waiting).executeSynchronously().isEmpty();
@@ -371,16 +387,19 @@ public final class XiniOverridesService implements Disposable {
     }
 
     /**
-     * Asks once for one file and keeps the answer unless something changed meanwhile.
+     * Asks once for one file and keeps the answer unless something changed meanwhile. Asks nothing when something has
+     * changed already.
      *
      * @param client client of the project, or {@code null} when there is none
      * @param file the file
+     * @param state number of changes when the round began
      */
-    private void ask(@Nullable final LspClient client, @NotNull final VirtualFile file) {
+    private void ask(@Nullable final LspClient client, @NotNull final VirtualFile file, final long state) {
         final ProgressIndicator indicator = new EmptyProgressIndicator();
-        final long state;
         synchronized (this) {
-            state = this.changes;
+            if (state != this.changes) {
+                return;
+            }
             this.request = indicator;
         }
         final KeyOverrides answer;
@@ -450,7 +469,7 @@ public final class XiniOverridesService implements Disposable {
         if (this.project.isDisposed()) {
             return waiting;
         }
-        for (final VirtualFile file : FileEditorManager.getInstance(this.project).getSelectedFiles()) {
+        for (final VirtualFile file : this.shown.get()) {
             final boolean served = file.isValid() && ProjectFileIndex.getInstance(this.project).isInContent(file);
             synchronized (this) {
                 final Entry entry = this.entries.get(file);
@@ -520,7 +539,8 @@ public final class XiniOverridesService implements Disposable {
      * @return whether it is about a XINI or INI file of the project, or about a folder that may hold one
      */
     private boolean matters(@NotNull final VFileEvent event) {
-        final VirtualFile file = event.getFile();
+        // The event of a copy names the file that was copied, which may belong to no project.
+        final VirtualFile file = event instanceof VFileCopyEvent copy ? copy.findCreatedFile() : event.getFile();
         // The server knows the text of a saved document already.
         if (this.project.isDisposed() || file == null || event.isFromSave() && this.serves(file)) {
             return false;
