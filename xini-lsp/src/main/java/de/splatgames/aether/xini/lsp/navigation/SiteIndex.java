@@ -126,7 +126,7 @@ final class SiteIndex {
                 default -> false;
             };
             final Object target = !declares ? null
-                    : site instanceof final Site.CallName call ? call.key() : XiniReferences.nominal(site);
+                    : site instanceof final Site.CallName call ? call.key() : NameTarget.nominal(site);
             if (target != null) {
                 members.putIfAbsent(target, site);
             }
@@ -420,7 +420,7 @@ final class SiteIndex {
     /**
      * Returns the site that declares a field, method, variant, local or function of a section.
      *
-     * @param target the identity as {@link XiniReferences#nominal(Site)} gives it, or the path of a
+     * @param target the identity as {@link NameTarget#nominal(Site)} gives it, or the path of a
      *               section function
      * @return the site, or {@code null} when this file does not declare it
      */

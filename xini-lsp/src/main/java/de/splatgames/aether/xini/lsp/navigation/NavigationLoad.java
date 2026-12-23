@@ -776,7 +776,7 @@ final class NavigationLoad implements AutoCloseable {
             case Site.LocalName local -> local.file();
             default -> null;
         };
-        final Object target = owner == null ? null : XiniReferences.nominal(site);
+        final Object target = owner == null ? null : NameTarget.nominal(site);
         return target == null ? null : this.index(owner).declared(target);
     }
 
