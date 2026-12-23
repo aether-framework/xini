@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.type.XiniType;
@@ -55,6 +56,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /**
  * Types calls of built-in functions and methods, and the constants of built-in types.
@@ -412,6 +414,18 @@ final class BuiltinTyping {
      * @return {@code true} for a mutable local and the places inside it
      */
     boolean isChangeable(@NotNull final Draft receiver) {
+        final LocalScopes.Binding local = this.rootLocal(receiver);
+        return local != null && this.scopes.isAssignable(local);
+    }
+
+    /**
+     * Finds the local that a place starts at.
+     *
+     * @param receiver the place
+     * @return the local, or {@code null} when the place starts at something else
+     */
+    @Nullable
+    private LocalScopes.Binding rootLocal(@NotNull final Draft receiver) {
         Draft root = receiver;
         while (root.kind == Draft.Kind.FIELD || root.kind == Draft.Kind.INDEX) {
             this.checker.step();
@@ -419,7 +433,45 @@ final class BuiltinTyping {
         }
         final LocalScopes.Binding local = root.kind != Draft.Kind.LOCAL || root.local == null ? null
                 : this.scopes.find(root.local.name());
-        return local != null && local.id().equals(root.local) && this.scopes.isAssignable(local);
+        return local != null && local.id().equals(root.local) ? local : null;
+    }
+
+    /**
+     * Finds the local that a changing method is called on when only {@code mut} is missing there.
+     *
+     * @param members typing of places
+     * @param receiver the receiver
+     * @return the local, or {@code null} when the receiver can be changed or cannot for another reason
+     */
+    @Nullable
+    private LocalScopes.Binding withoutMut(@NotNull final MemberTyping members, @NotNull final Draft receiver) {
+        final LocalScopes.Binding local = this.rootLocal(receiver);
+        return local != null && members.lacksMut(local) ? local : null;
+    }
+
+    /**
+     * Reports a changing method on a local without {@code mut}. The arguments are typed first, because the change that
+     * adds the word is only worth offering where the call is right otherwise.
+     *
+     * @param members typing of places
+     * @param local the local
+     * @param place the span of the receiver
+     * @param node the node of the call
+     * @param name the name of the method
+     * @param parameters the types of its parameters
+     * @param arguments the arguments as written
+     * @param bounded checks what the arguments decide about the type that the method is limited to
+     */
+    private void notChangeable(@NotNull final MemberTyping members, @NotNull final LocalScopes.Binding local,
+                               @NotNull final Span place, @NotNull final Draft node, @NotNull final String name,
+                               @NotNull final List<CheckType> parameters, @NotNull final List<ExprView> arguments,
+                               @NotNull final BooleanSupplier bounded) {
+        this.inference.poison(local.type());
+        final List<Diagnostic> outer = this.reports.hold();
+        final int errors = this.reports.errors();
+        final boolean fits = this.checker.arguments(node, name, parameters, arguments) && bounded.getAsBoolean()
+                && errors == this.reports.errors();
+        this.reports.release(outer, () -> members.notMutable(local, place, fits));
     }
 
     /**
@@ -477,8 +529,18 @@ final class BuiltinTyping {
                 : Objects.requireNonNull(variables.get(constraint.name()), "constraint");
         // a receiver that can never have the method is reported before its arguments
         final boolean early = constraint != null && this.inference.resolve(limited).isResolved();
-        if ((early && !this.isBounded(constraint.bound(), limited, token.span()))
-                || (signature.isMutating() && !this.place(members, node, receiver))) {
+        if (early && !this.isBounded(constraint.bound(), limited, token.span())) {
+            this.checker.inferAll(arguments, 0);
+            return this.dropped(variables, span);
+        }
+        final LocalScopes.Binding constant = signature.isMutating() ? this.withoutMut(members, receiver) : null;
+        if (constant != null) {
+            this.notChangeable(members, constant, receiver.span, node, name, parameterTypes(signature, variables),
+                    arguments, () -> constraint == null || early
+                            || this.isBounded(constraint.bound(), limited, token.span()));
+            return this.dropped(variables, span);
+        }
+        if (signature.isMutating() && !this.place(members, node, receiver)) {
             this.checker.inferAll(arguments, 0);
             return this.dropped(variables, span);
         }

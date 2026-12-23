@@ -104,6 +104,31 @@ final class XiniQuickFixesTest {
         }
     }
 
+    @ParameterizedTest
+    @DisplayName("let mut is offered for a changing method only where the changed line then loads")
+    @ValueSource(strings = {
+            "let xs = [1]; xs.push(\"a\"); 1", "let xs = [1]; xs.push(); 1", "let xs = [1]; xs.push(2, 3); 1",
+            "let xs = [1]; xs.insert(\"a\", 2); 1"})
+    void noMutForWrongArguments(@NotNull final String body) {
+        final String text = HEAD + "a = ${ " + body + " }\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(open.analysis().diagnostics(open.file(), Cancellation.NONE)).isNotEmpty();
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .doesNotContain("Declare it with `let mut`");
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("let mut stays offered for a changing method that fits")
+    @ValueSource(strings = {"let xs = [1]; xs.push(2); 1", "let xs = []; xs.push(2); 1"})
+    void mutForMethods(@NotNull final String body) {
+        final String text = HEAD + "a = ${ " + body + " }\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .contains("Declare it with `let mut`");
+        }
+    }
+
     @Test
     @DisplayName("a plain INI file has no quick fixes")
     void ini() {
