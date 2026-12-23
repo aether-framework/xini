@@ -205,6 +205,8 @@ final class ServerFeatureChecks {
         this.accept("Tab replaces the text behind the caret", HEAD + "[db]\n|use = 3\n", "ho",
                 List.of("host", "house"), TAB, HEAD + "[db]\nhost| = 3\n");
         this.accept("a value", HEAD + "x: boolean =|", " t", List.of("true"), ENTER, HEAD + "x: boolean = true|");
+        this.accept("a value directly behind the sign", HEAD + "x: boolean =|", "t", List.of("true"), ENTER,
+                HEAD + "x: boolean = true|");
         this.accept("a unit", HEAD + "a: duration = 5|", "m", List.of("min", "ms"), ENTER,
                 HEAD + "a: duration = 5min|");
     }
