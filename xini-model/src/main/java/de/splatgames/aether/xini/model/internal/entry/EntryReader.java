@@ -120,6 +120,7 @@ public final class EntryReader {
      * @param cancellation cooperative token
      * @param scriptText whether computed sites retain their source
      * @param scriptsRun whether computed sites execute as scripts
+     * @param masksSecrets whether messages mask what a {@code secret} key holds
      * @param active evaluated branch activity and symbols
      * @param minor minor version of the language that the file uses
      * @param annotationNames meanings of names in annotations, asked only when an annotation needs them
@@ -131,7 +132,8 @@ public final class EntryReader {
     public static FileEntries read(@NotNull final FileKey file, @NotNull final XiniDocument document,
                             @NotNull final XiniLoadOptions options, @NotNull final LoadProtection protection,
                             @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
-                            final boolean scriptText, final boolean scriptsRun, @NotNull final ActiveItems active,
+                            final boolean scriptText, final boolean scriptsRun, final boolean masksSecrets,
+                            @NotNull final ActiveItems active,
                             final int minor, @NotNull final Supplier<AnnotationNames> annotationNames) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
@@ -160,14 +162,14 @@ public final class EntryReader {
         final DocumentNames names = DocumentNames.of(view, XiniLanguage.of(document.level(), document.options()),
                 options.iniSectionSeparator(), cancellation);
         final ReadContext read = new ReadContext(file, document, names, options, protection, diagnostics, budget,
-                cancellation, scriptText, scriptsRun, declarations, sections, paths, conditional, symbolReferences,
-                deferredComposites, active, true,
+                cancellation, scriptText, scriptsRun, masksSecrets, declarations, sections, paths, conditional,
+                symbolReferences, deferredComposites, active, true,
                 FileEntries.WalkTermination.COMPLETE, minor, annotationNames);
         final Diagnostics discarded = Diagnostics.builder().sink(DiagnosticSink.discarding()).retain(false).build();
         final List<Declaration> inactive = new ArrayList<>();
         final ReadContext inactiveRead = new ReadContext(file, document, names, options, protection, discarded,
-                budget, cancellation, false, scriptsRun, inactive, new ArrayList<>(), new LinkedHashSet<>(),
-                new BitSet(), new LinkedHashMap<>(), new ArrayList<>(), active,
+                budget, cancellation, false, scriptsRun, masksSecrets, inactive, new ArrayList<>(),
+                new LinkedHashSet<>(), new BitSet(), new LinkedHashMap<>(), new ArrayList<>(), active,
                 false, FileEntries.WalkTermination.COMPLETE, minor, annotationNames);
         final List<ItemWalk.Step> steps = ItemWalk.steps(view, active, cancellation);
         if (document.level() == XiniLevel.XINI && !scanModifiers(steps, read, inactiveRead)) {
@@ -498,7 +500,7 @@ public final class EntryReader {
                     ? local : local.union(read.protection.at(path));
             final boolean secret = effective.contains(XiniModifier.SECRET);
             read.reportModifierProblems(modifierReading);
-            final ValueResult parsedValue = readValue(entry, read, secret ? keySpan : null);
+            final ValueResult parsedValue = readValue(entry, read, secret && read.masksSecrets ? keySpan : null);
             if (parsedValue == null) {
                 if (read.diagnosticLimitReached) {
                     read.termination = FileEntries.WalkTermination.DIAGNOSTIC_LIMIT;
@@ -907,6 +909,10 @@ public final class EntryReader {
          */
         private final boolean scriptsRun;
         /**
+         * Whether messages mask what a {@code secret} key holds.
+         */
+        private final boolean masksSecrets;
+        /**
          * Mutable declarations in document order.
          */
         @NotNull private final List<Declaration> declarations;
@@ -993,6 +999,7 @@ public final class EntryReader {
          * @param cancellation cooperative token
          * @param scriptText whether computed sites retain source
          * @param scriptsRun whether computed sites execute as scripts
+         * @param masksSecrets whether messages mask what a {@code secret} key holds
          * @param declarations output declaration list
          * @param sections output section list
          * @param paths path set
@@ -1011,7 +1018,7 @@ public final class EntryReader {
                             @NotNull final XiniLoadOptions options, @NotNull final LoadProtection protection,
                             @NotNull final Diagnostics diagnostics, @NotNull final Budget budget,
                             @NotNull final Cancellation cancellation,
-                            final boolean scriptText, final boolean scriptsRun,
+                            final boolean scriptText, final boolean scriptsRun, final boolean masksSecrets,
                             @NotNull final List<Declaration> declarations,
                             @NotNull final List<SectionDeclaration> sections, @NotNull final Set<XiniPath> paths,
                             @NotNull final BitSet conditional,
@@ -1030,6 +1037,7 @@ public final class EntryReader {
             this.cancellation = cancellation;
             this.scriptText = scriptText;
             this.scriptsRun = scriptsRun;
+            this.masksSecrets = masksSecrets;
             this.declarations = declarations;
             this.sections = sections;
             this.paths = paths;
