@@ -200,7 +200,8 @@ public final class OverrideRules {
                 if (closed != null && reports < remaining) {
                     final ResourceId lowerResource = OverrideReports.resource(context.graph(), closed.rank());
                     if (OverrideReports.notOpen(diagnostics, upper.representative(), upperResource,
-                            closed.representative(), lowerResource, context.graph(), closedLayers == 1)) {
+                            closed.representative(), lowerResource, context.graph(), closedLayers == 1,
+                            written(upper, XiniModifier.OVERRIDE))) {
                         reports++;
                     }
                 }

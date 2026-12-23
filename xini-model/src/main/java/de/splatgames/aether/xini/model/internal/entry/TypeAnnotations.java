@@ -154,7 +154,7 @@ public final class TypeAnnotations {
                 }
                 final String expected = arityExpectation(view, meaning);
                 if (expected != null) {
-                    reportArity(view, meaning, expected, minor, names, diagnostics);
+                    reportArity(root, view, meaning, expected, minor, names, diagnostics);
                     return new Reading(typeSpan, null, 1);
                 }
                 stack.addLast(new ReadFrame(view, meaning));
@@ -343,7 +343,8 @@ public final class TypeAnnotations {
     /**
      * Reports wrong type arguments, and says how to reach the built-in type that a type of the file hides.
      *
-     * @param view syntactic reference
+     * @param root whole type of the annotation
+     * @param view syntactic reference in it with the wrong arguments
      * @param meaning meaning of its name
      * @param expected expected form text
      * @param minor minor version of the language that the file uses
@@ -351,7 +352,7 @@ public final class TypeAnnotations {
      * @param diagnostics active collector
      */
     @SuppressWarnings("CheckReturnValue")
-    private static void reportArity(@NotNull final TypeReferenceView view,
+    private static void reportArity(@NotNull final TypeReferenceView root, @NotNull final TypeReferenceView view,
                                     @NotNull final AnnotationNames.Meaning meaning, @NotNull final String expected,
                                     final int minor, @NotNull final Supplier<AnnotationNames> names,
                                     @NotNull final Diagnostics diagnostics) {
@@ -365,8 +366,7 @@ public final class TypeAnnotations {
                     .help("write `" + AnnotationNames.PRELUDE + "::" + name + "` for the built-in type");
         } else {
             final String type = collectionType(view);
-            if (type != null && (minor < RANKED_SINCE
-                    || names.get().find(type.substring(0, type.indexOf('<'))) == null)) {
+            if (type != null && resolves(root, minor < RANKED_SINCE ? AnnotationNames.NONE : names.get())) {
                 builder.help("a " + (type.startsWith("List") ? "list" : "map") + " type is written `" + type + "`");
             }
         }
@@ -418,6 +418,50 @@ public final class TypeAnnotations {
             }
         }
         return text.length() > MAX_HELP_TYPE ? null : text.toString();
+    }
+
+    /**
+     * Returns whether a type is accepted once its lists and maps are spelled as the language does.
+     *
+     * <p>Only the built-in types count as known. Whether a type of the file is accepted depends on more than its name,
+     * such as whether the scripts of the file run.
+     *
+     * @param root whole type of an annotation
+     * @param names names that the file declares or imports
+     * @return whether each name is a built-in type, each list and map has its arguments, each key of a map is a string,
+     *         and nothing is optional twice
+     * @since 0.2.0
+     */
+    private static boolean resolves(@NotNull final TypeReferenceView root, @NotNull final AnnotationNames names) {
+        final ArrayDeque<TypeReferenceView> open = new ArrayDeque<>();
+        open.add(root);
+        while (!open.isEmpty()) {
+            final TypeReferenceView current = open.removeLast();
+            final String name = current.name();
+            if (name == null || !current.qualifier().isEmpty() || current.optionalMarks() > 1) {
+                return false;
+            }
+            if (!current.hasArguments()) {
+                if (XiniType.builtIn(name) == null) {
+                    return false;
+                }
+                continue;
+            }
+            final String constructor = collectionName(name);
+            final List<TypeReferenceView> arguments = current.arguments();
+            if (constructor == null || names.find(constructor) != null
+                    || arguments.size() != ("List".equals(constructor) ? 1 : 2)) {
+                return false;
+            }
+            if (arguments.size() == 2) {
+                final TypeReferenceView key = arguments.getFirst();
+                if (!"string".equals(key.name()) || key.optionalMarks() > 0) {
+                    return false;
+                }
+            }
+            open.addAll(arguments);
+        }
+        return true;
     }
 
     /**

@@ -334,7 +334,8 @@ final class HelpAppliesTest {
             "t: size = -5", "t: duration = 5m", "t: duration = 5x", "t: duration = \"5\"", "t: size = 5qqq",
             "t: duration = 5L", "k: int = yes", "k: List<int, int> = [1]", "k: list<int, int> = [1]",
             "k: map<int> = {}", "k: strng<int> = [1]", "k: [[int]] = [1]", "k: [] = [1]", "k: [int = [1]",
-            "unit Ticks: [int] { t = 1 }"
+            "unit Ticks: [int] { t = 1 }", "k: map<int, string> = {}", "k: [list] = [1]", "k: [strng] = [1]",
+            "k: list<strng> = [1]", "k: Map<[int], int> = {}", "k: [int]?? = [1]", "k: list<int??> = [1]"
     })
     void noGuessIsOffered(@NotNull final String line) {
         final XiniLoadResult result = loadLines(line);
@@ -374,6 +375,33 @@ final class HelpAppliesTest {
         assertThat(broken.codes()).containsExactly("XINI1600");
         assertThat(broken.render()).containsOnlyOnce("= help: ").contains("= help: " + help + "\n");
         assertThat(loadOver(upper, corrected).codes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a replacement that also needs `override` gets a help with both steps")
+    void bothStepsAreNamed() {
+        final XiniLoadResult broken = loadOver("f = 2", "f = ${ 1 }");
+
+        assertThat(broken.codes()).containsExactly("XINI1600");
+        assertThat(broken.render()).containsOnlyOnce("= help: ")
+                .contains("= help: add `open` to `f` in mem:/lib.xini and write `override` before `f` here\n");
+        assertThat(loadOver("override f = 2", "open f = ${ 1 }").codes()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a key of a plain INI file is not asked to be open")
+    @ValueSource(strings = {"override f = ${ 2 } | f = 1", "f = ${ 2 } | f = 1",
+            "[s]\noverride f = ${ 2 } | [s]\nf = 1"})
+    void aKeyOfAPlainFileIsNotOpened(@NotNull final String files) {
+        final String[] parts = files.split(" \\| ");
+        final XiniLoadResult broken = Xini.loader().scripts(ScriptMode.ALLOW).build().tryLoad(XiniSource.memory(
+                XiniMemoryFiles.of(Map.of(
+                        "app.xini", "#xini 1\n#scripts allow\n#include 'leaf.ini'\n" + parts[0] + "\n",
+                        "leaf.ini", parts[1] + "\n")), "app.xini"));
+
+        assertThat(broken.codes()).contains("XINI1600");
+        assertThat(broken.render()).doesNotContain("`open`")
+                .contains("= help: mem:/leaf.ini is a plain INI file, and a script cannot replace a key of it\n");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -450,6 +478,8 @@ final class HelpAppliesTest {
             loacl n = 1                  | local      | local n = 1
             requird r: int               | required   | required r: int
             depricated("old") n = 1      | deprecated | deprecated("old") n = 1
+            depricated( 'old' ) n = 1    | deprecated | deprecated( 'old' ) n = 1
+            opne("app.xini", 'app.xini') n = ${ 1 } | open | open("app.xini", 'app.xini') n = ${ 1 }
             """)
     void theNearModifierIsAccepted(@NotNull final String line, @NotNull final String modifier,
                                    @NotNull final String corrected) {
@@ -473,7 +503,9 @@ final class HelpAppliesTest {
             "secrte k = 2", "Secret_ k = 2", "sacred k = 2", "decorated k = 2", "voltage k = 2", "read k = 2",
             "overide k", "overide k 2", "overide my key = 2", "read-only overide k = 2", "overide read-only k = 2",
             "overide(app) k = 2", "requird k = 2", "requird k: int = 2", "requird [db]", "depricated k = 2",
-            "overide = 2"
+            "overide = 2", "depricated() k = 2", "depricated(old) k = 2", "depricated(\"a\", \"b\") k = 2",
+            "depricated(\"a\",) k = 2", "depricated(\"a\" k = 2", "depricated(\"a) k = 2", "opne() k = ${ 1 }",
+            "opne(app,) k = ${ 1 }", "opne(app lib) k = ${ 1 }", "opne(app. ) k = ${ 1 }", "opne(,app) k = ${ 1 }"
     })
     void noModifierIsGuessed(@NotNull final String line) {
         final XiniLoadResult result = loadOver(line, "k = 1\n[db]\nx = 1");

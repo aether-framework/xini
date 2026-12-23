@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.syntax.XiniLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -154,12 +155,13 @@ public final class OverrideReports {
      * @param lowerResource lower file identity
      * @param graph source graph
      * @param only whether no other definition below refuses the replacement, so that opening this one is enough
+     * @param overrides whether the upper key needs no {@code override} or already has it
      * @return whether the diagnostic was enabled and emitted
      */
     static boolean notOpen(@NotNull final Diagnostics diagnostics, @NotNull final Declaration upper,
                            @NotNull final ResourceId upperResource, @NotNull final Declaration lower,
                            @NotNull final ResourceId lowerResource, @NotNull final XiniSourceGraph graph,
-                           final boolean only) {
+                           final boolean only, final boolean overrides) {
         if (!diagnostics.isEnabled(XiniOverrideCodes.NOT_OPEN, upper.keySpan())) {
             return false;
         }
@@ -178,7 +180,19 @@ public final class OverrideReports {
         if (lower.effectiveModifiers().contains(XiniModifier.FINAL)) {
             final Diagnostic.Builder _ = builder.help(key + " is `final` in " + file);
         } else if (only && !lower.effectiveModifiers().contains(XiniModifier.LOCAL)) {
-            final Diagnostic.Builder _ = builder.help("add `open` to " + key + " in " + file);
+            if (document != null && document.level() == XiniLevel.INI) {
+                final Diagnostic.Builder _ = builder.help(
+                        file + " is a plain INI file, and a script cannot replace a key of it");
+            } else if (overrides) {
+                final Diagnostic.Builder _ = builder.help("add `open` to " + key + " in " + file);
+            } else {
+                final XiniDocument above = graph.find(upperResource);
+                if (above != null && above.level() == XiniLevel.XINI
+                        && !upper.effectiveModifiers().contains(XiniModifier.REQUIRED)) {
+                    final Diagnostic.Builder _ = builder.help("add `open` to " + key + " in " + file
+                            + " and write `override` before " + key + " here");
+                }
+            }
         }
         ModelReports.enteringNote(builder, upperResource, graph);
         ModelReports.enteringNote(builder, lowerResource, graph);

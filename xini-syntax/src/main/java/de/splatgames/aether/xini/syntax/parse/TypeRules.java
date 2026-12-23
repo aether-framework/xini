@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.NestingScope;
 import de.splatgames.aether.nodes.parse.Parser;
@@ -29,6 +30,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Parses type annotations and guarded recursive type references.
@@ -43,9 +45,16 @@ import java.util.Objects;
 final class TypeRules extends ParserBase<XiniKind> {
 
     /**
-     * Longest type name that a help repeats.
+     * The names of the built-in types, as {@code de.splatgames.aether.xini.model.type.XiniType#builtIn} knows them.
      */
-    private static final int MAX_HELP_NAME = 60;
+    private static final Set<String> BUILT_IN = Set.of("string", "char", "bool", "boolean", "i8", "i16", "i32", "int",
+            "i64", "long", "u8", "u16", "u32", "u64", "f32", "float", "f64", "double", "bigint", "decimal", "duration",
+            "period", "size", "date", "time", "datetime", "offsetdatetime", "path");
+
+    /**
+     * Number of tokens between cancellation polls.
+     */
+    private static final int POLL_INTERVAL = 1_024;
 
     /**
      * Shared line state used for bounded reports and raw lookups.
@@ -57,6 +66,13 @@ final class TypeRules extends ParserBase<XiniKind> {
      * Whether malformed references currently belong to a unit-declaration head.
      */
     private boolean unitHead;
+
+    /**
+     * Whether the file may have a type of its own named {@code List} or {@code Map}, or {@code null} before the first
+     * question.
+     */
+    @Nullable
+    private Boolean ownCollection;
 
     /**
      * Whether the owning unit rule already reported the malformed head.
@@ -244,7 +260,9 @@ final class TypeRules extends ParserBase<XiniKind> {
     /**
      * Returns the help for a list type that is written as a name in brackets, such as {@code [int]}.
      *
-     * <p>Before the value a bracket has no token kind of its own, so the text decides.
+     * <p>Before the value a bracket has no token kind of its own, so the text decides. The help is given only when the
+     * line has a complete type with it: the name is a built-in type, everything around the brackets is a {@code List}
+     * or the value of a {@code Map} with string keys, and the value or the end of the line follows.
      *
      * @return text of the help, or {@code null} when the position holds anything else
      * @since 0.2.0
@@ -255,12 +273,129 @@ final class TypeRules extends ParserBase<XiniKind> {
             return null;
         }
         final int name = this.line.nextOnLine(this.line.index());
-        if (name < 0 || this.line.kindAt(name) != XiniKind.IDENT || this.line.text(name).length() > MAX_HELP_NAME) {
+        if (name < 0 || !BUILT_IN.contains(this.line.text(name))) {
             return null;
         }
         final int closer = this.line.nextOnLine(name);
-        return closer < 0 || !"]".equals(this.line.text(closer)) ? null
-                : "a list type is written `List<" + this.line.text(name) + ">`";
+        return closer < 0 || !"]".equals(this.line.text(closer)) || !this.closes(closer, this.enclosing())
+                || this.hidesCollection() ? null : "a list type is written `List<" + this.line.text(name) + ">`";
+    }
+
+    /**
+     * Counts the lists and maps that are open around the current token.
+     *
+     * @return the number, or {@code -1} when anything else stands between the colon and the token
+     * @since 0.2.0
+     */
+    private int enclosing() {
+        int depth = 0;
+        int index = this.previous(this.line.index());
+        while (index >= 0 && this.line.kindAt(index) != XiniKind.COLON) {
+            String constructor = "List";
+            if (this.line.kindAt(index) == XiniKind.COMMA) {
+                constructor = "Map";
+                index = this.previous(index);
+                if (index < 0 || !"string".equals(this.line.text(index))) {
+                    return -1;
+                }
+                index = this.previous(index);
+            }
+            if (index < 0 || this.line.kindAt(index) != XiniKind.LT) {
+                return -1;
+            }
+            index = this.previous(index);
+            if (index < 0 || !constructor.equals(this.line.text(index))) {
+                return -1;
+            }
+            index = this.previous(index);
+            depth++;
+        }
+        return index < 0 ? -1 : depth;
+    }
+
+    /**
+     * Returns whether the type ends properly after a closing bracket.
+     *
+     * @param closer raw index of the bracket
+     * @param depth number of open lists and maps, or {@code -1}
+     * @return whether each of them is closed and the value or the end of the line follows
+     * @since 0.2.0
+     */
+    private boolean closes(final int closer, final int depth) {
+        int index = this.line.nextOnLine(closer);
+        for (int level = 0; level <= depth; level++) {
+            if (level > 0) {
+                if (index < 0 || this.line.kindAt(index) != XiniKind.GT) {
+                    return false;
+                }
+                index = this.line.nextOnLine(index);
+            }
+            if (index >= 0 && this.line.kindAt(index) == XiniKind.QUESTION) {
+                index = this.line.nextOnLine(index);
+            }
+        }
+        return depth >= 0 && (index < 0 || this.line.kindAt(index) == XiniKind.EQUALS);
+    }
+
+    /**
+     * Returns the significant token before another one.
+     *
+     * @param index raw token index
+     * @return raw index of the token before it, or {@code -1}
+     * @since 0.2.0
+     */
+    private int previous(final int index) {
+        int before = index - 1;
+        while (before >= 0 && this.parser().tokens().kind(before).isTrivia()) {
+            before--;
+        }
+        return before;
+    }
+
+    /**
+     * Returns whether the file may have a type of its own named {@code List} or {@code Map}.
+     *
+     * <p>Every use of these names without type arguments counts, and so does a declaration. The tokens are read once
+     * for a file.
+     *
+     * @return whether such a type is possible
+     * @since 0.2.0
+     */
+    private boolean hidesCollection() {
+        if (this.ownCollection == null) {
+            this.ownCollection = this.findCollection();
+        }
+        return this.ownCollection;
+    }
+
+    /**
+     * Reads the tokens of the file for {@link #hidesCollection()}.
+     *
+     * @return whether a type named {@code List} or {@code Map} is possible
+     * @since 0.2.0
+     */
+    private boolean findCollection() {
+        final TokenInput tokens = this.parser().tokens();
+        boolean named = false;
+        boolean declares = false;
+        for (int index = 0; index < tokens.size(); index++) {
+            if (index % POLL_INTERVAL == 0) {
+                this.parser().options().cancellation().checkCancelled();
+            }
+            if (tokens.kind(index).isTrivia()) {
+                continue;
+            }
+            if (named && this.line.kindAt(index) != XiniKind.LT) {
+                return true;
+            }
+            named = tokens.textEquals(index, "List") || tokens.textEquals(index, "Map");
+            if (named && declares) {
+                return true;
+            }
+            declares = tokens.textEquals(index, "struct") || tokens.textEquals(index, "enum")
+                    || tokens.textEquals(index, "unit");
+        }
+        return named;
     }
 
     /**

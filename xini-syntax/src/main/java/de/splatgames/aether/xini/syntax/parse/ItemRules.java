@@ -967,11 +967,12 @@ final class ItemRules extends ParserBase<XiniKind> {
             return ModifierHelp.LINE_SHAPE;
         }
         int index = this.line.nextOnLine(wordIndex);
-        while (arguments && index >= 0 && this.line.kindAt(index) != XiniKind.R_PAREN) {
-            index = this.line.nextOnLine(index);
-        }
-        if (arguments && index >= 0) {
-            index = this.line.nextOnLine(index);
+        if (arguments) {
+            final int closing = this.argumentsEnd(index, modifier.equals("open"));
+            if (closing < 0) {
+                return ModifierHelp.LINE_SHAPE;
+            }
+            index = this.line.nextOnLine(closing);
         }
         final boolean valueless = modifier.equals("required");
         if (index >= 0 && "[".equals(this.line.text(index))) {
@@ -995,6 +996,43 @@ final class ItemRules extends ParserBase<XiniKind> {
             name = segment;
         }
         return valueless && typed ? ModifierHelp.question(modifier) : ModifierHelp.LINE_SHAPE;
+    }
+
+    /**
+     * Finds the end of an argument list that a modifier accepts.
+     *
+     * <p>{@code deprecated} takes one quoted message. {@code open} takes module names and quoted file names with commas
+     * between them. The rules are those of {@link #modifier(int)}; a quoted text must also have content, and one with
+     * an escape is left alone, because its content is checked after parsing.
+     *
+     * @param opening raw token index of the opening parenthesis
+     * @param targets whether the list is one of {@code open}
+     * @return raw token index of the closing parenthesis, or {@code -1} when the modifier refuses the list
+     * @since 0.2.0
+     */
+    private int argumentsEnd(final int opening, final boolean targets) {
+        int index = opening;
+        do {
+            index = this.line.nextOnLine(index);
+            final XiniKind kind = index < 0 ? null : this.line.kindAt(index);
+            if (kind == XiniKind.STRING || kind == XiniKind.RAW_STRING) {
+                final String text = this.line.text(index);
+                if (text.length() <= 2 || kind == XiniKind.STRING && text.indexOf('\\') >= 0) {
+                    return -1;
+                }
+            } else if (kind != XiniKind.KEY_TEXT || !targets) {
+                return -1;
+            }
+            index = this.line.nextOnLine(index);
+            while (kind == XiniKind.KEY_TEXT && index >= 0 && this.line.kindAt(index) == XiniKind.DOT) {
+                final int part = this.line.nextOnLine(index);
+                if (part < 0 || this.line.kindAt(part) != XiniKind.KEY_TEXT) {
+                    return -1;
+                }
+                index = this.line.nextOnLine(part);
+            }
+        } while (targets && index >= 0 && this.line.kindAt(index) == XiniKind.COMMA);
+        return index >= 0 && this.line.kindAt(index) == XiniKind.R_PAREN ? index : -1;
     }
 
     /**
