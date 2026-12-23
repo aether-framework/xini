@@ -561,6 +561,7 @@ public final class ItemTexts {
      * @param context the context of the request
      * @param file the file
      * @return the load, or {@code null} when it has no such file
+     * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
     private static NavigationLoad open(@NotNull final FeatureContext context, @NotNull final ResourceId file) {
