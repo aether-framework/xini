@@ -68,7 +68,7 @@ The proposal has two parts with one owner each:
    patch the framework and does not use the raw-request hook in its place.
 2. **XINI** registers a `XiniCompletion` and a `XiniSignatureHelp` provider in `XiniLanguageFeatures.builder`. They
    answer from the editor load that hover and definition already open (`XiniEditorLoad`), with the same symbols from
-   `xini.symbols.*`, the same unsaved buffers and the same masking.
+   `xini.symbols.*` and the same unsaved buffers.
 
 Both slots are part of Aether Nodes 0.2.0, and XINI 0.2.0 is built on that release. Nothing of this proposal is built
 on a private hook.
