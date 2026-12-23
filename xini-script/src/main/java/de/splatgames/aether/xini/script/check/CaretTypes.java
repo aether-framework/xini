@@ -16,8 +16,10 @@
 
 package de.splatgames.aether.xini.script.check;
 
+import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
+import de.splatgames.aether.xini.script.type.CapabilityFunction;
 import de.splatgames.aether.xini.script.type.CheckType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -25,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -142,15 +145,60 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable CheckType expec
          * Names a built-in function or method.
          *
          * @param signature its signature
+         * @param types what the type parameters of the signature stand for in this call, among them those of the
+         *        receiver; one that is not known yet is missing
          * @author Erik Pförtner
          * @since 0.2.0
          */
-        record Builtin(@NotNull BuiltinSignature signature) implements Callee {
+        record Builtin(@NotNull BuiltinSignature signature, @NotNull @Unmodifiable Map<String, CheckType> types)
+                implements Callee {
+
+            /**
+             * Copies the types.
+             *
+             * @throws NullPointerException if a component is {@code null}
+             */
+            @SuppressWarnings("RequireJavadocComplete")
+            public Builtin {
+                Objects.requireNonNull(signature, "signature");
+                types = Map.copyOf(Objects.requireNonNull(types, "types"));
+            }
         }
 
         /**
-         * Names anything else of a function type: a local, a function in a section, an enum variant with fields or a
-         * function of a capability.
+         * Names a function of a capability.
+         *
+         * @param function the function
+         * @author Erik Pförtner
+         * @since 0.2.0
+         */
+        record Capability(@NotNull CapabilityFunction function) implements Callee {
+        }
+
+        /**
+         * Names a function in a section.
+         *
+         * @param key the path and the file of the function
+         * @param type the function type, or another type when a key without a function is called
+         * @author Erik Pförtner
+         * @since 0.2.0
+         */
+        record Key(@NotNull ConfigurationTarget.Key key, @NotNull CheckType type) implements Callee {
+        }
+
+        /**
+         * Names an enum variant whose fields have no names.
+         *
+         * @param owner declaration of the enum
+         * @param name name of the variant
+         * @author Erik Pförtner
+         * @since 0.2.0
+         */
+        record Variant(@NotNull XiniSymbol.Item owner, @NotNull String name) implements Callee {
+        }
+
+        /**
+         * Names anything else of a function type, such as a local.
          *
          * @param name the name as reports show it
          * @param type the function type

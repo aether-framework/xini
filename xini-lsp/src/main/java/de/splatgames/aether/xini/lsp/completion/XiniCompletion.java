@@ -195,7 +195,7 @@ public enum XiniCompletion implements CompletionProvider {
      * @param failed the failure of a query
      * @throws CancelledException if the request is cancelled
      */
-    private static void rethrowCancelled(@NotNull final FeatureContext context,
+    static void rethrowCancelled(@NotNull final FeatureContext context,
                                          @NotNull final QueryFailedException failed) {
         if (failed.getCause() instanceof final CancelledException cancelled) {
             throw cancelled;

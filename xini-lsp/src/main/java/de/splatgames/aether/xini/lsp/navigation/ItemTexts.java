@@ -19,11 +19,16 @@ package de.splatgames.aether.xini.lsp.navigation;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.entry.DeclaredType;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.header.ScriptMode;
+import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
@@ -41,16 +46,22 @@ import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
 
@@ -71,6 +82,13 @@ public final class ItemTexts {
      */
     @NotNull
     private static final Pattern BREAKS = Pattern.compile("\\s+");
+
+    /**
+     * Parts of a file that hold no function of a section.
+     */
+    @NotNull
+    private static final Set<XiniKind> OPAQUE = EnumSet.of(XiniKind.ENTRY, XiniKind.SCRIPT_BLOCK,
+            XiniKind.CHECK_ITEM, XiniKind.SECTION_HEADER);
 
     /**
      * Prevents construction of the namespace.
@@ -288,6 +306,65 @@ public final class ItemTexts {
     @Nullable
     public static String nameOf(@NotNull final XiniEditorLoad load, @NotNull final XiniSymbol.Item item) {
         return ScriptSites.nameOf(load, item);
+    }
+
+    /**
+     * Finds a function that a section of a file declares.
+     *
+     * @param load the load that read the file
+     * @param file the declaring file
+     * @param path the path of the function
+     * @return the last function of the path that is in force, with the parts of its script, or {@code null} without
+     *         one
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static FunctionItemView sectionFunction(@NotNull final XiniEditorLoad load,
+                                                   @NotNull final ResourceId file, @NotNull final XiniPath path) {
+        Objects.requireNonNull(path, "path");
+        final FileKey key = new FileKey(Objects.requireNonNull(load, "load").key(),
+                Objects.requireNonNull(file, "file"));
+        final SyntaxTree tree = load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, key).tree();
+        if (tree == null) {
+            return null;
+        }
+        final ActiveItems active = load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, key);
+        final Map<Integer, XiniPath> headers =
+                XiniPaths.headers(load.evaluator().get(XiniModelQueries.FILE_ENTRIES, key));
+        final Deque<SyntaxNode> pending = new ArrayDeque<>();
+        pending.push(tree.root());
+        FunctionItemView found = null;
+        while (!pending.isEmpty()) {
+            final SyntaxNode node = pending.pop();
+            if (node.kind().equals(XiniKind.FN_ITEM.kind())) {
+                final FunctionItemView view = new FunctionItemView(node);
+                if (active.isActive(node.range().start()) && path.equals(XiniPaths.item(node, view.name(), headers))
+                        && (found == null || found.syntax().range().start() < node.range().start())) {
+                    found = view;
+                }
+            } else if (!OPAQUE.contains(XiniKind.of(node.kind()))) {
+                node.children().forEach(pending::push);
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Reads the documentation comment of a declaration as it is written.
+     *
+     * @param load the load that read the file
+     * @param file the declaring file
+     * @param name the span of the declared name
+     * @return the documentation, or {@code null} for none
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static LibraryDoc documentation(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                           @NotNull final Span name) {
+        return DocView.written(Objects.requireNonNull(load, "load"), Objects.requireNonNull(file, "file"),
+                Objects.requireNonNull(name, "name"));
     }
 
     /**

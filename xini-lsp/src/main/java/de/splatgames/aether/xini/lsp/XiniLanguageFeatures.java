@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.ModeTable;
 import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
+import de.splatgames.aether.xini.lsp.completion.XiniSignatureHelp;
 import de.splatgames.aether.xini.lsp.internal.XiniFolding;
 import de.splatgames.aether.xini.lsp.internal.XiniSyntaxProvider;
 import de.splatgames.aether.xini.lsp.navigation.XiniDefinition;
@@ -65,6 +66,11 @@ import java.util.Objects;
  * Completion suggests what may stand at the caret, also while the line does not parse: directives and their fixed
  * arguments, the symbols of conditions, modifiers, types and the constants of {@code bool}. A comment and a string get
  * no suggestions, except the path of an include. An item replaces the word at the caret.
+ *
+ * <h2>Signature help</h2>
+ * Between the parentheses of a call in a script, the signature of the called function is shown with the parameter at
+ * the caret marked. It has the parameter types of this call where the checker knows them, and the documentation of the
+ * function and its parameters.
  *
  * <h2>Diagnostics</h2>
  * Diagnostics come from the XINI model, the same checks a library load runs, over the editor's view of the files: an
@@ -174,7 +180,8 @@ public final class XiniLanguageFeatures {
                 .semanticHighlighting(XiniSemanticTokens.INSTANCE)
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
-                .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS);
+                .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
+                .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }
 
     /**

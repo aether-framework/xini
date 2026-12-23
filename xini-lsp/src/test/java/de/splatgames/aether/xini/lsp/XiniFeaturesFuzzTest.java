@@ -27,6 +27,8 @@ import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import org.jetbrains.annotations.NotNull;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -349,7 +351,7 @@ final class XiniFeaturesFuzzTest {
 
     /**
      * Requires that completion answers, with a range on the caret's line that touches the caret, and that every item
-     * can be resolved.
+     * can be resolved. Signature help has to answer with one signature or none.
      *
      * @param fixture the open document
      * @param text its text
@@ -368,6 +370,9 @@ final class XiniFeaturesFuzzTest {
                 break;
             }
         }
+        final SignatureHelp help = fixture.analysis().signatureHelp(new FilePosition(fixture.file(), offset),
+                SignatureHelpTrigger.invoked(), Cancellation.NONE);
+        assertThat(help == null ? 1 : help.signatures().size()).isEqualTo(1);
     }
 
     /**

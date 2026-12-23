@@ -183,7 +183,7 @@ final class BuiltinTyping {
         node.builtin = signature;
         final CaretRecorder caret = this.checker.caret();
         if (caret != null) {
-            caret.callee(span, new CaretTypes.Callee.Builtin(signature));
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature, variables));
         }
         final boolean counted;
         if (!signature.typeParameters().isEmpty() && arguments.size() == signature.parameters().size()) {
@@ -456,7 +456,7 @@ final class BuiltinTyping {
         node.builtin = signature;
         final CaretRecorder caret = this.checker.caret();
         if (caret != null) {
-            caret.callee(span, new CaretTypes.Callee.Builtin(signature));
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature, variables));
         }
         for (final BuiltinSignature.TypeParameter parameter : signature.typeParameters()) {
             if (parameter.explicit()) {

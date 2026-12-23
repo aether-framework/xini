@@ -25,8 +25,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Collects what a checker knows at one position while it checks a body.
@@ -105,6 +108,10 @@ public final class CaretRecorder {
      * What the call calls.
      */
     @Nullable private CaretTypes.Callee callee;
+    /**
+     * Types of the type parameters of a built-in {@link #callee}, by name.
+     */
+    @NotNull private Map<String, Seen> bindings = Map.of();
 
     /**
      * Creates a recorder for one position. Every span is one of the checked tree.
@@ -150,6 +157,10 @@ public final class CaretRecorder {
             this.locals = Objects.requireNonNull(this.scopes, "scopes").visible(MAX_LOCALS);
             this.types = this.locals.stream().map(local -> this.seen(local.type())).toList();
             this.mutating = Objects.requireNonNull(this.effects, "effects").mayWrite();
+            // the arguments before the caret are checked by now, and the unfinished one spoils what they have settled
+            this.bindings = this.bindings.entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                    binding -> new Seen(binding.getValue().type(),
+                            Objects.requireNonNullElse(this.known(binding.getValue()), CheckType.ERROR))));
         }
     }
 
@@ -187,6 +198,9 @@ public final class CaretRecorder {
     void callee(@NotNull final Span span, @NotNull final CaretTypes.Callee called) {
         if (span.equals(this.call)) {
             this.callee = Objects.requireNonNull(called, "called");
+            this.bindings = called instanceof final CaretTypes.Callee.Builtin builtin
+                    ? builtin.types().entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                            binding -> this.seen(binding.getValue()))) : Map.of();
         }
     }
 
@@ -211,8 +225,15 @@ public final class CaretRecorder {
      */
     @NotNull
     public CaretTypes result() {
-        final CaretTypes.Callee called = this.callee instanceof final CaretTypes.Callee.Value function
-                ? new CaretTypes.Callee.Value(function.name(), this.settled(function.type())) : this.callee;
+        final CaretTypes.Callee called = switch (this.callee) {
+            case null -> null;
+            case final CaretTypes.Callee.Value value ->
+                    new CaretTypes.Callee.Value(value.name(), this.settled(value.type()));
+            case final CaretTypes.Callee.Key key -> new CaretTypes.Callee.Key(key.key(), this.settled(key.type()));
+            case final CaretTypes.Callee.Builtin builtin ->
+                    new CaretTypes.Callee.Builtin(builtin.signature(), this.bound());
+            default -> this.callee;
+        };
         final List<CaretTypes.Local> visible = new ArrayList<>(this.locals.size());
         for (int index = 0; index < this.locals.size(); index++) {
             final LocalScopes.Binding local = this.locals.get(index);
@@ -222,6 +243,23 @@ public final class CaretRecorder {
         }
         return new CaretTypes(this.known(this.receiver), this.known(this.expected), visible,
                 called == null ? null : new CaretTypes.Call(called, this.argument), this.mutating);
+    }
+
+    /**
+     * Resolves the type parameters of the called built-in function.
+     *
+     * @return the types by name, without those that are not known in full
+     */
+    @NotNull
+    private Map<String, CheckType> bound() {
+        final Map<String, CheckType> result = new HashMap<>();
+        this.bindings.forEach((@NotNull final String name, @NotNull final Seen binding) -> {
+            final CheckType type = this.known(binding);
+            if (type != null && !type.hasError()) {
+                result.put(name, type);
+            }
+        });
+        return result;
     }
 
     /**
