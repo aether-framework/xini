@@ -746,10 +746,7 @@ final class XiniRules implements LevelRules {
         } else if (cx.lexemeEquals("check")) {
             candidate = this.matchesNamedItem(cx, '=') ? XiniKind.KW_CHECK : null;
         } else if (cx.lexemeEquals("script")) {
-            if (!this.matchesScriptBlock(cx)) {
-                return this.scriptWithoutBrace(cx);
-            }
-            candidate = XiniKind.KW_SCRIPT;
+            candidate = this.matchesScriptBlock(cx) ? XiniKind.KW_SCRIPT : null;
         } else if (cx.lexemeEquals("unit")) {
             return this.unitKeyword(cx);
         } else if (cx.lexemeEquals("pub")) {
@@ -761,33 +758,9 @@ final class XiniRules implements LevelRules {
             return null;
         }
         final XiniMode.Script frame = new XiniMode.Script(candidate == XiniKind.KW_SCRIPT
-                ? XiniMode.Script.Region.ITEMS : XiniMode.Script.Region.HEAD, 0, indent(cx), false, false);
+                ? XiniMode.Script.Region.ITEMS : XiniMode.Script.Region.HEAD, 0, indent(cx), false);
         this.enterFromKey(cx, frame);
         return cx.mode().equals(frame) ? candidate : null;
-    }
-
-    /**
-     * Enters a script block whose opening brace is missing.
-     *
-     * @param cx active lexer context behind {@code script}
-     * @return script keyword kind when nothing else stands on the line and a block follows, otherwise {@code null}
-     */
-    @Nullable
-    private XiniKind scriptWithoutBrace(@NotNull final LexContext cx) {
-        if (this.unrecovered == null || !(cx.mode() instanceof XiniMode.Key)
-                || !startsLine(cx.text(), cx.tokenStart())) {
-            return null;
-        }
-        final int mark = cx.offset();
-        cx.eatWhile(BLANK);
-        final int next = cx.peek();
-        cx.reset(mark);
-        if (next != '\n' && next != '\r') {
-            return null;
-        }
-        final XiniMode.Script head = new XiniMode.Script(XiniMode.Script.Region.ITEMS, 0, indent(cx), false, false);
-        return MissingOpener.opens(cx, XiniMode.Script.Region.ITEMS, head, this.unrecovered)
-                ? XiniKind.KW_SCRIPT : null;
     }
 
     /**
@@ -1009,8 +982,7 @@ final class XiniRules implements LevelRules {
         final XiniKind kind;
         if (current == '$' && cx.peek(1) == '{') {
             cx.advance(2);
-            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, indent(cx), false,
-                    false);
+            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, indent(cx), false);
             cx.push(script);
             if (cx.mode().equals(script)) {
                 return XiniKind.SCRIPT_OPEN;
@@ -1074,8 +1046,7 @@ final class XiniRules implements LevelRules {
             cx.error(XiniScriptSyntaxCodes.SCRIPT_OPENER_NOT_ALLOWED,
                     XiniScriptSyntaxCodes.SCRIPT_OPENER_NOT_ALLOWED.message(), cx.tokenStart(), cx.offset());
             cx.flag(TokenFlags.MALFORMED);
-            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, frame.indent(), false,
-                    false);
+            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, frame.indent(), false);
             cx.push(script);
             return cx.mode().equals(script) ? XiniKind.SCRIPT_OPEN : XiniKind.ERROR_TOKEN;
         }
@@ -1585,7 +1556,7 @@ final class XiniRules implements LevelRules {
      * @param unit UTF-16 unit
      * @return whether the unit is U+0020 or U+0009
      */
-    static boolean isBlank(final char unit) {
+    private static boolean isBlank(final char unit) {
         return unit == ' ' || unit == '\t';
     }
 }

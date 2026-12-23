@@ -1181,7 +1181,8 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             if (this.context.kind() == XiniKind.ARROW) {
                 this.bump();
                 this.scriptTypes.type();
-                if (this.context.braceAt() != -1) {
+                if (this.context.kind() == XiniKind.L_BRACE
+                        && this.context.closer(this.parser().currentIndex()) >= 0) {
                     this.blocks.block();
                 } else {
                     this.context.expected("a block", null);
@@ -1217,13 +1218,9 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 expression = this.castError(expression);
                 break;
             }
-            final int brace = this.context.braceAt();
-            if (brace < -1 && (this.noStruct || !expression.kind().equals(XiniKind.NAME_EXPR.kind()))) {
-                // the block of a condition begins here, although its brace is missing
-                break;
-            }
-            if (brace != -1
+            if (this.context.kind() == XiniKind.L_BRACE
                     && expression.kind().equals(XiniKind.NAME_EXPR.kind())
+                    && this.context.closer(this.parser().currentIndex()) >= 0
                     && (!this.noStruct || this.structShaped(this.parser().currentIndex()))) {
                 if (this.noStruct) {
                     this.reportStructInHead(primaryStart);

@@ -236,13 +236,10 @@ public sealed interface XiniMode extends LexMode {
      * @param indent number of blanks before the line that opens the form; a line of the file that stands further
      *         left or as far left ends a form that lacks its closing bracket
      * @param closes whether the closing bracket is known to stand further down in the file
-     * @param resumed whether the region goes on behind closing braces that have no opener, up to the first one that
-     *         begins its line no deeper than the line that opens the form
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Script(@NotNull Region region, int depth, int indent, boolean closes, boolean resumed)
-            implements XiniMode {
+    record Script(@NotNull Region region, int depth, int indent, boolean closes) implements XiniMode {
 
         /**
          * Validates the region and its depth invariant.
@@ -274,7 +271,7 @@ public sealed interface XiniMode extends LexMode {
          * @throws IllegalArgumentException if {@code depth} is negative or a brace region has depth zero
          */
         public Script(@NotNull final Region region, final int depth) {
-            this(region, depth, 0, false, false);
+            this(region, depth, 0, false);
         }
 
         /**
@@ -288,7 +285,7 @@ public sealed interface XiniMode extends LexMode {
          */
         @NotNull
         Script with(@NotNull final Region part, final int open) {
-            return new Script(part, open, this.indent, this.closes, this.resumed);
+            return new Script(part, open, this.indent, this.closes);
         }
 
         /**

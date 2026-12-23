@@ -353,14 +353,14 @@ final class BlockRules extends ParserBase<XiniKind> {
      */
     @NotNull
     CompletedMarker block() {
-        final int opener = this.context.braceAt();
-        if (opener == -1) {
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
+        if (this.context.kind() != XiniKind.L_BRACE || closer < 0) {
             this.context.expected("a block", null);
             return this.complete(this.open(), XiniKind.ERROR);
         }
-        final int closer = this.context.closer(opener);
         final Marker block = this.open();
-        this.context.openBrace(opener);
+        this.bump();
         final int previousBound = this.context.narrow(closer);
         final int savedChain = this.context.openChain();
         final boolean savedTail = this.tail;
@@ -623,8 +623,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         final int start = this.parser().currentIndex();
         boolean first = true;
         while (first || (this.context.kind() == XiniKind.ELSE
-                && this.context.kindAt(this.context.next(this.parser().currentIndex())) == XiniKind.IF
-                && this.context.braceAt(this.context.next(this.parser().currentIndex())) == -1)) {
+                && this.context.kindAt(this.context.next(this.parser().currentIndex())) == XiniKind.IF)) {
             this.context.poll(this.parser().currentIndex() - start);
             final Marker arm = this.open();
             if (!first) {
@@ -638,7 +637,8 @@ final class BlockRules extends ParserBase<XiniKind> {
         if (this.context.kind() == XiniKind.ELSE) {
             final Marker arm = this.open();
             this.bump();
-            if (this.context.braceAt() != -1) {
+            if (this.context.kind() == XiniKind.L_BRACE
+                    && this.context.closer(this.parser().currentIndex()) >= 0) {
                 this.block();
             } else {
                 this.context.expected("`if` or a block", null);
@@ -684,14 +684,15 @@ final class BlockRules extends ParserBase<XiniKind> {
         final Marker match = this.open();
         this.bump();
         this.expressions.expressionNoStruct();
-        final int opener = this.context.braceAt();
-        if (opener == -1) {
+        if (this.context.kind() != XiniKind.L_BRACE
+                || this.context.closer(this.parser().currentIndex()) < 0) {
             this.context.expected("`{`", null);
             this.complete(this.open(), XiniKind.ERROR);
             return this.complete(match, XiniKind.MATCH_EXPR);
         }
+        final int opener = this.parser().currentIndex();
         final int closer = this.context.closer(opener);
-        this.context.openBrace(opener);
+        this.bump();
         final int previousBound = this.context.narrow(closer);
         final int savedChain = this.context.openChain();
         final int start = this.parser().currentIndex();
@@ -824,7 +825,8 @@ final class BlockRules extends ParserBase<XiniKind> {
      * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
      */
     private void requiredBlock(final int condition) {
-        if (this.context.braceAt() != -1) {
+        if (this.context.kind() == XiniKind.L_BRACE
+                && this.context.closer(this.parser().currentIndex()) >= 0) {
             this.block();
             return;
         }

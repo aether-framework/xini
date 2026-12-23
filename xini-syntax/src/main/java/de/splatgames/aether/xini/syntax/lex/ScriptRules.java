@@ -147,8 +147,6 @@ final class ScriptRules {
                     || frame.region() == XiniMode.Script.Region.LINE_BODY) && frame.depth() == 0) {
                 if (frame.region() == XiniMode.Script.Region.LINE_BODY) {
                     this.checkContinuation(cx);
-                } else if (MissingOpener.opens(cx, XiniMode.Script.Region.BLOCK, frame, this.unrecovered)) {
-                    return XiniKind.NEWLINE;
                 }
                 cx.flag(XiniLexer.REGION_END);
                 leaveFrame(cx);
@@ -853,10 +851,6 @@ final class ScriptRules {
      */
     @NotNull
     private XiniKind closeBrace(@NotNull final XiniMode.Script frame, @NotNull final LexContext cx) {
-        if (frame.depth() == 1 && frame.region() != XiniMode.Script.Region.INTERPOLATION
-                && !this.countsBrackets(frame) && MissingOpener.goesOn(cx, frame, this.unrecovered)) {
-            return XiniKind.R_BRACE;
-        }
         if (frame.region() == XiniMode.Script.Region.VALUE && frame.depth() == 1) {
             cx.flag(XiniLexer.REGION_END);
             XiniRules.leaveAboveValue(cx);
