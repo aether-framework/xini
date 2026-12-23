@@ -27,6 +27,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -48,13 +51,33 @@ class XiniCommentRoundTripTest extends EditorTest {
     void allLines() {
         this.open("a.ini", "");
         this.asXini("ini");
+        // Opening a file costs more than both comments, so the files of one extension follow each other in one editor.
+        int changed = 0;
+        for (final String extension : List.of(".ini", ".xini")) {
+            this.open("a" + extension, "");
+            changed += this.eachText(extension);
+        }
+        assertTrue(changed >= 1_000, "only " + changed + " files were commented");
+    }
+
+    /**
+     * Comments every different file with an extension in the open editor and takes the comments away again.
+     *
+     * @param extension extension of the files with its dot
+     * @return the number of files that the first comment changed
+     */
+    private int eachText(@NotNull final String extension) {
+        final Set<String> seen = new HashSet<>();
         int changed = 0;
         for (final SampleFiles.Sample sample : SampleFiles.all()) {
+            // The action sees the text and the extension only, so the same text again would tell nothing new.
+            if (!sample.name().endsWith(extension) || !seen.add(sample.text())) {
+                continue;
+            }
             if (sample.text().trim().isEmpty()) {
                 // The platform's action fails in every language when blanks other than its own are all there is.
                 continue;
             }
-            this.open(sample.name().endsWith(".ini") ? "a.ini" : "a.xini", "");
             this.write(sample.text(), 0, sample.text().length());
             assertDoesNotThrow(() -> this.perform(IdeActions.ACTION_COMMENT_LINE), sample::path);
             if (this.text().length() <= sample.text().length()) {
@@ -66,7 +89,7 @@ class XiniCommentRoundTripTest extends EditorTest {
             this.perform(IdeActions.ACTION_COMMENT_LINE);
             assertEquals(sample.text(), this.text(), sample::path);
         }
-        assertTrue(changed >= 1_000, "only " + changed + " files were commented");
+        return changed;
     }
 
     @Test
