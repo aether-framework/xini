@@ -47,7 +47,8 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Times the quick fixes of a long file with twenty mistakes. An editor asks for them at each move of the caret.
+ * Times the quick fixes of a long file with twenty mistakes, or with twenty unused variables and functions. An
+ * editor asks for them at each move of the caret.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -128,6 +129,12 @@ public class CodeActionBenchmark {
         public int lines = 5_000;
 
         /**
+         * Whether the document has unused names in place of the mistakes.
+         */
+        @Param({"false", "true"})
+        public boolean unused;
+
+        /**
          * The host, open between setup and teardown.
          */
         @Nullable
@@ -165,14 +172,17 @@ public class CodeActionBenchmark {
         public void setUp() {
             final StringBuilder text = new StringBuilder("#xini 1\n#scripts allow\n")
                     .append("script { fn wide(x: long) -> long = x; }\nn: int = 3\n");
+            for (int idle = 0; this.unused && idle < MISTAKES; idle++) {
+                text.append("script { fn idle_").append(idle).append("(x: int) -> int = x; }\n");
+            }
             final int sections = this.lines / 10;
             for (int section = 0; section < sections; section++) {
                 text.append("[s").append(section).append("]\n");
                 for (int key = 0; key < 9; key++) {
                     text.append("key_").append(key).append(" = ");
                     if (key == 8 && section % Math.max(1, sections / MISTAKES) == 0) {
-                        this.caret = text.length() + "${ wide(".length();
-                        text.append("${ wide(root.n) }");
+                        this.caret = text.length() + (this.unused ? "${ let " : "${ wide(").length();
+                        text.append(this.unused ? "${ let extra = 2; 1 }" : "${ wide(root.n) }");
                     } else {
                         text.append(key);
                     }
@@ -183,7 +193,8 @@ public class CodeActionBenchmark {
             this.host = AnalysisHost.builder(XiniLanguageFeatures.create()).build();
             this.edits = 0;
             this.show("");
-            if (this.ask(Set.of()).isEmpty() || this.ask(Set.of(CodeActionKind.SOURCE_FIX_ALL)).isEmpty()) {
+            if (this.ask(Set.of()).isEmpty()
+                    || this.unused != this.ask(Set.of(CodeActionKind.SOURCE_FIX_ALL)).isEmpty()) {
                 throw new IllegalStateException("the document offers no action");
             }
         }
