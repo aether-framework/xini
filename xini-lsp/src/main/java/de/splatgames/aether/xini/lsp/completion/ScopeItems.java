@@ -220,7 +220,7 @@ final class ScopeItems {
      * @return its name, the imported name or the name with its module, or {@code null} when the file cannot name it
      */
     @Nullable
-    private static String visible(@NotNull final ScriptCaret caret, @NotNull final XiniSymbol.Item item) {
+    static String visible(@NotNull final ScriptCaret caret, @NotNull final XiniSymbol.Item item) {
         final String name = item.name().text();
         if (item.file().equals(caret.file())) {
             return name;
@@ -354,7 +354,12 @@ final class ScopeItems {
     private static void keywords(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
                                  @NotNull final Set<String> taken, @Nullable final XiniPath own) {
         if (caret.place().kind() == ScriptPlace.Kind.STATEMENT) {
-            STATEMENTS.forEach(word -> items.add(keyword(caret, word), false));
+            STATEMENTS.forEach(word -> {
+                items.add(keyword(caret, word), false);
+                if (own == null) {
+                    Skeletons.add(caret.at(), items, word);
+                }
+            });
             if (caret.place().isIn(Set.of(XiniKind.FN_DECL, XiniKind.FN_ITEM, XiniKind.CLOSURE_EXPR))) {
                 items.add(CompletionItem.of("return", CompletionKind.KEYWORD), false);
             }
@@ -363,7 +368,15 @@ final class ScopeItems {
                 items.add(CompletionItem.of("continue", CompletionKind.KEYWORD), false);
             }
         }
-        VALUES.forEach(word -> items.add(keyword(caret, word), false));
+        VALUES.forEach(word -> {
+            items.add(keyword(caret, word), false);
+            if (own == null && caret.place().kind() == ScriptPlace.Kind.STATEMENT) {
+                Skeletons.add(caret.at(), items, word);
+                if (word.equals("match")) {
+                    Skeletons.matches(caret, items);
+                }
+            }
+        });
         if (caret.types().expected() == null || !caret.types().expected().equals(CheckType.BOOLEAN)) {
             items.add(CompletionItem.of("true", CompletionKind.KEYWORD), false);
             items.add(CompletionItem.of("false", CompletionKind.KEYWORD), false);
