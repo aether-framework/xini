@@ -1582,6 +1582,16 @@ public final class TypeChecker {
         node.children.add(right);
         final CheckType first = this.inference.resolve(left.type);
         final CheckType second = this.inference.resolve(right.type);
+        if (this.caret != null
+                && (operator == BinaryOperator.EQUAL || operator == BinaryOperator.NOT_EQUAL)) {
+            // an operand that is still being typed has no type, the other one says what it has to be
+            if (!first.hasError() && first.isResolved()) {
+                this.caret.expected(right.span, Expectation.check(first));
+            }
+            if (!second.hasError() && second.isResolved()) {
+                this.caret.expected(left.span, Expectation.check(second));
+            }
+        }
         if (first.hasError() || second.hasError()) {
             this.inference.poison(first);
             this.inference.poison(second);

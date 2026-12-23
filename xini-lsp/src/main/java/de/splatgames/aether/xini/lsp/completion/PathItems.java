@@ -38,7 +38,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * What can stand behind {@code ::} in a script: the names of a type, of a module, of the host or of the language.
@@ -213,6 +215,41 @@ final class PathItems {
      */
     static void modules(@NotNull final LoadedCaret caret, @NotNull final ItemList items,
                         @NotNull final String parts, @NotNull final ScriptPlace place) {
+        visible(caret, parts).forEach((name, file) -> items.add(CompletionItem.of(name, CompletionKind.MODULE)
+                .withInsertText(place.isQualifier() ? name : name + DeclaredItems.SEPARATOR)
+                .withDetail("module" + ItemTexts.in(file)), false));
+        items.close();
+    }
+
+    /**
+     * Adds the parts of module names that can stand in front of a dot.
+     *
+     * @param caret the caret
+     * @param items receives the parts
+     * @param parts the parts of a module name in front of the caret, each with a dot behind it
+     */
+    static void moduleParts(@NotNull final LoadedCaret caret, @NotNull final ItemList items,
+                            @NotNull final String parts) {
+        final Set<String> next = new TreeSet<>();
+        for (final String rest : visible(caret, parts).keySet()) {
+            final int dot = rest.indexOf('.');
+            if (dot > 0) {
+                next.add(rest.substring(0, dot));
+            }
+        }
+        next.forEach(name -> items.add(CompletionItem.of(name, CompletionKind.MODULE).withDetail("module"), false));
+        items.close();
+    }
+
+    /**
+     * Finds the modules that the file of the caret sees under a prefix.
+     *
+     * @param caret the caret
+     * @param parts the parts of a module name, each with a dot behind it
+     * @return the files by the rest of their module name, in its order
+     */
+    @NotNull
+    static Map<String, ResourceId> visible(@NotNull final LoadedCaret caret, @NotNull final String parts) {
         final Map<String, ResourceId> modules = new TreeMap<>();
         for (final Map.Entry<ModuleName, ResourceId> module : caret.load().evaluator()
                 .get(XiniScriptQueries.SCOPES, caret.load().key()).visibleModules(caret.file().resource())
@@ -221,10 +258,7 @@ final class PathItems {
                 modules.put(module.getKey().text().substring(parts.length()), module.getValue());
             }
         }
-        modules.forEach((name, file) -> items.add(CompletionItem.of(name, CompletionKind.MODULE)
-                .withInsertText(place.isQualifier() ? name : name + DeclaredItems.SEPARATOR)
-                .withDetail("module" + ItemTexts.in(file)), false));
-        items.close();
+        return modules;
     }
 
     /**

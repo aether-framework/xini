@@ -5,8 +5,8 @@ This directory builds the XINI plugin for IntelliJ-based IDEs. It connects `.xin
 The plugin itself carries XINI's parser, cut out of the same server jar, and gives the IDE the tree of a file. Version
 0.1.1 is experimental.
 
-The [XINI releases](https://github.com/aether-framework/xini/releases) carry the plugin as `xini-intellij-0.1.1.zip`; it
-has no marketplace listing. The
+The plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini). The
+[XINI releases](https://github.com/aether-framework/xini/releases) carry it as `xini-intellij-0.1.1.zip` as well. The
 [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) describes the installation. The
 rest of this page is about building the plugin and how it works.
 
@@ -36,7 +36,7 @@ The first build reaches these hosts over HTTPS; a firewall must let them through
 The wrapper pins the Gradle distribution checksum. Plugin, platform and test versions are exact. The build disables the
 IntelliJ Platform Gradle Plugin update check (`selfUpdateCheck=false`) and source downloads (`downloadSources=false`),
 and disables automatic Gradle toolchain downloads (`org.gradle.java.installations.auto-download=false`).
-Gradle telemetry and build scans are not enabled; publication, signing and Marketplace integration are not configured.
+Gradle telemetry and build scans are not enabled; publication and signing are not configured; the maintainer uploads each version.
 
 ## Build and install
 
@@ -133,8 +133,15 @@ project must be trusted before the platform starts the server.
 ## Supported features
 
 The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlighting, quick documentation on hover, go
-to declaration, find usages, the occurrences of the name under the caret, and whole-file or selection reformatting. The
-server does not provide completion, rename or code actions.
+to declaration, find usages, the occurrences of the name under the caret, completion, the parameters of a call, and
+whole-file or selection reformatting. The server does not provide rename or code actions.
+
+The plugin adds little to completion and the parameters of a call: the platform asks the server and shows its answer.
+The platform ignores where the server's edit ends, and it writes the further edits, such as a `use` line, once for each
+caret. `XiniItemInsertion` corrects both when a suggestion is accepted, and opens the list again after a folder in an
+include path. `XiniAcceptingCharacters` keeps a space and `=` from accepting a suggestion. `XiniGotoSuper` leads from an overriding key to the overridden one, like *Go to super* in
+Java. The plugin turns the server's document links off: *Go to definition* opens the same files, and the platform can
+lose the colours of a file when it draws links as well.
 
 The structure view, the breadcrumbs, the sticky lines and the folds come from the plugin's own reading of the file, so
 they also cover the functions in scripts and work before the server has started. The plugin turns the server's document

@@ -37,6 +37,8 @@ change what is marked experimental; each such change is listed here with the ste
   never does so on its own, and the host still decides.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
+- The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
+  installs and updates it.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.
@@ -99,6 +101,11 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA shows an icon beside a key that overrides an entry of another place and beside a key that is overridden,
   from all files of the project. A click opens the other place, or a list when there are several. The icons can be
   switched off under *Settings | Editor | General | Gutter Icons*.
+- *Go to Super* (`Ctrl+U`) in IntelliJ IDEA leads from a key to the entry it overrides.
+- IntelliJ IDEA opens the completion list by itself while you type, and again after you choose a folder in the path of an
+  `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
+- In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
+  accepts no suggestion, so a new key stays as you type it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 
@@ -193,6 +200,8 @@ change what is marked experimental; each such change is listed here with the ste
 ### 🔄 Changed
 
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
+- IntelliJ IDEA no longer underlines the path of an `#include` permanently and shows no tooltip for it. `Ctrl`+click and
+  *Go to definition* still open the file.
 - A report with shortened messages, which you get for a failed load of a file that may contain a `secret`, ends with a
   note that says so and points to the editor. The output of `--diagnostic-format short` has no notes, so it has not
   this one either.

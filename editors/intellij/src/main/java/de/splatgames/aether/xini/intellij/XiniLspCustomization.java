@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.intellij;
 
 import com.intellij.platform.lsp.api.customization.LspCustomization;
 import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsCustomizer;
+import com.intellij.platform.lsp.api.customization.LspDocumentLinkCustomizer;
+import com.intellij.platform.lsp.api.customization.LspDocumentLinkDisabled;
 import com.intellij.platform.lsp.api.customization.LspDocumentSymbolCustomizer;
 import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer;
@@ -31,7 +33,8 @@ import org.jetbrains.annotations.NotNull;
  * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, and highlights of the
  * name at the caret use {@code XiniDocumentHighlightsSupport}. The selection ranges, the outline and the folds of the
  * server are off, because {@code XiniSelectionHandler}, {@code XiniStructureViewFactory} and {@code XiniFolding} find
- * them in the tree.
+ * them in the tree. The links of the server are off too, because <em>Go to definition</em> opens the same files and the
+ * platform can lose colours when links are drawn as well.
  *
  * <p>Every other customizer - diagnostics, hover, navigation, formatting and the rest - stays the platform default. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
@@ -102,6 +105,22 @@ final class XiniLspCustomization extends LspCustomization {
     @NotNull
     public LspDocumentHighlightsCustomizer getDocumentHighlightsCustomizer() {
         return this.highlights;
+    }
+
+    /**
+     * Turns the links of the server off.
+     *
+     * <p>The only links are the paths of {@code #include}, which <em>Go to definition</em> opens as well. The platform
+     * draws colours and links together, once after each of the two answers, and does not keep the order: a drawing that
+     * was prepared before the colours arrived can replace the one that has them.
+     *
+     * @return the platform's mark for a feature that is off
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspDocumentLinkCustomizer getDocumentLinkCustomizer() {
+        return LspDocumentLinkDisabled.INSTANCE;
     }
 
     /**

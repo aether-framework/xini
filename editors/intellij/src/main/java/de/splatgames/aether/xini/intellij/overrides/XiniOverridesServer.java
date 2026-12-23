@@ -18,9 +18,6 @@ package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
-import org.eclipse.lsp4j.Location;
-import org.eclipse.lsp4j.Position;
-import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest;
 import org.eclipse.lsp4j.services.LanguageServer;
@@ -35,8 +32,8 @@ import java.util.concurrent.CompletableFuture;
  * The language server with the request that only XINI has.
  *
  * <p>The platform speaks to a language server through LSP4J and creates the connection from this interface. It is the
- * only type of the plugin that names LSP4J, which the platform may replace one day: {@link #ask(LspClient, VirtualFile)}
- * takes and returns nothing of it.
+ * only type of the plugin that names LSP4J, which the platform may replace one day:
+ * {@link #ask(LspClient, VirtualFile)} takes and returns nothing of it, and the answer has types of its own.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -133,10 +130,10 @@ public interface XiniOverridesServer extends LanguageServer {
             final List<KeyOverrides.Key> read = new ArrayList<>();
             for (final Key key : this.keys == null ? List.<Key>of() : this.keys) {
                 if (key != null && key.name != null && isRange(key.range)) {
-                    final Position start = key.range.getStart();
-                    final Position end = key.range.getEnd();
-                    read.add(new KeyOverrides.Key(key.name, new KeyOverrides.Place(start.getLine(),
-                            start.getCharacter(), end.getLine(), end.getCharacter()), targets(key.overrides),
+                    final Position start = key.range.start;
+                    final Position end = key.range.end;
+                    read.add(new KeyOverrides.Key(key.name, new KeyOverrides.Place(start.line,
+                            start.character, end.line, end.character), targets(key.overrides),
                             targets(key.overriddenBy)));
                 }
             }
@@ -153,9 +150,9 @@ public interface XiniOverridesServer extends LanguageServer {
         private static List<KeyOverrides.Target> targets(@Nullable final List<@Nullable Location> locations) {
             final List<KeyOverrides.Target> targets = new ArrayList<>();
             for (final Location location : locations == null ? List.<Location>of() : locations) {
-                if (location != null && location.getUri() != null && isRange(location.getRange())) {
-                    final Position start = location.getRange().getStart();
-                    targets.add(new KeyOverrides.Target(location.getUri(), start.getLine(), start.getCharacter()));
+                if (location != null && location.uri != null && isRange(location.range)) {
+                    final Position start = location.range.start;
+                    targets.add(new KeyOverrides.Target(location.uri, start.line, start.character));
                 }
             }
             return targets;
@@ -168,7 +165,7 @@ public interface XiniOverridesServer extends LanguageServer {
          * @return whether it can be used
          */
         private static boolean isRange(@Nullable final Range range) {
-            return range != null && isPosition(range.getStart()) && isPosition(range.getEnd());
+            return range != null && isPosition(range.start) && isPosition(range.end);
         }
 
         /**
@@ -178,7 +175,7 @@ public interface XiniOverridesServer extends LanguageServer {
          * @return whether it can be used
          */
         private static boolean isPosition(@Nullable final Position position) {
-            return position != null && position.getLine() >= 0 && position.getCharacter() >= 0;
+            return position != null && position.line >= 0 && position.character >= 0;
         }
     }
 
@@ -218,6 +215,85 @@ public interface XiniOverridesServer extends LanguageServer {
          * Creates an empty key, which is then filled.
          */
         Key() {
+        }
+    }
+
+    /**
+     * A place in a file.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class Location {
+
+        /**
+         * Address of the file.
+         */
+        @Nullable
+        String uri;
+
+        /**
+         * The part of the file.
+         */
+        @Nullable
+        Range range;
+
+        /**
+         * Creates an empty place, which is then filled.
+         */
+        Location() {
+        }
+    }
+
+    /**
+     * A part of a file.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class Range {
+
+        /**
+         * Its start.
+         */
+        @Nullable
+        Position start;
+
+        /**
+         * Its end, which does not belong to it.
+         */
+        @Nullable
+        Position end;
+
+        /**
+         * Creates an empty range, which is then filled.
+         */
+        Range() {
+        }
+    }
+
+    /**
+     * A position in a file.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class Position {
+
+        /**
+         * Line, counted from 0.
+         */
+        int line;
+
+        /**
+         * Character in the line, counted from 0.
+         */
+        int character;
+
+        /**
+         * Creates the start of a file, which is then filled.
+         */
+        Position() {
         }
     }
 }

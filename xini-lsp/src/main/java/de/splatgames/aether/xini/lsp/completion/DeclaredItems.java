@@ -106,6 +106,10 @@ final class DeclaredItems {
         }
         final CompletionItem named = item(caret, item, written, item.kind().phrase() + ' ' + item.name().text());
         if (struct != null) {
+            if (caret.place().isHead() && !caret.place().isQualifier() && caret.place().kind()
+                    != ScriptPlace.Kind.PATTERN) {
+                return;
+            }
             items.add((caret.place().isQualifier() ? named.withInsertText(written)
                     : caret.literal(named, written, !struct.fields().isEmpty())).withAdditionalEdits(edits),
                     caret.fits(type));
@@ -217,6 +221,10 @@ final class DeclaredItems {
             final CompletionItem item = new ItemData(ItemData.Kind.MEMBER, type.symbol().file(),
                     type.symbol().name().text() + SEPARATOR + variant.name()).addTo(
                     CompletionItem.of(name, CompletionKind.ENUM_MEMBER).withDetail(ItemTexts.variant(variant)));
+            if (variant.form() == TypeTable.Form.STRUCT && caret.place().isHead()
+                    && caret.place().kind() != ScriptPlace.Kind.PATTERN) {
+                continue;
+            }
             items.add(switch (variant.form()) {
                 case UNIT -> item;
                 case TUPLE -> caret.call(item, name, true);

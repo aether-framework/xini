@@ -35,7 +35,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.JList;
-import java.awt.event.MouseEvent;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -134,11 +133,10 @@ record OverridePlaces(@NotNull Project project, @NotNull XiniOverridesService se
     /**
      * Opens the only place, or lets the user choose one. The files are read in the background.
      *
-     * @param event click on the icon
+     * @param point where a list appears
      * @param title title of the list
      */
-    void open(@NotNull final MouseEvent event, @NotNull final String title) {
-        final RelativePoint point = new RelativePoint(event);
+    void open(@NotNull final RelativePoint point, @NotNull final String title) {
         ReadAction.nonBlocking(this::rows).expireWith(this.service)
                 .finishOnUiThread(ModalityState.defaultModalityState(), rows -> {
                     if (rows.size() == 1 && rows.getFirst().file() != null) {

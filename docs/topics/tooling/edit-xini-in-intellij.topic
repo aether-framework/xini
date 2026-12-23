@@ -12,19 +12,17 @@
         <li>IntelliJ IDEA 2026.2 or later, build 262 or later; Android Studio and the open-source builds lack the
             language server support</li>
         <li>An IDE that runs on Java %java% or later, or a Java %java% installation in <code>XINI_JAVA_HOME</code></li>
-        <li>The archive <path>xini-intellij-%version%.zip</path>, with the server inside</li>
     </list>
-    <p>Version %version% has no marketplace listing.</p>
-    <include from="lib.topic" element-id="editor-package-source"/>
-    <p>The following steps install the plugin and check that the server runs.</p>
-    <procedure title="Install the plugin from its archive" id="install-the-plugin">
+    <p>The plugin is on the <a href="https://plugins.jetbrains.com/plugin/37502-xini">JetBrains Marketplace</a> and brings
+        the server along. The following steps install it and check that the server runs.</p>
+    <procedure title="Install the plugin" id="install-the-plugin">
         <step>
-            <p>Open <control>Settings | Plugins</control>, click the gear icon and choose
-                <control>Install Plugin from Disk</control>.</p>
+            <p>Open <control>Settings | Plugins</control>, choose the tab <control>Marketplace</control> and search for
+                <control>XINI</control>.</p>
         </step>
         <step>
-            <p>Select <path>xini-intellij-%version%.zip</path>, then click <control>Restart IDE</control> when
-                the IDE asks. The plugin <control>XINI</control> appears in the list of installed plugins.</p>
+            <p>Click <control>Install</control>, then <control>Restart IDE</control> when the IDE asks. The plugin
+                <control>XINI</control> appears in the list of installed plugins.</p>
         </step>
         <step>
             <p>Trust the project when the IDE asks. The server does not start in an untrusted project.</p>
@@ -38,6 +36,12 @@
                 <control>XINI</control> as running.</p>
         </step>
     </procedure>
+    <chapter title="Install the plugin from an archive" id="install-from-an-archive">
+        <p>An IDE without access to the Marketplace takes the archive <path>xini-intellij-%version%.zip</path>.</p>
+        <include from="lib.topic" element-id="editor-package-source"/>
+        <p>Open <control>Settings | Plugins</control>, click the gear icon, choose
+            <control>Install Plugin from Disk</control> and select the archive.</p>
+    </chapter>
     <chapter title="Fix a server that does not start" id="server-does-not-start">
         <p>When Java or the server jar is missing, the client shows as terminated in the
             <control>Language Services</control> widget. The IDE log names the cause, such as
@@ -107,7 +111,17 @@
             line, and Enter in a <code>///</code> comment continues it.</p>
         <p><shortcut>Alt+Enter</shortcut> at a mistake lists the
             <a href="connect-an-editor-to-the-language-server.topic" anchor="quick-fixes">quick fixes</a>.</p>
-        <p>Version %version% offers no completion or rename. Completion is planned for version 0.2.</p>
+        <p>The completion list opens by itself while you type: at a key or section, behind <code>.</code> and
+            <code>::</code>, in the path of an <code>#include</code> and in scripts. Enter inserts a suggestion and keeps
+            the text behind the caret, and Tab replaces the rest of the name, also behind a hyphen. A space or
+            <code>=</code> accepts nothing, so a new key stays as you type it. A suggestion can write more than its name, such as
+            <code>override</code>, the parentheses of a function or a missing <code>use</code> line, and one Undo takes
+            all of it back.</p>
+        <p>Inside the parentheses of a call, the IDE shows the parameters and marks the current one. Press
+            <shortcut>Ctrl+P</shortcut> to show them again.</p>
+        <p><control>Go to Super</control> (<shortcut>Ctrl+U</shortcut>) leads from an overriding key to the entry it
+            overrides.</p>
+        <p>The plugin offers no rename yet.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">
         <p>The types and functions that XINI brings along are declared in library modules. The

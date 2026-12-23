@@ -30,10 +30,12 @@ import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * What may stand at a caret in a script.
@@ -83,6 +85,15 @@ final class ScriptItemsSource {
         final ScriptPlace place = ScriptPlace.of(at, caret);
         final TextRange word = caret.word();
         final ItemList items = new ItemList();
+        if (place.isModulePart()) {
+            PathItems.moduleParts(at, items, place.parts());
+            return items.items();
+        }
+        if (place.isModuleBeforePath()
+                || place.kind() == ScriptPlace.Kind.TYPE && !place.parts().isEmpty()) {
+            PathItems.modules(at, items, place.parts(), place);
+            return items.items();
+        }
         switch (place.kind()) {
             case NONE -> {
                 // the name is new, or nothing can stand here
@@ -150,10 +161,6 @@ final class ScriptItemsSource {
      */
     private static void names(@NotNull final LoadedCaret at, @NotNull final ScriptPlace place,
                               @NotNull final CaretContext.ScriptName word, @NotNull final ItemList items) {
-        if (place.isModulePart()) {
-            // one part of a longer name says nothing on its own
-            return;
-        }
         final ScriptCaret caret = ScriptCaret.of(at, place);
         final SyntaxNode part = ScriptPlace.part(word);
         final XiniPath own = MemberItems.own(at, part);
@@ -177,9 +184,35 @@ final class ScriptItemsSource {
                     ScopeItems.patterns(caret, items);
                 } else {
                     ScopeItems.add(caret, items, part, word.word().start(), own);
+                    qualifying(caret, items, own);
                 }
             }
         }
+    }
+
+    /**
+     * Keeps the names in front of {@code ::} that hold the name behind it, unless none does. A name that needs an
+     * import is looked for in every module that the file sees.
+     *
+     * @param caret the caret
+     * @param items the names
+     * @param own path of the computed value that holds the caret, or {@code null} in a script block
+     */
+    private static void qualifying(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
+                                   @Nullable final XiniPath own) {
+        final String following = caret.place().following();
+        if (following == null) {
+            return;
+        }
+        final Set<String> modules = PathItems.visible(caret.at(), "").keySet();
+        items.narrow(item -> Stream.concat(Stream.of(item.label()),
+                        modules.stream().map(module -> module + DeclaredItems.SEPARATOR + item.label()))
+                .anyMatch(path -> {
+                    caret.at().context().cancellation().checkCancelled();
+                    final ItemList members = new ItemList();
+                    PathItems.add(caret, members, path, own);
+                    return members.items().stream().anyMatch(member -> member.label().equals(following));
+                }));
     }
 
     /**

@@ -21,11 +21,11 @@
         Language support for XINI, the extended INI configuration format, served by the XINI language server:
         diagnostics, semantic highlighting that takes its colours from the Java colours of the colour scheme, with
         colours of its own for GitHub Dark (Material) (adjustable under Settings | Editor | Color Scheme | XINI),
-        structure view, breadcrumbs, sticky lines, folding, hover, go to declaration, find usages, highlighting of the name under the caret
-        and formatting for <code>*.xini</code> files. Icons beside the keys that override an entry of another place, and
-        beside those that are overridden, lead to the other place. The modules of the XINI library are listed under External
+        structure view, breadcrumbs, sticky lines, folding, hover, go to declaration, find usages, highlighting of the name under the caret,
+        completion, the parameters of a call and formatting for <code>*.xini</code> files. Icons beside the keys that override an entry of another place, and
+        beside those that are overridden, lead to the other place, as does Go to Super. The modules of the XINI library are listed under External
         Libraries, with colours, documentation and navigation. Documentation comments have the rendered view of the
-        IDE. The server does not provide completion, rename or code actions.
+        IDE. The server does not provide rename or code actions.
         Other files, such as <code>*.ini</code>, are served when they are mapped to the XINI file type.
     ]]></description>
     <idea-version since-build="262"/>
@@ -56,6 +56,8 @@
                 id="xini" order="first"/>
         <codeInsight.lineMarkerProvider language="XINI"
                                         implementationClass="de.splatgames.aether.xini.intellij.overrides.XiniOverridesMarkers"/>
+        <codeInsight.gotoSuper language="XINI"
+                               implementationClass="de.splatgames.aether.xini.intellij.overrides.XiniGotoSuper"/>
         <platform.lsp.integrationProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider"/>
         <colorSettingsPage implementation="de.splatgames.aether.xini.intellij.XiniColorSettingsPage"/>
@@ -92,5 +94,9 @@
         <typedHandler implementation="de.splatgames.aether.xini.intellij.typing.XiniBracketHandler"/>
         <backspaceHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
         <copyPastePreProcessor implementation="de.splatgames.aether.xini.intellij.typing.XiniPasteHandler"/>
+        <completion.contributor language="XINI" order="first"
+                implementationClass="de.splatgames.aether.xini.intellij.typing.XiniItemInsertion"/>
+        <lookup.charFilter implementation="de.splatgames.aether.xini.intellij.typing.XiniAcceptingCharacters"
+                           order="first"/>
     </extensions>
 </idea-plugin>

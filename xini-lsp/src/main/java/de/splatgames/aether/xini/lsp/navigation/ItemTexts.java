@@ -50,6 +50,7 @@ import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -418,6 +419,26 @@ public final class ItemTexts {
             }
         }
         return found;
+    }
+
+    /**
+     * Returns the path of a function or a check that stands in a section.
+     *
+     * @param load the load that read the file
+     * @param file the declaring file
+     * @param item the node of the function or check in the script syntax of the file
+     * @return its path, or {@code null} when the section or the name gives none
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static XiniPath sectionItemPath(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                           @NotNull final SyntaxNode item) {
+        final FileKey key = new FileKey(Objects.requireNonNull(load, "load").key(),
+                Objects.requireNonNull(file, "file"));
+        final String name = Objects.requireNonNull(item, "item").kind().equals(XiniKind.CHECK_ITEM.kind())
+                ? new CheckItemView(item).name() : new FunctionItemView(item).name();
+        return XiniPaths.item(item, name, XiniPaths.headers(load.evaluator().get(XiniModelQueries.FILE_ENTRIES, key)));
     }
 
     /**

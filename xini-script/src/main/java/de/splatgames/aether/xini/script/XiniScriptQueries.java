@@ -53,8 +53,6 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
 
-import java.util.List;
-
 /**
  * Defines the incremental queries that discover script declarations, names, and types, and that check the
  * scripts in sections.

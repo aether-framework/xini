@@ -274,7 +274,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     /**
      * Factor for every time limit of the check, 1 on the machine of a developer and more on a slow or shared one.
      */
-    private static final int PATIENCE = Integer.getInteger("xini.check.patience", 1);
+    static final int PATIENCE = Integer.getInteger("xini.check.patience", 1);
 
     /**
      * Number of expectations that did not hold.
@@ -391,12 +391,15 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         new ColourChecks(this).check(project, xini);
         final OverrideChecks overrides = new OverrideChecks(this);
         overrides.check(project, xini);
+        final ServerFeatureChecks features = new ServerFeatureChecks(this, project, xini);
+        features.check(find(client, LIST));
         this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
         // Stops the server of the project, so nothing that needs it may follow.
         structure.checkWithoutServer(project);
         overrides.checkWithoutServer(project, xini);
+        features.checkWithoutServer();
         this.checkReopened();
 
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
@@ -1197,7 +1200,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return the project, the editor and its file
      */
     @NotNull
-    private static DataContext context(@NotNull final Project project, @NotNull final Editor editor) {
+    static DataContext context(@NotNull final Project project, @NotNull final Editor editor) {
         return SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.EDITOR, editor)
                 .add(CommonDataKeys.VIRTUAL_FILE, FileDocumentManager.getInstance().getFile(editor.getDocument()))
                 .build();
@@ -1591,7 +1594,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return whether it held in time
      * @throws Exception if the condition fails
      */
-    private static boolean await(final int seconds, @NotNull final Callable<Boolean> condition) throws Exception {
+    static boolean await(final int seconds, @NotNull final Callable<Boolean> condition) throws Exception {
         final long end = System.nanoTime() + seconds * 1_000_000_000L;
         while (System.nanoTime() < end) {
             if (condition.call()) {

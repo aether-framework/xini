@@ -144,6 +144,7 @@ class PluginDescriptorTest {
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
             "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
             "breadcrumbsInfoProvider, implementation, structure.XiniBreadcrumbs",
+            "codeInsight.gotoSuper, implementationClass, overrides.XiniGotoSuper",
             "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
             "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
             "statementUpDownMover, implementation, moving.XiniMover",
@@ -157,6 +158,8 @@ class PluginDescriptorTest {
             "typedHandler, implementation, typing.XiniBracketHandler",
             "backspaceHandlerDelegate, implementation, typing.XiniBackspaceHandler",
             "copyPastePreProcessor, implementation, typing.XiniPasteHandler",
+            "completion.contributor, implementationClass, typing.XiniItemInsertion",
+            "lookup.charFilter, implementation, typing.XiniAcceptingCharacters",
             "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
     @DisplayName("the extensions name their classes")
     void extensions(final String tag, final String attribute, final String type) throws Exception {
@@ -184,13 +187,18 @@ class PluginDescriptorTest {
 
     @Test
     @DisplayName("the project listens for XINI files that arrive")
-    void arrivalListener() throws Exception {
-        final Element listener = only("listener");
-        final String name = "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival";
+    void listeners() throws Exception {
+        final NodeList listeners = plugin.getElementsByTagName("listener");
+        final List<String> found = new ArrayList<>();
+        for (int index = 0; index < listeners.getLength(); index++) {
+            final Element listener = (Element) listeners.item(index);
+            final String name = listener.getAttribute("class");
+            assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+            found.add(listener.getAttribute("topic") + " " + name);
+        }
 
-        assertEquals(name, listener.getAttribute("class"));
-        assertEquals("com.intellij.openapi.vfs.newvfs.BulkFileListener", listener.getAttribute("topic"));
-        assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+        assertEquals(List.of("com.intellij.openapi.vfs.newvfs.BulkFileListener "
+                        + "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"), found);
     }
 
     @Test
@@ -198,7 +206,7 @@ class PluginDescriptorTest {
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
                 "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
-                "lang.quoteHandler", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
+                "lang.quoteHandler", "completion.contributor", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }
         assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());

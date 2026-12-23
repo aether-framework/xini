@@ -69,7 +69,7 @@ final class QuickFixServerTest {
     /**
      * Fewest quick fixes that the list holds.
      */
-    private static final int MINIMUM_FIXES = 24;
+    private static final int MINIMUM_FIXES = 25;
 
     /**
      * Lists one mistake for every quick fix.
@@ -159,6 +159,7 @@ final class QuickFixServerTest {
                 new Fix("Remove `pub`", false, "script { <|>pub fn one() -> int = 1; }\na = ${ one() }\n",
                         "script { fn one() -> int = 1; }\na = ${ one() }\n"),
                 new Fix("Remove `override`", false, "<|>override a = 1\n", "a = 1\n"),
+                new Fix("Remove the last `;`", false, "a = ${ 1<|>; }\n", "a = ${ 1 }\n"),
                 new Fix("Change to `hook`", false, "#include 'b.xini'\n<|>override hoook = ${ 2 }\n",
                         "#include 'b.xini'\noverride hook = ${ 2 }\n"),
                 new Fix("Allow no value with `?`", false, "<|>a: int\n", "a: int?\n"),
@@ -241,6 +242,41 @@ final class QuickFixServerTest {
     }
 
     @Test
+    @DisplayName("two missing imports of a file without a script block never give two blocks")
+    void importsTogether() {
+        final String text = "#xini 1\n#scripts allow\n#include 'lib.xini'\na = ${ helper(2) }\nb = ${ LIMIT }\n";
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            final String once = apply(text, actions(client, text, 0, "source.fixAll", List.of()).getFirst());
+
+            assertThat(once.split("script \\{", -1)).hasSize(2);
+            client.change(URI, List.of(new LspContentChange(null, once)));
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).hasSize(1);
+            final String twice = apply(once, actions(client, once, 0, "source.fixAll", List.of()).getFirst());
+
+            assertThat(twice.split("script \\{", -1)).hasSize(2);
+            assertThat(twice).contains("use app.lib::helper;", "use app.lib::LIMIT;");
+            client.change(URI, List.of(new LspContentChange(null, twice)));
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a fix that two mistakes share is listed once")
+    void sharedFix() {
+        final String text = "#xini 1\n#scripts allow\n#include 'lib.xini'\na = ${ helper(2) + helper(3) }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(shown).hasSize(2);
+            final List<LspCodeAction> actions = actions(client, text, text.indexOf("helper"),
+                    text.lastIndexOf("helper") + 1, "quickfix", shown);
+
+            assertThat(actions).extracting(LspCodeAction::title).containsExactly("Add `use app.lib::helper;`");
+            assertThat(actions.getFirst().diagnostics()).hasSize(2);
+        }
+    }
+
+    @Test
     @DisplayName("the request to run scripts is offered by hand only and grants nothing")
     void scripts() {
         final String text = "#xini 1\na = ${ 1 }\n";
@@ -287,7 +323,7 @@ final class QuickFixServerTest {
     }
 
     /**
-     * Starts a server with one open document beside the file {@code b.xini}.
+     * Starts a server with one open document beside the files {@code b.xini} and {@code lib.xini}.
      *
      * @param text the text of the document
      * @return the client of the server
@@ -297,6 +333,15 @@ final class QuickFixServerTest {
         final LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(20));
         client.initialize(ClientCapabilityPresets.vscodeLike());
         client.open("file:///w/b.xini", "xini", HEAD + "open hook = ${ 1 }\n");
+        client.open("file:///w/lib.xini", "xini", """
+                #xini 1
+                #module app.lib
+                #scripts allow
+                script {
+                    pub fn helper(x: int) -> int = x * 2;
+                    pub const LIMIT: int = 5;
+                }
+                """);
         client.open(URI, "xini", text);
         return client;
     }
@@ -315,15 +360,44 @@ final class QuickFixServerTest {
     private static List<LspCodeAction> actions(@NotNull final LspTestClient client, @NotNull final String text,
                                                final int offset, @NotNull final String only,
                                                @NotNull final List<LspDiagnostic> shown) {
-        final int start = text.lastIndexOf('\n', offset - 1) + 1;
-        final String position = "{\"line\":" + text.substring(0, start).chars().filter(unit -> unit == '\n').count()
-                + ",\"character\":" + (offset - start) + "}";
+        return actions(client, text, offset, offset, only, shown);
+    }
+
+    /**
+     * Asks for the actions of a selection.
+     *
+     * @param client the client
+     * @param text the text of the document
+     * @param from the start of the selection
+     * @param to the end of the selection
+     * @param only the kind to ask for, or an empty text for every kind
+     * @param shown the diagnostics that the editor shows there
+     * @return the actions in the order of the server
+     */
+    @NotNull
+    private static List<LspCodeAction> actions(@NotNull final LspTestClient client, @NotNull final String text,
+                                               final int from, final int to, @NotNull final String only,
+                                               @NotNull final List<LspDiagnostic> shown) {
         final JsonValue answer = client.request("textDocument/codeAction", Json.parse("{\"textDocument\":{\"uri\":\""
-                + URI + "\"},\"range\":{\"start\":" + position + ",\"end\":" + position
+                + URI + "\"},\"range\":{\"start\":" + position(text, from) + ",\"end\":" + position(text, to)
                 + "},\"context\":{\"diagnostics\":" + Json.write(JsonCodecs.listOf(LspDiagnostic.CODEC).encode(shown))
                 + (only.isEmpty() ? "" : ",\"only\":[\"" + only + "\"]") + "}}"));
         return answer instanceof final JsonArray array
                 ? array.elements().stream().map(LspCodeAction.CODEC::decode).toList() : List.of();
+    }
+
+    /**
+     * Writes an offset as a position of the protocol.
+     *
+     * @param text the text of the document
+     * @param offset the offset
+     * @return the position as JSON
+     */
+    @NotNull
+    private static String position(@NotNull final String text, final int offset) {
+        final int start = text.lastIndexOf('\n', offset - 1) + 1;
+        return "{\"line\":" + text.substring(0, start).chars().filter(unit -> unit == '\n').count()
+                + ",\"character\":" + (offset - start) + "}";
     }
 
     /**
