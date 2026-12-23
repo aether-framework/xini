@@ -468,7 +468,6 @@ public final class ItemTexts {
      * @return the function, or {@code null} when the name stands for none or another function or key has its path
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     * @since 0.2.0
      */
     @Nullable
     static FunctionItemView onlySectionFunction(@NotNull final XiniEditorLoad load,
