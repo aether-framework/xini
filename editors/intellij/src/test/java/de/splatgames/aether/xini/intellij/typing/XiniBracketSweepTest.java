@@ -16,11 +16,15 @@
 
 package de.splatgames.aether.xini.intellij.typing;
 
+import com.intellij.psi.util.PsiTreeUtil;
+import de.splatgames.aether.xini.intellij.lang.SampleFiles;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,6 +35,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests the brackets and quotes one types while the text around them is not complete.
@@ -284,5 +289,91 @@ class XiniBracketSweepTest extends EditorTest {
     void addsTheMissingClosingBracket() {
         assertEquals("script {\n    fn f() {\n        1\n    }|}\n",
                 this.typed("script {\n    fn f() {\n        1\n|}\n", "}"));
+    }
+
+    @ParameterizedTest
+    @DisplayName("adds no closing bracket on Enter to a file that has all of them")
+    @ValueSource(strings = {
+            "fn f(a: int,\n         b: int) -> int {|\n    a\n}\n",
+            "script {\n    fn f(a: int,\n         b: int) -> int {|\n        a\n    }\n}\n",
+            "k = ${\n    if a\n        && b {|\n        1\n    } else { 2 }\n}\n",
+            "k = ${\n    if a\n        && b {\n        1\n    } else {|\n        2\n    }\n}\n",
+            "k = {|\n  a = 1,\n  b = 2 }\n",
+            "k = ${ match x {|\n    _ => 1\n} }\n",
+            "script {\n    fn f() {|\n#if a\n        1\n#endif\n    }\n}\n"})
+    void addsNothingToACompleteFile(@NotNull final String text) {
+        assertEquals(text.replaceAll("[|\\s]", ""), this.typed(text, "\n").replaceAll("[|\\s]", ""));
+    }
+
+    @ParameterizedTest
+    @DisplayName("adds no closing bracket when only the opening one of a wrapped block is missing")
+    @ValueSource(strings = {
+            "fn f(a: int,\n         b: int) -> int |\n    a\n}\n",
+            "k = ${\n    if a\n        && b |\n        1\n    } else { 2 }\n}\n",
+            "k = |\n  a = 1,\n  b = 2 }\n",
+            "k = ${ match x |\n    _ => 1\n} }\n",
+            "script {\n    fn f() |\n#if a\n        1\n#endif\n    }\n}\n",
+            "script {\n    fn a() {\n\n    fn f() |\n#if a\n        1\n#endif\n    }\n}\n"})
+    void keepsTheClosingBracketOfAWrappedBlock(@NotNull final String text) {
+        assertEquals(text.replace("|", "{|"), this.typed(text, "{"));
+    }
+
+    @Test
+    @DisplayName("puts the closing bracket of a wrapped block below the line where the block begins")
+    void closesAWrappedBlock() {
+        for (final String[] texts : new String[][] {
+                {"script {\n    fn f(a: int,\n         b: int) -> int {|\n", "\n    }\n"},
+                {"script {\n    if a\n        && b {|\n", "\n    }\n"}}) {
+            final String typed = this.typed(texts[0], "\n");
+            assertEquals(texts[0].replace("|\n", "") + texts[1], typed.replaceAll("\n *\\|", ""), typed);
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("closes a bracket once at the end of a file without a final line break")
+    @CsvSource(quoteCharacter = '\0', delimiter = '~', textBlock = """
+            script {^    fn f() |  ~ { ~ }
+            script {^    if a |    ~ { ~ }
+            k = ${ f(g|            ~ ( ~ )
+            k = ${ [1, |           ~ [ ~ ]
+            k = [1, |              ~ [ ~ ]
+            k = |                  ~ { ~ }
+            k = |                  ~ [ ~ ]
+            |                      ~ [ ~ ]
+            """)
+    void closesOnceAtTheEnd(@NotNull final String line, @NotNull final String open, @NotNull final String close) {
+        final String text = line.replace('^', '\n');
+        assertEquals(text.replace("|", open + "|" + close), this.typed(text, open));
+    }
+
+    @Test
+    @DisplayName("finds the closing bracket of every block in the correct files of this repository")
+    void findsEveryBlock() {
+        final List<String> wrong = new ArrayList<>();
+        final AtomicInteger blocks = new AtomicInteger();
+        for (final SampleFiles.Sample sample : SampleFiles.all()) {
+            final String text = sample.text();
+            // In an INI file a brace is a part of the value and needs no other one.
+            if (!sample.name().endsWith(".xini") || !text.contains("{\n")) {
+                continue;
+            }
+            this.run(() -> {
+                this.ide().configureByText("a.xini", text);
+                if (PsiTreeUtil.hasErrorElements(this.ide().getFile())) {
+                    return;
+                }
+                for (int at = text.indexOf("{\n"); at >= 0; at = text.indexOf("{\n", at + 1)) {
+                    final XiniKind kind = XiniTypingContext.kindAt(this.editor(), at);
+                    if (kind == XiniKind.L_BRACE || kind == XiniKind.SCRIPT_OPEN) {
+                        blocks.incrementAndGet();
+                        if (!XiniBracketLayout.isClosedBlock(this.editor(), at)) {
+                            wrong.add(sample.path() + ":" + text.substring(0, at + 1).lines().count());
+                        }
+                    }
+                }
+            });
+        }
+        assertEquals("", String.join("\n", wrong));
+        assertTrue(blocks.get() > 300, "only " + blocks + " blocks");
     }
 }

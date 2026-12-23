@@ -543,8 +543,9 @@ final class ServerFeatureChecks {
     }
 
     /**
-     * Checks that Enter breaks the line when a list opened by itself and nothing was typed for it, and that an item is
-     * accepted all the same when it is chosen, with Tab, or when the list was asked for.
+     * Checks Enter when a list opened by itself and nothing was typed for it: it breaks the line where a value may go
+     * on below, and accepts the first item in the middle of a name. An item is accepted everywhere when it is chosen,
+     * with Tab, or when the list was asked for.
      *
      * @throws Exception if the IDE cannot answer
      */
@@ -609,8 +610,10 @@ final class ServerFeatureChecks {
             return;
         }
         this.run(entered, ENTER);
-        this.check.expect("Enter breaks the line although a list is open behind " + what,
-                LibraryIdeCheck.await(1, () -> broken.equals(shown(entered))), shown(entered));
+        final boolean breaks = "=[{(,".contains(last.isBlank() ? "=" : last);
+        final String expected = breaks ? broken : open.replace("|", first + "|");
+        this.check.expect((breaks ? "Enter breaks the line behind " : "Enter accepts the first item behind ") + what,
+                LibraryIdeCheck.await(1, () -> expected.equals(shown(entered))), shown(entered));
 
         final Editor chosen = this.open(marked);
         this.type(chosen, last);
