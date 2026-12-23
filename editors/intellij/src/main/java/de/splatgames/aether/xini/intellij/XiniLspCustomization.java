@@ -18,6 +18,10 @@ package de.splatgames.aether.xini.intellij;
 
 import com.intellij.platform.lsp.api.customization.LspCustomization;
 import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsCustomizer;
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolCustomizer;
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer;
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeCustomizer;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer;
@@ -25,8 +29,9 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, and highlights of the
- * name at the caret use {@code XiniDocumentHighlightsSupport}. The selection ranges of the
- * server are off, because {@code XiniSelectionHandler} finds them in the tree.
+ * name at the caret use {@code XiniDocumentHighlightsSupport}. The selection ranges, the outline and the folds of the
+ * server are off, because {@code XiniSelectionHandler}, {@code XiniStructureViewFactory} and {@code XiniFolding} find
+ * them in the tree.
  *
  * <p>Every other customizer - diagnostics, hover, navigation, formatting and the rest - stays the platform default. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
@@ -97,5 +102,31 @@ final class XiniLspCustomization extends LspCustomization {
     @NotNull
     public LspDocumentHighlightsCustomizer getDocumentHighlightsCustomizer() {
         return this.highlights;
+    }
+
+    /**
+     * Turns the outline of the server off.
+     *
+     * <p>The server lists nothing in a script, and the tree is there before the server has started.
+     *
+     * @return the platform's mark for a feature that is off
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspDocumentSymbolCustomizer getDocumentSymbolCustomizer() {
+        return LspDocumentSymbolDisabled.INSTANCE;
+    }
+
+    /**
+     * Turns the folds of the server off, because the same part would fold twice.
+     *
+     * @return the platform's mark for a feature that is off
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspFoldingRangeCustomizer getFoldingRangeCustomizer() {
+        return LspFoldingRangeDisabled.INSTANCE;
     }
 }

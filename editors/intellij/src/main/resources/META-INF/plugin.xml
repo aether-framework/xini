@@ -21,7 +21,7 @@
         Language support for XINI, the extended INI configuration format, served by the XINI language server:
         diagnostics, semantic highlighting that takes its colours from the Java colours of the colour scheme, with
         colours of its own for GitHub Dark (Material) (adjustable under Settings | Editor | Color Scheme | XINI),
-        document structure, folding, hover, go to declaration, find usages, highlighting of the name under the caret
+        structure view, breadcrumbs, sticky lines, folding, hover, go to declaration, find usages, highlighting of the name under the caret
         and formatting for <code>*.xini</code> files. The modules of the XINI library are listed under External
         Libraries, with colours, documentation and navigation. Documentation comments have the rendered view of the
         IDE. The server does not provide completion, rename or code actions.
@@ -70,6 +70,11 @@
                 implementation="de.splatgames.aether.xini.intellij.XiniDocLinks"/>
         <lang.foldingBuilder language="XINI"
                              implementationClass="de.splatgames.aether.xini.intellij.XiniLibraryFolding"/>
+        <lang.foldingBuilder language="XINI"
+                             implementationClass="de.splatgames.aether.xini.intellij.structure.XiniFolding"/>
+        <lang.psiStructureViewFactory language="XINI"
+                implementationClass="de.splatgames.aether.xini.intellij.structure.XiniStructureViewFactory"/>
+        <breadcrumbsInfoProvider implementation="de.splatgames.aether.xini.intellij.structure.XiniBreadcrumbs"/>
         <lang.commenter language="XINI" implementationClass="de.splatgames.aether.xini.intellij.typing.XiniCommenter"/>
         <lang.braceMatcher language="XINI"
                            implementationClass="de.splatgames.aether.xini.intellij.typing.XiniBraceMatcher"/>

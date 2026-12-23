@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.intellij;
 
 import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport;
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import de.splatgames.aether.xini.intellij.lang.PlatformProject;
 import org.junit.jupiter.api.DisplayName;
@@ -48,6 +50,15 @@ class XiniLspCustomizationTest {
     @DisplayName("turns the selection ranges of the server off, which the tree replaces")
     void selectionRanges() {
         assertSame(LspSelectionRangeDisabled.INSTANCE, new XiniLspCustomization().getSelectionRangeCustomizer());
+    }
+
+    @Test
+    @DisplayName("turns the outline and the folds of the server off, which the tree replaces")
+    void structure() {
+        final XiniLspCustomization customization = new XiniLspCustomization();
+
+        assertSame(LspDocumentSymbolDisabled.INSTANCE, customization.getDocumentSymbolCustomizer());
+        assertSame(LspFoldingRangeDisabled.INSTANCE, customization.getFoldingRangeCustomizer());
     }
 
     @Test
