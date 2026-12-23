@@ -173,6 +173,7 @@ final class SiteIndex {
      * @param file a file the load read
      * @param place the part of the file
      * @return an index with every site of the place
+     * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      * @since 0.2.0
      */

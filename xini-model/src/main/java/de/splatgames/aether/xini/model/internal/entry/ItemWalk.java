@@ -363,12 +363,24 @@ public final class ItemWalk {
             this.children = children;
         }
 
+        /**
+         * Creates the view of one entry.
+         *
+         * @param index position in the run
+         * @return the entry
+         * @throws IndexOutOfBoundsException if the run has no such entry
+         */
         @Override
         @NotNull
         public EntryView get(final int index) {
             return new EntryView((SyntaxNode) this.container.element(this.children[index]));
         }
 
+        /**
+         * Counts the entries.
+         *
+         * @return the number of entries
+         */
         @Override
         public int size() {
             return this.children.length;
