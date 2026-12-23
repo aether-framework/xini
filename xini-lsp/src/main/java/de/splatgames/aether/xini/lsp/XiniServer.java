@@ -100,6 +100,15 @@ public final class XiniServer {
      * address names none. A caller that sets another file loader has to answer {@code xini:} addresses itself;
      * otherwise a declaration of the library has no place an editor can open.
      *
+     * <p>The request {@code xini/keyOverrides} with the parameters {@code {"textDocument": {"uri": string}}} answers
+     * which keys of a document override another occurrence and which are overridden, with the place of each occurrence
+     * in all files of the workspace. The capability {@code experimental.xiniKeyOverrides} announces it; a caller that
+     * sets another capability customizer has to announce it itself. A client asks when a document is opened or saved
+     * and after a pause in typing, never for each key typed: after a change the server loads every file again that
+     * includes the document. It stops after about three seconds and then answers what it has, with {@code complete}
+     * set to {@code false}. Other requests are answered meanwhile, and a change of a document or a cancellation ends
+     * the request.
+     *
      * @param features immutable language registration
      * @return a new server builder
      * @throws NullPointerException if {@code features} is {@code null}
@@ -107,12 +116,31 @@ public final class XiniServer {
     @NotNull
     @Contract("_ -> new")
     public static LanguageServer.Builder builder(@NotNull final LanguageFeatures features) {
+        return builder(features, new KeyOverridesRequest());
+    }
+
+    /**
+     * Starts a fresh server builder with a caller-supplied feature registration and overrides request.
+     *
+     * @param features immutable language registration
+     * @param overrides the request for the overrides of a document, which no other server uses
+     * @return a new server builder
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    @Contract("_, _ -> new")
+    static LanguageServer.Builder builder(@NotNull final LanguageFeatures features,
+                                          @NotNull final KeyOverridesRequest overrides) {
+        Objects.requireNonNull(overrides, "overrides");
         return LanguageServer.builder(Objects.requireNonNull(features, "features"))
                 .serverInfo(SERVER_NAME, SERVER_VERSION)
                 .fileLoader(LibraryDocuments.over(DiskFileLoader.strict()))
                 .request(LibraryDocuments.REQUEST, LspTextDocumentIdentifier.CODEC, LspTextDocumentItem.CODEC,
                         (@NotNull final LspTextDocumentIdentifier document,
-                         @NotNull final LspRequestContext context) -> libraryText(document.uri()));
+                         @NotNull final LspRequestContext context) -> libraryText(document.uri()))
+                .request(KeyOverridesRequest.METHOD, KeyOverridesCodec.PARAMS, KeyOverridesCodec.ANSWER,
+                        overrides::answer)
+                .capabilities(KeyOverridesRequest::announce);
     }
 
     /**

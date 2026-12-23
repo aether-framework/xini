@@ -19,7 +19,6 @@ package de.splatgames.aether.xini.script.internal.key;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
@@ -33,6 +32,7 @@ import de.splatgames.aether.xini.model.value.DecodedString;
 import de.splatgames.aether.xini.model.value.StringLiterals;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ReadSite;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
@@ -99,10 +99,6 @@ public final class ReadCollector {
      */
     private static final int MAX_REPORTS = 4_096;
     /**
-     * Most names ranked by distance for one suggestion.
-     */
-    private static final int MAX_RANKED_CANDIDATES = 256;
-    /**
      * Most segments shown of one path, and most longer prefixes looked up in inactive branches.
      */
     private static final int MAX_SEGMENTS = 32;
@@ -168,6 +164,22 @@ public final class ReadCollector {
      */
     @NotNull private final Map<Span, ConfigurationTarget> writes = new LinkedHashMap<>();
     /**
+     * Paths of the keys that plain names also name, by the span of the name.
+     */
+    @NotNull private final Map<Span, String> named = new LinkedHashMap<>();
+    /**
+     * Syntax of the script that is walked.
+     */
+    @Nullable private SyntaxNode body;
+    /**
+     * Whether the body may write keys, outside its closures.
+     */
+    private boolean writer;
+    /**
+     * Key that holds the script, or {@code null} for the body of an item.
+     */
+    @Nullable private XiniPath own;
+    /**
      * What the statement does with the path that is being resolved.
      */
     @NotNull private Use use = Use.READ;
@@ -175,6 +187,14 @@ public final class ReadCollector {
      * Whether the type checker rejects the current write, so that its path is not reported.
      */
     private boolean quiet;
+    /**
+     * Outermost node of the path that is being resolved.
+     */
+    @Nullable private SyntaxNode site;
+    /**
+     * Whether the current write changes only a part of what the path names, such as an element.
+     */
+    private boolean partial;
     /**
      * Number of reported diagnostics.
      */
@@ -250,13 +270,33 @@ public final class ReadCollector {
      */
     @NotNull
     public ReadSet collect(@NotNull final SyntaxNode body, final boolean writer) {
-        this.open.push(Objects.requireNonNull(body, "body"));
+        return this.collect(body, writer, null);
+    }
+
+    /**
+     * Resolves every path below a node of the script of a key.
+     *
+     * @param body the syntax of the script
+     * @param writer whether the body may write keys, outside its closures
+     * @param own the key that holds the script, which is never offered to itself, or {@code null} for an item
+     * @return the resolved and the bad paths
+     * @throws NullPointerException if {@code body} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    public ReadSet collect(@NotNull final SyntaxNode body, final boolean writer, @Nullable final XiniPath own) {
+        this.body = Objects.requireNonNull(body, "body");
+        this.writer = writer;
+        this.own = own;
+        this.open.push(body);
         while (!this.open.isEmpty()) {
             final SyntaxNode node = this.open.pop();
             this.budget.step();
             switch (XiniKind.of(node.kind())) {
                 case FIELD_EXPR, METHOD_CALL_EXPR, CALL_EXPR, ANCHOR_EXPR, NAME_EXPR -> this.chain(node);
-                case ASSIGN_STMT -> this.assignment(new AssignStmtView(node), body, writer);
+                case ASSIGN_STMT -> this.assignment(new AssignStmtView(node));
                 default -> this.later(node.children());
             }
         }
@@ -264,7 +304,7 @@ public final class ReadCollector {
         this.sites.forEach((span, target) -> result.add(new ReadSite(span, target)));
         final List<WriteSite> written = new ArrayList<>(this.writes.size());
         this.writes.forEach((span, target) -> written.add(new WriteSite(span, target)));
-        return ReadSet.of(result, written, List.copyOf(this.failed));
+        return ReadSet.of(result, written, List.copyOf(this.failed), this.named);
     }
 
     /**
@@ -294,11 +334,8 @@ public final class ReadCollector {
      * <p>Names behind an index belong to the value of the key, so only those before it are resolved.
      *
      * @param statement the assignment
-     * @param body the syntax of the script
-     * @param writer whether the body may write keys, outside its closures
      */
-    private void assignment(@NotNull final AssignStmtView statement, @NotNull final SyntaxNode body,
-                            final boolean writer) {
+    private void assignment(@NotNull final AssignStmtView statement) {
         if (statement.value() != null) {
             this.open.push(statement.value().syntax());
         }
@@ -315,6 +352,7 @@ public final class ReadCollector {
                     place = next;
                 }
                 case INDEX_EXPR -> {
+                    this.partial = true;
                     links.clear();
                     final IndexExprView element = new IndexExprView(place);
                     final SyntaxNode next = element.receiver() == null ? null : element.receiver().syntax();
@@ -327,7 +365,11 @@ public final class ReadCollector {
                 }
                 case ANCHOR_EXPR, NAME_EXPR -> {
                     this.use = statement.isCompound() ? Use.UPDATE : Use.WRITE;
-                    this.quiet = !this.constant && (!writer || this.isInClosure(statement.syntax(), body));
+                    this.quiet = !this.constant && !this.mayWrite(statement.syntax());
+                    this.site = place;
+                    // a plain name before a dot is not the key that is assigned
+                    this.partial |= XiniKind.of(place.kind()) == XiniKind.NAME_EXPR && !links.isEmpty()
+                            && !new NameExprView(place).isQualified();
                     Collections.reverse(links);
                     if (XiniKind.of(place.kind()) == XiniKind.ANCHOR_EXPR) {
                         this.anchor(new AnchorExprView(place), links);
@@ -336,6 +378,7 @@ public final class ReadCollector {
                     }
                     this.use = Use.READ;
                     this.quiet = false;
+                    this.partial = false;
                     place = null;
                 }
                 default -> {
@@ -347,20 +390,22 @@ public final class ReadCollector {
     }
 
     /**
-     * Reports whether a statement stands in a closure of the body.
+     * Reports whether a key can be written at a place: the body may write, and no closure surrounds the place.
      *
-     * @param statement the statement
-     * @param body the syntax of the script
-     * @return {@code true} if a closure lies between them
+     * @param place the statement or the expression
+     * @return {@code true} if a write is allowed there
      */
-    private boolean isInClosure(@NotNull final SyntaxNode statement, @NotNull final SyntaxNode body) {
-        for (SyntaxNode node = statement; node != null && !node.equals(body); node = node.parent()) {
+    private boolean mayWrite(@NotNull final SyntaxNode place) {
+        if (!this.writer) {
+            return false;
+        }
+        for (SyntaxNode node = place; node != null && !node.equals(this.body); node = node.parent()) {
             this.budget.step();
             if (XiniKind.of(node.kind()) == XiniKind.CLOSURE_EXPR) {
-                return true;
+                return false;
             }
         }
-        return false;
+        return true;
     }
 
     /**
@@ -370,6 +415,7 @@ public final class ReadCollector {
      */
     private void chain(@NotNull final SyntaxNode top) {
         final List<Link> links = new ArrayList<>();
+        this.site = top;
         SyntaxNode node = top;
         while (node != null) {
             this.budget.step();
@@ -506,6 +552,10 @@ public final class ReadCollector {
     private void module(@NotNull final NameExprView view, @NotNull final List<Link> links) {
         final List<SyntaxToken> qualifier = view.qualifier();
         final List<SyntaxToken> names = view.names();
+        if (!view.isQualified() && names.size() == 1) {
+            this.plain(view.syntax(), ScriptIdentifiers.normalize(names.getFirst().text()));
+            return;
+        }
         if (!view.isQualified() || qualifier.isEmpty() || names.size() != 1) {
             return;
         }
@@ -551,6 +601,101 @@ public final class ReadCollector {
         if (present || (!item && (!links.isEmpty() || this.inactive(target, all, List.of(), 0) != null))) {
             this.resolve(target, List.of(), null, all, whole);
         }
+    }
+
+    /**
+     * Records the key that a plain name also names, so that a report about the name can tell how the key is reached.
+     *
+     * @param name the syntax of the name
+     * @param text the normalised name
+     */
+    private void plain(@NotNull final SyntaxNode name, @NotNull final String text) {
+        if (this.constant || text.isEmpty()) {
+            return;
+        }
+        if (this.section != null && this.isUsable(name, this.section.segments(), text)) {
+            this.named.put(name.span(), "self." + quoted(text));
+        } else if ((this.section == null || !this.section.isRoot()) && this.isUsable(name, List.of(), text)) {
+            this.named.put(name.span(), "root." + quoted(text));
+        }
+    }
+
+    /**
+     * Reports whether a section has a key that the script could use in place of a plain name.
+     *
+     * @param name the syntax of the name, whose surroundings decide what the key has to be
+     * @param base segments of the section
+     * @param key name of the key
+     * @return {@code true} for a key that is no secret and can be read, called or written there
+     */
+    private boolean isUsable(@NotNull final SyntaxNode name, @NotNull final List<String> base,
+                             @NotNull final String key) {
+        this.budget.step();
+        if (base.size() == XiniPath.MAX_LENGTH) {
+            return false;
+        }
+        final List<String> segments = new ArrayList<>(base);
+        segments.add(key);
+        final KeyTable.Hit hit = this.table.find(this.file, null, segments, base.size());
+        if (!hit.key() || hit.length() != segments.size()) {
+            return false;
+        }
+        final XiniPath path = XiniPath.of(segments.toArray(String[]::new));
+        final KeyTable.Placed placed = this.table.definition(path, hit.local() ? this.file : null);
+        final SyntaxNode parent = name.parent();
+        final boolean called = parent != null && XiniKind.of(parent.kind()) == XiniKind.CALL_EXPR;
+        // an element or a field of a key cannot be assigned, so the key would not help there
+        return placed != null && !(this.partial && this.use != Use.READ) && !placed.item().secret()
+                && this.fits(placed.item(), path, called, name);
+    }
+
+    /**
+     * Reports whether a key could stand at a place of a script, which decides whether a report may offer it.
+     *
+     * @param item the definition of the key
+     * @param path the path of the key
+     * @param called whether the place calls it
+     * @param place the syntax of the place
+     * @return {@code true} if the script would load with the key there
+     */
+    private boolean fits(@NotNull final KeyTable.Item item, @NotNull final XiniPath path, final boolean called,
+                         @NotNull final SyntaxNode place) {
+        final KeyTable.Kind kind = item.kind();
+        if (this.use != Use.READ) {
+            return !this.quiet && !this.partial && kind == KeyTable.Kind.DATA && !item.local() && !item.readOnly();
+        }
+        return switch (kind) {
+            case DATA -> !called;
+            // a value that reads a key can lead back to the one that asks for it
+            case COMPUTED -> !called && !path.equals(this.own) && !(this.isComputedValue() && item.dependent());
+            case FUNCTION -> called || isArgument(place);
+            case MUT_FUNCTION -> called && this.mayWrite(place);
+            case CHECK -> false;
+        };
+    }
+
+    /**
+     * Reports whether the script is the value of a computed key.
+     *
+     * @return {@code true} for a computed value
+     */
+    private boolean isComputedValue() {
+        if (this.own == null) {
+            return false;
+        }
+        final KeyTable.Placed placed = this.table.definition(this.own, this.file);
+        return placed != null && placed.item().kind() == KeyTable.Kind.COMPUTED;
+    }
+
+    /**
+     * Reports whether a place is an argument of a call, where a function can be given by its name.
+     *
+     * @param place the syntax of the place
+     * @return {@code true} for an argument
+     */
+    private static boolean isArgument(@NotNull final SyntaxNode place) {
+        final SyntaxNode parent = place.parent();
+        return parent != null && XiniKind.of(parent.kind()) == XiniKind.ARG_LIST;
     }
 
     /**
@@ -682,11 +827,11 @@ public final class ReadCollector {
         if (inactive != null) {
             help = "`" + shown(inactive.segments()) + "` stands in a branch that is not active";
         } else {
-            final String near = this.suggestion(segments.get(hit.length()), hit.next());
+            final boolean last = hit.length() == segments.size() - 1;
+            final String near = this.suggestion(segments.subList(0, hit.length()), segments.get(hit.length()),
+                    hit.next(), last, last && links.getLast().form() == Form.METHOD);
             if (near != null) {
-                final List<String> path = new ArrayList<>(segments.subList(0, hit.length()));
-                path.add(near);
-                help = "`" + shown(path) + "` exists";
+                help = NearNames.question(shown(List.of(near)));
             } else if (hit.length() == segments.size() - 1 && links.getLast().form() == Form.METHOD) {
                 final BuiltinSignature newer = BuiltinSignatures.standard().member(CheckType.SECTION,
                         segments.getLast(), Integer.MAX_VALUE);
@@ -762,18 +907,63 @@ public final class ReadCollector {
     /**
      * Finds a name that the author may have meant.
      *
+     * <p>Only a name that would work at the place is compared: at the end of a path a key has to fit the use, and a
+     * check, which has no value, never does.
+     *
+     * @param base segments before the unknown name
      * @param name the unknown name
      * @param candidates names that exist there
+     * @param last whether the unknown name ends the path
+     * @param called whether the path is called
      * @return the best one, or {@code null}
      */
     @Nullable
-    private String suggestion(@NotNull final String name, @NotNull final KeyTable.Names candidates) {
+    private String suggestion(@NotNull final List<String> base, @NotNull final String name,
+                              @NotNull final KeyTable.Names candidates, final boolean last, final boolean called) {
         final String same = candidates.ignoringCase(name, this.budget);
-        if (same != null) {
+        if (same != null && this.offers(base, same, last, called)) {
             return same;
         }
-        return name.isEmpty() || name.length() > MAX_TEXT ? null
-                : EditDistance.bestMatch(name, candidates.first(MAX_RANKED_CANDIDATES, MAX_TEXT, this.budget));
+        if (name.isEmpty() || name.length() > MAX_TEXT) {
+            return null;
+        }
+        // only the closest name is examined, and the next one when it does not fit
+        final List<String> names = new ArrayList<>(candidates.first(NearNames.MAX_CANDIDATES, MAX_TEXT, this.budget));
+        String near = NearNames.closest(name, names);
+        while (near != null && !this.offers(base, near, last, called)) {
+            names.remove(near);
+            near = NearNames.closest(name, names);
+        }
+        return near;
+    }
+
+    /**
+     * Reports whether a name in a section could replace an unknown one.
+     *
+     * @param base segments of the section
+     * @param name the name
+     * @param last whether it would end the path
+     * @param called whether the path is called
+     * @return {@code true} if it fits
+     */
+    private boolean offers(@NotNull final List<String> base, @NotNull final String name, final boolean last,
+                           final boolean called) {
+        this.budget.step();
+        final List<String> segments = new ArrayList<>(base);
+        segments.add(name);
+        final XiniPath path = XiniPath.of(segments.toArray(String[]::new));
+        final KeyTable.Placed placed = this.table.definition(path, null);
+        if (path.equals(this.own) && !(placed != null && placed.item().kind().isFunction())) {
+            return false;
+        }
+        if (placed == null) {
+            // a section, which can be read through but not assigned
+            return !last || this.use == Use.READ;
+        }
+        if (placed.item().kind() == KeyTable.Kind.CHECK) {
+            return false;
+        }
+        return !last || this.fits(placed.item(), path, called, Objects.requireNonNull(this.site, "site"));
     }
 
     /**

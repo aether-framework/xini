@@ -25,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -481,6 +482,34 @@ final class LocalScopes {
     Binding findInBlock(@NotNull final String name) {
         final Binding binding = this.find(name);
         return binding != null && binding.block == this.undo.size() ? binding : null;
+    }
+
+    /**
+     * Lists the locals that a name could mean here, the innermost block first and the latest declaration of a block
+     * first.
+     *
+     * <p>A shadowed local is left out. Only names that the search passes cost anything, never the whole body.
+     *
+     * @param limit the most declarations to look at
+     * @return the visible bindings, each name once
+     * @since 0.2.0
+     */
+    @NotNull
+    List<Binding> visible(final int limit) {
+        final Map<String, Binding> found = new LinkedHashMap<>();
+        int left = limit;
+        for (final List<String> names : this.undo) {
+            for (int index = names.size() - 1; index >= 0; index--) {
+                if (left <= 0) {
+                    return List.copyOf(found.values());
+                }
+                left--;
+                this.steps++;
+                final String name = names.get(index);
+                found.putIfAbsent(name, this.byName.get(name).element());
+            }
+        }
+        return List.copyOf(found.values());
     }
 
     /**

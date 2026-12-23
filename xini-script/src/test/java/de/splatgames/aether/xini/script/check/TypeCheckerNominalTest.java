@@ -80,16 +80,16 @@ class TypeCheckerNominalTest {
     @ParameterizedTest(name = "{1}")
     @DisplayName("each wrong name or field is one report")
     @CsvSource(delimiter = '~', quoteCharacter = '@', textBlock = """
-            @@ ~ let p = Point { x: 1 }; 0 ~ 10 ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `y`
-            @@ ~ let p = Point { }; 0 ~ 10 ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
+            @@ ~ let p = Point { x: 1 }; 0 ~ 10 ~ XINI2310 ~ struct `Point` needs field `y`
+            @@ ~ let p = Point { }; 0 ~ 10 ~ XINI2310 ~ struct `Point` needs field `x`
             @@ ~ let p = Point { x: 1, y: 2, z: 3 }; 0 ~ 30 ~ XINI2310 ~ \
-            struct `Point`: missing, unknown or repeated field `z`
+            struct `Point` has no field `z`
             @@ ~ let p = Point { x: 1, y: 2, x: 3 }; 0 ~ 30 ~ XINI2310 ~ \
-            struct `Point`: missing, unknown or repeated field `x`
+            struct `Point` repeats field `x`
             @@ ~ let p = Point { x: "a", y: 2 }; 0 ~ 21 ~ XINI2301 ~ mismatched types: expected `int`, found `string`
             b: Box ~ let p = Point { x: 1, ..b }; 0 ~ 26 ~ XINI2301 ~ mismatched types: expected `Point`, found `Box`
             @@ ~ let p: Point = Point { x: 1 }; 0 ~ 17 ~ XINI2310 ~ \
-            struct `Point`: missing, unknown or repeated field `y`
+            struct `Point` needs field `y`
             @@ ~ let p = Nope { x: 1 }; 0 ~ 10 ~ XINI2201 ~ cannot find `Nope` in this scope
             @@ ~ let p = Sink { }; 0 ~ 10 ~ XINI2208 ~ expected a struct, found enum `Sink`
             @@ ~ let p = Whole { }; 0 ~ 10 ~ XINI2208 ~ expected a struct, found type alias `Whole`
@@ -106,7 +106,7 @@ class TypeCheckerNominalTest {
             @@ ~ let s = Sink::File; 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, found 0
             @@ ~ let s = Sink::File("a"); 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, found 1
             @@ ~ let s = Sink::Syslog { host: "a" }; 0 ~ 10 ~ XINI2310 ~ \
-            struct `Sink::Syslog`: missing, unknown or repeated field `port`
+            struct `Sink::Syslog` needs field `port`
             @@ ~ let s = Sink::Nope; 0 ~ 16 ~ XINI2209 ~ no field or method `Nope` on type `Sink`
             @@ ~ let s = Point::Nope; 0 ~ 17 ~ XINI2209 ~ no field or method `Nope` on type `Point`
             @@ ~ let s = Console; 0 ~ 10 ~ XINI2210 ~ enum variants are written qualified: `Sink::Console`

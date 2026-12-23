@@ -71,6 +71,11 @@
                     to its declaration.</td>
             </tr>
             <tr>
+                <td>Overrides of a key</td>
+                <td>Where a key overrides another entry and where it is overridden, in all files of the workspace;
+                    an editor asks with an <a anchor="overrides">extra request</a>.</td>
+            </tr>
+            <tr>
                 <td>Find usages</td>
                 <td>Script reads and assignments of keys, reads of sections, uses of units and <tooltip term="quantity type">quantity types</tooltip>,
                     and uses of fields, methods, variants and local variables.</td>
@@ -100,6 +105,33 @@
             the editor asks for them. A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI
             <tooltip term="language level">language level</tooltip>, unless <code>#xini</code>, the <tooltip term="header">header</tooltip>, is its first line or the line
             after a shebang.</p>
+    </chapter>
+    <chapter title="Show the overrides of a key" id="overrides">
+        <p>The Language Server Protocol has no request for this, so the server adds <code>xini/keyOverrides</code>.
+            It is there when the answer to <code>initialize</code> holds
+            <code>experimental.xiniKeyOverrides</code>.</p>
+        <list>
+            <li>The request takes <code>textDocument</code> with the <code>uri</code> of a file.</li>
+            <li>The answer has one element in <code>keys</code> per key that overrides another entry or is
+                overridden. Each has a <code>name</code>, a <code>range</code>, and the locations
+                <code>overrides</code> and <code>overriddenBy</code>.</li>
+            <li>The locations are ordered by including file and then by nearness to the key. Nearness is not compared
+                between including files.</li>
+            <li>In a XINI file a key that is written twice is an error, so the file is not listed for its own keys. At
+                the INI level the later line overrides the earlier one.</li>
+            <li><code>complete</code> is <code>false</code> when the server stopped early, after about three seconds or at
+                one of its limits. What it lists is still correct.</li>
+            <li>No value appears in an answer.</li>
+        </list>
+        <p>The server finds files that are not open in the workspace folders. A client follows these rules:</p>
+        <list>
+            <li>Ask when a document is opened, after a pause in typing, and when another XINI file of the workspace
+                changes. Collect changes that follow one another closely. Never ask for each key typed.</li>
+            <li>While <code>complete</code> is <code>false</code>, ask again. The server keeps what it has read, so each
+                request gets further. Stop when the answers no longer grow, because a limit was reached.</li>
+            <li>When a request ends with an error, keep the last answer and ask again later. A change of any document
+                ends a running request with the error <code>ContentModified</code>.</li>
+        </list>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>

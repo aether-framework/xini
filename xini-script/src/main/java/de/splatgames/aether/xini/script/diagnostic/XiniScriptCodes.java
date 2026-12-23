@@ -150,7 +150,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a struct or variant value whose fields do not match its declaration.
      */
     STRUCT_FIELD(CodeSpec.of("XINI2310", Severity.ERROR, "fields that do not match the declaration",
-            "struct {name}: missing, unknown or repeated field {field}")),
+            "struct {name} {problem} field {field}")),
     /**
      * Reports an assignment to a binding that is not declared mutable.
      */

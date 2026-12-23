@@ -186,6 +186,7 @@ final class QuantitySites {
                     continue;
                 }
                 final NamedTypeView view = new NamedTypeView(node);
+                moduleParts(load, file, view, found);
                 final SyntaxToken token = view.nameToken();
                 if (token == null) {
                     continue;
@@ -550,6 +551,28 @@ final class QuantitySites {
      * @since 0.1.0
      */
     private record TypedValue(@NotNull SyntaxNode node, @Nullable XiniType type) {
+    }
+
+    /**
+     * Adds a site for every name of the module path in front of an annotated type.
+     *
+     * @param load the load of the provider call
+     * @param file the file with the annotation
+     * @param view the type reference
+     * @param found the sites so far
+     */
+    private static void moduleParts(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                    @NotNull final NamedTypeView view, @NotNull final List<Site> found) {
+        final String module = qualifier(view);
+        if (module == null) {
+            return;
+        }
+        final ResourceId target = moduleFile(load, file, module);
+        for (final SyntaxToken part : view.qualifier()) {
+            if (part.kind().equals(XiniKind.IDENT.kind())) {
+                found.add(new Site.ModulePart(module, target, part.span(), file, false, true));
+            }
+        }
     }
 
     /**

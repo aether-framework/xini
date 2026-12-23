@@ -81,8 +81,8 @@ class ConfigurationPathTest {
             self                              | XINI2308 `Section` cannot be the type of a key
             root                              | XINI2308 `Section` cannot be the type of a key
             super                             | XINI2308 `Section` cannot be the type of a key
-            super.Port                        | XINI2501 no key or section `server.Port` ~ `server.port` exists
-            root.server.prot                  | XINI2501 no key or section `server.prot` ~ `server.port` exists
+            super.Port                        | XINI2501 no key or section `server.Port` ~ did you mean `port`?
+            root.server.prot                  | XINI2501 no key or section `server.prot` ~ did you mean `port`?
             root.zzzzzz.a.b                   | XINI2501 no key or section `zzzzzz`
             root.server.zzzzzz(1)             | XINI2501 no key or section `server.zzzzzz`
             super.super.super.port            | XINI2503 `super` above the root section
@@ -153,7 +153,7 @@ class ConfigurationPathTest {
             m::LONE                           | int
             m::http                           | XINI2308 `Section` cannot be the type of a key
             m::root                           | XINI2308 `Section` cannot be the type of a key
-            m::http.prot                      | XINI2501 no key or section `http.prot` ~ `http.port` exists
+            m::http.prot                      | XINI2501 no key or section `http.prot` ~ did you mean `port`?
             m::root.here                      | XINI2501 no key or section `here`
             m::both                           | XINI2206 `m::both` is both an item and a key; write \
             `m::root.both` for the key
@@ -363,7 +363,7 @@ class ConfigurationPathTest {
         }
         final KeyLoads loads = KeyLoads.script(text + "[t]\nw = ${ root.w.KEY999 }\n");
 
-        assertThat(loads.verdict("t.w")).isEqualTo("XINI2501 no key or section `w.KEY999` | `w.key999` exists");
+        assertThat(loads.verdict("t.w")).isEqualTo("XINI2501 no key or section `w.KEY999` | did you mean `key999`?");
         assertThat(List.of(loads.diagnostics("root.xini", "t.w"))).hasSize(1);
     }
 }

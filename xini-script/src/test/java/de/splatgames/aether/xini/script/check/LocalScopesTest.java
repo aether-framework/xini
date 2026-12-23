@@ -182,4 +182,24 @@ class LocalScopesTest {
         assertThat(nested.captures()).containsExactly(new LocalId(0, "a"));
         assertThat(nested.locals()).isEmpty();
     }
+
+    @Test
+    @DisplayName("the visible locals are listed once, the innermost and latest first, up to a limit")
+    void listsVisibleLocals() {
+        final LocalScopes scopes = new LocalScopes();
+        scopes.open();
+        scopes.declare("a", CheckType.INT, false, SPAN, false);
+        final LocalScopes.Binding hidden = scopes.declare("x", CheckType.INT, false, SPAN, false);
+        scopes.open();
+        scopes.declare("gone", CheckType.INT, false, SPAN, false);
+        scopes.close();
+        scopes.open();
+        scopes.declare("b", CheckType.INT, false, SPAN, false);
+        final LocalScopes.Binding shown = scopes.declare("x", CheckType.STRING, false, SPAN, false);
+
+        assertThat(scopes.visible(10)).extracting(binding -> binding.id().name()).containsExactly("x", "b", "a");
+        assertThat(scopes.visible(10)).contains(shown).doesNotContain(hidden);
+        assertThat(scopes.visible(2)).extracting(binding -> binding.id().name()).containsExactly("x", "b");
+        assertThat(scopes.visible(0)).isEmpty();
+    }
 }

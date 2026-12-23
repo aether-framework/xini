@@ -17,10 +17,12 @@
 package de.splatgames.aether.xini.conformance;
 
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.format.XiniFormatOptions;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import org.jetbrains.annotations.NotNull;
@@ -41,6 +43,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -56,15 +59,23 @@ import java.util.regex.Pattern;
  *       last character, sorted by start and then by end descending;</li>
  *   <li>{@code outline} - one line per symbol in tree order, two blanks per depth,
  *       {@code <name> <SymbolKind> L:C-L:C}, followed by {@code  inactive} for a symbol the editor marks inactive;</li>
+ *   <li>{@code hover} - one line {@code L:C-L:C <text>} per range that answers with a hover, in start order, the end
+ *       exclusive; {@code  | } stands for a line break of the text;</li>
+ *   <li>{@code definition} - one line {@code L:C-L:C -> <file> L:C-L:C} per run of neighbouring caret positions with
+ *       the same targets, both ends of the run inclusive, further targets behind a comma;</li>
+ *   <li>{@code overrides} - {@code [<file>]} per file of the case, then {@code <key> L:C-L:C} per key that overrides
+ *       or is overridden and one indented line per related occurrence, the nearest first; {@code not complete} stands
+ *       behind the file when a bound cut the answer;</li>
  *   <li>{@code format} - the formatter status, then {@code code severity} per diagnostic;</li>
  *   <li>{@code formatted} - the exact bytes the formatter returns.</li>
  * </ul>
  *
- * <p>Folding and outline are taken under the first symbol set of the manifest, or with nothing configured when it
- * names none. The check refuses a condition that reads a platform built-in ({@code os.}, {@code java.},
- * {@code file.}), because the editor reads the real machine; refuses a text expectation that holds the value of a
- * {@code secret} entry or a fragment of the secret marker; and runs the formatting invariants of {@link FormatRun} for
- * every case that formats. A case named {@code reserved-*} must keep every reserved directive line byte for byte.
+ * <p>Folding, outline, hover and definition are taken under the first symbol set of the manifest, or with nothing
+ * configured when it names none. The check refuses a condition that reads a platform built-in ({@code os.}, {@code
+ * java.}, {@code file.}), because the editor reads the real machine; refuses a text expectation that holds the
+ * value of a {@code secret} entry or a fragment of the secret marker; and runs the formatting invariants of {@link
+ * FormatRun} for every case that formats. A case named {@code reserved-*} must keep every reserved directive line
+ * byte for byte.
  *
  * <p>A listed known defect is a case whose expectation states the rule while the implementation still deviates. It
  * records the exact deviating output: the snapshot passes only while the actual output equals that record, and fails
@@ -95,6 +106,11 @@ final class ToolingCaseSubject implements CaseSubject {
      * A reserved directive line.
      */
     private static final Pattern RESERVED = Pattern.compile("(?m)^[ \\t]*#(?:feature|preview|unsafe)\\b[^\\r\\n]*");
+
+    /**
+     * Folder of the texts that the editor holds for the files of the same name.
+     */
+    private static final String UNSAVED = "unsaved/";
 
     /**
      * Shortest secret value whose text is searched for in expectations.
@@ -138,7 +154,8 @@ final class ToolingCaseSubject implements CaseSubject {
      * Produces a text kind of the case.
      *
      * @param subject case and parsed manifest
-     * @param kind {@code inactive}, {@code folding}, {@code outline} or {@code format}
+     * @param kind {@code inactive}, {@code folding}, {@code outline}, {@code hover}, {@code definition},
+     *             {@code overrides} or {@code format}
      * @return newline-terminated lines
      * @throws AssertionError if the kind is not produced by tooling cases, or a known defect no longer
      *         deviates as recorded
@@ -150,6 +167,9 @@ final class ToolingCaseSubject implements CaseSubject {
             case "inactive" -> inactive(subject);
             case "folding" -> folding(subject);
             case "outline" -> outline(subject);
+            case "hover" -> hover(subject);
+            case "definition" -> definition(subject);
+            case "overrides" -> overrides(subject);
             case "format" -> run(subject).report();
             default -> throw new AssertionError(subject.name() + ": tooling cases do not produce kind '" + kind + "'");
         };
@@ -399,6 +419,101 @@ final class ToolingCaseSubject implements CaseSubject {
                 final List<DocumentSymbol> children = symbol.children();
                 for (int index = children.size() - 1; index >= 0; index--) {
                     pending.push(new Pending(children.get(index), depth + 1));
+                }
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders the hover of every range that has one.
+     *
+     * @param subject case and parsed manifest
+     * @return hover lines in start order
+     * @throws AssertionError if a hover names no range
+     */
+    @NotNull
+    private static String hover(@NotNull final ConformanceCase subject) {
+        final Map<TextRange, String> hovers = new TreeMap<>(Comparator.comparingInt(TextRange::start)
+                .thenComparingInt(TextRange::end));
+        final StringBuilder text = new StringBuilder();
+        try (EditorHost host = opened(subject)) {
+            for (int offset = 0; offset <= host.length(); offset++) {
+                final Hover hover = host.hover(offset);
+                if (hover == null) {
+                    continue;
+                }
+                final TextRange range = hover.range();
+                if (range == null) {
+                    throw new AssertionError(subject.name() + ": the hover at " + host.position(offset)
+                            + " names no range");
+                }
+                hovers.put(range, hover.contents().value().replace("\n", " | "));
+            }
+            hovers.forEach((range, value) -> text.append(host.position(range.start())).append('-')
+                    .append(host.position(range.end())).append(' ').append(value).append('\n'));
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders where <em>Go to definition</em> leads from every caret position.
+     *
+     * @param subject case and parsed manifest
+     * @return one line per run of caret positions with the same targets
+     */
+    @NotNull
+    private static String definition(@NotNull final ConformanceCase subject) {
+        final StringBuilder text = new StringBuilder();
+        try (EditorHost host = opened(subject)) {
+            List<String> current = List.of();
+            int start = 0;
+            for (int offset = 0; offset <= host.length() + 1; offset++) {
+                final List<String> targets = offset > host.length() ? List.of() : host.definition(offset);
+                if (targets.equals(current)) {
+                    continue;
+                }
+                if (!current.isEmpty()) {
+                    text.append(host.position(start)).append('-').append(host.position(offset - 1)).append(" -> ")
+                            .append(String.join(", ", current)).append('\n');
+                }
+                current = targets;
+                start = offset;
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders the relations of every file of the case, with the case directory as the workspace of a language server.
+     *
+     * <p>A file below {@code unsaved/} is the text that the editor holds for the file of the same name, all the time.
+     * Every other file is open only while the server is asked about it.
+     *
+     * @param subject case and parsed manifest
+     * @return the relations of the files in lexical order
+     */
+    @NotNull
+    private static String overrides(@NotNull final ConformanceCase subject) {
+        final List<String> files = subject.files();
+        final StringBuilder text = new StringBuilder();
+        try (EditorServer server = EditorServer.open(subject.directory())) {
+            for (final String file : files) {
+                if (file.startsWith(UNSAVED)) {
+                    server.show(file.substring(UNSAVED.length()), subject.text(file));
+                }
+            }
+            for (final String file : files) {
+                if (file.startsWith(UNSAVED)) {
+                    continue;
+                }
+                final boolean unsaved = files.contains(UNSAVED + file);
+                if (!unsaved) {
+                    server.show(file, subject.text(file));
+                }
+                text.append(server.overrides(file));
+                if (!unsaved) {
+                    server.hide(file);
                 }
             }
         }

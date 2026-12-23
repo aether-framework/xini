@@ -112,7 +112,7 @@ public final class KeyChecks {
         return new ReadCollector(definition.file().resource(), script.section(), false, false,
                 context.get(KeyQueries.KEY_TABLE, load), scopes, context.diagnostics(), budget(context),
                 CheckEnvironments.minor(context, definition.file()))
-                .collect(script.node(), script.kind() == KeyTable.Kind.MUT_FUNCTION);
+                .collect(script.node(), script.kind() == KeyTable.Kind.MUT_FUNCTION, definition.path());
     }
 
     /**

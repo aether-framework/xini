@@ -1,0 +1,9 @@
+error[XINI2201]: cannot find twice in this scope
+ --> mem:/input.xini:4:8
+  |
+4 | v = ${ twice(2) }
+  |        ^^^^^
+  |
+  | = help: a key is read with its section: `self.twice`
+
+error: aborting due to 1 previous error

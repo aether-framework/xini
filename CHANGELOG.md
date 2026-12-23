@@ -30,6 +30,16 @@ change what is marked experimental; each such change is listed here with the ste
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
   `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
+- Symbols answer wherever conditions and values read them, such as `FAST` in `#ifdef FAST` or `${FAST}`: hovering shows
+  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. The value of a
+  symbol that the host sets is never shown, and no value is shown where it may be a secret.
+- More places explain themselves on hover: the words `#xini`, `#scripts` with the effective mode, `#define` and
+  `override` with the definition it overrides, also before a function or a section, the other directive words, `@allow` with what it silences, the wildcard `_`, and built-in units with
+  their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
+  its type in the library and the module name in a type such as `shop.base::Wait` to its `#module` line.
+- VS Code shows above a key how many entries it overrides and how many override it, such as `overridden by 2`, from all
+  files of the workspace. A click opens the place or a list. Other editors can ask the language server with the request
+  `xini/keyOverrides`, which the capability `experimental.xiniKeyOverrides` announces.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
@@ -107,6 +117,12 @@ change what is marked experimental; each such change is listed here with the ste
     write `xini.prelude::List` or `xini.prelude::Map` for the built-in type.
   - A unit that the file declares wins over an imported one with the same name. Two units of the file with the same name
     are still ambiguous.
+- An unknown name in a script comes with the name you probably meant, if that name works at that place: a local variable,
+  a constant, a function, a field, a method, an enum variant or a constant of a type. For a misspelled local variable
+  the extra warning about an unused variable is gone.
+  - A key written without its section, such as `slots * 4`, gets the help to write `self.slots` or `root.slots`.
+  - `null` and `nil` get the help that the empty value is `None`.
+  - A script that is `secret` or reads a `secret` key gets none of these helps.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.
@@ -125,6 +141,9 @@ change what is marked experimental; each such change is listed here with the ste
   
 ### 🐛 Fixed
 
+- A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no
+  longer also reports the right field as missing. A field that is given twice says "repeats field", also when another
+  field is missing.
 - A function type without a result, such as `fn(int)`, no longer ends in the internal error `XINI3026` when a function
   returns it or a script stores it in a variable, a list, a field or an optional.
 - Function types are now checked: a file that passed a function of the wrong type to a parameter such as `fn(int)`

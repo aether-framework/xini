@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { const LIMIT: int = 5; }
+v = ${ LIMTI }

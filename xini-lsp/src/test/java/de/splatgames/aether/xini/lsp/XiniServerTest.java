@@ -77,6 +77,8 @@ final class XiniServerTest {
             assertThat(initialization.capabilities().has("semanticTokensProvider")).isTrue();
             assertThat(initialization.capabilities().has("documentLinkProvider")).isTrue();
             assertThat(initialization.capabilities().has("documentFormattingProvider")).isTrue();
+            assertThat(String.valueOf(initialization.capabilities().find("experimental")))
+                    .isEqualTo("{\"xiniKeyOverrides\":true}");
             assertThat(serverInfo.name()).isEqualTo("xini-lsp");
             assertThat(serverInfo.version()).isEqualTo("0.2.0");
 

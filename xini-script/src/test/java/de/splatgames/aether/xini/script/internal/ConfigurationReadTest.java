@@ -233,7 +233,7 @@ class ConfigurationReadTest {
 
         assertThat(loads.verdict("a")).isEqualTo("int");
         assertThat(loads.verdict("b")).isEqualTo("string");
-        assertThat(loads.verdict("c")).isEqualTo("XINI2501 no key or section `main` | `Main` exists");
+        assertThat(loads.verdict("c")).isEqualTo("XINI2501 no key or section `main` | did you mean `Main`?");
     }
 
     @Test

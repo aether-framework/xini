@@ -15,11 +15,14 @@
  */
 
 import {
+    CancellationToken,
+    CodeLens,
     commands,
     ExtensionContext,
     ExtensionMode,
     EventEmitter,
     languages,
+    Location,
     TextDocument,
     Uri,
     window,
@@ -32,6 +35,7 @@ import {
 } from 'vscode-languageclient/node';
 
 import { DOCUMENT_SELECTOR, LIBRARY_SCHEME, SendRequest, libraryText } from './library';
+import { OVERRIDES_REQUEST, OverrideLens, announcesOverrides, bundled, overrideLenses } from './overrides';
 import {
     LANGUAGE_ID,
     configurationString,
@@ -40,6 +44,15 @@ import {
     realEnvironment,
     ServerSettings
 } from './server';
+
+/** Milliseconds without a change after which the overrides of a document are asked for. */
+const OVERRIDES_PAUSE = 1_000;
+
+/**
+ * Milliseconds without a change after which the overrides of every document are asked for again. It is shorter than the
+ * pause before a request, so that the refresh replaces a waiting request instead of ending one that is already sent.
+ */
+const REFRESH_PAUSE = 500;
 
 /** Active language client, retained so extension deactivation can stop it cleanly. */
 let client: LanguageClient | undefined;
@@ -56,6 +69,76 @@ export async function activate(context: ExtensionContext): Promise<void> {
     const starting = startServer(context);
     registerLibraryTexts(context, starting);
     await starting;
+    registerOverrides(context);
+}
+
+/**
+ * Shows above a key how many occurrences it overrides and how many override it, when the running server can tell.
+ *
+ * VS Code asks again after every change and cancels the earlier call, so a request is only sent after a pause. A change
+ * of any XINI document or file of the workspace asks for the others again, because they may include it.
+ *
+ * @param context disposal registrations
+ */
+function registerOverrides(context: ExtensionContext): void {
+    const activeClient = client;
+    if (activeClient === undefined || !announcesOverrides(activeClient.initializeResult?.capabilities)) {
+        return;
+    }
+    const changed = new EventEmitter<void>();
+    const shown = new Map<string, readonly OverrideLens[]>();
+    const refresh = bundled(() => changed.fire(), (run) => setTimeout(run, REFRESH_PAUSE), clearTimeout);
+    const files = workspace.createFileSystemWatcher('**/*.{xini,ini}');
+    const provideCodeLenses = async (document: TextDocument, token: CancellationToken): Promise<CodeLens[]> => {
+        const parameters = {
+            textDocument: { uri: activeClient.code2ProtocolConverter.asUri(document.uri) }
+        };
+        const lenses = await overrideLenses(
+            () => new Promise((resolve) => setTimeout(resolve, OVERRIDES_PAUSE)),
+            () => token.isCancellationRequested || !activeClient.isRunning(),
+            () => activeClient.sendRequest<unknown>(OVERRIDES_REQUEST, parameters, token),
+            shown.get(document.uri.toString())
+        );
+        if (lenses !== undefined) {
+            shown.set(document.uri.toString(), lenses);
+        }
+        const convert = activeClient.protocol2CodeConverter;
+        return (lenses ?? []).map((lens) => {
+            const range = convert.asRange(lens.range);
+            const targets = lens.targets.map(
+                (target) => new Location(convert.asUri(target.uri), convert.asRange(target.range)));
+            return new CodeLens(range, {
+                title: lens.title,
+                // Jumps to a single place and lists several.
+                command: 'editor.action.goToLocations',
+                arguments: [document.uri, range.start, targets, 'peek']
+            });
+        });
+    };
+    context.subscriptions.push(
+        changed,
+        languages.registerCodeLensProvider({ scheme: 'file', language: LANGUAGE_ID }, {
+            onDidChangeCodeLenses: changed.event,
+            provideCodeLenses
+        }),
+        files,
+        files.onDidCreate(refresh.touch),
+        files.onDidChange(refresh.touch),
+        files.onDidDelete(refresh.touch),
+        workspace.onDidChangeTextDocument((event) => {
+            if (event.document.languageId === LANGUAGE_ID && event.contentChanges.length > 0) {
+                refresh.touch();
+            }
+        }),
+        // A closed document may have held text that was never saved.
+        workspace.onDidCloseTextDocument((document) => {
+            if (document.languageId === LANGUAGE_ID) {
+                shown.delete(document.uri.toString());
+                refresh.touch();
+            }
+        }),
+        refresh
+    );
 }
 
 /**

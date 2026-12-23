@@ -53,6 +53,7 @@ import de.splatgames.aether.xini.syntax.view.script.statement.EmptyStmtView;
 import de.splatgames.aether.xini.syntax.view.script.statement.ExprStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ForExprView;
 import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
@@ -691,6 +692,13 @@ public final class TypeChecker {
             case CHECK -> EffectChecker.Place.CHECK;
             case CONSTANT -> EffectChecker.Place.CONSTANT;
         });
+        if (kind == BodyKind.CONSTANT) {
+            final SyntaxNode declaration = tail == null ? null : tail.syntax().parent();
+            final SyntaxToken name = declaration == null || !declaration.kind().equals(XiniKind.CONST_DECL.kind())
+                    ? null : new ConstDeclView(declaration).nameToken();
+            this.paths.help().beginConstant(name == null ? null : ScriptIdentifiers.normalize(name.text()),
+                    name == null ? null : declaration);
+        }
         this.flow.begin(kind == BodyKind.CHECK ? FlowTyping.Owner.CHECK : FlowTyping.Owner.VALUE, CheckType.ERROR);
         this.budget.step();
         final Draft body;
@@ -800,6 +808,17 @@ public final class TypeChecker {
      */
     void step() {
         this.budget.step();
+    }
+
+    /**
+     * Returns the budget of the body.
+     *
+     * @return the budget
+     * @since 0.2.0
+     */
+    @NotNull
+    Budget budget() {
+        return this.budget;
     }
 
     /**
@@ -1738,7 +1757,7 @@ public final class TypeChecker {
             if (lookup.resolution() instanceof Resolution.Found<XiniSymbol>) {
                 this.reports.notMutable(placeSpan, name, "only a local declared `let mut` can be assigned");
             } else {
-                this.paths.lookup(null, name, placeSpan, XiniNamespace.VALUE, "value", null);
+                this.paths.lookup(null, name, placeSpan, NamePosition.ASSIGN, null);
             }
         }
         if (local == null || !this.members.isWritable(local, placeSpan)) {

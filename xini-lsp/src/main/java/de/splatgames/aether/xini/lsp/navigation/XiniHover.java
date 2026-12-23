@@ -20,13 +20,15 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.entry.DeclaredType;
-import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -50,11 +52,12 @@ import java.util.Objects;
  * <p>A key shows its path and type, its value as written, its effective modifiers, where it is declared and the
  * occurrences it overrides; a section its path, modifiers and place; an include path the file it names or why it
  * failed; a quantity type its base type and units; a unit its factor, or in a literal the literal's count in base
- * units. A built-in function, method, constant, constructor or type shows its declaration and its documentation from
- * the standard library. In a file with documentation comments, a declaration shows its own below the
- * same facts. A secret key shows {@code ***} as its value, also where a documentation repeats it, and no hover starts
- * inside a masked range. Only
- * the load of the requesting document and the library are read.
+ * units. A symbol shows its value and where it comes from, but no value when a secret uses it; {@code override} what
+ * it overrides; a directive and {@code @allow} what they do. A built-in function, method, constant, constructor or
+ * type shows its declaration and its documentation from the standard library. In a file with documentation comments, a
+ * declaration shows its own below the same facts. A secret key shows {@code ***} as its value, also where a
+ * documentation repeats it, and no hover starts inside a masked range. Only the load of the requesting document and
+ * the library are read.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -160,8 +163,61 @@ public final class XiniHover implements HoverProvider {
             case Site.LocalName local -> plain(HoverText.local(local, load.written(local)));
             case Site.IncludePath include -> plain(HoverText.include(include.edge()));
             case Site.BuiltInUnit unit -> plain(HoverText.builtInUnit(unit));
-            case Site.Wildcard _ -> null;
+            case Site.Wildcard _ -> plain("matches anything and binds nothing");
+            case Site.SymbolUse use -> symbol(load, use);
+            case Site.DirectiveWord word -> plain(HoverText.directive(word.directive(), load.load().evaluator()
+                    .get(XiniModelQueries.SCRIPT_MODE, new FileKey(load.load().key(), word.file())).effective()
+                    .keyword()));
+            case Site.OverrideWord word -> override(load, word);
+            case Site.AllowAttribute attribute -> plain(HoverText.allow(attribute.lints()));
         };
+    }
+
+    /**
+     * Describes a symbol where it is read, with the documentation of the directive that defines it.
+     *
+     * <p>While the load may hold a secret that nothing marks, such as below a misspelled {@code secret}, neither a
+     * value nor the documentation, which may repeat one, is shown.
+     *
+     * @param load the load of the request
+     * @param use the site of the symbol
+     * @return the contents
+     */
+    @Nullable
+    private static Markup symbol(@NotNull final NavigationLoad load, @NotNull final Site.SymbolUse use) {
+        final boolean possible = load.mayHoldSecret();
+        String hidden = null;
+        final String value = use.value();
+        if ((value != null || use.state() == Site.SymbolState.HOST) && load.secretTexts()
+                .hidesSymbol(use.name(), value == null ? "" : value, load.cancellation())) {
+            hidden = "a secret key uses it";
+        } else if (value != null && possible) {
+            hidden = "it may be a secret";
+        }
+        final Span define = use.define();
+        if (define == null) {
+            return plain(HoverText.symbol(use, hidden, null));
+        }
+        final String text = HoverText.symbol(use, hidden, load.line(use.file(), define));
+        return possible ? plain(text)
+                : new DocView(load).declaration(text, use.file(), define, hidden != null);
+    }
+
+    /**
+     * Describes what a word {@code override} overrides.
+     *
+     * @param load the load of the request
+     * @param word the site of the word
+     * @return the contents
+     */
+    @Nullable
+    private static Markup override(@NotNull final NavigationLoad load, @NotNull final Site.OverrideWord word) {
+        if (word.what() == Site.Overriding.CHECK) {
+            return plain("a check cannot be overridden");
+        }
+        final NavigationLoad.Overridden found = load.overridden(word);
+        return plain(found == null ? "overrides nothing"
+                : HoverText.override(found.path(), found.file(), load.line(found.file(), found.name())));
     }
 
     /**
