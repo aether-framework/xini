@@ -17,22 +17,15 @@
 package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.control.Cancellation;
-import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
-import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspRelatedInformation;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
-import de.splatgames.aether.nodes.pipeline.query.Accumulator;
-import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
-import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.script.XiniScriptQueries;
-import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,7 +39,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Verifies secret source values never appear in syntax feature output or diagnostic notifications.
+ * Verifies what of a file with a secret the server tells: its diagnostics in full, and nothing of it in the log.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -55,50 +48,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 final class SecretMarkerTest {
 
     /**
-     * Value marker that must remain absent from every observed output.
+     * Value marker of the cases.
      */
     private static final String MARKER = "MARKER_7f3a";
 
     /**
-     * Marker of the summary cases; no four characters of it in a row may appear in any message.
-     */
-    private static final String WINDOWED = "Qz7xVw9k";
-
-    /**
-     * Root document of the summary cases.
+     * Root document of the cases.
      */
     private static final String ROOT = "file:///w/a.xini";
 
     /**
-     * Included document of the summary cases.
+     * Included document of the cases.
      */
     private static final String INCLUDED = "file:///w/b.xini";
 
     /**
-     * Summary cases: the root text, optionally followed by the text of {@link #INCLUDED}. Each one writes a secret
-     * and has an error. Without the {@code secret} modifier the cases from {@link #FIRST_CONTROL} on quote
-     * {@link #WINDOWED}; the ones before it then have an unknown modifier, which is a summary as well.
+     * Cases that write a secret and have a message that quotes {@link #MARKER}: the root text, optionally followed by
+     * the text of {@link #INCLUDED}.
      */
     @NotNull
-    private static final List<List<String>> SUMMARY_CASES = List.of(
-            List.of("#xini 1\nsecret k \"" + WINDOWED + "\"\n"),
-            List.of("#xini 1\nsecret k = \"a\r" + WINDOWED + "\"\n"),
-            List.of("#xini 1\n#include 'b.xini'\n[db]\npw = \"a\r" + WINDOWED + "\"\n", "#xini 1\nsecret [db]\n"),
-            List.of("#xini 1\n#scripts allow\nsecret k = ${ " + WINDOWED + " }\n"),
-            List.of("#xini 1\nsecret k: " + WINDOWED + " = 1\n"),
-            List.of("#xini 1\n#include 'b.xini'\n[db]\npw: " + WINDOWED + " = 1\n", "#xini 1\nsecret [db]\n"));
-
-    /**
-     * Index of the first of the {@link #SUMMARY_CASES} that quotes the marker without {@code secret}.
-     */
-    private static final int FIRST_CONTROL = 3;
-
-    /**
-     * A computed value that reads a secret key and is not secret itself, which the script check reports with the
-     * path of the secret.
-     */
-    private static final String DERIVED = "#xini 1\n#scripts allow\nsecret " + WINDOWED + " = \"x\"\n"
-            + "r = ${ self." + WINDOWED + " }\n";
+    private static final List<List<String>> QUOTING_CASES = List.of(
+            List.of("#xini 1\n#scripts allow\nsecret k = ${ " + MARKER + " }\n"),
+            List.of("#xini 1\nsecret k: " + MARKER + " = 1\n"),
+            List.of("#xini 1\n#include 'b.xini'\n[db]\npw: " + MARKER + " = 1\n", "#xini 1\nsecret [db]\n"),
+            List.of("#xini 1\n[secret]\nsecret password " + MARKER + "\n"),
+            List.of("#xini 1\n#scripts allow\nsecret " + MARKER + " = \"x\"\nr = ${ self." + MARKER + " }\n"));
 
     /**
      * Secret value forms spanning recovery, also in an inactive branch, text blocks, computed values and collections.
@@ -113,189 +87,51 @@ final class SecretMarkerTest {
             "#xini 1\n#if false\nsecret password " + MARKER + "\n#endif\n");
 
     /**
-     * Verifies server diagnostic notifications remain value-free.
+     * Verifies that the editor shows the messages of a file with a secret in full.
      */
     @Test
-    @DisplayName("secret markers remain absent from diagnostic notifications")
-    void secretMarkersRemainAbsentFromDiagnosticNotifications() {
+    @DisplayName("diagnostics of a file with a secret are published in full")
+    void diagnosticsOfASecretFileAreShownInFull() {
+        for (final List<String> files : QUOTING_CASES) {
+            assertThat(analysed(files)).as("analysed for %s", files).anyMatch(text -> text.contains(MARKER));
+            assertThat(published(files)).as("published for %s", files).anyMatch(text -> text.contains(MARKER));
+        }
+    }
+
+    /**
+     * Verifies that the server sends no part of a secret file but its diagnostics to the client on its own: nothing of
+     * it reaches the log of the client.
+     */
+    @Test
+    @DisplayName("the log of the server holds no value of a secret file")
+    void logHoldsNoValueOfASecretFile() {
         try (LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(30))) {
             client.initialize(ClientCapabilityPresets.vscodeLike());
-            for (int index = 0; index < TEXTS.size(); index++) {
+            final List<String> texts = new ArrayList<>(TEXTS);
+            QUOTING_CASES.stream().filter(files -> files.size() == 1).forEach(files -> texts.add(files.getFirst()));
+            for (int index = 0; index < texts.size(); index++) {
                 final String uri = "file:///workspace/secret-" + index + ".xini";
-                client.open(uri, "xini", TEXTS.get(index));
-                final LspPublishDiagnosticsParams diagnostics = client.awaitDiagnostics(uri);
-                assertThat(diagnostics.diagnostics()).extracting(diagnostic -> diagnostic.message())
-                        .noneMatch(message -> message.contains(MARKER));
+                client.open(uri, "xini", texts.get(index));
+                client.awaitDiagnostics(uri);
             }
+            assertThat(client.notifications())
+                    .filteredOn(notification -> !"textDocument/publishDiagnostics".equals(notification.method()))
+                    .allSatisfy(notification -> assertThat(notification.toString()).doesNotContain(MARKER));
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
 
     /**
-     * Verifies that a check which writes a secret and fails publishes no part of any message about the secret.
+     * Verifies that the lints of a secret computed value quote its identifiers as the lints of any other value do.
      */
     @Test
-    @DisplayName("a failed check that writes a secret publishes summaries only")
-    void failedSecretChecksPublishSummariesOnly() {
-        for (final List<String> files : SUMMARY_CASES) {
-            assertThat(published(files)).as("published for %s", files)
-                    .allSatisfy(SecretMarkerTest::assertNoWindow);
-            assertThat(analysed(files)).as("analysed for %s", files)
-                    .allSatisfy(SecretMarkerTest::assertNoWindow);
-        }
-    }
+    @DisplayName("the lints of a secret script are published in full")
+    void lintsOfASecretScriptAreShownInFull() {
+        final List<String> secret = List.of("#xini 1\n#scripts allow\nsecret k = ${ let " + MARKER + " = 1; 2 }\n"
+                + "secret m = ${ let " + MARKER + " = 1; let " + MARKER + " = \"x\"; " + MARKER + " }\n");
 
-    /**
-     * Verifies the oracle of the summary cases: without {@code secret} the same files quote the marker.
-     */
-    @Test
-    @DisplayName("without secret the summary cases quote the marker")
-    void summaryCasesQuoteTheMarkerWithoutSecret() {
-        for (final List<String> files : SUMMARY_CASES.subList(FIRST_CONTROL, SUMMARY_CASES.size())) {
-            final List<String> open = new ArrayList<>(files.size());
-            for (final String text : files) {
-                open.add(text.replace("secret ", ""));
-            }
-            assertThat(published(open)).as("published for %s", open).anyMatch(text -> text.contains(WINDOWED));
-            assertThat(analysed(open)).as("analysed for %s", open).anyMatch(text -> text.contains(WINDOWED));
-        }
-    }
-
-    /**
-     * Verifies the oracle of every summary case: the diagnostics of the check itself, before any of them is reduced,
-     * quote the marker.
-     */
-    @Test
-    @DisplayName("before the summary rule every summary case quotes the marker")
-    void summaryCasesQuoteTheMarkerBeforeTheSummaryRule() {
-        for (final List<String> files : SUMMARY_CASES) {
-            assertThat(unreduced(files)).as("raw diagnostics of %s", files)
-                    .anyMatch(text -> text.contains(WINDOWED));
-        }
-    }
-
-    /**
-     * Verifies that the derived-from-secret error, which names the secret's path, is published as its summary.
-     */
-    @Test
-    @DisplayName("the derived-from-secret error is published as its summary")
-    void derivedFromSecretIsSummarised() {
-        final List<String> files = List.of(DERIVED);
-        assertThat(published(files)).allSatisfy(SecretMarkerTest::assertNoWindow)
-                .contains("script that hides a secret it reads");
-        assertThat(analysed(files)).allSatisfy(SecretMarkerTest::assertNoWindow);
-
-        final List<String> raw = new ArrayList<>();
-        final LanguageFeatures probing = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
-                .diagnostics((context, diagnostics) -> {
-                    final XiniEditorLoad load = XiniEditorLoad.open(context);
-                    for (final Diagnostic diagnostic : load.evaluator().accumulated(
-                            XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS)) {
-                        raw.add(diagnostic.code() + " " + diagnostic.message().toPlainString());
-                    }
-                })
-                .build();
-        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, DERIVED, probing)) {
-            assertThat(fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)).isEmpty();
-        }
-        assertThat(raw).anyMatch(text -> text.startsWith("XINI2506 ") && text.contains(WINDOWED));
-    }
-
-    /**
-     * Verifies that the lints of a secret computed value do not quote its identifiers, while the same lints of a value
-     * that is not secret do.
-     */
-    @Test
-    @DisplayName("the lints of a secret script show no identifier of it")
-    void lintsOfASecretScriptAreMasked() {
-        final List<String> secret = List.of("#xini 1\n#scripts allow\nsecret k = ${ let " + WINDOWED + " = 1; 2 }\n"
-                + "secret m = ${ let " + WINDOWED + " = 1; let " + WINDOWED + " = \"x\"; " + WINDOWED + " }\n");
-        final List<String> open = new ArrayList<>(secret.size());
-        for (final String text : secret) {
-            open.add(text.replace("secret ", ""));
-        }
-        assertThat(analysed(open)).anyMatch(text -> text.contains(WINDOWED));
-        assertThat(published(open)).anyMatch(text -> text.contains(WINDOWED));
-        assertThat(analysed(secret)).isNotEmpty().allSatisfy(SecretMarkerTest::assertNoWindow);
-        assertThat(published(secret)).isNotEmpty().allSatisfy(SecretMarkerTest::assertNoWindow);
-    }
-
-    /**
-     * Verifies that the summary rule counts the errors that the editor hides, as the library does.
-     */
-    @Test
-    @DisplayName("a load whose only error is hidden is still summarised when it writes a secret")
-    void hiddenErrorsStillTriggerTheSummaryRule() {
-        final String text = "#xini 1\n#if NOPE\n#endif\nsecret " + WINDOWED + " = 1\n"
-                + WINDOWED.toLowerCase(java.util.Locale.ROOT) + " = 2\n";
-        final String open = text.replace("secret ", "");
-        assertThat(analysed(List.of(open))).anyMatch(item -> item.contains(WINDOWED)
-                || item.contains(WINDOWED.toLowerCase(java.util.Locale.ROOT)));
-        assertThat(analysed(List.of(text))).allSatisfy(SecretMarkerTest::assertNoWindow);
-        assertThat(published(List.of(text))).allSatisfy(SecretMarkerTest::assertNoWindow);
-    }
-
-    /**
-     * Pins the rule that every open file is checked as its own root: a secret of the root does not reach the check
-     * of an included file that is open, and does reach the check of the root.
-     */
-    @Test
-    @DisplayName("a secret in the root summarises the included file's errors in the root's check only")
-    void secretOfTheRootSummarisesOnlyTheRootsCheck() {
-        final String root = "#xini 1\n#include 'b.xini'\nsecret other = 1\n";
-        final String included = "#xini 1\nk: " + WINDOWED + " = 1\n";
-        final MapFileLoader loader = new MapFileLoader().put(INCLUDED, included);
-        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, root, XiniLanguageFeatures.create(), loader)) {
-            final List<FileDiagnostic> viaRoot = fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE);
-            assertThat(viaRoot).isNotEmpty();
-            for (final FileDiagnostic item : viaRoot) {
-                assertNoWindow(item.diagnostic().message().toPlainString());
-                for (final Label label : item.diagnostic().labels()) {
-                    assertThat(label.message() == null ? "" : label.message().toPlainString())
-                            .satisfies(SecretMarkerTest::assertNoWindow);
-                }
-            }
-            fixture.overlay(INCLUDED, included);
-            final List<FileDiagnostic> own = fixture.analysis().diagnostics(fixture.file(INCLUDED), Cancellation.NONE);
-            assertThat(own).extracting(item -> item.diagnostic().message().toPlainString())
-                    .anyMatch(message -> message.contains(WINDOWED));
-        }
-    }
-
-    /**
-     * Checks the root of a case and returns the texts of the diagnostics as the check produces them, not as the editor
-     * publishes them.
-     *
-     * @param files root text, optionally followed by the text of {@link #INCLUDED}
-     * @return messages and label messages
-     */
-    @NotNull
-    private static List<String> unreduced(@NotNull final List<String> files) {
-        final MapFileLoader loader = new MapFileLoader();
-        if (files.size() > 1) {
-            loader.put(INCLUDED, files.get(1));
-        }
-        final List<String> texts = new ArrayList<>();
-        final LanguageFeatures probing = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
-                .diagnostics((context, diagnostics) -> {
-                    final XiniEditorLoad load = XiniEditorLoad.open(context);
-                    final List<Diagnostic> found = new ArrayList<>(load.evaluator().accumulated(
-                            XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
-                    found.addAll(load.evaluator().accumulated(
-                            XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
-                    for (final Diagnostic diagnostic : found) {
-                        texts.add(diagnostic.message().toPlainString());
-                        for (final Label label : diagnostic.labels()) {
-                            final Message message = label.message();
-                            texts.add(message == null ? "" : message.toPlainString());
-                        }
-                    }
-                })
-                .build();
-        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, files.getFirst(), probing, loader)) {
-            assertThat(fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)).isEmpty();
-        }
-        return texts;
+        assertThat(analysed(secret)).anyMatch(text -> text.contains(MARKER));
+        assertThat(published(secret)).anyMatch(text -> text.contains(MARKER));
     }
 
     /**
@@ -363,16 +199,5 @@ final class SecretMarkerTest {
             }
         }
         return texts;
-    }
-
-    /**
-     * Fails when a text contains any four consecutive characters of {@link #WINDOWED}.
-     *
-     * @param text observed text
-     */
-    private static void assertNoWindow(@NotNull final String text) {
-        for (int start = 0; start + 4 <= WINDOWED.length(); start++) {
-            assertThat(text).doesNotContain(WINDOWED.substring(start, start + 4));
-        }
     }
 }

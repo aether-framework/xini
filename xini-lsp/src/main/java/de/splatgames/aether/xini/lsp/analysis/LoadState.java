@@ -26,12 +26,13 @@ import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceSnapshot;
-import de.splatgames.aether.xini.model.query.LoadKey;
-import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -141,6 +142,7 @@ final class LoadState {
                 .maxDepth(QUERY_DEPTH)
                 .cancellation(this::isCancelled)
                 .input(XiniModelQueries.LOAD_OPTIONS, this.key, options)
+                .input(MessageMasking.SHOWN_IN_FULL, this.key, Boolean.TRUE)
                 .build();
     }
 

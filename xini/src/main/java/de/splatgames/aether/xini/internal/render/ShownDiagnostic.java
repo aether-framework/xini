@@ -50,6 +50,7 @@ import java.util.Objects;
  * @param hostSources source lineage a renderer of the host may see: the masked render map of a plan that renders
  *                    source lines, or {@code null} when the plan renders without them and the real map must not
  *                    leave the facade
+ * @param note note that closes a report with this diagnostic, because its message was shortened, or {@code null}
  * @author Erik Pförtner
  * @since 0.1.0
  */
@@ -67,7 +68,8 @@ public record ShownDiagnostic(@NotNull Diagnostic source,
                               @Nullable String help,
                               @NotNull String block,
                               @Nullable String sourceLine,
-                              @Nullable SourceMap hostSources) {
+                              @Nullable SourceMap hostSources,
+                              @Nullable String note) {
 
     /**
      * Validates the scalar projection and retained diagnostic references.

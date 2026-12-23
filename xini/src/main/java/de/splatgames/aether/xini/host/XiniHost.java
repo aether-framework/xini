@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.host;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.render.DiagnosticRenderer;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.xini.XiniDiagnostic;
@@ -27,6 +28,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -94,9 +96,10 @@ public final class XiniHost {
      * Renders diagnostics with a renderer of the host.
      *
      * <p>Each diagnostic is rendered on its own against the source map described in the type comment, in list order,
-     * and the renderings are joined as the renderer writes them, every one with its terminating line feed. An
-     * exception of the renderer propagates; an {@link java.io.IOException} it reports arrives as
-     * {@link java.io.UncheckedIOException}.
+     * and the renderings are joined as the renderer writes them, every one with its terminating line feed. When a
+     * message is shortened because a file may contain a secret, the last diagnostic carries a note that says so, which
+     * a renderer shows as it shows any note. An exception of the renderer propagates; an {@link java.io.IOException}
+     * it reports arrives as {@link java.io.UncheckedIOException}.
      *
      * @param diagnostics facade diagnostics created by XINI in this process
      * @param renderer renderer of the host
@@ -110,13 +113,41 @@ public final class XiniHost {
                                 @NotNull final DiagnosticRenderer renderer) {
         final List<ShownDiagnostic> shown = shown(diagnostics);
         Objects.requireNonNull(renderer, "renderer");
+        final String note = closingNote(diagnostics);
         final StringBuilder result = new StringBuilder();
-        for (final ShownDiagnostic diagnostic : shown) {
+        for (int index = 0; index < shown.size(); index++) {
+            final ShownDiagnostic diagnostic = shown.get(index);
             final SourceMap sources = diagnostic.hostSources();
-            result.append(renderer.renderToString(DiagnosticList.of(List.of(diagnostic.shown())),
+            final Diagnostic rendered = note == null || index < shown.size() - 1 ? diagnostic.shown()
+                    : diagnostic.shown().withNote(Note.note(note));
+            result.append(renderer.renderToString(DiagnosticList.of(List.of(rendered)),
                     sources == null ? SourceMap.create() : sources));
         }
         return result.toString();
+    }
+
+    /**
+     * Returns the note about shortened messages of a report with these diagnostics.
+     *
+     * <p>A load that may contain a secret shows shortened messages, and each report of it says so once.
+     * {@link #render} puts the note on the last diagnostic.
+     *
+     * @param diagnostics facade diagnostics created by XINI in this process
+     * @return the text of the note, or {@code null} when no message is shortened
+     * @throws NullPointerException if {@code diagnostics} or an element is {@code null}
+     * @throws IllegalArgumentException if an element did not come from XINI or was deserialised
+     * @since 0.2.0
+     */
+    @Nullable
+    @ApiStatus.Internal
+    @Contract(pure = true)
+    public static String closingNote(@NotNull final List<XiniDiagnostic> diagnostics) {
+        for (final ShownDiagnostic diagnostic : shown(diagnostics)) {
+            if (diagnostic.note() != null) {
+                return diagnostic.note();
+            }
+        }
+        return null;
     }
 
     /**

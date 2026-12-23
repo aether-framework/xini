@@ -16,9 +16,9 @@
 
 The XINI language server gains completion and signature help: directives, section and key names, types, modifiers,
 units after a number on a quantity key, script items and `self.`/`root.` paths are offered where they may stand.
-Completion is read-only analysis of the same load the editor already builds, never runs a script and never shows a
-`secret` value. It is planned for 0.2.0 together with Aether Nodes 0.2.0, which adds the slots for completion and
-signature help that the framework lacks today.
+Completion is read-only analysis of the same load the editor already builds and never runs a script. It hides nothing
+beside `secret`, because the file is open in the editor. It is planned for 0.2.0 together with Aether Nodes 0.2.0, which
+adds the slots for completion and signature help that the framework lacks today.
 
 ## Motivation
 
@@ -115,7 +115,7 @@ The behaviour XINI relies on:
 ### Where completion applies
 
 Completion is computed from the syntax tree of the current text and the editor load. A position that lies inside a
-comment, a string literal or a value written in a `secret` key gets no items. A position inside an inactive
+comment or a string literal gets no items. A position inside an inactive
 conditional branch gets the data-level items of its context, but no item derived from the load, because the load
 does not see that branch.
 
@@ -230,8 +230,7 @@ built-in, highlights the active parameter and shows its documentation once XIP-0
 #### Documentation in items
 
 An item's detail is one line. Its documentation is resolved lazily through `completionItem/resolve` and is plain text
-in 0.2.0, the form hover uses. When XIP-0005 is built, the documentation becomes the Markdown of the `///` comment,
-masked by the same rule as hover.
+in 0.2.0, the form hover uses. When XIP-0005 is built, the documentation becomes the Markdown of the `///` comment.
 
 #### Ordering and bounds
 
@@ -249,14 +248,8 @@ request at any time.
 
 #### Files with a secret
 
-- No item, detail, documentation, filter text or sort text carries a value, neither of a `secret` key nor of any other
-  key.
-- A name that the parser recovered from a broken `secret` entry is not offered. It can be the rest of a password: after
-  `secret k = "ab` and a line break the next line looks like a key. So a load that contains a word like `secret`
-  offers its names only when it has no syntax error besides the one at the cursor, and when each of these words is a
-  modifier the parser found. Otherwise the next rule applies.
-- In such a load, and when the secret values of the load are not fully known, the server offers only what does not
-  come from the file: directives, modifiers, keywords, built-in types and units.
+A file with a secret is completed like any other: a `secret` key, a name beside it and its documentation are offered in
+full. No key item carries a value, of a `secret` key or of any other.
 
 ### Syntax
 
@@ -308,10 +301,8 @@ file, and an INI-level file gets no XINI items at all.
 - **Authority.** None new. Completion runs no script and calls no host function. The include-path items list
   directory entries of the workspace folders and the include roots; nothing outside them is listed, and a symbolic link
   that leaves them is not followed. A file opened from elsewhere cannot make the server list the home directory.
-- **Secrets.** A completion item never carries a value. A `secret` key is offered by name with the detail
-  `secret <type>`. A position inside the value of a `secret` key gets no items, so no item can be anchored in masked
-  text. Names recovered from a broken `secret` entry are not offered. Documentation resolved lazily is masked by the
-  rule of hover. A conformance case and the secret token sweep test cover every item kind.
+- **Secrets.** Completion hides nothing, because the file is open in the editor. A key item carries no value. The log of
+  the server holds no value of the file.
 - **Limits.** 500 items per list; the providers poll cancellation; the load is the one hover already builds, with its
   bounds.
 - **Supply chain.** None. No dependency is added; the framework change adds none either.
@@ -336,8 +327,6 @@ tab-separated, in the order the server returns them.
 - `unit-untyped-key`: no units on a key without a type.
 - `self-path` and `root-path`: key and section names along the path.
 - `secret-key-name`: a `secret` key offered with `secret <type>` and no value.
-- `secret-value-position`: no items inside a masked value.
-- `secret-broken-name`: the rest of an unclosed `secret` literal is not offered as a key.
 - `inactive-branch`: data-level items only.
 - `script-scope`: locals, items, `use` names, built-ins and keywords in that order.
 - `struct-fields` and `enum-variants`: `.` and `::` on user types.

@@ -223,7 +223,7 @@ public final class TypeReports {
             builder = builder.note("the value is the symbol `" + ModelReports.bounded(symbol) + "`");
         }
         final Declaration site = declared.site();
-        if (site != null && !site.equals(declaration) && site.typeSpan() != null) {
+        if (site != null && !site.keySpan().equals(declaration.keySpan()) && site.typeSpan() != null) {
             builder = builder.secondary(site.typeSpan(), "declared here");
         }
         if (conformance.outcome() == Conformance.Outcome.EMPTY
@@ -266,7 +266,7 @@ public final class TypeReports {
         Diagnostic.Builder builder = conformanceBuilder(declaration, declared, element.conformance(),
                 TypeResolver.NONE, quantities, names, cancellation, primary, masked, secret, null);
         final Declaration site = declared.site();
-        if (site != null && !site.equals(declaration) && site.typeSpan() != null) {
+        if (site != null && !site.keySpan().equals(declaration.keySpan()) && site.typeSpan() != null) {
             builder = builder.secondary(site.typeSpan(), "declared here");
         }
         diagnostics.emit(builder.build());

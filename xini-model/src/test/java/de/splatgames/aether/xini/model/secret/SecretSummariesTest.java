@@ -124,12 +124,41 @@ final class SecretSummariesTest {
         assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
+    @ParameterizedTest(name = "[{index}] U+{0}")
+    @DisplayName("a character that shows nothing inside the word does not hide it")
+    @ValueSource(ints = {0x000B, 0x001F, 0x2028, 0x2029, 0x2065, 0x2800, 0xE000, 0xFFF0, 0xE0002, 0xE0FFF, 0x200B,
+            0x0301, 0x115F, 0xFFFC, 0xFFFD})
+    void invisibleCharacterInsideTheWordDoesNotHideIt(final int codePoint) {
+        final Checked checked = check("#xini 1\nk = \"open\n# sec" + Character.toString(codePoint) + "ret");
+        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("characters that show nothing inside and behind the word do not hide it")
+    @ValueSource(strings = {
+            "se\u200Bcr\u200Bet\u200Bpassword",
+            "sec\u200Bret\u200Bpassword",
+            "key\u200Bsec\u200Bret\u200Bpassword",
+            "se\u200Bcret\u2800password"})
+    void invisibleCharactersInsideAndBehindTheWordDoNotHideIt(@NotNull final String word) {
+        final Checked checked = check("#xini 1\nk = \"open\n# " + word);
+        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+    }
+
     @ParameterizedTest(name = "[{index}]")
     @DisplayName("a failed load without a word close to the modifier keeps its messages")
     @ValueSource(strings = {
             "server = 1\nselect = 2\ndirect = 3\nsection = 4\n",
             "client_secret = 1\n",
             "secure = true\n",
+            "# a\u00A0secure\u00A0line\n",
+            "rate = 30 sec\u00A0per\n",
+            "# secure\u00A0a\n",
+            "# se\u00A0cr\u00E9e\n",
+            "# 30 sec\u202Fper\n",
+            "# secure\u3000a\n",
+            "# se\u200Bcure\u200Bconnections\n",
+            "a = \"x\u3000y\u2028z\"\n",
             "secure: bool = true\n",
             "secure=true\n",
             "# keep it secure at all times\n",
