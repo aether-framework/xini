@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.conformance;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileLoader;
@@ -185,6 +187,21 @@ final class EditorHost implements AutoCloseable {
     @Nullable
     Hover hover(final int offset) {
         return this.host.snapshot().hover(new FilePosition(this.file(), offset), Cancellation.NONE);
+    }
+
+    /**
+     * Returns the completion items at a caret position of the document, asked for by hand.
+     *
+     * @param offset caret position in {@code [0, text length]}
+     * @return the items in the order an editor lists them
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<CompletionItem> completion(final int offset) {
+        return this.host.snapshot()
+                .completion(new FilePosition(this.file(), offset), CompletionTrigger.invoked(), Cancellation.NONE)
+                .items();
     }
 
     /**

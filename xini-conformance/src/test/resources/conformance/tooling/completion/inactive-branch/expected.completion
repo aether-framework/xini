@@ -1,0 +1,9 @@
+read-only	KEYWORD	the program cannot change the value after loading
+volatile	KEYWORD	a change by the program is not saved
+secret	KEYWORD	the value is masked in messages and exports
+final	KEYWORD	no other file may override the key
+open	KEYWORD	other files may override the key
+override	KEYWORD	replaces the value of an included file
+deprecated	KEYWORD	the key should no longer be used
+required	KEYWORD	another file has to set the value
+local	KEYWORD	only this file sees the key

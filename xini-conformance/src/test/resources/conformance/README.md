@@ -445,6 +445,9 @@ the editor marks inactive. Both take the first symbol set of the manifest, or no
 `hover`, one line `L:C-L:C <text>` per range that answers with a hover, ` | ` for a line break of the text, and
 `tooling/definition-sites/<case>/` has kind `definition`, one line `L:C-L:C -> <file> L:C-L:C` per run of neighbouring
 caret positions with the same targets, both ends of the run inclusive. Both use the symbols as the outline does.
+`tooling/completion/<case>/` has kind `completion`: the root holds the mark `<|>` where the caret stands, and the
+expectation one line `<label>`, tab, `<kind>` per offered item in the order an editor lists them, with a further tab and
+the detail where the item has one.
 `tooling/overrides/<case>/` runs the language server with the case directory as its workspace. Kind `overrides` prints
 `[<file>]` for each file of the case, ` not complete` behind it when a bound cut the answer, then `<key> L:C-L:C` per key
 that overrides another occurrence or is overridden, with one line `  overrides <file> L:C-L:C` or

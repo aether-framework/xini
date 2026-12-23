@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.conformance;
 
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
@@ -113,6 +114,12 @@ final class ToolingCaseSubject implements CaseSubject {
     private static final String UNSAVED = "unsaved/";
 
     /**
+     * Marks the caret of a completion case in its input.
+     */
+    @NotNull
+    private static final String CARET = "<|>";
+
+    /**
      * Shortest secret value whose text is searched for in expectations.
      */
     private static final int MINIMUM_SECRET = 4;
@@ -169,6 +176,7 @@ final class ToolingCaseSubject implements CaseSubject {
             case "outline" -> outline(subject);
             case "hover" -> hover(subject);
             case "definition" -> definition(subject);
+            case "completion" -> completion(subject);
             case "overrides" -> overrides(subject);
             case "format" -> run(subject).report();
             default -> throw new AssertionError(subject.name() + ": tooling cases do not produce kind '" + kind + "'");
@@ -231,7 +239,7 @@ final class ToolingCaseSubject implements CaseSubject {
      */
     @Override
     public boolean hasErrors(@NotNull final ConformanceCase subject) {
-        final String text = FormatRun.decode(subject.bytes(subject.manifest().root()));
+        final String text = FormatRun.decode(subject.bytes(subject.manifest().root())).replace(CARET, "");
         return XiniLanguage.of(subject.manifest().level(),
                         XiniSyntax.versioned(XiniFormatOptions.defaults().parseOptions()
                                 .withProfile(subject.manifest().profile()), text))
@@ -452,6 +460,32 @@ final class ToolingCaseSubject implements CaseSubject {
             }
             hovers.forEach((range, value) -> text.append(host.position(range.start())).append('-')
                     .append(host.position(range.end())).append(' ').append(value).append('\n'));
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders the items offered at the caret mark of the root.
+     *
+     * @param subject completion case
+     * @return one line {@code <label><tab><kind>} per item, with a further tab and the detail where it has one
+     */
+    @NotNull
+    private static String completion(@NotNull final ConformanceCase subject) {
+        final String marked = subject.text(subject.manifest().root());
+        final int caret = marked.indexOf(CARET);
+        if (caret < 0) {
+            throw new AssertionError(subject.name() + ": kind 'completion' needs the mark " + CARET + " in the root");
+        }
+        final StringBuilder text = new StringBuilder();
+        try (EditorHost host = EditorHost.open("file:///w/" + subject.manifest().root(), marked.replace(CARET, ""))) {
+            for (final CompletionItem item : host.completion(caret)) {
+                text.append(item.label()).append('\t').append(item.kind().name());
+                if (item.detail() != null) {
+                    text.append('\t').append(item.detail());
+                }
+                text.append('\n');
+            }
         }
         return text.toString();
     }
