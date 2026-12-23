@@ -50,7 +50,7 @@ final class UnitItemsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"a: Ticks = 5<|>", "a: Ticks = 5 <|>", "a: Ticks = 5m<|>", "a: Ticks = 5 m<|>in",
-            "a: Ticks? = 5<|>", "a: Ticks = 1minute 5<|>", "a: Ticks = -5<|>", "secret a: Ticks = 5<|>",
+            "a: Ticks? = 5<|>", "a: Ticks = -5<|>", "secret a: Ticks = 5<|>",
             "[s]\na: Ticks = 5<|>\nb = 1", "local a: Ticks = 5<|>"})
     @DisplayName("a quantity type offers its units in the order of their declaration")
     void quantity(@NotNull final String lines) {
@@ -79,6 +79,29 @@ final class UnitItemsTest {
         assertThat(labels(ROOT, "#xini 1\n#include 'base.xini'\n[s]\nwait = 5<|>\n", disk))
                 .containsExactly("t", "sec", "minute");
         assertThat(labels(ROOT, "#xini 1\n#include 'base.xini'\n[s]\nother = 5<|>\n", disk)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a blank behind the number is replaced with the unit, because a literal holds none")
+    void blank() {
+        final CompletionList list = complete(TICKS + "a: Ticks = 5 <|>\n");
+        assertThat(list.range().length()).isEqualTo(1);
+        assertThat(list.items()).extracting(CompletionItem::insertText).containsExactly("t", "sec", "minute");
+        assertThat(list.items()).extracting(CompletionItem::filterText).containsExactly(" t", " sec", " minute");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a: size = -5<|>", "a: duration = 1h 5<|>",
+            "a: Ticks = 1minute 5<|>"})
+    @DisplayName("a number that no unit completes to a value offers nothing")
+    void unfit(@NotNull final String line) {
+        assertThat(labels(TICKS + line + "\n")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("behind a part of a compound only the units that may follow are offered")
+    void descending() {
+        assertThat(labels("#xini 1\na: duration = 1min5<|>\n")).containsExactly("s", "ms", "us", "ns");
     }
 
     @ParameterizedTest

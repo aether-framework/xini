@@ -249,7 +249,7 @@ sealed interface CaretContext {
     /**
      * The caret stands behind a number, at the name of a unit.
      *
-     * @param word range of the word under the caret, empty between words
+     * @param word range of the word under the caret with the blanks between the number and it
      * @param entry entry whose value the number is
      * @author Erik Pförtner
      * @since 0.2.0

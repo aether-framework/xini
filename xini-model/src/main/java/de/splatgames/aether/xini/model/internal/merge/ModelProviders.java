@@ -65,6 +65,8 @@ import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.LocalKeyRef;
 import de.splatgames.aether.xini.model.query.OpenPermit;
+import de.splatgames.aether.xini.model.query.OverrideOutlook;
+import de.splatgames.aether.xini.model.query.OverrideProbe;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.source.FileRead;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
@@ -80,10 +82,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Implements pure model query functions and the one explicitly untracked resource read.
@@ -678,6 +684,60 @@ public final class ModelProviders {
     public static DeclarationChain declarationChain(@NotNull final QueryContext context,
                                               @NotNull final KeyRef reference) {
         return LayerMerge.chain(context, reference);
+    }
+
+    /**
+     * Judges a definition of the root file that is not written yet by the rules that judge the written ones.
+     *
+     * <p>The definitions that stand are those of the declaration chain in other files. Required declarations,
+     * {@code override} with nothing below and {@code local} over a visible key are refused as they are when written.
+     *
+     * @param context active query context
+     * @param probe the key and the modifiers of the definition
+     * @return the answer
+     */
+    @NotNull
+    public static OverrideOutlook overrideOutlook(@NotNull final QueryContext context,
+                                                  @NotNull final OverrideProbe probe) {
+        final LoadKey load = probe.key().load();
+        final XiniSourceGraph graph = context.get(XiniModelQueries.SOURCE_GRAPH, load);
+        final ResourceId root = graph.rootResource();
+        final DeclarationChain chain = context.get(XiniModelQueries.DECLARATION_CHAIN, probe.key());
+        final Set<Declaration> refused = Collections.newSetFromMap(new IdentityHashMap<>());
+        refused.addAll(chain.refused());
+        final Map<ResourceId, List<Declaration>> below = new LinkedHashMap<>();
+        for (final Declaration occurrence : chain.occurrences()) {
+            if (!occurrence.resource().equals(root) && !refused.contains(occurrence)
+                    && !occurrence.effectiveModifiers().contains(XiniModifier.LOCAL)) {
+                below.computeIfAbsent(occurrence.resource(), ignored -> new ArrayList<>()).add(occurrence);
+            }
+        }
+        final Set<XiniModifier> written = probe.written();
+        if (below.isEmpty()) {
+            return written.contains(XiniModifier.OVERRIDE) ? OverrideOutlook.REFUSED : OverrideOutlook.ACCEPTED;
+        }
+        if (written.contains(XiniModifier.LOCAL) || written.contains(XiniModifier.REQUIRED)
+                || ModifierChecks.clashingAcrossDefinitions(written::contains, chain.modifiers()::contains) != null) {
+            return OverrideOutlook.REFUSED;
+        }
+        final List<OverrideRules.Layer> standing = new ArrayList<>(below.size());
+        for (final Map.Entry<ResourceId, List<Declaration>> file : below.entrySet()) {
+            final Declaration representative = file.getValue().getLast();
+            standing.add(new OverrideRules.Layer(standing.size(),
+                    Objects.requireNonNull(graph.find(file.getKey()), "document"), file.getValue(), representative,
+                    OverrideRules.Form.of(representative)));
+        }
+        final OverrideRules.Obstacles obstacles = OverrideRules.obstacles(standing, OverrideRules.Form.DATA,
+                written.contains(XiniModifier.OVERRIDE), lower -> OverrideRules.permits(
+                        lower.representative().effectiveModifiers().openTargets(), root,
+                        () -> context.get(XiniModelQueries.MODULE_TABLE, load),
+                        () -> context.get(ModelQueries.GRANTS,
+                                new FileKey(load, lower.representative().resource()))),
+                context.cancellation());
+        if (obstacles.closed() != null || obstacles.targeted() != null) {
+            return OverrideOutlook.REFUSED;
+        }
+        return obstacles.needsOverride() ? OverrideOutlook.NEEDS_OVERRIDE : OverrideOutlook.ACCEPTED;
     }
 
     /**

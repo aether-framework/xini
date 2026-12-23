@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.lsp.completion;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.text.LineMap;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.condition.ConditionResult;
@@ -41,12 +43,14 @@ import java.util.Objects;
  * @param file the key of the document in the load
  * @param active the lines of the document that are in force
  * @param offset the caret
+ * @param branch index in {@code active} of the branch the caret belongs to, or {@code -1}; also the one whose body
+ *               ends in front of the caret's line when only the directive that closes it follows
  *
  * @author Erik Pförtner
  * @since 0.2.0
  */
 record LoadedCaret(@NotNull FeatureContext context, @NotNull XiniEditorLoad load, @NotNull XiniDocument document,
-                   @NotNull FileKey file, @NotNull ActiveItems active, int offset) {
+                   @NotNull FileKey file, @NotNull ActiveItems active, int offset, int branch) {
 
     /**
      * Rejects a missing component.
@@ -85,8 +89,48 @@ record LoadedCaret(@NotNull FeatureContext context, @NotNull XiniEditorLoad load
         final FileKey file = new FileKey(load.key(), resource);
         final ActiveItems active = load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, file);
         final int line = document.unit().text().lines().lineOf(offset);
-        final LoadedCaret caret = new LoadedCaret(context, load, document, file, active, offset);
-        return caret.isInForce(document.unit().text().lines().lineStart(line)) ? caret : null;
+        final int start = document.unit().text().lines().lineStart(line);
+        final int behind = behindBranch(context, document, active, line);
+        final LoadedCaret caret = new LoadedCaret(context, load, document, file, active, offset,
+                behind < 0 ? active.branchAt(start) : behind);
+        return caret.isInForce(start) && caret.isTaken(caret.branch()) ? caret : null;
+    }
+
+    /**
+     * Finds the branch that a line belongs to although it stands behind the branch's body: the body ends before the
+     * blank lines and comments in front of the directive that closes it.
+     *
+     * @param context the request
+     * @param document the document of the caret
+     * @param active the conditions of the document
+     * @param line the line of the caret
+     * @return the index of that branch in the conditions, or {@code -1} when the line stands behind no body so
+     */
+    private static int behindBranch(@NotNull final FeatureContext context, @NotNull final XiniDocument document,
+                                    @NotNull final ActiveItems active, final int line) {
+        final LineMap lines = document.unit().text().lines();
+        final int start = lines.lineStart(line);
+        final int next = line + 1 < lines.lineCount() ? lines.lineStart(line + 1) : document.text().length();
+        int last = -1;
+        for (int index = 0; index < active.conditions().size(); index++) {
+            final int end = active.conditions().get(index).body().end();
+            if (end <= start && (last < 0 || end >= active.conditions().get(last).body().end())) {
+                last = index;
+            }
+        }
+        if (last < 0) {
+            return -1;
+        }
+        final int end = active.conditions().get(last).body().end();
+        for (SyntaxToken token = context.syntax().tree().root().firstToken(); token != null;
+                token = token.nextToken()) {
+            context.cancellation().checkCancelled();
+            if (token.range().start() >= end && !token.kind().isTrivia() && !token.kind().isComment()
+                    && !token.kind().isDocComment()) {
+                return token.range().start() < next ? -1 : last;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -99,7 +143,16 @@ record LoadedCaret(@NotNull FeatureContext context, @NotNull XiniEditorLoad load
      * @return whether no decided condition leaves the offset out
      */
     boolean isInForce(final int at) {
-        int branch = this.active.isActive(at) ? -1 : this.active.branchAt(at);
+        return this.isTaken(this.active.isActive(at) ? -1 : this.active.branchAt(at));
+    }
+
+    /**
+     * Reports whether a branch and every branch around it are in force.
+     *
+     * @param branch index of the branch in the file's conditions, or -1 for none
+     * @return whether none of them is decided as not taken
+     */
+    private boolean isTaken(int branch) {
         while (branch >= 0) {
             final ConditionResult result = this.active.conditions().get(branch);
             if (result.outcome() == ConditionResult.Outcome.NOT_TAKEN) {

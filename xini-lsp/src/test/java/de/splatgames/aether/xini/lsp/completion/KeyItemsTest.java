@@ -98,15 +98,15 @@ final class KeyItemsTest {
     }
 
     @Test
-    @DisplayName("without a modifier the keys follow the modifiers, behind a modifier they come first")
+    @DisplayName("the keys come before the modifiers, behind override those of the included files only")
     void order() {
         final MapFileLoader disk = new MapFileLoader().put(BASE, KEYS);
-        final String head = "#xini 1\n#include 'base.xini'\n#if false\nzero = 1\n#endif\n";
-        assertThat(labels(ROOT, head + "<|>\n", disk)).containsExactly("read-only", "volatile", "secret", "final",
-                "open", "override", "deprecated", "required", "local", "zero", "deep", "top");
-        assertThat(labels(ROOT, head + "read-only <|>\n", disk)).startsWith("zero", "deep", "top", "volatile");
-        assertThat(labels(ROOT, head + "override <|>\n", disk)).startsWith("deep", "top", "zero", "read-only");
-        assertThat(labels(ROOT, head + "override t<|>\n", disk)).startsWith("deep", "top", "zero", "read-only");
+        final String head = "#xini 1\n#include 'base.xini'\n#if false\nzero = 1\n#else\n";
+        assertThat(labels(ROOT, head + "<|>\n#endif\n", disk)).containsExactly("zero", "deep", "top", "read-only",
+                "volatile", "secret", "final", "open", "override", "deprecated", "required", "local");
+        assertThat(labels(ROOT, head + "read-only <|>\n#endif\n", disk)).startsWith("zero", "deep", "top", "volatile");
+        assertThat(labels(ROOT, head + "override <|>\n#endif\n", disk)).startsWith("deep", "top", "read-only");
+        assertThat(labels(ROOT, head + "override t<|>\n#endif\n", disk)).startsWith("deep", "top", "read-only");
     }
 
     @Test
@@ -172,7 +172,7 @@ final class KeyItemsTest {
         final MapFileLoader disk = new MapFileLoader().put(BASE, base);
         final String head = "#xini 1\n#module app\n#include 'base.xini'\n#scripts allow\nname = 1\n";
         final CompletionList list = complete(ROOT, head.replace("name = 1\n", "<|>\n"), disk);
-        final List<CompletionItem> keys = list.items().subList(9, list.items().size());
+        final List<CompletionItem> keys = list.items().subList(0, list.items().size() - 9);
         assertThat(keys).extracting(CompletionItem::label)
                 .containsExactly("calc", "mine", "name", "pass", "plain");
         for (final CompletionItem key : keys) {
@@ -193,7 +193,7 @@ final class KeyItemsTest {
                 .put(BASE, "#xini 1\n#include 'deep.xini'\nfinal a = 1\nlocal b = 1\n")
                 .put("file:///w/deep.xini", "#xini 1\na = 1\nb = 1\n");
         final CompletionList list = complete(ROOT, "#xini 1\n#include 'base.xini'\n<|>\n", disk);
-        assertThat(list.items().subList(9, list.items().size())).extracting(CompletionItem::label)
+        assertThat(list.items().subList(0, list.items().size() - 9)).extracting(CompletionItem::label)
                 .containsExactly("b");
         assertThat(item(list, "b").detail()).endsWith(" in deep.xini");
     }
@@ -203,9 +203,18 @@ final class KeyItemsTest {
     void otherBranch() {
         final CompletionList list = complete(
                 "#xini 1\n[s]\n#if false\na: int = 1\nb = 1\n#else\nb = 2\n<|>\n#endif\n");
-        assertThat(list.items().subList(9, list.items().size())).extracting(CompletionItem::label)
+        assertThat(list.items().subList(0, list.items().size() - 9)).extracting(CompletionItem::label)
                 .containsExactly("a");
         assertThat(item(list, "a").detail()).isEqualTo("int");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#if false\nq = 1\n\n<|>\n#endif\n", "#if false\nq = 1\n\n; note\n<|>\n\n#endif\n",
+            "#if false\nq = 1\n<|>\n\n#else\n#endif\n", "#if false\n#if true\n#endif\n<|>\n#endif\n"})
+    @DisplayName("a blank line at the end of a branch that is not taken belongs to it")
+    void blankEnd(@NotNull final String body) {
+        final MapFileLoader disk = new MapFileLoader().put(BASE, KEYS);
+        assertThat(labels(ROOT, "#xini 1\n#include 'base.xini'\n" + body, disk)).startsWith("read-only").hasSize(9);
     }
 
     @Test

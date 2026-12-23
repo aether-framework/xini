@@ -46,18 +46,18 @@ final class SectionItemsTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "[<>|Client,server,server.tls,server.tls.keys,world",
-            "[<>]|Client,server,server.tls,server.tls.keys,world",
-            "[se<>|Client,server,server.tls,server.tls.keys,world",
+            "[<>|server,server.tls,world,Client,server.tls.keys",
+            "[<>]|server,server.tls,world,Client,server.tls.keys",
+            "[se<>|server,server.tls,world,Client,server.tls.keys",
             "[server.<>|tls,tls.keys",
             "[server.t<>]|tls,tls.keys",
             "[server.tls.<>|keys",
-            "[<>.tls]|Client,server,world",
-            "[se<>rver.tls]|Client,server,world",
+            "[<>.tls]|server,world,Client",
+            "[se<>rver.tls]|server,world,Client",
             "secret [server.<>|tls,tls.keys",
             "[world.<>]|''",
             "[nothing.<>]|''"})
-    @DisplayName("a header offers the sections of the load by their full path below what is written")
+    @DisplayName("a header offers the sections by their path below what is written, those that the file writes last")
     void sections(@NotNull final String line, @NotNull final String expected) {
         final MapFileLoader disk = new MapFileLoader().put("file:///w/base.xini",
                 "#xini 1\n[server.tls]\nc = 1\n[world]\nw = 1\n");
