@@ -294,20 +294,100 @@ final class XiniInlayHintsTest {
     }
 
     @Test
-    @DisplayName("an INI file, a file whose scripts do not run and a text of the library show none")
+    @DisplayName("an INI file and a text of the library show none")
     void otherDocuments() {
         final String ini = "[s]\na = ${ spawn(3, true) }\n";
         try (XiniAnalysis analysis = XiniAnalysis.open("file:///w/a.ini", ini)) {
             assertThat(marked(analysis, ini, TextRange.of(0, ini.length()))).isEqualTo(ini);
         }
-        final String denied = "#xini 1\n#scripts deny\nscript { fn f(a: int, b: int) -> int { let c = f(1, 2); c } }\n";
-        try (XiniAnalysis analysis = XiniAnalysis.open("file:///w/a.xini", denied)) {
-            assertThat(marked(analysis, denied, TextRange.of(0, denied.length()))).isEqualTo(denied);
-        }
         final String library = HEAD + "script { fn f(a: int, b: int) -> int { let c = f(1, 2); c } }\n";
         try (XiniAnalysis analysis = XiniAnalysis.open("xini:clock", library)) {
             assertThat(marked(analysis, library, TextRange.of(0, library.length()))).isEqualTo(library);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#xini 1\n", "#xini 1\n#scripts deny\n", "#xini 1\n// #scripts allow\n"})
+    @DisplayName("a file that does not ask to run its scripts shows the same hints")
+    void scriptsThatDoNotRun(@NotNull final String head) {
+        final String expected = ITEMS + """
+                [door]
+                fn open(width: int, fast: bool) -> int {
+                    let a«: int» = twice(2);
+                    a + spawn(«count:»1, «loud:»true)
+                }
+                a = ${ self.open(«width:»1, «fast:»true) }
+                time: Ticks = 5minute«= 6000 t»
+                """;
+        final String text = head + expected.replaceAll("«[^»]*»", "");
+        try (XiniAnalysis analysis = XiniAnalysis.open("file:///w/a.xini", text)) {
+            analysis.settings(Map.of("xini.inlayHints.units", "true"));
+            final int start = head.length() + ITEMS.length();
+            assertThat(marked(analysis, text, TextRange.of(start, text.length()))).isEqualTo(head + expected);
+        }
+    }
+
+    @Test
+    @DisplayName("a file without scripts shows its amounts, with and without the directive")
+    void onlyAmounts() {
+        for (final String head : List.of("#xini 1\n", HEAD)) {
+            final String text = head + "unit Ticks { t = 1, sec = 20t }\n[s]\ntime: Ticks = 5sec\n";
+            try (XiniAnalysis analysis = XiniAnalysis.open("file:///w/a.xini", text)) {
+                assertThat(marked(analysis, text, TextRange.of(0, text.length()))).isEqualTo(text);
+                analysis.settings(Map.of("xini.inlayHints.units", "true"));
+                assertThat(marked(analysis, text, TextRange.of(0, text.length())))
+                        .isEqualTo(text.replace("5sec", "5sec«= 100 t»"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a let shows a type that a reader would not guess from the literals")
+    void surprisingTypes() {
+        assertLets("""
+                let a«: long» = 5sec / 1t;
+                let b«: long» = 1 + 2L;
+                let c«: double» = 1 + 2.5;
+                let d = 1L + 2L;
+                let e = 1.5 * 2.5;
+                let f = 5sec + 3t;
+                let g«: Ticks» = 5sec * 2;
+                let h = "a" + "b";
+                let i = -(1 + 2);
+                let j«: long» = (1 + 2L) * 3L;
+                let k«: List<long>» = [1 + 2L];
+                """);
+    }
+
+    @Test
+    @DisplayName("a call with too few arguments shows no names")
+    void tooFewArguments() {
+        assertHints("a = ${ spawn(3) }\nb = ${ spawn(«count:»3, «loud:»true) }");
+        assertHints(ALL, "n = 3\na = ${ spawn(n) }");
+    }
+
+    @Test
+    @DisplayName("a call of a function, method or section function that is declared twice shows no names")
+    void duplicateDeclarations() {
+        assertHints("""
+                script {
+                    fn two(a: int, b: int) -> int { a }
+                    fn two(c: int, d: int) -> int { c }
+                    impl Point { fn pair(self, a: int, b: int) -> int { a } fn pair(self, c: int, d: int) -> int { c } }
+                    impl Point { fn at(c: int, d: int) -> int { c } }
+                }
+                [door]
+                fn open(width: int, fast: bool) -> int { width }
+                fn open(size: int, slow: bool) -> int { size }
+                fn shut(width: int, fast: bool) -> int { width }
+                shut = 3
+                fn good(width: int, fast: bool) -> int { width }
+                a = ${ two(1, 2) }
+                b = ${ Point { x: 1, y: 2 }.pair(1, 2) }
+                c = ${ Point::at(1, 2).x }
+                d = ${ self.open(1, true) }
+                e = ${ self.shut(1, true) }
+                f = ${ self.good(«width:»1, «fast:»true) + spawn(«count:»3, «loud:»true) }""");
     }
 
     @Test

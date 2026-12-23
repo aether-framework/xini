@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -50,6 +51,10 @@ import java.util.Set;
  * <p>That holds for literals, closures and struct literals, for what consists of them, for a comparison, and for a name
  * or call behind the name of the type, such as {@code Mode::Fast} or {@code Point::at(1, 2)}. An empty list or map
  * does not say what it holds.
+ *
+ * <p>A calculation shows its type only when all its operands are literals of one type and the result has that type too,
+ * as in {@code 1 + 2} and {@code 5sec + 3t}. In {@code 1 + 2L} the operands have two types, and {@code 5sec / 1t} is a
+ * plain number, so a reader could guess wrong.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -70,6 +75,12 @@ final class PlainValues {
     @NotNull
     private static final Set<XiniKind> TRUTH = Set.of(XiniKind.EQ_EQ, XiniKind.BANG_EQ, XiniKind.LT, XiniKind.LT_EQ,
             XiniKind.GT, XiniKind.GT_EQ, XiniKind.AMP_AMP, XiniKind.PIPE_PIPE);
+
+    /**
+     * What {@link #literalType(ExprView)} returns for an amount with a unit.
+     */
+    @NotNull
+    private static final String AMOUNT = "amount";
 
     /**
      * Prevents construction of a static utility class.
@@ -136,8 +147,8 @@ final class PlainValues {
             }
             case final BinaryExprView binary -> {
                 final SyntaxToken operator = binary.operator();
-                yield operator != null && TRUTH.contains(XiniKind.of(operator.kind())) ? List.of()
-                        : list(binary.left(), binary.right());
+                yield operator != null && TRUTH.contains(XiniKind.of(operator.kind())) || isOfOneType(binary)
+                        ? List.of() : null;
             }
             case final TupleExprView tuple -> list(tuple.elements().toArray(ExprView[]::new));
             case final ListExprView list -> list.elements().isEmpty() ? null
@@ -159,6 +170,74 @@ final class PlainValues {
                         : null;
             }
             default -> null;
+        };
+    }
+
+    /**
+     * Reports whether a calculation has only literals of one type as operands and a result of that type.
+     *
+     * @param calculation the calculation, with the calculations inside it
+     * @return whether a reader sees its type
+     */
+    private static boolean isOfOneType(@NotNull final BinaryExprView calculation) {
+        final Deque<ExprView> open = new ArrayDeque<>();
+        open.push(calculation);
+        String common = null;
+        boolean isSum = true;
+        while (!open.isEmpty()) {
+            final ExprView part = open.pop();
+            final List<@Nullable ExprView> inner = switch (part) {
+                case final ParenExprView paren -> list(paren.inner());
+                case final PrefixExprView prefix -> list(prefix.operand());
+                case final BinaryExprView binary -> {
+                    final SyntaxToken operator = binary.operator();
+                    isSum &= operator != null && (operator.kind().equals(XiniKind.PLUS.kind())
+                            || operator.kind().equals(XiniKind.MINUS.kind()));
+                    yield list(binary.left(), binary.right());
+                }
+                default -> List.of();
+            };
+            if (inner.isEmpty()) {
+                final String type = literalType(part);
+                if (type == null || common != null && !common.equals(type)) {
+                    return false;
+                }
+                common = type;
+            }
+            for (final ExprView next : inner) {
+                if (next == null) {
+                    return false;
+                }
+                open.push(next);
+            }
+        }
+        // the quotient of two amounts is a number, and so are the factors beside one
+        return isSum || !AMOUNT.equals(common);
+    }
+
+    /**
+     * Returns what tells the type of a literal from the types of others.
+     *
+     * @param value the value
+     * @return a text that literals of one type share, or {@code null} when the value is no complete literal
+     */
+    @Nullable
+    private static String literalType(@NotNull final ExprView value) {
+        if (value instanceof TemplateExprView) {
+            return "string";
+        }
+        final LiteralExprView.Form form = value instanceof final LiteralExprView literal ? literal.form() : null;
+        return switch (form) {
+            case null -> null;
+            case INTEGER, DECIMAL -> {
+                final String text = value.syntax().text().toString().strip().toLowerCase(Locale.ROOT);
+                final char last = text.charAt(text.length() - 1);
+                // the last digit of a hexadecimal number can be a letter, but never an l
+                yield form + (Character.isLetter(last) && (last == 'l' || !text.startsWith("0x")) ? " " + last : "");
+            }
+            case DURATION, SIZE, UNIT -> AMOUNT;
+            case TRUE, FALSE -> "bool";
+            case STRING, RAW_STRING, TEXT_BLOCK, RAW_TEXT_BLOCK -> "string";
         };
     }
 

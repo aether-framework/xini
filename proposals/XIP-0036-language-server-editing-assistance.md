@@ -128,12 +128,14 @@ A hint stands only where it tells something new:
   front of literals only. The setting `xini.inlayHints.parameterNames` takes `literals`, `all` and `off`; with `all`, an
   argument whose name contains the name of the parameter (`max_count` for `count`) still shows none;
 - the inferred type after a `let` without an annotation, unless the value shows it: `let n = 3`, `let p = Point { .. }`
-  and `let m = Mode::Fast` show none, `let n = twice(3)` shows `: int`. The setting `xini.inlayHints.types` switches it;
+  and `let m = Mode::Fast` show none, `let n = twice(3)` shows `: int`. A calculation shows its type only with operands
+  of one literal type and a result of that type, so `1 + 2L` and `5sec / 1t` have a hint. The setting `xini.inlayHints.types` switches it;
 - a unit literal in the base unit of its type (`5minute` in `Ticks` shows `= 6000 t`), off unless
   `xini.inlayHints.units` is `true`.
 
-A call or a `let` with a syntax error shows none, and a file whose scripts do not run shows none in its scripts. No inlay
-hint shows a value read from a key.
+A call or a `let` with a syntax error shows none. A call shows no names when it has too few or too many arguments, or when
+its function is declared twice. The hints do not depend on `#scripts`, because the editor runs no script. No inlay hint
+shows a value read from a key.
 
 ### Hover and definition for the missing sites
 

@@ -30,6 +30,8 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
+import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -68,11 +70,16 @@ import java.util.regex.Pattern;
  * <p>A hint stands only where it tells something new. An argument that carries the name of its parameter has none, and
  * neither has a variable whose type is written or can be seen in its value. Only functions of the user show names, and
  * only those with two or more parameters beside {@code self}. A call or a {@code let} with a syntax error in it shows
- * nothing, because the arguments of a call that is not closed can belong to something else.
+ * nothing, because the arguments of a call that is not closed can belong to something else. A call shows no names
+ * either when it has too few or too many arguments, or when its function is declared more than once: it is an error
+ * already, and the names could be the wrong ones.
+ *
+ * <p>Whether a file asks to run its scripts makes no difference, because the editor never runs any.
  *
  * <h2>Cost</h2>
  * Only the scripts and values that touch the asked part are checked. Whether a place has a hint never depends on the
- * part, because each of them is read as a whole.
+ * part, because each of them is read as a whole. A file that does not ask to run its scripts needs a load of its own
+ * for them, which is opened only when the file has a script.
  *
  * <h2>Thread safety</h2>
  * One instance serves one request.
@@ -94,6 +101,12 @@ public final class InlayHints {
      */
     @NotNull
     private static final Pattern WORDS = Pattern.compile("[^\\p{L}\\p{N}]+|(?<=[\\p{Ll}\\p{N}])(?=\\p{Lu})");
+
+    /**
+     * Matches in every file with a script, and in some without: each script starts with one of these.
+     */
+    @NotNull
+    private static final Pattern SCRIPT = Pattern.compile("\\$\\{|\\b(?:script|fn|check)\\b");
 
     /**
      * The load of the request.
@@ -168,7 +181,11 @@ public final class InlayHints {
         if (settings.isOff() || LibraryDocuments.isLibraryDocument(context)) {
             return List.of();
         }
-        try (NavigationLoad load = NavigationLoad.open(context)) {
+        final boolean hasScripts = SCRIPT.matcher(context.text().asString()).find();
+        if (!hasScripts && !settings.units()) {
+            return List.of();
+        }
+        try (NavigationLoad load = hasScripts ? NavigationLoad.openForHelp(context) : NavigationLoad.open(context)) {
             return load == null ? List.of() : new InlayHints(load, settings, range).find();
         } catch (final QueryFailedException failed) {
             if (failed.getCause() instanceof final CancelledException cancelled) {
@@ -265,7 +282,7 @@ public final class InlayHints {
         final SyntaxToken callee = lastName(call);
         final List<String> parameters = callee == null ? List.of() : this.parameters(callee,
                 call instanceof MethodCallExprView);
-        if (parameters.size() < 2 || arguments.size() > parameters.size()) {
+        if (parameters.size() < 2 || arguments.size() != parameters.size()) {
             return;
         }
         for (int index = 0; index < arguments.size(); index++) {
@@ -290,14 +307,53 @@ public final class InlayHints {
         final TypeTable types = this.load.load().evaluator().get(XiniScriptQueries.TYPE_TABLE,
                 this.load.load().key());
         return switch (this.names.get(callee.range().start())) {
-            case final Site.ItemUse use -> names(types.signature(use.item()), false);
+            case final Site.ItemUse use -> this.isDeclaredTwice(use.item()) ? List.of()
+                    : names(types.signature(use.item()), false);
             case final Site.MethodName use -> {
                 final TypeTable.MethodType type = types.method(use.owner(), use.name());
-                yield type == null ? List.of() : names(type.signature(), type.hasSelf() && method);
+                yield type == null || this.isDeclaredTwice(use.owner(), type.name()) ? List.of()
+                        : names(type.signature(), type.hasSelf() && method);
             }
             case final Site.KeyRead read -> this.sectionFunctions.computeIfAbsent(read.target(), this::sectionFunction);
             case null, default -> List.of();
         };
+    }
+
+    /**
+     * Reports whether the file of an item declares its name more than once.
+     *
+     * @param item the item
+     * @return whether another value of the file has the name
+     */
+    private boolean isDeclaredTwice(@NotNull final XiniSymbol.Item item) {
+        return this.items(item).declarations().stream().map(ScriptItems.Declaration::symbol)
+                .filter(other -> other.name().equals(item.name())
+                        && other.kind().namespace() == item.kind().namespace()).limit(2).count() > 1;
+    }
+
+    /**
+     * Reports whether a type has more than one method of a name.
+     *
+     * @param owner the type
+     * @param method the normalized name of the method
+     * @return whether the implementation blocks of the type declare the name more than once
+     */
+    private boolean isDeclaredTwice(@NotNull final XiniSymbol.Item owner, @NotNull final String method) {
+        return this.items(owner).impls().stream().filter(block -> block.typeName().equals(owner.name()))
+                .flatMap(block -> block.methods().stream())
+                .filter(other -> other.name().text().equals(method)).limit(2).count() > 1;
+    }
+
+    /**
+     * Returns the declarations of the file that declares an item.
+     *
+     * @param item the item
+     * @return what the scripts of the file declare
+     */
+    @NotNull
+    private ScriptItems items(@NotNull final XiniSymbol.Item item) {
+        return this.load.load().evaluator().get(XiniScriptQueries.SCRIPT_ITEMS,
+                new FileKey(this.load.load().key(), item.file()));
     }
 
     /**
@@ -317,11 +373,11 @@ public final class InlayHints {
      * Returns the names of the parameters of a function in a section.
      *
      * @param target the path of the function
-     * @return the names, empty when no function is declared there or a parameter has no name
+     * @return the names, empty when not exactly one function is declared there or a parameter has no name
      */
     @NotNull
     private List<String> sectionFunction(@NotNull final ConfigurationTarget.Key target) {
-        final FunctionItemView item = ItemTexts.sectionFunction(this.load.load(), target);
+        final FunctionItemView item = ItemTexts.onlySectionFunction(this.load.load(), target);
         final List<String> result = new ArrayList<>();
         for (final ParamView parameter : item == null ? List.<ParamView>of() : ItemTexts.parameters(item)) {
             final SyntaxToken name = parameter.nameToken();

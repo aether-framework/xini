@@ -90,6 +90,9 @@
             <code>overridden by</code> at a key to see where.</p>
         <p><shortcut>Ctrl+.</shortcut> at a mistake lists the
             <a href="connect-an-editor-to-the-language-server.topic" anchor="quick-fixes">quick fixes</a>.</p>
+        <p>The setting <code>xini.symbols</code> defines symbols that your application sets, such as
+            <code>"DEBUG": true</code>. It decides which <code>#if</code> branches the editor shows as active and changes
+            nothing outside the editor. A <code>#define</code> in the file wins.</p>
         <p>In scripts, small gray hints show the names of parameters and the types of variables. Search the settings for
             <code>xini.inlayHints</code> to
             <a href="connect-an-editor-to-the-language-server.topic" anchor="inlay-hints">switch each kind</a>.

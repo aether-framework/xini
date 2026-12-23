@@ -147,15 +147,18 @@
                     itself, and <code>off</code> names none.</p>
             </def>
             <def title="xini.inlayHints.types">
-                <p>The type behind the name of a <code>let</code>, unless it is written or the value shows it. The default
-                    is <code>true</code>.</p>
+                <p>The type behind the name of a <code>let</code>, unless it is written or the value shows it. A
+                    calculation with literals of two types, such as <code>1 + 2L</code>, and one like
+                    <code>5sec / 1t</code>, whose result is a number, do not show it. The default is
+                    <code>true</code>.</p>
             </def>
             <def title="xini.inlayHints.units">
                 <p>The amount in the base unit behind a value with a unit, as in <code>5minute = 6000 t</code>. The
                     default is <code>false</code>.</p>
             </def>
         </deflist>
-        <p>A call that is not closed yet shows no names. A file whose scripts do not run shows no names or types.</p>
+        <p>A call shows no names while it is not closed, when it has too few or too many arguments, or when its function
+            is declared twice. The hints do not depend on <code>#scripts</code>, because the editor runs no script.</p>
     </chapter>
     <chapter title="Show the overrides of a key" id="overrides">
         <p>The Language Server Protocol has no request for this, so the server adds <code>xini/keyOverrides</code>.
