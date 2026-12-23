@@ -403,7 +403,8 @@ final class CaretScanner {
         }
         final TextRange word = this.identifier();
         if (word.start() < word.end() && isDigit(this.text.charAt(word.start()))) {
-            return this.none();
+            final int unit = this.unitStart(word);
+            return unit < 0 ? this.none() : new CaretContext.ScriptName(TextRange.of(unit, word.end()), script);
         }
         SyntaxToken before = this.left;
         while (before != null && before.range().end() > word.start()) {
@@ -412,6 +413,22 @@ final class CaretScanner {
         return before != null
                 && DECLARING.contains(this.text.substring(before.range().start(), before.range().end()))
                 ? this.none() : new CaretContext.ScriptName(word, script);
+    }
+
+    /**
+     * Finds the unit behind the digits of a number.
+     *
+     * @param word a word that starts with a digit
+     * @return the start of the unit, or -1 when the number is in another base or the caret stands in its digits
+     */
+    private int unitStart(@NotNull final TextRange word) {
+        int start = word.start();
+        while (start < word.end() && (isDigit(this.text.charAt(start)) || this.text.charAt(start) == '_')) {
+            start++;
+        }
+        final boolean based = start == word.start() + 1 && this.text.charAt(word.start()) == '0'
+                && start < word.end() && "xXbBoO".indexOf(this.text.charAt(start)) >= 0;
+        return based || this.offset < start ? -1 : start;
     }
 
     /**

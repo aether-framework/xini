@@ -123,6 +123,7 @@ final class TypeItems {
         }
         final Map<String, AnnotationNames.Meaning> own = new TreeMap<>(
                 at.own(XiniModelQueries.ANNOTATION_NAMES).meanings());
+        scripted(at, own);
         if (!ranked) {
             GENERIC.forEach(own::remove);
         }
@@ -168,6 +169,27 @@ final class TypeItems {
     }
 
     /**
+     * Adds the names of the types that the scripts of the file declare or import. The names of the annotations leave
+     * out a script block with a syntax error, which is the normal state of a block that someone is typing in.
+     *
+     * @param at the caret
+     * @param names receives the meanings of the names
+     */
+    private static void scripted(@NotNull final LoadedCaret at,
+                                 @NotNull final Map<String, AnnotationNames.Meaning> names) {
+        if (!hasScript(at, at.file().resource())) {
+            return;
+        }
+        for (final String name : types(at, at.file().resource()).keySet()) {
+            names.putIfAbsent(name, new AnnotationNames.Meaning(null, name));
+        }
+        for (final ScriptItems.UseItem use : at.own(XiniScriptQueries.SCRIPT_ITEMS).uses()) {
+            names.putIfAbsent(use.localName().text(),
+                    new AnnotationNames.Meaning(use.module().text(), use.name().text()));
+        }
+    }
+
+    /**
      * Adds the public types of a file.
      *
      * @param at the caret
@@ -201,7 +223,7 @@ final class TypeItems {
             final ItemKind kind = declaration.symbol().kind();
             if (declaration.isAccepted()
                     && (kind == ItemKind.STRUCT || kind == ItemKind.ENUM || kind == ItemKind.TYPE_ALIAS)) {
-                final String name = ItemTexts.nameOf(at.load(), declaration.symbol());
+                final String name = declaration.symbol().name().text();
                 if (name != null) {
                     types.putIfAbsent(name, new Type(name, declaration.isPublic(), switch (kind) {
                         case STRUCT -> CompletionKind.STRUCT;

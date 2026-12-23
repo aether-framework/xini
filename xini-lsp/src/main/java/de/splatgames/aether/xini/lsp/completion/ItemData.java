@@ -109,6 +109,18 @@ record ItemData(@NotNull Kind kind, @Nullable ResourceId file, @NotNull String n
         /**
          * A key of a file.
          */
-        KEY
+        KEY,
+        /**
+         * A function or constant that a script declares.
+         */
+        ITEM,
+        /**
+         * A field, method or variant, named behind the type that declares it.
+         */
+        MEMBER,
+        /**
+         * A function, method, constant or constructor of the language.
+         */
+        BUILT_IN
     }
 }

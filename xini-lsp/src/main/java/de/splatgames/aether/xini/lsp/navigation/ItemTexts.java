@@ -40,7 +40,9 @@ import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -48,9 +50,12 @@ import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
 
@@ -71,6 +76,12 @@ public final class ItemTexts {
      */
     @NotNull
     private static final Pattern BREAKS = Pattern.compile("\\s+");
+
+    /**
+     * Items that declare a type.
+     */
+    @NotNull
+    private static final Set<ItemKind> TYPES = EnumSet.of(ItemKind.STRUCT, ItemKind.ENUM, ItemKind.TYPE_ALIAS);
 
     /**
      * Prevents construction of the namespace.
@@ -229,22 +240,60 @@ public final class ItemTexts {
     public static @Unmodifiable Map<String, String> units(@NotNull final XiniEditorLoad load,
                                                           @NotNull final Declaration key) {
         final DeclaredType declared = QuantitySites.declaredType(load, key);
-        final Map<String, String> units = new LinkedHashMap<>();
         final QuantityDeclaration quantity = declared.quantity();
         final XiniType builtIn = QuantitySites.builtIn(declared.type());
         if (quantity != null && declared.type() != null
                 && declared.type().nonOptional().kind() == XiniValueKind.QUANTITY) {
-            final String base = HoverText.baseUnit(quantity);
-            for (final QuantityDeclaration.UnitSite unit : quantity.units()) {
-                units.putIfAbsent(unit.name(), Objects.requireNonNullElse(HoverText.worth(unit, base), ""));
-            }
-        } else if (builtIn != null) {
-            final UnitLiterals literals = UnitLiterals.of(builtIn);
-            for (final String unit : literals.units()) {
-                units.put(unit, Objects.requireNonNullElse(HoverText.worth(literals, unit), "1 " + unit));
-            }
+            return units(quantity);
+        }
+        return builtIn == null ? Map.of() : units(builtIn);
+    }
+
+    /**
+     * Lists the units of a quantity type.
+     *
+     * @param quantity the declaration
+     * @return what each unit is worth by the name of the unit, in the order of the declaration, or an empty text when
+     *         that is not known
+     * @throws NullPointerException if {@code quantity} is {@code null}
+     */
+    @NotNull
+    public static @Unmodifiable Map<String, String> units(@NotNull final QuantityDeclaration quantity) {
+        final Map<String, String> units = new LinkedHashMap<>();
+        final String base = HoverText.baseUnit(Objects.requireNonNull(quantity, "quantity"));
+        for (final QuantityDeclaration.UnitSite unit : quantity.units()) {
+            units.putIfAbsent(unit.name(), Objects.requireNonNullElse(HoverText.worth(unit, base), ""));
         }
         return Collections.unmodifiableMap(units);
+    }
+
+    /**
+     * Lists the units of a built-in type.
+     *
+     * @param type a duration or a size
+     * @return what each unit is worth by the name of the unit, from the largest to the smallest
+     * @throws NullPointerException if {@code type} is {@code null}
+     */
+    @NotNull
+    public static @Unmodifiable Map<String, String> units(@NotNull final XiniType type) {
+        final Map<String, String> units = new LinkedHashMap<>();
+        final UnitLiterals literals = UnitLiterals.of(Objects.requireNonNull(type, "type"));
+        for (final String unit : literals.units()) {
+            units.put(unit, Objects.requireNonNullElse(HoverText.worth(literals, unit), "1 " + unit));
+        }
+        return Collections.unmodifiableMap(units);
+    }
+
+    /**
+     * Writes a variant of an enum with what it holds.
+     *
+     * @param variant the variant
+     * @return the text, such as {@code Rgb(int, int, int)}
+     * @throws NullPointerException if {@code variant} is {@code null}
+     */
+    @NotNull
+    public static String variant(@NotNull final TypeTable.Variant variant) {
+        return Objects.requireNonNull(variant, "variant").name() + NavigationLoad.payload(variant);
     }
 
     /**
@@ -278,30 +327,21 @@ public final class ItemTexts {
     }
 
     /**
-     * Returns the name of a script item as its file declares it.
+     * Builds the documentation of what the language declares, as its hover shows it.
      *
-     * @param load the load that read the file
-     * @param item the item
-     * @return the normalized name, or {@code null} when the declaration is not found
-     * @throws NullPointerException if an argument is {@code null}
-     */
-    @Nullable
-    public static String nameOf(@NotNull final XiniEditorLoad load, @NotNull final XiniSymbol.Item item) {
-        return ScriptSites.nameOf(load, item);
-    }
-
-    /**
-     * Builds the documentation of a built-in type, as its hover shows it.
-     *
-     * @param name the name of the type
-     * @return the documentation, or {@code null} when the language has no such type
+     * @param name the name of a type or constructor, or the id of a function, method or constant
+     * @return the documentation, or {@code null} when the language has no such declaration
      * @throws NullPointerException if {@code name} is {@code null}
      */
     @Nullable
     public static Markup builtInDocumentation(@NotNull final String name) {
-        final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(
-                Objects.requireNonNull(name, "name"));
-        final String hover = declaration == null ? null : NavigationLoad.libraryHover(declaration, 0);
+        final BuiltinSignatures standard = BuiltinSignatures.standard();
+        final BuiltinSignature signature = standard.find(Objects.requireNonNull(name, "name"));
+        final BuiltinDeclaration type = standard.typeDeclaration(name);
+        final BuiltinDeclaration declaration = signature != null ? signature.declaration()
+                : type != null ? type : standard.constructorDeclaration(name);
+        final String hover = declaration == null ? null
+                : NavigationLoad.libraryHover(declaration, signature == null ? 0 : signature.minor());
         return hover == null ? null : Markup.markdown(hover);
     }
 
@@ -348,29 +388,139 @@ public final class ItemTexts {
     @Nullable
     public static Markup typeDocumentation(@NotNull final FeatureContext context, @NotNull final ResourceId file,
                                            @NotNull final String name) {
-        Objects.requireNonNull(file, "file");
         Objects.requireNonNull(name, "name");
-        try (NavigationLoad load = NavigationLoad.open(context)) {
-            if (load == null || load.load().graph().find(file) == null) {
+        try (NavigationLoad load = open(context, file)) {
+            if (load == null) {
                 return null;
             }
-            final FileKey key = new FileKey(load.load().key(), file);
-            final QuantityDeclaration quantity =
-                    load.load().evaluator().get(XiniModelQueries.QUANTITY_TYPES, key).find(name);
+            final QuantityDeclaration quantity = load.load().evaluator().get(XiniModelQueries.QUANTITY_TYPES,
+                    new FileKey(load.load().key(), file)).find(name);
             if (quantity != null) {
                 final Integer line = load.line(file, quantity.nameSpan());
                 return new DocView(load).declaration(line == null ? null : HoverText.quantity(quantity, line), file,
                         quantity.nameSpan(), false);
             }
-            for (final ScriptItems.Declaration declaration
-                    : load.load().evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, key).declarations()) {
-                final XiniSymbol.Item item = declaration.symbol();
-                if ((item.kind() == ItemKind.STRUCT || item.kind() == ItemKind.ENUM
-                        || item.kind() == ItemKind.TYPE_ALIAS) && name.equals(ScriptSites.nameOf(load.load(), item))) {
-                    return new DocView(load).item(load.itemHover(item), file, declaration.nameSpan());
+            return declared(load, file, name, TYPES);
+        }
+    }
+
+    /**
+     * Builds the documentation of a function or constant that a script declares, as its hover shows it.
+     *
+     * @param context the context of the request
+     * @param file the declaring file
+     * @param name the name of the item
+     * @return the documentation, or {@code null} when the load no longer has the item
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static Markup itemDocumentation(@NotNull final FeatureContext context, @NotNull final ResourceId file,
+                                           @NotNull final String name) {
+        Objects.requireNonNull(name, "name");
+        try (NavigationLoad load = open(context, file)) {
+            return load == null ? null
+                    : declared(load, file, name, EnumSet.of(ItemKind.FN, ItemKind.CONST, ItemKind.EXTERN_FN));
+        }
+    }
+
+    /**
+     * Builds the documentation of a field, method or variant, as its hover shows it.
+     *
+     * @param context the context of the request
+     * @param file the file that declares the type
+     * @param path the name of the type and the name of the member with {@code ::} between them
+     * @return the documentation, or {@code null} when the load no longer has the member
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static Markup memberDocumentation(@NotNull final FeatureContext context, @NotNull final ResourceId file,
+                                             @NotNull final String path) {
+        final int separator = Objects.requireNonNull(path, "path").indexOf("::");
+        if (separator < 0) {
+            return null;
+        }
+        final String name = path.substring(separator + 2);
+        try (NavigationLoad load = open(context, file)) {
+            final ScriptItems.Declaration owner = load == null ? null
+                    : find(load, file, path.substring(0, separator), TYPES);
+            if (owner == null) {
+                return null;
+            }
+            for (final Site site : List.of(
+                    new Site.FieldName(owner.symbol(), null, name, false, false, false, null, owner.nameSpan(), file),
+                    new Site.MethodName(owner.symbol(), name, true, false, owner.nameSpan(), file),
+                    new Site.VariantName(owner.symbol(), name, false, owner.nameSpan(), file))) {
+                final Site declared = load.declared(site);
+                final String hover = declared == null ? null : switch (site) {
+                    case final Site.FieldName field -> load.fieldHover(field);
+                    case final Site.MethodName method -> load.methodHover(method);
+                    case final Site.VariantName variant -> load.variantHover(variant);
+                    default -> null;
+                };
+                if (hover != null) {
+                    return new DocView(load).item(hover, file, declared.span());
                 }
             }
             return null;
         }
+    }
+
+    /**
+     * Opens the load of a request when it holds a file.
+     *
+     * @param context the context of the request
+     * @param file the file
+     * @return the load, or {@code null} when it has no such file
+     */
+    @Nullable
+    private static NavigationLoad open(@NotNull final FeatureContext context, @NotNull final ResourceId file) {
+        Objects.requireNonNull(file, "file");
+        final NavigationLoad load = NavigationLoad.open(context);
+        if (load != null && load.load().graph().find(file) == null) {
+            load.close();
+            return null;
+        }
+        return load;
+    }
+
+    /**
+     * Builds the documentation of an item.
+     *
+     * @param load the open load
+     * @param file the declaring file
+     * @param name the name of the item
+     * @param kinds the kinds that count
+     * @return the documentation, or {@code null} when the file declares no such item
+     */
+    @Nullable
+    private static Markup declared(@NotNull final NavigationLoad load, @NotNull final ResourceId file,
+                                   @NotNull final String name, @NotNull final Set<ItemKind> kinds) {
+        final ScriptItems.Declaration declaration = find(load, file, name, kinds);
+        return declaration == null ? null
+                : new DocView(load).item(load.itemHover(declaration.symbol()), file, declaration.nameSpan());
+    }
+
+    /**
+     * Finds an item of a file.
+     *
+     * @param load the open load
+     * @param file the file
+     * @param name the name of the item
+     * @param kinds the kinds that count
+     * @return the first declaration, or {@code null}
+     */
+    @Nullable
+    private static ScriptItems.Declaration find(@NotNull final NavigationLoad load, @NotNull final ResourceId file,
+                                                @NotNull final String name, @NotNull final Set<ItemKind> kinds) {
+        for (final ScriptItems.Declaration declaration : load.load().evaluator().get(XiniScriptQueries.SCRIPT_ITEMS,
+                new FileKey(load.load().key(), file)).declarations()) {
+            if (kinds.contains(declaration.symbol().kind())
+                    && name.equals(declaration.symbol().name().text())) {
+                return declaration;
+            }
+        }
+        return null;
     }
 }

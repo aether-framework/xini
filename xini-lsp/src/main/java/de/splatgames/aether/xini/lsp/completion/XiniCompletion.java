@@ -93,7 +93,7 @@ public enum XiniCompletion implements CompletionProvider {
             case final CaretContext.DirectiveArgument argument -> list(caret, FixedItems.argument(argument));
             case final CaretContext.Constant constant -> list(caret, FixedItems.constants());
             case final CaretContext.IncludePath path -> IncludePathItems.complete(context, offset, path);
-            case final CaretContext.ScriptName name -> ScriptItemsSource.complete(context, offset, name);
+            case final CaretContext.ScriptName name -> loaded(context, offset, caret);
             case final CaretContext.ItemModifier item -> list(caret, FixedItems.modifiers(item.written()));
             case final CaretContext.Symbol symbol -> loaded(context, offset, caret);
             case final CaretContext.SectionName section -> loaded(context, offset, caret);
@@ -127,6 +127,11 @@ public enum XiniCompletion implements CompletionProvider {
                 case TYPE -> item.file() == null ? null
                         : ItemTexts.typeDocumentation(context, item.file(), item.name());
                 case KEY -> KeyItems.documentation(context, item);
+                case BUILT_IN -> ItemTexts.builtInDocumentation(item.name());
+                case ITEM -> item.file() == null ? null
+                        : ItemTexts.itemDocumentation(context, item.file(), item.name());
+                case MEMBER -> item.file() == null ? null
+                        : ItemTexts.memberDocumentation(context, item.file(), item.name());
             };
             return documentation == null ? null : CompletionDetails.of().withDocumentation(documentation);
         } catch (final QueryFailedException failed) {
@@ -172,6 +177,7 @@ public enum XiniCompletion implements CompletionProvider {
             case final CaretContext.KeyStart key -> KeyItems.items(at, key);
             case final CaretContext.TypeName type -> TypeItems.items(at, type);
             case final CaretContext.UnitName unit -> at == null ? List.of() : UnitItems.items(at, unit);
+            case final CaretContext.ScriptName name -> at == null ? List.of() : ScriptItemsSource.items(at, name);
             default -> List.of();
         };
     }

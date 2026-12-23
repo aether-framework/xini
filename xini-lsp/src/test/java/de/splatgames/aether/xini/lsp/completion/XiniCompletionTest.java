@@ -477,7 +477,9 @@ final class XiniCompletionTest {
             script { let a = "x<!> \\{a}"; }         | None
             script { let a = "x \\{a} no<!>"; }      | None
             script { let a = "x"<!>; }               | None
-            script { let a = 12<!>; }                | None
+            script { let a = 12<!>; }                | ScriptName
+            script { let a = 1<!>2; }                | None
+            script { let a = 0x1<!>; }               | None
             script { let na<!>me = 1; }              | None
             script { let mut <!> }                   | None
             script { struct S<!> }                   | None

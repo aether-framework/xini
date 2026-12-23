@@ -896,7 +896,7 @@ final class NavigationLoad implements AutoCloseable {
      * @return the empty text, the types in parentheses or the fields in braces
      */
     @NotNull
-    private static String payload(@NotNull final TypeTable.Variant variant) {
+    static String payload(@NotNull final TypeTable.Variant variant) {
         final List<String> parts = new ArrayList<>();
         for (final TypeTable.Field field : variant.fields()) {
             parts.add(variant.form() == TypeTable.Form.STRUCT ? field.name() + ": " + field.type().name()
