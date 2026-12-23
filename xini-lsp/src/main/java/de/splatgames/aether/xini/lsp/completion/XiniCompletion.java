@@ -168,7 +168,7 @@ public enum XiniCompletion implements CompletionProvider {
     @NotNull
     private static CompletionList loaded(@NotNull final FeatureContext context, final int offset,
                                          @NotNull final CaretContext caret) {
-        try (XiniEditorLoad load = XiniEditorLoad.openForHelp(context)) {
+        try (XiniEditorLoad load = load(context, caret)) {
             final LoadedCaret at = LoadedCaret.of(context, load, offset);
             if (at != null) {
                 return list(caret, items(caret, at));
@@ -177,6 +177,24 @@ public enum XiniCompletion implements CompletionProvider {
             rethrowCancelled(context, failed);
         }
         return list(caret, items(caret, null));
+    }
+
+    /**
+     * Opens the load that answers a context. Keys, sections, names of the configuration and units are those of the
+     * document as written. What can be declared in a script needs the load that reads every script.
+     *
+     * @param context the context of the request
+     * @param caret what may stand at the caret
+     * @return the load
+     * @since 0.2.0
+     */
+    @NotNull
+    private static XiniEditorLoad load(@NotNull final FeatureContext context, @NotNull final CaretContext caret) {
+        return switch (caret) {
+            case final CaretContext.ScriptName _, final CaretContext.TypeName _, final CaretContext.Variant _ ->
+                    XiniEditorLoad.openForHelp(context);
+            default -> XiniEditorLoad.openShared(context, context.path());
+        };
     }
 
     /**

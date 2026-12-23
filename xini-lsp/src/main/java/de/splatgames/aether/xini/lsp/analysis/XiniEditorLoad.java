@@ -197,8 +197,9 @@ public final class XiniEditorLoad implements AutoCloseable {
      *
      * <p>Such help does not depend on whether a file asks to run its scripts, because the editor never runs any. For a
      * document that runs its scripts this is the load of {@link #openShared(FeatureContext, VfsPath)}. For any other,
-     * it is a second load whose files are all read as if they ran theirs. It tells nothing about what is wrong, and it
-     * is closed like any other.
+     * it is another load whose files are all read as if they ran theirs. It tells nothing about what is wrong, and it
+     * is closed like any other. A document without the word {@code #scripts} asks for none, so the load as written is
+     * not opened for it.
      *
      * @param context feature context of the running provider call
      * @return a load, valid until it is closed; empty when the document does not resolve
@@ -209,12 +210,16 @@ public final class XiniEditorLoad implements AutoCloseable {
      */
     @NotNull
     public static XiniEditorLoad openForHelp(@NotNull final FeatureContext context) {
-        final XiniEditorLoad written = openShared(context, Objects.requireNonNull(context, "context").path());
-        final FileKey root = written.isLoaded() ? written.rootFile() : null;
-        if (root == null || written.evaluator().get(XiniModelQueries.SCRIPT_MODE, root).runsScripts()) {
-            return written;
+        Objects.requireNonNull(context, "context");
+        // only the directive can make a file run its scripts, and asking a load costs as much as using it
+        if (context.text().asString().contains("#scripts")) {
+            final XiniEditorLoad written = openShared(context, context.path());
+            final FileKey root = written.isLoaded() ? written.rootFile() : null;
+            if (root == null || written.evaluator().get(XiniModelQueries.SCRIPT_MODE, root).runsScripts()) {
+                return written;
+            }
+            written.close();
         }
-        written.close();
         final LoadCache cache = LoadCache.of(context);
         return new XiniEditorLoad(context, cache.take(context, context.path(), true), cache);
     }
