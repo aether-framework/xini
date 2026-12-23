@@ -22,8 +22,11 @@ import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUiKind;
 import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.CommonDataKeys;
+import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.impl.PresentationFactory;
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.actionSystem.impl.Utils;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
@@ -72,6 +75,13 @@ final class NavigationStateChecks {
             List.of("Weight", "kg", "LIMIT", "Name", "Fast", "speed", "once", "port", "server", "host");
 
     /**
+     * Names in {@link #TEXT} that are declared and used in the script. A bracket that is never closed takes the rest of
+     * the file into the script, so only these are known then.
+     */
+    @NotNull
+    private static final List<String> INNER = List.of("LIMIT", "Name", "Fast", "speed");
+
+    /**
      * Check that counts the failures.
      */
     @NotNull
@@ -110,9 +120,11 @@ final class NavigationStateChecks {
      */
     void check() throws Exception {
         this.checkMenu();
-        this.checkText("changed", "");
-        this.checkText("lone", "    {\n");
-        this.checkText("unfinished", "    fn test(total: int) -> int {\n");
+        this.checkText("changed", "", NAMES);
+        this.checkText("unvalued", "    const LATER: int = \n", NAMES);
+        this.checkText("bodiless", "    fn later(total: int)\n", NAMES);
+        this.checkText("lone", "    {\n", INNER);
+        this.checkText("unfinished", "    fn later(total: int) -> int {\n", INNER);
         this.checkStart();
     }
 
@@ -121,13 +133,15 @@ final class NavigationStateChecks {
      *
      * @param name name of the file without its extension
      * @param mistake text at the end of the script
+     * @param names names to follow
      * @throws Exception if the IDE cannot answer
      */
-    private void checkText(@NotNull final String name, @NotNull final String mistake) throws Exception {
+    private void checkText(@NotNull final String name, @NotNull final String mistake,
+                           @NotNull final List<String> names) throws Exception {
         final String marked = TEXT.formatted(mistake);
         final Editor editor = this.uses.open(name + ".xini", marked.replace("@", ""));
         int moved = 0;
-        for (final String declared : NAMES) {
+        for (final String declared : names) {
             final int from = place(marked, marked.indexOf("@" + declared));
             final int to = place(marked, marked.lastIndexOf("@" + declared));
             for (final boolean forth : new boolean[] {true, false}) {
@@ -226,15 +240,14 @@ final class NavigationStateChecks {
         ApplicationManager.getApplication().invokeAndWait(() -> {
             editor.getCaretModel().moveToOffset(place(marked, marked.indexOf("@once")) + 1);
             final ActionManager actions = ActionManager.getInstance();
-            LibraryIdeCheck.say("PROBE " + DataManager.getInstance().getDataContext(editor.getContentComponent())
-                    .getData(com.intellij.openapi.actionSystem.CommonDataKeys.PSI_FILE));
+            // The project comes from the window, which an IDE without a screen does not have.
+            final DataContext context = SimpleDataContext.builder()
+                    .setParent(DataManager.getInstance().getDataContext(editor.getContentComponent()))
+                    .add(CommonDataKeys.PROJECT, this.project).build();
             for (final String group : List.of("EditorPopupMenu.GoTo", "EditorPopupMenu1.FindRefactor")) {
                 final PresentationFactory shown = new PresentationFactory();
                 for (final AnAction action : Utils.expandActionGroup((ActionGroup) actions.getAction(group), shown,
-                        DataManager.getInstance().getDataContext(editor.getContentComponent()),
-                        ActionPlaces.EDITOR_POPUP, ActionUiKind.POPUP)) {
-                    LibraryIdeCheck.say("PROBE " + group + " " + action.getClass().getName() + " "
-                            + actions.getId(action) + " " + shown.getPresentation(action));
+                        context, ActionPlaces.EDITOR_POPUP, ActionUiKind.POPUP)) {
                     if (shown.getPresentation(action).isEnabledAndVisible()) {
                         offered.add(String.valueOf(actions.getId(action)));
                     }
