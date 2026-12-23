@@ -539,6 +539,18 @@ final class CaretScanner {
         if (wordEnd == hash + 1 && this.skipBlank(wordEnd) < this.end || this.inStatementAbove()) {
             return this.none();
         }
+        final Above above = this.above();
+        return new CaretContext.DirectiveName(TextRange.of(hash, wordEnd), above.header(), this.isFirstLine(),
+                above.module(), above.scripts());
+    }
+
+    /**
+     * Reads the lines around the caret's line that tell where a directive stands.
+     *
+     * @return whether no line above holds anything but directives, and which directives the header has
+     */
+    @NotNull
+    private Above above() {
         boolean header = true;
         boolean module = false;
         boolean scripts = false;
@@ -549,7 +561,8 @@ final class CaretScanner {
                 this.cancellation.checkCancelled();
             }
             final int at = token.range().start();
-            if (at >= this.start && at <= this.end || !this.startsLine(at)) {
+            if (at >= this.start && at <= this.end || token.kind().isTrivia() || token.kind().isComment()
+                    || token.kind().isDocComment() || !this.startsLine(at)) {
                 continue;
             }
             if (this.text.charAt(at) != '#') {
@@ -563,7 +576,7 @@ final class CaretScanner {
                 scripts |= XiniKind.of(token.kind()) == XiniKind.KW_SCRIPTS;
             }
         }
-        return new CaretContext.DirectiveName(TextRange.of(hash, wordEnd), header, this.isFirstLine(), module, scripts);
+        return new Above(header, module, scripts);
     }
 
     /**
@@ -626,7 +639,7 @@ final class CaretScanner {
         final int nameEnd = this.directiveEnd(hash);
         final String name = this.text.substring(hash, nameEnd);
         if (name.equals("#include") || name.equals("#include?")) {
-            return this.includePath(nameEnd);
+            return this.above().header() ? this.includePath(nameEnd) : this.none();
         }
         if (this.inComment()) {
             return this.none();
@@ -1059,7 +1072,7 @@ final class CaretScanner {
         }
         final char start = this.text.charAt(this.skipBlank(from));
         final SyntaxNode entry = isDigit(this.text.charAt(before - 1)) && !isLetter(start) ? this.entry() : null;
-        return entry == null ? this.none() : new CaretContext.UnitName(word, entry);
+        return entry == null ? this.none() : new CaretContext.UnitName(TextRange.of(before, last), entry);
     }
 
     /**
@@ -1252,5 +1265,17 @@ final class CaretScanner {
      */
     private static boolean isWord(final int point) {
         return point == '.' || Character.isUnicodeIdentifierPart(point);
+    }
+
+    /**
+     * What the lines around a directive tell about it.
+     *
+     * @param header whether the line belongs to the header
+     * @param module whether the header names the module
+     * @param scripts whether the header asks for scripts
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Above(boolean header, boolean module, boolean scripts) {
     }
 }

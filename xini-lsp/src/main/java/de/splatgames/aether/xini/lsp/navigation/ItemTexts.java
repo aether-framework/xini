@@ -38,6 +38,7 @@ import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
+import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -310,6 +311,28 @@ public final class ItemTexts {
     @NotNull
     public static String variant(@NotNull final TypeTable.Variant variant) {
         return Objects.requireNonNull(variant, "variant").name() + NavigationLoad.payload(variant);
+    }
+
+    /**
+     * Reports whether the declared type of a key takes a literal as its value.
+     *
+     * @param load the load of the key
+     * @param key the key
+     * @param literal the text that would be the value
+     * @return whether the key has a quantity type, or a built-in type with units, and the literal is a value of it
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public static boolean takes(@NotNull final XiniEditorLoad load, @NotNull final Declaration key,
+                                @NotNull final String literal) {
+        final DeclaredType declared = QuantitySites.declaredType(load, key);
+        final XiniType type = declared.quantity() != null && declared.type() != null
+                ? declared.type().nonOptional() : QuantitySites.builtIn(declared.type());
+        if (type == null) {
+            return false;
+        }
+        final XiniValue classified = LiteralClassifier.classify(literal).value();
+        final XiniValue value = classified == null ? new XiniValue.Text(literal, XiniType.STRING, literal) : classified;
+        return LiteralClassifier.conform(value, type).conforms();
     }
 
     /**

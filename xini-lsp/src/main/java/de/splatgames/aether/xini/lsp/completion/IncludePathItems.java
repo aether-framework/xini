@@ -50,7 +50,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.LongSupplier;
 
 /**
@@ -69,7 +73,8 @@ import java.util.function.LongSupplier;
 final class IncludePathItems {
 
     /**
-     * Largest number of names read from the folder.
+     * Largest number of names kept that start with what is typed. Other names are read but not kept beyond what tells
+     * that the folder is larger than {@link #MAX_ENTRIES}.
      */
     static final int MAX_NAMES = 20_000;
 
@@ -85,17 +90,22 @@ final class IncludePathItems {
     static final long MAX_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
 
     /**
+     * Longest time that a request waits for the disk. A drive that hangs does not answer in any time, and the bounds
+     * above are only looked at between two accesses.
+     */
+    private static final long MAX_WAIT_NANOS = TimeUnit.SECONDS.toNanos(2);
+
+    /**
+     * How many listings may be under way, those included that hang on a disk and that no request waits for any more.
+     */
+    private static final Semaphore LISTINGS = new Semaphore(4);
+
+    /**
      * The order inside one group of items.
      */
     @NotNull
     private static final Comparator<String> BY_NAME =
             String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder());
-
-    /**
-     * Context of the request.
-     */
-    @NotNull
-    private final FeatureContext context;
 
     /**
      * Token of the request.
@@ -128,11 +138,6 @@ final class IncludePathItems {
     private final Path base;
 
     /**
-     * The caret.
-     */
-    private final int offset;
-
-    /**
      * Path before the caret as written, with its last slash, or empty.
      */
     @NotNull
@@ -148,6 +153,24 @@ final class IncludePathItems {
      */
     @NotNull
     private final String typed;
+
+    /**
+     * Folders that a path may lead into.
+     */
+    @NotNull
+    private final List<Path> roots;
+
+    /**
+     * Files of the open documents.
+     */
+    @NotNull
+    private final List<Path> open = new ArrayList<>();
+
+    /**
+     * Files that the other include lines of the document name.
+     */
+    @NotNull
+    private final Set<Path> included;
 
     /**
      * Whether something was left out because of a bound.
@@ -173,16 +196,24 @@ final class IncludePathItems {
                              @NotNull final Path document,
                              @NotNull final Path base) {
         final String text = context.text().asString();
-        this.context = context;
         this.cancellation = context.cancellation();
         this.disk = disk;
         this.clock = clock;
         this.document = document;
         this.base = base;
-        this.offset = offset;
         this.written = caret.directory();
         this.quote = text.charAt(caret.word().start() - this.written.length() - 1);
         this.typed = text.substring(caret.word().start(), offset);
+        this.roots = roots(context, base);
+        final Analysis analysis = context.analysis();
+        for (final FileId id : analysis.openFiles()) {
+            context.cancellation().checkCancelled();
+            final Path file = analysis.path(id).resource().toPath();
+            if (file != null) {
+                this.open.add(file);
+            }
+        }
+        this.included = this.included(context, offset);
     }
 
     /**
@@ -191,7 +222,7 @@ final class IncludePathItems {
      * @param context the context of the request
      * @param offset the caret
      * @param caret what stands around the caret
-     * @return folders with a slash at their end, then files, then the files that the document includes already
+     * @return folders with a slash at their end, then the files that the document does not include yet
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
@@ -228,10 +259,59 @@ final class IncludePathItems {
         final boolean inside = end < context.text().length() && context.text().charAt(end) == '/';
         final TextRange range = inside ? TextRange.of(caret.word().start(), end + 1) : caret.word();
         final IncludePathItems search = new IncludePathItems(context, offset, caret, disk, clock, document, base);
-        try {
-            return CompletionList.of(range, search.items(!inside)).withIncomplete(search.cut);
-        } catch (final IOException | SecurityException | InvalidPathException unreadable) {
-            return CompletionList.of(range, List.of());
+        return search.listed(range, !inside);
+    }
+
+    /**
+     * Runs the listing on a thread of its own and waits for it no longer than {@link #MAX_WAIT_NANOS}, because a call
+     * to a drive that hangs can neither be bounded nor interrupted. The thread is a platform thread, so that a hanging
+     * call holds no carrier of the server's virtual threads.
+     *
+     * @param range the range that an item replaces
+     * @param files whether files are wanted beside folders
+     * @return the answer, empty and incomplete when the disk does not answer in time
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @throws IllegalStateException if the listing fails for a reason that no caller expects
+     */
+    @NotNull
+    private CompletionList listed(@NotNull final TextRange range, final boolean files) {
+        final CompletionList none = CompletionList.of(range, List.of());
+        if (!LISTINGS.tryAcquire()) {
+            return none.withIncomplete(true);
+        }
+        final FutureTask<List<CompletionItem>> listing = new FutureTask<>(() -> this.items(files));
+        Thread.ofPlatform().daemon().name("xini-include-paths").start(() -> {
+            try {
+                listing.run();
+            } finally {
+                LISTINGS.release();
+            }
+        });
+        final long start = System.nanoTime();
+        while (true) {
+            this.cancellation.checkCancelled();
+            try {
+                return CompletionList.of(range, listing.get(10, TimeUnit.MILLISECONDS)).withIncomplete(this.cut);
+            } catch (final TimeoutException waiting) {
+                if (System.nanoTime() - start > MAX_WAIT_NANOS) {
+                    return none.withIncomplete(true);
+                }
+            } catch (final ExecutionException failed) {
+                if (failed.getCause() instanceof final Error error) {
+                    throw error;
+                }
+                if (failed.getCause() instanceof IOException || failed.getCause() instanceof SecurityException
+                        || failed.getCause() instanceof InvalidPathException) {
+                    return none;
+                }
+                if (failed.getCause() instanceof final RuntimeException broken) {
+                    throw broken;
+                }
+                throw new IllegalStateException(failed.getCause());
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return none.withIncomplete(true);
+            }
         }
     }
 
@@ -246,12 +326,13 @@ final class IncludePathItems {
     private List<CompletionItem> items(final boolean files) throws IOException {
         final Path folder = this.written.isEmpty() ? this.base
                 : this.target(this.written.substring(0, this.written.length() - 1));
-        final List<Path> roots = this.roots();
-        if (folder == null || !isInside(folder, roots)) {
+        // A folder that leaves the workspace by its spelling is not looked at. Where the document itself is not
+        // spelled below a workspace folder, a link is in the way, and only the real paths tell.
+        if (folder == null || !isInside(folder, this.roots) && isInside(this.base, this.roots)) {
             return List.of();
         }
         final List<Path> realRoots = new ArrayList<>();
-        for (final Path root : roots) {
+        for (final Path root : this.roots) {
             try {
                 realRoots.add(this.disk.real(root));
             } catch (final IOException missing) {
@@ -259,7 +340,7 @@ final class IncludePathItems {
             }
         }
         final Path real = this.real(folder);
-        if (real != null && !isInside(real, realRoots)) {
+        if (real != null ? !isInside(real, realRoots) : !isInside(folder, this.roots)) {
             return List.of();
         }
         final Map<String, Boolean> entries = new HashMap<>();
@@ -276,13 +357,15 @@ final class IncludePathItems {
     /**
      * Returns the folders that a path may lead into.
      *
+     * @param context the context of the request
+     * @param base the folder of the document
      * @return the workspace folders on the disk, or the folder of the document when the editor has no workspace
      */
     @NotNull
-    private List<Path> roots() {
-        final List<VfsPath> folders = this.context.folders();
+    private static List<Path> roots(@NotNull final FeatureContext context, @NotNull final Path base) {
+        final List<VfsPath> folders = context.folders();
         if (folders.isEmpty()) {
-            return List.of(this.base);
+            return List.of(base);
         }
         final List<Path> roots = new ArrayList<>();
         for (final VfsPath folder : folders) {
@@ -351,7 +434,7 @@ final class IncludePathItems {
         List<String> names = this.names(folder);
         if (names.size() > MAX_ENTRIES) {
             this.cut = true;
-            names.removeIf(name -> !name.regionMatches(true, 0, this.typed, 0, this.typed.length()));
+            names.removeIf(name -> !this.isTyped(name));
             names.sort(BY_NAME);
             names = names.subList(0, Math.min(names.size(), MAX_ENTRIES));
         }
@@ -381,23 +464,46 @@ final class IncludePathItems {
     private List<String> names(@NotNull final Path folder) throws IOException {
         final List<String> names = new ArrayList<>();
         final long start = this.clock.getAsLong();
-        int read = 0;
+        int matching = 0;
+        int others = 0;
         try (DirectoryStream<Path> children = this.disk.children(folder)) {
             for (final Path child : children) {
                 this.cancellation.checkCancelled();
-                if (++read > MAX_NAMES || this.clock.getAsLong() - start > MAX_NANOS) {
+                if (this.clock.getAsLong() - start > MAX_NANOS) {
                     this.cut = true;
                     break;
                 }
                 final String name = String.valueOf(child.getFileName());
-                if (this.isWritable(name)) {
-                    names.add(name);
+                if (!this.isWritable(name)) {
+                    continue;
                 }
+                if (!this.isTyped(name)) {
+                    if (others <= MAX_ENTRIES) {
+                        others++;
+                        names.add(name);
+                    }
+                    continue;
+                }
+                if (++matching > MAX_NAMES) {
+                    this.cut = true;
+                    break;
+                }
+                names.add(name);
             }
         } catch (final DirectoryIteratorException broken) {
             throw broken.getCause();
         }
         return names;
+    }
+
+    /**
+     * Returns whether a name starts with what is typed, without regard to case.
+     *
+     * @param name the name of a file or folder
+     * @return whether it does
+     */
+    private boolean isTyped(@NotNull final String name) {
+        return name.regionMatches(true, 0, this.typed, 0, this.typed.length());
     }
 
     /**
@@ -459,11 +565,9 @@ final class IncludePathItems {
      */
     private void addOpen(@NotNull final Path folder, @Nullable final Path real, @NotNull final List<Path> roots,
                          @NotNull final Map<String, Boolean> entries) {
-        final Analysis analysis = this.context.analysis();
-        for (final FileId id : analysis.openFiles()) {
+        for (final Path file : this.open) {
             this.cancellation.checkCancelled();
-            final Path file = analysis.path(id).resource().toPath();
-            final Path from = file == null ? null : file.startsWith(folder) ? folder
+            final Path from = file.startsWith(folder) ? folder
                     : real != null && file.startsWith(real) ? real : null;
             if (from == null || file.getNameCount() == from.getNameCount()
                     || !IncludingFiles.isConfigurationName(String.valueOf(file.getFileName()))) {
@@ -484,53 +588,52 @@ final class IncludePathItems {
     }
 
     /**
-     * Builds the items.
+     * Builds the items. A file that another include line names already is left out, because including it twice is
+     * reported.
      *
      * @param folder the folder as written
      * @param entries the names and whether each is a folder
      * @param files whether files are wanted beside folders
-     * @return folders, then files, then files that the document includes already, each group by name
+     * @return folders, then files, each group by name
      */
     @NotNull
     private List<CompletionItem> ordered(@NotNull final Path folder, @NotNull final Map<String, Boolean> entries,
                                          final boolean files) {
-        final Set<Path> included = files ? this.included() : Set.of();
         final List<String> folders = new ArrayList<>();
         final List<String> fresh = new ArrayList<>();
-        final List<String> used = new ArrayList<>();
         entries.forEach((name, isFolder) -> {
             if (isFolder) {
                 folders.add(name);
-            } else if (files) {
-                (included.contains(folder.resolve(name)) ? used : fresh).add(name);
+            } else if (files && !this.included.contains(folder.resolve(name))) {
+                fresh.add(name);
             }
         });
         final List<CompletionItem> items = new ArrayList<>(entries.size());
         folders.sort(BY_NAME);
         folders.forEach(name -> items.add(CompletionItem.of(name + '/', CompletionKind.FOLDER)));
-        for (final List<String> group : List.of(fresh, used)) {
-            group.sort(BY_NAME);
-            group.forEach(name -> items.add(CompletionItem.of(name, CompletionKind.FILE)));
-        }
+        fresh.sort(BY_NAME);
+        fresh.forEach(name -> items.add(CompletionItem.of(name, CompletionKind.FILE)));
         return items;
     }
 
     /**
      * Collects the files that the header of the document names in its other include lines.
      *
+     * @param context the context of the request
+     * @param offset the caret, whose own include line does not count
      * @return the paths as written, resolved against the folder of the document
      */
     @NotNull
-    private Set<Path> included() {
+    private Set<Path> included(@NotNull final FeatureContext context, final int offset) {
         final Set<Path> included = new HashSet<>();
-        final SyntaxNode header = this.context.syntax().tree().root().child(XiniKind.HEADER.kind());
+        final SyntaxNode header = context.syntax().tree().root().child(XiniKind.HEADER.kind());
         if (header == null) {
             return included;
         }
         for (final SyntaxNode node : header.descendants()) {
-            this.cancellation.checkCancelled();
+            context.cancellation().checkCancelled();
             if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())
-                    || node.range().start() <= this.offset && this.offset <= node.range().end()) {
+                    || node.range().start() <= offset && offset <= node.range().end()) {
                 continue;
             }
             final String path = IncludingFiles.writtenPath(new IncludeDirectiveView(node));

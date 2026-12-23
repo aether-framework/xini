@@ -1,0 +1,3 @@
+deny	KEYWORD	no script runs, and its text is not kept
+text	KEYWORD	no script runs, but the host can read its text
+allow	KEYWORD	scripts run when the host allows it too

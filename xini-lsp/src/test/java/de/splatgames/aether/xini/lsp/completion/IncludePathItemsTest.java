@@ -24,7 +24,9 @@ import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
+import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -45,6 +47,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
@@ -127,12 +130,14 @@ final class IncludePathItemsTest {
     }
 
     @Test
-    @DisplayName("files that another line includes already come last")
+    @DisplayName("files that another line includes already are not offered")
     void includedFiles() {
         assertThat(this.labels("#include 'b.xini'\n#include '<|>'\n#include? \"./conf/db.xini\""))
-                .containsExactly("Assets/", "conf/", "z.ini/", "B2.INI", "b.xini");
-        assertThat(this.labels("#include 'conf/../b.xini'\n#include 'b<|>.xini'\n")).endsWith("B2.INI", "b.xini");
-        assertThat(this.labels("#include 'b<|>.xini'\n#include 'B2.INI'")).endsWith("b.xini", "B2.INI");
+                .containsExactly("Assets/", "conf/", "z.ini/", "B2.INI");
+        assertThat(this.labels("#include 'conf/../b.xini'\n#include 'b<|>.xini'\n")).endsWith("B2.INI")
+                .doesNotContain("b.xini");
+        assertThat(this.labels("#include 'b<|>.xini'\n#include 'B2.INI'")).endsWith("b.xini")
+                .doesNotContain("B2.INI");
     }
 
     @ParameterizedTest
@@ -212,6 +217,93 @@ final class IncludePathItemsTest {
     }
 
     @Test
+    @DisplayName("a workspace folder and a document that spell one folder differently, one through a link")
+    void linkedOneSide() throws IOException {
+        this.link("v", "w");
+        assertThat(this.complete("w/a.xini", "#include 'conf/<|>'", List.of("v"), List.of()).items())
+                .extracting(CompletionItem::label).containsExactly("more/", "db.xini");
+        assertThat(this.complete("v/a.xini", "#include 'conf/<|>'", List.of("w"), List.of()).items())
+                .extracting(CompletionItem::label).containsExactly("more/", "db.xini");
+    }
+
+    @Test
+    @DisplayName("what is typed narrows a folder before any name is left out")
+    void manyOthers() {
+        final Counting disk = new Counting().fill(25_000);
+        disk.extra = 20;
+        assertThat(this.ask("#include 'z<|>'", disk).items()).hasSize(20);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "conf/", "conf/more/", "z.ini/", "#include 'b.xini'\n"})
+    @Timeout(15)
+    @DisplayName("every offered file loads without an error")
+    void offeredLoad(@NotNull final String start) {
+        final String above = start.startsWith("#") ? start : "";
+        final String line = above + "#include '" + (start.startsWith("#") ? "" : start) + "<|>'";
+        final CompletionList list = this.complete(line);
+        final String text = "#xini 1\n" + line;
+        final int quote = list.range().start();
+        for (final CompletionItem item : list.items()) {
+            if (item.kind() != CompletionKind.FILE) {
+                continue;
+            }
+            final String accepted = text.replace(CARET, "").substring(0, quote) + item.insertText() + "'";
+            final MapFileLoader disk = new MapFileLoader();
+            for (final String name : List.of("w/b.xini", "w/B2.INI", "w/conf/db.xini", "w/conf/more/deep.xini",
+                    "w/z.ini/inner.xini", "w/Assets/i.xini")) {
+                disk.put(this.uri(name), "#xini 1\n");
+            }
+            try (XiniAnalysis analysis = XiniAnalysis.open(this.uri("w/a.xini"), accepted,
+                    XiniLanguageFeatures.create(), disk)) {
+                assertThat(analysis.analysis().diagnostics(analysis.file(), Cancellation.NONE)).isEmpty();
+            }
+        }
+        assertThat(list.items()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("comments and blank lines keep the header going, a key ends it")
+    void headerEnds() {
+        assertThat(this.labels("; a comment\n\n#include '<|>'")).contains("b.xini");
+        try (XiniAnalysis analysis = this.open("w/a.xini", "#xini 1\nk = 1\n#include ''", List.of("w"), List.of())) {
+            final CaretContext context = analysis.analysis().inFile(analysis.file(), Cancellation.NONE,
+                    request -> CaretContext.at(request, "#xini 1\nk = 1\n#include '".length()));
+            assertThat(context).isInstanceOf(CaretContext.None.class);
+        }
+    }
+
+    @Test
+    @DisplayName("a file that another line includes is not offered again")
+    void includedOnce() {
+        assertThat(this.labels("#include 'b.xini'\n#include '<|>'")).contains("B2.INI").doesNotContain("b.xini");
+    }
+
+    @Test
+    @DisplayName("a drive that hangs ends the request in time and holds up no other request")
+    void hangingDrive() throws InterruptedException {
+        final CountDownLatch hang = new CountDownLatch(1);
+        final Counting disk = new Counting().fill(3);
+        disk.eachName = () -> {
+            try {
+                assertThat(hang.await(8, TimeUnit.SECONDS)).isTrue();
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        try {
+            final long start = System.nanoTime();
+            final CompletionList list = this.ask("#include '<|>'", disk);
+            assertThat(System.nanoTime() - start).isLessThan(TimeUnit.SECONDS.toNanos(5));
+            assertThat(list.items()).isEmpty();
+            assertThat(list.isIncomplete()).isTrue();
+            assertThat(this.ask("#include '<|>'", new Counting().fill(3)).items()).hasSize(3);
+        } finally {
+            hang.countDown();
+        }
+    }
+
+    @Test
     @DisplayName("open documents that are not saved yet are offered, with their new folders")
     void unsaved() {
         final List<String> open = List.of("w/new.xini", "w/b.xini", "w/fresh/x/y.xini", "w/draft.txt", "out/o.xini",
@@ -282,7 +374,7 @@ final class IncludePathItemsTest {
         assertThat(typed.isIncomplete()).isTrue();
 
         disk.fill(30_000);
-        assertThat(this.ask("#include 'f2<|>'", disk).isIncomplete()).isTrue();
+        assertThat(this.ask("#include '<|>'", disk).isIncomplete()).isTrue();
         assertThat(disk.read).isEqualTo(20_001);
     }
 
@@ -533,6 +625,11 @@ final class IncludePathItemsTest {
         private int read;
 
         /**
+         * Number of made-up files, named from {@code z00.xini} on, that are read after the others.
+         */
+        private int extra;
+
+        /**
          * Name of a made-up file that is gone when it is looked up.
          */
         @NotNull
@@ -574,7 +671,7 @@ final class IncludePathItemsTest {
 
                         @Override
                         public boolean hasNext() {
-                            return Counting.this.read < Counting.this.files;
+                            return Counting.this.read < Counting.this.files + Counting.this.extra;
                         }
 
                         @NotNull
@@ -582,7 +679,8 @@ final class IncludePathItemsTest {
                         public Path next() {
                             Counting.this.eachName.run();
                             final int number = Counting.this.files - ++Counting.this.read;
-                            return folder.resolve(String.format(Locale.ROOT, "f%05d.xini", number));
+                            return folder.resolve(number < 0 ? String.format(Locale.ROOT, "z%02d.xini", -number - 1)
+                                    : String.format(Locale.ROOT, "f%05d.xini", number));
                         }
                     };
                 }

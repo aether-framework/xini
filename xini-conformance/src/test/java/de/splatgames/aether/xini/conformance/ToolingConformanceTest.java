@@ -66,7 +66,8 @@ final class ToolingConformanceTest {
      * Committed lower bound of directory cases per subgroup, so an empty or moved directory cannot pass.
      */
     private static final Map<String, Long> MINIMUM_CASES = Map.of("inactive", 4L, "outline", 8L, "format", 19L,
-            "hover-sites", 3L, "definition-sites", 3L, "overrides", 7L);
+            "hover-sites", 3L, "definition-sites", 3L, "overrides", 7L,
+            "completion", 7L);
 
     /**
      * Longest run of one dynamic test.
@@ -109,6 +110,14 @@ final class ToolingConformanceTest {
     @NotNull
     Stream<DynamicNode> definitionSites() {
         return BoundedNodes.bound(cases("definition-sites"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every completion case offers its expected items")
+    @NotNull
+    Stream<DynamicNode> completion() {
+        return BoundedNodes.bound(cases("completion"), LIMIT);
     }
 
     @TestFactory

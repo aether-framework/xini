@@ -17,27 +17,30 @@
 package de.splatgames.aether.xini.lsp.completion;
 
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.modifier.Declaration;
-import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.PathSegment;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.query.OpenPermit;
+import de.splatgames.aether.xini.model.query.KeyRef;
+import de.splatgames.aether.xini.model.query.OverrideOutlook;
+import de.splatgames.aether.xini.model.query.OverrideProbe;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -97,6 +100,12 @@ final class KeyItems {
     private final Map<String, Key> included = new TreeMap<>(ItemData.BY_NAME);
 
     /**
+     * Modifiers that the definition would have: those in front of the word and those of its section headers.
+     */
+    @NotNull
+    private final Set<XiniModifier> written = EnumSet.noneOf(XiniModifier.class);
+
+    /**
      * Creates the source for one caret.
      *
      * @param at the caret
@@ -113,7 +122,7 @@ final class KeyItems {
     /**
      * Lists what may stand at the start of a key line.
      *
-     * <p>Behind a modifier the keys come first. Behind {@code override} those of the included files lead.
+     * <p>The keys come first, the modifiers behind them. Behind {@code override} the keys of the included files lead.
      *
      * @param at the caret, or {@code null} to get the modifiers only
      * @param caret the start of the line
@@ -129,12 +138,10 @@ final class KeyItems {
             return modifiers;
         }
         final KeyItems keys = new KeyItems(at, caret, scope);
+        keys.collectWritten(at.own(XiniModelQueries.FILE_ENTRIES));
         keys.collectOwn(at.own(XiniModelQueries.FILE_ENTRIES));
         keys.collectIncluded();
         final List<CompletionItem> items = new ArrayList<>();
-        if (caret.modifiers().isEmpty()) {
-            items.addAll(modifiers);
-        }
         if (caret.modifiers().contains(XiniModifier.OVERRIDE)) {
             keys.add(keys.included, items);
             keys.add(keys.own, items);
@@ -142,9 +149,7 @@ final class KeyItems {
             keys.add(keys.own, items);
             keys.add(keys.included, items);
         }
-        if (!caret.modifiers().isEmpty()) {
-            items.addAll(modifiers);
-        }
+        items.addAll(modifiers);
         return List.copyOf(items);
     }
 
@@ -184,8 +189,27 @@ final class KeyItems {
     }
 
     /**
-     * Collects the keys of the caret's file: what it sets is closed, and what only a branch that is not taken sets is
-     * offered. Of a longer path that it sets, the next part is offered.
+     * Collects the modifiers that a definition at the caret would have.
+     *
+     * @param entries the entries of the file
+     */
+    private void collectWritten(@NotNull final FileEntries entries) {
+        this.written.addAll(this.caret.modifiers());
+        for (final SectionDeclaration section : entries.sections()) {
+            if (this.scope.startsWith(section.path())) {
+                for (final XiniModifier modifier : XiniModifier.values()) {
+                    if (section.modifiers().contains(modifier)) {
+                        this.written.add(modifier);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Collects the keys of the caret's file: what it sets is closed, and so is what a branch sets that can be in force
+     * together with the caret. A key that only the other branches of the caret's group set is offered. Of a longer path
+     * that the file sets, the next part is offered.
      *
      * @param entries the entries of the file
      */
@@ -198,8 +222,17 @@ final class KeyItems {
                 }
             }
         }
-        for (final Declaration key : this.inScope(entries, entries.inactive())) {
-            if (!this.closed.contains(key.path())) {
+        final List<Declaration> inactive = this.inScope(entries, entries.inactive());
+        final Set<XiniPath> other = new HashSet<>();
+        for (final Declaration key : inactive) {
+            if (!this.isAtCaret(key.keySpan())
+                    && !this.at.active().excludesBranch(this.at.branch(), key.keySpan().start())) {
+                this.closed.add(key.path());
+            }
+        }
+        for (final Declaration key : inactive) {
+            if (!this.closed.contains(key.path()) && other.add(key.path())
+                    && this.outlook(key.path()) != OverrideOutlook.REFUSED) {
                 this.offer(this.own, key);
             }
         }
@@ -215,7 +248,7 @@ final class KeyItems {
                 if (key.effectiveModifiers().contains(XiniModifier.LOCAL) || this.closed.contains(key.path())) {
                     continue;
                 }
-                if (files.isSealed(key.path()) || !this.isOpen(entries, key)) {
+                if (files.isSealed(key.path()) || this.outlook(key.path()) == OverrideOutlook.REFUSED) {
                     this.closed.add(key.path());
                 } else {
                     this.offer(this.included, key);
@@ -267,22 +300,16 @@ final class KeyItems {
     }
 
     /**
-     * Reports whether the file of the caret may set a key of an included file.
+     * Asks the language what it would say about a definition of a key at the caret.
      *
-     * @param entries the entries of the included file
-     * @param key the key
-     * @return whether no modifier of the key and no script closes it
+     * @param path the path of the key
+     * @return the answer
      */
-    private boolean isOpen(@NotNull final FileEntries entries, @NotNull final Declaration key) {
-        final ModifierSet modifiers = key.effectiveModifiers();
-        if (modifiers.contains(XiniModifier.FINAL)) {
-            return false;
-        }
-        if (!modifiers.contains(XiniModifier.OPEN)) {
-            return !(key.value() instanceof XiniValue.Script);
-        }
-        return modifiers.openTargets().isEmpty() || this.at.load().evaluator().get(XiniModelQueries.OPEN_PERMITS,
-                new OpenPermit(entries.file(), this.at.file().resource(), modifiers.openTargets()));
+    @NotNull
+    private OverrideOutlook outlook(@NotNull final XiniPath path) {
+        this.at.context().cancellation().checkCancelled();
+        return this.at.load().evaluator().get(XiniModelQueries.OVERRIDE_OUTLOOK,
+                new OverrideProbe(new KeyRef(this.at.load().key(), path), this.written));
     }
 
     /**
@@ -334,13 +361,33 @@ final class KeyItems {
         final boolean foreign = !file.equals(this.at.file().resource());
         final String detail = (ItemTexts.key(this.at.load(), nearest, key.typed())
                 + (foreign ? ItemTexts.in(file) : "")).strip();
-        final boolean override = foreign && nearest.value() instanceof XiniValue.Script
-                && this.caret.parent().isRoot() && !this.caret.modifiers().contains(XiniModifier.OVERRIDE);
+        final boolean override = this.outlook(nearest.path()) == OverrideOutlook.NEEDS_OVERRIDE;
+        final boolean dotted = !this.caret.parent().isRoot();
         final CompletionItem item = CompletionItem.of(name, CompletionKind.PROPERTY)
-                .withInsertText(override ? XiniModifier.OVERRIDE.keyword() + ' ' + name : name)
+                .withInsertText(override && !dotted ? XiniModifier.OVERRIDE.keyword() + ' ' + name : name)
+                .withAdditionalEdits(override && dotted ? List.of(this.overrideAtLineStart()) : List.of())
                 .withDeprecated(nearest.effectiveModifiers().contains(XiniModifier.DEPRECATED));
         return new ItemData(ItemData.Kind.KEY, file, nearest.path().toString()).addTo(
                 detail.isEmpty() ? item : item.withDetail(detail));
+    }
+
+    /**
+     * Writes {@code override} in front of the dotted key of the caret's line, where the word at the caret is not the
+     * start of the key.
+     *
+     * @return the edit
+     */
+    @NotNull
+    private TextReplacement overrideAtLineStart() {
+        final String text = this.at.context().text().asString();
+        int start = this.caret.word().start();
+        while (start > 0 && text.charAt(start - 1) != '\n') {
+            start--;
+        }
+        while (text.charAt(start) == ' ' || text.charAt(start) == '\t') {
+            start++;
+        }
+        return new TextReplacement(TextRange.empty(start), XiniModifier.OVERRIDE.keyword() + ' ');
     }
 
     /**

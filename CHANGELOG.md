@@ -28,6 +28,8 @@ change what is marked experimental; each such change is listed here with the ste
   shows `int` instead of `T`.
 - Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
   are not saved yet included.
+- The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
+  and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.

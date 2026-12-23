@@ -27,8 +27,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -54,16 +56,21 @@ final class SectionItems {
      *
      * @param at the caret
      * @param caret the part of a section's path
-     * @return the items by name; only the next part of each path when more of a path follows the caret
+     * @return the items by name, those of sections that the file of the caret already writes behind all others, because
+     *         writing one again reopens it; only the next part of each path when more of a path follows the caret
      */
     @NotNull
     static @Unmodifiable List<CompletionItem> items(@NotNull final LoadedCaret at,
                                                     @NotNull final CaretContext.SectionName caret) {
         final int depth = caret.parent().length() + (isFollowed(at, caret) ? 1 : XiniPath.MAX_LENGTH);
         final Map<String, String> names = new TreeMap<>(ItemData.BY_NAME);
+        final Set<String> written = new HashSet<>();
         for (final SectionDeclaration section : at.own(XiniModelQueries.FILE_ENTRIES).sections()) {
             if (caret.header() < section.span().start() || caret.header() >= section.span().end()) {
                 add(section.path(), caret.parent(), depth, "", names);
+                if (section.path().length() > caret.parent().length() && section.path().startsWith(caret.parent())) {
+                    written.add(section.path().relativeTo(caret.parent()).toString());
+                }
             }
         }
         final IncludedFiles included = IncludedFiles.of(at);
@@ -77,10 +84,13 @@ final class SectionItems {
             }
         }
         final List<CompletionItem> items = new ArrayList<>(names.size());
+        final List<CompletionItem> again = new ArrayList<>();
         for (final Map.Entry<String, String> name : names.entrySet()) {
             final CompletionItem item = CompletionItem.of(name.getKey(), CompletionKind.MODULE);
-            items.add(name.getValue().isEmpty() ? item : item.withDetail(name.getValue()));
+            (written.contains(name.getKey()) ? again : items)
+                    .add(name.getValue().isEmpty() ? item : item.withDetail(name.getValue()));
         }
+        items.addAll(again);
         return List.copyOf(items);
     }
 
