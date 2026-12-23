@@ -19,7 +19,10 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.script.name.Repair;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -77,7 +80,7 @@ class CheckReportsTest {
         reports.doNotMix(SPAN, "int", "long", "+");
         reports.cannotInfer(SPAN, "x");
         reports.notCallable(SPAN, "int");
-        reports.expectedBoolean(SPAN, "int");
+        reports.expectedBoolean(SPAN, "int", "help");
         reports.unused(SPAN, "value");
         reports.charLength(SPAN, 2);
         reports.tooDeep(SPAN, 256);
@@ -104,7 +107,7 @@ class CheckReportsTest {
         final CheckReports reports = new CheckReports(sink);
 
         reports.unused(SPAN, "value");
-        reports.unusedVariable(SPAN, "x");
+        reports.unusedVariable(SPAN, "x", null);
 
         final List<Diagnostic> all = sink.snapshot().all();
         assertThat(all.get(0).tags()).isEmpty();
@@ -119,7 +122,7 @@ class CheckReportsTest {
         final Diagnostics secret = Diagnostics.create();
         final CheckReports secretReports = new CheckReports(secret, true);
         for (final CheckReports reports : List.of(openReports, secretReports)) {
-            reports.unusedVariable(SPAN, "hidden");
+            reports.unusedVariable(SPAN, "hidden", null);
             reports.shadowChangesType(SPAN, "hidden");
             reports.bindingLooksLikeVariant(SPAN, "Hidden", "Color.Hidden");
         }
@@ -133,22 +136,26 @@ class CheckReportsTest {
     }
 
     @Test
-    @DisplayName("a secret script gets no help about a name")
+    @DisplayName("a secret script gets neither help nor a change about a name")
     void namesGetNoHelpInASecretScript() {
         final Diagnostics open = Diagnostics.create();
         final CheckReports openReports = new CheckReports(open, false);
         final Diagnostics secret = Diagnostics.create();
         final CheckReports secretReports = new CheckReports(secret, true);
+        final Repair repair = new Repair("help", TextFixes.likely("Change to `y`", TextEdit.replace(SPAN, "y")));
         for (final CheckReports reports : List.of(openReports, secretReports)) {
-            reports.nameNotFound(SPAN, "x", "this scope", "help");
-            reports.noMember(SPAN, "x", "int", "help");
-            reports.structField(SPAN, "P", "has no", "x", "help");
+            reports.nameNotFound(SPAN, "x", "this scope", repair);
+            reports.noMember(SPAN, "x", "int", repair);
+            reports.structField(SPAN, "P", "has no", "x", repair);
             reports.hostFunctionNotDeclared(SPAN, "x", "help");
+            reports.expectedBoolean(SPAN, "int", "help");
         }
 
         assertThat(openReports.showsHelp()).isTrue();
         assertThat(secretReports.showsHelp()).isFalse();
-        assertThat(open.snapshot().all()).hasSize(4).allSatisfy(item -> assertThat(item.notes()).hasSize(1));
-        assertThat(secret.snapshot().all()).hasSize(4).allSatisfy(item -> assertThat(item.notes()).isEmpty());
+        assertThat(open.snapshot().all()).hasSize(5).allSatisfy(item -> assertThat(item.notes()).hasSize(1));
+        assertThat(secret.snapshot().all()).hasSize(5).allSatisfy(item -> assertThat(item.notes()).isEmpty());
+        assertThat(open.snapshot().all()).filteredOn(item -> !item.suggestions().isEmpty()).hasSize(3);
+        assertThat(secret.snapshot().all()).allSatisfy(item -> assertThat(item.suggestions()).isEmpty());
     }
 }

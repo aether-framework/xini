@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.syntax.parse;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.kind.KindSet;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.parse.CompletedMarker;
 import de.splatgames.aether.nodes.parse.Marker;
@@ -25,6 +27,7 @@ import de.splatgames.aether.nodes.parse.NestingScope;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
@@ -60,6 +63,24 @@ final class BlockRules extends ParserBase<XiniKind> {
      * A conditional loop accepts only valueless jumps.
      */
     private static final int LOOP_OTHER = 2;
+
+    /**
+     * Expressions that give a value other than {@code ()}, which their shape alone proves.
+     *
+     * <p>A call and a name can give {@code ()}, and a parenthesised or a tuple expression can be {@code ()}.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private static final KindSet SURE_VALUES = XiniKind.KINDS.setOf(XiniKind.LITERAL_EXPR,
+            XiniKind.TEMPLATE_EXPR, XiniKind.BINARY_EXPR, XiniKind.PREFIX_EXPR, XiniKind.LIST_EXPR,
+            XiniKind.MAP_EXPR, XiniKind.STRUCT_EXPR, XiniKind.CLOSURE_EXPR, XiniKind.RANGE_EXPR, XiniKind.FIELD_EXPR,
+            XiniKind.INDEX_EXPR);
+
+    /**
+     * Expressions of {@link #SURE_VALUES} that may still have the type {@code ()}, such as the element of a list.
+     */
+    @NotNull private static final KindSet UNTYPED_VALUES = XiniKind.KINDS.setOf(XiniKind.FIELD_EXPR,
+            XiniKind.INDEX_EXPR);
 
     /**
      * Shared script-region state.
@@ -110,6 +131,20 @@ final class BlockRules extends ParserBase<XiniKind> {
      * Raw index of the final statement terminator when no tail exists.
      */
     private int lastStatementToken = -1;
+
+    /**
+     * Raw index of the latest terminator behind an expression that is surely a value without it.
+     *
+     * @since 0.2.0
+     */
+    private int valueSemicolon = -1;
+
+    /**
+     * Whether the expression in front of {@link #valueSemicolon} surely has another type than {@code ()}.
+     *
+     * @since 0.2.0
+     */
+    private boolean typedValue;
 
     /**
      * Creates block rules over one parser and the mutually recursive rule families.
@@ -267,6 +302,10 @@ final class BlockRules extends ParserBase<XiniKind> {
         final Marker statement = expression.precede();
         if (this.context.kind() == XiniKind.SEMI) {
             this.lastStatementToken = this.parser().currentIndex();
+            if (SURE_VALUES.contains(expression.kind())) {
+                this.valueSemicolon = this.lastStatementToken;
+                this.typedValue = !UNTYPED_VALUES.contains(expression.kind());
+            }
             this.bump();
             this.complete(statement, XiniKind.EXPR_STMT);
             return;
@@ -433,6 +472,28 @@ final class BlockRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Reports whether the last statement is an expression that surely is the value of the body without its terminator.
+     *
+     * <p>The type of a call or of a name is unknown while parsing, so such a statement does not count.
+     *
+     * @return {@code true} if removing {@link #lastStatementToken()} gives the body a value
+     * @since 0.2.0
+     */
+    boolean endsInValue() {
+        return this.lastStatementToken >= 0 && this.lastStatementToken == this.valueSemicolon;
+    }
+
+    /**
+     * Reports whether that value surely has another type than {@code ()}, so that the body was meant to have it.
+     *
+     * @return {@code true} if {@link #endsInValue()} holds and the form of the expression says what it is
+     * @since 0.2.0
+     */
+    boolean endsInTypedValue() {
+        return this.typedValue && this.endsInValue();
+    }
+
+    /**
      * Sets the function and loop context at a script-body entry.
      *
      * @param function whether returns are accepted
@@ -534,8 +595,7 @@ final class BlockRules extends ParserBase<XiniKind> {
             }
             first = false;
             this.bump();
-            this.condition();
-            this.requiredBlock();
+            this.requiredBlock(this.condition());
             this.complete(arm, XiniKind.IF_ARM);
         }
         if (this.context.kind() == XiniKind.ELSE) {
@@ -555,11 +615,15 @@ final class BlockRules extends ParserBase<XiniKind> {
 
     /**
      * Parses an ordinary or pattern-binding control-flow condition.
+     *
+     * @return raw index of the first token of an ordinary condition, or {@code -1} for one that binds a pattern
      */
-    private void condition() {
+    private int condition() {
         if (this.context.kind() != XiniKind.LET) {
+            final int start = this.parser().currentIndex();
+            this.expressions.conditionStartsAt(start);
             this.expressions.expressionNoStruct();
-            return;
+            return start;
         }
         final Marker condition = this.open();
         this.bump();
@@ -571,6 +635,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         }
         this.expressions.letScrutinee();
         this.complete(condition, XiniKind.LET_CONDITION);
+        return -1;
     }
 
     /**
@@ -619,14 +684,17 @@ final class BlockRules extends ParserBase<XiniKind> {
     private void matchArm(final int bound) {
         final Marker arm = this.open();
         this.patterns.pattern();
+        int condition = -1;
         if (this.context.kind() == XiniKind.IF) {
             final Marker guard = this.open();
             this.bump();
+            condition = this.parser().currentIndex();
+            this.expressions.conditionStartsAt(condition);
             this.expressions.expressionOpen();
             this.complete(guard, XiniKind.MATCH_GUARD);
         }
         if (this.context.kind() != XiniKind.FAT_ARROW) {
-            this.context.expected("`=>`", null);
+            this.expectedBehind(condition, "`=>`");
             this.skipArm(bound);
             this.complete(arm, XiniKind.MATCH_ARM);
             return;
@@ -656,7 +724,7 @@ final class BlockRules extends ParserBase<XiniKind> {
     private CompletedMarker loopExpression() {
         final Marker loop = this.open();
         this.bump();
-        this.loopBlock(LOOP_VALUE);
+        this.loopBlock(LOOP_VALUE, -1);
         return this.complete(loop, XiniKind.LOOP_EXPR);
     }
 
@@ -669,8 +737,7 @@ final class BlockRules extends ParserBase<XiniKind> {
     private CompletedMarker whileExpression() {
         final Marker loop = this.open();
         this.bump();
-        this.condition();
-        this.loopBlock(LOOP_OTHER);
+        this.loopBlock(LOOP_OTHER, this.condition());
         return this.complete(loop, XiniKind.WHILE_EXPR);
     }
 
@@ -696,7 +763,7 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.expressions.expressionNoStruct();
             this.complete(range, XiniKind.RANGE_EXPR);
         }
-        this.loopBlock(LOOP_OTHER);
+        this.loopBlock(LOOP_OTHER, -1);
         return this.complete(loop, XiniKind.FOR_EXPR);
     }
 
@@ -704,12 +771,13 @@ final class BlockRules extends ParserBase<XiniKind> {
      * Parses a required loop block under a temporary jump context.
      *
      * @param loopKind loop-context constant
+     * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
      */
-    private void loopBlock(final int loopKind) {
+    private void loopBlock(final int loopKind, final int condition) {
         final int saved = this.loopContext;
         this.loopContext = loopKind;
         try {
-            this.requiredBlock();
+            this.requiredBlock(condition);
         } finally {
             this.loopContext = saved;
         }
@@ -717,15 +785,126 @@ final class BlockRules extends ParserBase<XiniKind> {
 
     /**
      * Parses a matched required block or inserts a zero-width error node.
+     *
+     * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
      */
-    private void requiredBlock() {
+    private void requiredBlock(final int condition) {
         if (this.context.kind() == XiniKind.L_BRACE
                 && this.context.closer(this.parser().currentIndex()) >= 0) {
             this.block();
             return;
         }
-        this.context.expected("a block", null);
+        this.expectedBehind(condition, "a block");
         this.complete(this.open(), XiniKind.ERROR);
+    }
+
+    /**
+     * Reports what is missing behind a condition, or that its equals sign was meant to compare.
+     *
+     * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
+     * @param expected fixed description of what has to follow the condition
+     * @since 0.2.0
+     */
+    void expectedBehind(final int condition, @NotNull final String expected) {
+        if (this.assignsInCondition(condition)) {
+            this.context.expected(expected, "compare with `==`", TextFixes.likely("Compare with `==`",
+                    TextEdit.replace(this.context.span(this.parser().currentIndex()), "==")));
+        } else {
+            this.context.expected(expected, null);
+        }
+    }
+
+    /**
+     * Reports whether the parser stopped at an equals sign that was meant to compare.
+     *
+     * <p>A condition that compares already is left out, because a second comparison is an error, and so is a pattern
+     * in front of the sign, which belongs to an {@code if let}. The types of both sides are unknown here.
+     *
+     * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
+     * @return {@code true} if {@code ==} in this place continues the condition
+     * @since 0.2.0
+     */
+    private boolean assignsInCondition(final int condition) {
+        if (condition < 0 || this.context.kind() != XiniKind.EQUALS) {
+            return false;
+        }
+        final int end = this.parser().currentIndex();
+        final XiniKind next = this.context.kindAt(this.context.next(end));
+        if (next == XiniKind.L_BRACE || !startsExpression(next)) {
+            return false;
+        }
+        int before = -1;
+        int called = -1;
+        for (int cursor = condition; cursor < end; cursor = this.context.next(cursor)) {
+            this.context.poll(cursor - condition);
+            final XiniKind kind = this.context.kindAt(cursor);
+            if (isComparison(kind)) {
+                return false;
+            }
+            if (kind == XiniKind.L_PAREN && this.context.closer(cursor) > cursor
+                    && this.context.next(this.context.closer(cursor)) == end) {
+                called = before;
+            }
+            before = cursor;
+        }
+        return !this.isPattern(called < 0 ? before : called, called >= 0) && !this.comparesBehind(end);
+    }
+
+    /**
+     * Reports whether the left side of an equals sign is the pattern of an optional value or of a result.
+     *
+     * @param name raw index of the last name on the left side, or of any other token
+     * @param called whether parentheses follow the name
+     * @return {@code true} for a name that begins with a capital letter and has parentheses, and for {@code None}
+     * @since 0.2.0
+     */
+    private boolean isPattern(final int name, final boolean called) {
+        if (this.context.kindAt(name) != XiniKind.IDENT) {
+            return false;
+        }
+        final String text = this.parser().tokens().text(name).toString();
+        return called ? Character.isUpperCase(text.codePointAt(0)) : text.equals("None");
+    }
+
+    /**
+     * Reports whether the operand behind an equals sign is compared or assigned again.
+     *
+     * @param equals raw index of the sign
+     * @return {@code true} if another such sign follows before the operand ends
+     * @since 0.2.0
+     */
+    private boolean comparesBehind(final int equals) {
+        int cursor = this.context.next(equals);
+        while (true) {
+            this.context.poll(cursor - equals);
+            final XiniKind kind = this.context.kindAt(cursor);
+            if (kind == XiniKind.EQUALS || isComparison(kind)) {
+                return true;
+            }
+            switch (kind) {
+                case EOF, SEMI, L_BRACE, R_BRACE, R_PAREN, R_BRACKET, FAT_ARROW, AMP_AMP, PIPE_PIPE -> {
+                    return false;
+                }
+                default -> {
+                    final int closer = this.context.closer(cursor);
+                    cursor = this.context.next(closer < 0 ? cursor : closer);
+                }
+            }
+        }
+    }
+
+    /**
+     * Reports whether a token compares two values.
+     *
+     * @param kind the kind of the token
+     * @return {@code true} for one of the six comparisons
+     * @since 0.2.0
+     */
+    private static boolean isComparison(@NotNull final XiniKind kind) {
+        return switch (kind) {
+            case EQ_EQ, BANG_EQ, LT, LT_EQ, GT, GT_EQ -> true;
+            default -> false;
+        };
     }
 
     /**

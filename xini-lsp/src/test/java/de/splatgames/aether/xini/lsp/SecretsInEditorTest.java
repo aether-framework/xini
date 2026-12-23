@@ -17,6 +17,9 @@
 package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.json.JsonArray;
+import de.splatgames.aether.nodes.json.JsonValue;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
@@ -147,6 +150,50 @@ final class SecretsInEditorTest {
                 messages(text.replace("§", "")));
     }
 
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("quick fixes are the same with and without secret")
+    @ValueSource(strings = {
+            "§a = ${ let n = 1; n = 2; n }\n",
+            "§a = ${ let n = 1; 2 }\n",
+            "slots = 1\n§a = ${ self.slost }\n",
+            "script { fn text(s: string) -> string = s; }\nn = 1\n§a = ${ text(self.n) }\n",
+            "§dir = \"C:\\data\"\n"})
+    void fixes(@NotNull final String file) {
+        final String text = "#xini 1\n#scripts allow\n" + file;
+        final List<String> open = titles(text.replace("§", ""));
+
+        assertThat(open).isNotEmpty();
+        assertThat(titles(text.replace("§", "secret "))).isEqualTo(open);
+    }
+
+    /**
+     * Opens a document and returns the titles of its quick fixes.
+     *
+     * @param text the text of the document
+     * @return the titles
+     */
+    @NotNull
+    private static List<String> titles(@NotNull final String text) {
+        try (LspTestClient client = start(text)) {
+            return actions(client, text) instanceof final JsonArray array ? array.elements().stream()
+                    .map(LspCodeAction.CODEC::decode).map(LspCodeAction::title).toList() : List.of();
+        }
+    }
+
+    /**
+     * Asks for the code actions of the whole document.
+     *
+     * @param client the client
+     * @param text the text of the document
+     * @return the answer as JSON
+     */
+    @NotNull
+    private static JsonValue actions(@NotNull final LspTestClient client, @NotNull final String text) {
+        return client.request("textDocument/codeAction", Json.parse("{\"textDocument\":{\"uri\":\"" + URI
+                + "\"},\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":"
+                + text.lines().count() + ",\"character\":0}},\"context\":{\"diagnostics\":[]}}"));
+    }
+
     /**
      * Opens a document and returns the messages of its diagnostics.
      *
@@ -174,6 +221,7 @@ final class SecretsInEditorTest {
                             "documentSymbol", "foldingRange")) {
                         ask(client, feature, text, "TOKEN}");
                     }
+                    actions(client, text);
                     client.requestRaw("textDocument/hover", Json.parse("{\"textDocument\":\"" + VALUE + "\"}"));
                     client.notify("textDocument/didClose", Json.parse("{\"textDocument\":3}"));
                     ask(client, "hover", text, "port");

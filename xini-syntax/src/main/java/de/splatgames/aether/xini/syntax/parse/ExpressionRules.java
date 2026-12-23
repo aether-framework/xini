@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.CompletedMarker;
@@ -28,6 +29,7 @@ import de.splatgames.aether.nodes.parse.grammar.OperatorTable;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.nodes.parse.grammar.Pratt;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -37,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.BitSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Parses conditional expressions and the complete script expression grammar.
@@ -209,6 +212,12 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     private static final int MAX_UNMATCHED_PARENTHESES = 8;
 
     /**
+     * Number types that a cast is offered as a conversion to.
+     */
+    @NotNull
+    private static final Set<String> CAST_TYPES = Set.of("double", "int", "long");
+
+    /**
      * Raw token index of the comparison already seen at the current condition level.
      */
     private int compared = -1;
@@ -284,6 +293,10 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     @NotNull
     private final BlockRules blocks;
+    /**
+     * Raw index of the first token of the last condition that started, or {@code -1} before the first one.
+     */
+    private int conditionStart = -1;
 
     /**
      * Statement and declaration rules mutually recursive with expressions.
@@ -422,10 +435,18 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.blocks.statements();
             if (!this.blocks.hasTail() && this.blocks.lastStatementToken() >= 0) {
                 final int token = this.blocks.lastStatementToken();
-                this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION,
+                Diagnostic.Builder missing = Diagnostic.builder(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION,
                                 XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION.message())
-                        .label(Label.primary(this.rawSpan(token)))
-                        .build());
+                        .label(Label.primary(this.rawSpan(token)));
+                if (this.blocks.endsInValue()) {
+                    missing = missing.help("remove the last `;`");
+                }
+                if (this.blocks.endsInTypedValue()) {
+                    // whether the value fits the type of the key is not known here
+                    missing = missing.suggest(TextFixes.likely("Remove the last `;`",
+                            TextEdit.delete(this.rawSpan(token))));
+                }
+                this.context.report(missing.build());
             }
             this.trailingScriptTokens();
         } finally {
@@ -534,6 +555,16 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     @NotNull
     CompletedMarker expression() {
         return this.scriptExpression(0, false, SCRIPT_OPERATORS);
+    }
+
+    /**
+     * Remembers where the condition of a control-flow form starts.
+     *
+     * @param index raw index of its first token
+     * @since 0.2.0
+     */
+    void conditionStartsAt(final int index) {
+        this.conditionStart = index;
     }
 
     /**
@@ -871,10 +902,11 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.bump();
             return this.complete(group, XiniKind.TUPLE_EXPR);
         }
+        final int inner = this.parser().currentIndex();
         this.expression();
         if (this.context.kind() != XiniKind.COMMA) {
             if (!this.context.atBound()) {
-                this.context.expected("`)`", null);
+                this.blocks.expectedBehind(opener == this.conditionStart ? inner : -1, "`)`");
                 this.context.skipTo(closer);
             }
             this.context.widen(previousBound);
@@ -1221,11 +1253,22 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 && this.context.kindAt(afterType) != XiniKind.LT
                 && this.context.kindAt(afterType) != XiniKind.QUESTION
                 ? cut(this.parser().tokens().text(typeIndex), 60) : "T";
-        this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.AS_CAST,
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.AS_CAST,
                         XiniScriptSyntaxCodes.AS_CAST.message(Arg.code("type", type)))
                 .label(Label.primary(this.rawSpan(cast)))
-                .help("convert with `.to<T>()`, `.try_to<T>()` or a `*_to` form")
-                .build());
+                .help("convert with `.to<T>()`, `.try_to<T>()` or a `*_to` form");
+        final String conversion = type.equals("string") ? ".to_string()"
+                : CAST_TYPES.contains(type) ? ".to<" + type + ">()" : null;
+        if (conversion != null) {
+            int last = cast - 1;
+            while (this.parser().tokens().kind(last).isTrivia()) {
+                last--;
+            }
+            final Span target = this.rawSpan(typeIndex);
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Convert it with `" + conversion + "`",
+                    TextEdit.replace(Span.of(target.unit(), this.rawSpan(last).end(), target.end()), conversion)));
+        }
+        this.context.report(builder.build());
         this.bump();
         this.scriptTypes.type();
         return this.complete(error, XiniKind.ERROR);

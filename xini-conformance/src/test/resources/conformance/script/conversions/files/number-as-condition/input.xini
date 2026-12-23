@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+slots = 4
+a = ${ if self.slots { 1 } else { 2 } }

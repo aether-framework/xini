@@ -189,7 +189,7 @@ final class ExternTyping {
      */
     private void unknownFunction(@NotNull final String module, @NotNull final String name, @NotNull final Span span) {
         this.reports.nameNotFound(span, CheckReports.bounded(name), "module `" + module + "`",
-                this.reports.showsHelp() ? NearNames.help(name, Arrays.stream(CapabilityFunction.values())
+                this.reports.showsHelp() ? NearNames.closest(span, name, Arrays.stream(CapabilityFunction.values())
                         .filter(function -> function.module().equals(module))
                         .map(CapabilityFunction::functionName).toList()) : null);
     }
@@ -214,8 +214,9 @@ final class ExternTyping {
                 || !(found.symbol() instanceof final XiniSymbol.Item item)) {
             if (!declared.isRejected(name)) {
                 final String near = this.reports.showsHelp()
-                        && resolution instanceof final Resolution.NotFound<XiniSymbol> missing
-                        ? NearNames.closest(name, missing.suggestions().stream()
+                        && resolution instanceof Resolution.NotFound<XiniSymbol>
+                        ? NearNames.closest(name, this.environment.scopes()
+                        .spelledLike(this.environment.file(), XiniNamespace.EXTERN, name).stream()
                         .map(symbol -> symbol.name().text()).toList()) : null;
                 this.reports.hostFunctionNotDeclared(calleeSpan, name,
                         near == null ? null : NearNames.question(HOST + "::" + near));

@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -51,6 +52,7 @@ import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Bundles everything a type checker needs to know about the file and the load around one body.
@@ -130,6 +132,10 @@ public final class CheckEnvironment {
      * Collector of what is known at a caret, or {@code null} for an ordinary check.
      */
     @Nullable private final CaretRecorder caret;
+    /**
+     * Gives the place of the file for another import.
+     */
+    @NotNull private final Supplier<List<UseSite>> useSite;
 
     /**
      * Stores the components.
@@ -149,6 +155,7 @@ public final class CheckEnvironment {
      * @param modules the name of the module of a file, or {@code null} for a file without one
      * @param allowances tells whether an item around a place of the file silences a lint
      * @param caret collector of what is known at a caret, or {@code null} for an ordinary check
+     * @param useSite gives the place of the file for another import
      */
     private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
@@ -158,7 +165,8 @@ public final class CheckEnvironment {
                              @NotNull final AtomicReference<Scoped> quantities, final int minor,
                              @NotNull final Function<ResourceId, String> modules,
                              @NotNull final BiPredicate<String, Span> allowances,
-                             @Nullable final CaretRecorder caret) {
+                             @Nullable final CaretRecorder caret,
+                             @NotNull final Supplier<List<UseSite>> useSite) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -174,6 +182,7 @@ public final class CheckEnvironment {
         this.modules = modules;
         this.allowances = allowances;
         this.caret = caret;
+        this.useSite = useSite;
     }
 
     /**
@@ -199,7 +208,7 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
                 ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null,
-                (lint, at) -> false, null);
+                (lint, at) -> false, null, List::of);
     }
 
     /**
@@ -215,7 +224,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances, this.caret);
+                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -244,7 +254,7 @@ public final class CheckEnvironment {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked,
                 Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules, this.allowances,
-                this.caret);
+                this.caret, this.useSite);
     }
 
     /**
@@ -257,9 +267,10 @@ public final class CheckEnvironment {
      */
     @NotNull
     public CheckEnvironment masked() {
-        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations.masked(),
                 this.diagnostics, this.budget, this.configuration, true, this.externs,
-                this.quantities, this.minor, this.modules, this.allowances, this.caret);
+                this.quantities, this.minor, this.modules, this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -281,7 +292,8 @@ public final class CheckEnvironment {
         }
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor,
-                this.modules, this.allowances, this.caret);
+                this.modules, this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -299,7 +311,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withModules(@NotNull final Function<ResourceId, String> modules) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances, this.caret);
+                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -317,7 +330,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withAllowances(@NotNull final BiPredicate<String, Span> allowances) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"), this.caret);
+                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"), this.caret,
+                this.useSite);
     }
 
     /**
@@ -333,7 +347,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withCaret(@NotNull final CaretRecorder recorder) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, this.modules, this.allowances, Objects.requireNonNull(recorder, "recorder"));
+                this.minor, this.modules, this.allowances, Objects.requireNonNull(recorder, "recorder"),
+                this.useSite);
     }
 
     /**
@@ -345,6 +360,36 @@ public final class CheckEnvironment {
     @Nullable
     CaretRecorder caret() {
         return this.caret;
+    }
+
+    /**
+     * Returns an environment that can tell where the file takes another import.
+     *
+     * <p>An environment made by {@link #of} knows no such place. The checker asks only when it reports a name that an
+     * import would bring.
+     *
+     * @param useSite gives the one place, or nothing for a file that takes no import
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code useSite} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withUseSite(@NotNull final Supplier<List<UseSite>> useSite) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.minor, this.modules, this.allowances, this.caret,
+                Objects.requireNonNull(useSite, "useSite"));
+    }
+
+    /**
+     * Returns what gives the place of the file for another import.
+     *
+     * @return the source of the place, which computes it when asked
+     * @since 0.2.0
+     */
+    @NotNull
+    Supplier<List<UseSite>> useSite() {
+        return this.useSite;
     }
 
     /**
@@ -594,6 +639,43 @@ public final class CheckEnvironment {
     @NotNull
     String spelling(@NotNull final CheckType type) {
         return this.scoped().spellings().getOrDefault(type, type.name());
+    }
+
+    /**
+     * Finds the name by which the file reaches a type.
+     *
+     * @param item the declaration of the type
+     * @return its own name or the one of an import, or {@code null} when the file cannot name it
+     */
+    @Nullable
+    String typeName(@NotNull final XiniSymbol.Item item) {
+        if (this.isNamed(item, item.name().text())) {
+            return item.name().text();
+        }
+        final Scope<XiniSymbol> fileScope = this.scopes.fileScope(this.file);
+        final Scope<XiniSymbol> importScope = fileScope == null ? null : fileScope.parent();
+        if (importScope != null) {
+            for (final XiniSymbol symbol : importScope.declarations()) {
+                if (symbol instanceof final XiniSymbol.Import binding && binding.target().equals(item)
+                        && this.isNamed(item, binding.name().text())) {
+                    return binding.name().text();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reports whether a name of the file means a type.
+     *
+     * @param item the declaration of the type
+     * @param name the name
+     * @return {@code true} if the name resolves to the declaration, directly or by an import
+     */
+    private boolean isNamed(@NotNull final XiniSymbol.Item item, @NotNull final String name) {
+        return this.scopes.resolve(this.file, name, XiniNamespace.TYPE).resolution()
+                instanceof final Resolution.Found<XiniSymbol> found && item.equals(
+                found.symbol() instanceof final XiniSymbol.Import binding ? binding.target() : found.symbol());
     }
 
     /**

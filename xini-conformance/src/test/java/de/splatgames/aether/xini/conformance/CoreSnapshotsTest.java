@@ -115,8 +115,8 @@ final class CoreSnapshotsTest {
     @Test
     @DisplayName("diagnostics at one position are sorted by code")
     void diagnosticsAtOnePositionAreSortedByCode() {
-        assertThat(CoreSnapshots.diagnostics("#xini 1\nsecret check ok = true"))
-                .isEqualTo("error XINI1304 2:1\nwarning XINI2015 2:1\n");
+        assertThat(CoreSnapshots.diagnostics("#xini 1\nx = ${x"))
+                .isEqualTo("error XINI2001 2:5\nwarning XINI2015 2:5\n");
     }
 
     @Test

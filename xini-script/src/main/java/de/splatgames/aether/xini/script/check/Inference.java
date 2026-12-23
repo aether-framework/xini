@@ -21,11 +21,16 @@ import de.splatgames.aether.nodes.analysis.unify.TableSnapshot;
 import de.splatgames.aether.nodes.analysis.unify.UnificationTable;
 import de.splatgames.aether.nodes.analysis.unify.Unifier;
 import de.splatgames.aether.nodes.analysis.unify.UnifyResult;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.Conformance;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.XiniTypeStructure;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -77,6 +82,10 @@ final class Inference {
          * {@code XINI2301}: expected and found type.
          */
         MISMATCH,
+        /**
+         * {@code XINI2301} for the value of a function that names no result type.
+         */
+        RESULT,
         /**
          * {@code XINI2313}: a boolean was required.
          */
@@ -133,6 +142,10 @@ final class Inference {
      */
     @NotNull private final CheckReports reports;
     /**
+     * Conversions between built-in types, for the help of a mismatch.
+     */
+    @NotNull private final Conversions conversions;
+    /**
      * Unifier over the body's table.
      */
     @NotNull private final Unifier<CheckType> unifier;
@@ -158,14 +171,22 @@ final class Inference {
     private boolean tooLargeReported;
 
     /**
+     * Span of the parameters of the function that is checked, or {@code null}.
+     */
+    @Nullable private Span resultPlace;
+
+    /**
      * Creates the solver for one body.
      *
      * @param reports report sink
+     * @param conversions conversions between built-in types
      * @param hidden tells whether the name of a built-in type means another type in the file
      * @throws NullPointerException if an argument is {@code null}
      */
-    Inference(@NotNull final CheckReports reports, @NotNull final Predicate<? super String> hidden) {
+    Inference(@NotNull final CheckReports reports, @NotNull final Conversions conversions,
+              @NotNull final Predicate<? super String> hidden) {
         this.reports = Objects.requireNonNull(reports, "reports");
+        this.conversions = Objects.requireNonNull(conversions, "conversions");
         final UnificationTable<CheckType> table = UnificationTable.create();
         this.unifier = Unifier.of(table, XiniTypeStructure.INSTANCE);
         this.literals = new LiteralVariables(this.unifier);
@@ -655,18 +676,17 @@ final class Inference {
         if (outcome == Outcome.TOO_LARGE) {
             this.tooLarge(draft.span);
         } else if (outcome == Outcome.MISMATCH && style == Style.BOOLEAN) {
-            this.reports.expectedBoolean(draft.span, this.show(found));
+            this.reports.expectedBoolean(draft.span, this.show(found), comparisonHelp(this.defaulted(found)));
         } else if (outcome == Outcome.MISMATCH && style == Style.PATTERN) {
             this.reports.patternType(draft.span, this.show(wanted), this.show(found));
         } else if (outcome == Outcome.MISMATCH && style == Style.CHECK) {
             this.reports.checkResult(draft.span, this.show(found));
         } else if (outcome == Outcome.MISMATCH) {
-            final String help = wanted.form() == CheckType.Form.OPTIONAL
-                    && this.probe(wanted.arguments().getFirst(), found) ? "write `Some(..)` around the value" : null;
+            final Repair repair = this.repair(draft, found, wanted, style);
             if (style == Style.WRITE && path != null) {
-                this.reports.writtenType(draft.span, path, this.show(wanted), this.show(found), help);
+                this.reports.writtenType(draft.span, path, this.show(wanted), this.show(found), repair);
             } else {
-                this.reports.mismatch(draft.span, this.show(wanted), this.show(found), help,
+                this.reports.mismatch(draft.span, this.show(wanted), this.show(found), repair,
                         CheckReports.declarations(wanted, found));
             }
         }
@@ -676,6 +696,151 @@ final class Inference {
             draft.type = CheckType.ERROR;
         }
         return outcome == null;
+    }
+
+    /**
+     * Finds how a value of the wrong type is written correctly.
+     *
+     * @param draft the value
+     * @param found its resolved type
+     * @param wanted the resolved expected type
+     * @param style which diagnostic the failure reports
+     * @return the help and the change, or {@code null} when none would be accepted or shown
+     */
+    @Nullable
+    private Repair repair(@NotNull final Draft draft, @NotNull final CheckType found,
+                                @NotNull final CheckType wanted, @NotNull final Style style) {
+        if (wanted.form() == CheckType.Form.OPTIONAL && this.probe(wanted.arguments().getFirst(), found)) {
+            return new Repair("write `Some(..)` around the value");
+        }
+        if (!this.reports.showsHelp()) {
+            return null;
+        }
+        if (style == Style.RESULT) {
+            return this.isResultType(found) ? this.resultType(this.show(found)) : null;
+        }
+        final CheckType from = this.defaulted(found);
+        // a number written into the script is corrected there and not converted
+        if (from == null || found.form() == CheckType.Form.VARIABLE && !wanted.equals(CheckType.STRING)) {
+            return null;
+        }
+        Draft value = draft;
+        while (value.kind == Draft.Kind.BLOCK && value.flag) {
+            value = value.children.getLast();
+        }
+        // a text written into the script would have to be another text, not be read as a value
+        if (value.kind == Draft.Kind.LITERAL && from.equals(CheckType.STRING)) {
+            return null;
+        }
+        final String shown = this.show(wanted);
+        final String call = this.conversions.call(from, wanted, shown);
+        return Repair.of(this.conversions.mismatchHelp(from, wanted, shown, value.postfix),
+                call == null ? null : converted(value, call, from.equals(CheckType.INT)
+                        && wanted.equals(CheckType.LONG)));
+    }
+
+    /**
+     * Builds the change that converts a value.
+     *
+     * @param value the value
+     * @param call the call that converts it
+     * @param exact whether the call keeps every value
+     * @return the change, or {@code null} where no call can be written
+     */
+    @Nullable
+    private static Suggestion converted(@NotNull final Draft value, @NotNull final String call, final boolean exact) {
+        final Span span = value.written;
+        if (span == null || value.postfix == Draft.Postfix.NONE) {
+            return null;
+        }
+        final boolean direct = value.postfix == Draft.Postfix.DIRECT;
+        final TextEdit behind = TextEdit.insert(span.unit(), span.end(), (direct ? "" : ")") + call);
+        final TextEdit[] edits = direct ? new TextEdit[] {behind}
+                : new TextEdit[] {TextEdit.insert(span.unit(), span.start(), "("), behind};
+        final String title = "Convert it with `" + call + "`";
+        return exact ? TextFixes.certain(title, edits) : TextFixes.likely(title, edits);
+    }
+
+    /**
+     * Offers to write the result type of a function.
+     *
+     * @param shown the type as a message shows it
+     * @return the help, with the change if the place is known and the type is not shortened
+     */
+    @NotNull
+    private Repair resultType(@NotNull final String shown) {
+        final String help = "add the result type: `-> " + shown + "`";
+        final Span place = this.resultPlace;
+        return place == null || shown.contains("...") ? new Repair(help)
+                : new Repair(help, TextFixes.likely("Add the result type `-> " + shown + "`",
+                TextEdit.insert(place.unit(), place.end(), " -> " + shown)));
+    }
+
+    /**
+     * Tells where the function that is checked can name its result type.
+     *
+     * @param parameters the span of its parameter list, or {@code null}
+     */
+    void resultBehind(@Nullable final Span parameters) {
+        this.resultPlace = parameters;
+    }
+
+    /**
+     * Finds how a number is made a condition.
+     *
+     * @param type the type of the condition, or {@code null} when it is open
+     * @return the help, or {@code null} for a type that is no number
+     */
+    @Nullable
+    private static String comparisonHelp(@Nullable final CheckType type) {
+        if (type == null) {
+            return null;
+        }
+        // `!=` between floating-point values is a mistake of its own
+        return TypeRules.isInteger(type) ? "write a comparison, for example `a != 0`"
+                : TypeRules.isFloat(type) ? "write a comparison, for example `a > 0`" : null;
+    }
+
+    /**
+     * Gives an open type the one that its literals take when nothing else decides.
+     *
+     * @param type a resolved type
+     * @return the type, or {@code null} when an open type has no literals
+     */
+    @Nullable
+    private CheckType defaulted(@NotNull final CheckType type) {
+        return type.form() == CheckType.Form.VARIABLE ? this.literals.defaultType(type) : type;
+    }
+
+    /**
+     * Reports whether a type can be written as the result of a function by the name that a message shows.
+     *
+     * <p>That is certain for the built-in types and what is composed of them; a declared type may need an import.
+     *
+     * @param type a resolved type
+     * @return {@code true} if every part of the type is built in and known
+     */
+    private boolean isResultType(@NotNull final CheckType type) {
+        final ArrayDeque<CheckType> open = new ArrayDeque<>();
+        open.push(type);
+        while (!open.isEmpty()) {
+            final CheckType part = this.defaulted(open.pop());
+            if (part == null) {
+                return false;
+            }
+            switch (part.form()) {
+                case ATOM -> {
+                    if (!TypeRules.isDisplayable(part) || UnitOperators.baseUnit(part) != null) {
+                        return false;
+                    }
+                }
+                case OPTIONAL, LIST, MAP, TUPLE, RESULT -> part.arguments().forEach(open::push);
+                default -> {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**

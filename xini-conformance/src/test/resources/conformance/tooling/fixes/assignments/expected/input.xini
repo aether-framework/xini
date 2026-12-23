@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+a = ${ let mut n = 1; n = n + 2; n }
+b = ${ let mut n: int = 1; n += 3; n }

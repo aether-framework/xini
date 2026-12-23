@@ -693,7 +693,8 @@ final class CheckSupport {
         final CheckEnvironment environment = CheckEnvironments.of(file,
                 load.evaluator().get(XiniScriptQueries.SCOPES, load.key()),
                 load.evaluator().get(XiniScriptQueries.TYPE_TABLE, load.key()), symbols,
-                load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, fileKey), diagnostics, budget)
+                load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, fileKey), diagnostics, budget,
+                () -> load.evaluator().get(XiniScriptQueries.USE_SITE, fileKey))
                 .withExterns(load.evaluator().get(XiniScriptQueries.EXTERN_DECLARATIONS, fileKey))
                 .withMinor(load.evaluator().get(XiniModelQueries.HEADER, fileKey).versionMinor())
                 .withAllowances(items::isAllowed);

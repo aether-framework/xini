@@ -109,6 +109,8 @@
             <code>//</code> in a script, and <control>Comment with Block Comment</control> works in scripts only. Brackets and
             quotes close themselves, and a third quote opens a text block. Enter between two brackets indents the new
             line, and Enter in a <code>///</code> comment continues it.</p>
+        <p><shortcut>Alt+Enter</shortcut> at a mistake lists the
+            <a href="connect-an-editor-to-the-language-server.topic" anchor="quick-fixes">quick fixes</a>.</p>
         <p>The completion list opens by itself while you type: at a key or section, behind <code>.</code> and
             <code>::</code>, in the path of an <code>#include</code> and in scripts. Enter inserts a suggestion and keeps
             the text behind the caret, and Tab replaces the rest of the name, also behind a hyphen. A space or
@@ -119,7 +121,7 @@
             <shortcut>Ctrl+P</shortcut> to show them again.</p>
         <p><control>Go to Super</control> (<shortcut>Ctrl+U</shortcut>) leads from an overriding key to the entry it
             overrides.</p>
-        <p>The plugin offers no rename and no code actions yet.</p>
+        <p>The plugin offers no rename yet.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">
         <p>The types and functions that XINI brings along are declared in library modules. The

@@ -1,8 +1,8 @@
-warning[XINI2015]: this file contains 1 script forms that will not run: the header requests `deny`
- --> mem:/input.xini:5:1
+warning[XINI2015]: 1 script in this file will not run: the header requests `deny`
+ --> mem:/input.xini:5:5
   |
 5 | x = ${UNDEFINED}
-  | ^ first script form
+  |     ^^ first script
   |
   | = help: request execution with `#scripts allow` in the header; the host must grant it
 

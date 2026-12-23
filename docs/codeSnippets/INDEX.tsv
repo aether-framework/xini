@@ -313,7 +313,7 @@ samples/howto-problems-read-only-headline.txt	sample	xini-examples/src/test/reso
 samples/howto-problems-read-only.xini	sample	xini-examples/src/test/resources/examples/howto/problems/config/read-only.xini	1	4	31
 samples/howto-problems-reserved-name-headline.txt	sample	xini-examples/src/test/resources/examples/howto/problems/reserved-name.txt	1	1	72
 samples/howto-problems-reserved-name.xini	sample	xini-examples/src/test/resources/examples/howto/problems/config/reserved-name.xini	1	4	11
-samples/howto-problems-script-not-granted-headline.txt	sample	xini-examples/src/test/resources/examples/howto/problems/script-not-granted.txt	1	1	94
+samples/howto-problems-script-not-granted-headline.txt	sample	xini-examples/src/test/resources/examples/howto/problems/script-not-granted.txt	1	1	77
 samples/howto-problems-script-not-granted.xini	sample	xini-examples/src/test/resources/examples/howto/problems/config/script-not-granted.xini	1	6	38
 samples/howto-problems-type-mismatch-headline.txt	sample	xini-examples/src/test/resources/examples/howto/problems/type-mismatch.txt	1	1	65
 samples/howto-problems-type-mismatch.xini	sample	xini-examples/src/test/resources/examples/howto/problems/config/type-mismatch.xini	1	4	18
@@ -478,7 +478,7 @@ samples/lg-script-security-who-must-say-it-diagnostics.txt	sample	xini-conforman
 samples/lg-script-security-who-must-say-it.xini	sample	xini-conformance/src/test/resources/conformance/script/secrets/files/who-must-say-it/input.xini	1	6	24
 samples/lg-script-syntax-c09-minus-expected.txt	sample	xini-conformance/src/test/resources/conformance/script/lexing/conflicts.diagnostics.corpus#c09-minus	115	2	19
 samples/lg-script-syntax-c09-minus.xini	sample	xini-conformance/src/test/resources/conformance/script/lexing/conflicts.diagnostics.corpus#c09-minus	110	4	22
-samples/lg-script-syntax-larger-expression-deny-expected.txt	sample	xini-conformance/src/test/resources/conformance/script/lexing/symbol-references.diagnostics.corpus#larger-expression-deny	103	1	20
+samples/lg-script-syntax-larger-expression-deny-expected.txt	sample	xini-conformance/src/test/resources/conformance/script/lexing/symbol-references.diagnostics.corpus#larger-expression-deny	103	1	21
 samples/lg-script-syntax-larger-expression-deny.xini	sample	xini-conformance/src/test/resources/conformance/script/lexing/symbol-references.diagnostics.corpus#larger-expression-deny	97	5	31
 samples/lg-script-syntax-library-names-expected.txt	sample	xini-conformance/src/test/resources/conformance/prelude/names/path.results.corpus#beside-own-names	70	2	11
 samples/lg-script-syntax-library-names.xini	sample	xini-conformance/src/test/resources/conformance/prelude/names/path.results.corpus#beside-own-names	60	9	89

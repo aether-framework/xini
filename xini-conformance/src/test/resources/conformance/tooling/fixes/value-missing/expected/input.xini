@@ -1,0 +1,4 @@
+#xini 1
+a: int?
+b: string?  # later
+c: int = 1

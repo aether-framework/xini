@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.diagnostic.XiniModifierCodes;
@@ -30,7 +31,10 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.ValueFinding;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
+import de.splatgames.aether.xini.script.diagnostic.ArgumentReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.script.name.ModuleHints;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
@@ -184,6 +188,31 @@ final class CheckReports {
     }
 
     /**
+     * Adds a repair to a report, unless the script is secret: the repair tells something about the name.
+     *
+     * @param builder the report
+     * @param repair the repair, or {@code null}
+     */
+    private void offer(@NotNull final Diagnostic.Builder builder, @Nullable final Repair repair) {
+        if (repair != null && !this.masked) {
+            repair.addTo(builder);
+        }
+    }
+
+    /**
+     * Adds a repair whose help tells nothing about the script. Its changes hold source text, so a secret script gets
+     * the help only.
+     *
+     * @param builder the report
+     * @param repair the repair, or {@code null}
+     */
+    private void explain(@NotNull final Diagnostic.Builder builder, @Nullable final Repair repair) {
+        if (repair != null) {
+            (this.masked && repair.help() != null ? new Repair(repair.help()) : repair).addTo(builder);
+        }
+    }
+
+    /**
      * Shortens a source text for a message.
      *
      * @param text source text
@@ -215,7 +244,7 @@ final class CheckReports {
      */
     void mismatch(@NotNull final Span span, @NotNull final String expected, @NotNull final String found,
                   @Nullable final String help) {
-        this.mismatch(span, expected, found, help, null);
+        this.mismatch(span, expected, found, Repair.of(help, null), null);
     }
 
     /**
@@ -224,19 +253,17 @@ final class CheckReports {
      * @param span span of the offending expression
      * @param expected display name of the expected type
      * @param found display name of the found type
-     * @param help how to repair the expression, or {@code null}
+     * @param repair how to repair the expression, or {@code null}; a secret script gets the help only
      * @param note why the two types differ, or {@code null}
      */
     void mismatch(@NotNull final Span span, @NotNull final String expected, @NotNull final String found,
-                  @Nullable final String help, @Nullable final String note) {
+                  @Nullable final Repair repair, @Nullable final String note) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISMATCHED_TYPES,
                             XiniScriptCodes.MISMATCHED_TYPES.message(Arg.type("expected", expected),
                                     Arg.type("found", found)))
                     .primary(span, null);
-            if (help != null) {
-                builder.help(help);
-            }
+            this.explain(builder, repair);
             if (note != null) {
                 builder.note(note);
             }
@@ -253,12 +280,16 @@ final class CheckReports {
      *
      * @param span span of the condition
      * @param found display name of the found type
+     * @param help how to write a condition, or {@code null}; a secret script shows none
      */
-    void expectedBoolean(@NotNull final Span span, @NotNull final String found) {
+    void expectedBoolean(@NotNull final Span span, @NotNull final String found, @Nullable final String help) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.EXPECTED_BOOLEAN,
-                            XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", found)))
-                    .primary(span, null).build());
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.EXPECTED_BOOLEAN,
+                    XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", found))).primary(span, null);
+            if (help != null && !this.masked) {
+                builder.help(help);
+            }
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -357,10 +388,7 @@ final class CheckReports {
     void wrongArgumentCount(@NotNull final Span span, @NotNull final String name, final int expected,
                             final int found) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.WRONG_ARGUMENT_COUNT,
-                            XiniScriptCodes.WRONG_ARGUMENT_COUNT.message(Arg.code("name", name),
-                                    Arg.number("expected", expected), Arg.number("found", found)))
-                    .primary(span, null).build());
+            this.diagnostics.emit(ArgumentReports.wrongCount(span, name, expected, found));
         }
     }
 
@@ -405,14 +433,27 @@ final class CheckReports {
      *
      * @param span span of the assigned place
      * @param name name of the place, or {@code null} for a place that starts at no name
-     * @param help suggestion
+     * @param help what to do instead
      */
     void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final String help) {
+        this.notMutable(span, name, new Repair(help));
+    }
+
+    /**
+     * Reports {@code XINI2311} with the change that repairs it.
+     *
+     * @param span span of the assigned place
+     * @param name name of the place, or {@code null} for a place that starts at no name
+     * @param repair what to do instead; a secret script gets the help only
+     */
+    void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final Repair repair) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.NOT_MUTABLE,
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NOT_MUTABLE,
                             XiniScriptCodes.NOT_MUTABLE.message(name == null ? Arg.text("name", "this expression")
                                     : Arg.code("name", name)))
-                    .primary(span, null).help(help).build());
+                    .primary(span, null);
+            this.explain(builder, repair);
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -548,11 +589,14 @@ final class CheckReports {
      *
      * @param span span of the name in the declaration
      * @param name local name
+     * @param fix the change that marks the local as unused on purpose, or {@code null}
      */
-    void unusedVariable(@NotNull final Span span, @NotNull final String name) {
+    void unusedVariable(@NotNull final Span span, @NotNull final String name, @Nullable final Suggestion fix) {
         if (this.reserveWarning()) {
-            this.diagnostics.emit(unusedReport(span, "variable `" + this.name(name) + "`")
-                    .tag(DiagnosticTag.UNNECESSARY).build());
+            final Diagnostic.Builder builder = unusedReport(span, "variable `" + this.name(name) + "`")
+                    .tag(DiagnosticTag.UNNECESSARY);
+            this.offer(builder, Repair.of(null, fix));
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -632,18 +676,16 @@ final class CheckReports {
      * @param span span of the name
      * @param name the name
      * @param scope phrase for the scope
-     * @param help what to write instead, or {@code null}
+     * @param repair what to write instead, or {@code null}
      */
     void nameNotFound(@NotNull final Span span, @NotNull final String name, @NotNull final String scope,
-                      @Nullable final String help) {
+                      @Nullable final Repair repair) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
                             XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
                                     Arg.text("scope", scope)))
                     .primary(span, null);
-            if (help != null && !this.masked) {
-                builder.help(help);
-            }
+            this.offer(builder, repair);
             this.diagnostics.emit(builder.build());
         }
     }
@@ -707,13 +749,19 @@ final class CheckReports {
      * Reports {@code XINI2513}.
      *
      * @param span span of the module name
+     * @param what what the name could have been, {@link ModuleHints#MODULE} or {@link ModuleHints#TYPE_OR_MODULE}
      * @param module the module name as written
+     * @param repair what to write instead, or {@code null}; left out in a secret script
      */
-    void moduleNotVisible(@NotNull final Span span, @NotNull final String module) {
+    void moduleNotVisible(@NotNull final Span span, @NotNull final String what, @NotNull final String module,
+                          @Nullable final Repair repair) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
-                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.code("module", module)))
-                    .primary(span, null).build());
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
+                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.text("what", what),
+                                    Arg.code("module", module)))
+                    .primary(span, null);
+            this.offer(builder, repair);
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -736,18 +784,16 @@ final class CheckReports {
      * @param span span of the member name
      * @param name the member name as written
      * @param type display name of the type that lacks it
-     * @param help how to get the member, or {@code null}
+     * @param repair how to get the member, or {@code null}
      */
     void noMember(@NotNull final Span span, @NotNull final String name, @NotNull final String type,
-                  @Nullable final String help) {
+                  @Nullable final Repair repair) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NO_MEMBER,
                             XiniScriptCodes.NO_MEMBER.message(Arg.text("what", "field or method"),
                                     Arg.code("name", bounded(name)), Arg.type("type", type)))
                     .primary(span, null);
-            if (help != null && !this.masked) {
-                builder.help(help);
-            }
+            this.offer(builder, repair);
             this.diagnostics.emit(builder.build());
         }
     }
@@ -821,18 +867,16 @@ final class CheckReports {
      * @param name name of the struct, or the path of the variant
      * @param problem what the struct has to do with the field: {@code has no}, {@code needs} or {@code repeats}
      * @param field the first offending field
-     * @param help the field to write instead or all missing fields, or {@code null}; left out in a secret script
+     * @param repair the field to write instead or all missing fields, or {@code null}; left out in a secret script
      */
     void structField(@NotNull final Span span, @NotNull final String name, @NotNull final String problem,
-                     @NotNull final String field, @Nullable final String help) {
+                     @NotNull final String field, @Nullable final Repair repair) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.STRUCT_FIELD,
                             XiniScriptCodes.STRUCT_FIELD.message(Arg.code("name", name),
                                     Arg.text("problem", problem), Arg.code("field", bounded(field))))
                     .primary(span, null);
-            if (help != null && !this.masked) {
-                builder.help(help);
-            }
+            this.offer(builder, repair);
             this.diagnostics.emit(builder.build());
         }
     }
@@ -960,8 +1004,10 @@ final class CheckReports {
      *
      * @param span span of the escape inside the token
      * @param kind the finding kind; one of the error kinds that map to {@code XINI1001}
+     * @param fix the change that writes the string correctly, or {@code null}; left out in a secret script
      */
-    void unknownEscape(@NotNull final Span span, @NotNull final ValueFinding.Kind kind) {
+    void unknownEscape(@NotNull final Span span, @NotNull final ValueFinding.Kind kind,
+                       @Nullable final Suggestion fix) {
         if (!this.reserve()) {
             return;
         }
@@ -978,6 +1024,7 @@ final class CheckReports {
             default -> {
             }
         }
+        this.offer(builder, Repair.of(null, fix));
         this.diagnostics.emit(builder.build());
     }
 
@@ -1002,13 +1049,17 @@ final class CheckReports {
      *
      * @param span span of the scrutinee
      * @param witnesses examples of uncovered values, each in backticks
+     * @param fix the change that adds an arm for each, or {@code null}; left out in a secret script
      */
-    void nonExhaustiveMatch(@NotNull final Span span, @NotNull final String witnesses) {
+    void nonExhaustiveMatch(@NotNull final Span span, @NotNull final String witnesses,
+                            @Nullable final Suggestion fix) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.NON_EXHAUSTIVE_MATCH,
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NON_EXHAUSTIVE_MATCH,
                             XiniScriptCodes.NON_EXHAUSTIVE_MATCH.message(Arg.text("witnesses",
                                     this.masked ? "`" + XiniValue.MASK + "`" : witnesses)))
-                    .primary(span, null).build());
+                    .primary(span, null);
+            this.offer(builder, Repair.of(null, fix));
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -1412,16 +1463,17 @@ final class CheckReports {
      * @param path path of the key
      * @param expected display name of the type of the key
      * @param found display name of the type of the value
-     * @param help how to repair the value, or {@code null}
+     * @param repair how to repair the value, or {@code null}; a secret script gets the help only
      */
     void writtenType(@NotNull final Span span, @NotNull final XiniPath path, @NotNull final String expected,
-                     @NotNull final String found, @Nullable final String help) {
+                     @NotNull final String found, @Nullable final Repair repair) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.WRITE_TYPE,
                             XiniScriptCodes.WRITE_TYPE.message(Arg.type("found", found),
                                     Arg.code("path", shown(path)), Arg.type("expected", expected)))
                     .primary(span, null);
-            this.diagnostics.emit((help == null ? builder : builder.help(help)).build());
+            this.explain(builder, repair);
+            this.diagnostics.emit(builder.build());
         }
     }
 

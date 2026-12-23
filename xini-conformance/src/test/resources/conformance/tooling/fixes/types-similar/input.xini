@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+script {
+    enum Speed { High, Low }
+    fn first(l: List<Sped>) -> Speeed = l[0];
+    fn fast(m: app.lbi::Mode) -> bool = m == app.lib::Mode::Fast;
+}
+a = ${ first([Speed::High]) == Speed::High }
+b = ${ fast(app.lbi::Mode::Fast) }

@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.nodes.pipeline.query.QueryEngine;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
@@ -57,6 +58,7 @@ import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
@@ -373,12 +375,12 @@ final class UnusedNames {
         this.reach();
         for (final Node node : this.nodes) {
             if (!node.used) {
-                this.hint(node.phrase, node.name, node.nameSpan);
+                this.hint(node.phrase, node.name, node.nameSpan, node.whole);
             }
         }
         for (final Node node : imports) {
             if (!node.used) {
-                this.hint(node.phrase, node.name, node.nameSpan);
+                this.hint(node.phrase, node.name, node.nameSpan, node.whole);
             }
         }
         this.hints.sort(Comparator.comparingInt(hint -> hint.labels().getFirst().span().start()));
@@ -446,6 +448,7 @@ final class UnusedNames {
             final Span span = use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan();
             final Node node = new Node("import", use.localName().text(), span, use.span().end());
             node.imported = true;
+            node.whole = use.span();
             node.used = node.name.startsWith("_");
             imports.add(node);
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
@@ -462,6 +465,7 @@ final class UnusedNames {
             final Span span = use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan();
             final Node node = new Node("import", use.localName().text(), span, use.span().end());
             node.imported = true;
+            node.whole = use.span();
             node.used = node.name.startsWith("_");
             imports.add(node);
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
@@ -981,7 +985,7 @@ final class UnusedNames {
         final TreeSet<Integer> written = this.unresolved.get(name);
         final Integer next = written == null ? null : written.ceiling(span.start());
         if (next == null || next >= span.end()) {
-            this.hint("parameter", name, token.span());
+            this.hint("parameter", name, token.span(), null);
         }
     }
 
@@ -991,18 +995,69 @@ final class UnusedNames {
      * @param phrase what is unused
      * @param name its name
      * @param span the span of the name
+     * @param whole the span of the import that can be deleted, or {@code null} where nothing is offered
      */
-    private void hint(@NotNull final String phrase, @NotNull final String name, @NotNull final Span span) {
+    private void hint(@NotNull final String phrase, @NotNull final String name, @NotNull final Span span,
+                      @Nullable final Span whole) {
         for (final Span allowed : this.allowed) {
             if (allowed.contains(span)) {
                 return;
             }
         }
-        this.hints.add(Diagnostic.builder(XiniLspCodes.UNUSED_NAME,
+        final Diagnostic.Builder hint = Diagnostic.builder(XiniLspCodes.UNUSED_NAME,
                         XiniLspCodes.UNUSED_NAME.message(Arg.text("what", phrase + " `" + name + "`")))
                 .primary(span, null)
-                .tag(DiagnosticTag.UNNECESSARY)
-                .build());
+                .tag(DiagnosticTag.UNNECESSARY);
+        if (whole != null) {
+            final Diagnostic.Builder _ = hint.suggest(TextFixes.certain("Remove the unused import",
+                    removal(this.document.unit().text().asString(), whole)));
+        }
+        this.hints.add(hint.build());
+    }
+
+    /**
+     * Deletes an import, with its line if nothing else stands there.
+     *
+     * @param text the text of the file
+     * @param span the span of the import
+     * @return the edit
+     */
+    @NotNull
+    private static TextEdit removal(@NotNull final String text, @NotNull final Span span) {
+        int start = span.start();
+        while (start > 0 && isBlank(text.charAt(start - 1))) {
+            start--;
+        }
+        int end = span.end();
+        while (end < text.length() && isBlank(text.charAt(end))) {
+            end++;
+        }
+        final boolean first = start == 0 || isLineEnd(text.charAt(start - 1));
+        if (first && end < text.length() && isLineEnd(text.charAt(end))) {
+            return TextEdit.replace(Span.of(span.unit(), start,
+                    end + (text.startsWith("\r\n", end) ? 2 : 1)), "");
+        }
+        return TextEdit.replace(Span.of(span.unit(), span.start(), end), "");
+    }
+
+    /**
+     * Reports whether a character is a blank within a line.
+     *
+     * @param character the character
+     * @return whether it is a space or a tabulator
+     */
+    private static boolean isBlank(final char character) {
+        return character == ' ' || character == '\t';
+    }
+
+    /**
+     * Reports whether a character ends a line.
+     *
+     * @param character the character
+     * @return whether it is a line feed or a carriage return
+     */
+    private static boolean isLineEnd(final char character) {
+        return character == '\n' || character == '\r';
     }
 
     /**
@@ -1113,6 +1168,12 @@ final class UnusedNames {
          * Whether this is an import, which any code uses that names it.
          */
         private boolean imported;
+
+        /**
+         * The whole import, or {@code null} for a declaration.
+         */
+        @Nullable
+        private Span whole;
 
         /**
          * Whether the declaration is known to be used.

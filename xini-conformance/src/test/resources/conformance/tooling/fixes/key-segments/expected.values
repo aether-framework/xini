@@ -1,0 +1,8 @@
+server.slots = 4
+server."max size" = 5
+server.pool.size = 6
+other.a = 4
+other.b = 5
+other.c = 6
+other.d = 7
+other.local = 1

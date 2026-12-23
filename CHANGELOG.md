@@ -28,6 +28,13 @@ change what is marked experimental; each such change is listed here with the ste
   shows `int` instead of `T`.
 - Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
   are not saved yet included.
+- Quick fixes at most mistakes: the missing `use`, `==` for `=`, a name that is nearly right, a conversion such as
+  `.to<long>()`, the missing fields of a struct, the missing arms of a `match`, `override`, `let mut`, the result type of
+  a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as`, a misspelt directive,
+  a word without effect such as `final` on a script, and more. A fix whose result is certain is preferred, and
+  *Apply all safe fixes* applies exactly these. A missing arm is added with `todo()`, which stops the script until you
+  write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
+  never does so on its own, and the host still decides.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
@@ -149,8 +156,18 @@ change what is marked experimental; each such change is listed here with the ste
   the extra warning about an unused variable is gone.
   - A key written without its section, such as `slots * 4`, gets the help to write `self.slots` or `root.slots`.
   - `null` and `nil` get the help that the empty value is `None`.
+  - A missing import comes with the line to add, such as `use xini.time::parse_date;`, for functions, types and units of
+    the library. An unknown module comes with the right one. When two modules fit, both are named.
   - In the library and on the command line, a script that is `secret` or reads a `secret` key gets none of these helps.
     The editor shows them.
+- An error about a type says what to write instead, if XINI knows a way that works:
+  - `.to<long>()`, `.to_string()` or `.parse<int>()` for a value of the wrong type, and the result type for a function
+    that returns a value but declares none.
+  - A comparison for a condition that is a number or a text, and `==` for an assignment inside a condition.
+  - The help to remove the last `;` when it hides the value of a block.
+- The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
+- The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
+  value is secret; the editor always shows the script. Before, it pointed at the start of the entry.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.

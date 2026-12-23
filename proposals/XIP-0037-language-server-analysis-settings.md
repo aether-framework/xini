@@ -33,7 +33,7 @@ warning only:
 size: int = ${ "four" * 2 }
 ```
 
-The load reports `XINI2015` "this file contains 1 script forms that will not run: the header requests `text`". With
+The load reports `XINI2015` "1 script in this file will not run: the header requests `text`". With
 `#scripts allow` the same line is `XINI2302` "`string` and `int` do not mix in `*`". The author learns of the type
 error only when the file is switched to `allow`, possibly in production.
 

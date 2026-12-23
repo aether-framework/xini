@@ -17,6 +17,9 @@
 package de.splatgames.aether.xini.conformance;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
@@ -26,6 +29,7 @@ import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.IdeSettings;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
@@ -34,6 +38,7 @@ import de.splatgames.aether.nodes.ide.structure.FoldingRange;
 import de.splatgames.aether.nodes.source.text.ColumnUnit;
 import de.splatgames.aether.nodes.source.text.LineColumn;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -43,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -202,6 +208,41 @@ final class EditorHost implements AutoCloseable {
         return this.host.snapshot()
                 .completion(new FilePosition(this.file(), offset), CompletionTrigger.invoked(), Cancellation.NONE)
                 .items();
+    }
+
+    /**
+     * Returns the actions that the editor offers for a range of the document.
+     *
+     * @param range the range, empty for a caret
+     * @param only the kinds to ask for, none for those that a menu shows
+     * @return the actions in the order an editor lists them
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<CodeAction> actions(@NotNull final TextRange range, @NotNull final Set<CodeActionKind> only) {
+        return this.host.snapshot().codeActions(CodeActionRequest.of(this.file(), range).withOnly(only),
+                Cancellation.NONE);
+    }
+
+    /**
+     * Returns the edits that an action makes in the document.
+     *
+     * @param action an action of this host
+     * @return one line {@code L:C-L:C "<new text>"} per edit in the order of the file, a line break written as
+     *         {@code \\n}
+     * @throws AssertionError if the action changes another file
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<String> edits(@NotNull final CodeAction action) {
+        final WorkspaceEdit edit = action.edit();
+        if (edit == null || !edit.files().equals(List.of(this.file()))) {
+            throw new AssertionError(action.title() + ": the action does not change the document alone");
+        }
+        return edit.edits(this.file()).stream().map(one -> this.position(one.range().start()) + "-"
+                + this.position(one.range().end()) + " \"" + one.newText().replace("\n", "\\n") + "\"").toList();
     }
 
     /**

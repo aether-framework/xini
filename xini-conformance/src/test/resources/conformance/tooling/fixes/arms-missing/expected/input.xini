@@ -1,0 +1,23 @@
+#xini 1
+#scripts allow
+script {
+    enum Mode { Fast, Slow, Other(int) }
+    fn mode(m: Mode) -> int = match m { Mode::Fast => 1, Mode::Slow => todo(), Mode::Other(_) => todo() };
+    fn trailing(m: Mode) -> int = match m { Mode::Fast => 2, Mode::Slow => todo(), Mode::Other(_) => todo(), };
+    fn rows(m: Mode) -> int = match m {
+        // the usual one
+        Mode::Fast => 3, // quick
+        Mode::Other(_) => {
+            4
+        },
+        Mode::Slow => todo()
+    };
+    fn empty(b: bool) -> int = match b {
+        true => 5,
+        false => todo(),
+    };
+}
+a = ${ mode(Mode::Fast) }
+b = ${ trailing(Mode::Fast) }
+c = ${ rows(Mode::Fast) }
+d = ${ empty(true) }

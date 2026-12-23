@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+a = ${ let e: int? = None; e.is_none() }
+b = ${ let e: string? = None; e.unwrap_or("x") }

@@ -117,7 +117,7 @@ class TypeCheckerNominalTest {
             @@ ~ let f = Point::sum; 0 ~ 10 ~ XINI2208 ~ expected a value, found method `Point::sum`
             @@ ~ let f = Point::origin; 0 ~ 10 ~ XINI2208 ~ expected a value, found associated function `Point::origin`
             @@ ~ let p = Point; 0 ~ 10 ~ XINI2208 ~ expected a value, found struct `Point`
-            @@ ~ let p = gone::x; 0 ~ 10 ~ XINI2513 ~ no file named `gone` is visible from this file
+            @@ ~ let p = gone::x; 0 ~ 10 ~ XINI2513 ~ cannot find a type or module named `gone`
             p: Point ~ p.z ~ 4 ~ XINI2209 ~ no field or method `z` on type `Point`
             p: Point ~ p."x" ~ 4 ~ XINI2209 ~ no field or method `"..."` on type `Point`
             p: Point ~ p.0 ~ 4 ~ XINI2209 ~ no field or method `0` on type `Point`

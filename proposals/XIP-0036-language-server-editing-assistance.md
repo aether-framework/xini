@@ -78,8 +78,8 @@ request for overrides need no new slot and come first.
 - **Rules no quick fix breaks.** No quick fix inserts `unsafe`, except the one case that XIP-0002 names. No quick fix
   writes a symbol grant or a host grant into the editor settings. A quick fix works beside a
   `secret` key like beside any other key.
-- A quick fix is *preferred* only when its diagnostic names exactly one replacement and the replacement cannot change
-  what the file is allowed to do. Only preferred fixes are part of a fix-all action.
+- A quick fix is *preferred* only when its result is certain: the replacement is exact and not merely similar, and it
+  cannot change what the file is allowed to do. Exactly the preferred fixes are part of the fix-all action.
 - Source actions: "format document" (the existing formatter) and "sort keys of this section" are not offered; sorting
   changes the meaning of duplicate keys.
 
@@ -220,7 +220,7 @@ None.
 
 ### Language server
 
-As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source`, `renameProvider` with
+As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source.fixAll`, `renameProvider` with
 `prepareProvider`, `inlayHintProvider` and the experimental capability of the overrides request. Code actions and hover
 are answered in less than 50 ms in a document of 5,000 lines once the load is warm; the overrides request has the same
 target when no file on disk has to be searched.

@@ -502,7 +502,7 @@ final class FlowTyping {
     Draft whileLoop(@NotNull final WhileExprView view, @NotNull final Span span) {
         final Draft node = Draft.of(Draft.Kind.WHILE, span, CheckType.UNIT);
         this.scopes.open();
-        node.children.add(this.checker.condition(view.letCondition(), view.condition(), span));
+        node.children.add(this.checker.condition(view.letCondition(), view.condition(), view.body(), span));
         node.children.add(this.round(view.body(), new Loop(null), span));
         this.scopes.close();
         return node;

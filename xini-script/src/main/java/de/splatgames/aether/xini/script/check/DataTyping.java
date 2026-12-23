@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
@@ -29,7 +31,9 @@ import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
@@ -500,7 +504,7 @@ final class DataTyping {
             // a field that the parser could not read is reported there; it is not missing as well
             valid = false;
         } else {
-            valid &= given.complete(nameSpan);
+            valid &= given.complete(nameSpan, missing -> this.missingFields(view, missing));
         }
         if (!valid) {
             final Draft poison = Draft.error(span);
@@ -508,6 +512,62 @@ final class DataTyping {
             return poison;
         }
         return this.inference.strict(node);
+    }
+
+    /**
+     * Builds the change that adds the missing fields to a struct literal.
+     *
+     * @param view the literal
+     * @param missing the missing fields in declaration order
+     * @return the change, or {@code null} if a field has a type without a plain first value
+     */
+    @Nullable
+    private Suggestion missingFields(@NotNull final StructExprView view, @NotNull final List<TypeTable.Field> missing) {
+        final List<String> parts = new ArrayList<>();
+        for (final TypeTable.Field field : missing) {
+            this.checker.step();
+            final String value = this.placeholder(field.type());
+            if (value == null) {
+                return null;
+            }
+            parts.add(field.name() + ": " + value);
+        }
+        final List<FieldInitView> fields = view.fields();
+        final TextEdit[] edits = AddedParts.edits(view.syntax(), fields.isEmpty() ? null : fields.getLast().syntax(),
+                parts);
+        return edits == null ? null : TextFixes.likely("Add the missing fields", edits);
+    }
+
+    /**
+     * Writes a value that stands in a new field until the author decides.
+     *
+     * @param type the type of the field
+     * @return the source of the value, or {@code null} if no value of the type is as good as another
+     */
+    @Nullable
+    private String placeholder(@NotNull final CheckType type) {
+        if (type.form() == CheckType.Form.OPTIONAL) {
+            return "None";
+        }
+        if (type.form() == CheckType.Form.LIST) {
+            return "[]";
+        }
+        final XiniSymbol.Item declaration = type.declaration();
+        if (declaration != null) {
+            final TypeTable.EnumType choices = this.environment.types().enumType(declaration);
+            final String name = choices == null ? null : this.environment.typeName(declaration);
+            return name == null ? null : choices.variants().stream()
+                    .filter(variant -> variant.form() == TypeTable.Form.UNIT).findFirst()
+                    .map(variant -> name + "::" + variant.name()).orElse(null);
+        }
+        if (TypeRules.isInteger(type)) {
+            return "0";
+        }
+        if (TypeRules.isFloat(type)) {
+            return "0.0";
+        }
+        return type.equals(CheckType.STRING) ? "\"\"" : type.equals(CheckType.BOOLEAN) ? "false"
+                : type.equals(CheckType.DURATION) ? "0s" : type.equals(CheckType.SIZE) ? "0B" : null;
     }
 
     /**

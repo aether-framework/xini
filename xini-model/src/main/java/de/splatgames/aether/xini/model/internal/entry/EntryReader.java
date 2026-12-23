@@ -1107,8 +1107,8 @@ public final class EntryReader {
                 return;
             }
             final int remaining = MAX_DIAGNOSTICS - this.diagnosticCount;
-            this.diagnosticCount += ValueReports.emit(this.diagnostics, this.document.unit().id(), inferred,
-                    secretKey, valueStart, remaining);
+            this.diagnosticCount += ValueReports.emit(this.diagnostics, this.document.unit().id(),
+                    this.document.text(), inferred, secretKey, valueStart, remaining);
         }
 
         /**

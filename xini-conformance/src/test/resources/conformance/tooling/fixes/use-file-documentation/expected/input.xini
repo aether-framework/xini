@@ -1,0 +1,11 @@
+#xini 1.1
+#scripts allow
+#include 'lib.xini'
+//! About this file.
+//! More.
+
+script {
+    use app.lib::helper;
+}
+
+a = ${ helper(2) }

@@ -202,7 +202,7 @@ final class ScriptHarnessConformanceTest {
 
         assertThat(deny.replace("#scripts deny", "#scripts allow")).isEqualTo(allow);
         assertThat(read(files.resolve("mode-allow/expected.diagnostics"))).isEqualTo("error XINI2301 6:15\n");
-        assertThat(read(files.resolve("mode-deny/expected.diagnostics"))).isEqualTo("warning XINI2015 5:1\n");
+        assertThat(read(files.resolve("mode-deny/expected.diagnostics"))).isEqualTo("warning XINI2015 5:7\n");
         assertThat(read(files.resolve("mode-deny/expected.types"))).startsWith("app.port = int data declared\n")
                 .doesNotContain("runs");
     }

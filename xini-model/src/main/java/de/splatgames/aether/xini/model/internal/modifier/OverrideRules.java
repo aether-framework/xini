@@ -141,7 +141,7 @@ public final class OverrideRules {
                         .filter(candidate -> !candidate.equals(lastSegment)).toList();
                 final String suggestion = EditDistance.bestMatch(lastSegment, siblings);
                 if (reports < remaining && OverrideReports.overridesNothing(
-                        diagnostics, upper.representative(), suggestion)) {
+                        diagnostics, upper.representative(), suggestion, context.graph(), upper.rank())) {
                     reports++;
                 }
             }

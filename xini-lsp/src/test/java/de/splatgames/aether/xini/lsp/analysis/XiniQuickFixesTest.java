@@ -1,0 +1,163 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.control.CancellationSource;
+import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.ide.TextReplacement;
+import de.splatgames.aether.xini.lsp.MapFileLoader;
+import de.splatgames.aether.xini.lsp.XiniAnalysis;
+import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Tests which quick fixes a file offers and what the action for the whole file unites.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@Timeout(value = 60, unit = TimeUnit.SECONDS)
+final class XiniQuickFixesTest {
+
+    /**
+     * The document that asks.
+     */
+    private static final String ROOT = "file:///w/a.xini";
+
+    /**
+     * The module beside it.
+     */
+    private static final String MODULE = "file:///w/lib.xini";
+
+    /**
+     * Start of a file with scripts.
+     */
+    private static final String HEAD = "#xini 1\n#scripts allow\n";
+
+    @Test
+    @DisplayName("two uses of one name that is not imported add one import")
+    void oneImport() {
+        final String text = HEAD + "#include 'lib.xini'\na = ${ helper(1) }\nb = ${ helper(2) }\n";
+        final MapFileLoader files = new MapFileLoader()
+                .put(MODULE, HEAD + "#module app.lib\nscript { pub fn helper(n: int) -> int = n; }\n");
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), files)) {
+            assertThat(applied(open, text)).isEqualTo(HEAD
+                    + "#include 'lib.xini'\n\nscript {\n    use app.lib::helper;\n}\n\n"
+                    + "a = ${ helper(1) }\nb = ${ helper(2) }\n");
+        }
+    }
+
+    @Test
+    @DisplayName("a place with a certain and an uncertain mistake keeps the uncertain one")
+    void onePlace() {
+        final String text = HEAD + "script { fn wide(x: long) -> long = x; }\nn: int = 3\n"
+                + "a = ${ let extra = wide(self.n); 1 }\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(applied(open, text)).isEqualTo(text.replace("(self.n)", "(self.n.to<long>())"));
+        }
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("nothing is offered where there is no single right answer")
+    @ValueSource(strings = {
+            "a = ${ let mut n = 1; n = 2; 1 }\n",
+            "dir = \"it's C:\\data\"\n",
+            "script {\n fn todo() -> int = 1;\n enum M { A, B }\n fn f(m: M) -> int = match m { M::A => 1 };\n}\n",
+            "script { fn f(s: string) -> int = match s { \"a\" => 1 }; }\n"})
+    void nothing(@NotNull final String body) {
+        final String text = "#xini 1.1\n#scripts allow\n" + body;
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(open.analysis().diagnostics(open.file(), Cancellation.NONE)).isNotEmpty();
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title).isEmpty();
+            assertThat(actions(open, text, Set.of(CodeActionKind.SOURCE_FIX_ALL))).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a plain INI file has no quick fixes")
+    void ini() {
+        final String text = "[server]\nhost = \"C:\\data\"\nport 80\nyes = on\n";
+        try (XiniAnalysis open = XiniAnalysis.open("file:///w/plain.ini", text)) {
+            assertThat(actions(open, text, Set.of())).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a request that is no longer wanted stops")
+    void cancelled() {
+        final String text = HEAD + "a = ${ let n = 1; n = 2; n }\n";
+        try (CancellationSource source = CancellationSource.create();
+             XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(source.cancel()).isTrue();
+            assertThatThrownBy(() -> open.analysis().codeActions(CodeActionRequest.of(open.file(),
+                    TextRange.of(0, text.length())), source.token())).isInstanceOf(CancelledException.class);
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .containsExactly("Declare it with `let mut`");
+        }
+    }
+
+    /**
+     * Asks for the actions of the whole file.
+     *
+     * @param open the open document
+     * @param text its text
+     * @param only the kinds to ask for
+     * @return the actions
+     */
+    @NotNull
+    private static List<CodeAction> actions(@NotNull final XiniAnalysis open, @NotNull final String text,
+                                            @NotNull final Set<CodeActionKind> only) {
+        return open.analysis().codeActions(CodeActionRequest.of(open.file(), TextRange.of(0, text.length()))
+                .withOnly(only), Cancellation.NONE);
+    }
+
+    /**
+     * Applies the action for the whole file.
+     *
+     * @param open the open document
+     * @param text its text
+     * @return the changed text
+     */
+    @NotNull
+    private static String applied(@NotNull final XiniAnalysis open, @NotNull final String text) {
+        final List<CodeAction> actions = actions(open, text, Set.of(CodeActionKind.SOURCE_FIX_ALL));
+        assertThat(actions).hasSize(1);
+        assertThat(actions.getFirst().edit().files()).containsExactly(open.file());
+        final StringBuilder changed = new StringBuilder(text);
+        for (final TextReplacement edit : actions.getFirst().edit().edits(open.file()).reversed()) {
+            changed.replace(edit.range().start(), edit.range().end(), edit.newText());
+        }
+        return changed.toString();
+    }
+}

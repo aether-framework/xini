@@ -1,0 +1,470 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp;
+
+import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.json.JsonArray;
+import de.splatgames.aether.nodes.json.JsonValue;
+import de.splatgames.aether.nodes.json.codec.JsonCodecs;
+import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
+import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
+import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
+import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
+import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Tests the quick fixes through the protocol: the editor asks at the mistake, applies the edit and sends the changed
+ * text, and the message is gone.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@Timeout(value = 120, unit = TimeUnit.SECONDS)
+final class QuickFixServerTest {
+
+    /**
+     * Start of a file with scripts.
+     */
+    private static final String HEAD = "#xini 1.1\n#scripts allow\n";
+
+    /**
+     * The address of the document.
+     */
+    private static final String URI = "file:///w/a.xini";
+
+    /**
+     * Fewest quick fixes that the list holds.
+     */
+    private static final int MINIMUM_FIXES = 25;
+
+    /**
+     * Lists one mistake for every quick fix.
+     *
+     * @return the mistakes; {@code <|>} marks where the editor asks
+     */
+    @NotNull
+    static Stream<Fix> fixes() {
+        return Stream.of(
+                new Fix("Add the missing fields", false, """
+                        script {
+                            struct Box { width: int, height: string }
+                            fn width(b: Box) -> int = b.width;
+                        }
+                        a = ${ width(<|>Box { width: 3 }) }
+                        """, """
+                        script {
+                            struct Box { width: int, height: string }
+                            fn width(b: Box) -> int = b.width;
+                        }
+                        a = ${ width(Box { width: 3, height: "" }) }
+                        """),
+                new Fix("Convert it with `.to<long>()`", true, """
+                        script { fn wide(x: long) -> long = x; }
+                        n: int = 3
+                        a = ${ wide(<|>self.n + 1) }
+                        """, """
+                        script { fn wide(x: long) -> long = x; }
+                        n: int = 3
+                        a = ${ wide((self.n + 1).to<long>()) }
+                        """),
+                new Fix("Convert it with `.to_string()`", false, """
+                        script { fn text(x: string) -> string = x; }
+                        n: int = 3
+                        a = ${ text(<|>self.n) }
+                        """, """
+                        script { fn text(x: string) -> string = x; }
+                        n: int = 3
+                        a = ${ text(self.n.to_string()) }
+                        """),
+                new Fix("Add the missing arms (each stops with `todo()`)", false, """
+                        script {
+                            enum Mode { Fast, Slow }
+                            fn mode(m: Mode) -> int = match <|>m { Mode::Fast => 1 };
+                        }
+                        a = ${ mode(Mode::Fast) }
+                        """, """
+                        script {
+                            enum Mode { Fast, Slow }
+                            fn mode(m: Mode) -> int = match m { Mode::Fast => 1, Mode::Slow => todo() };
+                        }
+                        a = ${ mode(Mode::Fast) }
+                        """),
+                new Fix("Add `override`", false, "#include 'b.xini'\n<|>hook = ${ 2 }\n",
+                        "#include 'b.xini'\noverride hook = ${ 2 }\n"),
+                new Fix("Change to `_n`", false, "a = ${ let <|>n = 2; 1 }\n", "a = ${ let _n = 2; 1 }\n"),
+                new Fix("Write it as a raw string", false, "dir = \"C:<|>\\data\"\n", "dir = 'C:\\data'\n"),
+                new Fix("Declare it with `let mut`", false, "a = ${ let n = 1; <|>n = 2; n }\n",
+                        "a = ${ let mut n = 1; n = 2; n }\n"),
+                new Fix("Add the result type `-> int`", false, "script { fn one() { <|>1 } }\na = ${ one() }\n",
+                        "script { fn one() -> int { 1 } }\na = ${ one() }\n"),
+                new Fix("Remove the unused import", true, """
+                        script {
+                            // the smaller one
+                            use xini.prelude::<|>min;
+                            use xini.prelude::max;
+                        }
+                        a = ${ max(1, 2) }
+                        """, """
+                        script {
+                            // the smaller one
+                            use xini.prelude::max;
+                        }
+                        a = ${ max(1, 2) }
+                        """),
+                new Fix("Remove the unused import", true, "script { use xini.prelude::<|>min; }\na = 1\n",
+                        "script { }\na = 1\n"),
+                new Fix("Change to `slots`", false, "slots = 1\na = ${ self.<|>slost }\n",
+                        "slots = 1\na = ${ self.slots }\n"),
+                new Fix("Compare with `==`", false, "a = ${ let b = true; if b <|>= true { 1 } else { 2 } }\n",
+                        "a = ${ let b = true; if b == true { 1 } else { 2 } }\n"),
+                new Fix("Write `=` between key and value", false, "<|>port 80\n", "port = 80\n"),
+                new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ self.n <|>as long }\n",
+                        "n: int = 3\na = ${ self.n.to<long>() }\n"),
+                new Fix("Change to `true`", false, "debug: bool = <|>yes\n", "debug: bool = true\n"),
+                new Fix("Remove `final`", true, "<|>final a = ${ 1 }\n", "a = ${ 1 }\n"),
+                new Fix("Remove `pub`", false, "script { <|>pub fn one() -> int = 1; }\na = ${ one() }\n",
+                        "script { fn one() -> int = 1; }\na = ${ one() }\n"),
+                new Fix("Remove `override`", false, "<|>override a = 1\n", "a = 1\n"),
+                new Fix("Remove the last `;`", false, "a = ${ 1<|>; }\n", "a = ${ 1 }\n"),
+                new Fix("Change to `hook`", false, "#include 'b.xini'\n<|>override hoook = ${ 2 }\n",
+                        "#include 'b.xini'\noverride hook = ${ 2 }\n"),
+                new Fix("Allow no value with `?`", false, "<|>a: int\n", "a: int?\n"),
+                new Fix("Change to `#include`", false, "<|>#inlcude 'b.xini'\n", "#include 'b.xini'\n"),
+                new Fix("Allow the file to be absent with `#include?`", false, "#include <|>'gone.xini'\n",
+                        "#include? 'gone.xini'\n"),
+                new Fix("Declare it with `let mut`", false, "secret a = ${ let n = 1; <|>n = 2; n }\n",
+                        "secret a = ${ let mut n = 1; n = 2; n }\n"));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("a quick fix removes the message it is offered for, with every kind of line end")
+    @MethodSource("fixes")
+    void fix(@NotNull final Fix fix) {
+        assertThat(fixes().count()).isGreaterThanOrEqualTo(MINIMUM_FIXES);
+        for (final String end : List.of("\n", "\r\n")) {
+            final String marked = (HEAD + fix.before()).replace("\n", end);
+            final String text = marked.replace("<|>", "");
+            try (LspTestClient client = start(text)) {
+                final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+                final List<LspCodeAction> offered = actions(client, text, marked.indexOf("<|>"), "", shown);
+                assertThat(offered).extracting(LspCodeAction::title).as(shown.toString()).contains(fix.title());
+                final LspCodeAction action = offered.stream()
+                        .filter(one -> one.title().equals(fix.title())).findFirst().orElseThrow();
+
+                assertThat(action.kind()).isEqualTo("quickfix");
+                assertThat(Boolean.TRUE.equals(action.isPreferred())).isEqualTo(fix.preferred());
+                assertThat(action.diagnostics()).isNotEmpty();
+                final String changed = apply(text, action);
+                assertThat(changed).isEqualTo((HEAD + fix.after()).replace("\n", end));
+                client.change(URI, List.of(new LspContentChange(null, changed)));
+                assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message).isEmpty();
+                assertThat(client.serverRequests()).noneMatch(sent -> sent.method().equals("workspace/applyEdit"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a file without a marker gets one")
+    void marker() {
+        final String text = "a = 1\n";
+        try (LspTestClient client = start(text)) {
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).hasSize(1);
+            final LspCodeAction action = actions(client, text, 0, "", List.of()).getFirst();
+
+            assertThat(action.title()).isEqualTo("Add `#xini 1` as the first line");
+            assertThat(apply(text, action)).isEqualTo("#xini 1\na = 1\n");
+        }
+    }
+
+    @Test
+    @DisplayName("the action for the whole file applies the certain fixes and no other")
+    void fixAll() {
+        final String text = HEAD + """
+                script {
+                    fn wide(x: long) -> long = x;
+                    fn text(x: string) -> string = x;
+                }
+                n: int = 3
+                a = ${ wide(self.n) }
+                b = ${ text(self.n) }
+                c = ${ wide(self.n) }
+                """;
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            final List<LspCodeAction> actions = actions(client, text, 0, "source.fixAll", List.of());
+
+            assertThat(actions).hasSize(1);
+            assertThat(apply(text, actions.getFirst())).isEqualTo(HEAD + """
+                    script {
+                        fn wide(x: long) -> long = x;
+                        fn text(x: string) -> string = x;
+                    }
+                    n: int = 3
+                    a = ${ wide(self.n.to<long>()) }
+                    b = ${ text(self.n) }
+                    c = ${ wide(self.n.to<long>()) }
+                    """);
+        }
+    }
+
+    @Test
+    @DisplayName("two missing imports of a file without a script block never give two blocks")
+    void importsTogether() {
+        final String text = "#xini 1\n#scripts allow\n#include 'lib.xini'\na = ${ helper(2) }\nb = ${ LIMIT }\n";
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            final String once = apply(text, actions(client, text, 0, "source.fixAll", List.of()).getFirst());
+
+            assertThat(once.split("script \\{", -1)).hasSize(2);
+            client.change(URI, List.of(new LspContentChange(null, once)));
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).hasSize(1);
+            final String twice = apply(once, actions(client, once, 0, "source.fixAll", List.of()).getFirst());
+
+            assertThat(twice.split("script \\{", -1)).hasSize(2);
+            assertThat(twice).contains("use app.lib::helper;", "use app.lib::LIMIT;");
+            client.change(URI, List.of(new LspContentChange(null, twice)));
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a fix that two mistakes share is listed once")
+    void sharedFix() {
+        final String text = "#xini 1\n#scripts allow\n#include 'lib.xini'\na = ${ helper(2) + helper(3) }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(shown).hasSize(2);
+            final List<LspCodeAction> actions = actions(client, text, text.indexOf("helper"),
+                    text.lastIndexOf("helper") + 1, "quickfix", shown);
+
+            assertThat(actions).extracting(LspCodeAction::title).containsExactly("Add `use app.lib::helper;`");
+            assertThat(actions.getFirst().diagnostics()).hasSize(2);
+        }
+    }
+
+    @Test
+    @DisplayName("the request to run scripts is offered by hand only and grants nothing")
+    void scripts() {
+        final String text = "#xini 1\na = ${ 1 }\n";
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            final LspCodeAction action = actions(client, text, text.indexOf("${"), "", List.of()).getFirst();
+
+            assertThat(action.title()).isEqualTo("Request script execution with `#scripts allow` "
+                    + "(the host must still grant it)");
+            assertThat(action.kind()).isEqualTo("quickfix.scripts.allow");
+            assertThat(action.isPreferred()).isNotEqualTo(Boolean.TRUE);
+            assertThat(apply(text, action)).isEqualTo("#xini 1\n#scripts allow\na = ${ 1 }\n");
+            assertThat(actions(client, text, text.indexOf("${"), "source.fixAll", List.of())).isEmpty();
+            assertThat(actions(client, text, text.indexOf("${"), "source", List.of())).isEmpty();
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("nobody is asked to run scripts where the author has decided")
+    @ValueSource(strings = {"deny", "text"})
+    void decided(@NotNull final String word) {
+        final String text = "#xini 1\n#scripts " + word + "\na = ${ 1 }\n";
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            assertThat(actions(client, text, text.indexOf("${"), "", List.of())).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("an edit names the version of the text it was made for")
+    void version() {
+        final String text = HEAD + "a = ${ let n = 1; n = 2; n }\n";
+        final int place = text.indexOf("n = 2");
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            assertThat(edit(actions(client, text, place, "", List.of()).getFirst()).textDocument().version())
+                    .isEqualTo(1);
+            final String moved = text.replace("a = ", "# moved\na = ");
+            client.change(URI, List.of(new LspContentChange(null, moved)));
+            final LspCodeAction action = actions(client, moved, moved.indexOf("n = 2"), "", List.of()).getFirst();
+            assertThat(edit(action).textDocument().version()).isEqualTo(2);
+            assertThat(apply(moved, action)).isEqualTo(HEAD + "# moved\na = ${ let mut n = 1; n = 2; n }\n");
+        }
+    }
+
+    /**
+     * Starts a server with one open document beside the files {@code b.xini} and {@code lib.xini}.
+     *
+     * @param text the text of the document
+     * @return the client of the server
+     */
+    @NotNull
+    private static LspTestClient start(@NotNull final String text) {
+        final LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(20));
+        client.initialize(ClientCapabilityPresets.vscodeLike());
+        client.open("file:///w/b.xini", "xini", HEAD + "open hook = ${ 1 }\n");
+        client.open("file:///w/lib.xini", "xini", """
+                #xini 1
+                #module app.lib
+                #scripts allow
+                script {
+                    pub fn helper(x: int) -> int = x * 2;
+                    pub const LIMIT: int = 5;
+                }
+                """);
+        client.open(URI, "xini", text);
+        return client;
+    }
+
+    /**
+     * Asks for the actions at a place.
+     *
+     * @param client the client
+     * @param text the text of the document
+     * @param offset the place
+     * @param only the kind to ask for, or an empty text for every kind
+     * @param shown the diagnostics that the editor shows there
+     * @return the actions in the order of the server
+     */
+    @NotNull
+    private static List<LspCodeAction> actions(@NotNull final LspTestClient client, @NotNull final String text,
+                                               final int offset, @NotNull final String only,
+                                               @NotNull final List<LspDiagnostic> shown) {
+        return actions(client, text, offset, offset, only, shown);
+    }
+
+    /**
+     * Asks for the actions of a selection.
+     *
+     * @param client the client
+     * @param text the text of the document
+     * @param from the start of the selection
+     * @param to the end of the selection
+     * @param only the kind to ask for, or an empty text for every kind
+     * @param shown the diagnostics that the editor shows there
+     * @return the actions in the order of the server
+     */
+    @NotNull
+    private static List<LspCodeAction> actions(@NotNull final LspTestClient client, @NotNull final String text,
+                                               final int from, final int to, @NotNull final String only,
+                                               @NotNull final List<LspDiagnostic> shown) {
+        final JsonValue answer = client.request("textDocument/codeAction", Json.parse("{\"textDocument\":{\"uri\":\""
+                + URI + "\"},\"range\":{\"start\":" + position(text, from) + ",\"end\":" + position(text, to)
+                + "},\"context\":{\"diagnostics\":" + Json.write(JsonCodecs.listOf(LspDiagnostic.CODEC).encode(shown))
+                + (only.isEmpty() ? "" : ",\"only\":[\"" + only + "\"]") + "}}"));
+        return answer instanceof final JsonArray array
+                ? array.elements().stream().map(LspCodeAction.CODEC::decode).toList() : List.of();
+    }
+
+    /**
+     * Writes an offset as a position of the protocol.
+     *
+     * @param text the text of the document
+     * @param offset the offset
+     * @return the position as JSON
+     */
+    @NotNull
+    private static String position(@NotNull final String text, final int offset) {
+        final int start = text.lastIndexOf('\n', offset - 1) + 1;
+        return "{\"line\":" + text.substring(0, start).chars().filter(unit -> unit == '\n').count()
+                + ",\"character\":" + (offset - start) + "}";
+    }
+
+    /**
+     * Returns the edit of the one document that an action changes.
+     *
+     * @param action the action
+     * @return the edit
+     */
+    @NotNull
+    private static LspTextDocumentEdit edit(@NotNull final LspCodeAction action) {
+        final List<LspTextDocumentEdit> edits = Objects.requireNonNull(Objects.requireNonNull(action.edit(), "edit")
+                .documentChanges(), "documentChanges");
+        assertThat(edits).hasSize(1);
+        assertThat(edits.getFirst().textDocument().uri()).isEqualTo(URI);
+        return edits.getFirst();
+    }
+
+    /**
+     * Applies an action like an editor does.
+     *
+     * @param text the text of the document
+     * @param action the action
+     * @return the changed text
+     */
+    @NotNull
+    private static String apply(@NotNull final String text, @NotNull final LspCodeAction action) {
+        final List<LspTextEdit> edits = new ArrayList<>(edit(action).edits());
+        edits.sort(Comparator.comparingInt((LspTextEdit change) -> offset(text, change.range().start())).reversed());
+        final StringBuilder changed = new StringBuilder(text);
+        for (final LspTextEdit change : edits) {
+            changed.replace(offset(text, change.range().start()), offset(text, change.range().end()),
+                    change.newText());
+        }
+        return changed.toString();
+    }
+
+    /**
+     * Finds a position in a text.
+     *
+     * @param text the text
+     * @param position the line and the character, from zero
+     * @return the offset
+     */
+    private static int offset(@NotNull final String text, @NotNull final LspPosition position) {
+        int start = 0;
+        for (int line = 0; line < position.line(); line++) {
+            start = text.indexOf('\n', start) + 1;
+        }
+        return start + position.character();
+    }
+
+    /**
+     * One mistake and its quick fix.
+     *
+     * @param title the title of the fix
+     * @param preferred whether its result is certain
+     * @param before the text behind the header
+     * @param after the changed text behind the header
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Fix(@NotNull String title, boolean preferred, @NotNull String before, @NotNull String after) {
+
+        @Override
+        @NotNull
+        public String toString() {
+            return this.title;
+        }
+    }
+}

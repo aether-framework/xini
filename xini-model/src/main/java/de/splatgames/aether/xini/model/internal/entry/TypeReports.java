@@ -18,9 +18,10 @@ package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
@@ -39,6 +40,7 @@ import de.splatgames.aether.xini.model.value.ElementConformance;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.LiteralFinding;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,6 +48,7 @@ import org.jetbrains.annotations.Nullable;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -91,8 +94,16 @@ public final class TypeReports {
                                         @NotNull final Declaration declaration) {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(declaration, "declaration");
-        diagnostics.report(XiniTypeCodes.DECLARATION_WITHOUT_VALUE, declaration.keySpan(),
-                Arg.code("key", ModelReports.bounded(declaration.path().toString())));
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.DECLARATION_WITHOUT_VALUE,
+                XiniTypeCodes.DECLARATION_WITHOUT_VALUE.message(
+                        Arg.code("key", ModelReports.bounded(declaration.path().toString()))))
+                .primary(declaration.keySpan(), null);
+        final Span type = declaration.typeSpan();
+        if (type != null) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Allow no value with `?`",
+                    TextEdit.insert(type.unit(), type.end(), "?")));
+        }
+        diagnostics.emit(builder.build());
     }
 
     /**
@@ -303,7 +314,8 @@ public final class TypeReports {
         final XiniType expected = Objects.requireNonNull(conformance.expected(), "expected");
         final XiniValue offending = Objects.requireNonNull(conformance.offending(), "offending");
         Diagnostic.Builder builder = switch (conformance.outcome()) {
-            case MISMATCH -> mismatch(declaration, expected, names.get(), offending, primary, masked, secret);
+            case MISMATCH -> mismatch(declaration, expected, names.get(), offending, primary, masked, secret,
+                    symbol == null);
             case OUT_OF_RANGE -> valueFailure(XiniTypeCodes.VALUE_OUT_OF_RANGE, primary, expected, offending, masked);
             case NOT_EXACT -> valueFailure(XiniTypeCodes.VALUE_NOT_EXACT, primary, expected, offending, masked);
             case EMPTY -> Diagnostic.builder(XiniTypeCodes.EMPTY_TYPED_VALUE,
@@ -322,10 +334,9 @@ public final class TypeReports {
                                     Arg.code("text", shown(offending, masked)),
                                     Arg.text("form", expected.equals(XiniType.PATH) ? "path" : "uri")))
                     .primary(primary, null);
-            case UNKNOWN_VARIANT -> unknownVariant(primary, expected, offending, types, masked);
+            case UNKNOWN_VARIANT -> unknownVariant(primary, expected, offending, types, masked, symbol == null);
             case UNKNOWN_UNIT -> unknownUnit(primary, expected, declared.quantity(), offending, conformance.count(),
-                    quantities,
-                    cancellation, masked);
+                    quantities, cancellation, masked, symbol == null);
             case UNITS_NOT_DESCENDING -> malformedUnit(primary, offending, masked, "units must descend");
             case FRACTION_NOT_LAST -> malformedUnit(primary, offending, masked,
                     "only the last amount may have a fraction");
@@ -416,6 +427,7 @@ public final class TypeReports {
      * @param quantities lazy quantity types the occurrence's file can name
      * @param cancellation cooperative cancellation token
      * @param masked whether value-derived information must be hidden
+     * @param written whether the value stands in the file and comes from no symbol
      * @return open diagnostic builder
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
@@ -425,9 +437,10 @@ public final class TypeReports {
                                                   @NotNull final XiniValue offending, final int part,
                                                   @NotNull final Supplier<NameableQuantities> quantities,
                                                   @NotNull final Cancellation cancellation,
-                                                  final boolean masked) {
+                                                  final boolean masked, final boolean written) {
         final String rawUnit;
         final String unit;
+        int start = -1;
         if (masked) {
             rawUnit = XiniValue.MASK;
             unit = XiniValue.MASK;
@@ -435,6 +448,9 @@ public final class TypeReports {
             final UnitLiteralShape shape = Objects.requireNonNull(UnitLiteralShape.split(offending.text()),
                     "unit literal shape");
             rawUnit = shape.unit(part);
+            if (written && covers(span, offending)) {
+                start = span.range().start() + shape.unitStart(part);
+            }
             unit = ModelReports.bounded(rawUnit);
         }
         Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.UNIT_NOT_OF_TYPE,
@@ -487,9 +503,15 @@ public final class TypeReports {
                 }
                 names.add(expectedUnit.name());
             }
-            final String suggestion = EditDistance.bestMatch(rawUnit, names);
-            if (suggestion != null) {
-                builder = builder.help("did you mean `" + ModelReports.bounded(suggestion) + "`?");
+            final List<String> near = TextFixes.nearest(rawUnit, names);
+            if (!near.isEmpty()) {
+                builder = builder.help("did you mean `" + ModelReports.bounded(near.getFirst()) + "`?");
+                if (start >= 0) {
+                    final Span place = Span.of(span.unit(), start, start + rawUnit.length());
+                    for (final Suggestion change : TextFixes.changes(place, near)) {
+                        builder = builder.suggest(change);
+                    }
+                }
             }
         }
         return builder.note(unitList(expected));
@@ -567,6 +589,7 @@ public final class TypeReports {
      * @param span value span
      * @param masked whether source-derived arguments are masked
      * @param secret whether the declaration is actually secret
+     * @param written whether the value stands in the file and comes from no symbol
      * @return open diagnostic builder
      */
     @NotNull
@@ -574,7 +597,8 @@ public final class TypeReports {
                                                @NotNull final XiniType expected,
                                                @NotNull final AnnotationNames names,
                                                @NotNull final XiniValue offending, @NotNull final Span span,
-                                               final boolean masked, final boolean secret) {
+                                               final boolean masked, final boolean secret,
+                                               final boolean written) {
         Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.TYPE_MISMATCH,
                         XiniTypeCodes.TYPE_MISMATCH.message(
                                 Arg.code("key", ModelReports.bounded(declaration.path().toString())),
@@ -583,10 +607,21 @@ public final class TypeReports {
                                 Arg.code("text", shown(offending, masked))))
                 .primary(span, null);
         if (!masked && LiteralClassifier.isBareText(offending)) {
+            final String switched = switchWord(offending.text());
+            if (switched != null && written && expected.nonOptional().kind() == XiniValueKind.BOOLEAN
+                    && covers(span, offending)) {
+                builder = builder.suggest(TextFixes.likely("Change to `" + switched + "`",
+                        TextEdit.replace(span, switched)));
+            }
             for (final LiteralFinding finding : LiteralClassifier.classify(offending.text()).findings()) {
                 if (finding.kind() == LiteralFinding.Kind.NEAR_LITERAL) {
                     final String detail = Objects.requireNonNull(finding.detail(), "detail");
                     builder = builder.help("did you mean `" + detail + "`?");
+                    if (written && expected.nonOptional().kind() == XiniValueKind.BOOLEAN
+                            && ("true".equals(detail) || "false".equals(detail)) && covers(span, offending)) {
+                        builder = builder.suggest(TextFixes.certain("Change to `" + detail + "`",
+                                TextEdit.replace(span, detail)));
+                    }
                     break;
                 }
             }
@@ -625,12 +660,14 @@ public final class TypeReports {
      * @param offending written variant
      * @param types resolver supplying variant names
      * @param masked whether source-derived arguments are masked
+     * @param written whether the value stands in the file and comes from no symbol
      * @return open builder
      */
     @NotNull
     private static Diagnostic.Builder unknownVariant(@NotNull final Span span, @NotNull final XiniType expected,
                                                      @NotNull final XiniValue offending,
-                                                     @NotNull final TypeResolver types, final boolean masked) {
+                                                     @NotNull final TypeResolver types, final boolean masked,
+                                                     final boolean written) {
         Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.UNKNOWN_ENUM_VARIANT,
                         XiniTypeCodes.UNKNOWN_ENUM_VARIANT.message(
                                 Arg.code("text", shown(offending, masked)), Arg.type("enum", expected.name())))
@@ -642,15 +679,47 @@ public final class TypeReports {
         if (variants == null || variants.isEmpty()) {
             return builder;
         }
-        final String suggestion = EditDistance.bestMatch(offending.text(), variants);
-        if (suggestion != null) {
-            return builder.help("did you mean `" + ModelReports.bounded(suggestion) + "`?");
+        final List<String> near = TextFixes.nearest(offending.text(), variants);
+        if (!near.isEmpty()) {
+            builder = builder.help("did you mean `" + ModelReports.bounded(near.getFirst()) + "`?");
+            if (written && LiteralClassifier.isBareText(offending) && covers(span, offending)) {
+                for (final Suggestion change : TextFixes.changes(span, near)) {
+                    builder = builder.suggest(change);
+                }
+            }
+            return builder;
         }
         final List<String> shown = new ArrayList<>();
         for (int index = 0; index < variants.size() && index < MAX_VARIANTS; index++) {
             shown.add('`' + ModelReports.bounded(variants.get(index)) + '`');
         }
         return builder.help("expected one of " + String.join(", ", shown));
+    }
+
+    /**
+     * Tests whether a value stands in the file as it reads, without a continued line or an escape in it.
+     *
+     * @param span place of the value
+     * @param value bare value
+     * @return whether an offset in the value is the same offset in the file
+     */
+    private static boolean covers(@NotNull final Span span, @NotNull final XiniValue value) {
+        return span.range().length() == value.text().length();
+    }
+
+    /**
+     * Translates a word that other formats have for a truth value.
+     *
+     * @param text the written word
+     * @return {@code true} or {@code false} as a word, or {@code null} for any other text
+     */
+    @Nullable
+    private static String switchWord(@NotNull final String text) {
+        return switch (text.toLowerCase(Locale.ROOT)) {
+            case "yes", "on" -> "true";
+            case "no", "off" -> "false";
+            default -> null;
+        };
     }
 
     /**

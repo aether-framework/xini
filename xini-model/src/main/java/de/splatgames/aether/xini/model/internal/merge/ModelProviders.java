@@ -460,20 +460,22 @@ public final class ModelProviders {
             ModifierChecks.items(context.diagnostics(), steps, context.cancellation(), MAX_FORWARDED);
         }
         final EffectiveScriptMode scripts = context.get(XiniModelQueries.SCRIPT_MODE, key);
+        // the graph changes with every edit, the protection seldom, and entries of unchanged files depend on both
+        final LoadProtection protection = context.get(ModelQueries.PROTECTION, key.load());
+        final FileEntries entries = EntryReader.read(key, document, options, protection, context.diagnostics(),
+                context.cancellation(), scripts.retainsScriptText(), scripts.runsScripts(),
+                MessageMasking.masks(context, key.load()), active, steps, header.versionMinor(),
+                () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));
         if (document.level() == XiniLevel.XINI && !scripts.runsScripts()) {
+            // the entries say which values are secret, and the warning does not point into one
             final ScriptForms.Count forms = ScriptForms.count(
                     steps, document.text(), active, context.cancellation());
             if (forms.count() > 0) {
-                HeaderReports.scriptsWillNotRun(context.diagnostics(),
-                        Objects.requireNonNull(forms.first(), "first script form"), forms.count(), scripts.reason());
+                HeaderReports.scriptsWillNotRun(context.diagnostics(), forms.shown(entries.maskedRanges()),
+                        forms.count(), scripts.reason(), document);
             }
         }
-        // the graph changes with every edit, the protection seldom, and entries of unchanged files depend on both
-        final LoadProtection protection = context.get(ModelQueries.PROTECTION, key.load());
-        return EntryReader.read(key, document, options, protection, context.diagnostics(), context.cancellation(),
-                scripts.retainsScriptText(), scripts.runsScripts(), MessageMasking.masks(context, key.load()), active,
-                steps, header.versionMinor(),
-                () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));
+        return entries;
     }
 
     /**
@@ -595,7 +597,7 @@ public final class ModelProviders {
                     final TypeAnnotations.Resolution resolution = TypeAnnotations.resolve(
                             declaration.typeRef(), Objects.requireNonNull(quantities, "quantities"), modules,
                             resolver, exported, Objects.requireNonNull(declaration.typeSpan(), "typeSpan"),
-                            context.diagnostics(), MAX_FORWARDED - reports);
+                            document.text(), context.diagnostics(), MAX_FORWARDED - reports);
                     reports += resolution.reports();
                     resolved = resolution.type();
                     resolvedQuantity = resolution.quantity();

@@ -17,17 +17,20 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
@@ -255,7 +258,8 @@ final class MemberTyping {
                 case QUOTED, TEMPLATE -> "\"...\"";
             };
             this.reports.noMember(token == null ? span : token.span(), name, this.inference.show(type),
-                    form == FieldExprView.Form.NAME && this.reports.showsHelp() ? this.nearField(type, name) : null);
+                    form == FieldExprView.Form.NAME && token != null && this.reports.showsHelp()
+                            ? this.nearField(type, token.span(), name) : null);
             return false;
         }
         node.index = index;
@@ -269,14 +273,15 @@ final class MemberTyping {
      * Finds the field of a struct that an unknown name most likely means.
      *
      * @param type the type of the receiver
+     * @param span the span of the name
      * @param name the normalised name
-     * @return the help, or {@code null}
+     * @return the help and the change, or {@code null}
      */
     @Nullable
-    private String nearField(@NotNull final CheckType type, @NotNull final String name) {
+    private Repair nearField(@NotNull final CheckType type, @NotNull final Span span, @NotNull final String name) {
         final TypeTable.StructType struct = type.declaration() == null ? null : this.types.struct(type.declaration());
         return struct == null ? null
-                : NearNames.help(name, struct.fields().stream().map(TypeTable.Field::name).toList());
+                : NearNames.closest(span, name, struct.fields().stream().map(TypeTable.Field::name).toList());
     }
 
     /**
@@ -556,11 +561,15 @@ final class MemberTyping {
         }
         if (!local.mutable()) {
             this.reports.notMutable(span, name, name.equals(PathTyping.RECEIVER)
-                    ? "a method cannot change its receiver; return the changed value"
-                    : "declare it `let mut " + name + "`");
+                    ? new Repair("a method cannot change its receiver; return the changed value")
+                    : Repair.of("declare it `let mut " + name + "`", !local.changeable() ? null
+                    : TextFixes.likely("Declare it with `let mut`",
+                    TextEdit.insert(local.span().unit(), local.span().start(), "mut "))));
             this.inference.poison(local.type());
             return false;
         }
+        // another name would have to change here as well
+        local.renamedAs(LocalScopes.Renaming.NONE);
         return true;
     }
 

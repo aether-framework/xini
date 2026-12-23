@@ -69,7 +69,7 @@ class TypeCheckerCallTest {
         final CheckSupport.Outcome mismatch = CheckSupport.bodyWith(DECLARATIONS, "", "int", "f(\"a\", zzz)");
 
         assertThat(many.codes()).containsExactly("XINI2305");
-        assertThat(many.first("XINI2305").message()).isEqualTo("`f` takes 1 arguments, found 2");
+        assertThat(many.first("XINI2305").message()).isEqualTo("`f` takes 1 argument, found 2");
         assertThat(CheckSupport.tail(many)).isInstanceOf(HirExpr.Error.class);
         assertThat(few.codes()).containsExactly("XINI2305");
         assertThat(few.first("XINI2305").message()).isEqualTo("`two` takes 2 arguments, found 1");

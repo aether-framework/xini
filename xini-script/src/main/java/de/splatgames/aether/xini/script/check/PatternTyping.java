@@ -495,6 +495,7 @@ final class PatternTyping {
         if (sharing != null) {
             bound = Objects.requireNonNull(Objects.requireNonNull(sharing.known, "known").get(name), "bound");
             this.unite(name, type, bound.local(), sharing);
+            bound.local().renamedAs(LocalScopes.Renaming.NONE);
         } else {
             bound = new Bound(this.declare(token, name, type, names.distinct), token.span());
         }
@@ -1107,7 +1108,7 @@ final class PatternTyping {
         final ValueVariant variant = ValueVariant.find(ScriptIdentifiers.normalize(token.text()));
         if (variant == null) {
             this.reports.noMember(token.span(), token.text(), "Value", this.reports.showsHelp()
-                    ? NearNames.help(ScriptIdentifiers.normalize(token.text()),
+                    ? NearNames.closest(token.span(), ScriptIdentifiers.normalize(token.text()),
                     Arrays.stream(ValueVariant.values()).map(ValueVariant::text).toList()) : null);
             return this.dropped(elements, span, names);
         }
@@ -1219,7 +1220,7 @@ final class PatternTyping {
             // a field that the parser could not read is reported there; it is not missing as well
             valid = false;
         } else if (!view.hasRest()) {
-            valid &= given.complete(nameSpan);
+            valid &= given.complete(nameSpan, null);
         }
         return valid ? node : Draft.error(span);
     }
@@ -1289,6 +1290,10 @@ final class PatternTyping {
         final boolean field = this.checker.enter(token.span());
         final boolean pattern = field && this.checker.enter(token.span());
         final Draft bound = this.bind(token, name, token.span(), type, names);
+        final LocalScopes.Binding local = this.scopes.find(name);
+        if (local != null && local.span().equals(token.span())) {
+            local.renamedAs(LocalScopes.Renaming.FIELD);
+        }
         node.children.add(pattern ? bound : Draft.error(token.span()));
         if (pattern) {
             this.checker.leave();

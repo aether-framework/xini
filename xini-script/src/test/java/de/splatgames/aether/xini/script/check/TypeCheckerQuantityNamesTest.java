@@ -216,8 +216,8 @@ class TypeCheckerQuantityNamesTest {
             private-qualified     ~ app.low::Secret  ~ XINI2204 `Secret` is private to `app.low` @ app.low::Secret?
             no-quantity-no-script ~ app.low::Nothing ~ XINI2204 `Nothing` is private to `app.low` @ app.low::Nothing? \
             | scripts are not enabled in `app.low`
-            module-not-visible    ~ app.gone::Ticks  ~ XINI2513 no file named `app.gone` is visible from this file \
-            @ app.gone::Ticks?
+            module-not-visible    ~ app.gone::Ticks  ~ XINI2513 cannot find a module named `app.gone` \
+            @ app.gone::Ticks? | a module name comes from the `#module` line of an included file
             """)
     void qualifiedMistakes(@NotNull final String id, @NotNull final String type, @NotNull final String expected) {
         assertThat(checked("script { fn f() -> int { let x: " + type + "? = None; 0 } }\n"))

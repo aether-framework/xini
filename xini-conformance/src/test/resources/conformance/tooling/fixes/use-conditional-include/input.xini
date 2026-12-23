@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+#if true
+#include 'lib.xini'
+#endif
+a = ${ helper(2) }

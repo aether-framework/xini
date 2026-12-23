@@ -21,6 +21,8 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
@@ -38,6 +40,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -345,6 +348,9 @@ final class XiniFeaturesFuzzTest {
             analysis.symbols(fixture.file(), Cancellation.NONE);
             analysis.selectionRanges(fixture.file(), new int[]{offset}, Cancellation.NONE);
             assertCompletes(fixture, text, offset);
+            analysis.codeActions(CodeActionRequest.of(fixture.file(), TextRange.of(offset, offset)), Cancellation.NONE);
+            analysis.codeActions(CodeActionRequest.of(fixture.file(), TextRange.of(0, text.length()))
+                    .withOnly(Set.of(CodeActionKind.SOURCE_FIX_ALL)), Cancellation.NONE);
             assertNoFrameworkCodes(analysis.diagnostics(fixture.file(), Cancellation.NONE));
         }
     }

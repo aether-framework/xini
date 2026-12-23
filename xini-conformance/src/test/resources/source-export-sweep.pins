@@ -103,12 +103,14 @@ refused security/secrets/audit-secret-host-call	XINI4102
 refused security/secrets/computed-secret	XINI4102
 refused security/secrets/computed-secret-text-mode	XINI4102
 refused security/secrets/dynamic-read-fails	XINI4102
+refused security/secrets/script-behind-a-secret	XINI4102
+refused tooling/quick-fix/similar-name	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 709
+skipped load-errors 722
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 553
+written 557

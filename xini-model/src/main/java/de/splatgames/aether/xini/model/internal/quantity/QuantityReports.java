@@ -19,12 +19,15 @@ package de.splatgames.aether.xini.model.internal.quantity;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.internal.entry.TypeAnnotations;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -265,11 +268,17 @@ final class QuantityReports {
      * Warns that a unit declaration carries {@code pub} in a file without a module name.
      *
      * @param diagnostics active collector
-     * @param span span of the {@code pub} keyword
+     * @param pub the {@code pub} keyword
      * @throws NullPointerException if an argument is {@code null}
      */
-    static void pubWithoutModule(@NotNull final Diagnostics diagnostics, @NotNull final Span span) {
+    static void pubWithoutModule(@NotNull final Diagnostics diagnostics, @NotNull final SyntaxToken pub) {
         Objects.requireNonNull(diagnostics, "diagnostics");
-        diagnostics.report(XiniTypeCodes.PUB_WITHOUT_MODULE, Objects.requireNonNull(span, "span"));
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.PUB_WITHOUT_MODULE,
+                XiniTypeCodes.PUB_WITHOUT_MODULE.message()).primary(pub.span(), null);
+        final TextEdit edit = TextFixes.without(pub);
+        if (edit != null) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Remove `pub`", edit));
+        }
+        diagnostics.emit(builder.build());
     }
 }

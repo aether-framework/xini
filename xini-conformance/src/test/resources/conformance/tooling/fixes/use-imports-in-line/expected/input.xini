@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+script { use app.lib::LIMIT; use app.lib::helper; fn f() -> int = LIMIT; }
+a = ${ helper(2) }

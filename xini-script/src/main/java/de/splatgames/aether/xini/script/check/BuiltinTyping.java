@@ -25,12 +25,12 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.SignatureType;
-import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.CallExprView;
@@ -94,6 +94,10 @@ final class BuiltinTyping {
      */
     @NotNull private final TypeTable types;
     /**
+     * Conversions between built-in types.
+     */
+    @NotNull private final Conversions conversions;
+    /**
      * Report sink.
      */
     @NotNull private final CheckReports reports;
@@ -119,6 +123,7 @@ final class BuiltinTyping {
      *
      * @param checker checker that types the arguments
      * @param types members of the declared types
+     * @param conversions conversions between built-in types
      * @param reports report sink
      * @param inference type solver
      * @param scopes visible locals
@@ -127,10 +132,12 @@ final class BuiltinTyping {
      * @throws NullPointerException if an argument is {@code null}
      */
     BuiltinTyping(@NotNull final TypeChecker checker, @NotNull final TypeTable types,
-                  @NotNull final CheckReports reports, @NotNull final Inference inference,
-                  @NotNull final LocalScopes scopes, @NotNull final List<Deferred> deferred, final int minor) {
+                  @NotNull final Conversions conversions, @NotNull final CheckReports reports,
+                  @NotNull final Inference inference, @NotNull final LocalScopes scopes,
+                  @NotNull final List<Deferred> deferred, final int minor) {
         this.checker = Objects.requireNonNull(checker, "checker");
         this.types = Objects.requireNonNull(types, "types");
+        this.conversions = Objects.requireNonNull(conversions, "conversions");
         this.reports = Objects.requireNonNull(reports, "reports");
         this.inference = Objects.requireNonNull(inference, "inference");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
@@ -368,13 +375,14 @@ final class BuiltinTyping {
     void reportMissing(@NotNull final SyntaxToken token, @NotNull final String name, @NotNull final Draft receiver,
                        @NotNull final CheckType type) {
         final BuiltinSignature newer = SIGNATURES.member(type, name, Integer.MAX_VALUE);
-        final String help;
+        final Repair repair;
         if (newer != null) {
-            help = "raise the header to `#xini 1." + newer.minor() + "`";
+            repair = new Repair("raise the header to `#xini 1." + newer.minor() + "`");
         } else {
-            help = this.reports.showsHelp() ? NearNames.help(name, this.methods(receiver, type)) : null;
+            repair = this.reports.showsHelp() ? NearNames.closest(token.span(), name, this.methods(receiver, type))
+                    : null;
         }
-        this.reports.noMember(token.span(), name, this.inference.show(type), help);
+        this.reports.noMember(token.span(), name, this.inference.show(type), repair);
     }
 
     /**
@@ -560,11 +568,8 @@ final class BuiltinTyping {
                                    @NotNull final CheckType type, @Nullable final BuiltinSignature signature) {
         final List<TypeView> written = view.typeArguments();
         final boolean conversion = isConversion(name);
-        BuiltinSignature.TypeParameter explicit = null;
+        final BuiltinSignature.TypeParameter explicit = signature == null ? null : Conversions.named(signature);
         if (signature != null) {
-            for (final BuiltinSignature.TypeParameter parameter : signature.typeParameters()) {
-                explicit = parameter.explicit() ? parameter : explicit;
-            }
             if (explicit == null) {
                 if (written.isEmpty()) {
                     return CheckType.UNIT;
@@ -578,7 +583,8 @@ final class BuiltinTyping {
         } else if (written.isEmpty()) {
             // no type argument would help, so the missing one is not the mistake
             this.reports.noConversion(token.span(), this.inference.show(type), "_", type.equals(CheckType.STRING)
-                    ? "read the text with `.parse<..>()`" : this.conversionHelp(name, type, CheckType.LONG));
+                    ? "read the text with `.parse<..>()`" : this.conversions.methodHelp(name, type, CheckType.LONG,
+                            this.inference.show(CheckType.LONG)));
             return CheckType.ERROR;
         }
         if (written.isEmpty()) {
@@ -594,12 +600,12 @@ final class BuiltinTyping {
             return CheckType.ERROR;
         }
         if (conversion) {
-            if (explicit != null && explicit.bound().accepts(argument, this.types)
-                    && (!argument.equals(CheckType.CHAR) || type.equals(CheckType.builtIn("u32")))) {
+            if (this.conversions.accepts(signature, type, argument)) {
                 return argument;
             }
-            this.reports.noConversion(token.span(), this.inference.show(type), this.inference.show(argument),
-                    this.conversionHelp(name, type, argument));
+            final String shown = this.inference.show(argument);
+            this.reports.noConversion(token.span(), this.inference.show(type), shown,
+                    this.conversions.methodHelp(name, type, argument, shown));
             return CheckType.ERROR;
         }
         return this.isBounded(Objects.requireNonNull(explicit, "explicit").bound(), argument,
@@ -616,52 +622,6 @@ final class BuiltinTyping {
         return switch (name) {
             case "to", "try_to", "wrapping_to", "saturating_to", "rounding_to" -> true;
             default -> false;
-        };
-    }
-
-    /**
-     * Finds a way to write a conversion that does not exist.
-     *
-     * @param name the conversion method
-     * @param from the type of the receiver
-     * @param to the wanted type
-     * @return the help, or {@code null} when nothing comes close
-     */
-    @Nullable
-    private String conversionHelp(@NotNull final String name, @NotNull final CheckType from,
-                                  @NotNull final CheckType to) {
-        if (to.equals(CheckType.STRING) && TypeRules.isDisplayable(from)) {
-            return "write `.to_string()`";
-        }
-        final boolean number = BuiltinSignature.Bound.NUMERIC.accepts(to, this.types);
-        if (number && from.equals(CheckType.DURATION)) {
-            return "read the number with `.as_nanos()`, `.as_millis()` or `.as_seconds()`";
-        }
-        if (number && from.equals(CheckType.SIZE)) {
-            return "read the number with `.as_bytes()`";
-        }
-        if (number && UnitOperators.baseUnit(from) != null) {
-            return "read the count with `.count()`";
-        }
-        if (from.equals(CheckType.STRING)) {
-            return BuiltinSignature.Bound.PARSABLE.accepts(to, this.types)
-                    ? "read the text with `.parse<" + this.inference.show(to) + ">()`" : null;
-        }
-        if (from.equals(CheckType.CHAR)) {
-            return number ? "a `char` converts to `u32` with `.to<u32>()`" : null;
-        }
-        if (!BuiltinSignature.Bound.NUMERIC.accepts(from, this.types)) {
-            return null;
-        }
-        if (to.equals(CheckType.CHAR)) {
-            return from.equals(CheckType.builtIn("u32")) ? "write `.to<char>()`"
-                    : "write `.to<u32>().to<char>()`";
-        }
-        return switch (name) {
-            case "wrapping_to" -> "`wrapping_to` converts an integer to another integer type";
-            case "saturating_to" -> "`saturating_to` converts a number to an integer type";
-            case "rounding_to" -> "`rounding_to` converts a number to `float` or `double`";
-            default -> null;
         };
     }
 
@@ -898,7 +858,8 @@ final class BuiltinTyping {
             this.reports.wrongKind(token.span(), "value", "method", name);
         } else {
             this.reports.noMember(token.span(), name, typeName,
-                    type == null || !this.reports.showsHelp() ? null : NearNames.help(name, constants(type)));
+                    type == null || !this.reports.showsHelp() ? null
+                            : NearNames.closest(token.span(), name, constants(type)));
         }
         return null;
     }
@@ -910,7 +871,7 @@ final class BuiltinTyping {
      * @return their names
      */
     @NotNull
-    private static List<String> constants(@NotNull final CheckType type) {
+    static List<String> constants(@NotNull final CheckType type) {
         return UnitOperators.baseUnit(type) != null ? QUANTITY_CONSTANTS
                 : SIGNATURES.constants(type).stream().map(BuiltinSignature::name).toList();
     }

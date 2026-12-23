@@ -650,7 +650,8 @@ public final class TypeTableBuilder {
     @NotNull
     private TypeLowering lowerer(@NotNull final ResourceId file) {
         return new TypeLowering(file, this.scopes, this.quantityItems::get, this.aliases,
-                this.context.diagnostics(), this.context.cancellation(), this.reportCount);
+                this.context.diagnostics(), this.context.cancellation(), this.reportCount,
+                () -> this.context.get(XiniScriptQueries.USE_SITE, new FileKey(this.key, file)));
     }
 
     /**

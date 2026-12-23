@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.xini.conformance;
 
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
@@ -44,6 +46,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,6 +67,9 @@ import java.util.regex.Pattern;
  *       exclusive; {@code  | } stands for a line break of the text;</li>
  *   <li>{@code definition} - one line {@code L:C-L:C -> <file> L:C-L:C} per run of neighbouring caret positions with
  *       the same targets, both ends of the run inclusive, further targets behind a comma;</li>
+ *   <li>{@code actions} - one line {@code <title><tab><kind>} per action at the caret mark {@code <|>}, {@code
+ *       preferred} behind a preferred one, then the action for the whole file; below each its edits, {@code L:C-L:C
+ *       "<new text>"};</li>
  *   <li>{@code overrides} - {@code [<file>]} per file of the case, then {@code <key> L:C-L:C} per key that overrides
  *       or is overridden and one indented line per related occurrence, the nearest first; {@code not complete} stands
  *       behind the file when a bound cut the answer;</li>
@@ -107,7 +113,7 @@ final class ToolingCaseSubject implements CaseSubject {
     private static final String UNSAVED = "unsaved/";
 
     /**
-     * Marks the caret of a completion case in its input.
+     * Marks the caret of a completion or quick-fix case in its input.
      */
     @NotNull
     private static final String CARET = "<|>";
@@ -150,7 +156,7 @@ final class ToolingCaseSubject implements CaseSubject {
      *
      * @param subject case and parsed manifest
      * @param kind {@code inactive}, {@code folding}, {@code outline}, {@code hover}, {@code definition},
-     *             {@code overrides} or {@code format}
+     *             {@code completion}, {@code actions}, {@code overrides} or {@code format}
      * @return newline-terminated lines
      * @throws AssertionError if the kind is not produced by tooling cases, or a known defect no longer
      *         deviates as recorded
@@ -165,6 +171,7 @@ final class ToolingCaseSubject implements CaseSubject {
             case "hover" -> hover(subject);
             case "definition" -> definition(subject);
             case "completion" -> completion(subject);
+            case "actions" -> actions(subject);
             case "overrides" -> overrides(subject);
             case "format" -> run(subject).report();
             default -> throw new AssertionError(subject.name() + ": tooling cases do not produce kind '" + kind + "'");
@@ -432,6 +439,32 @@ final class ToolingCaseSubject implements CaseSubject {
                     text.append('\t').append(item.detail());
                 }
                 text.append('\n');
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders the actions at the caret mark of the root, then the one that repairs the whole document.
+     *
+     * @param subject case with a caret mark
+     * @return {@code <title><tab><kind>} per action, {@code <tab>preferred} behind a preferred one, and its edits
+     */
+    @NotNull
+    private static String actions(@NotNull final ConformanceCase subject) {
+        final String marked = subject.text(subject.manifest().root());
+        final int caret = marked.indexOf(CARET);
+        if (caret < 0) {
+            throw new AssertionError(subject.name() + ": kind 'actions' needs the mark " + CARET + " in the root");
+        }
+        final StringBuilder text = new StringBuilder();
+        try (EditorHost host = EditorHost.open("file:///w/" + subject.manifest().root(), marked.replace(CARET, ""))) {
+            final List<CodeAction> offered = new ArrayList<>(host.actions(TextRange.of(caret, caret), Set.of()));
+            offered.addAll(host.actions(TextRange.of(0, host.length()), Set.of(CodeActionKind.SOURCE_FIX_ALL)));
+            for (final CodeAction action : offered) {
+                text.append(action.title()).append('\t').append(action.kind().value())
+                        .append(action.isPreferred() ? "\tpreferred" : "").append('\n');
+                host.edits(action).forEach(edit -> text.append("  ").append(edit).append('\n'));
             }
         }
         return text.toString();

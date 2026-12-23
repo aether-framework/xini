@@ -158,8 +158,10 @@ class ConfigurationPathTest {
             m::both                           | XINI2206 `m::both` is both an item and a key; write \
             `m::root.both` for the key
             m::root.both                      | int
-            n::http.port                      | XINI2513 no file named `n` is visible from this file
-            n::root.http.port                 | XINI2513 no file named `n` is visible from this file
+            n::http.port                      | XINI2513 cannot find a type or module named `n` ~ \
+            a module name comes from the `#module` line of an included file
+            n::root.http.port                 | XINI2513 cannot find a type or module named `n` ~ \
+            a module name comes from the `#module` line of an included file
             """)
     void modulePaths(@NotNull final String expression, @NotNull final String expected) {
         final KeyLoads loads = KeyLoads.files("root.xini", """
