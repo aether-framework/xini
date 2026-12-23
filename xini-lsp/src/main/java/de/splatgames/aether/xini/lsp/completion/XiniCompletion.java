@@ -92,7 +92,7 @@ public enum XiniCompletion implements CompletionProvider {
             case final CaretContext.DirectiveName name -> list(caret, FixedItems.directives(name));
             case final CaretContext.DirectiveArgument argument -> list(caret, FixedItems.argument(argument));
             case final CaretContext.Constant constant -> list(caret, FixedItems.constants());
-            case final CaretContext.IncludePath path -> IncludePathItems.complete(context, path);
+            case final CaretContext.IncludePath path -> IncludePathItems.complete(context, offset, path);
             case final CaretContext.ScriptName name -> ScriptItemsSource.complete(context, offset, name);
             case final CaretContext.ItemModifier item -> list(caret, FixedItems.modifiers(item.written()));
             case final CaretContext.Symbol symbol -> loaded(context, offset, caret);

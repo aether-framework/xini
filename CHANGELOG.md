@@ -17,6 +17,8 @@ change what is marked experimental; each such change is listed here with the ste
   those of the file and its modules included. A header offers the sections, and a key line the keys that the included
   files have in this section and your file does not set yet, with `override` where the language asks for it. Behind a
   number stand the units of the key's type. The documentation of a type or key is shown beside the list.
+- Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
+  are not saved yet included.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.

@@ -224,6 +224,18 @@ public final class XiniAnalysis implements AutoCloseable {
     }
 
     /**
+     * Replaces the workspace folders.
+     *
+     * @param uris canonical folder URIs
+     * @throws NullPointerException if {@code uris} or an element is {@code null}
+     */
+    public void folders(@NotNull final List<String> uris) {
+        this.host.apply(WorkspaceChange.builder()
+                .folders(Objects.requireNonNull(uris, "uris").stream().map(VfsPath::of).toList())
+                .build());
+    }
+
+    /**
      * Returns the file id assigned to a path, if the host knows it.
      *
      * @param uri canonical document URI
