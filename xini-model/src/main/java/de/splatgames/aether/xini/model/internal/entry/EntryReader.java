@@ -53,6 +53,7 @@ import de.splatgames.aether.xini.model.path.SectionPath;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
+import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.InferredValue;
 import de.splatgames.aether.xini.model.value.ScriptText;
@@ -76,6 +77,7 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -480,8 +482,11 @@ public final class EntryReader {
                 }
                 continue;
             }
-            final XiniPath path = sectionPath.key(relative);
-            final boolean newPath = !read.paths.contains(path);
+            final XiniPath written = sectionPath.key(relative);
+            final Declaration first = read.firstDeclarations.get(written);
+            final boolean newPath = first == null;
+            // the entries stay as long as the load, so the definitions of one key share its path
+            final XiniPath path = newPath ? written : first.path();
             if (newPath && read.paths.size() == read.options.limits().maxKeys()) {
                 read.reportLimit(keySpan, read.options.limits().maxKeys(), "keys",
                         "raise the limit with `LoadLimits.withMaxKeys(int)`");
@@ -964,6 +969,12 @@ public final class EntryReader {
          */
         @NotNull private final Map<XiniPath, Declaration> firstDeclarations = new LinkedHashMap<>();
         /**
+         * Distinct annotations, so that equal ones are kept once.
+         *
+         * @since 0.2.0
+         */
+        @NotNull private final Map<TypeRef, TypeRef> types = new HashMap<>();
+        /**
          * First written header of each path.
          */
         @NotNull private final Map<XiniPath, SectionDeclaration> firstSections = new LinkedHashMap<>();
@@ -1076,7 +1087,13 @@ public final class EntryReader {
             final TypeAnnotations.Reading reading = TypeAnnotations.read(entry, this.minor, this.annotationNames,
                     this.diagnostics, this.document.unit().name());
             this.diagnosticCount += reading.reported();
-            return reading;
+            final TypeRef type = reading.typeRef();
+            if (type == null) {
+                return reading;
+            }
+            final TypeRef known = this.types.putIfAbsent(type, type);
+            return known == null ? reading
+                    : new TypeAnnotations.Reading(reading.typeSpan(), known, reading.reported());
         }
 
         /**

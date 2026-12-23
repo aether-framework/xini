@@ -208,6 +208,7 @@ change what is marked experimental; each such change is listed here with the ste
 - Function types are now checked: a file that passed a function of the wrong type to a parameter such as `fn(int)`
   without ever running it gets an error now, and an `extern fn` with a function type in its signature is refused
   with `XINI2615`. A broken `->` in a function type reports `XINI2100` only.
+- `FileEntries.isConditional` no longer refuses a key that stands behind a list with an unresolved unit.
 - `function(path)` on a key whose signature holds a type that cannot cross to Java, such as a function type or a tuple,
   throws a `XiniTypeException` with `XINI5006` instead of an `IllegalArgumentException`.
 
@@ -215,6 +216,7 @@ change what is marked experimental; each such change is listed here with the ste
 
 - The language server answers faster after an edit. It keeps what it knows about a file and its includes and computes
   only what the edit changed.
+- A loaded file needs less memory, most of all when it defines the same keys many times.
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
 - IntelliJ IDEA no longer underlines the path of an `#include` permanently and shows no tooltip for it. `Ctrl`+click and
   *Go to definition* still open the file.

@@ -158,6 +158,39 @@ class FileEntriesTest {
     }
 
     @Test
+    @DisplayName("the definitions of one key share its path and equal annotations")
+    void equalPathsAndAnnotationsAreKeptOnce() {
+        final ModelLoads.Load load = ModelLoads.load("app.xini",
+                "#xini 1\n[server]\nport: List<int> = [1]\nport: List<int> = [2]\nhosts: List<int> = [3]\n");
+        final List<Declaration> declarations = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
+                new FileKey(load.key(), load.key().root())).declarations();
+
+        assertThat(declarations).extracting(Declaration::path).containsExactly(XiniPath.of("server", "port"),
+                XiniPath.of("server", "port"), XiniPath.of("server", "hosts"));
+        assertThat(declarations.get(1).path()).isSameAs(declarations.get(0).path());
+        assertThat(declarations.get(1).typeRef()).isNotNull().isSameAs(declarations.get(0).typeRef());
+        assertThat(declarations.get(2).typeRef()).isSameAs(declarations.get(0).typeRef());
+        assertThat(declarations.get(1).typeSpan()).isNotEqualTo(declarations.get(0).typeSpan());
+    }
+
+    @Test
+    @DisplayName("a declaration behind a withheld value is found by its ordinal")
+    void declarationsBehindAGapAreFound() {
+        final ModelLoads.Load load = ModelLoads.load("app.xini",
+                "#xini 1\n#define PORT 8080\nwaves = [20t]\n#if true\nport = ${PORT}\n#endif\nlast = 1\n");
+        final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
+                new FileKey(load.key(), load.key().root()));
+        final Declaration port = entries.declarations().getFirst();
+        final Declaration last = entries.declarations().getLast();
+
+        assertThat(entries.declarations()).extracting(Declaration::ordinal).containsExactly(1, 2);
+        assertThat(entries.symbolReference(port)).isNotNull();
+        assertThat(entries.symbolReference(last)).isNull();
+        assertThat(entries.isConditional(port)).isTrue();
+        assertThat(entries.isConditional(last)).isFalse();
+    }
+
+    @Test
     @DisplayName("symbol references are looked up only for declarations belonging to the result")
     void symbolReferenceLookup() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\n#define PORT 8080\nport = ${PORT}\n");
