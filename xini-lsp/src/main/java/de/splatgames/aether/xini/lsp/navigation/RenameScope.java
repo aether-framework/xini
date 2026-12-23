@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -62,6 +63,12 @@ final class RenameScope {
      * Says that the search did not reach every file.
      */
     static final String INCOMPLETE = "Not every file that may use this name could be searched, so nothing was renamed.";
+
+    /**
+     * The word that stands for the type inside its own methods.
+     */
+    @NotNull
+    private static final String SELF = "Self";
 
     /**
      * The search for including files, which remembers what it read between two renames.
@@ -112,6 +119,12 @@ final class RenameScope {
     private final List<NameObstacle> obstacles = new ArrayList<>();
 
     /**
+     * The search behind include lines that are not active.
+     */
+    @NotNull
+    private final InactiveIncludes behind;
+
+    /**
      * Files whose including files still have to be searched.
      */
     @NotNull
@@ -136,13 +149,16 @@ final class RenameScope {
      * @param target the renamed target
      * @param oldName the normalized name that the target has
      * @param newName the name that it gets
+     * @param spent tells whether the time for the search is over
      */
     private RenameScope(@NotNull final FeatureContext context, @NotNull final NameTarget target,
-                        @NotNull final String oldName, @NotNull final String newName) {
+                        @NotNull final String oldName, @NotNull final String newName,
+                        @NotNull final BooleanSupplier spent) {
         this.context = context;
         this.target = target;
         this.oldName = oldName;
         this.newName = newName;
+        this.behind = new InactiveIncludes(context, target, oldName, spent);
     }
 
     /**
@@ -162,7 +178,7 @@ final class RenameScope {
                           @NotNull final ResourceId file, @NotNull final String oldName, @NotNull final String newName,
                           @NotNull final BooleanSupplier spent) {
         final FeatureContext context = own.context();
-        final RenameScope scope = new RenameScope(context, target, oldName, newName);
+        final RenameScope scope = new RenameScope(context, target, oldName, newName, spent);
         scope.roots.add(context.path());
         scope.visit(own);
         if (target.onlyFile() == null) {
@@ -313,7 +329,15 @@ final class RenameScope {
         for (final Site site : TargetSites.in(load, this.target)) {
             final NamePlace place = NamePlace.of(load, site, this.target, this.oldName, this.newName);
             if (place == null) {
-                continue;
+                if (ScriptIdentifiers.normalize(load.text(site.file(), site.nameSpan())).equals(SELF)) {
+                    // the word stands for the type and stays right under every name
+                    continue;
+                }
+                this.refusal = new NameObstacle(site.file(), site.nameSpan().range(),
+                        load.load().locate(site.nameSpan()), "A place in `" + VfsPath.of(site.file()).value()
+                        + "` uses `" + this.oldName + "` and cannot be changed, so nothing was renamed.", true)
+                        .refusal();
+                return;
             }
             if (levels.get(place.file()) == XiniLevel.INI) {
                 this.refusal = RenameRefusal.of("`" + this.oldName + "` also stands in this INI file, in which "
@@ -324,7 +348,11 @@ final class RenameScope {
                     .putIfAbsent(place.range().packed(), place);
             this.ask(place.file());
         }
-        this.obstacles.addAll(NameScan.in(load, this.target, this.oldName));
+        this.obstacles.addAll(NameScan.in(load, this.target, this.oldName, this.newName));
+        // a name that cannot leave its file means nothing in another one
+        if (this.target.onlyFile() == null && !this.behind.collect(load, this.obstacles)) {
+            this.refusal = RenameRefusal.of(INCOMPLETE);
+        }
     }
 
     /**
@@ -339,7 +367,7 @@ final class RenameScope {
     }
 
     /**
-     * Refuses for the first place without a known meaning, unless another load knows the place.
+     * Refuses for the first place in the way. One whose meaning another load knows is none, unless it is firm.
      */
     private void decide() {
         for (final NameObstacle obstacle : this.obstacles) {
@@ -347,7 +375,7 @@ final class RenameScope {
                 return;
             }
             final TextRange range = obstacle.range();
-            if (!this.places.getOrDefault(obstacle.file(), Map.of()).containsKey(range.packed())) {
+            if (obstacle.firm() || !this.places.getOrDefault(obstacle.file(), Map.of()).containsKey(range.packed())) {
                 this.refusal = obstacle.refusal();
             }
         }

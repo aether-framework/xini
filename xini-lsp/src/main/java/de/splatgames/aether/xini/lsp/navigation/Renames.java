@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -66,6 +67,12 @@ public final class Renames {
      */
     @NotNull
     private static final Pattern UNIT = Pattern.compile("[A-Za-z]+");
+
+    /**
+     * The letters that make a leading zero the start of a number with another base, as in {@code 0x1F}.
+     */
+    @NotNull
+    private static final Set<String> BASES = Set.of("x", "b", "o");
 
     /**
      * Prevents construction of the static helper.
@@ -194,6 +201,9 @@ public final class Renames {
         }
         if (unit && !UNIT.matcher(name).matches()) {
             return "`" + name + "` cannot be the name of a unit: only the letters a to z and A to Z can.";
+        }
+        if (unit && BASES.contains(name)) {
+            return "`" + name + "` cannot be the name of a unit: `0" + name + "` starts a number.";
         }
         if (!unit && (!ScriptIdentifiers.isIdentifier(name) || name.equals("_"))) {
             return "`" + name + "` cannot be a name: use letters, digits and `_`, and do not start with a digit.";

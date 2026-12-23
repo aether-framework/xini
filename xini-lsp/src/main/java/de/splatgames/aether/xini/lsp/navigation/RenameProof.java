@@ -333,7 +333,7 @@ final class RenameProof {
         final XiniDocument document = this.before.load().graph().find(file);
         final FileRange host = document == null ? null
                 : this.before.load().locate(Span.of(document.unit().id(), range));
-        return new NameObstacle(file, range, host, reason).refusal();
+        return new NameObstacle(file, range, host, reason, true).refusal();
     }
 
     /**

@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.conformance;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.load.XiniLoadResult;
+import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.header.ScriptMode;
@@ -36,6 +37,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -133,6 +135,53 @@ final class RenameMeaningTest {
             """;
 
     /**
+     * Number of generated file sets with conditions.
+     */
+    private static final int CONDITIONAL = 100;
+
+    /**
+     * Most such sets to generate for that number.
+     */
+    private static final int CONDITIONAL_ATTEMPTS = 4_000;
+
+    /**
+     * The symbols that an application may define, as every combination of them.
+     */
+    private static final List<Set<String>> SYMBOLS = List.of(Set.of(), Set.of("P"), Set.of("Q"), Set.of("P", "Q"));
+
+    /**
+     * Openings of a condition; the empty one stands for none.
+     */
+    private static final List<String> CONDITIONS = List.of("", "", "", "#ifdef P\n", "#ifndef P\n", "#ifdef Q\n",
+            "#ifndef Q\n");
+
+    /**
+     * Names of the generated files with conditions, few enough that they often meet.
+     */
+    private static final List<String> FEW = List.of("ab", "cd", "ef", "gh");
+
+    /**
+     * What an included file with conditions holds, one part per condition.
+     */
+    private static final List<String> INCLUDED = List.of("script { pub fn <a>() -> int { 1 } }\n",
+            "script { pub fn <b>() -> int { 2 } }\n", "own = ${ <f>() }\n");
+
+    /**
+     * Ways to include one of the two files, which declare the same module.
+     */
+    private static final List<String> INCLUDES = List.of("#include 'one.xini'\n",
+            "#ifdef P\n#include 'one.xini'\n#else\n#include 'two.xini'\n#endif\n",
+            "#ifndef Q\n#include 'two.xini'\n#endif\n#ifdef Q\n#include 'one.xini'\n#endif\n",
+            "#ifdef P\n#include 'two.xini'\n#endif\n");
+
+    /**
+     * What the including file with conditions holds, one part per condition.
+     */
+    private static final List<String> INCLUDING = List.of("script { use base::<a>; }\n",
+            "script { fn <c>() -> int { 3 } }\n", "script { fn <d>() -> int { 4 } }\n", "one = ${ <e>() }\n",
+            "two = ${ base::<f>() }\n", "three = ${ <g>() * 2 }\n");
+
+    /**
      * The workspaces.
      */
     @TempDir
@@ -199,6 +248,133 @@ final class RenameMeaningTest {
         assertThat(inTheWay).as("names in the way").isGreaterThan(100);
     }
 
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("with conditions a rename keeps every value under every combination of symbols, or it is refused")
+    void keepsEveryValueUnderConditions() throws IOException {
+        final List<String> wrong = new ArrayList<>();
+        int sets = 0;
+        int renamed = 0;
+        int inTheWay = 0;
+        for (int seed = 0; seed < CONDITIONAL_ATTEMPTS && sets < CONDITIONAL; seed++) {
+            final Random random = new Random(seed);
+            final Map<String, List<Integer>> places = new TreeMap<>();
+            final Map<String, String> texts = new TreeMap<>();
+            final Map<String, String> names = few(random);
+            for (final String file : List.of("one.xini", "two.xini", "root.xini")) {
+                final boolean root = file.equals("root.xini");
+                texts.put(file, fill("#xini 1\n#scripts allow\n" + (root
+                        ? INCLUDES.get(random.nextInt(INCLUDES.size())) + conditional(INCLUDING, random)
+                        + "always = 0\n"
+                        : "#module base\n" + conditional(INCLUDED, random)), names, file, places));
+            }
+            final List<String> values = everyValue(texts);
+            // the editor defines no symbol, and a set that loads in one way only shows nothing
+            if (!values.getFirst().contains("=") || values.stream().filter(value -> value.contains("="))
+                    .distinct().count() < 2) {
+                continue;
+            }
+            sets++;
+            final Path workspace = Files.createDirectory(this.folder.resolve("set" + seed));
+            for (final Map.Entry<String, String> text : texts.entrySet()) {
+                Files.writeString(workspace.resolve(text.getKey()), text.getValue());
+            }
+            try (EditorServer server = EditorServer.open(workspace)) {
+                for (final Map.Entry<String, List<Integer>> file : places.entrySet()) {
+                    final String text = texts.get(file.getKey());
+                    server.show(file.getKey(), text);
+                    for (final int place : file.getValue()) {
+                        for (final String name : List.of("fresh", FEW.get(random.nextInt(FEW.size())))) {
+                            final EditorServer.Renaming answer = server.rename(file.getKey(), text, place, name);
+                            if (answer.refusal() != null) {
+                                inTheWay++;
+                                continue;
+                            }
+                            renamed++;
+                            final List<String> after = everyValue(answer.applied(texts));
+                            for (int symbols = 0; symbols < SYMBOLS.size(); symbols++) {
+                                if (values.get(symbols).contains("=")
+                                        && !values.get(symbols).equals(after.get(symbols))) {
+                                    wrong.add("seed " + seed + ' ' + file.getKey() + ' '
+                                            + text.substring(place, place + 2) + '@' + place + " -> " + name + " with "
+                                            + SYMBOLS.get(symbols) + ": " + values.get(symbols) + " became "
+                                            + after.get(symbols) + '\n' + texts);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(wrong).as("renames that change a value").isEmpty();
+        assertThat(sets).as("generated sets").isEqualTo(CONDITIONAL);
+        assertThat(renamed).as("renames").isGreaterThan(50);
+        assertThat(inTheWay).as("refused renames").isGreaterThan(50);
+    }
+
+    /**
+     * Puts parts of a file under conditions, some with another branch that holds the next part.
+     *
+     * @param parts the parts
+     * @param random the source of the choice
+     * @return the text, with its slots
+     */
+    @NotNull
+    private static String conditional(@NotNull final List<String> parts, @NotNull final Random random) {
+        final StringBuilder text = new StringBuilder();
+        for (int part = 0; part < parts.size(); part++) {
+            final String condition = CONDITIONS.get(random.nextInt(CONDITIONS.size()));
+            text.append(condition).append(parts.get(part));
+            if (!condition.isEmpty()) {
+                if (part + 1 < parts.size() && random.nextInt(3) == 0) {
+                    part++;
+                    text.append("#else\n").append(parts.get(part));
+                }
+                text.append("#endif\n");
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * Draws a name for every slot of a set with conditions. A called name is one that some part declares.
+     *
+     * @param random the source of the choice
+     * @return the names by slot
+     */
+    @NotNull
+    private static Map<String, String> few(@NotNull final Random random) {
+        final List<String> module = new ArrayList<>(FEW);
+        Collections.shuffle(module, random);
+        final List<String> own = new ArrayList<>(FEW);
+        Collections.shuffle(own, random);
+        final List<String> known = List.of(module.get(0), own.get(0), own.get(1));
+        return Map.of("a", module.get(0), "b", module.get(1), "c", own.get(0), "d", own.get(1),
+                "e", known.get(random.nextInt(known.size())), "f", module.get(random.nextInt(2)),
+                "g", known.get(random.nextInt(known.size())));
+    }
+
+    /**
+     * Loads the files with conditions once for every combination of symbols.
+     *
+     * @param texts the texts by file
+     * @return what {@link #describe(XiniLoadResult)} says, in the order of the combinations
+     */
+    @NotNull
+    private static List<String> everyValue(@NotNull final Map<String, String> texts) {
+        final List<String> values = new ArrayList<>();
+        for (final Set<String> symbols : SYMBOLS) {
+            final XiniMemoryFiles files = XiniMemoryFiles.create().put("one.xini", texts.get("one.xini"))
+                    .put("two.xini", texts.get("two.xini"));
+            XiniLoader.Builder loader = Xini.loader().files(files).scripts(ScriptMode.ALLOW);
+            for (final String symbol : symbols) {
+                loader = loader.define(symbol);
+            }
+            values.add(describe(loader.build().tryLoad(XiniSource.text("root.xini", texts.get("root.xini")))));
+        }
+        return values;
+    }
+
     /**
      * Draws a name for every slot.
      *
@@ -257,7 +433,17 @@ final class RenameMeaningTest {
      */
     @NotNull
     private static String values(@NotNull final Map<String, String> texts) {
-        final XiniLoadResult result = load(texts);
+        return describe(load(texts));
+    }
+
+    /**
+     * Describes a result by what an application gets.
+     *
+     * @param result the result
+     * @return the codes of the messages, then the keys with their values
+     */
+    @NotNull
+    private static String describe(@NotNull final XiniLoadResult result) {
         final XiniConfig config = result.configOrNull();
         final StringBuilder text = new StringBuilder().append(result.codes());
         if (config != null) {

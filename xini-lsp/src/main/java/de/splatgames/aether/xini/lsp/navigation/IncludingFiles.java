@@ -20,7 +20,6 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
-import de.splatgames.aether.nodes.source.load.LoadProblem;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.load.SourceLoader;
 import de.splatgames.aether.nodes.source.text.SourceText;
@@ -42,6 +41,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
@@ -54,6 +54,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -75,13 +76,15 @@ import java.util.function.BooleanSupplier;
  * folder. Files are compared behind their links, and upper and lower case are the same. Conditions are not evaluated,
  * so only a load of a found file decides whether it includes the document.
  *
- * <p>The search reads the {@code .xini} and {@code .ini} files of the given folders. It follows no symbolic link and
- * skips hidden folders and the output folders of common tools. A file that cannot be read, that is no text or that is
- * larger than a load accepts is skipped, because no load can read it either.
+ * <p>What a file holds decides and not its name: every file of the given folders is read, up to the size that a load
+ * accepts, and one with an include line of XINI counts. The search skips the output folders of common tools, which hold
+ * copies, and the folders in which tools keep their own data, such as {@code .git}; other hidden folders are searched.
+ * It enters no symbolic link. A file that is no text or larger than a load accepts is skipped, because no load can read
+ * it either.
  *
  * <h2>Memory</h2>
  * The paths in the {@code #include} lines are kept together with the time and size of each file, so the next search
- * reads changed files only. At most {@value #MAX_FILES} files and {@value #MAX_REMEMBERED} paths are remembered, and
+ * reads changed files only. At most {@value #MAX_KNOWN} files and {@value #MAX_REMEMBERED} paths are remembered, and
  * no file that the last whole search did not see.
  *
  * <h2>Thread safety</h2>
@@ -94,9 +97,14 @@ import java.util.function.BooleanSupplier;
 public final class IncludingFiles {
 
     /**
-     * Largest number of files in one search.
+     * Largest number of files with include lines in one search.
      */
     static final int MAX_FILES = 2_000;
+
+    /**
+     * Largest number of files that are remembered, with or without include lines.
+     */
+    static final int MAX_KNOWN = 50_000;
 
     /**
      * Largest number of files and folders of any name that one search passes.
@@ -121,16 +129,24 @@ public final class IncludingFiles {
             .withMaxBytes(LoadLimits.defaults().maxFileBytes());
 
     /**
-     * Names of folders that hold the output of tools.
+     * Names of folders that hold the output or the own data of tools.
      */
     @NotNull
-    private static final Set<String> SKIPPED = Set.of("target", "build", "out", "node_modules");
+    private static final Set<String> SKIPPED = Set.of("target", "build", "out", "node_modules",
+            ".git", ".hg", ".svn", ".idea", ".vscode", ".vs", ".gradle", ".mvn", ".m2", ".npm", ".yarn", ".pnpm-store",
+            ".cache", ".venv", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".terraform", ".next", ".nuxt",
+            ".turbo", ".parcel-cache", ".kotlin", ".bloop", ".metals", ".bsp");
 
     /**
      * The keyword of an include line.
      */
     @NotNull
     private static final String INCLUDE = "#include";
+
+    /**
+     * The keyword of an include line as it stands in a file.
+     */
+    private static final byte @NotNull [] INCLUDE_BYTES = INCLUDE.getBytes(StandardCharsets.UTF_8);
 
     /**
      * What the last searches read; the map is never changed, only replaced.
@@ -171,19 +187,30 @@ public final class IncludingFiles {
         }
         final Set<VfsPath> opened = Set.copyOf(files.keySet());
         final Walk walk = new Walk(this.known.get(), files, cancellation, Objects.requireNonNull(spent, "spent"));
+        final RealFiles real = new RealFiles();
+        final Set<Path> searched = new LinkedHashSet<>(List.copyOf(Objects.requireNonNull(folders, "folders")));
+        searched.forEach(folder -> walk.folders.add(real.of(folder)));
         try {
-            for (final Path folder : new LinkedHashSet<>(List.copyOf(Objects.requireNonNull(folders, "folders")))) {
+            for (final Path folder : searched) {
                 walk.search(folder);
             }
         } finally {
             this.known.updateAndGet(walk::remember);
         }
-        final RealFiles real = new RealFiles();
         final Set<VfsPath> found = including(document, files, real, cancellation);
         final List<VfsPath> addresses = new ArrayList<>(found);
         addresses.removeIf(file -> !opened.contains(file));
         found.removeAll(opened);
         addresses.addAll(found);
+        // a link is no root of its own; one that alone leads to the document cannot be searched
+        final Set<String> direct = new HashSet<>();
+        addresses.stream().filter(file -> !walk.links.contains(file)).forEach(file -> direct.add(identity(file, real)));
+        for (final VfsPath file : addresses) {
+            if (walk.links.contains(file) && !direct.contains(identity(file, real))) {
+                walk.pass(Objects.requireNonNull(file.resource().toPath(), "path"));
+            }
+        }
+        addresses.removeIf(walk.links::contains);
         // one file has one root; an open document stands for the files that link to it
         final Set<String> listed = new HashSet<>();
         listed.add(identity(document, real));
@@ -196,7 +223,7 @@ public final class IncludingFiles {
     /**
      * Returns the number of remembered files.
      *
-     * @return at most {@value #MAX_FILES}
+     * @return at most {@value #MAX_KNOWN}
      */
     int remembered() {
         return this.known.get().size();
@@ -258,13 +285,75 @@ public final class IncludingFiles {
         }
         final List<Path> targets = new ArrayList<>(includes.requests().size());
         for (final String request : includes.requests()) {
-            try {
-                targets.add(folder.resolve(request).normalize());
-            } catch (final InvalidPathException unnamable) {
-                // the file system holds no file of such a name
+            final Path target = target(folder, request);
+            if (target != null) {
+                targets.add(target);
             }
         }
         return targets;
+    }
+
+    /**
+     * Returns the file that an include line names.
+     *
+     * @param includer the file that holds the line
+     * @param include the include line
+     * @return the address of the named file, or {@code null} when a load finds no file for the line
+     */
+    @Nullable
+    static VfsPath target(@NotNull final ResourceId includer, @NotNull final IncludeDirectiveView include) {
+        final Path path = includer.toPath();
+        final Path folder = path == null ? null : path.getParent();
+        final String request = request(include);
+        final Path target = folder == null || request == null ? null : target(folder, request);
+        return target == null ? null : address(target);
+    }
+
+    /**
+     * Resolves the path of an include line.
+     *
+     * @param folder the folder of the including file
+     * @param request the path in normal form
+     * @return the named file, or {@code null} for a name that the file system cannot hold
+     */
+    @Nullable
+    private static Path target(@NotNull final Path folder, @NotNull final String request) {
+        try {
+            return folder.resolve(request).normalize();
+        } catch (final InvalidPathException unnamable) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns the address of a file.
+     *
+     * @param file the file
+     * @return its address, or {@code null} for a name that no address can hold, such as one with a line break
+     */
+    @Nullable
+    private static VfsPath address(@NotNull final Path file) {
+        try {
+            return VfsPath.of(ResourceId.file(file));
+        } catch (final IllegalArgumentException unsupported) {
+            return null;
+        }
+    }
+
+    /**
+     * Reports whether the bytes of a file hold the keyword of an include line.
+     *
+     * @param bytes the bytes
+     * @return whether they do
+     */
+    private static boolean holdsInclude(@NotNull final byte[] bytes) {
+        for (int at = 0; at <= bytes.length - INCLUDE_BYTES.length; at++) {
+            if (bytes[at] == '#' && Arrays.equals(bytes, at, at + INCLUDE_BYTES.length, INCLUDE_BYTES, 0,
+                    INCLUDE_BYTES.length)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -394,8 +483,9 @@ public final class IncludingFiles {
      *
      * @param roots files that can include the document: the open ones first, then the nearest first
      * @param complete whether every file was searched; {@code false} when a bound was reached or the time was spent
-     * @param unread a file or folder that was passed over because it is too large or may not be read, or {@code null}
-     *               when there is none; a file whose bytes are no text does not count, because nothing can load it
+     * @param unread a file, folder or link that was passed over though it can lead to the document, because it is too
+     *               large, may not be read or leaves the searched folders, or {@code null} when there is none; a file
+     *               whose bytes are no text does not count, because nothing can load it
      * @author Erik Pförtner
      * @since 0.2.0
      */
@@ -506,7 +596,7 @@ public final class IncludingFiles {
         private int requests;
 
         /**
-         * Files of the two extensions passed so far.
+         * Files with include lines passed so far.
          */
         private int searched;
 
@@ -519,6 +609,18 @@ public final class IncludingFiles {
          * Whether the pass ended before the last file.
          */
         private boolean cut;
+
+        /**
+         * The searched folders without links.
+         */
+        @NotNull
+        private final List<Path> folders = new ArrayList<>();
+
+        /**
+         * Links to files with include lines.
+         */
+        @NotNull
+        private final Set<VfsPath> links = new HashSet<>();
 
         /**
          * The first file or folder that was passed over though a load could read it, or {@code null}.
@@ -589,7 +691,7 @@ public final class IncludingFiles {
             }
             final Map<Path, Known> merged = new HashMap<>(this.seen);
             for (final Map.Entry<Path, Known> older : remembered.entrySet()) {
-                if (merged.size() == MAX_FILES) {
+                if (merged.size() >= MAX_KNOWN) {
                     break;
                 }
                 merged.putIfAbsent(older.getKey(), older.getValue());
@@ -624,12 +726,11 @@ public final class IncludingFiles {
                 return FileVisitResult.TERMINATE;
             }
             final String name = String.valueOf(folder.getFileName());
-            return name.startsWith(".") || SKIPPED.contains(name)
-                    ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+            return SKIPPED.contains(name) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
         }
 
         /**
-         * Reads the include lines of a file with one of the two extensions.
+         * Reads the include lines of a file.
          *
          * @param file the file
          * @param attributes its attributes; those of the link itself for a link
@@ -641,39 +742,105 @@ public final class IncludingFiles {
             if (!this.goesOn()) {
                 return FileVisitResult.TERMINATE;
             }
-            if (!attributes.isRegularFile() || !isConfigurationName(String.valueOf(file.getFileName()))
-                    || this.seen.containsKey(file)) {
+            if (attributes.isSymbolicLink()) {
+                this.link(file);
+                return FileVisitResult.CONTINUE;
+            }
+            if (!attributes.isRegularFile() || this.seen.containsKey(file)) {
                 return FileVisitResult.CONTINUE;
             }
             final VfsPath path = address(file);
-            if (path == null || this.files.containsKey(path)) {
+            if (path != null && this.files.containsKey(path)) {
                 return FileVisitResult.CONTINUE;
             }
-            if (this.searched == MAX_FILES) {
-                this.cut = true;
-                return FileVisitResult.TERMINATE;
-            }
-            this.searched++;
             final Known earlier = this.before.get(file);
-            if (earlier != null && earlier.isCurrent(attributes)) {
-                this.keep(file, path, earlier);
+            final Known read = earlier != null && earlier.isCurrent(attributes) ? earlier
+                    : this.read(file, attributes);
+            if (read == null) {
                 return FileVisitResult.CONTINUE;
             }
+            if (!read.includes().requests().isEmpty()) {
+                if (path == null) {
+                    // a load can read the file, but the editor has no name for it
+                    this.pass(file);
+                    return FileVisitResult.CONTINUE;
+                }
+                if (this.searched == MAX_FILES) {
+                    this.cut = true;
+                    return FileVisitResult.TERMINATE;
+                }
+                this.searched++;
+                this.files.put(path, read.includes());
+            }
+            this.keep(file, read);
+            return FileVisitResult.CONTINUE;
+        }
+
+        /**
+         * Reads one file.
+         *
+         * @param file the file
+         * @param attributes its attributes
+         * @return its include lines, or {@code null} when it cannot be read
+         */
+        @Nullable
+        private Known read(@NotNull final Path file, @NotNull final BasicFileAttributes attributes) {
             if (attributes.size() > LOADER.maxBytes()) {
-                this.pass(file);
-                return FileVisitResult.CONTINUE;
+                // no load accepts it; one with the name of a configuration may have been meant for one all the same
+                if (isConfigurationName(String.valueOf(file.getFileName()))) {
+                    this.pass(file);
+                }
+                return null;
             }
-            switch (LOADER.load(file, path.value())) {
-                case final LoadResult.Loaded loaded -> this.keep(file, path, new Known(attributes.lastModifiedTime(),
-                        attributes.size(), attributes.fileKey(), includes(loaded.text(), this.cancellation)));
-                case final LoadResult.Failed failed -> {
-                    if (failed.problem().kind() == LoadProblem.Kind.IO
-                            || failed.problem().kind() == LoadProblem.Kind.TOO_LARGE) {
-                        this.pass(file);
+            final byte[] bytes;
+            try {
+                bytes = Files.readAllBytes(file);
+            } catch (final NoSuchFileException gone) {
+                return null;
+            } catch (final IOException unreadable) {
+                this.pass(file);
+                return null;
+            }
+            Includes includes = Includes.NONE;
+            if (holdsInclude(bytes) && LOADER.decode(String.valueOf(file.getFileName()), bytes)
+                    instanceof final LoadResult.Loaded loaded) {
+                includes = includes(loaded.text(), this.cancellation);
+            }
+            return new Known(attributes.lastModifiedTime(), attributes.size(), attributes.fileKey(), includes);
+        }
+
+        /**
+         * Looks at a link, which is never entered.
+         *
+         * <p>What it names inside the searched folders is found there. A link to a file has include lines of its own,
+         * because they are read from the folder of the link. A folder elsewhere cannot be searched.
+         *
+         * @param link the link
+         */
+        private void link(@NotNull final Path link) {
+            if (SKIPPED.contains(String.valueOf(link.getFileName()))) {
+                return;
+            }
+            try {
+                final Path real = link.toRealPath();
+                final BasicFileAttributes attributes = Files.readAttributes(real, BasicFileAttributes.class);
+                if (attributes.isDirectory()) {
+                    if (this.folders.stream().noneMatch(real::startsWith)) {
+                        this.pass(link);
+                    }
+                } else if (attributes.isRegularFile()) {
+                    final Known read = this.read(real, attributes);
+                    final VfsPath path = address(link);
+                    if (read != null && path != null && !read.includes().requests().isEmpty()
+                            && this.files.putIfAbsent(path, read.includes()) == null) {
+                        this.links.add(path);
                     }
                 }
+            } catch (final NoSuchFileException dangling) {
+                // the link names nothing
+            } catch (final IOException unreadable) {
+                this.pass(link);
             }
-            return FileVisitResult.CONTINUE;
         }
 
         /**
@@ -688,15 +855,13 @@ public final class IncludingFiles {
         }
 
         /**
-         * Adds one file to the search and, as far as the bound allows, to what is remembered.
+         * Remembers one file as far as the bounds allow.
          *
          * @param file the file
-         * @param path its address
          * @param read what was read of it
          */
-        private void keep(@NotNull final Path file, @NotNull final VfsPath path, @NotNull final Known read) {
-            this.files.put(path, read.includes());
-            if (this.requests + read.includes().requests().size() <= MAX_REMEMBERED) {
+        private void keep(@NotNull final Path file, @NotNull final Known read) {
+            if (this.seen.size() < MAX_KNOWN && this.requests + read.includes().requests().size() <= MAX_REMEMBERED) {
                 this.requests += read.includes().requests().size();
                 this.seen.put(file, read);
             }
@@ -712,8 +877,7 @@ public final class IncludingFiles {
         @NotNull
         @Override
         public FileVisitResult visitFileFailed(@NotNull final Path file, @NotNull final IOException failure) {
-            if (!(failure instanceof NoSuchFileException)
-                    && (Files.isDirectory(file) || isConfigurationName(String.valueOf(file.getFileName())))) {
+            if (!(failure instanceof NoSuchFileException)) {
                 this.pass(file);
             }
             return this.goesOn() ? FileVisitResult.CONTINUE : FileVisitResult.TERMINATE;
@@ -729,22 +893,10 @@ public final class IncludingFiles {
         @NotNull
         @Override
         public FileVisitResult postVisitDirectory(@NotNull final Path folder, @Nullable final IOException failure) {
-            return FileVisitResult.CONTINUE;
-        }
-
-        /**
-         * Returns the address of a file.
-         *
-         * @param file the file
-         * @return its address, or {@code null} for a name that no address can hold, such as one with a line break
-         */
-        @Nullable
-        private static VfsPath address(@NotNull final Path file) {
-            try {
-                return VfsPath.of(ResourceId.file(file));
-            } catch (final IllegalArgumentException unsupported) {
-                return null;
+            if (failure != null) {
+                this.pass(folder);
             }
+            return FileVisitResult.CONTINUE;
         }
     }
 }

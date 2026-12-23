@@ -24,7 +24,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
-import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
+import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
@@ -53,7 +53,9 @@ import java.util.TreeMap;
  *
  * <p>A name in a branch that is not taken, in a file with a syntax error or in a script that is not checked has no
  * meaning that could be looked up, and neither has a name that does not resolve. A value whose type is an enum can name
- * a variant as text. A rename that passed over such a place could change what the file means.
+ * a variant as text. A rename that passed over such a place could change what the file means. The same holds for a
+ * place without a meaning where the new name stands already, and for a name that is declared under a condition and read
+ * outside of it.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -115,6 +117,12 @@ final class NameScan {
     private final String name;
 
     /**
+     * The name that the target gets, or {@code null} when only the present one is searched.
+     */
+    @Nullable
+    private final String newName;
+
+    /**
      * What was found so far.
      */
     @NotNull
@@ -127,46 +135,113 @@ final class NameScan {
     private final Map<ResourceId, NavigableMap<Integer, TextRange>> values = new HashMap<>();
 
     /**
+     * Whether the load declares something else of the same name, or {@code null} before anybody asked.
+     */
+    @Nullable
+    private Boolean rival;
+
+    /**
      * Creates a search.
      *
      * @param load the load to search
      * @param target the target whose name is searched
      * @param name the normalized name
+     * @param newName the name that the target gets, or {@code null} to search the present one only
      */
     private NameScan(@NotNull final NavigationLoad load, @NotNull final NameTarget target,
-                     @NotNull final String name) {
+                     @NotNull final String name, @Nullable final String newName) {
         this.load = load;
         this.target = target;
         this.name = name;
+        this.newName = newName;
     }
 
     /**
-     * Finds the places of a load where a name stands without a known meaning.
+     * Finds the places of a load that nobody can tell the meaning of: where the present name stands, and where the new
+     * one stands already.
+     *
+     * <p>The new name is searched only where names have no known meaning. Everywhere else the comparison of the loads
+     * before and after the rename decides.
      *
      * @param load the load to search
      * @param target the target whose name is searched
      * @param name the normalized name
+     * @param newName the name that the target gets
      * @return the places in graph order
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     @Unmodifiable
     static List<NameObstacle> in(@NotNull final NavigationLoad load, @NotNull final NameTarget target,
-                                 @NotNull final String name) {
-        final NameScan scan = new NameScan(load, target, name);
+                                 @NotNull final String name, @NotNull final String newName) {
+        final NameScan scan = new NameScan(load, target, name, newName);
         if (scan.canBeText()) {
             scan.collectValues();
         }
         final ResourceId only = target.onlyFile();
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();
-            if (resource != null && (only == null || only.equals(resource)) && document.level() == XiniLevel.XINI
-                    && ScriptIdentifiers.normalize(document.text()).contains(name)) {
+            // an INI file has neither scripts nor types nor branches
+            if (resource != null && (only == null || only.equals(resource)) && document.level() == XiniLevel.XINI) {
                 load.cancellation().checkCancelled();
-                scan.file(resource, document);
+                final String text = ScriptIdentifiers.normalize(document.text());
+                if (text.contains(name) || text.contains(newName)) {
+                    scan.file(resource, document);
+                }
             }
         }
         return List.copyOf(scan.found);
+    }
+
+    /**
+     * Finds the files of a load that may use a name, whatever it means there.
+     *
+     * @param load the load to search
+     * @param target the target whose name is searched
+     * @param name the normalized name
+     * @return the files that hold the name in a script, a type, a unit or a value that can name the target
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    static Set<ResourceId> filesWith(@NotNull final NavigationLoad load, @NotNull final NameTarget target,
+                                     @NotNull final String name) {
+        final Set<ResourceId> files = new HashSet<>();
+        for (final XiniDocument document : load.load().graph().documents()) {
+            final ResourceId resource = document.unit().resource();
+            if (resource == null || document.level() != XiniLevel.XINI
+                    || !ScriptIdentifiers.normalize(document.text()).contains(name)) {
+                continue;
+            }
+            final NameScan scan = new NameScan(load, target, name, null);
+            int count = 0;
+            for (final SyntaxToken token : scan.syntax(resource, document).root().descendantTokens()) {
+                if (++count % POLL_INTERVAL == 0) {
+                    load.cancellation().checkCancelled();
+                }
+                if (!COMMENTS.contains(token.kind()) && scan.isCode(token, ScriptSites.inScript(token.parent()))) {
+                    scan.token(resource, token, name, Set.of(), "", true);
+                }
+            }
+            if (!scan.found.isEmpty()) {
+                files.add(resource);
+            }
+        }
+        return Set.copyOf(files);
+    }
+
+    /**
+     * Returns the syntax of a file with its scripts taken apart.
+     *
+     * @param file the file
+     * @param document its document
+     * @return the syntax
+     */
+    @NotNull
+    private SyntaxTree syntax(@NotNull final ResourceId file, @NotNull final XiniDocument document) {
+        final SyntaxTree structured = this.load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
+                new FileKey(this.load.load().key(), file)).tree();
+        return structured == null ? document.syntax() : structured;
     }
 
     /**
@@ -250,19 +325,21 @@ final class NameScan {
         final SiteIndex index = this.load.index(file);
         if (index.all().size() >= ScriptSites.MAX_USES) {
             this.found.add(new NameObstacle(file, TextRange.empty(0), null,
-                    "`" + document.unit().name() + "` has too many names to change one of them safely."));
+                    "`" + document.unit().name() + "` has too many names to change one of them safely.", true));
             return;
         }
         final FileKey key = new FileKey(this.load.load().key(), file);
-        final SyntaxTree structured = this.load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, key).tree();
-        final SyntaxTree tree = structured == null ? document.syntax() : structured;
+        final SyntaxTree tree = this.syntax(file, document);
         final EffectiveScriptMode mode = this.load.load().evaluator().get(XiniModelQueries.SCRIPT_MODE, key);
         final boolean checked = this.load.load().evaluator().get(XiniScriptQueries.SCOPES, this.load.load().key())
                 .analysedFiles().contains(file);
-        final boolean broken = !BrokenElements.syntaxErrors(this.load.load(), file, document).isEmpty();
-        final List<TextRange> inactive = InactiveRegions.of(
-                this.load.load().evaluator().get(XiniModelQueries.ACTIVE_ITEMS, key), this.load.cancellation());
+        final ActiveItems items = this.load.load().evaluator().get(XiniModelQueries.ACTIVE_ITEMS, key);
+        final boolean broken = !items.isEvaluated()
+                || !BrokenElements.syntaxErrors(this.load.load(), file, document).isEmpty();
+        // the file asks for its scripts as text only, so no application runs them
+        final boolean plain = mode.retainsScriptText() && !mode.runsScripts() && !mode.isBelowRequest();
         final Set<Long> known = known(index);
+        final boolean firm = this.hasRival();
         final TextRange around = this.target instanceof final NameTarget.LocalTarget local
                 ? body(tree, local.binding()) : null;
         final SourceId unit = document.unit().id();
@@ -277,15 +354,23 @@ final class NameScan {
                 continue;
             }
             final boolean script = ScriptSites.inScript(token.parent());
-            if (script && (mode.retainsScriptText() && !mode.runsScripts() || TEXTS.contains(token.kind()))) {
+            if (script && (plain || TEXTS.contains(token.kind()))) {
                 continue;
+            }
+            final boolean inactive = !items.isActive(range.start());
+            if (this.newName != null && (inactive || broken || !checked) && !isText(token)
+                    && this.isCode(token, script)) {
+                this.token(file, token, this.newName, known, inactive
+                        ? "`" + this.newName + "` stands in this branch already, which is not active, so nothing was "
+                        + "renamed."
+                        : "`" + this.newName + "` stands here already, and it is not known what it means.", true);
             }
             final String reason;
             if (this.isTypedValue(file, range) && !script) {
                 reason = "This value may mean `" + this.name + "`, and it cannot be told whether it does.";
             } else if (broken && (script || !isText(token) || this.canBeText())) {
                 reason = "`" + this.name + "` also stands here, and an error in this file hides what it means.";
-            } else if (isIn(inactive, range) && this.isCode(token, script)) {
+            } else if (inactive && this.isCode(token, script)) {
                 reason = "`" + this.name + "` also stands in this branch, which is not active, so its meaning is not "
                         + "known.";
             } else if (!checked && this.isCode(token, script)) {
@@ -294,39 +379,162 @@ final class NameScan {
                     && (script || token.parent().kind().equals(XiniKind.TYPE_REFERENCE.kind()))) {
                 reason = "`" + this.name + "` also stands here, and it is not known what it names.";
             } else {
+                // a word that is only text, the name of a key, or punctuation
                 continue;
             }
-            this.token(file, token, known, reason);
+            this.token(file, token, this.name, known, reason, firm);
+        }
+        this.conditions(file, tree, index, items);
+    }
+
+    /**
+     * Notes the places that read a name outside of the branch that declares or imports it.
+     *
+     * <p>Without that branch such a place can mean something else that has the same name, such as an imported function.
+     * The same holds the other way round: where the file also declares or imports something else of this name, a
+     * condition decides which of the two a place means. A name behind a module cannot change its meaning so, and
+     * neither can a member of a type.
+     *
+     * @param file the file
+     * @param tree its syntax
+     * @param index its sites
+     * @param items its branches
+     */
+    private void conditions(@NotNull final ResourceId file, @NotNull final SyntaxTree tree,
+                            @NotNull final SiteIndex index, @NotNull final ActiveItems items) {
+        if (items.conditions().isEmpty() || !(this.target instanceof NameTarget.ItemTarget
+                || this.target instanceof NameTarget.QuantityTarget || this.target instanceof NameTarget.AliasTarget)) {
+            return;
+        }
+        final Set<Long> own = new HashSet<>();
+        final Set<Long> declaring = new HashSet<>();
+        final Set<Long> others = new HashSet<>();
+        for (final Site site : index.all()) {
+            final NameTarget other = NameTarget.nominal(site);
+            final long place = site.nameSpan().range().packed();
+            if (this.target.equals(other)) {
+                own.add(place);
+            } else if (other instanceof NameTarget.ItemTarget || other instanceof NameTarget.QuantityTarget
+                    || other instanceof NameTarget.AliasTarget) {
+                others.add(place);
+            } else {
+                continue;
+            }
+            if (TargetSites.isDeclaration(site)) {
+                declaring.add(place);
+            }
+        }
+        final List<SyntaxToken> reads = new ArrayList<>();
+        final List<TextRange> branches = new ArrayList<>();
+        SyntaxToken rivalling = null;
+        boolean declared = false;
+        for (final SyntaxToken token : tree.root().descendantTokens()) {
+            final long place = token.range().packed();
+            final boolean declares = declaring.contains(place) || isImport(token);
+            if (!own.contains(place)) {
+                if (rivalling == null && declares && others.contains(place)
+                        && ScriptIdentifiers.normalize(token.text()).equals(this.name)) {
+                    rivalling = token;
+                }
+                continue;
+            }
+            if (declares) {
+                declared = true;
+                final int branch = items.branchAt(token.range().start());
+                if (branch >= 0) {
+                    branches.add(items.conditions().get(branch).body());
+                }
+            } else {
+                final SyntaxToken before = token.previousToken();
+                if (before == null || !before.kind().equals(XiniKind.COLON_COLON.kind())) {
+                    reads.add(token);
+                }
+            }
+        }
+        if (declared && rivalling != null
+                && (!branches.isEmpty() || items.branchAt(rivalling.range().start()) >= 0)) {
+            this.add(file, rivalling.span(), "This is another `" + this.name + "`, and a condition decides which of "
+                    + "the two this file means, so nothing was renamed.", true);
+            return;
+        }
+        for (final TextRange branch : branches) {
+            for (final SyntaxToken read : reads) {
+                if (!branch.contains(read.range())) {
+                    this.add(file, read.span(), "`" + this.name + "` is declared under a condition, and without it "
+                            + "this name means something else, so nothing was renamed.", true);
+                    return;
+                }
+            }
         }
     }
 
     /**
-     * Adds the occurrences of the name in one token.
+     * Reports whether a token stands in a {@code use} item.
+     *
+     * @param token the token
+     * @return whether it does
+     */
+    private static boolean isImport(@NotNull final SyntaxToken token) {
+        for (final SyntaxNode node : token.ancestors()) {
+            if (node.kind().equals(XiniKind.USE_DECL.kind())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether the load declares something else of the same sort and name. A place that this load cannot tell
+     * the meaning of can then mean the other declaration, whatever the place means in another load.
+     *
+     * @return whether it does
+     */
+    private boolean hasRival() {
+        if (this.rival == null) {
+            this.rival = false;
+            for (final ResourceId file : this.load.files()) {
+                for (final Site site : this.load.index(file).all()) {
+                    final NameTarget other = TargetSites.isDeclaration(site) ? NameTarget.nominal(site) : null;
+                    if (other != null && other.getClass() == this.target.getClass() && !other.equals(this.target)
+                            && ScriptIdentifiers.normalize(this.load.text(file, site.nameSpan())).equals(this.name)) {
+                        this.rival = true;
+                        return true;
+                    }
+                }
+            }
+        }
+        return this.rival;
+    }
+
+    /**
+     * Adds the occurrences of a name in one token.
      *
      * @param file the file of the token
      * @param token the token
+     * @param searched the normalized name
      * @param known the ranges of the names whose meaning is known
      * @param reason why an occurrence cannot be passed over
+     * @param firm whether it stays in the way even if another load knows what it means
      */
-    private void token(@NotNull final ResourceId file, @NotNull final SyntaxToken token, @NotNull final Set<Long> known,
-                       @NotNull final String reason) {
+    private void token(@NotNull final ResourceId file, @NotNull final SyntaxToken token, @NotNull final String searched,
+                       @NotNull final Set<Long> known, @NotNull final String reason, final boolean firm) {
         final String text = token.text();
         final boolean word = token.kind().equals(XiniKind.IDENT.kind());
         if (word && !this.canStandAt(token)) {
             return;
         }
-        if (word || text.indexOf(this.name) < 0) {
-            if (!known.contains(token.range().packed()) && (word ? ScriptIdentifiers.normalize(text).equals(this.name)
-                    : this.next(ScriptIdentifiers.normalize(text), 0) >= 0)) {
-                this.add(file, token.span(), reason);
+        if (word || text.indexOf(searched) < 0) {
+            if (!known.contains(token.range().packed()) && (word ? ScriptIdentifiers.normalize(text).equals(searched)
+                    : this.next(ScriptIdentifiers.normalize(text), 0, searched) >= 0)) {
+                this.add(file, token.span(), reason, firm);
             }
             return;
         }
-        for (int at = this.next(text, 0); at >= 0; at = this.next(text, at + this.name.length())) {
+        for (int at = this.next(text, 0, searched); at >= 0; at = this.next(text, at + searched.length(), searched)) {
             final TextRange range = TextRange.of(token.range().start() + at,
-                    token.range().start() + at + this.name.length());
+                    token.range().start() + at + searched.length());
             if (!known.contains(range.packed())) {
-                this.add(file, Span.of(token.span().unit(), range), reason);
+                this.add(file, Span.of(token.span().unit(), range), reason, firm);
             }
         }
     }
@@ -337,21 +545,24 @@ final class NameScan {
      * @param file the file
      * @param span the place
      * @param reason why it cannot be passed over
+     * @param firm whether it stays in the way even if another load knows what it means
      */
-    private void add(@NotNull final ResourceId file, @NotNull final Span span, @NotNull final String reason) {
-        this.found.add(new NameObstacle(file, span.range(), this.load.load().locate(span), reason));
+    private void add(@NotNull final ResourceId file, @NotNull final Span span, @NotNull final String reason,
+                     final boolean firm) {
+        this.found.add(new NameObstacle(file, span.range(), this.load.load().locate(span), reason, firm));
     }
 
     /**
-     * Finds the next place where the name is a word of its own.
+     * Finds the next place where a name is a word of its own.
      *
      * @param text the text
      * @param from the offset to start at
+     * @param searched the normalized name
      * @return the offset, or {@code -1} when there is none
      */
-    private int next(@NotNull final String text, final int from) {
-        for (int at = text.indexOf(this.name, from); at >= 0; at = text.indexOf(this.name, at + 1)) {
-            final int end = at + this.name.length();
+    private int next(@NotNull final String text, final int from, @NotNull final String searched) {
+        for (int at = text.indexOf(searched, from); at >= 0; at = text.indexOf(searched, at + 1)) {
+            final int end = at + searched.length();
             if ((at == 0 || !this.continues(text.codePointBefore(at)))
                     && (end == text.length() || !this.continues(text.codePointAt(end)))) {
                 return at;
@@ -444,22 +655,6 @@ final class NameScan {
         final NavigableMap<Integer, TextRange> ranges = this.values.get(file);
         final Map.Entry<Integer, TextRange> value = ranges == null ? null : ranges.floorEntry(range.start());
         return value != null && value.getValue().contains(range);
-    }
-
-    /**
-     * Reports whether one of some ranges holds another.
-     *
-     * @param ranges the ranges
-     * @param range the other range
-     * @return whether one does
-     */
-    private static boolean isIn(@NotNull final List<TextRange> ranges, @NotNull final TextRange range) {
-        for (final TextRange candidate : ranges) {
-            if (candidate.contains(range)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**

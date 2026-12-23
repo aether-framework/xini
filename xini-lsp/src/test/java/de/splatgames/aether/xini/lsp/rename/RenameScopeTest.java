@@ -182,6 +182,78 @@ final class RenameScopeTest {
     }
 
     @Test
+    @DisplayName("a file that a condition may include refuses at its include line, from whichever file is asked")
+    void refusesAnInactiveInclude() throws IOException {
+        final String first = "#xini 1\n#scripts allow\n#module base\nscript { pub fn f() -> int = 1; }\n";
+        final String second = first.replace("= 1", "= 2");
+        this.write("a.xini", first);
+        this.write("a2.xini", second);
+        this.write("e.xini", "#xini 1\n#scripts allow\n#ifdef PROD\n#include 'a.xini'\n#else\n#include 'a2.xini'\n"
+                + "#endif\nk = ${ base::f() }\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("a.xini"), "xini", first);
+            client.open(this.uri("a2.xini"), "xini", second);
+
+            for (final String file : List.of("a.xini", "a2.xini")) {
+                final RpcResponse answer = this.rename(client, file, file.equals("a.xini") ? first : second, "f()",
+                        "life");
+                assertThat(answer.error()).as(file).isNotNull();
+                assertThat(Objects.requireNonNull(answer.error()).message()).as(file).isEqualTo("`f` also stands in "
+                        + "the file that is included here, and this branch is not active, so its meaning is not known. "
+                        + "(e.xini:4:10)");
+            }
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a file that uses the name and is included beside its declaration only under a condition refuses")
+    void refusesAnInactiveReader() throws IOException {
+        this.write("base.xini", BASE);
+        this.write("prod.xini", "#xini 1\n#scripts allow\n#include 'more.xini'\n");
+        this.write("more.xini", "#xini 1\n#scripts allow\na = ${ base::spawn() }\n");
+        this.write("free.xini", "#xini 1\n#scripts allow\n; spawn\nspawn = spawn\n");
+        this.write("top.xini", HEAD + "#ifdef FREE\n#include 'free.xini'\n#endif\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", BASE);
+            assertThat(this.renamed(client, "base.xini", BASE, "spawn", "born")).containsOnlyKeys("base.xini");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+
+        this.write("top.xini", HEAD + "#if PROD\n#include 'prod.xini'\n#endif\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", BASE);
+            final RpcResponse answer = this.rename(client, "base.xini", BASE, "spawn", "born");
+            assertThat(answer.error()).isNotNull();
+            assertThat(Objects.requireNonNull(answer.error()).message()).endsWith("(top.xini:5:10)");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a file of any extension that includes the name's file changes, also in a hidden folder")
+    void changesFilesOfEveryName() throws IOException {
+        final String reader = "k = ${ base::spawn() }\n";
+        this.write("base.xini", BASE);
+        this.write("b.conf", HEAD + reader);
+        this.write(".config/b.xini", HEAD.replace("base", "../base") + reader);
+        this.write("mid.conf", HEAD);
+        this.write("top.xini", HEAD.replace("base.xini", "mid.conf") + reader);
+        this.write("build/b.xini", HEAD.replace("base", "../base") + reader);
+        this.write("main.c", "#include 'base.xini'\n#include <spawn.h>\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", BASE);
+
+            assertThat(this.renamed(client, "base.xini", BASE, "spawn", "born")).isEqualTo(Map.of(
+                    "base.xini", BASE.replace("spawn", "born"),
+                    "b.conf", HEAD + "k = ${ base::born() }\n",
+                    ".config/b.xini", HEAD.replace("base", "../base") + "k = ${ base::born() }\n",
+                    "top.xini", HEAD.replace("base.xini", "mid.conf") + "k = ${ base::born() }\n"));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("the editor gets the name to edit, a refusal for a foreign name and a word about the application")
     void tellsTheEditor() throws IOException {
         this.write("base.xini", BASE);

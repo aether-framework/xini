@@ -32,11 +32,12 @@ import java.util.Objects;
  * @param range the range in the text of the file
  * @param host the same range as the editor knows it, or {@code null} when it does not know it
  * @param reason why the name cannot be changed, one line
+ * @param firm whether the place stays in the way even if another load knows what it means
  * @author Erik Pförtner
  * @since 0.2.0
  */
 record NameObstacle(@NotNull ResourceId file, @NotNull TextRange range, @Nullable FileRange host,
-                    @NotNull String reason) {
+                    @NotNull String reason, boolean firm) {
 
     /**
      * Checks the components.
