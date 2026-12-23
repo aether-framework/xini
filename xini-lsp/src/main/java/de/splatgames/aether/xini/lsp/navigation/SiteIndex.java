@@ -345,6 +345,49 @@ final class SiteIndex {
     }
 
     /**
+     * Returns the sites that start in a range.
+     *
+     * @param range the range
+     * @return the sites in order
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<Site> within(@NotNull final TextRange range) {
+        int low = 0;
+        int high = this.sites.size();
+        while (low < high) {
+            final int middle = low + high >>> 1;
+            if (this.sites.get(middle).span().start() < range.start()) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        int end = low;
+        while (end < this.sites.size() && this.sites.get(end).span().start() < range.end()) {
+            end++;
+        }
+        return this.sites.subList(low, end);
+    }
+
+    /**
+     * Reports whether a name is a shorthand, which names a field and a local at once.
+     *
+     * @param name the span of the name
+     * @return whether it is
+     * @since 0.2.0
+     */
+    boolean isShorthand(@NotNull final Span name) {
+        for (final Site site : this.within(name.range())) {
+            if (site instanceof final Site.FieldName field && field.shorthand() && field.span().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Reports whether a span is the span of a key, section, item, function,
      * quantity-type or unit name in its declaration.
      *

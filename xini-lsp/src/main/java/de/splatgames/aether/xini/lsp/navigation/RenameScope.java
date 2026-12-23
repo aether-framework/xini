@@ -1,0 +1,348 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.navigation;
+
+import de.splatgames.aether.nodes.ide.Analysis;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.ParsedFile;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.syntax.XiniLevel;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Collects every place of a name in every file that can read it.
+ *
+ * <p>The files are those of each load that can hold the name: the load of the requesting document and the loads of all
+ * files, open or closed, that include a declaring file or a file in which something is changed. Without a folder of the
+ * workspace only open files are searched. A search that cannot be complete refuses the rename.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class RenameScope {
+
+    /**
+     * Largest number of loads that one rename reads.
+     */
+    static final int MAX_ROOTS = 256;
+
+    /**
+     * Says that the search did not reach every file.
+     */
+    static final String INCOMPLETE = "Not every file that may use this name could be searched, so nothing was renamed.";
+
+    /**
+     * The search for including files, which remembers what it read between two renames.
+     */
+    @NotNull
+    private static final IncludingFiles FILES = new IncludingFiles();
+
+    /**
+     * The context of the request.
+     */
+    @NotNull
+    private final FeatureContext context;
+
+    /**
+     * The renamed target.
+     */
+    @NotNull
+    private final NameTarget target;
+
+    /**
+     * The normalized name that the target has.
+     */
+    @NotNull
+    private final String oldName;
+
+    /**
+     * The name that the target gets.
+     */
+    @NotNull
+    private final String newName;
+
+    /**
+     * The roots of the searched loads, the requesting document first.
+     */
+    @NotNull
+    private final Set<VfsPath> roots = new LinkedHashSet<>();
+
+    /**
+     * The places to write, by file and range.
+     */
+    @NotNull
+    private final Map<ResourceId, Map<Long, NamePlace>> places = new LinkedHashMap<>();
+
+    /**
+     * Places that were found without a known meaning.
+     */
+    @NotNull
+    private final List<NameObstacle> obstacles = new ArrayList<>();
+
+    /**
+     * Files whose including files still have to be searched.
+     */
+    @NotNull
+    private final ArrayDeque<ResourceId> waiting = new ArrayDeque<>();
+
+    /**
+     * Files that were given to the search.
+     */
+    @NotNull
+    private final Set<ResourceId> asked = new LinkedHashSet<>();
+
+    /**
+     * Why the rename cannot be done, or {@code null} while nothing speaks against it.
+     */
+    @Nullable
+    private RenameRefusal refusal;
+
+    /**
+     * Creates an empty scope.
+     *
+     * @param context the context of the request
+     * @param target the renamed target
+     * @param oldName the normalized name that the target has
+     * @param newName the name that it gets
+     */
+    private RenameScope(@NotNull final FeatureContext context, @NotNull final NameTarget target,
+                        @NotNull final String oldName, @NotNull final String newName) {
+        this.context = context;
+        this.target = target;
+        this.oldName = oldName;
+        this.newName = newName;
+    }
+
+    /**
+     * Collects the places of a target.
+     *
+     * @param own the load of the requesting document
+     * @param target the renamed target
+     * @param file the file of the site under the caret
+     * @param oldName the normalized name that the target has
+     * @param newName the name that it gets
+     * @param spent tells whether the time for the search is over
+     * @return the scope; ask {@link #refusal()} first
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static RenameScope of(@NotNull final NavigationLoad own, @NotNull final NameTarget target,
+                          @NotNull final ResourceId file, @NotNull final String oldName, @NotNull final String newName,
+                          @NotNull final BooleanSupplier spent) {
+        final FeatureContext context = own.context();
+        final RenameScope scope = new RenameScope(context, target, oldName, newName);
+        scope.roots.add(context.path());
+        scope.visit(own);
+        if (target.onlyFile() == null) {
+            for (final ResourceId home : NameTarget.declaringFiles(own, target, file)) {
+                scope.open(VfsPath.of(home));
+                scope.ask(home);
+            }
+            scope.spread(spent);
+        }
+        scope.decide();
+        return scope;
+    }
+
+    /**
+     * Returns why the rename cannot be done.
+     *
+     * @return the refusal, or {@code null} when every place was found
+     */
+    @Nullable
+    RenameRefusal refusal() {
+        return this.refusal;
+    }
+
+    /**
+     * Returns the roots of the loads that can hold the name.
+     *
+     * @return the roots, the requesting document first
+     */
+    @NotNull
+    @Unmodifiable
+    List<VfsPath> roots() {
+        return List.copyOf(this.roots);
+    }
+
+    /**
+     * Returns the places to write.
+     *
+     * @return the places by file, each file's in no particular order
+     */
+    @NotNull
+    @Unmodifiable
+    Map<ResourceId, List<NamePlace>> places() {
+        final Map<ResourceId, List<NamePlace>> result = new LinkedHashMap<>();
+        this.places.forEach((file, found) -> result.put(file, List.copyOf(found.values())));
+        return Map.copyOf(result);
+    }
+
+    /**
+     * Opens the loads of all including files until no file is changed whose including files are unknown.
+     *
+     * @param spent tells whether the time is over
+     */
+    private void spread(@NotNull final BooleanSupplier spent) {
+        final List<IncludingFiles.Open> open = this.openFiles();
+        final List<Path> folders = new ArrayList<>();
+        for (final VfsPath folder : this.context.folders()) {
+            final Path path = folder.resource().toPath();
+            if (path != null) {
+                folders.add(path);
+            }
+        }
+        while (this.refusal == null && !this.waiting.isEmpty()) {
+            this.context.cancellation().checkCancelled();
+            final IncludingFiles.Found found = FILES.find(VfsPath.of(this.waiting.remove()), open, folders,
+                    this.context.cancellation(), spent);
+            if (!found.complete()) {
+                this.refusal = RenameRefusal.of(INCOMPLETE);
+            }
+            for (final VfsPath root : found.roots()) {
+                if (this.refusal != null) {
+                    return;
+                }
+                if (spent.getAsBoolean()) {
+                    this.refusal = RenameRefusal.of(INCOMPLETE);
+                    return;
+                }
+                this.open(root);
+            }
+        }
+    }
+
+    /**
+     * Returns the texts of the open files, and refuses the rename if one of them cannot be read.
+     *
+     * @return the open files
+     */
+    @NotNull
+    @Unmodifiable
+    private List<IncludingFiles.Open> openFiles() {
+        final Analysis analysis = this.context.analysis();
+        final List<IncludingFiles.Open> open = new ArrayList<>();
+        for (final FileId file : analysis.openFiles()) {
+            this.context.cancellation().checkCancelled();
+            final ParsedFile parsed = this.context.syntax(file);
+            if (parsed == null) {
+                this.refusal = RenameRefusal.of(INCOMPLETE);
+                return List.of();
+            }
+            open.add(new IncludingFiles.Open(analysis.path(file), parsed.text()));
+        }
+        return List.copyOf(open);
+    }
+
+    /**
+     * Searches the load of one more root.
+     *
+     * @param root the root, which may be known already
+     */
+    private void open(@NotNull final VfsPath root) {
+        if (this.refusal != null || !this.roots.add(root)) {
+            return;
+        }
+        if (this.roots.size() > MAX_ROOTS) {
+            this.refusal = RenameRefusal.of(INCOMPLETE);
+            return;
+        }
+        this.context.cancellation().checkCancelled();
+        try (NavigationLoad load = NavigationLoad.openOther(this.context, root)) {
+            if (load == null) {
+                this.refusal = RenameRefusal.of("`" + root.value() + "` may use this name and cannot be read, so "
+                        + "nothing was renamed.");
+                return;
+            }
+            this.visit(load);
+        }
+    }
+
+    /**
+     * Collects what one load holds.
+     *
+     * @param load the load
+     */
+    private void visit(@NotNull final NavigationLoad load) {
+        final Map<ResourceId, XiniLevel> levels = new HashMap<>();
+        for (final XiniDocument document : load.load().graph().documents()) {
+            final ResourceId resource = document.unit().resource();
+            if (resource != null) {
+                levels.put(resource, document.level());
+            }
+        }
+        for (final Site site : TargetSites.in(load, this.target)) {
+            final NamePlace place = NamePlace.of(load, site, this.target, this.oldName, this.newName);
+            if (place == null) {
+                continue;
+            }
+            if (levels.get(place.file()) == XiniLevel.INI) {
+                this.refusal = RenameRefusal.of("`" + this.oldName + "` also stands in this INI file, in which "
+                        + "nothing is renamed.").withPlace(place.host());
+                return;
+            }
+            this.places.computeIfAbsent(place.file(), _ -> new LinkedHashMap<>())
+                    .putIfAbsent(place.range().packed(), place);
+            this.ask(place.file());
+        }
+        this.obstacles.addAll(NameScan.in(load, this.target, this.oldName));
+    }
+
+    /**
+     * Notes a file whose including files have to be searched.
+     *
+     * @param file the file
+     */
+    private void ask(@NotNull final ResourceId file) {
+        if (this.asked.add(file)) {
+            this.waiting.add(file);
+        }
+    }
+
+    /**
+     * Refuses for the first place without a known meaning, unless another load knows the place.
+     */
+    private void decide() {
+        for (final NameObstacle obstacle : this.obstacles) {
+            if (this.refusal != null) {
+                return;
+            }
+            final TextRange range = obstacle.range();
+            if (!this.places.getOrDefault(obstacle.file(), Map.of()).containsKey(range.packed())) {
+                this.refusal = obstacle.refusal();
+            }
+        }
+    }
+}

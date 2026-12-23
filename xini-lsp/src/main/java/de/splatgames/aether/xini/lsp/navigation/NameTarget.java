@@ -197,6 +197,21 @@ sealed interface NameTarget {
     }
 
     /**
+     * Returns the file that a target cannot leave.
+     *
+     * @return the file of an alias, a local or a {@code local} key, or {@code null} when other files can use the name
+     */
+    @Nullable
+    default ResourceId onlyFile() {
+        return switch (this) {
+            case final AliasTarget alias -> alias.resource();
+            case final LocalTarget local -> local.resource();
+            case final PathTarget path when path.local() -> path.files().iterator().next();
+            default -> null;
+        };
+    }
+
+    /**
      * A script item: a function, constant, struct, enum, alias of a type or item of the application.
      *
      * @param item the item
