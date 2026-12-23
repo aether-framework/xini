@@ -48,7 +48,11 @@ class XiniColorLexerTest {
             "secret                   | KEY_TEXT",
             "secrets a = 1            | KEY_TEXT KEY_TEXT EQUALS BARE_VALUE",
             "mut fn a() = 1           | KW_MUT KW_FN IDENT L_PAREN R_PAREN EQUALS INT_LITERAL",
+            "mut\tfn a() = 1           | KW_MUT KW_FN IDENT L_PAREN R_PAREN EQUALS INT_LITERAL",
+            "mut fn\ta() = 1           | KW_MUT KW_FN IDENT L_PAREN R_PAREN EQUALS INT_LITERAL",
             "mut = 1                  | KEY_TEXT EQUALS BARE_VALUE",
+            "secret -k = 1            | KEY_TEXT STRAY_TEXT KEY_TEXT EQUALS BARE_VALUE",
+            "secret _k = 1            | SECRET KEY_TEXT EQUALS BARE_VALUE",
             "a = secret b             | KEY_TEXT EQUALS BARE_VALUE"})
     @DisplayName("tells a modifier from a key")
     void modifiers(@NotNull final String line, @NotNull final String kinds) {
@@ -64,7 +68,16 @@ class XiniColorLexerTest {
             "a = 20                   | KEY_TEXT EQUALS BARE_VALUE",
             "a = 1.2.3b               | KEY_TEXT EQUALS BARE_VALUE",
             "a = 20t b                | KEY_TEXT EQUALS BARE_VALUE",
-            "a = t20                  | KEY_TEXT EQUALS BARE_VALUE"})
+            "a = t20                  | KEY_TEXT EQUALS BARE_VALUE",
+            "a = 1h30min              | KEY_TEXT EQUALS IDENT",
+            "a = 0x1F                 | KEY_TEXT EQUALS BARE_VALUE",
+            "a = -0b1010              | KEY_TEXT EQUALS BARE_VALUE",
+            "a = 1e5                  | KEY_TEXT EQUALS BARE_VALUE",
+            "a: Ticks = 40sec         | KEY_TEXT COLON IDENT EQUALS IDENT",
+            "a: duration = 40sec      | KEY_TEXT COLON IDENT EQUALS IDENT",
+            "a: size? = 4KB           | KEY_TEXT COLON IDENT QUESTION EQUALS IDENT",
+            "a: string = 3rd          | KEY_TEXT COLON IDENT EQUALS BARE_VALUE",
+            "a: int? = 3rd            | KEY_TEXT COLON IDENT QUESTION EQUALS BARE_VALUE"})
     @DisplayName("leaves names between braces and amounts without a colour")
     void names(@NotNull final String line, @NotNull final String kinds) {
         assertEquals(kinds, kinds("#xini 1\n" + line, 8));

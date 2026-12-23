@@ -123,11 +123,11 @@ final class StructureChecks {
      * @throws Exception if the IDE cannot answer
      */
     void check(@NotNull final Project project, @NotNull final Path directory) throws Exception {
-        final Editor editor = LibraryIdeCheck.openText(project, directory.resolve("config/structure.xini"), TEXT);
-        final PsiFile file = fileOf(project, editor);
-        this.checkOutline(file, editor);
-        this.checkCrumbs(project, editor);
-        this.checkFolds(project, editor);
+        final Editor opened = LibraryIdeCheck.openText(project, directory.resolve("config/structure.xini"), TEXT);
+        final PsiFile file = fileOf(project, opened);
+        this.checkOutline(file, opened);
+        this.checkCrumbs(project, opened);
+        final Editor editor = this.checkFolds(project, opened);
         this.checkHighlights(project, file, editor);
         this.checkFoldsWhileTyping(project, editor);
         this.structure = editor;
@@ -214,12 +214,15 @@ final class StructureChecks {
      * line.
      *
      * @param project project of the editor
-     * @param editor open file
+     * @param shown open file
+     * @return the editor that shows the file now
      * @throws Exception if the IDE cannot answer
      */
-    private void checkFolds(@NotNull final Project project, @NotNull final Editor editor) throws Exception {
-        this.check.expect("the server has coloured the file",
-                LibraryIdeCheck.await(() -> !LibraryIdeCheck.serverColours(project, editor).isEmpty()), editor);
+    @NotNull
+    private Editor checkFolds(@NotNull final Project project, @NotNull final Editor shown) throws Exception {
+        final Editor editor = this.check.awaitServerColours("the server has coloured the file", project, shown,
+                (@NotNull final List<String> colours) -> colours.stream()
+                        .anyMatch((@NotNull final String colour) -> colour.contains(" XINI_")));
         ApplicationManager.getApplication().invokeAndWait(() ->
                 CodeFoldingManager.getInstance(project).updateFoldRegions(editor));
         this.check.expect("the parts of the file fold",
@@ -243,6 +246,7 @@ final class StructureChecks {
                 editor.getFoldingModel().isOffsetCollapsed(TEXT.indexOf("let x"))));
         this.check.expect("a folded function keeps its first line and hides its body",
                 hidden.equals(List.of(false, true)), hidden);
+        return editor;
     }
 
     /**
