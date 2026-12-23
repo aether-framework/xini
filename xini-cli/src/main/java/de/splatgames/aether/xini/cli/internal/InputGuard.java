@@ -24,7 +24,6 @@ import de.splatgames.aether.nodes.driver.cli.OptionSet;
 import de.splatgames.aether.nodes.driver.cli.ParseOutcome;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
-import de.splatgames.aether.xini.host.XiniHost;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import java.io.IOException;
 import java.io.InputStream;
@@ -149,10 +148,6 @@ public final class InputGuard {
                     .scripts(ScriptMode.DENY).tryLoad(file).diagnostics();
             for (final XiniDiagnostic diagnostic : diagnostics) {
                 err.append(diagnostic.render()).append('\n');
-            }
-            final String note = XiniHost.closingNote(diagnostics);
-            if (note != null) {
-                err.append("note: ").append(note).append('\n');
             }
         }
         return new Guarded(true, rewritten(options, expanded.arguments(), texts, operands, withheld));
