@@ -186,7 +186,6 @@ public enum XiniCompletion implements CompletionProvider {
      * @param context the context of the request
      * @param caret what may stand at the caret
      * @return the load
-     * @since 0.2.0
      */
     @NotNull
     private static XiniEditorLoad load(@NotNull final FeatureContext context, @NotNull final CaretContext caret) {
