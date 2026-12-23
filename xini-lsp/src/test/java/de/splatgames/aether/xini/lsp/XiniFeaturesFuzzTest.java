@@ -21,6 +21,9 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import org.jetbrains.annotations.NotNull;
@@ -289,7 +292,8 @@ final class XiniFeaturesFuzzTest {
     }
 
     /**
-     * Runs every navigation feature over one text with its included file and applies the host-code oracle.
+     * Runs every navigation feature and completion over one text with its included file and applies the host-code
+     * oracle.
      *
      * @param text the root document's text
      * @param offsets caret offsets within the text
@@ -307,6 +311,7 @@ final class XiniFeaturesFuzzTest {
                 counts[1] += analysis.definition(position, Cancellation.NONE).isEmpty() ? 0 : 1;
                 counts[2] += analysis.references(position, true, Cancellation.NONE).isEmpty() ? 0 : 1;
                 counts[5] += analysis.documentHighlights(position, Cancellation.NONE).isEmpty() ? 0 : 1;
+                assertCompletes(fixture, text, offset);
                 final int end = Math.min(text.length(), offset + 16);
                 if (offset < end) {
                     analysis.highlights(fixture.file(), TextRange.of(offset, end), Cancellation.NONE);
@@ -337,7 +342,31 @@ final class XiniFeaturesFuzzTest {
             analysis.folding(fixture.file(), Cancellation.NONE);
             analysis.symbols(fixture.file(), Cancellation.NONE);
             analysis.selectionRanges(fixture.file(), new int[]{offset}, Cancellation.NONE);
+            assertCompletes(fixture, text, offset);
             assertNoFrameworkCodes(analysis.diagnostics(fixture.file(), Cancellation.NONE));
+        }
+    }
+
+    /**
+     * Requires that completion answers, with a range on the caret's line that touches the caret, and that every item
+     * can be resolved.
+     *
+     * @param fixture the open document
+     * @param text its text
+     * @param offset the caret
+     */
+    private static void assertCompletes(@NotNull final XiniAnalysis fixture, @NotNull final String text,
+                                       final int offset) {
+        final CompletionList list = fixture.analysis().completion(new FilePosition(fixture.file(), offset),
+                CompletionTrigger.invoked(), Cancellation.NONE);
+        assertThat(list.range().start()).isLessThanOrEqualTo(offset);
+        assertThat(list.range().end()).isBetween(offset, text.length());
+        assertThat(text.substring(list.range().start(), list.range().end())).doesNotContain("\n", "\r");
+        for (final CompletionItem item : list.items()) {
+            if (item.data() != null) {
+                fixture.analysis().resolveCompletion(fixture.file(), item.data(), Cancellation.NONE);
+                break;
+            }
         }
     }
 
