@@ -359,13 +359,23 @@ final class UnusedNamesTest {
     }
 
     @Test
-    @DisplayName("a file with an error gets no hint")
+    @DisplayName("a file with an error gets a hint only for an item whose name stands nowhere else")
     void errorsSilenceTheHints() {
         assertThat(unusedDespiteErrors(HEADER
+                + "use xini.prelude::min;\n"
+                + "unit Health { hp = 1 }\n"
                 + "script {\n"
-                + "fn idle() -> int = \"a\";\n"
-                + "}\n"))
-                .isEmpty();
+                + "use xini.prelude::max;\n"
+                + "fn wrong(n: int) -> int = \"a\";\n"
+                + "fn idle() -> int = 1;\n"
+                + "fn plain() -> int = 1;\n"
+                + "fn named() -> int = 1;\n"
+                + "struct Box { width: int }\n"
+                + "impl Box { fn half(self) -> int = 1; }\n"
+                + "}\n"
+                + "a = plain()\n"
+                + "b = ${ missing(named) }\n"))
+                .containsExactly("unused function `wrong`", "unused function `idle`");
     }
 
     @Test

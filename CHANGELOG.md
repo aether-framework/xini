@@ -38,6 +38,10 @@ change what is marked experimental; each such change is listed here with the ste
   it, there is no fix. A fix whose result is certain is preferred, and *Apply all safe fixes*, which IntelliJ IDEA does
   not offer, applies exactly these. A missing arm is added with `todo()`, which stops the script until you write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
   never does so on its own, and the host still decides.
+- *Remove …* at a grey name takes away the variable, function, method, constant or type that nothing uses, with its
+  documentation and its attributes. Where the value of a variable calls something that may act or fail, only the name
+  goes and the call stays, and the title says so. A parameter and a `pub` item are never removed, and *Apply all safe
+  fixes* leaves all of these to you.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
@@ -73,6 +77,7 @@ change what is marked experimental; each such change is listed here with the ste
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
   The parameters of `open` and `override` functions keep their colour.
+  In a file with an error, a constant, function or type is grey when its name stands nowhere else in the file.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.

@@ -117,6 +117,11 @@ final class EditorFixesSweepTest {
             "script {\n    const None: int = 5;\n    fn five() -> int = None;\n}\n",
             "script {\n    /// About it.\n    use app.lib::Mode;\n    // keep two\n    fn own() -> int = 3;\n}\n",
             "script {\n    use app.lib::helper; // keep two\n    use app.lib::LIMIT;\n}\n",
+            "script {\n    fn five() -> int = 5;\n\n    /// About it.\n    @deprecated(\"five\")\n"
+                    + "    fn six(n: int) -> int = if n > 0 { six(n - 1) } else { five() }; // keep two\n}\n",
+            "script {\n    struct Box { w: int }\n\n    // keep two\n\n"
+                    + "    impl Box { fn half(self) -> int = self.w / 2; }\n}\n",
+            "script {\n    const ONE: int = 1;\n    fn two() -> int = ONE; // keep two\n    type Text = string;\n}\n",
             "script { fn q() { 1 } }\n", "script { fn q() -> { 1 } }\n", "script { pub fn q() -> int = 1; }\n",
             "script {\n#if DEBUG == 1\n    fn q() -> int = 1;\n#endif\n}\n", "script {\n# keep two\n}\n");
 
@@ -140,7 +145,12 @@ final class EditorFixesSweepTest {
             "a = \"C:\\data\"", "a = \"a\\nb\\q\"", "a = \"\\q\"", "debug: boolean = yes", "secret secret a = 1",
             "a: int", "a = ${ null }", "a: int = ${ self.prt }", "a = ${ self.port + 1 }",
             "a: int = ${ let m: int? = 1; match m { None => 1 } }",
-            "a: int = ${ let m: int? = 1; match m { Some(x) => x } }", "opne a = 1", "a: list<int> = [1]");
+            "a: int = ${ let m: int? = 1; match m { Some(x) => x } }", "opne a = 1", "a: list<int> = [1]",
+            "a = ${\n    let m = 2;\n\n    let n = m + 1; // keep three\n\n    m\n}",
+            "a = ${ let n: int = min(1, 2); let m = n.to_string(); 3 }", "a = ${ let n = assert(1 < 2, \"x\"); 1 }",
+            "a = ${ let mut n = 1; n = 2; 3 }", "fn b(x: int) -> int = { let n = rate(x); if x > 1 { let k = 1; } x }",
+            "a = ${ let n = None; let k: int? = n; let f = |x| x + 1; 1 }", "a = ${ let n = { let k = 1; }; 1 }",
+            "a = ${ let (n, k) = (1, 2); if n > 0 { let q = 1; } -n }", "unit Idle { idl = 1 }");
 
     /**
      * Where the line stands.
@@ -218,7 +228,7 @@ final class EditorFixesSweepTest {
                 failures.add("only in the editor: " + before.foreign() + "\n" + file.getKey());
             }
             for (final EditorServer.Action action : before.actions()) {
-                if (!action.title().equals("Change to `_unused`")) {
+                if (!action.title().endsWith("`_unused`") && !action.title().endsWith(" `unused`")) {
                     Shown.open(server, "n" + first + "-" + fixes.size(), action.changed(), file.getValue());
                     fixes.put(action, before);
                     kinds.add(action.title().split("`")[0]);
@@ -255,6 +265,11 @@ final class EditorFixesSweepTest {
             assertThat(count(after.own(), repaired)).as("still there: %s", repaired)
                     .isLessThan(count(before.own(), repaired));
         }
+        if (action.title().startsWith("Remove the ")) {
+            assertThat(after.actions().stream().filter(one -> one.title().equals(action.title())).count())
+                    .as("the same fixes behind the change").isLessThan(before.actions().stream()
+                            .filter(one -> one.title().equals(action.title())).count());
+        }
         assertThat(added(before.own(), after.own())).as("new errors").isEmpty();
         assertThat(after.foreign()).as("only in the editor").isEmpty();
         // a key that takes effect only now, or has its type only now, is checked in the including file only now
@@ -277,8 +292,11 @@ final class EditorFixesSweepTest {
             }
         });
         for (final String note : List.of("keep one", "keep two", "keep three", "keep last")) {
+            // the documentation of a removed item goes with it
+            final boolean isGone = action.title().equals("Remove the function `own`")
+                    && before.text().contains("/// " + note + "\n    fn own");
             assertThat(action.changed().contains(note)).as("the comment `%s`", note).isEqualTo(
-                    before.text().contains(note));
+                    before.text().contains(note) && !isGone);
         }
     }
 

@@ -70,7 +70,7 @@ final class QuickFixServerTest {
     /**
      * Fewest quick fixes that the list holds.
      */
-    private static final int MINIMUM_FIXES = 25;
+    private static final int MINIMUM_FIXES = 40;
 
     /**
      * Lists one mistake for every quick fix.
@@ -147,6 +147,120 @@ final class QuickFixServerTest {
                         """),
                 new Fix("Add `override`", false, "#include 'b.xini'\n<|>hook = ${ 2 }\n",
                         "#include 'b.xini'\noverride hook = ${ 2 }\n"),
+                new Fix("Remove the variable `n`", false, "a = ${ let <|>n = 2; 1 }\n", "a = ${ 1 }\n"),
+                new Fix("Remove the variable `n`", false, """
+                        a = ${
+                            let m = 1;
+
+                            let mut <|>n: long = 2 + m;
+
+                            m
+                        }
+                        """, """
+                        a = ${
+                            let m = 1;
+
+                            m
+                        }
+                        """),
+                new Fix("Remove the variable `n`", false, """
+                        script {
+                            fn one(items: List<int>) -> int {
+                                let <|>n = items.len(); // the size
+                                items.len() + 1
+                            }
+                        }
+                        a = ${ one([]) }
+                        """, """
+                        script {
+                            fn one(items: List<int>) -> int {
+                                // the size
+                                items.len() + 1
+                            }
+                        }
+                        a = ${ one([]) }
+                        """),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        "script { fn one() -> int = 1; }\na = ${ let mut <|>n: int = one() + 1; 1 }\n",
+                        "script { fn one() -> int = 1; }\na = ${ let _: int = one() + 1; 1 }\n"),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        "a = ${ let <|>n = assert(1 < 2, \"x\"); 1 }\n", "a = ${ assert(1 < 2, \"x\"); 1 }\n"),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        "a = ${ let <|>n = debug(\"x\"); 1 }\n", "a = ${ debug(\"x\"); 1 }\n"),
+                new Fix("Remove the function `idle`", false, """
+                        script {
+                            fn one() -> int = 1;
+
+                            /// About it.
+                            /// More.
+                            @deprecated("use `one`")
+                            fn <|>idle(n: int) -> int {
+                                if n > 0 { idle(n - 1) } else { 0 }
+                            }
+
+                            const TWO: int = 2;
+                        }
+                        a = ${ one() + TWO }
+                        """, """
+                        script {
+                            fn one() -> int = 1;
+
+                            const TWO: int = 2;
+                        }
+                        a = ${ one() + TWO }
+                        """),
+                new Fix("Remove the constant `S`", false, "script {\n    const <|>S: int = 1;\n}\na = 1\n",
+                        "script {\n}\na = 1\n"),
+                new Fix("Remove the constant `S`", false,
+                        "script {\n    fn one() -> int = 1;\n\n    const <|>S: int = 1;\n}\na = ${ one() }\n",
+                        "script {\n    fn one() -> int = 1;\n}\na = ${ one() }\n"),
+                new Fix("Remove the constant `S`", false, "script { const <|>S: int = 1; }\na = 1\n",
+                        "script { }\na = 1\n"),
+                new Fix("Remove the type alias `Name`", false,
+                        "script {\n    /** About it. */\n    type <|>Name = string;\n}\na = 1\n",
+                        "script {\n}\na = 1\n"),
+                new Fix("Remove the enum `Mode`", false, "script {\n    enum <|>Mode { Fast, Slow }\n}\na = 1\n",
+                        "script {\n}\na = 1\n"),
+                new Fix("Remove the struct `Box`", false, """
+                        script {
+                            fn one() -> int = 1;
+
+                            /// A box.
+                            struct <|>Box { width: int }
+
+                            /// Its methods.
+                            impl Box {
+                                fn half(self) -> int = self.width / 2;
+                                fn twice(self) -> int = self.half() * 2;
+                            }
+                        }
+                        a = ${ one() }
+                        """, """
+                        script {
+                            fn one() -> int = 1;
+                        }
+                        a = ${ one() }
+                        """),
+                new Fix("Remove the method `twice`", false, """
+                        script {
+                            struct Box { width: int }
+                            impl Box {
+                                fn half(self) -> int = self.width / 2;
+                                fn <|>twice(self) -> int = self.width * 2;
+                            }
+                        }
+                        a = ${ Box { width: 3 }.half() }
+                        """, """
+                        script {
+                            struct Box { width: int }
+                            impl Box {
+                                fn half(self) -> int = self.width / 2;
+                            }
+                        }
+                        a = ${ Box { width: 3 }.half() }
+                        """),
+                new Fix("Remove the quantity type `Health`", false, "/// Hearts.\nunit <|>Health { hp = 1 }\n\na = 1\n",
+                        "\na = 1\n"),
                 new Fix("Change to `_n`", false, "a = ${ let <|>n = 2; 1 }\n", "a = ${ let _n = 2; 1 }\n"),
                 new Fix("Write it as a raw string", false, "dir = \"C:<|>\\data\"\n", "dir = 'C:\\data'\n"),
                 new Fix("Declare it with `let mut`", false, "a = ${ let n = 1; <|>n = 2; n }\n",
@@ -232,6 +346,26 @@ final class QuickFixServerTest {
                         "\"x\" + self.n <|>as int", "[1] <|>as int", "self.n <|>as Mode")
                 .map(cast -> Arguments.of(HEAD + "n: int = 3\na = ${ " + cast + " }\n", "Convert it")),
                 Stream.of(Arguments.of(HEAD + "open [s]\n<|>final a = ${ 1 }\n", "Remove `final`"),
+                Arguments.of(HEAD + "a = ${ let mut <|>n = 2; n = 3; 1 }\n", "Remove"),
+                Arguments.of(HEAD + "a = ${ let mut <|>n = [1]; n = [2]; 1 }\n", "Remove"),
+                Arguments.of(HEAD + "a = ${ let (<|>n, m) = (1, 2); m }\n", "Remove"),
+                Arguments.of(HEAD + "script { fn one() -> int = 1; }\na = ${ let <|>n = one(); 1 }\n",
+                        "Remove the variable"),
+                Arguments.of(HEAD + "a = ${ let <|>n = todo(); 1 }\n", "Remove the variable"),
+                Arguments.of(HEAD + "a = ${ let m = None; let <|>n: int? = m; 1 }\n", "Remove"),
+                Arguments.of(HEAD + "script { fn one(<|>n: int) -> int = 1; }\na = ${ one(1) }\n", "Remove"),
+                Arguments.of(HEAD + "script { fn <|>one() -> int = 1; fn two() -> int = one(); }\na = 1\n",
+                        "Remove the function `one`"),
+                Arguments.of(HEAD + "script { struct <|>Box { w: int } fn two(b: Box) -> int = b.w; }\na = 1\n",
+                        "Remove the struct"),
+                Arguments.of(HEAD + "script { fn <|>helper(x: int) -> int = x; }\na = helper(1)\n",
+                        "Remove the function"),
+                Arguments.of(HEAD + "script { pub fn <|>one() -> int = 1; }\na = 1\n", "Remove the function"),
+                Arguments.of("#xini 1\n#module app.lib\n#scripts allow\nscript { pub fn <|>one() -> int = 1; }\n"
+                        + "a = ${ let unused = 1; 2 }\n", "Remove the function"),
+                Arguments.of(HEAD + "pub unit <|>Health { hp = 1 }\na = 1\n", "Remove the quantity"),
+                Arguments.of(HEAD + "script {\n    fn <|>one() -> int = 1;\n    const = ;\n}\na = 1\n",
+                        "Remove the function"),
                 Arguments.of("#xini 1\na = 1\n<|>#inlcude 'b.xini'\n", "Change to"),
                 Arguments.of("#xini 1\n[s]\n<|>#defin Q 4\n", "Change to"),
                 Arguments.of(HEAD + "a = ${ <|>null }\n", "Change to `None`"),
@@ -306,6 +440,33 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             assertThat(client.awaitDiagnostics(URI).diagnostics()).isNotEmpty();
             assertThat(actions(client, text, 0, "source.fixAll", List.of())).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("removing an unused variable stands before marking it, and neither is applied to a whole file")
+    void removalIsFirst() {
+        final String text = HEAD + "script { const S: int = 1; }\na = ${ let n = 2; 1 }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+
+            assertThat(actions(client, text, text.indexOf("n = 2"), "", shown)).extracting(LspCodeAction::title)
+                    .startsWith("Remove the variable `n`", "Change to `_n`");
+            assertThat(actions(client, text, 0, "source.fixAll", List.of())).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("an unused constant can be removed although its own value is wrong")
+    void removalDespiteAnError() {
+        final String text = HEAD + "script {\n    const S: Health1 = 1hb;\n\n    type ZoneName = string;\n}\na = 1\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final LspCodeAction action = actions(client, text, text.indexOf("S:"), "", shown).stream()
+                    .filter(one -> one.title().equals("Remove the constant `S`")).findFirst().orElseThrow();
+
+            assertThat(apply(text, action)).isEqualTo(HEAD
+                    + "script {\n    type ZoneName = string;\n}\na = 1\n");
         }
     }
 
