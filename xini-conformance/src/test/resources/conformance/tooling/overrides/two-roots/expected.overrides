@@ -1,0 +1,18 @@
+[a.xini]
+x 3:1-3:2
+  overrides shared.xini 3:1-3:2
+  overrides base.xini 2:1-2:2
+[b.xini]
+x 3:1-3:2
+  overrides shared.xini 3:1-3:2
+  overrides base.xini 2:1-2:2
+[base.xini]
+x 2:1-2:2
+  overridden by shared.xini 3:1-3:2
+  overridden by a.xini 3:1-3:2
+  overridden by b.xini 3:1-3:2
+[shared.xini]
+x 3:1-3:2
+  overrides base.xini 2:1-2:2
+  overridden by a.xini 3:1-3:2
+  overridden by b.xini 3:1-3:2

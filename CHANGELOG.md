@@ -37,6 +37,9 @@ change what is marked experimental; each such change is listed here with the ste
   `override` with the definition it overrides, `@allow` with what it silences, the wildcard `_`, and built-in units with
   their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
   its type in the library and the module name in a type such as `shop.base::Wait` to its `#module` line.
+- VS Code shows above a key how many entries it overrides and how many override it, such as `overridden by 2`, from all
+  files of the workspace. A click opens the place or a list. Other editors can ask the language server with the request
+  `xini/keyOverrides`, which the capability `experimental.xiniKeyOverrides` announces.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.

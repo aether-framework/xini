@@ -1,0 +1,622 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.navigation;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.load.LoadResult;
+import de.splatgames.aether.nodes.source.load.SourceLoader;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.load.LoadLimits;
+import de.splatgames.aether.xini.model.value.StringLiterals;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.directive.IncludeDirectiveView;
+import de.splatgames.aether.xini.syntax.view.value.StringValueView;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Blocking;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.FileVisitResult;
+import java.nio.file.FileVisitor;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Finds the files of a workspace that can include a document, directly or through other files.
+ *
+ * <p>The search compares file names only: a file counts when one of its {@code #include} lines ends with the name of
+ * the document, or with the name of a file that counts. Upper and lower case are the same. So the answer can hold a
+ * file that includes another document of the same name, and only a load of the file decides.
+ *
+ * <p>The search reads the {@code .xini} and {@code .ini} files of the given folders. It follows no symbolic link and
+ * skips hidden folders and the output folders of common tools. A file that cannot be read, that is no text or that is
+ * larger than a load accepts is skipped, because no load can read it either.
+ *
+ * <h2>Memory</h2>
+ * The names in the {@code #include} lines are kept together with the time and size of each file, so the next search
+ * reads changed files only. At most {@value #MAX_FILES} files are remembered, and none that the last whole search did
+ * not see.
+ *
+ * <h2>Thread safety</h2>
+ * Thread-safe. Searches at the same time share what they remember and never wait for one another.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@ApiStatus.Internal
+public final class IncludingFiles {
+
+    /**
+     * Largest number of files in one search.
+     */
+    static final int MAX_FILES = 2_000;
+
+    /**
+     * Largest number of files and folders of any name that one search passes.
+     */
+    private static final int MAX_VISITED = 100_000;
+
+    /**
+     * Largest number of names kept for one file.
+     */
+    private static final int MAX_NAMES = 64;
+
+    /**
+     * Longest name kept; file systems allow no longer one.
+     */
+    private static final int MAX_NAME_LENGTH = 256;
+
+    /**
+     * Reads files as the language server does, up to the size that a load accepts.
+     */
+    @NotNull
+    private static final SourceLoader LOADER = SourceLoader.strict()
+            .withMaxBytes(LoadLimits.defaults().maxFileBytes());
+
+    /**
+     * Names of folders that hold the output of tools.
+     */
+    @NotNull
+    private static final Set<String> SKIPPED = Set.of("target", "build", "out", "node_modules");
+
+    /**
+     * The keyword of an include line.
+     */
+    @NotNull
+    private static final String INCLUDE = "#include";
+
+    /**
+     * What the last searches read; the map is never changed, only replaced.
+     */
+    @NotNull
+    private final AtomicReference<Map<Path, Known>> known = new AtomicReference<>(Map.of());
+
+    /**
+     * Creates a search that remembers nothing yet.
+     */
+    public IncludingFiles() {
+        // files are read by the first search
+    }
+
+    /**
+     * Finds the files that can include a document.
+     *
+     * @param document the document; it is never part of the answer
+     * @param open the open documents, whose texts win over the files on disk
+     * @param folders the folders to search with everything below them; one that does not exist is skipped
+     * @param cancellation token of the request
+     * @param spent tells whether the time for the search is over; what was found until then is the answer
+     * @return the found files
+     * @throws NullPointerException if an argument or an element is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Blocking
+    @NotNull
+    public Found find(@NotNull final VfsPath document, @NotNull final List<Open> open,
+                      @NotNull final List<Path> folders, @NotNull final Cancellation cancellation,
+                      @NotNull final BooleanSupplier spent) {
+        Objects.requireNonNull(document, "document");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final Map<VfsPath, Names> files = new HashMap<>();
+        for (final Open file : List.copyOf(Objects.requireNonNull(open, "open"))) {
+            cancellation.checkCancelled();
+            files.put(file.path(), names(file.text(), cancellation));
+        }
+        final Set<VfsPath> opened = Set.copyOf(files.keySet());
+        final Walk walk = new Walk(this.known.get(), files, cancellation, Objects.requireNonNull(spent, "spent"));
+        try {
+            for (final Path folder : new LinkedHashSet<>(List.copyOf(Objects.requireNonNull(folders, "folders")))) {
+                walk.search(folder);
+            }
+        } finally {
+            this.known.updateAndGet(walk::remember);
+        }
+        final Set<VfsPath> found = including(document, files, cancellation);
+        final List<VfsPath> roots = new ArrayList<>(found);
+        roots.removeIf(file -> !opened.contains(file));
+        found.removeAll(opened);
+        roots.addAll(found);
+        return new Found(roots, !walk.cut && files.values().stream().noneMatch(Names::cut));
+    }
+
+    /**
+     * Returns the number of remembered files.
+     *
+     * @return at most {@value #MAX_FILES}
+     */
+    int remembered() {
+        return this.known.get().size();
+    }
+
+    /**
+     * Follows the names from the document upwards until no file is added.
+     *
+     * @param document the document
+     * @param files the names in the include lines of each file
+     * @param cancellation token of the request
+     * @return the files that count, the nearest first and then by address, without the document
+     */
+    @NotNull
+    private static Set<VfsPath> including(@NotNull final VfsPath document, @NotNull final Map<VfsPath, Names> files,
+                                          @NotNull final Cancellation cancellation) {
+        final Map<String, List<VfsPath>> naming = new HashMap<>();
+        files.forEach((file, names) -> names.names()
+                .forEach(name -> naming.computeIfAbsent(name, _ -> new ArrayList<>()).add(file)));
+        final Set<VfsPath> found = new LinkedHashSet<>();
+        final Set<String> asked = new HashSet<>();
+        Collection<VfsPath> level = List.of(document);
+        while (!level.isEmpty()) {
+            final Collection<VfsPath> next = new TreeSet<>();
+            for (final VfsPath file : level) {
+                cancellation.checkCancelled();
+                final String name = folded(file.fileName());
+                if (asked.add(name)) {
+                    next.addAll(naming.getOrDefault(name, List.of()));
+                }
+            }
+            next.removeAll(found);
+            next.remove(document);
+            found.addAll(next);
+            level = next;
+        }
+        return found;
+    }
+
+    /**
+     * Reads the file names from the include lines of a text.
+     *
+     * <p>Only the text up to its last include line is parsed, which is the header of nearly every file.
+     *
+     * @param text the text of a file
+     * @param cancellation token of the request
+     * @return the names; none for a text at the INI level, where such a line is a comment
+     */
+    @NotNull
+    private static Names names(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
+        final String content = text.asString();
+        final int last = content.lastIndexOf(INCLUDE);
+        if (last < 0 || XiniLanguage.detectLevel(text, null, text.name()).level() != XiniLevel.XINI) {
+            return Names.NONE;
+        }
+        final int lineEnd = content.indexOf('\n', last);
+        final SourceText header = lineEnd < 0 ? text : SourceText.of(text.name(), content.substring(0, lineEnd + 1));
+        final Set<String> names = new HashSet<>();
+        for (final SyntaxNode node : XiniLanguage.xini().parse(SourceUnit.standalone(header), cancellation).tree()
+                .root().descendants()) {
+            if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())) {
+                continue;
+            }
+            final String name = includedName(new IncludeDirectiveView(node));
+            if (name != null && !names.contains(name)) {
+                if (names.size() == MAX_NAMES) {
+                    return new Names(names, true);
+                }
+                names.add(name);
+            }
+        }
+        return new Names(names, false);
+    }
+
+    /**
+     * Returns the file name that an include line ends with.
+     *
+     * @param include the include line
+     * @return the name in lower case, or {@code null} when the line names no file
+     */
+    @Nullable
+    private static String includedName(@NotNull final IncludeDirectiveView include) {
+        final SyntaxToken path = include.path();
+        if (path == null) {
+            return null;
+        }
+        final String written = StringLiterals.decode(path.kind().equals(XiniKind.STRING.kind())
+                ? StringValueView.Form.STRING : StringValueView.Form.RAW_STRING, path.text()).value();
+        if (written == null) {
+            return null;
+        }
+        final String name = written.substring(Math.max(written.lastIndexOf('/'), written.lastIndexOf('\\')) + 1);
+        return name.isEmpty() || name.length() > MAX_NAME_LENGTH ? null : folded(name);
+    }
+
+    /**
+     * Folds the case of a file name for comparison.
+     *
+     * @param name a file name
+     * @return the name in lower case
+     */
+    @NotNull
+    private static String folded(@NotNull final String name) {
+        return name.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * An open document.
+     *
+     * @param path its address
+     * @param text its text in the editor
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public record Open(@NotNull VfsPath path, @NotNull SourceText text) {
+
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if a component is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Open {
+            Objects.requireNonNull(path, "path");
+            Objects.requireNonNull(text, "text");
+        }
+    }
+
+    /**
+     * The answer of a search.
+     *
+     * @param roots files that can include the document: the open ones first, then the nearest first
+     * @param complete whether every file was searched; {@code false} when a bound was reached or the time was spent
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public record Found(@NotNull @Unmodifiable List<VfsPath> roots, boolean complete) {
+
+        /**
+         * Copies the files.
+         *
+         * @throws NullPointerException if {@code roots} or an element is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Found {
+            roots = List.copyOf(Objects.requireNonNull(roots, "roots"));
+        }
+    }
+
+    /**
+     * The file names in the include lines of one file.
+     *
+     * @param names the names in lower case
+     * @param cut whether the file has more names than are kept
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Names(@NotNull @Unmodifiable Set<String> names, boolean cut) {
+
+        /**
+         * The names of a file without an include.
+         */
+        @NotNull
+        private static final Names NONE = new Names(Set.of(), false);
+
+        /**
+         * Copies the names.
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        private Names {
+            names = Set.copyOf(names);
+        }
+    }
+
+    /**
+     * What is remembered of a file.
+     *
+     * @param time the time of its last change
+     * @param size its size in bytes
+     * @param identity the identity that the file system gives it, or {@code null} where it gives none
+     * @param names the names in its include lines
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Known(@NotNull FileTime time, long size, @Nullable Object identity, @NotNull Names names) {
+
+        /**
+         * Reports whether the file is still the one that was read.
+         *
+         * @param now the attributes of the file
+         * @return whether time, size and identity are the same
+         */
+        private boolean isCurrent(@NotNull final BasicFileAttributes now) {
+            return this.size == now.size() && this.time.equals(now.lastModifiedTime())
+                    && Objects.equals(this.identity, now.fileKey());
+        }
+    }
+
+    /**
+     * One pass over the workspace folders.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Walk implements FileVisitor<Path> {
+
+        /**
+         * What earlier searches read.
+         */
+        @NotNull
+        private final Map<Path, Known> before;
+
+        /**
+         * The names by file, with the open documents from the start.
+         */
+        @NotNull
+        private final Map<VfsPath, Names> files;
+
+        /**
+         * Token of the request.
+         */
+        @NotNull
+        private final Cancellation cancellation;
+
+        /**
+         * Tells whether the time is over.
+         */
+        @NotNull
+        private final BooleanSupplier spent;
+
+        /**
+         * What this pass read or found unchanged.
+         */
+        @NotNull
+        private final Map<Path, Known> seen = new LinkedHashMap<>();
+
+        /**
+         * Files of the two extensions passed so far.
+         */
+        private int searched;
+
+        /**
+         * Files and folders passed so far.
+         */
+        private int visited;
+
+        /**
+         * Whether the pass ended before the last file.
+         */
+        private boolean cut;
+
+        /**
+         * Whether every folder was passed to its end.
+         */
+        private boolean whole = true;
+
+        /**
+         * Creates a pass.
+         *
+         * @param before what earlier searches read
+         * @param files the names of the open documents, to which the pass adds
+         * @param cancellation token of the request
+         * @param spent tells whether the time is over
+         */
+        private Walk(@NotNull final Map<Path, Known> before, @NotNull final Map<VfsPath, Names> files,
+                     @NotNull final Cancellation cancellation, @NotNull final BooleanSupplier spent) {
+            this.before = before;
+            this.files = files;
+            this.cancellation = cancellation;
+            this.spent = spent;
+        }
+
+        /**
+         * Searches one folder.
+         *
+         * <p>The rules for links and names of folders apply to what the folder holds and not to the folder itself,
+         * because the user opened it.
+         *
+         * @param folder a folder of the workspace
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         */
+        private void search(@NotNull final Path folder) {
+            this.whole = false;
+            try (DirectoryStream<Path> children = Files.newDirectoryStream(folder)) {
+                for (final Path child : children) {
+                    if (this.cut) {
+                        return;
+                    }
+                    Files.walkFileTree(child, this);
+                }
+            } catch (final IOException | DirectoryIteratorException unreadable) {
+                // a folder that is missing or may not be read holds nothing a load could read
+            }
+            this.whole = !this.cut;
+        }
+
+        /**
+         * Merges what this pass read into what is remembered.
+         *
+         * <p>After a whole pass nothing else is remembered. An interrupted pass keeps older files as far as the bound
+         * allows, so that searches which are cancelled again and again still get ahead.
+         *
+         * @param remembered what is remembered now
+         * @return what is remembered from now on
+         */
+        @NotNull
+        private Map<Path, Known> remember(@NotNull final Map<Path, Known> remembered) {
+            if (this.whole) {
+                return this.seen;
+            }
+            final Map<Path, Known> merged = new HashMap<>(this.seen);
+            for (final Map.Entry<Path, Known> older : remembered.entrySet()) {
+                if (merged.size() == MAX_FILES) {
+                    break;
+                }
+                merged.putIfAbsent(older.getKey(), older.getValue());
+            }
+            return merged;
+        }
+
+        /**
+         * Counts one file or folder.
+         *
+         * @return whether the pass goes on
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         */
+        private boolean goesOn() {
+            this.cancellation.checkCancelled();
+            this.cut |= ++this.visited > MAX_VISITED || this.spent.getAsBoolean();
+            return !this.cut;
+        }
+
+        /**
+         * Enters a folder unless its name is skipped.
+         *
+         * @param folder the folder
+         * @param attributes its attributes
+         * @return how the walk goes on
+         */
+        @NotNull
+        @Override
+        public FileVisitResult preVisitDirectory(@NotNull final Path folder,
+                                                 @NotNull final BasicFileAttributes attributes) {
+            if (!this.goesOn()) {
+                return FileVisitResult.TERMINATE;
+            }
+            final String name = String.valueOf(folder.getFileName());
+            return name.startsWith(".") || SKIPPED.contains(name)
+                    ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+        }
+
+        /**
+         * Reads the include lines of a file with one of the two extensions.
+         *
+         * @param file the file
+         * @param attributes its attributes; those of the link itself for a link
+         * @return how the walk goes on
+         */
+        @NotNull
+        @Override
+        public FileVisitResult visitFile(@NotNull final Path file, @NotNull final BasicFileAttributes attributes) {
+            if (!this.goesOn()) {
+                return FileVisitResult.TERMINATE;
+            }
+            final String name = folded(String.valueOf(file.getFileName()));
+            if (!attributes.isRegularFile() || !name.endsWith(".xini") && !name.endsWith(".ini")
+                    || this.seen.containsKey(file)) {
+                return FileVisitResult.CONTINUE;
+            }
+            final VfsPath path = address(file);
+            if (path == null || this.files.containsKey(path)) {
+                return FileVisitResult.CONTINUE;
+            }
+            if (this.searched == MAX_FILES) {
+                this.cut = true;
+                return FileVisitResult.TERMINATE;
+            }
+            this.searched++;
+            final Known earlier = this.before.get(file);
+            if (earlier != null && earlier.isCurrent(attributes)) {
+                this.seen.put(file, earlier);
+                this.files.put(path, earlier.names());
+            } else if (attributes.size() <= LOADER.maxBytes()
+                    && LOADER.load(file, path.value()) instanceof final LoadResult.Loaded loaded) {
+                final Names names = names(loaded.text(), this.cancellation);
+                this.seen.put(file, new Known(attributes.lastModifiedTime(), attributes.size(), attributes.fileKey(),
+                        names));
+                this.files.put(path, names);
+            }
+            return FileVisitResult.CONTINUE;
+        }
+
+        /**
+         * Passes a file or folder that may not be read.
+         *
+         * @param file the file or folder
+         * @param failure the reason
+         * @return how the walk goes on
+         */
+        @NotNull
+        @Override
+        public FileVisitResult visitFileFailed(@NotNull final Path file, @NotNull final IOException failure) {
+            return this.goesOn() ? FileVisitResult.CONTINUE : FileVisitResult.TERMINATE;
+        }
+
+        /**
+         * Leaves a folder.
+         *
+         * @param folder the folder
+         * @param failure the reason why its listing ended early, or {@code null}
+         * @return how the walk goes on
+         */
+        @NotNull
+        @Override
+        public FileVisitResult postVisitDirectory(@NotNull final Path folder, @Nullable final IOException failure) {
+            return FileVisitResult.CONTINUE;
+        }
+
+        /**
+         * Returns the address of a file.
+         *
+         * @param file the file
+         * @return its address, or {@code null} for a name that no address can hold, such as one with a line break
+         */
+        @Nullable
+        private static VfsPath address(@NotNull final Path file) {
+            try {
+                return VfsPath.of(ResourceId.file(file));
+            } catch (final IllegalArgumentException unsupported) {
+                return null;
+            }
+        }
+    }
+}

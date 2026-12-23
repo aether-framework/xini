@@ -1,0 +1,5 @@
+#xini 1
+#include "base.xini"
+#if false
+x = 2
+#endif

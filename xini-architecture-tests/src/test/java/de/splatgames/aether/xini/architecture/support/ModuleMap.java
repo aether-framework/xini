@@ -278,7 +278,7 @@ public final class ModuleMap {
                 nodes("core", "json", "driver")));
         modules.add(spec("lsp", ".lsp", true,
                 direct(FACADE, "syntax", "model", "script", "format"),
-                nodes("core", "query", "format", "ide", "lsp")));
+                nodes("core", "query", "format", "ide", "json", "lsp")));
 
         final List<String> publishedSources = modules.stream()
                 .filter(ModuleSpec::published)
