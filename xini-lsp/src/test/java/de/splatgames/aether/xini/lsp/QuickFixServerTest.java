@@ -69,7 +69,7 @@ final class QuickFixServerTest {
     /**
      * Fewest quick fixes that the list holds.
      */
-    private static final int MINIMUM_FIXES = 14;
+    private static final int MINIMUM_FIXES = 24;
 
     /**
      * Lists one mistake for every quick fix.
@@ -151,6 +151,20 @@ final class QuickFixServerTest {
                         "slots = 1\na = ${ self.slots }\n"),
                 new Fix("Compare with `==`", false, "a = ${ let b = true; if b <|>= true { 1 } else { 2 } }\n",
                         "a = ${ let b = true; if b == true { 1 } else { 2 } }\n"),
+                new Fix("Write `=` between key and value", false, "<|>port 80\n", "port = 80\n"),
+                new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ self.n <|>as long }\n",
+                        "n: int = 3\na = ${ self.n.to<long>() }\n"),
+                new Fix("Change to `true`", false, "debug: bool = <|>yes\n", "debug: bool = true\n"),
+                new Fix("Remove `final`", true, "<|>final a = ${ 1 }\n", "a = ${ 1 }\n"),
+                new Fix("Remove `pub`", false, "script { <|>pub fn one() -> int = 1; }\na = ${ one() }\n",
+                        "script { fn one() -> int = 1; }\na = ${ one() }\n"),
+                new Fix("Remove `override`", false, "<|>override a = 1\n", "a = 1\n"),
+                new Fix("Change to `hook`", false, "#include 'b.xini'\n<|>override hoook = ${ 2 }\n",
+                        "#include 'b.xini'\noverride hook = ${ 2 }\n"),
+                new Fix("Allow no value with `?`", false, "<|>a: int\n", "a: int?\n"),
+                new Fix("Change to `#include`", false, "<|>#inlcude 'b.xini'\n", "#include 'b.xini'\n"),
+                new Fix("Allow the file to be absent with `#include?`", false, "#include <|>'gone.xini'\n",
+                        "#include? 'gone.xini'\n"),
                 new Fix("Declare it with `let mut`", false, "secret a = ${ let n = 1; <|>n = 2; n }\n",
                         "secret a = ${ let mut n = 1; n = 2; n }\n"));
     }

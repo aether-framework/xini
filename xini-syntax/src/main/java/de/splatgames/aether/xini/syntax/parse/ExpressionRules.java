@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.BitSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Parses conditional expressions and the complete script expression grammar.
@@ -209,6 +210,12 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      * <p>Eight leaves the public minimum parser-fuel budget of 16 sufficient for nested repair and unwind.
      */
     private static final int MAX_UNMATCHED_PARENTHESES = 8;
+
+    /**
+     * Number types that a cast is offered as a conversion to.
+     */
+    @NotNull
+    private static final Set<String> CAST_TYPES = Set.of("double", "int", "long");
 
     /**
      * Raw token index of the comparison already seen at the current condition level.
@@ -1246,11 +1253,22 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 && this.context.kindAt(afterType) != XiniKind.LT
                 && this.context.kindAt(afterType) != XiniKind.QUESTION
                 ? cut(this.parser().tokens().text(typeIndex), 60) : "T";
-        this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.AS_CAST,
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.AS_CAST,
                         XiniScriptSyntaxCodes.AS_CAST.message(Arg.code("type", type)))
                 .label(Label.primary(this.rawSpan(cast)))
-                .help("convert with `.to<T>()`, `.try_to<T>()` or a `*_to` form")
-                .build());
+                .help("convert with `.to<T>()`, `.try_to<T>()` or a `*_to` form");
+        final String conversion = type.equals("string") ? ".to_string()"
+                : CAST_TYPES.contains(type) ? ".to<" + type + ">()" : null;
+        if (conversion != null) {
+            int last = cast - 1;
+            while (this.parser().tokens().kind(last).isTrivia()) {
+                last--;
+            }
+            final Span target = this.rawSpan(typeIndex);
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Convert it with `" + conversion + "`",
+                    TextEdit.replace(Span.of(target.unit(), this.rawSpan(last).end(), target.end()), conversion)));
+        }
+        this.context.report(builder.build());
         this.bump();
         this.scriptTypes.type();
         return this.complete(error, XiniKind.ERROR);

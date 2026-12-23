@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Implements the line-oriented XINI configuration-item grammar.
@@ -79,6 +80,13 @@ final class ItemRules extends ParserBase<XiniKind> {
     @NotNull
     private static final List<String> MODIFIER_NAMES = List.of(
             "read-only", "volatile", "secret", "final", "open", "override", "deprecated", "required", "local");
+
+    /**
+     * Words that begin a script item, which a line without a key is more likely to be than a value without {@code =}.
+     */
+    @NotNull
+    private static final Set<String> SCRIPT_WORDS = Set.of("check", "const", "enum", "fn", "let", "pub", "script",
+            "struct", "type", "unit", "use");
 
     /**
      * Shared physical-line and diagnostic state.
@@ -986,6 +994,11 @@ final class ItemRules extends ParserBase<XiniKind> {
                         : builder.suggestReplace(this.line.span(wordIndex), suggestion,
                                 "a modifier with a similar name exists");
                 final int next = this.line.nextOnLine(wordIndex);
+                if (suggestion == null && this.isKeyBeforeValue(word, next)) {
+                    final Span name = this.line.span(wordIndex);
+                    final Diagnostic.Builder _ = suggested.suggest(TextFixes.likely("Write `=` between key and value",
+                            TextEdit.replace(Span.of(name.unit(), name.end(), this.line.span(next).start()), " = ")));
+                }
                 final boolean unit = word.equals("unit") || (word.equals("pub") && next >= 0
                         && this.line.kindAt(next) == XiniKind.KEY_TEXT && this.line.text(next).equals("unit"));
                 final Diagnostic.Builder completed = word.equals("fn")
@@ -1187,6 +1200,26 @@ final class ItemRules extends ParserBase<XiniKind> {
             this.bump();
         } while (this.line.onLine());
         this.complete(error, XiniKind.ERROR);
+    }
+
+    /**
+     * Reports whether a line looks like a key and its value with nothing between them.
+     *
+     * @param word the first word that is no modifier
+     * @param next token index of what follows on the line, or a negative number
+     * @return {@code true} if something follows, and neither {@code =} nor {@code :} is on the line
+     */
+    private boolean isKeyBeforeValue(@NotNull final String word, final int next) {
+        if (next < 0 || SCRIPT_WORDS.contains(word)) {
+            return false;
+        }
+        for (int index = next; index >= 0; index = this.line.nextOnLine(index)) {
+            final XiniKind kind = this.line.kindAt(index);
+            if (kind == XiniKind.EQUALS || kind == XiniKind.COLON) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

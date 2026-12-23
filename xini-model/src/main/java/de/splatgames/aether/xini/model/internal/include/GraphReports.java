@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.model.internal.include;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
@@ -30,6 +31,7 @@ import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.load.internal.GraphLoad;
 import de.splatgames.aether.xini.model.load.internal.StoredNames;
 import de.splatgames.aether.xini.model.source.FileRead;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +55,12 @@ import java.util.Objects;
 final class GraphReports {
 
     /**
+     * The directive that needs its file to exist.
+     */
+    @NotNull
+    private static final String INCLUDE = "#include";
+
+    /**
      * Prevents construction of the static report factory.
      *
      * @throws AssertionError always
@@ -68,13 +76,15 @@ final class GraphReports {
      * @param fact framework facts parallel to the edge
      * @param graph public graph used to reconstruct chains
      * @param limits configured finite limits
+     * @param text the text of the file that holds the directive
      * @return a new diagnostic with the edge path as primary label
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code edge} is not failed
      */
     @NotNull
     static Diagnostic edge(@NotNull final IncludeEdgeInfo edge, @NotNull final GraphLoad.EdgeFact fact,
-                           @NotNull final XiniSourceGraph graph, @NotNull final LoadLimits limits) {
+                           @NotNull final XiniSourceGraph graph, @NotNull final LoadLimits limits,
+                           @NotNull final String text) {
         Objects.requireNonNull(edge, "edge");
         Objects.requireNonNull(fact, "fact");
         Objects.requireNonNull(graph, "graph");
@@ -117,7 +127,17 @@ final class GraphReports {
                     XiniIncludeCodes.LOAD_TOO_LARGE.message(Arg.number("limit", limits.maxTotalBytes())))
                     .help("raise the limit with `LoadLimits.withMaxTotalBytes(long)`");
         };
-        final Diagnostic.Builder _ = builder.primary(edge.directive(), null);
+        final Span directive = edge.directive();
+        final Diagnostic.Builder _ = builder.primary(directive, null);
+        int behind = Math.min(directive.start(), text.length());
+        while (behind > 0 && (text.charAt(behind - 1) == ' ' || text.charAt(behind - 1) == '\t')) {
+            behind--;
+        }
+        if (failure == IncludeEdgeInfo.Failure.NOT_FOUND && text.startsWith(INCLUDE, behind - INCLUDE.length())) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely(
+                    "Allow the file to be absent with `#include?`",
+                    TextEdit.insert(directive.unit(), behind, "?")));
+        }
         if (failure == IncludeEdgeInfo.Failure.DENIED && edge.detail() != null) {
             final Diagnostic.Builder _ = builder.note(edge.detail());
         }

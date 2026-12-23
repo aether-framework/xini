@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+slots = 1
+a = ${ self.<|>slost }

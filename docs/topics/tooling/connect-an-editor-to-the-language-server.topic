@@ -88,6 +88,10 @@
                 <td>Formatting</td>
                 <td>The whole file or a selection, with the editor's indentation settings.</td>
             </tr>
+            <tr>
+                <td>Quick fixes</td>
+                <td>A change for most mistakes; see <a anchor="quick-fixes">below</a>.</td>
+            </tr>
         </table>
         <p>These features show the value of a <code>secret</code> key, because the open file shows it too.</p>
         <p>The diagnostics differ from a library load in five ways:</p>
@@ -104,6 +108,21 @@
             the editor asks for them. A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI
             <tooltip term="language level">language level</tooltip>, unless <code>#xini</code>, the <tooltip term="header">header</tooltip>, is its first line or the line
             after a shebang.</p>
+    </chapter>
+    <chapter title="Repair a mistake with a quick fix" id="quick-fixes">
+        <p>At a mistake, the editor offers the change that repairs it. Nothing changes until you choose one. After
+            <code>port 80</code>, for example, it offers to write the missing <code>=</code>.</p>
+        <list>
+            <li>A fix is preferred when only one change can be meant, such as removing an import that nothing uses.
+                The action <control>Apply all safe fixes</control>, of the kind <code>source.fixAll</code>, applies exactly these.</li>
+            <li>A guess is offered, but not preferred. This holds for every name that is only similar.</li>
+            <li>An arm added to a <code>match</code> contains <code>todo()</code>. It stops the script there until
+                you write the arm.</li>
+            <li><code>#scripts allow</code> has a kind of its own, <code>quickfix.scripts.allow</code>. It is never
+                preferred and never part of <control>Apply all safe fixes</control>. The program that loads the file must still
+                grant scripts.</li>
+            <li>A file at the INI level has no quick fixes.</li>
+        </list>
     </chapter>
     <chapter title="Show the overrides of a key" id="overrides">
         <p>The Language Server Protocol has no request for this, so the server adds <code>xini/keyOverrides</code>.
@@ -138,7 +157,6 @@
             <li>Completion, including unit names; planned for version 0.2</li>
             <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
             <li>Rename</li>
-            <li>Code actions and quick fixes</li>
             <li>Inlay hints</li>
             <li>Semantic color deltas; the server sends every color again</li>
         </list>

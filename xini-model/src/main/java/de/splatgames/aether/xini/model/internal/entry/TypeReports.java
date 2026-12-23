@@ -48,6 +48,7 @@ import org.jetbrains.annotations.Nullable;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -93,8 +94,16 @@ public final class TypeReports {
                                         @NotNull final Declaration declaration) {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(declaration, "declaration");
-        diagnostics.report(XiniTypeCodes.DECLARATION_WITHOUT_VALUE, declaration.keySpan(),
-                Arg.code("key", ModelReports.bounded(declaration.path().toString())));
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.DECLARATION_WITHOUT_VALUE,
+                XiniTypeCodes.DECLARATION_WITHOUT_VALUE.message(
+                        Arg.code("key", ModelReports.bounded(declaration.path().toString()))))
+                .primary(declaration.keySpan(), null);
+        final Span type = declaration.typeSpan();
+        if (type != null) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Allow no value with `?`",
+                    TextEdit.insert(type.unit(), type.end(), "?")));
+        }
+        diagnostics.emit(builder.build());
     }
 
     /**
@@ -598,6 +607,12 @@ public final class TypeReports {
                                 Arg.code("text", shown(offending, masked))))
                 .primary(span, null);
         if (!masked && LiteralClassifier.isBareText(offending)) {
+            final String switched = switchWord(offending.text());
+            if (switched != null && written && expected.nonOptional().kind() == XiniValueKind.BOOLEAN
+                    && covers(span, offending)) {
+                builder = builder.suggest(TextFixes.likely("Change to `" + switched + "`",
+                        TextEdit.replace(span, switched)));
+            }
             for (final LiteralFinding finding : LiteralClassifier.classify(offending.text()).findings()) {
                 if (finding.kind() == LiteralFinding.Kind.NEAR_LITERAL) {
                     final String detail = Objects.requireNonNull(finding.detail(), "detail");
@@ -690,6 +705,21 @@ public final class TypeReports {
      */
     private static boolean covers(@NotNull final Span span, @NotNull final XiniValue value) {
         return span.range().length() == value.text().length();
+    }
+
+    /**
+     * Translates a word that other formats have for a truth value.
+     *
+     * @param text the written word
+     * @return {@code true} or {@code false} as a word, or {@code null} for any other text
+     */
+    @Nullable
+    private static String switchWord(@NotNull final String text) {
+        return switch (text.toLowerCase(Locale.ROOT)) {
+            case "yes", "on" -> "true";
+            case "no", "off" -> "false";
+            default -> null;
+        };
     }
 
     /**

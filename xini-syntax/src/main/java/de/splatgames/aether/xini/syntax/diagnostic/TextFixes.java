@@ -24,6 +24,8 @@ import de.splatgames.aether.nodes.diagnostic.suggest.SuggestionStyle;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.xini.syntax.internal.MarkerScan;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -160,6 +162,44 @@ public final class TextFixes {
      */
     private static int distance(@NotNull final String name, @NotNull final String candidate, final int limit) {
         return candidate.equalsIgnoreCase(name) ? 0 : EditDistance.distance(name, candidate, limit);
+    }
+
+    /**
+     * Builds the edit that takes a word and the blanks behind it out of a line.
+     *
+     * @param word the span of the word
+     * @param behind the text behind the word, at least to the next word
+     * @return the edit, or {@code null} if no blank follows, because the word may then have an argument
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Nullable
+    public static TextEdit without(@NotNull final Span word, @NotNull final CharSequence behind) {
+        Objects.requireNonNull(word, "word");
+        int blanks = 0;
+        while (blanks < behind.length() && (behind.charAt(blanks) == ' ' || behind.charAt(blanks) == '\t')) {
+            blanks++;
+        }
+        return blanks == 0 ? null : TextEdit.delete(Span.of(word.unit(), word.start(), word.end() + blanks));
+    }
+
+    /**
+     * Builds the edit that takes a word and the blanks behind it out of a line.
+     *
+     * @param word the word
+     * @return the edit, or {@code null} if no blank follows, because the word may then have an argument
+     * @throws NullPointerException if {@code word} is {@code null}
+     */
+    @Nullable
+    public static TextEdit without(@NotNull final SyntaxToken word) {
+        final StringBuilder behind = new StringBuilder();
+        for (final SyntaxTrivia trivia : Objects.requireNonNull(word, "word").trailingTrivia()) {
+            behind.append(trivia.text());
+        }
+        final SyntaxToken next = word.nextToken();
+        for (final SyntaxTrivia trivia : next == null ? List.<SyntaxTrivia>of() : next.leadingTrivia()) {
+            behind.append(trivia.text());
+        }
+        return without(word.span(), behind);
     }
 
     /**

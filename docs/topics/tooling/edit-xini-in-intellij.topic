@@ -105,7 +105,9 @@
             <code>//</code> in a script, and <control>Comment with Block Comment</control> works in scripts only. Brackets and
             quotes close themselves, and a third quote opens a text block. Enter between two brackets indents the new
             line, and Enter in a <code>///</code> comment continues it.</p>
-        <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
+        <p><shortcut>Alt+Enter</shortcut> at a mistake lists the
+            <a href="connect-an-editor-to-the-language-server.topic" anchor="quick-fixes">quick fixes</a>.</p>
+        <p>Version %version% offers no completion or rename. Completion is planned for version 0.2.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">
         <p>The types and functions that XINI brings along are declared in library modules. The

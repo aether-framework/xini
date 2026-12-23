@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
@@ -47,6 +48,7 @@ import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.directive.DefineDirectiveView;
 import de.splatgames.aether.xini.syntax.view.item.ScriptBlockView;
@@ -317,7 +319,7 @@ public final class ItemCollector {
         }
         final boolean isPublic = requestedPublic && this.header.moduleName() != null;
         if (requestedPublic && !isPublic) {
-            this.pubWithoutModule(pubSpan(view.syntax(), token.span()));
+            this.pubWithoutModule(this.pubToken(view.syntax()), token.span());
         }
         final ScriptItems.Declaration declaration = new ScriptItems.Declaration(symbol, isPublic, acceptedItem,
                 token.span(), view.syntax().span(), attributes(view.attributes()));
@@ -669,15 +671,18 @@ public final class ItemCollector {
     /**
      * Emits one unnamed-file public visibility warning.
      *
-     * @param span public keyword span
+     * @param word public keyword, or {@code null} if the item has none of its own
+     * @param name span of the item name, which is the place without the keyword
      */
-    @SuppressWarnings("CheckReturnValue")
-    private void pubWithoutModule(@NotNull final Span span) {
+    private void pubWithoutModule(@Nullable final SyntaxToken word, @NotNull final Span name) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniTypeCodes.PUB_WITHOUT_MODULE,
-                            XiniTypeCodes.PUB_WITHOUT_MODULE.message())
-                    .primary(span, null)
-                    .build());
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.PUB_WITHOUT_MODULE,
+                    XiniTypeCodes.PUB_WITHOUT_MODULE.message()).primary(word == null ? name : word.span(), null);
+            final TextEdit edit = word == null ? null : TextFixes.without(word);
+            if (edit != null) {
+                final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Remove `pub`", edit));
+            }
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -764,21 +769,20 @@ public final class ItemCollector {
     }
 
     /**
-     * Finds the direct public keyword span, falling back to the item name under recovery.
+     * Finds the direct public keyword of a declaration.
      *
      * @param node declaration node
-     * @param fallback fallback name span
-     * @return public keyword or fallback span
+     * @return the keyword, or {@code null} under recovery
      */
-    @NotNull
-    private Span pubSpan(@NotNull final SyntaxNode node, @NotNull final Span fallback) {
+    @Nullable
+    private SyntaxToken pubToken(@NotNull final SyntaxNode node) {
         for (int index = 0; index < node.elementCount(); index++) {
             this.poll();
             final SyntaxElement element = node.element(index);
             if (element instanceof final SyntaxToken token && XiniKind.of(token.kind()) == XiniKind.PUB) {
-                return token.span();
+                return token;
             }
         }
-        return fallback;
+        return null;
     }
 }

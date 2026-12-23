@@ -1,0 +1,6 @@
+#xini 1
+a: bool = true
+b: bool = false
+c: bool? = true
+d: bool = false # not now
+e = yes

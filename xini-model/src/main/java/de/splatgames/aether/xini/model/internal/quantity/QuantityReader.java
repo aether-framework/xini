@@ -152,7 +152,7 @@ public final class QuantityReader {
             if (declaration.isPublic() && module == null) {
                 final SyntaxToken pub = declaration.syntax().token(XiniKind.KW_PUB.kind());
                 if (pub != null && reporter.reserve(XiniTypeCodes.PUB_WITHOUT_MODULE, pub.span())) {
-                    QuantityReports.pubWithoutModule(diagnostics, pub.span());
+                    QuantityReports.pubWithoutModule(diagnostics, pub);
                 }
             }
             final Span first = firstNames.putIfAbsent(name, nameToken.span());

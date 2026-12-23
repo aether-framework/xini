@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
@@ -55,6 +56,7 @@ import de.splatgames.aether.xini.script.type.KeyFacts;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeVerdict;
 import de.splatgames.aether.xini.script.type.WriteFacts;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
@@ -365,10 +367,15 @@ public final class KeyChecks {
         for (final ModifierView modifier : modifiers) {
             if (modifier.keyword() == XiniKind.FINAL) {
                 final SyntaxToken word = modifier.nameToken();
-                context.diagnostics().emit(Diagnostic.builder(XiniScriptCodes.REDUNDANT_FINAL,
+                final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.REDUNDANT_FINAL,
                                 XiniScriptCodes.REDUNDANT_FINAL.message())
                         .primary(word == null ? modifier.syntax().span() : word.span(), null)
-                        .help("remove `final`").build());
+                        .help("remove `final`");
+                final TextEdit edit = word == null ? null : TextFixes.without(word);
+                if (edit != null) {
+                    final Diagnostic.Builder _ = builder.suggest(TextFixes.certain("Remove `final`", edit));
+                }
+                context.diagnostics().emit(builder.build());
                 return;
             }
         }

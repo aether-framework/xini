@@ -1,0 +1,5 @@
+Remove `final`	quickfix	preferred
+  3:1-3:7 ""
+Apply all safe fixes	source.fixAll
+  3:1-3:7 ""
+  4:1-4:7 ""

@@ -67,7 +67,7 @@ final class ToolingConformanceTest {
      */
     private static final Map<String, Long> MINIMUM_CASES = Map.of("inactive", 4L, "outline", 8L, "format", 19L,
             "hover-sites", 3L, "definition-sites", 3L, "overrides", 7L,
-            "completion", 7L);
+            "completion", 7L, "quick-fix", 6L);
 
     /**
      * Longest run of one dynamic test.
@@ -118,6 +118,14 @@ final class ToolingConformanceTest {
     @NotNull
     Stream<DynamicNode> completion() {
         return BoundedNodes.bound(cases("completion"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case offers its expected changes at the caret and for the whole file")
+    @NotNull
+    Stream<DynamicNode> quickFix() {
+        return BoundedNodes.bound(cases("quick-fix"), LIMIT);
     }
 
     @TestFactory

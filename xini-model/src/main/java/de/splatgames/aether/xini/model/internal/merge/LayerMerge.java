@@ -729,7 +729,7 @@ final class LayerMerge {
                                 graph.documents().get(rank).unit().name(), maximum, "diagnostics", null);
                         return reports;
                     }
-                    if (OverrideReports.sectionOverridesNothing(context.diagnostics(), section)) {
+                    if (OverrideReports.sectionOverridesNothing(context.diagnostics(), section, graph, rank)) {
                         reports++;
                     }
                 }
