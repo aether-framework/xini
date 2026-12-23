@@ -244,7 +244,8 @@ public final class TypeAnnotations {
                 continue;
             }
             XiniType type = switch (current.form()) {
-                case NAME -> resolveName(current, quantities, modules, types, exported, typeSpan, text, diagnostics,
+                case NAME -> resolveName(current, current == reference && current.optionalMarks() == 0, quantities,
+                        modules, types, exported, typeSpan, text, diagnostics,
                         unknown, reports, maximumReports, named);
                 case LIST -> {
                     final XiniType element = resolved.get(current.arguments().getFirst());
@@ -430,6 +431,7 @@ public final class TypeAnnotations {
      * Resolves one name and reports an unknown spelling at most once.
      *
      * @param reference written name
+     * @param whole whether the annotation is this name and nothing else
      * @param quantities quantity types the annotating file can name
      * @param modules module table of the load
      * @param types named-type resolver
@@ -445,7 +447,7 @@ public final class TypeAnnotations {
      */
     @Nullable
     @SuppressWarnings("CheckReturnValue")
-    private static XiniType resolveName(@NotNull final TypeRef reference,
+    private static XiniType resolveName(@NotNull final TypeRef reference, final boolean whole,
                                         @NotNull final NameableQuantities quantities,
                                         @NotNull final ModuleTable modules,
                                         @NotNull final TypeResolver types,
@@ -492,7 +494,7 @@ public final class TypeAnnotations {
                         change(builder, displayed, near, typeSpan, text);
                     }
                 } else {
-                    builder.help("write `" + ModelReports.bounded(elsewhere.getFirst()) + "`");
+                    withPaths(builder, elsewhere, whole ? null : displayed);
                     change(builder, displayed, elsewhere, typeSpan, text);
                 }
             }
@@ -654,12 +656,12 @@ public final class TypeAnnotations {
     }
 
     /**
-     * Finds a type in the included files by its plain name.
+     * Finds the types of included files that have a plain name.
      *
      * @param written the name as written
      * @param quantities quantity types the annotating file can name
      * @param exported lookup of the types that the scripts of other files export
-     * @return {@code module::Name} for each file that has the type, sorted; empty when no file has it
+     * @return {@code module::Name} for every file that has the type, sorted
      */
     @NotNull
     private static List<String> pathsOf(@NotNull final String written, @NotNull final NameableQuantities quantities,
@@ -677,6 +679,25 @@ public final class TypeAnnotations {
             }
         }
         return List.copyOf(paths);
+    }
+
+    /**
+     * Offers the paths of a type, unless there are so many that none is more likely than the others.
+     *
+     * @param builder open report
+     * @param paths one or more paths of the type
+     * @param part the written name when it is only a part of the underlined annotation, else {@code null}
+     * @return the report, with a help for one or two paths
+     */
+    @NotNull
+    private static Diagnostic.Builder withPaths(@NotNull final Diagnostic.Builder builder,
+                                                @NotNull final List<String> paths, @Nullable final String part) {
+        if (paths.size() > TextFixes.MAX_CHANGES) {
+            return builder;
+        }
+        final String second = paths.size() > 1 ? " or `" + ModelReports.bounded(paths.getLast()) + "`" : "";
+        return builder.help("write `" + ModelReports.bounded(paths.getFirst()) + "`" + second
+                + (part == null ? "" : " for `" + ModelReports.bounded(part) + "`"));
     }
 
     /**

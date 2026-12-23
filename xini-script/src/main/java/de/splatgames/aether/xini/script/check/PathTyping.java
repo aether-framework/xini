@@ -59,6 +59,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -1097,7 +1098,7 @@ final class PathTyping {
             this.reports.privateItem(span, name, module == null ? "this file" : module.toString(), false);
             return null;
         }
-        if (!(resolution instanceof final Resolution.NotFound<XiniSymbol> missing)) {
+        if (!(resolution instanceof Resolution.NotFound<XiniSymbol>)) {
             this.reports.bug(span, "name resolution is ambiguous");
             return null;
         }
@@ -1119,11 +1120,10 @@ final class PathTyping {
         }
         if (module == null) {
             this.reports.nameNotFound(span, name, "this scope", this.help.plain(name, span, position,
-                    missing.suggestions(), this.isFunctionWanted(expected),
-                    member -> member.equals(this.preludeName(member))));
+                    this.isFunctionWanted(expected), member -> member.equals(this.preludeName(member))));
         } else {
             this.reports.nameNotFound(span, name, "module `" + module + "`",
-                    this.help.exported(name, span, position, missing.suggestions(), Objects.requireNonNull(
+                    this.help.exported(name, span, position, Objects.requireNonNull(
                             this.environment.scopes().module(this.environment.file(), module), "module"),
                             this.isFunctionWanted(expected)));
         }
@@ -1352,10 +1352,17 @@ final class PathTyping {
                 ? this.help.need(name, position, functionWanted)
                 : new ModuleHints.Need(name, XiniNamespace.TYPE, item -> names.size() == 2 && this.hasMember(item,
                         ScriptIdentifiers.normalize(names.get(1).text()), position)));
+        if (typed && modules.isEmpty()) {
+            // the written name is a type of another file, so the name behind it is the mistake and not a module
+            final ModuleHints.Need exported = new ModuleHints.Need(type, XiniNamespace.TYPE, item -> true);
+            if (ModuleHints.importOf(visible, file, span, exported, Optional::empty) != null
+                    || this.isPrivateElsewhere(type)) {
+                return null;
+            }
+        }
         final List<String> candidates = new ArrayList<>();
         if (typed) {
-            for (final XiniSymbol symbol : Objects.requireNonNull(visible.fileScope(file), "scope")
-                    .visible(XiniNamespace.TYPE)) {
+            for (final XiniSymbol symbol : visible.spelledLike(file, XiniNamespace.TYPE, written)) {
                 this.budget.step();
                 final Target target = targetOf(symbol);
                 if (target != null && target.item() != null && this.hasMember(target.item(), name, position)) {
@@ -1374,7 +1381,25 @@ final class PathTyping {
             return ModuleHints.moduleRepair(span, modules);
         }
         candidates.addAll(0, modules);
-        return ModuleHints.moduleRepair(span, NearNames.nearest(written, candidates));
+        final List<String> nearest = NearNames.nearest(written, candidates);
+        if (nearest.isEmpty() || modules.contains(nearest.getFirst())) {
+            return ModuleHints.moduleRepair(span, nearest.isEmpty() ? nearest : modules);
+        }
+        return NearNames.repair(span, nearest);
+    }
+
+    /**
+     * Reports whether a visible module has a private type of a name, which no import can bring.
+     *
+     * @param type the normalised name
+     * @return {@code true} if such a type exists
+     */
+    private boolean isPrivateElsewhere(@NotNull final String type) {
+        final ScriptScopes visible = this.environment.scopes();
+        final ResourceId file = this.environment.file();
+        return visible.visibleModules(file).keySet().stream()
+                .anyMatch(module -> visible.resolveQualifiedWithoutSuggestions(file, module, type, XiniNamespace.TYPE)
+                        .resolution() instanceof Resolution.Inaccessible<XiniSymbol>);
     }
 
     /**
@@ -1419,7 +1444,7 @@ final class PathTyping {
 
     /**
      * Finds the path that an unqualified variant name stands for: in the expected enum first, then in the enums that
-     * the file declares or imports, in declaration order.
+     * the file declares or imports, in declaration order, as far as {@link ScriptScopes#enums} lists them.
      *
      * @param name the normalised name
      * @param expected the expectation of the position, or {@code null}
@@ -1434,12 +1459,7 @@ final class PathTyping {
                 candidates.add(wanted);
             }
         }
-        for (final XiniSymbol symbol : this.environment.scopes().fileScope(this.environment.file()).declarations()) {
-            final Target target = targetOf(symbol);
-            if (target != null && target.item() != null && target.item().kind() == ItemKind.ENUM) {
-                candidates.add(target.item());
-            }
-        }
+        candidates.addAll(this.environment.scopes().enums(this.environment.file()));
         for (final XiniSymbol.Item candidate : candidates) {
             this.budget.step();
             final TypeTable.EnumType type = this.environment.types().enumType(candidate);

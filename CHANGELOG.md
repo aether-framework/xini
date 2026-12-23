@@ -91,7 +91,7 @@ change what is marked experimental; each such change is listed here with the ste
   - A key written without its section, such as `slots * 4`, gets the help to write `self.slots` or `root.slots`.
   - `null` and `nil` get the help that the empty value is `None`.
   - A missing import comes with the line to add, such as `use xini.time::parse_date;`, for functions, types and units of
-    the library. An unknown module comes with the right one.
+    the library. An unknown module comes with the right one. When two modules fit, both are named.
   - A script that is `secret` or reads a `secret` key gets none of these helps.
 - An error about a type says what to write instead, if XINI knows a way that works:
   - `.to<long>()`, `.to_string()` or `.parse<int>()` for a value of the wrong type, and the result type for a function

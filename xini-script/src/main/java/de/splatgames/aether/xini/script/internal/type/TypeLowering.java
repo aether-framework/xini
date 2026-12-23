@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.internal.type;
 
+import de.splatgames.aether.nodes.analysis.NameSuggestions;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
@@ -423,8 +424,10 @@ final class TypeLowering {
             this.wrongKind(span, "type", phraseOf(wrongKind), name);
             return CheckType.ERROR;
         }
-        final List<XiniSymbol> suggestions = resolution instanceof final Resolution.NotFound<XiniSymbol> missing
-                ? missing.suggestions() : List.of();
+        // a lookup in a module ranks a bounded list; the file is searched through the names spelled like this one
+        final List<XiniSymbol> suggestions = !(resolution instanceof final Resolution.NotFound<XiniSymbol> missing)
+                ? List.of() : module != null ? missing.suggestions() : NameSuggestions.rank(missing.name(),
+                this.scopes.spelledLike(this.file, XiniNamespace.TYPE, missing.name().text()));
         Repair repair = module == null && !this.masked
                 ? ModuleHints.importOf(this.scopes, this.file, span, need(name), this.useSite) : null;
         if (repair == null && !suggestions.isEmpty()) {

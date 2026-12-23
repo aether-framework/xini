@@ -719,6 +719,10 @@ final class Inference {
         while (value.kind == Draft.Kind.BLOCK && value.flag) {
             value = value.children.getLast();
         }
+        // a text written into the script would have to be another text, not be read as a value
+        if (value.kind == Draft.Kind.LITERAL && from.equals(CheckType.STRING)) {
+            return null;
+        }
         return this.conversions.mismatchHelp(from, wanted, this.show(wanted), value.postfix);
     }
 

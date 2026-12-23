@@ -171,13 +171,77 @@ final class ModuleHintsTest {
     }
 
     @Test
-    @DisplayName("the first module by name is offered, whatever the order of the includes")
-    void firstModuleByName() {
-        final String other = LIBRARY.replace("app.lib", "app.alt").replace("Ticks", "Beats").replace("tick", "beat");
-        final String expected = "add `use app.alt::helper;` to a `script { }` block";
+    @DisplayName("two modules with the same name in them are both offered, by name, and no third")
+    void twoExporters() {
+        final String other = module("app.alt");
+        final String expected = "add `use app.alt::helper;` or `use app.lib::helper;` to a `script { }` block";
 
         assertThat(load("v = ${ helper(1) }\n", LIBRARY, other).render()).contains(expected);
         assertThat(load("v = ${ helper(1) }\n", other, LIBRARY).render()).contains(expected);
+        assertThat(load("script { use app.lib::helper; }\nv = ${ helper(1) }\n", LIBRARY, other).codes()).isEmpty();
+        assertThat(load("v = ${ helper(1) }\n", LIBRARY, other, module("app.new")).render())
+                .doesNotContain("add `use");
+    }
+
+    @Test
+    @DisplayName("two modules as close to what is written are both named, by name, and no third")
+    void twoCloseModules() {
+        final String other = module("app.lid");
+        final String expected = "= help: did you mean `app.lib` or `app.lid`?";
+
+        assertThat(load("v = ${ app.lic::helper(1) }\n", LIBRARY, other).render()).contains(expected);
+        assertThat(load("v = ${ app.lic::helper(1) }\n", other, LIBRARY).render()).contains(expected);
+        assertThat(load("v = ${ app.lic::helper(1) }\n", LIBRARY, other, module("app.lie")).render())
+                .doesNotContain("did you mean");
+    }
+
+    @Test
+    @DisplayName("a missing variant of an exported type that is not imported is not explained as a module")
+    void variantOfAnUnimportedType() {
+        final XiniLoadResult result = load("v = ${ Mode::Fsat }\n", LIBRARY);
+
+        assertThat(result.hasErrors()).isTrue();
+        assertThat(result.render()).doesNotContain("`#module` line").doesNotContain("add `use");
+    }
+
+    @Test
+    @DisplayName("a member of a private type is not explained as a module")
+    void memberOfAPrivateType() {
+        final String library = LIBRARY.replace("pub enum Mode", "enum Mode");
+
+        final XiniLoadResult result = load("v = ${ Mode::Fast }\n", library);
+
+        assertThat(result.hasErrors()).isTrue();
+        assertThat(result.render()).doesNotContain("`#module` line").doesNotContain("add `use");
+    }
+
+    @Test
+    @DisplayName("a type inside another is written with its module for its own name")
+    void argumentType() {
+        final XiniLoadResult broken = load("z: List<Ticks> = []\n", LIBRARY);
+
+        assertThat(broken.render()).contains("= help: write `app.lib::Ticks` for `Ticks`");
+        assertThat(load("z: List<app.lib::Ticks> = [5tick]\n", LIBRARY).codes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("two modules that have the type of a key are both offered")
+    void keyTypeOfTwoModules() {
+        final String other = LIBRARY.replace("app.lib", "app.alt");
+
+        assertThat(load("z: Ticks = 5\n", LIBRARY, other).render())
+                .contains("= help: write `app.alt::Ticks` or `app.lib::Ticks`");
+    }
+
+    /**
+     * Returns a module that has the same names as the included one, but no unit.
+     *
+     * @param name name of the module
+     * @return its text
+     */
+    @NotNull
+    private static String module(@NotNull final String name) {
+        return "#xini 1\n#module " + name + "\n#scripts allow\nscript {\n    pub fn helper(x: int) -> int = x;\n}\n";
     }
 
     @Test

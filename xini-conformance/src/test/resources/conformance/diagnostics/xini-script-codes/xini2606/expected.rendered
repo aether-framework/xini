@@ -11,5 +11,3 @@ error[XINI2606]: cannot write `string` to `k` of type `int`
   |
 4 | mut fn w() { self.k = "x"; }
   |                       ^^^
-  |
-  | = help: read the text with `.parse<int>()`, which gives a `Result`

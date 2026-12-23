@@ -289,7 +289,8 @@ class ConfigurationReadTest {
     @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
             self.f(1)                         | int
             let g = self.f; g(1)              | int
-            self.f("x")                       | XINI2301 mismatched types: expected `int`, found `string` ~ read \
+            self.f("x")                       | XINI2301 mismatched types: expected `int`, found `string`
+            let s = "1"; self.f(s)            | XINI2301 mismatched types: expected `int`, found `string` ~ read \
             the text with `.parse<int>()`, which gives a `Result`
             self.m                            | XINI2618 a `mut fn` cannot be used as a value ~ call it where the \
             change belongs

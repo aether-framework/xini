@@ -589,7 +589,10 @@ public final class TypeChecker {
     private HirExpr function(@Nullable final BlockExprView block, @Nullable final ExprView line,
                              @NotNull final CheckType result, final boolean written, @NotNull final Span span) {
         this.flow.begin(FlowTyping.Owner.FUNCTION, result);
-        final Inference.Style style = written ? Inference.Style.MISMATCH : Inference.Style.RESULT;
+        // the value of a body that was not read, or that leaves early without one, does not give the result type
+        final SyntaxNode read = block != null ? block.syntax() : line != null ? line.syntax() : null;
+        final Inference.Style style = written || read != null && unfinished(read) ? Inference.Style.MISMATCH
+                : Inference.Style.RESULT;
         final Draft body;
         if (block != null) {
             body = this.check(block, result, style);
@@ -603,6 +606,22 @@ public final class TypeChecker {
         final BodyFinisher finisher = this.finisher();
         finisher.finish();
         return finisher.expression(body);
+    }
+
+    /**
+     * Reports whether a function body has a part that the parser could not read, or a {@code return} without a value.
+     *
+     * @param body the block or the expression of the body
+     * @return {@code true} if the type of the body says nothing about the result of the function
+     */
+    private static boolean unfinished(@NotNull final SyntaxNode body) {
+        for (final SyntaxNode node : body.descendants()) {
+            final XiniKind kind = XiniKind.of(node.kind());
+            if (kind == XiniKind.ERROR || kind == XiniKind.RETURN_EXPR && new ReturnExprView(node).value() == null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -908,8 +927,30 @@ public final class TypeChecker {
     @NotNull
     Draft condition(@NotNull final ExprView view) {
         final Draft draft = this.infer(view);
+        // the syntax error offers `==`; what stands in front of the `=` is no condition of its own
+        if (stoppedAtEquals(view)) {
+            return Draft.error(view.syntax().span());
+        }
         this.inference.coerce(draft, CheckType.BOOLEAN, Inference.Style.BOOLEAN);
         return draft;
+    }
+
+    /**
+     * Reports whether a condition is only the part in front of an {@code =}.
+     *
+     * @param view the condition
+     * @return {@code true} if the next token behind the expression, inside its parentheses, is {@code =}
+     */
+    private static boolean stoppedAtEquals(@NotNull final ExprView view) {
+        ExprView inner = view;
+        while (inner instanceof final ParenExprView group && group.inner() != null) {
+            inner = group.inner();
+        }
+        SyntaxToken next = inner.syntax().lastToken();
+        do {
+            next = next == null ? null : next.nextToken();
+        } while (next != null && next.kind().isTrivia());
+        return next != null && XiniKind.of(next.kind()) == XiniKind.EQUALS;
     }
 
     /**

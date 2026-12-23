@@ -2,3 +2,5 @@
 #scripts allow
 a = ${ let b = true; if b == true { 1 } else { 2 } }
 b = ${ let mut n = 1; while n==1 { n += 1; } n }
+c = ${ let n = 2; if (n == 2) { 3 } else { 4 } }
+d = ${ match 2 { x if x == 2 => 5, _ => 6 } }
