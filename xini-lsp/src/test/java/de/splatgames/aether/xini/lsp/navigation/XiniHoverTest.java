@@ -172,11 +172,18 @@ final class XiniHoverTest {
     }
 
     @Test
-    @DisplayName("empty, header-only and INI documents have no hover where no name is, at 0 and at the end")
+    @DisplayName("empty, header-only and INI documents have no hover where no name is, only the marker explains itself")
     void noHoverWithoutSite() {
         for (final String text : new String[] {"", "#xini 1\n", "#xini 1\n#scripts allow\n", "; c\n[s]\nk=v\n"}) {
             try (XiniAnalysis fixture = XiniAnalysis.open("file:///w/e.xini", text)) {
-                assertThat(hover(fixture, 0)).as(text).isNull();
+                final Hover start = hover(fixture, 0);
+                if (text.startsWith("#xini")) {
+                    assertThat(start).as(text).isNotNull();
+                    assertThat(start.contents().value()).as(text)
+                            .isEqualTo("#xini: the version of the language this file is written in");
+                } else {
+                    assertThat(start).as(text).isNull();
+                }
                 assertThat(hover(fixture, text.length())).as(text).isNull();
             }
         }

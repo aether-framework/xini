@@ -1,0 +1,11 @@
+#xini 1
+#define REGION "eu"
+#define OLD 1
+#undef OLD
+#ifdef DEBUG
+region = ${REGION}
+#endif
+#if defined(OLD)
+#ifdef DEBUG
+#endif
+#endif

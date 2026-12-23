@@ -180,13 +180,16 @@ final class ScriptSitesTest {
     }
 
     @Test
-    @DisplayName("a document without a site gives no hover and no references, at 0 and at the end")
+    @DisplayName("a document without a name has no references, and no hover but that of the marker")
     void noSiteGivesNothing() {
         final String[] texts = {"", "#xini 1\n#scripts allow\n", "#xini 1\n#scripts allow\nscript { }\n"};
         for (final String text : texts) {
             try (XiniAnalysis fixture = XiniAnalysis.open("file:///w/e.xini", text)) {
-                assertThat(hover(fixture, 0)).as(text).isNull();
+                final Hover start = hover(fixture, 0);
+                assertThat(start == null ? "" : start.contents().value()).as(text).isEqualTo(text.isEmpty() ? ""
+                        : "#xini: the version of the language this file is written in");
                 assertThat(hover(fixture, text.length())).as(text).isNull();
+                assertThat(references(fixture, 0, true)).as(text).isEmpty();
                 assertThat(references(fixture, text.length(), true)).as(text).isEmpty();
             }
         }
