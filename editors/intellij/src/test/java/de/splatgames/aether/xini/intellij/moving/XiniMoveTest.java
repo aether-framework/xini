@@ -309,6 +309,10 @@ class XiniMoveTest {
     void joinsHeader() {
         assertEquals("STAY", down("#xini 1\n\n|a = 1\n#error \"x\"\n"));
         assertEquals("STAY", up("#xini 1\n\na = 1\n|#warning \"x\"\n"));
+        assertEquals("STAY", down("#xini 1\n\n|a = 1\n#if DEV\n#error \"x\"\n#endif\n"));
+        assertEquals("STAY", up("#xini 1\n\na = 1\n|#if DEV\n#endif\n"));
+        assertEquals("#xini 1\n\n#if DEV\nb = 2\n#endif\na = 1\n",
+                down("#xini 1\n\n|a = 1\n#if DEV\nb = 2\n#endif\n"));
         assertEquals("#xini 1\n\na = 1\n#error \"x\"\nb = 2\n",
                 down("#xini 1\n\na = 1\n|b = 2\n#error \"x\"\n"));
     }

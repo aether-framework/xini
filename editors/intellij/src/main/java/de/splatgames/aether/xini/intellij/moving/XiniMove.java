@@ -309,16 +309,16 @@ final class XiniMove {
     }
 
     /**
-     * Reports whether a directive would become part of the header, which it could not leave again.
+     * Reports whether a directive or a condition without code would become part of the header, which it could not leave
+     * again.
      *
      * @param upper first unit that comes to stand below
      * @param lower unit that comes to stand above
-     * @return {@code true} for a directive that would be the first code behind the header
+     * @return {@code true} for a unit without code that would be the first one behind the header
      */
     private static boolean joinsHeader(@NotNull final XiniUnit upper, @NotNull final XiniUnit lower) {
-        final XiniKind kind = lower.node() == null ? null : XiniNodes.kindOf(lower.node());
-        return (isRegionLine(lower) || kind == XiniKind.ERROR_DIRECTIVE || kind == XiniKind.WARNING_DIRECTIVE)
-                && XiniNodes.kindOf(upper.container()) == XiniKind.ROOT_SECTION && !upper.hasCodeAbove();
+        return lower.node() != null && XiniNodes.kindOf(upper.container()) == XiniKind.ROOT_SECTION
+                && !upper.hasCodeAbove() && !XiniContents.of(lower.first(), lower.end()).code();
     }
 
     /**
