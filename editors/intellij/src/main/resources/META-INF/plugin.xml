@@ -48,6 +48,11 @@
                               implementationClass="com.intellij.spellchecker.tokenizer.SpellcheckingStrategy"/>
         <extendWordSelectionHandler
                 implementation="de.splatgames.aether.xini.intellij.moving.XiniSelectionHandler"/>
+        <basicWordSelectionFilter
+                implementation="de.splatgames.aether.xini.intellij.moving.XiniWordFilter"/>
+        <statementUpDownMover
+                implementation="de.splatgames.aether.xini.intellij.moving.XiniMover"
+                id="xini" order="first"/>
         <platform.lsp.integrationProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider"/>
         <colorSettingsPage implementation="de.splatgames.aether.xini.intellij.XiniColorSettingsPage"/>

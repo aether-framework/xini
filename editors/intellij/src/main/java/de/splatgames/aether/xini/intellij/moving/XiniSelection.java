@@ -21,12 +21,10 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Lists the steps a growing selection takes at one element.
@@ -39,19 +37,6 @@ import java.util.Map;
  * @see XiniComments
  */
 final class XiniSelection {
-
-    /**
-     * Opening token of each closing one.
-     */
-    @NotNull
-    private static final @Unmodifiable Map<XiniKind, XiniKind> OPENING = Map.of(
-            XiniKind.R_BRACKET, XiniKind.L_BRACKET,
-            XiniKind.R_PAREN, XiniKind.L_PAREN,
-            XiniKind.R_BRACE, XiniKind.L_BRACE,
-            XiniKind.GT, XiniKind.LT,
-            XiniKind.SCRIPT_CLOSE, XiniKind.SCRIPT_OPEN,
-            XiniKind.INTERPOLATION_CLOSE, XiniKind.INTERPOLATION_OPEN,
-            XiniKind.TEMPLATE_END, XiniKind.TEMPLATE_START);
 
     /**
      * Prevents instances of a class with static members only.
@@ -95,21 +80,12 @@ final class XiniSelection {
      * @param leaf leaf that may be a string
      */
     private static void addString(@NotNull final List<TextRange> ranges, @NotNull final ASTNode leaf) {
-        final XiniKind kind = XiniNodes.kindOf(leaf);
-        final int quotes;
-        if (kind == XiniKind.STRING || kind == XiniKind.RAW_STRING) {
-            quotes = 1;
-        } else if (kind == XiniKind.TEXT_BLOCK || kind == XiniKind.RAW_TEXT_BLOCK) {
-            quotes = 3;
-        } else {
+        final int quotes = XiniNodes.quotes(leaf);
+        if (quotes == 0) {
             return;
         }
-        final CharSequence text = leaf.getChars();
-        final int length = text.length();
         // A string that is still being written may lack its last quotes.
-        final boolean closed = length >= 2 * quotes
-                && text.subSequence(0, quotes).equals(text.subSequence(length - quotes, length));
-        if (closed) {
+        if (XiniNodes.isClosed(leaf)) {
             add(ranges, leaf.getStartOffset() + quotes, end(leaf) - quotes);
         }
         add(ranges, leaf.getStartOffset(), end(leaf));
@@ -124,8 +100,8 @@ final class XiniSelection {
     private static void addBrackets(@NotNull final List<TextRange> ranges, @NotNull final ASTNode node) {
         final ASTNode close = node.getLastChildNode();
         final XiniKind closing = XiniNodes.kindOf(close);
-        final XiniKind opening = closing == null ? null : OPENING.get(closing);
-        final ASTNode open = opening == null ? null : child(node, opening);
+        final XiniKind opening = closing == null ? null : XiniNodes.OPENING.get(closing);
+        final ASTNode open = opening == null ? null : XiniNodes.child(node, opening);
         if (open == null) {
             return;
         }
@@ -141,22 +117,6 @@ final class XiniSelection {
             add(ranges, first.getStartOffset(), end(last));
         }
         add(ranges, open.getStartOffset(), end(close));
-    }
-
-    /**
-     * Returns the first child of a kind.
-     *
-     * @param node composite
-     * @param kind kind of the child
-     * @return the child, or {@code null} when there is none
-     */
-    @Nullable
-    private static ASTNode child(@NotNull final ASTNode node, @NotNull final XiniKind kind) {
-        ASTNode child = node.getFirstChildNode();
-        while (child != null && XiniNodes.kindOf(child) != kind) {
-            child = child.getTreeNext();
-        }
-        return child;
     }
 
     /**

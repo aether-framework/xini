@@ -15,11 +15,15 @@
  */
 
 /**
- * Selects whole declarations of a XINI file in the editor.
+ * Selects and moves whole declarations of a XINI file in the editor.
  *
  * <p>All answers come from the tree of the file, so they are there at once, also before the language server has started
  * and in the texts of the XINI library. {@code XiniNodes} walks the tree, {@code XiniComments} says which comments
  * belong together and to which declaration, and {@code XiniSelection} lists the steps of a growing selection.
  * {@link de.splatgames.aether.xini.intellij.moving.XiniSelectionHandler} hands them to the platform.
+ *
+ * <p>{@code XiniUnit} finds what moves as a whole, {@code XiniContents} says what a part of a file contains, and
+ * {@code XiniMove} decides which lines change places. {@link de.splatgames.aether.xini.intellij.moving.XiniMover} hands
+ * the lines to the platform.
  */
 package de.splatgames.aether.xini.intellij.moving;

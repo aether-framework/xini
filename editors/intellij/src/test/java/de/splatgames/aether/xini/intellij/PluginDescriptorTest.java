@@ -143,6 +143,8 @@ class PluginDescriptorTest {
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
             "lang.foldingBuilder, implementationClass, XiniLibraryFolding",
             "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
+            "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
+            "statementUpDownMover, implementation, moving.XiniMover",
             "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
     @DisplayName("the library extensions name their classes")
     void libraryExtensions(final String tag, final String attribute, final String type) throws Exception {

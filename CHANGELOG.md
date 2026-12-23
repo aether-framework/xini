@@ -46,6 +46,9 @@ change what is marked experimental; each such change is listed here with the ste
   navigation still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole
   function, key or section, and then takes the comments above it. It works before the language server has started.
+- *Move Statement Up* and *Move Statement Down* in IntelliJ IDEA move a whole key, section, function or statement with
+  its comments and attributes. Nothing happens where the move would change what the file means, so a key never leaves
+  its section; *Move Line Up* and *Move Line Down* still take a line over a header.
 
 📝 **Language**
 

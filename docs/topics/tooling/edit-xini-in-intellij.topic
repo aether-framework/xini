@@ -82,6 +82,11 @@
         <p><shortcut>Ctrl+W</shortcut> extends the selection step by step: from a name over the expression, the statement
             and the block to the whole function, then the function with its comments, the section and the file.
             <shortcut>Ctrl+Shift+W</shortcut> takes the steps back.</p>
+        <p><shortcut>Ctrl+Shift+Down</shortcut> and <shortcut>Ctrl+Shift+Up</shortcut> move the key, section, function or
+            statement at the caret past its neighbour, together with its comments and attributes. At the end of a
+            section a key stays where it is, because it would get another path in the next one. To move it there, use
+            <shortcut>Shift+Alt+Down</shortcut>, which moves the line without looking at sections. In a part of the file
+            with a syntax error, both move the line.</p>
         <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">

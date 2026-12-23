@@ -41,8 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Verifies the steps in which a selection grows.
  *
- * <p>The steps are taken as the platform takes them: the smallest range of the elements around the caret that holds more
- * than the selection. The step to a single word is the platform's own and is missing here.
+ * <p>The steps are taken as the platform takes them: the smallest range of the elements around the caret that holds
+ * more than the selection. The step to a single word needs an editor and is missing here.
  *
  * @author Erik Pförtner
  * @since 0.2.0

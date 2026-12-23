@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.intellij.moving;
 
 import com.intellij.codeInsight.editorActions.ExtendWordSelectionHandlerBase;
+import com.intellij.codeInsight.editorActions.SelectWordUtil;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
@@ -25,13 +26,15 @@ import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tells the platform how <em>Extend Selection</em> and <em>Shrink Selection</em> walk through a XINI file.
  *
  * <p>The steps follow the tree: a name, the expression around it, the statement, the block, the function, the function
- * with its comment, the section and the file. The platform calls the handler on the thread of the user interface, once
+ * with its comment, the section and the file. The words come from here too, as {@link XiniWordFilter} turns off the
+ * platform's own, which add whole lines. The platform calls the handler on the thread of the user interface, once
  * for each element around the caret. An instance has no state.
  *
  * @author Erik Pförtner
@@ -53,6 +56,16 @@ public final class XiniSelectionHandler extends ExtendWordSelectionHandlerBase {
      */
     @Override
     public boolean canSelect(@NotNull final PsiElement element) {
+        return isXini(element);
+    }
+
+    /**
+     * Reports whether an element belongs to a XINI file.
+     *
+     * @param element element of any file
+     * @return {@code true} for each element of a XINI file
+     */
+    static boolean isXini(@NotNull final PsiElement element) {
         final PsiFile file = element.getContainingFile();
         return file != null && file.getLanguage() == XiniPsiLanguage.INSTANCE;
     }
@@ -64,7 +77,7 @@ public final class XiniSelectionHandler extends ExtendWordSelectionHandlerBase {
      * @param text text of the editor
      * @param cursorOffset offset of the caret
      * @param editor editor with the caret
-     * @return ranges that each hold the ones before; none for white space
+     * @return the words at the caret for a leaf, and the ranges of the tree
      */
     @Override
     @NotNull
@@ -72,6 +85,10 @@ public final class XiniSelectionHandler extends ExtendWordSelectionHandlerBase {
                                                 @NotNull final CharSequence text,
                                                 final int cursorOffset,
                                                 @NotNull final Editor editor) {
-        return XiniSelection.of(element);
+        final List<TextRange> ranges = new ArrayList<>(XiniSelection.of(element));
+        if (element.getFirstChild() == null) {
+            SelectWordUtil.addWordSelection(editor.getSettings().isCamelWords(), text, cursorOffset, ranges);
+        }
+        return ranges;
     }
 }
