@@ -125,7 +125,7 @@ public class CodeActionBenchmark {
         /**
          * Lines of the document.
          */
-        @Param({"5000", "10000"})
+        @Param({"2000", "5000", "10000"})
         public int lines = 5_000;
 
         /**

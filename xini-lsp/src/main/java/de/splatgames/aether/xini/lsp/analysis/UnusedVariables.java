@@ -24,7 +24,6 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirStmt;
-import de.splatgames.aether.xini.script.hir.LocalId;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
@@ -34,20 +33,21 @@ import de.splatgames.aether.xini.syntax.view.script.statement.LetStmtView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 
 /**
  * Makes the changes that remove unused variables, for {@link UnusedNames}.
  *
- * <p>Only a variable that a {@code let} declares alone is removed. When its value can do more than be computed, such as
- * fail or write a message, only the name goes and the value stays as a statement. There is no change where the rest of
- * the file could need the variable: something assigns it, or its value decides the type of another variable.
+ * <p>Only a variable that a {@code let} declares alone is removed. Its value goes with it only when nothing can happen
+ * while it is computed: literals, plain names, closures, and lists, tuples and structures of these. Anything else can
+ * fail or do something, so only the name goes and the value stays as a statement. There is no change where something
+ * assigns the variable. Whether the rest of the file still means the same is not known here; see {@link RemovalProof}.
  *
  * <h2>Thread safety</h2>
  * An instance serves one call on one thread.
@@ -58,18 +58,17 @@ import java.util.regex.Pattern;
 final class UnusedVariables {
 
     /**
-     * Something in a value whose type can depend on what is done with the variable.
-     */
-    @NotNull
-    private static final Pattern OPEN_TYPE =
-            Pattern.compile("\\bNone\\b|\\bOk\\b|\\bErr\\b|\\[\\s*]|\\{\\s*}|\\||[0-9_]{10}");
-
-    /**
      * What has a block of its own, whose braces are never a map.
      */
     @NotNull
     private static final Set<SyntaxKind> BODIES = Set.of(XiniKind.FN_DECL.kind(), XiniKind.IF_ARM.kind(),
             XiniKind.WHILE_EXPR.kind(), XiniKind.FOR_EXPR.kind(), XiniKind.LOOP_EXPR.kind());
+
+    /**
+     * What begins an expression that ends with a block.
+     */
+    @NotNull
+    private static final Set<String> BLOCK_STARTS = Set.of("{", "if", "match", "for", "while", "loop");
 
     /**
      * The text of the file.
@@ -88,12 +87,6 @@ final class UnusedVariables {
      */
     @NotNull
     private final Map<Integer, HirStmt.Let> lets;
-
-    /**
-     * The {@code let} statements by their variable.
-     */
-    @NotNull
-    private final Map<LocalId, HirStmt.Let> byLocal = new HashMap<>();
 
     /**
      * The places of the names in expressions, by name.
@@ -121,7 +114,6 @@ final class UnusedVariables {
         this.tree = tree;
         this.lets = lets;
         this.poll = poll;
-        lets.values().forEach(let -> this.byLocal.put(let.local(), let));
         for (final SyntaxToken token : tree.descendantTokens()) {
             poll.run();
             final SyntaxNode parent = token.parent();
@@ -154,13 +146,13 @@ final class UnusedVariables {
             return null;
         }
         final BodyUses value = BodyUses.of(checked.value(), new HashSet<>(), new HashMap<>(), this.poll);
-        if (value.hasError() || this.decidesType(value)) {
+        if (value.hasError()) {
             return null;
         }
         final String title = " `" + ScriptIdentifiers.normalize(name.text()) + "`";
-        if (value.acts()) {
+        if (!this.isPlain(checked.value())) {
             return TextFixes.likely("Remove only the name" + title + ", its value still runs",
-                    this.unnamed(statement, name, checked.value()));
+                    this.unnamed(statement, name, checked.value()).toArray(TextEdit[]::new));
         }
         if (!isSpare(statement, block)) {
             return null;
@@ -185,27 +177,49 @@ final class UnusedVariables {
     }
 
     /**
-     * Reports whether the type of another variable can come from the use in a value.
+     * Reports whether nothing can happen while a value is computed.
      *
-     * @param value what the value uses
-     * @return whether it can
+     * @param value the checked value
+     * @return whether it is made of literals, names and closures only
      */
-    private boolean decidesType(@NotNull final BodyUses value) {
-        for (final LocalId local : value.read()) {
+    private boolean isPlain(@NotNull final HirExpr value) {
+        final ArrayDeque<HirExpr> open = new ArrayDeque<>(List.of(value));
+        while (!open.isEmpty()) {
             this.poll.run();
-            final HirStmt.Let let = this.byLocal.get(local);
-            if (let == null) {
-                continue;
-            }
-            final SyntaxToken word = this.tree.tokenAtOffset(let.span().start()).right();
-            final SyntaxNode statement = word == null ? null : word.parent();
-            if (statement == null || !statement.kind().equals(XiniKind.LET_STMT.kind())
-                    || new LetStmtView(statement).type() == null
-                    && OPEN_TYPE.matcher(statement.text()).find()) {
-                return true;
+            switch (open.pop()) {
+                case final HirExpr.Literal _, final HirExpr.Unit _, final HirExpr.Local _,
+                        final HirExpr.FunctionValue _, final HirExpr.Closure _ -> {
+                    // the body of a closure runs only when somebody calls it
+                }
+                case final HirExpr.Unary unary when unary.operand() instanceof HirExpr.Literal -> {
+                    // the checker has refused a literal without an opposite
+                }
+                case final HirExpr.ListOf list -> list.elements().forEach(open::push);
+                case final HirExpr.TupleOf tuple -> tuple.elements().forEach(open::push);
+                case final HirExpr.MapOf map when map.entries().size() <= 1 -> map.entries().forEach(entry -> {
+                    // two entries can have the same key, which fails
+                    open.push(entry.key());
+                    open.push(entry.value());
+                });
+                case final HirExpr.OptionalOf optional -> {
+                    if (optional.value() != null) {
+                        open.push(optional.value());
+                    }
+                }
+                case final HirExpr.ResultOf result -> open.push(result.value());
+                case final HirExpr.StructOf struct -> {
+                    struct.fields().forEach(field -> open.push(field.value()));
+                    if (struct.base() != null) {
+                        open.push(struct.base());
+                    }
+                }
+                case final HirExpr.VariantOf variant -> variant.fields().forEach(field -> open.push(field.value()));
+                default -> {
+                    return false;
+                }
             }
         }
-        return false;
+        return true;
     }
 
     /**
@@ -217,10 +231,10 @@ final class UnusedVariables {
      * @param statement the {@code let} statement
      * @param name the name in it
      * @param value the checked value
-     * @return the edit
+     * @return the edits
      */
     @NotNull
-    private TextEdit unnamed(@NotNull final SyntaxNode statement, @NotNull final SyntaxToken name,
+    private List<TextEdit> unnamed(@NotNull final SyntaxNode statement, @NotNull final SyntaxToken name,
                              @NotNull final HirExpr value) {
         final LetStmtView let = new LetStmtView(statement);
         final int start = statement.span().start();
@@ -228,17 +242,52 @@ final class UnusedVariables {
         final CheckType.Form form = value.type().form();
         if (let.type() == null && written != null && (form == CheckType.Form.UNIT || form == CheckType.Form.NEVER)
                 && (written.kind().equals(XiniKind.CALL_EXPR.kind())
-                || written.kind().equals(XiniKind.METHOD_CALL_EXPR.kind()))) {
+                || written.kind().equals(XiniKind.METHOD_CALL_EXPR.kind())) && !startsWithBlock(written)) {
             final String front = this.text.substring(start, written.span().start());
             if (!front.contains("//") && !front.contains("/*")) {
-                return TextEdit.replace(Span.of(name.span().unit(), start, written.span().start()), "");
+                return List.of(TextEdit.replace(Span.of(name.span().unit(), start, written.span().start()), ""));
             }
         }
-        final SyntaxToken before = name.previousToken();
-        final boolean mutable = let.isMutable() && before != null
-                && this.text.substring(before.span().end(), name.span().start()).isBlank();
-        return TextEdit.replace(mutable ? Span.of(name.span().unit(), before.span().start(), name.span().end())
-                : name.span(), "_");
+        final SyntaxToken mutable = let.isMutable() ? wordBefore(name) : null;
+        if (mutable == null) {
+            return List.of(TextEdit.replace(name.span(), "_"));
+        }
+        int end = mutable.span().end();
+        while (end < name.span().start() && Character.isWhitespace(this.text.charAt(end))) {
+            end++;
+        }
+        final int first = mutable.span().start();
+        return end == name.span().start()
+                ? List.of(TextEdit.replace(Span.of(name.span().unit(), first, name.span().end()), "_"))
+                : List.of(TextEdit.replace(Span.of(name.span().unit(), first, end), ""),
+                        TextEdit.replace(name.span(), "_"));
+    }
+
+    /**
+     * Finds the word {@code mut} in front of a name, with comments between them or not.
+     *
+     * @param name the name
+     * @return the word, or {@code null} when another one stands there
+     */
+    @Nullable
+    private static SyntaxToken wordBefore(@NotNull final SyntaxToken name) {
+        SyntaxToken before = name.previousToken();
+        while (before != null && (before.text().isEmpty()
+                || !Character.isUnicodeIdentifierStart(before.text().codePointAt(0)))) {
+            before = before.previousToken();
+        }
+        return before != null && before.text().equals("mut") ? before : null;
+    }
+
+    /**
+     * Reports whether an expression begins with something that would be a statement of its own at the start of a line.
+     *
+     * @param expression the expression
+     * @return whether its first word has a block, or its first sign opens one
+     */
+    private static boolean startsWithBlock(@NotNull final SyntaxNode expression) {
+        final SyntaxToken first = expression.firstToken();
+        return first == null || BLOCK_STARTS.contains(first.text());
     }
 
     /**

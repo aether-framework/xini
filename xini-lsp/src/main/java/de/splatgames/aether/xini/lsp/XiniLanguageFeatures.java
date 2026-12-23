@@ -17,8 +17,10 @@
 package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.ModeTable;
+import de.splatgames.aether.xini.lsp.analysis.UnusedNameActions;
 import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.analysis.XiniQuickFixes;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
@@ -41,6 +43,7 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Registers the editor features shared by XINI and INI editor documents.
@@ -186,6 +189,7 @@ public final class XiniLanguageFeatures {
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
                 .quickFixes(XiniQuickFixes.INSTANCE)
+                .codeActions(UnusedNameActions.INSTANCE, Set.of(CodeActionKind.QUICK_FIX))
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }

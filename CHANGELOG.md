@@ -39,9 +39,10 @@ change what is marked experimental; each such change is listed here with the ste
   not offer, applies exactly these. A missing arm is added with `todo()`, which stops the script until you write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
   never does so on its own, and the host still decides.
 - *Remove …* at a grey name takes away the variable, function, method, constant or type that nothing uses, with its
-  documentation and its attributes. Where the value of a variable calls something that may act or fail, only the name
-  goes and the call stays, and the title says so. A parameter and a `pub` item are never removed, and *Apply all safe
-  fixes* leaves all of these to you.
+  documentation and its attributes. Where the value of a variable can fail or do something, as a call, a calculation or
+  a list element can, only the name goes and the value stays, and the title says so. The editor first checks the file
+  without the name and offers the removal only when that brings no new message and changes no type, in files of up to
+  4,000 lines. A parameter and a `pub` item are never removed, and *Apply all safe fixes* leaves all of these to you.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE

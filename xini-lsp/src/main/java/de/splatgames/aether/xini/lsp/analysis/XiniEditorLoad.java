@@ -30,7 +30,10 @@ import de.splatgames.aether.nodes.source.SourceLimitException;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
+import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
@@ -371,6 +374,57 @@ public final class XiniEditorLoad implements AutoCloseable {
             return null;
         }
         return new Span(host.id(), file.start(), file.end());
+    }
+
+    /**
+     * Continues with another text of the document, without a change in the editor.
+     *
+     * <p>Only what depends on the text is computed again. Spans and trees taken from the load before belong to the text
+     * before. The next load of the document has the text of the editor again.
+     *
+     * @param text the text
+     * @return {@code false} when the load cannot go on and is empty from now on
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws IllegalStateException if the load is empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean replaceText(@NotNull final String text) {
+        final ResourceId changed = this.rootFile().resource();
+        final ResourceResolver host = this.context.resolver();
+        final SourceText replacement = SourceText.of(this.context.text().name(), Objects.requireNonNull(text, "text"));
+        this.state.detach();
+        this.graph = null;
+        this.hostUnits.clear();
+        return this.state.attach(this.context, new ResourceResolver() {
+
+            /**
+             * Resolves a path like the host.
+             *
+             * @param request the requested path
+             * @param base the including file, or {@code null} for a root
+             * @return the answer of the host
+             */
+            @NotNull
+            @Override
+            public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
+                return host.resolve(request, base);
+            }
+
+            /**
+             * Reads a file like the host, but for the changed one.
+             *
+             * @param resource the file
+             * @param cancellation the token of the read
+             * @return the text
+             */
+            @NotNull
+            @Override
+            public LoadResult load(@NotNull final ResourceId resource, @NotNull final Cancellation cancellation) {
+                final LoadResult read = host.load(resource, cancellation);
+                return resource.equals(changed) && read instanceof final LoadResult.Loaded loaded
+                        ? new LoadResult.Loaded(replacement, loaded.charset(), loaded.replacedMalformedInput()) : read;
+            }
+        });
     }
 
     /**
