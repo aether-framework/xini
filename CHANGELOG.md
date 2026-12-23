@@ -72,6 +72,9 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA highlights the name at the caret wherever the file uses it.
 - IntelliJ IDEA colours keys, sections, values, comments and keywords as soon as a file opens and while you type, also
   without the language server. The server adds the colours of names in scripts, types and units.
+- IntelliJ IDEA shows an icon beside a key that overrides an entry of another place and beside a key that is overridden,
+  from all files of the project. A click opens the other place, or a list when there are several. The icons can be
+  switched off under *Settings | Editor | General | Gutter Icons*.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 

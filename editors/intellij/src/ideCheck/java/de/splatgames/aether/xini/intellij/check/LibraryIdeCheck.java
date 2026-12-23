@@ -373,11 +373,14 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final StructureChecks structure = new StructureChecks(this);
         structure.check(project, xini);
         new ColourChecks(this).check(project, xini);
+        final OverrideChecks overrides = new OverrideChecks(this);
+        overrides.check(project, xini);
         this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
         // Stops the server of the project, so nothing that needs it may follow.
         structure.checkWithoutServer(project);
+        overrides.checkWithoutServer(project, xini);
 
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
         final Path late = Files.writeString(plain.resolve("late.xini"), APP);
@@ -1481,7 +1484,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return the editor
      */
     @NotNull
-    private static Editor openEditor(@NotNull final Project project, @NotNull final VirtualFile file) {
+    static Editor openEditor(@NotNull final Project project, @NotNull final VirtualFile file) {
         final Editor[] editor = new Editor[1];
         ApplicationManager.getApplication().invokeAndWait(() -> editor[0] = FileEditorManager.getInstance(project)
                 .openTextEditor(new OpenFileDescriptor(project, file), true));

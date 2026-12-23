@@ -134,6 +134,7 @@ class PluginDescriptorTest {
 
     @ParameterizedTest
     @CsvSource({"additionalLibraryRootsProvider, implementation, XiniLibraryRootsProvider",
+            "codeInsight.lineMarkerProvider, implementationClass, overrides.XiniOverridesMarkers",
             "postStartupActivity, implementation, XiniLibraryPresence$Search",
             "lang.syntaxHighlighterFactory, implementationClass, XiniHighlighterFactory",
             "lang.parserDefinition, implementationClass, lang.XiniParserDefinition",
@@ -197,7 +198,7 @@ class PluginDescriptorTest {
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
                 "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
-                "lang.quoteHandler", "enterBetweenBracesDelegate")) {
+                "lang.quoteHandler", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }
         assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());

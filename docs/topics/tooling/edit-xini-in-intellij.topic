@@ -76,6 +76,11 @@
             scripts. A key or section in an <code>#if</code> group shows the condition in gray behind its name, also
             when the condition does not hold. The breadcrumbs show the path to the caret, and the headers of the section and
             the function you scroll through stay at the top of the editor.</p>
+        <p>An icon beside a key shows that it overrides an entry of another place, such as an included file, and another
+            icon that it is overridden. Click it to open the other place, or to choose from a list when there are several. The
+            icons need the language server and appear about a second after your last change. To hide them, clear
+            <control>Overriding or overridden key</control> under
+            <control>Settings | Editor | General | Gutter Icons</control>.</p>
         <p>Sections, scripts with their functions, their blocks and their types, values over several lines, <code>#if</code> branches and
             runs of includes fold. <code>#region</code> folds too, but does not appear in the structure.</p>
         <p>The IDE can show the <code>///</code> comments in scripts as formatted text, as it does for Java. In a file

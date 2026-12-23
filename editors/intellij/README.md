@@ -132,6 +132,13 @@ The structure view, the breadcrumbs, the sticky lines and the folds come from th
 they also cover the functions in scripts and work before the server has started. The plugin turns the server's document
 symbols and folding ranges off, so no part appears twice.
 
+Icons in the gutter mark the keys that override an entry of another place and those that are overridden, like the icons
+of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`, which
+`XiniOverridesServer` declares. It is the only class of the plugin that names the types with which the IDE speaks the
+protocol: the platform takes such an interface in no other form, and `PluginSourcesTest` keeps them out of every other
+class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a pause of 0.7
+seconds, however many keys were pressed. Until the next answer the icons move with their lines.
+
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
 file. In a project with a XINI file, the library modules are listed under **External Libraries**.
