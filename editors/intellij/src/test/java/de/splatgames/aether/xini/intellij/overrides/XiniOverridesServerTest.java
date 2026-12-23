@@ -16,115 +16,148 @@
 
 package de.splatgames.aether.xini.intellij.overrides;
 
-import org.eclipse.lsp4j.jsonrpc.json.MessageJsonHandler;
-import org.eclipse.lsp4j.jsonrpc.messages.RequestMessage;
-import org.eclipse.lsp4j.jsonrpc.messages.ResponseMessage;
-import org.eclipse.lsp4j.jsonrpc.services.ServiceEndpoints;
-import org.eclipse.lsp4j.TextDocumentIdentifier;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Tests the request as text, through the library the platform reads it with.
+ * Tests what the plugin takes from an answer about overridden keys.
+ *
+ * <p>The answers are filled as the platform fills them from JSON: a part the server leaves out is {@code null}.
  *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@DisplayName("The request for overridden keys")
+@DisplayName("The answer about overridden keys")
 class XiniOverridesServerTest {
 
-    /**
-     * Name of the request.
-     */
-    @NotNull
-    private static final String METHOD = "xini/keyOverrides";
-
-    /**
-     * Reads and writes messages as the connection of the platform does.
-     */
-    @NotNull
-    private final MessageJsonHandler json =
-            new MessageJsonHandler(ServiceEndpoints.getSupportedMethods(XiniOverridesServer.class));
-
     @Test
-    @DisplayName("names the document")
-    void namesTheDocument() {
-        final RequestMessage request = new RequestMessage();
-        request.setId("1");
-        request.setMethod(METHOD);
-        request.setParams(new XiniOverridesServer.Params(new TextDocumentIdentifier("file:///app.xini")));
-
-        assertEquals("{\"jsonrpc\":\"2.0\",\"id\":\"1\",\"method\":\"xini/keyOverrides\","
-                + "\"params\":{\"textDocument\":{\"uri\":\"file:///app.xini\"}}}", this.json.serialize(request));
-    }
-
-    @Test
-    @DisplayName("reads keys and places in the order of the server")
+    @DisplayName("keeps keys and places in the order of the server")
     void readsAnAnswer() {
+        final XiniOverridesServer.Answer answer = answer(true, key("db.port", range(3, 9, 3, 13),
+                List.of(location("file:///z.xini", range(2, 0, 2, 4)), location("file:///a.xini", range(5, 1, 5, 5))),
+                List.of(location("file:///app.xini", range(7, 2, 7, 6)))));
+
         assertEquals(new KeyOverrides(true, List.of(new KeyOverrides.Key("db.port", new KeyOverrides.Place(3, 9, 3, 13),
-                        List.of(new KeyOverrides.Target("file:///z.xini", 2, 0),
-                                new KeyOverrides.Target("file:///a.xini", 5, 1)),
-                        List.of(new KeyOverrides.Target("file:///app.xini", 7, 2))))),
-                this.read("""
-                        {"complete": true, "keys": [{"name": "db.port",
-                         "range": {"start": {"line": 3, "character": 9}, "end": {"line": 3, "character": 13}},
-                         "overrides": [
-                          {"uri": "file:///z.xini",
-                           "range": {"start": {"line": 2, "character": 0}, "end": {"line": 2, "character": 4}}},
-                          {"uri": "file:///a.xini",
-                           "range": {"start": {"line": 5, "character": 1}, "end": {"line": 5, "character": 5}}}],
-                         "overriddenBy": [
-                          {"uri": "file:///app.xini",
-                           "range": {"start": {"line": 7, "character": 2}, "end": {"line": 7, "character": 6}}}]}]}
-                        """));
+                List.of(new KeyOverrides.Target("file:///z.xini", 2, 0),
+                        new KeyOverrides.Target("file:///a.xini", 5, 1)),
+                List.of(new KeyOverrides.Target("file:///app.xini", 7, 2))))), answer.read());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{}", "{\"keys\": null}", "{\"complete\": false, \"keys\": []}", "{\"keys\": [null, {}]}",
-            "{\"keys\": [{\"name\": \"a\"}]}", "{\"keys\": [{\"name\": \"a\", \"range\": {}}]}",
-            "{\"keys\": [{\"range\": {\"start\": {\"line\": 0, \"character\": 0}, "
-                    + "\"end\": {\"line\": 0, \"character\": 1}}}]}",
-            "{\"keys\": [{\"name\": \"a\", \"range\": {\"start\": {\"line\": -1, \"character\": 0}, "
-                    + "\"end\": {\"line\": 0, \"character\": 1}}}]}"})
-    @DisplayName("takes an answer without a usable key as empty and not complete")
-    void takesUnusableAnswersAsEmpty(final String text) {
-        assertEquals(new KeyOverrides(false, List.of()), this.read(text));
+    @MethodSource("unusable")
+    @DisplayName("is empty and not complete without a usable key")
+    void takesUnusableAnswersAsEmpty(@NotNull final XiniOverridesServer.Answer answer) {
+        assertEquals(new KeyOverrides(false, List.of()), answer.read());
     }
 
     @Test
     @DisplayName("skips places that lead nowhere and keeps the others")
     void skipsUnusablePlaces() {
+        final XiniOverridesServer.Answer answer = answer(true, key("a", range(0, 0, 0, 1),
+                Arrays.asList(null, location("file:///x.xini", null), location(null, range(1, 2, 1, 3)),
+                        location("file:///b.xini", range(1, 2, 1, 3))), null));
+
         assertEquals(new KeyOverrides(true, List.of(new KeyOverrides.Key("a", new KeyOverrides.Place(0, 0, 0, 1),
-                        List.of(new KeyOverrides.Target("file:///b.xini", 1, 2)), List.of()))),
-                this.read("""
-                        {"complete": true, "keys": [{"name": "a",
-                         "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}},
-                         "overrides": [null, {"uri": "file:///x.xini"},
-                          {"range": {"start": {"line": 1, "character": 2}, "end": {"line": 1, "character": 3}}},
-                          {"uri": "file:///b.xini",
-                           "range": {"start": {"line": 1, "character": 2}, "end": {"line": 1, "character": 3}}}],
-                         "overriddenBy": null}]}
-                        """));
+                List.of(new KeyOverrides.Target("file:///b.xini", 1, 2)), List.of()))), answer.read());
     }
 
     /**
-     * Reads an answer as the platform does.
+     * Returns answers in which no key can be used.
      *
-     * @param result answer as JSON
-     * @return the answer in the types of the plugin
+     * @return the answers
      */
     @NotNull
-    private KeyOverrides read(@NotNull final String result) {
-        this.json.setMethodProvider(id -> METHOD);
-        final ResponseMessage message = (ResponseMessage) this.json.parseMessage(
-                "{\"jsonrpc\": \"2.0\", \"id\": \"1\", \"result\": " + result + "}");
-        return ((XiniOverridesServer.Answer) message.getResult()).read();
+    static Stream<XiniOverridesServer.Answer> unusable() {
+        return Stream.of(new XiniOverridesServer.Answer(), answer(false),
+                answer(false, null, key(null, null, null, null)), answer(false, key("a", null, null, null)),
+                answer(false, key("a", new XiniOverridesServer.Range(), null, null)),
+                answer(false, key(null, range(0, 0, 0, 1), null, null)),
+                answer(false, key("a", range(-1, 0, 0, 1), null, null)));
+    }
+
+    /**
+     * Fills an answer.
+     *
+     * @param complete whether the server has read every file
+     * @param keys its keys
+     * @return the answer
+     */
+    @NotNull
+    private static XiniOverridesServer.Answer answer(final boolean complete,
+                                                     @Nullable final XiniOverridesServer.Key... keys) {
+        final XiniOverridesServer.Answer answer = new XiniOverridesServer.Answer();
+        answer.complete = complete;
+        answer.keys = Arrays.asList(keys);
+        return answer;
+    }
+
+    /**
+     * Fills a key.
+     *
+     * @param name its name
+     * @param range its place
+     * @param overrides places it overrides
+     * @param overriddenBy places that override it
+     * @return the key
+     */
+    @NotNull
+    private static XiniOverridesServer.Key key(@Nullable final String name,
+                                               @Nullable final XiniOverridesServer.Range range,
+                                               @Nullable final List<XiniOverridesServer.Location> overrides,
+                                               @Nullable final List<XiniOverridesServer.Location> overriddenBy) {
+        final XiniOverridesServer.Key key = new XiniOverridesServer.Key();
+        key.name = name;
+        key.range = range;
+        key.overrides = overrides;
+        key.overriddenBy = overriddenBy;
+        return key;
+    }
+
+    /**
+     * Fills a place.
+     *
+     * @param uri address of the file
+     * @param range part of the file
+     * @return the place
+     */
+    @NotNull
+    private static XiniOverridesServer.Location location(@Nullable final String uri,
+                                                         @Nullable final XiniOverridesServer.Range range) {
+        final XiniOverridesServer.Location location = new XiniOverridesServer.Location();
+        location.uri = uri;
+        location.range = range;
+        return location;
+    }
+
+    /**
+     * Fills a range.
+     *
+     * @param line line of its start
+     * @param character character of its start
+     * @param endLine line of its end
+     * @param endCharacter character of its end
+     * @return the range
+     */
+    @NotNull
+    private static XiniOverridesServer.Range range(final int line, final int character, final int endLine,
+                                                   final int endCharacter) {
+        final XiniOverridesServer.Range range = new XiniOverridesServer.Range();
+        range.start = new XiniOverridesServer.Position();
+        range.start.line = line;
+        range.start.character = character;
+        range.end = new XiniOverridesServer.Position();
+        range.end.line = endLine;
+        range.end.character = endCharacter;
+        return range;
     }
 }

@@ -42,6 +42,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -120,6 +121,23 @@ class BannedDependencyTest {
      * Java or Kotlin import declaration used by editor-source checks.
      */
     private static final Pattern EDITOR_IMPORT = Pattern.compile("^\\s*import\\s+(?:static\\s+)?([\\w.]+)");
+
+    /**
+     * The one source that may import types of a banned library.
+     *
+     * <p>The IntelliJ Platform talks to a language server through an interface of LSP4J, so a request of our own needs
+     * these types of it.
+     */
+    private static final String SERVER_INTERFACE = "editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/"
+            + "overrides/XiniOverridesServer.java";
+
+    /**
+     * Types that {@link #SERVER_INTERFACE} may import, by their full names.
+     */
+    private static final Set<String> SERVER_INTERFACE_TYPES = Set.of(
+            "org.eclipse.lsp4j.TextDocumentIdentifier",
+            "org.eclipse.lsp4j.jsonrpc.services.JsonRequest",
+            "org.eclipse.lsp4j.services.LanguageServer");
 
     /**
      * Report for the real repository, initialized before test methods run.
@@ -341,10 +359,11 @@ class BannedDependencyTest {
             final String name = candidate.getFileName().toString();
             return name.endsWith(".java") || name.endsWith(".kt");
         })) {
+            final boolean serverInterface = SERVER_INTERFACE.equals(repository.relative(file));
             final List<String> lines = readLines(file);
             for (int index = 0; index < lines.size(); index++) {
                 final Matcher matcher = EDITOR_IMPORT.matcher(lines.get(index));
-                if (matcher.find()) {
+                if (matcher.find() && !(serverInterface && SERVER_INTERFACE_TYPES.contains(matcher.group(1)))) {
                     final String packageName = JavaNames.packageOf(matcher.group(1));
                     final String message = importViolation(packageName, "editors/intellij");
                     if (message != null) {
@@ -758,6 +777,65 @@ class BannedDependencyTest {
 
             assertThat(scan(repository).editorBuilds()).containsExactly(
                     "editors/intellij/build.gradle.kts:3: org.eclipse.lsp4j is banned (LSP4J)");
+        }
+
+        @Test
+        @DisplayName("accepts three LSP4J types in the server interface of the IntelliJ plugin")
+        void acceptsTheServerInterface() {
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("xini-examples")
+                    .file("editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/overrides/"
+                            + "XiniOverridesServer.java", """
+                            package de.splatgames.aether.xini.intellij.overrides;
+                            import org.eclipse.lsp4j.TextDocumentIdentifier;
+                            import org.eclipse.lsp4j.jsonrpc.services.JsonRequest;
+                            import org.eclipse.lsp4j.services.LanguageServer;
+                            """)
+                    .build();
+
+            assertThat(scan(repository).editorBuilds()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("rejects every other banned import in the server interface")
+        void rejectsOtherTypesInTheServerInterface() {
+            final String path = "editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/overrides/"
+                    + "XiniOverridesServer.java";
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("xini-examples")
+                    .file(path, """
+                            package de.splatgames.aether.xini.intellij.overrides;
+                            import org.eclipse.lsp4j.*;
+                            import org.eclipse.lsp4j.CompletionItem;
+                            import com.google.gson.Gson;
+                            """)
+                    .build();
+
+            assertThat(scan(repository).editorBuilds()).containsExactly(
+                    path + ":2: org.eclipse.lsp4j belongs to the banned library LSP4J",
+                    path + ":3: org.eclipse.lsp4j belongs to the banned library LSP4J",
+                    path + ":4: com.google.gson belongs to the banned library Gson");
+        }
+
+        @Test
+        @DisplayName("rejects the types of the server interface in every other source of the plugin")
+        void rejectsASecondFile() {
+            final String second = "editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/overrides/"
+                    + "Second.java";
+            final String namesake = "editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/"
+                    + "XiniOverridesServer.java";
+            final String test = "editors/intellij/src/test/java/de/splatgames/aether/xini/intellij/overrides/"
+                    + "XiniOverridesServerTest.java";
+            final String text = "import org.eclipse.lsp4j.services.LanguageServer;\n";
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("xini-examples")
+                    .file(second, text).file(namesake, text).file(test, text)
+                    .build();
+
+            assertThat(scan(repository).editorBuilds()).containsExactlyInAnyOrder(
+                    second + ":1: org.eclipse.lsp4j.services belongs to the banned library LSP4J",
+                    namesake + ":1: org.eclipse.lsp4j.services belongs to the banned library LSP4J",
+                    test + ":1: org.eclipse.lsp4j.services belongs to the banned library LSP4J");
         }
     }
 }
