@@ -45,7 +45,7 @@ import java.util.regex.Pattern;
  *
  * <p>Every place of the name is collected first, in open and in closed files. A place whose meaning cannot be told, a
  * file that cannot be read and a new name that would change what something means refuse the rename, with the place that
- * is in the way. {@link RenameProof} decides the last question by loading the changed texts.
+ * is in the way. The changed texts are loaded to decide the last question.
  *
  * <p>Functions, constants, types, their fields, variants and methods, quantity types and units, names from {@code use}
  * and the locals of a script can be renamed. What the application or the standard library declares cannot.

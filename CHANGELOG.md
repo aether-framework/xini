@@ -38,6 +38,10 @@ change what is marked experimental; each such change is listed here with the ste
   it, there is no fix. A fix whose result is certain is preferred, and *Apply all safe fixes*, which IntelliJ IDEA does
   not offer, applies exactly these. A missing arm is added with `todo()`, which stops the script until you write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
   never does so on its own, and the host still decides.
+- *Rename* changes a function, constant, type, field, variant, method, parameter or local of a script, a quantity type or
+  a unit in every file of the workspace that reads it, closed files included. The language server loads the changed files
+  before it answers. If the new name would change what anything means, or a place cannot be judged, such as one in an
+  inactive `#if` branch, nothing changes and the message names the place. Keys and sections cannot be renamed yet.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE

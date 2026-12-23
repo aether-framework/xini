@@ -491,6 +491,9 @@ final class RenameProof {
 
     /**
      * The changes of one file, and where its other text moves by them.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
     private static final class Shift {
 
