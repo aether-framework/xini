@@ -230,13 +230,13 @@ A local hides an item of the same name, and an item hides a built-in function. I
 function is offered as `xini.prelude::name`. A file of version 1.0 is not offered what version 1.1 added.
 
 A function writes its name and `()`, with the caret between them when it has parameters, and only its name when `(`
-already follows. A `mut fn` is offered only where the language allows a call of it. On the left side of an assignment the
+already follows. Where `::` already follows, only names that a path can start with are offered. A `mut fn` is offered only where the language allows a call of it. On the left side of an assignment the
 server offers only what can be assigned.
 
 | Caret | Items |
 |---|---|
 | after `self.`, `super.`, `root.` or a longer path | the keys, then the sections below that path; a name that is no identifier or a reserved word gets quotes |
-| after `.` on a value | the fields in the order of their declaration, the methods of its `impl` blocks, then the built-in methods of its type |
+| after `.` on a value | the fields in the order of their declaration, the methods of its `impl` blocks, then the built-in methods of its type; behind an integer the units of the file too. Only what can be called when `(` already follows |
 | after a number | the units of the type that the place expects; with a letter behind the number the units of the other quantity types of the file too |
 | after `::` on an enum or a struct | the variants in the order of their declaration, then the functions of its `impl` blocks without `self` |
 | after `::` on a built-in type | its constants |
@@ -244,7 +244,7 @@ server offers only what can be assigned.
 | after `::` on a module | its public items and its keys |
 | in the place of a type | the types that a key can have, `struct` and `enum` types included |
 | in a pattern | the variants of the matched type, those that no arm names yet first, and `_` |
-| in the braces of a struct literal | the fields that it does not set yet |
+| in the braces of a struct literal or of a struct pattern | the fields that it does not name yet |
 | directly in a `script { }` block | the words that start an item |
 | in a `use` | the modules, then the public items of the written module |
 

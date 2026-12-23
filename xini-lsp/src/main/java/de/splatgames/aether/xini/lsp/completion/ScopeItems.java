@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -81,26 +82,34 @@ final class ScopeItems {
      * @param items receives the items
      * @param part the part of the file that holds the script
      * @param start the start of the word under the caret
+     * @param own path of the computed value that holds the caret, or {@code null} in a script block
      */
     static void add(@NotNull final ScriptCaret caret, @NotNull final ItemList items, @NotNull final SyntaxNode part,
-                    final int start) {
+                    final int start, @Nullable final XiniPath own) {
         final Set<String> taken = new HashSet<>();
         locals(caret, items, taken);
         if (caret.place().isWritten()) {
             if (!caret.constant() && caret.types().mutating() && !caret.place().isTarget()) {
-                List.of("self", "root").forEach(anchor -> anchor(items, anchor, taken));
+                anchors(items, taken, own);
                 items.close();
             }
             return;
         }
-        values(caret, items, "");
-        file(caret, items, taken);
-        language(caret, items, taken);
-        keywords(caret, items, taken);
-        if (!caret.constant()) {
-            hosted(caret, items);
+        final boolean braced = caret.place().isBraced();
+        if (braced || caret.place().isQualifier()) {
+            file(caret, items, taken);
+        } else {
+            values(caret, items, "");
+            file(caret, items, taken);
+            language(caret, items, taken);
+            keywords(caret, items, taken, own);
         }
-        PathItems.modules(caret.at(), items, "");
+        if (!braced) {
+            if (!caret.constant()) {
+                hosted(caret, items);
+            }
+            PathItems.modules(caret.at(), items, "", caret.place());
+        }
         others(caret, items, taken, part, start);
     }
 
@@ -115,7 +124,8 @@ final class ScopeItems {
                                @NotNull final Set<String> taken) {
         for (final CaretTypes.Local local : caret.types().locals()) {
             taken.add(local.name());
-            if (!caret.place().isWritten() || local.assignable()) {
+            if (caret.place().isWritten() ? local.assignable()
+                    : !caret.place().isQualifier() && !caret.place().isBraced()) {
                 items.add(CompletionItem.of(local.name(), CompletionKind.VARIABLE)
                         .withDetail(local.type().hasError() ? "local" : local.type().name()),
                         caret.fits(local.type()));
@@ -203,13 +213,23 @@ final class ScopeItems {
     }
 
     /**
-     * Adds the patterns that the type of the compared value has.
+     * Adds the patterns that the type of the compared value has, or that type itself where {@code ::} follows.
      *
      * @param caret the caret
      * @param items receives the patterns
      */
     static void patterns(@NotNull final ScriptCaret caret, @NotNull final ItemList items) {
-        values(caret, items, "_");
+        if (!caret.place().isQualifier()) {
+            values(caret, items, "_");
+            return;
+        }
+        final CheckType expected = caret.types().expected();
+        final XiniSymbol.Item type = expected == null || expected.declaration() == null
+                || caret.table().enumType(expected.declaration()) == null ? null : expected.declaration();
+        final String name = type == null ? null : visible(caret, type);
+        if (name != null) {
+            DeclaredItems.add(caret, items, type, name, List.of());
+        }
     }
 
     /**
@@ -240,7 +260,7 @@ final class ScopeItems {
         for (final QuantityDeclaration quantity
                 : caret.at().own(XiniModelQueries.QUANTITY_TYPES).declarations()) {
             taken.add(quantity.name());
-            if (!locals.contains(quantity.name())) {
+            if (!locals.contains(quantity.name()) && !caret.place().isBraced()) {
                 DeclaredItems.quantity(caret, items, quantity);
             }
         }
@@ -292,9 +312,10 @@ final class ScopeItems {
      * @param caret the caret
      * @param items receives the keywords
      * @param taken names of the locals
+     * @param own path of the computed value that holds the caret, or {@code null} in a script block
      */
     private static void keywords(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
-                                 @NotNull final Set<String> taken) {
+                                 @NotNull final Set<String> taken, @Nullable final XiniPath own) {
         if (caret.place().isBehindIf()) {
             items.add(keyword(caret, "else"), true);
         }
@@ -314,27 +335,30 @@ final class ScopeItems {
             items.add(CompletionItem.of("false", CompletionKind.KEYWORD), false);
         }
         if (!caret.constant()) {
-            List.of("self", "super", "root").forEach(anchor -> anchor(items, anchor, taken));
+            anchors(items, taken, own);
         }
         items.close();
     }
 
     /**
-     * Adds a word that names a section.
+     * Adds the words that name a section. A script block stands in no section, so it reads keys through {@code root}.
      *
-     * @param items receives the word
-     * @param anchor the word
+     * @param items receives the words
      * @param taken names of the locals
+     * @param own path of the computed value that holds the caret, or {@code null} in a script block
      */
-    private static void anchor(@NotNull final ItemList items, @NotNull final String anchor,
-                               @NotNull final Set<String> taken) {
-        if (!taken.contains(anchor)) {
-            items.add(CompletionItem.of(anchor, CompletionKind.KEYWORD).withDetail(switch (anchor) {
-                case "self" -> "the section of this script";
-                case "super" -> "the section around the section of this script";
-                default -> "the top of the configuration";
-            }), false);
+    private static void anchors(@NotNull final ItemList items, @NotNull final Set<String> taken,
+                                @Nullable final XiniPath own) {
+        if (own != null && !taken.contains("self")) {
+            items.add(CompletionItem.of("self", CompletionKind.KEYWORD).withDetail("the section of this script"),
+                    false);
         }
+        if (own != null && own.length() > 1) {
+            items.add(CompletionItem.of("super", CompletionKind.KEYWORD)
+                    .withDetail("the section around the section of this script"), false);
+        }
+        items.add(CompletionItem.of("root", CompletionKind.KEYWORD).withDetail("the top of the configuration"),
+                false);
     }
 
     /**
@@ -384,7 +408,7 @@ final class ScopeItems {
             final String name = capability.symbol().name().text();
             if (named.add(name)) {
                 items.add(CompletionItem.of(name, CompletionKind.MODULE).withDetail("capability")
-                        .withInsertText(name + DeclaredItems.SEPARATOR), false);
+                        .withInsertText(caret.qualifier(name)), false);
             }
         }
         items.closeByName();

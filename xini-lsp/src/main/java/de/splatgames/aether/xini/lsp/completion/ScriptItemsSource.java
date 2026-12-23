@@ -50,14 +50,14 @@ final class ScriptItemsSource {
      * Words that start an item of a script block, the common ones first.
      */
     @NotNull
-    private static final List<String> ITEMS = List.of("fn", "mut fn", "const", "struct", "enum", "impl", "type",
-            "use", "extern");
+    private static final List<String> ITEMS = List.of("fn", "const", "struct", "enum", "impl", "type", "use",
+            "extern");
 
     /**
      * Words that start a public item.
      */
     @NotNull
-    private static final List<String> PUBLIC_ITEMS = List.of("fn", "mut fn", "const", "struct", "enum", "type");
+    private static final List<String> PUBLIC_ITEMS = List.of("fn", "const", "struct", "enum", "type");
 
     /**
      * Prevents construction of the source.
@@ -88,12 +88,7 @@ final class ScriptItemsSource {
                 // the name is new, or nothing can stand here
             }
             case ITEM -> starts(at, place, header.moduleName() != null, items);
-            case METHOD -> {
-                items.add(ScopeItems.keyword(at, "fn"), false);
-                if (place.opened().isEmpty()) {
-                    items.add(ScopeItems.keyword(at, "mut fn"), false);
-                }
-            }
+            case METHOD -> items.add(ScopeItems.keyword(at, "fn"), false);
             case EXTERN -> {
                 items.add(ScopeItems.keyword(at, "fn"), false);
                 List.of("clock", "random", "env").forEach(name ->
@@ -122,14 +117,9 @@ final class ScriptItemsSource {
      */
     private static void starts(@NotNull final LoadedCaret at, @NotNull final ScriptPlace place,
                                final boolean module, @NotNull final ItemList items) {
-        final String opened = place.opened();
-        final List<String> words = switch (opened) {
-            case "pub" -> PUBLIC_ITEMS;
-            case "mut" -> List.of("fn");
-            default -> ITEMS;
-        };
+        final List<String> words = place.isPublic() ? PUBLIC_ITEMS : ITEMS;
         words.forEach(word -> items.add(ScopeItems.keyword(at, word), false));
-        if (module && opened.isEmpty()) {
+        if (module && !place.isPublic()) {
             items.add(ScopeItems.keyword(at, "pub"), false);
         }
     }
@@ -160,16 +150,20 @@ final class ScriptItemsSource {
      */
     private static void names(@NotNull final LoadedCaret at, @NotNull final ScriptPlace place,
                               @NotNull final CaretContext.ScriptName word, @NotNull final ItemList items) {
+        if (place.isModulePart()) {
+            // one part of a longer name says nothing on its own
+            return;
+        }
         final ScriptCaret caret = ScriptCaret.of(at, place);
         final SyntaxNode part = ScriptPlace.part(word);
         final XiniPath own = MemberItems.own(at, part);
         final String path = place.qualifier();
         switch (place.kind()) {
             case MEMBER -> {
-                MemberItems.add(caret, items, own);
+                MemberItems.add(caret, items, own, !word.word().isEmpty());
                 if (caret.types().receiver() == null && caret.types().section() == null
                         && !place.parts().isEmpty()) {
-                    PathItems.modules(at, items, place.parts());
+                    PathItems.modules(at, items, place.parts(), place);
                 }
             }
             case FIELD -> fields(caret, items);
@@ -177,38 +171,65 @@ final class ScriptItemsSource {
             default -> {
                 if (path != null) {
                     PathItems.add(caret, items, path, own);
+                } else if (!place.parts().isEmpty()) {
+                    PathItems.modules(at, items, place.parts(), place);
                 } else if (place.kind() == ScriptPlace.Kind.PATTERN) {
                     ScopeItems.patterns(caret, items);
                 } else {
-                    ScopeItems.add(caret, items, part, word.word().start());
+                    ScopeItems.add(caret, items, part, word.word().start(), own);
                 }
             }
         }
     }
 
     /**
-     * Adds the fields that a struct literal does not set yet.
+     * Adds the fields that a literal does not set yet or that a pattern does not name yet.
      *
      * @param caret the caret
      * @param items receives the fields
      */
     private static void fields(@NotNull final ScriptCaret caret, @NotNull final ItemList items) {
         final String name = caret.place().struct();
-        final CheckType type = name == null ? null : caret.type(name);
-        final TypeTable.StructType struct = type == null || type.declaration() == null ? null
-                : caret.table().struct(type.declaration());
-        if (struct == null) {
+        if (name == null) {
             return;
         }
+        final CheckType type = caret.type(name);
+        final TypeTable.StructType struct = type == null || type.declaration() == null ? null
+                : caret.table().struct(type.declaration());
         final Set<String> written = caret.place().written();
-        for (final TypeTable.Field field : struct.fields()) {
+        final boolean named = caret.place().isAssigned() || caret.place().isTakenApart();
+        for (final TypeTable.Field field : struct == null ? variant(caret, name) : struct.fields()) {
             if (!written.contains(field.name())) {
-                items.add(new ItemData(ItemData.Kind.MEMBER, struct.symbol().file(),
-                        struct.symbol().name().text() + DeclaredItems.SEPARATOR + field.name()).addTo(
-                        CompletionItem.of(field.name(), CompletionKind.FIELD).withDetail(field.type().name())
-                                .withInsertText(caret.place().isAssigned() ? field.name() : field.name() + ": ")),
-                        false);
+                final CompletionItem item = CompletionItem.of(field.name(), CompletionKind.FIELD)
+                        .withDetail(field.type().name()).withInsertText(named ? field.name() : field.name() + ": ");
+                items.add(struct == null ? item : new ItemData(ItemData.Kind.MEMBER, struct.symbol().file(),
+                        struct.symbol().name().text() + DeclaredItems.SEPARATOR + field.name()).addTo(item), false);
             }
         }
+    }
+
+    /**
+     * Finds the fields of a variant.
+     *
+     * @param caret the caret
+     * @param path the variant with its enum, as written
+     * @return its fields, empty when the path names no variant with fields
+     */
+    @NotNull
+    private static @Unmodifiable List<TypeTable.Field> variant(@NotNull final ScriptCaret caret,
+                                                               @NotNull final String path) {
+        final int end = path.lastIndexOf(DeclaredItems.SEPARATOR);
+        final CheckType type = end < 0 ? null : caret.type(path.substring(0, end).strip());
+        final TypeTable.EnumType variants = type == null || type.declaration() == null ? null
+                : caret.table().enumType(type.declaration());
+        if (variants != null) {
+            final String name = path.substring(end + DeclaredItems.SEPARATOR.length()).strip();
+            for (final TypeTable.Variant variant : variants.variants()) {
+                if (variant.name().equals(name) && variant.form() == TypeTable.Form.STRUCT) {
+                    return variant.fields();
+                }
+            }
+        }
+        return List.of();
     }
 }

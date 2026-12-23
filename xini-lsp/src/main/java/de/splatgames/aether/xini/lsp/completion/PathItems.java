@@ -209,9 +209,10 @@ final class PathItems {
      * @param caret the caret
      * @param items receives the modules
      * @param parts the parts of the name before the caret with a dot behind each, or an empty text
+     * @param place the place of the caret
      */
     static void modules(@NotNull final LoadedCaret caret, @NotNull final ItemList items,
-                        @NotNull final String parts) {
+                        @NotNull final String parts, @NotNull final ScriptPlace place) {
         final Map<String, ResourceId> modules = new TreeMap<>();
         for (final Map.Entry<ModuleName, ResourceId> module : caret.load().evaluator()
                 .get(XiniScriptQueries.SCOPES, caret.load().key()).visibleModules(caret.file().resource())
@@ -221,7 +222,8 @@ final class PathItems {
             }
         }
         modules.forEach((name, file) -> items.add(CompletionItem.of(name, CompletionKind.MODULE)
-                .withInsertText(name + DeclaredItems.SEPARATOR).withDetail("module" + ItemTexts.in(file)), false));
+                .withInsertText(place.isQualifier() ? name : name + DeclaredItems.SEPARATOR)
+                .withDetail("module" + ItemTexts.in(file)), false));
         items.close();
     }
 
@@ -237,7 +239,7 @@ final class PathItems {
                         @NotNull final ItemList items) {
         final String path = place.qualifier();
         if (path == null) {
-            modules(at, items, place.parts());
+            modules(at, items, place.parts(), place);
             return;
         }
         final ScriptItems own = at.own(XiniScriptQueries.SCRIPT_ITEMS);

@@ -22,7 +22,9 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.syntax.ScriptStructure;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -74,6 +76,13 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
             XiniKind.SCRIPT_BLOCK);
 
     /**
+     * Declarations of a script block that can be parsed without the others.
+     */
+    @NotNull
+    private static final Set<XiniKind> DECLARATIONS = EnumSet.of(XiniKind.FN_DECL, XiniKind.IMPL_DECL,
+            XiniKind.STRUCT_DECL, XiniKind.ENUM_DECL, XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL);
+
+    /**
      * Expressions that name a place in a value, by the name in front of them.
      */
     @NotNull
@@ -85,7 +94,7 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
      */
     @NotNull
     private static final Set<XiniKind> ITEM_STARTS = EnumSet.of(XiniKind.SCRIPT_OPEN, XiniKind.L_BRACE,
-            XiniKind.R_BRACE, XiniKind.SEMI, XiniKind.PUB, XiniKind.MUT, XiniKind.R_BRACKET);
+            XiniKind.R_BRACE, XiniKind.SEMI, XiniKind.PUB, XiniKind.R_BRACKET);
 
     /**
      * Rejects a missing kind.
@@ -123,12 +132,16 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
      */
     @NotNull
     static ScriptPlace of(@NotNull final LoadedCaret at, @NotNull final CaretContext.ScriptName caret) {
-        final TextRange part = part(caret).range();
+        final SyntaxNode part = part(caret);
         final String text = at.document().text();
         final TextRange word = caret.word();
+        final SyntaxNode declaration = is(part, XiniKind.SCRIPT_BLOCK) ? declaration(at, word) : null;
+        final TextRange range = (declaration == null ? part : declaration).range();
         final String before = "#xini 1." + at.own(XiniModelQueries.HEADER).versionMinor() + "\n#scripts allow\n"
-                + text.substring(Math.min(part.start(), word.start()), word.start());
-        final String behind = text.substring(word.end(), Math.max(part.end(), word.end()));
+                + (declaration == null ? "" : "script {\n")
+                + text.substring(Math.min(range.start(), word.start()), word.start());
+        final String behind = text.substring(word.end(), Math.max(range.end(), word.end()))
+                + (declaration == null ? "" : "\n}");
         final SyntaxToken token = parse(at, before + NAME + behind + "\n", before.length());
         if (token == null) {
             return NONE;
@@ -139,6 +152,27 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
         }
         final SyntaxToken closed = parse(at, before + NAME + closing(token) + "\n", before.length());
         return closed == null ? NONE : classify(closed);
+    }
+
+    /**
+     * Finds the declaration of a script block that holds a word, so that a long block is not parsed again as a whole.
+     *
+     * @param at the caret
+     * @param word the word under the caret
+     * @return the declaration, or {@code null} when the word starts one or stands between two
+     */
+    @Nullable
+    private static SyntaxNode declaration(@NotNull final LoadedCaret at, @NotNull final TextRange word) {
+        final SyntaxTree tree = at.own(XiniScriptQueries.SCRIPT_SYNTAX).tree();
+        final SyntaxToken token = tree == null || word.start() == 0 ? null
+                : tree.root().tokenAtOffset(word.start()).left();
+        for (SyntaxNode node = token == null ? null : token.parent(); node != null; node = node.parent()) {
+            if (is(node.parent(), XiniKind.SCRIPT_BLOCK)) {
+                return DECLARATIONS.contains(XiniKind.of(node.kind())) && node.range().start() < word.start()
+                        && word.end() <= node.range().end() ? node : null;
+            }
+        }
+        return null;
     }
 
     /**
@@ -174,7 +208,7 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
     }
 
     /**
-     * Reports whether type arguments follow the name of a type.
+     * Reports whether type arguments follow the name.
      *
      * @return whether the angle bracket is there already
      */
@@ -192,14 +226,36 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
     }
 
     /**
-     * Returns the word that opens the item at the caret.
+     * Reports whether the item at the caret is public already.
      *
-     * @return {@code pub}, {@code mut} or an empty text
+     * @return whether {@code pub} stands in front of the name
      */
-    @NotNull
-    String opened() {
-        final SyntaxToken before = before(this.name);
-        return is(before, XiniKind.PUB) || is(before, XiniKind.MUT) ? before.text() : "";
+    boolean isPublic() {
+        return is(before(this.name), XiniKind.PUB);
+    }
+
+    /**
+     * Reports whether a path goes on behind the name.
+     *
+     * @return whether {@code ::} is there already
+     */
+    boolean isQualifier() {
+        return is(behind(this.name), XiniKind.COLON_COLON);
+    }
+
+    /**
+     * Reports whether the name is a part of a module name that goes on behind it.
+     *
+     * @return whether another part and then {@code ::} follow
+     */
+    boolean isModulePart() {
+        SyntaxToken token = behind(this.name);
+        final boolean dotted = is(token, XiniKind.DOT);
+        while (is(token, XiniKind.DOT)) {
+            token = behind(token);
+            token = is(token, XiniKind.IDENT) ? behind(token) : null;
+        }
+        return dotted && is(token, XiniKind.COLON_COLON);
     }
 
     /**
@@ -292,17 +348,17 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
     /**
      * Reads the name of the struct whose field stands at the caret.
      *
-     * @return the name as written, or {@code null} when the caret is in no struct literal
+     * @return the name as written, or {@code null} when the caret names no field between braces
      */
     @Nullable
     String struct() {
         final SyntaxNode literal = this.around(1);
-        final SyntaxNode type = is(literal, XiniKind.STRUCT_EXPR) ? literal.firstChild() : null;
+        final SyntaxNode type = isStruct(literal) ? literal.firstChild() : null;
         return type == null ? null : type.text();
     }
 
     /**
-     * Collects what the other parts of the construct around the name already write: the fields of a struct literal or
+     * Collects what the other parts of the construct around the name already write: the fields between the braces or
      * the variants of a {@code match} without a condition.
      *
      * @return the names, those of variants without their enum
@@ -313,7 +369,8 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
         final Set<String> written = new HashSet<>();
         if (this.kind == Kind.FIELD) {
             for (final SyntaxNode field : Objects.requireNonNull(this.around(1)).children()) {
-                if (is(field, XiniKind.FIELD_INIT) && field.firstToken() != null) {
+                if ((is(field, XiniKind.FIELD_INIT) || is(field, XiniKind.FIELD_PATTERN))
+                        && field.firstToken() != null) {
                     written.add(field.firstToken().text());
                 }
             }
@@ -431,7 +488,7 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
             case LITERAL_EXPR -> Kind.UNIT;
             case TYPE_REFERENCE -> is(outer, XiniKind.ERROR) ? Kind.NONE : Kind.TYPE;
             case NAME_PATTERN, BINDING_PATTERN -> isTested(parent) ? Kind.PATTERN : Kind.NONE;
-            case FIELD_INIT -> is(outer, XiniKind.STRUCT_EXPR) ? Kind.FIELD : Kind.NONE;
+            case FIELD_INIT, FIELD_PATTERN -> isStruct(outer) ? Kind.FIELD : Kind.NONE;
             case IMPL_DECL -> Kind.IMPL;
             case EXTERN_CAPABILITY_DECL -> Kind.EXTERN;
             case ERROR -> error(name, outer);
@@ -467,6 +524,25 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
             }
         }
         return is(before, XiniKind.EQUALS) ? Kind.EXPRESSION : Kind.STATEMENT;
+    }
+
+    /**
+     * Reports whether a node names fields between braces.
+     *
+     * @param node the node, or {@code null}
+     * @return whether it is a struct literal or the pattern of one
+     */
+    private static boolean isStruct(@Nullable final SyntaxNode node) {
+        return is(node, XiniKind.STRUCT_EXPR) || is(node, XiniKind.STRUCT_PATTERN);
+    }
+
+    /**
+     * Reports whether the fields between the braces give a value instead of building one.
+     *
+     * @return whether the caret stands in a pattern
+     */
+    boolean isTakenApart() {
+        return is(this.around(1), XiniKind.STRUCT_PATTERN);
     }
 
     /**

@@ -218,6 +218,17 @@ record ScriptCaret(@NotNull LoadedCaret at, @NotNull ScriptPlace place, @NotNull
     }
 
     /**
+     * Writes a name that a path goes on behind.
+     *
+     * @param written the name
+     * @return the name with {@code ::} behind it unless that is there already
+     */
+    @NotNull
+    String qualifier(@NotNull final String written) {
+        return this.place.isQualifier() ? written : written + DeclaredItems.SEPARATOR;
+    }
+
+    /**
      * Lets an item write a call.
      *
      * @param item the item

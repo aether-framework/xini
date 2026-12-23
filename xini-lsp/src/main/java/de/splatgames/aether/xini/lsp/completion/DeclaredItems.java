@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
@@ -66,8 +67,13 @@ final class DeclaredItems {
      * @param written the name as the place writes it
      * @param edits what else accepting the item changes
      */
-    static void add(@NotNull final ScriptCaret caret, @NotNull final ItemList items, @NotNull final XiniSymbol.Item item,
-                    @NotNull final String written, @NotNull final List<TextReplacement> edits) {
+    static void add(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
+                    @NotNull final XiniSymbol.Item item, @NotNull final String written,
+                    @NotNull final List<TextReplacement> edits) {
+        if ((caret.place().isQualifier() || caret.place().isBraced()) && (item.kind() == ItemKind.FN || item.kind() == ItemKind.EXTERN_FN
+                || item.kind() == ItemKind.CONST)) {
+            return;
+        }
         final CheckType type = switch (item.kind()) {
             case FN, EXTERN_FN -> {
                 final FunctionSignature signature = caret.table().signature(item);
@@ -95,13 +101,17 @@ final class DeclaredItems {
         }
         final TypeTable.StructType struct = type.declaration() == null ? null
                 : caret.table().struct(type.declaration());
+        if (caret.place().isBraced() && struct == null) {
+            return;
+        }
         final CompletionItem named = item(caret, item, written, item.kind().phrase() + ' ' + item.name().text());
         if (struct != null) {
-            items.add(caret.literal(named, written, !struct.fields().isEmpty()).withAdditionalEdits(edits),
+            items.add((caret.place().isQualifier() ? named.withInsertText(written)
+                    : caret.literal(named, written, !struct.fields().isEmpty())).withAdditionalEdits(edits),
                     caret.fits(type));
         } else if (type.declaration() != null || caret.quantity(type) != null
                 || !BuiltinSignatures.standard().constants(type).isEmpty()) {
-            items.add(named.withInsertText(written + SEPARATOR).withAdditionalEdits(edits), caret.fits(type));
+            items.add(named.withInsertText(caret.qualifier(written)).withAdditionalEdits(edits), caret.fits(type));
         }
     }
 
@@ -181,13 +191,14 @@ final class DeclaredItems {
         if (!quantity.isPoisoned()) {
             items.add(new ItemData(ItemData.Kind.TYPE, quantity.resource(), quantity.name()).addTo(
                     CompletionItem.of(quantity.name(), CompletionKind.CLASS).withDetail(ItemTexts.quantity(quantity))
-                            .withInsertText(quantity.name() + SEPARATOR)), caret.fits(CheckType.quantity(quantity)));
+                            .withInsertText(caret.qualifier(quantity.name()))),
+                    caret.fits(CheckType.quantity(quantity)));
         }
     }
 
     /**
      * Adds the variants of an enum in the order of their declaration, those that a {@code match} does not name yet
-     * first.
+     * first. Where parentheses or braces follow, only the variants that take them are offered.
      *
      * @param caret the caret
      * @param items receives the variants
@@ -198,6 +209,10 @@ final class DeclaredItems {
                          @NotNull final TypeTable.EnumType type, @NotNull final String prefix) {
         final Set<String> written = caret.place().written();
         for (final TypeTable.Variant variant : type.variants()) {
+            if (caret.place().isBraced() && variant.form() != TypeTable.Form.STRUCT
+                    || caret.place().isCalled() && variant.form() != TypeTable.Form.TUPLE) {
+                continue;
+            }
             final String name = prefix + variant.name();
             final CompletionItem item = new ItemData(ItemData.Kind.MEMBER, type.symbol().file(),
                     type.symbol().name().text() + SEPARATOR + variant.name()).addTo(

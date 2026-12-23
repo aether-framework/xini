@@ -40,11 +40,15 @@ import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.KeyFacts;
+import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -65,7 +69,7 @@ final class MemberItems {
     }
 
     /**
-     * Adds the members of the value before the caret.
+     * Adds the members of the value before the caret, only the functions among them when arguments follow the name.
      *
      * <p>The keys and sections of a section come first, then the fields in the order of their declaration, the methods
      * that a script declares and the methods of the language.
@@ -73,10 +77,12 @@ final class MemberItems {
      * @param caret the caret
      * @param items receives the members
      * @param own path of the computed value that holds the caret, or {@code null}
+     * @param named whether the member has a first letter already
      */
-    static void add(@NotNull final ScriptCaret caret, @NotNull final ItemList items, @Nullable final XiniPath own) {
+    static void add(@NotNull final ScriptCaret caret, @NotNull final ItemList items, @Nullable final XiniPath own,
+                    final boolean named) {
         if (caret.place().isBehindNumber()) {
-            units(caret, items, false);
+            units(caret, items, named);
             return;
         }
         final CaretTypes types = caret.types();
@@ -90,7 +96,7 @@ final class MemberItems {
         }
         final TypeTable.StructType struct = receiver.declaration() == null ? null
                 : caret.table().struct(receiver.declaration());
-        if (struct != null) {
+        if (struct != null && !caret.place().isCalled()) {
             for (final TypeTable.Field field : struct.fields()) {
                 items.add(new ItemData(ItemData.Kind.MEMBER, struct.symbol().file(), struct.symbol().name().text()
                         + DeclaredItems.SEPARATOR + field.name()).addTo(CompletionItem.of(field.name(),
@@ -98,7 +104,7 @@ final class MemberItems {
             }
             items.close();
         }
-        if (receiver.form() == CheckType.Form.TUPLE) {
+        if (receiver.form() == CheckType.Form.TUPLE && !caret.place().isCalled()) {
             for (int index = 0; index < receiver.arguments().size(); index++) {
                 final CheckType part = receiver.arguments().get(index);
                 items.add(CompletionItem.of(Integer.toString(index), CompletionKind.FIELD).withDetail(part.name()),
@@ -108,6 +114,9 @@ final class MemberItems {
         }
         if (!caret.place().isWritten()) {
             methods(caret, items, receiver);
+            if (TypeRules.isInteger(receiver) && !caret.place().isCalled()) {
+                units(caret, items, true);
+            }
         }
     }
 
@@ -121,10 +130,11 @@ final class MemberItems {
     private static void methods(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
                                 @NotNull final CheckType receiver) {
         final Set<String> declared = new TreeSet<>();
+        final boolean typed = caret.place().hasArguments();
         if (receiver.declaration() != null) {
             for (final TypeTable.MethodType method : caret.table().methods(receiver.declaration())) {
                 declared.add(method.name());
-                if (method.hasSelf() && !caret.constant()
+                if (method.hasSelf() && !caret.constant() && !typed
                         && (!method.signature().isMutating() || caret.types().mutating())) {
                     final CompletionItem item = new ItemData(ItemData.Kind.MEMBER, receiver.declaration().file(),
                             receiver.declaration().name().text() + DeclaredItems.SEPARATOR + method.name()).addTo(
@@ -137,7 +147,8 @@ final class MemberItems {
             items.closeByName();
         }
         for (final BuiltinSignature member : BuiltinSignatures.standard().members(receiver, caret.minor())) {
-            if (declared.contains(member.name()) || member.isMutating() && !caret.types().changeable()) {
+            if (declared.contains(member.name()) || member.isMutating() && !caret.types().changeable()
+                    || typed && !isExplicit(member)) {
                 continue;
             }
             final Map<String, CheckType> bound = member.receiver().bind(receiver);
@@ -149,7 +160,7 @@ final class MemberItems {
             }
             final CompletionItem item = new ItemData(ItemData.Kind.BUILT_IN, null, member.id()).addTo(
                     CompletionItem.of(member.name(), CompletionKind.METHOD).withDetail(member.text()));
-            items.add(isExplicit(member) && !caret.place().isCalled()
+            items.add(typed ? item : isExplicit(member) && !caret.place().isCalled()
                             ? item.withInsertText(member.name() + "<>()").withCaret(member.name().length() + 1)
                             : caret.call(item, member.name(), !member.parameters().isEmpty()),
                     caret.fits(member, bound));
@@ -199,7 +210,7 @@ final class MemberItems {
         }
         items.closeByName();
         for (final KeyChoice choice : choices) {
-            if (choice.key() == null && !target) {
+            if (choice.key() == null && !target && !caret.place().isCalled()) {
                 items.add(CompletionItem.of(choice.name(), CompletionKind.MODULE).withDetail("section")
                         .withInsertText(written(choice.name())), false);
             }
@@ -224,7 +235,8 @@ final class MemberItems {
                         new FileKey(caret.at().load().key(), key.definingFile()), key.path()));
         final boolean function = facts.form() == KeyFacts.Form.FUNCTION
                 || facts.form() == KeyFacts.Form.MUT_FUNCTION;
-        if (facts.form() == KeyFacts.Form.MUT_FUNCTION && !caret.types().mutating()) {
+        if (facts.form() == KeyFacts.Form.MUT_FUNCTION && !caret.types().mutating()
+                || !function && caret.place().isCalled()) {
             return;
         }
         final CompletionItem item = new ItemData(ItemData.Kind.KEY, facts.file(), key.path().toString()).addTo(
@@ -255,7 +267,8 @@ final class MemberItems {
     }
 
     /**
-     * Adds the units that a number can get.
+     * Adds the units that a number can get. A name that several types declare says nothing without a type, so only
+     * the type that the place asks for brings it.
      *
      * @param caret the caret
      * @param items receives the units
@@ -270,10 +283,16 @@ final class MemberItems {
             units(items, ItemTexts.units(expected.atom()));
         }
         if (all) {
-            for (final QuantityDeclaration declaration : caret.at().own(XiniModelQueries.QUANTITY_TYPES)
-                    .declarations()) {
+            final List<QuantityDeclaration> declarations = caret.at().own(XiniModelQueries.QUANTITY_TYPES)
+                    .declarations();
+            final Map<String, Integer> types = new HashMap<>();
+            declarations.forEach(declaration -> ItemTexts.units(declaration).keySet()
+                    .forEach(unit -> types.merge(unit, 1, Integer::sum)));
+            for (final QuantityDeclaration declaration : declarations) {
                 if (asked == null || !asked.equals(declaration)) {
-                    units(items, ItemTexts.units(declaration));
+                    final Map<String, String> units = new LinkedHashMap<>(ItemTexts.units(declaration));
+                    units.keySet().removeIf(unit -> types.get(unit) > 1);
+                    units(items, units);
                 }
             }
         }
