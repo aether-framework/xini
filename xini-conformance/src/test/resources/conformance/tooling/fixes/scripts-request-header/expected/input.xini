@@ -1,0 +1,6 @@
+#!/usr/bin/env xini
+#xini 1
+#scripts allow
+; more
+
+a = ${ 1 + 1 }

@@ -20,10 +20,13 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
@@ -994,9 +997,7 @@ final class ItemRules extends ParserBase<XiniKind> {
         } else {
             final int mask = 1 << (keyword.ordinal() - XiniKind.READ_ONLY.ordinal());
             if ((this.seenModifiers & mask) != 0) {
-                this.line.report(XiniModifierSyntaxCodes.REPEATED_MODIFIER,
-                        XiniModifierSyntaxCodes.REPEATED_MODIFIER.message(Arg.code("name", word)),
-                        this.line.span(wordIndex));
+                this.repeatedModifier(word, wordIndex, arguments);
             }
             this.seenModifiers |= mask;
             if (keyword == XiniKind.DEPRECATED && !arguments) {
@@ -1186,6 +1187,26 @@ final class ItemRules extends ParserBase<XiniKind> {
             this.bump();
         } while (this.line.onLine());
         this.complete(error, XiniKind.ERROR);
+    }
+
+    /**
+     * Reports a modifier that the line already has.
+     *
+     * @param word modifier spelling
+     * @param index token index of the word
+     * @param arguments whether an argument follows, which can differ from the first one
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void repeatedModifier(@NotNull final String word, final int index, final boolean arguments) {
+        final Span span = this.line.span(index);
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniModifierSyntaxCodes.REPEATED_MODIFIER,
+                XiniModifierSyntaxCodes.REPEATED_MODIFIER.message(Arg.code("name", word))).primary(span, null);
+        final int next = this.line.nextOnLine(index);
+        if (!arguments && next >= 0) {
+            builder.suggest(TextFixes.certain("Remove the repeated modifier", TextEdit.delete(
+                    Span.of(span.unit(), span.range().start(), this.line.span(next).range().start()))));
+        }
+        this.line.report(builder.build());
     }
 
     /**

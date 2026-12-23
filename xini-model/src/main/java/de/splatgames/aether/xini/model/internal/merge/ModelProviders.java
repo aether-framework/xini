@@ -462,7 +462,7 @@ public final class ModelProviders {
                     view, document.text(), active, context.cancellation());
             if (forms.count() > 0) {
                 HeaderReports.scriptsWillNotRun(context.diagnostics(), forms.shown(entries.maskedRanges()),
-                        forms.count(), scripts.reason());
+                        forms.count(), scripts.reason(), document);
             }
         }
         return entries;
