@@ -131,7 +131,7 @@ public final class CaretChecks {
                 || !copy.range().contains(anchor.range())) {
             return CaretTypes.NONE;
         }
-        return check(context, key, body, copy, CaretPlace.of(anchor));
+        return check(context, key, body, copy, CaretPlace.of(anchor, repair.behind()));
     }
 
     /**
