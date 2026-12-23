@@ -124,6 +124,9 @@
             all of it back.</p>
         <p>Inside the parentheses of a call, the IDE shows the parameters and marks the current one. Press
             <shortcut>Ctrl+P</shortcut> to show them again.</p>
+        <p><control>Go to Declaration</control> (<shortcut>Ctrl+B</shortcut> or <shortcut>Ctrl</shortcut> and a click)
+            leads from a use to the declaration. On the declared name itself it shows the uses, also those in files that
+            are not open; a single use opens at once. It does not cover the names of <code>#define</code>.</p>
         <p><control>Go to Super</control> (<shortcut>Ctrl+U</shortcut>) leads from an overriding key to the entry it
             overrides.</p>
         <p>The plugin offers no rename yet.</p>

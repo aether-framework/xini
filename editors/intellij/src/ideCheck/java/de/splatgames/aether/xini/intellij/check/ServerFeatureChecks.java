@@ -165,6 +165,7 @@ final class ServerFeatureChecks {
         this.checkSignatureHelp();
         this.checkWays();
         this.checkSession();
+        new UsageChecks(this.check, this.project, this.folder).check();
         new QuickFixChecks(this.check, this.project, this.folder).check(library);
     }
 

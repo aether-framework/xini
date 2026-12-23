@@ -56,6 +56,9 @@
                 id="xini" order="first"/>
         <codeInsight.lineMarkerProvider language="XINI"
                                         implementationClass="de.splatgames.aether.xini.intellij.overrides.XiniOverridesMarkers"/>
+        <psi.declarationProvider implementation="de.splatgames.aether.xini.intellij.usages.XiniDeclarations"/>
+        <searcher forClass="com.intellij.find.usages.api.UsageSearchParameters"
+                  implementationClass="de.splatgames.aether.xini.intellij.usages.XiniUsageSearcher"/>
         <codeInsight.gotoSuper language="XINI"
                                implementationClass="de.splatgames.aether.xini.intellij.overrides.XiniGotoSuper"/>
         <platform.lsp.integrationProvider

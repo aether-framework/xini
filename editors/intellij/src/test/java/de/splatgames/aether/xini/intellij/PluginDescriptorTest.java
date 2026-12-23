@@ -144,6 +144,8 @@ class PluginDescriptorTest {
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
             "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
             "breadcrumbsInfoProvider, implementation, structure.XiniBreadcrumbs",
+            "psi.declarationProvider, implementation, usages.XiniDeclarations",
+            "searcher, implementationClass, usages.XiniUsageSearcher",
             "codeInsight.gotoSuper, implementationClass, overrides.XiniGotoSuper",
             "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
             "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
