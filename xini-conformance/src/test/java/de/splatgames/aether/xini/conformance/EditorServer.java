@@ -363,8 +363,9 @@ final class EditorServer implements AutoCloseable {
     record Message(@NotNull String code, @NotNull String text, boolean error) {
 
         /**
-         * Reads messages, without those that repeat a message as an including file sees it: they arrive when that file
-         * is checked, which may be later.
+         * Reads messages, without those that repeat a message as an including file sees it, and without the names that
+         * nothing uses. Either file may be checked first, and only its own check knows them. The folder of a file that
+         * a message names is left out, so that the messages of two folders can be compared.
          *
          * @param sent the messages as the server sent them
          * @return the messages
@@ -374,9 +375,11 @@ final class EditorServer implements AutoCloseable {
         private static List<Message> list(@NotNull final JsonArray sent) {
             return sent.elements().stream().map(JsonFields::requireObject)
                     .filter(one -> !JsonFields.require(one, "message", JsonCodecs.STRING)
-                            .contains(" is included from here"))
+                            .contains(" is included from here")
+                            && !JsonFields.require(one, "code", JsonCodecs.STRING).equals("XINI7202"))
                     .map(one -> new Message(JsonFields.require(one, "code", JsonCodecs.STRING),
-                            JsonFields.require(one, "message", JsonCodecs.STRING).lines().findFirst().orElse(""),
+                            JsonFields.require(one, "message", JsonCodecs.STRING).lines().findFirst().orElse("")
+                                    .replaceAll("file:\\S*/", ""),
                             JsonFields.require(one, "severity", JsonCodecs.INT) == 1)).toList();
         }
     }

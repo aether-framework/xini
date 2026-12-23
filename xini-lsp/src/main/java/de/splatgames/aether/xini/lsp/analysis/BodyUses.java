@@ -28,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +49,13 @@ import java.util.Set;
  * @since 0.2.0
  */
 final class BodyUses {
+
+    /**
+     * Built-in functions and methods that always end with a value and do nothing else.
+     */
+    @NotNull
+    private static final Set<String> HARMLESS = Set.of("contains", "ends_with", "is_empty", "is_err", "is_none",
+            "is_ok", "is_some", "len", "max", "min", "starts_with", "to_string", "trim");
 
     /**
      * Called for every node, so the caller can observe cancellation.
@@ -79,6 +87,22 @@ final class BodyUses {
      */
     @NotNull
     private final Set<LocalId> read = new HashSet<>();
+
+    /**
+     * The {@code let} statements that bind one name, by their start.
+     */
+    @NotNull
+    private final Map<Integer, HirStmt.Let> lets = new HashMap<>();
+
+    /**
+     * Whether the body can do more than compute its value.
+     */
+    private boolean acts;
+
+    /**
+     * Whether a part of the body has an error.
+     */
+    private boolean hasError;
 
     /**
      * The closures of the body.
@@ -147,6 +171,45 @@ final class BodyUses {
     }
 
     /**
+     * Returns the {@code let} statements that bind one name.
+     *
+     * @return the statements by their start
+     */
+    @NotNull
+    Map<Integer, HirStmt.Let> lets() {
+        return this.lets;
+    }
+
+    /**
+     * Returns the locals that the body reads.
+     *
+     * @return the locals in no particular order
+     */
+    @NotNull
+    Set<LocalId> read() {
+        return this.read;
+    }
+
+    /**
+     * Reports whether the body can do more than compute its value: stop the script, leave the place, change something
+     * or run for long. A call counts unless it is known to be harmless.
+     *
+     * @return whether it can
+     */
+    boolean acts() {
+        return this.acts;
+    }
+
+    /**
+     * Reports whether a part of the body has an error.
+     *
+     * @return whether one has
+     */
+    boolean hasError() {
+        return this.hasError;
+    }
+
+    /**
      * Queues nodes.
      *
      * @param nodes the nodes, {@code null} for a part that is absent
@@ -191,6 +254,16 @@ final class BodyUses {
      * @param node the expression
      */
     private void expression(@NotNull final HirExpr node) {
+        this.acts |= switch (node) {
+            case final HirExpr.CallBuiltin call -> !HARMLESS.contains(call.function().name());
+            case final HirExpr.CallMethod _, final HirExpr.Call _, final HirExpr.CallHost _,
+                    final HirExpr.CallCapability _, final HirExpr.UpdateBuiltin _, final HirExpr.CallValue _,
+                    final HirExpr.Return _, final HirExpr.Try _, final HirExpr.Loop _, final HirExpr.While _,
+                    final HirExpr.ForEach _, final HirExpr.ForRange _, final HirExpr.Break _,
+                    final HirExpr.Continue _ -> true;
+            default -> false;
+        };
+        this.hasError |= node instanceof HirExpr.Error;
         switch (node) {
             case final HirExpr.Local local -> {
                 this.read.add(local.local());
@@ -267,8 +340,15 @@ final class BodyUses {
      * @param node the statement
      */
     private void statement(@NotNull final HirStmt node) {
+        this.acts |= node instanceof HirStmt.Assign || node instanceof HirStmt.Update
+                || node instanceof HirStmt.WriteKey;
         switch (node) {
-            case final HirStmt.Let let -> this.later(let.value());
+            case final HirStmt.Let let -> {
+                if (let.local() != null) {
+                    this.lets.put(let.span().start(), let);
+                }
+                this.later(let.value());
+            }
             case final HirStmt.Destructure let -> this.later(let.pattern(), let.value());
             case final HirStmt.Assign assignment -> this.later(assignment.value());
             case final HirStmt.Update update -> {
