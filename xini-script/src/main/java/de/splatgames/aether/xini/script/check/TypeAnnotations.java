@@ -51,4 +51,15 @@ public interface TypeAnnotations {
      */
     @NotNull
     CheckType lower(@NotNull final TypeView annotation);
+
+    /**
+     * Returns the seam for a secret script, whose reports offer no name.
+     *
+     * @return a seam without helps that depend on a name; this seam when it has none
+     * @since 0.2.0
+     */
+    @NotNull
+    default TypeAnnotations masked() {
+        return this;
+    }
 }

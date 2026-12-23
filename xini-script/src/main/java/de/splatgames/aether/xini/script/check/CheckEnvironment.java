@@ -249,7 +249,7 @@ public final class CheckEnvironment {
      */
     @NotNull
     public CheckEnvironment masked() {
-        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations.masked(),
                 this.diagnostics, this.budget, this.configuration, true, this.externs,
                 this.quantities, this.minor, this.modules, this.allowances);
     }

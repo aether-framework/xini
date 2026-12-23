@@ -902,7 +902,7 @@ final class BuiltinTyping {
      * @return their names
      */
     @NotNull
-    private static List<String> constants(@NotNull final CheckType type) {
+    static List<String> constants(@NotNull final CheckType type) {
         return UnitOperators.baseUnit(type) != null ? QUANTITY_CONSTANTS
                 : SIGNATURES.constants(type).stream().map(BuiltinSignature::name).toList();
     }

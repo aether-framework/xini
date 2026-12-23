@@ -1,1 +1,2 @@
 error XINI2513 mem:/input.xini:4:9-4:17
+  help: a module name comes from the `#module` line of an included file

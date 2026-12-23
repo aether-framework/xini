@@ -265,7 +265,7 @@ public final class KeyFactsBuilder {
             final boolean runs = context.get(XiniModelQueries.SCRIPT_MODE, definition.file()).runsScripts();
             return new KeyFacts(file, placed.item().kind() == KeyTable.Kind.MUT_FUNCTION
                     ? KeyFacts.Form.MUT_FUNCTION : KeyFacts.Form.FUNCTION,
-                    runs ? signature(context, definition) : CheckType.ERROR, true, secret, runs,
+                    runs ? signature(context, definition, secret) : CheckType.ERROR, true, secret, runs,
                     placed.item().deprecated());
         }
         final Declaration own = occurrence(context, chain, definition, local);
@@ -482,11 +482,12 @@ public final class KeyFactsBuilder {
      *
      * @param context active query context
      * @param definition the function
+     * @param secret whether the function is secret, so that its reports offer no name
      * @return the function type, or the error type if the syntax is not available
      */
     @NotNull
     private static CheckType signature(@NotNull final QueryContext context,
-                                       @NotNull final KeyDefinition definition) {
+                                       @NotNull final KeyDefinition definition, final boolean secret) {
         final KeyScript script = context.get(KeyQueries.KEY_SCRIPT, definition);
         final LoadKey load = definition.file().load();
         final ResourceId file = definition.file().resource();
@@ -498,9 +499,10 @@ public final class KeyFactsBuilder {
         if (body == null) {
             return CheckType.ERROR;
         }
-        final AnnotationLowering lowering = AnnotationLowering.of(file, scopes,
+        final AnnotationLowering open = AnnotationLowering.of(file, scopes,
                 context.get(XiniModelQueries.QUANTITY_TYPES, definition.file()),
                 context.get(XiniScriptQueries.TYPE_TABLE, load), context.diagnostics(), context.cancellation());
+        final AnnotationLowering lowering = secret ? open.masked() : open;
         final List<CheckType> parameters = new ArrayList<>();
         if (body.parameters() != null) {
             for (final ParamView parameter : body.parameters().parameters()) {

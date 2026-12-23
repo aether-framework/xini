@@ -461,10 +461,13 @@ public final class TypeAnnotations {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.UNKNOWN_TYPE,
                             XiniTypeCodes.UNKNOWN_TYPE.message(Arg.type("name", ModelReports.bounded(displayed))))
                     .primary(typeSpan, null);
-            final String suggestion = suggestion(reference.name());
+            final String elsewhere = isKeyType(reference.name()) ? null
+                    : pathOf(reference.name(), quantities, exported);
+            final String suggestion = elsewhere == null ? suggestion(reference.name()) : null;
             final Diagnostic diagnostic = isKeyType(reference.name())
                     ? builder.help("write `" + AnnotationNames.PRELUDE + "::" + reference.name()
                             + "` for the built-in type").build()
+                    : elsewhere != null ? builder.help("write `" + ModelReports.bounded(elsewhere) + "`").build()
                     : suggestion == null ? builder.build()
                     : builder.help("did you mean `" + suggestion + "`?").build();
             diagnostics.emit(diagnostic);
@@ -554,6 +557,33 @@ public final class TypeAnnotations {
             diagnostics.emit(builder.build());
         }
         return null;
+    }
+
+    /**
+     * Finds a type of an included file by its plain name.
+     *
+     * @param written the name as written
+     * @param quantities quantity types the annotating file can name
+     * @param exported lookup of the types that the scripts of other files export
+     * @return {@code module::Name} for the first such file by module name, or {@code null} when no file has the type
+     */
+    @Nullable
+    private static String pathOf(@NotNull final String written, @NotNull final NameableQuantities quantities,
+                                 @NotNull final ExportedTypes exported) {
+        final String name = Normalizer.normalize(written, Normalizer.Form.NFC);
+        String best = null;
+        for (final NameableQuantities.Module module : quantities.modules()) {
+            final String text = module.name().text();
+            if (module.resource().equals(quantities.own().resource()) || best != null && text.compareTo(best) >= 0) {
+                continue;
+            }
+            final XiniType type = exported.find(module.resource(), name);
+            if (module.publicNames().contains(name)
+                    || type != null && type.kind() == XiniValueKind.TYPED && !type.isOptional()) {
+                best = text;
+            }
+        }
+        return best == null ? null : best + "::" + name;
     }
 
     /**

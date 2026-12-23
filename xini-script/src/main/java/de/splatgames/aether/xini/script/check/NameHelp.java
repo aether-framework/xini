@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
@@ -161,6 +162,14 @@ final class NameHelp {
             return position == NamePosition.ASSIGN ? "a key is written with its section: `" + key + "`"
                     : "a key is read with its section: `" + key + "`";
         }
+        if (this.environment.scopes().isRejectedImport(this.environment.file(), name)) {
+            return null;
+        }
+        final String imported = ModuleHints.importOf(this.environment.scopes(), this.environment.file(),
+                this.need(name, position, functionWanted));
+        if (imported != null) {
+            return ModuleHints.importHelp(imported);
+        }
         return this.near(name, position, this.all(items, this.environment.scopes()
                 .fileScope(this.environment.file()).visible(position.namespace()), position, functionWanted), library);
     }
@@ -187,6 +196,22 @@ final class NameHelp {
                 functionWanted).stream().filter(item -> this.accepts(item, position))
                 .filter(item -> this.fitsValue(item, position, functionWanted))
                 .map(item -> item.name().text()).toList());
+    }
+
+    /**
+     * Describes the export of another file that would be correct at a position.
+     *
+     * @param name the normalised name
+     * @param position what the place of the name needs
+     * @param functionWanted whether the place expects a function
+     * @return the name, its namespace and the items that fit
+     */
+    @NotNull
+    ModuleHints.Need need(@NotNull final String name, @NotNull final NamePosition position,
+                          final boolean functionWanted) {
+        this.environment.budget().step(this.environment.scopes().visibleModules(this.environment.file()).size());
+        return new ModuleHints.Need(name, position.namespace(), item -> this.accepts(item, position)
+                && this.fitsValue(item, position, functionWanted));
     }
 
     /**

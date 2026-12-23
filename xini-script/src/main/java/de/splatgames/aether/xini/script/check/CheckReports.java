@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.model.value.ValueFinding;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
@@ -707,13 +708,21 @@ final class CheckReports {
      * Reports {@code XINI2513}.
      *
      * @param span span of the module name
+     * @param what what the name could have been, {@link ModuleHints#MODULE} or {@link ModuleHints#TYPE_OR_MODULE}
      * @param module the module name as written
+     * @param help what to write instead, or {@code null}; left out in a secret script
      */
-    void moduleNotVisible(@NotNull final Span span, @NotNull final String module) {
+    void moduleNotVisible(@NotNull final Span span, @NotNull final String what, @NotNull final String module,
+                          @Nullable final String help) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
-                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.code("module", module)))
-                    .primary(span, null).build());
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
+                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.text("what", what),
+                                    Arg.code("module", module)))
+                    .primary(span, null);
+            if (help != null && !this.masked) {
+                builder.help(help);
+            }
+            this.diagnostics.emit(builder.build());
         }
     }
 

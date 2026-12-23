@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Resolves script declarations through immutable per-file scope chains.
@@ -63,7 +64,7 @@ public final class ScriptScopes {
      * Shared empty result.
      */
     @NotNull private static final ScriptScopes EMPTY = new ScriptScopes(List.of(), Map.of(), Map.of(), Map.of(),
-            Map.of(), Map.of(), Map.of(), Map.of());
+            Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     /**
      * Analysed files in source-graph post-order.
      */
@@ -97,6 +98,10 @@ public final class ScriptScopes {
      */
     @NotNull private final Map<ResourceId, Integer> minors;
     /**
+     * Local names by file that an import was to give and that no import gives, because it was rejected.
+     */
+    @NotNull private final Map<ResourceId, Set<String>> rejectedImports;
+    /**
      * Own item declarations by file, name, and namespace for qualified lookup.
      */
     @NotNull private final Map<ResourceId, Map<QualifiedName, XiniSymbol.Item>> declarationIndex;
@@ -124,6 +129,7 @@ public final class ScriptScopes {
      * @param modules unique visible module targets by viewer
      * @param preludeImports members of {@code xini.prelude} by file and local name
      * @param minors minor version of the language by file
+     * @param rejectedImports local names by file that a rejected import was to give
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
      */
     private ScriptScopes(@NotNull final List<ResourceId> analysedFiles,
@@ -133,7 +139,8 @@ public final class ScriptScopes {
                          @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
                          @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
                          @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
-                         @NotNull final Map<ResourceId, Integer> minors) {
+                         @NotNull final Map<ResourceId, Integer> minors,
+                         @NotNull final Map<ResourceId, Set<String>> rejectedImports) {
         this.analysedFiles = List.copyOf(Objects.requireNonNull(analysedFiles, "analysedFiles"));
         this.declarations = copyListMap(declarations, "declarations");
         this.imports = copyListMap(imports, "imports");
@@ -142,6 +149,9 @@ public final class ScriptScopes {
         this.modules = copyNestedMap(modules, "modules");
         this.preludeImports = copyNestedMap(preludeImports, "preludeImports");
         this.minors = copyMap(minors, "minors");
+        final Map<ResourceId, Set<String>> rejected = new LinkedHashMap<>();
+        copyMap(rejectedImports, "rejectedImports").forEach((file, names) -> rejected.put(file, Set.copyOf(names)));
+        this.rejectedImports = Collections.unmodifiableMap(rejected);
         this.declarationIndex = itemIndex(this.declarations);
         this.exportIndex = itemIndex(this.exports);
         this.exportCandidates = exportCandidates(this.exports);
@@ -195,13 +205,13 @@ public final class ScriptScopes {
                                       @NotNull final Map<XiniSymbol, Span> spans,
                                       @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
                                       @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules) {
-        return create(analysedFiles, declarations, imports, spans, exports, modules, Map.of(), Map.of());
+        return create(analysedFiles, declarations, imports, spans, exports, modules, Map.of(), Map.of(), Map.of());
     }
 
     /**
      * Creates scope data that also knows the imports from the library and the versions of the files.
      *
-     * <p>This factory is public only for the query implementation, like the one without the last two maps.
+     * <p>This factory is public only for the query implementation, like the one without the last three maps.
      *
      * @param analysedFiles analysed files in graph post-order
      * @param declarations own symbols and accepted items by file, and the quantity items of files without scripts
@@ -211,6 +221,7 @@ public final class ScriptScopes {
      * @param modules unique visible module targets by viewer
      * @param preludeImports members of {@code xini.prelude} by file and the local name that an import gives them
      * @param minors minor version of the language by file
+     * @param rejectedImports local names by file that a rejected import was to give
      * @return immutable scope result
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
      * @since 0.2.0
@@ -224,8 +235,10 @@ public final class ScriptScopes {
                                       @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
                                       @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
                                       @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
-                                      @NotNull final Map<ResourceId, Integer> minors) {
-        return new ScriptScopes(analysedFiles, declarations, imports, spans, exports, modules, preludeImports, minors);
+                                      @NotNull final Map<ResourceId, Integer> minors,
+                                      @NotNull final Map<ResourceId, Set<String>> rejectedImports) {
+        return new ScriptScopes(analysedFiles, declarations, imports, spans, exports, modules, preludeImports, minors,
+                rejectedImports);
     }
 
     /**
@@ -304,6 +317,21 @@ public final class ScriptScopes {
     @ApiStatus.Internal
     public int minor(@NotNull final ResourceId file) {
         return this.minors.getOrDefault(Objects.requireNonNull(file, "file"), 0);
+    }
+
+    /**
+     * Reports whether an import of a file was to give a local name and was rejected.
+     *
+     * @param file file identity
+     * @param local source spelling of the local name, normalized to NFC
+     * @return whether the name is missing because of an import with an error of its own
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public boolean isRejectedImport(@NotNull final ResourceId file, @NotNull final String local) {
+        return this.rejectedImports.getOrDefault(Objects.requireNonNull(file, "file"), Set.of())
+                .contains(ScriptIdentifiers.normalize(Objects.requireNonNull(local, "local")));
     }
 
     /**
@@ -471,7 +499,8 @@ public final class ScriptScopes {
                 && this.analysedFiles.equals(that.analysedFiles) && this.declarations.equals(that.declarations)
                 && this.imports.equals(that.imports) && this.spans.equals(that.spans)
                 && this.exports.equals(that.exports) && this.modules.equals(that.modules)
-                && this.preludeImports.equals(that.preludeImports) && this.minors.equals(that.minors));
+                && this.preludeImports.equals(that.preludeImports) && this.minors.equals(that.minors)
+                && this.rejectedImports.equals(that.rejectedImports));
     }
 
     /**
@@ -486,7 +515,8 @@ public final class ScriptScopes {
         result = 31 * result + this.imports.hashCode();
         result = 31 * result + this.spans.hashCode();
         result = 31 * result + this.exports.hashCode();
-        // the imports from the library and the versions are rarely all that differs, so only equals compares them
+        // the imports from the library, the versions and the rejected imports are rarely all that differs, so only
+        // equals compares them
         return 31 * result + this.modules.hashCode();
     }
 

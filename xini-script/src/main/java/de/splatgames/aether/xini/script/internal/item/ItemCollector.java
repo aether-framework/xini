@@ -38,6 +38,7 @@ import de.splatgames.aether.xini.script.ScriptSyntax;
 import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
@@ -681,7 +682,7 @@ public final class ItemCollector {
     }
 
     /**
-     * Emits one invalid or invisible module diagnostic.
+     * Emits the diagnostic for a module name that no file can have.
      *
      * @param span module spelling span
      * @param module module spelling
@@ -690,8 +691,10 @@ public final class ItemCollector {
     private void moduleNotVisible(@NotNull final Span span, @NotNull final String module) {
         if (this.reserve()) {
             this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
-                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.code("module", module)))
+                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.text("what", ModuleHints.MODULE),
+                                    Arg.code("module", module)))
                     .primary(span, null)
+                    .help(ModuleHints.moduleHelp(null))
                     .build());
         }
     }

@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.SymbolValue;
@@ -32,6 +33,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
@@ -897,7 +899,9 @@ final class PathTyping {
             return this.constant(CheckType.builtIn(builtIn), builtIn, names.getFirst());
         }
         if (module == null || this.environment.scopes().module(this.environment.file(), module) == null) {
-            this.reports.moduleNotVisible(qualifierSpan, moduleText);
+            this.reports.moduleNotVisible(qualifierSpan, qualifier.size() == 1 ? ModuleHints.TYPE_OR_MODULE
+                    : ModuleHints.MODULE, moduleText, this.reports.showsHelp() ? this.ownerHelp(qualifier.size() == 1
+                    ? first : null, moduleText, names, position, this.isFunctionWanted(expected)) : null);
             return null;
         }
         final SyntaxToken token = names.getFirst();
@@ -1309,6 +1313,90 @@ final class PathTyping {
                             @NotNull final SyntaxToken token) {
         final BuiltinTyping.Constant constant = this.checker.builtins().constant(type, typeName, token);
         return constant == null ? null : new Target(null, null, -1, null, constant);
+    }
+
+    /**
+     * Finds the help for the part before {@code ::} that is neither a type nor a module.
+     *
+     * <p>A type or a module is only offered when it has the name behind it.
+     *
+     * @param type the normalised part when it can be a type, else {@code null}
+     * @param written the part as written
+     * @param names the names behind it, at least one
+     * @param position what the place of the path needs
+     * @param functionWanted whether the place expects a function
+     * @return the help, or {@code null} when an import with its own error was to bring the name
+     */
+    @Nullable
+    private String ownerHelp(@Nullable final String type, @NotNull final String written,
+                             @NotNull final List<SyntaxToken> names, @NotNull final NamePosition position,
+                             final boolean functionWanted) {
+        final ScriptScopes visible = this.environment.scopes();
+        final ResourceId file = this.environment.file();
+        final String name = ScriptIdentifiers.normalize(names.getFirst().text());
+        final boolean typed = type != null && names.size() == 1;
+        if (typed) {
+            if (visible.isRejectedImport(file, type)) {
+                return null;
+            }
+            final String imported = ModuleHints.importOf(visible, file, new ModuleHints.Need(type, XiniNamespace.TYPE,
+                    item -> this.hasMember(item, name, position)));
+            if (imported != null) {
+                return ModuleHints.importHelp(imported);
+            }
+        }
+        final String module = ModuleHints.module(visible, file, written, names.size() == 1
+                ? this.help.need(name, position, functionWanted)
+                : new ModuleHints.Need(name, XiniNamespace.TYPE, item -> names.size() == 2 && this.hasMember(item,
+                        ScriptIdentifiers.normalize(names.get(1).text()), position)));
+        final List<String> candidates = new ArrayList<>();
+        if (typed) {
+            for (final XiniSymbol symbol : Objects.requireNonNull(visible.fileScope(file), "scope")
+                    .visible(XiniNamespace.TYPE)) {
+                this.budget.step();
+                final Target target = targetOf(symbol);
+                if (target != null && target.item() != null && this.hasMember(target.item(), name, position)) {
+                    candidates.add(symbol.name().text());
+                }
+            }
+            for (final String builtIn : XiniType.builtInNames()) {
+                final CheckType known = CheckType.builtIn(builtIn);
+                if (known != null && position == NamePosition.VALUE
+                        && BuiltinTyping.constants(known).contains(name)) {
+                    candidates.add(builtIn);
+                }
+            }
+        }
+        if (module != null && module.endsWith("." + written)) {
+            return ModuleHints.moduleHelp(module);
+        }
+        if (module != null) {
+            candidates.addFirst(module);
+        }
+        return ModuleHints.moduleHelp(NearNames.closest(written, candidates));
+    }
+
+    /**
+     * Reports whether a type has a member that would be correct at a position.
+     *
+     * @param type the type
+     * @param name the normalised name of the member
+     * @param position what the place of the path needs
+     * @return {@code true} if {@code type::name} could stand there
+     */
+    private boolean hasMember(@NotNull final XiniSymbol.Item type, @NotNull final String name,
+                              @NotNull final NamePosition position) {
+        if (position == NamePosition.ASSIGN) {
+            return false;
+        }
+        final CheckType known = type.kind() == ItemKind.QUANTITY || type.kind() == ItemKind.TYPE_ALIAS
+                ? this.environment.types().typeOf(type) : null;
+        if (known != null && known.declaration() == null) {
+            return position == NamePosition.VALUE && !known.hasError()
+                    && BuiltinTyping.constants(known).contains(name);
+        }
+        final XiniSymbol.Item owner = known == null ? type : known.declaration();
+        return this.members(owner, this.environment.types().enumType(owner), position).contains(name);
     }
 
     /**

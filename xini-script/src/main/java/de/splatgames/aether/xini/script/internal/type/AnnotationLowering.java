@@ -97,4 +97,16 @@ public final class AnnotationLowering implements TypeAnnotations {
     public CheckType lower(@NotNull final TypeView annotation) {
         return this.lowering.lower(annotation);
     }
+
+    /**
+     * Returns the same lowering without helps that depend on a name.
+     *
+     * @return the lowering for a secret script, which counts its reports together with this one
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public AnnotationLowering masked() {
+        return new AnnotationLowering(this.lowering.masked());
+    }
 }
