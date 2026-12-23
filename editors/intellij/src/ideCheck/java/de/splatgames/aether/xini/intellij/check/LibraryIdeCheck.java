@@ -315,13 +315,38 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     @Override
     public void main(@NotNull final List<String> arguments) {
         try {
-            this.check(Path.of(System.getProperty("xini.check.directory")));
+            final Path directory = Path.of(System.getProperty("xini.check.directory"));
+            if ("editing".equals(System.getProperty("xini.check.part"))) {
+                this.checkEditing(directory);
+            } else {
+                this.check(directory);
+            }
         } catch (final Throwable broken) {
             broken.printStackTrace(System.out);
             this.expect("the check ran to its end", false, broken);
         }
         say(this.failures == 0 ? "passed" : "failed: " + this.failures);
         Runtime.getRuntime().halt(this.failures == 0 ? 0 : 1);
+    }
+
+    /**
+     * Checks what has a run of its own: Rename, the hints in a line and a search without a server.
+     *
+     * @param directory empty directory for the project
+     * @throws Exception if the IDE cannot open a project or answer a question
+     */
+    private void checkEditing(@NotNull final Path directory) throws Exception {
+        GeneralSettings.getInstance().setConfirmOpenNewProject(GeneralSettings.OPEN_PROJECT_NEW_WINDOW);
+        final Path folder = createProject(directory.resolve("editing"));
+        Files.writeString(Files.createDirectories(folder.resolve("config")).resolve("app.xini"), APP);
+        final Project project = open(folder);
+        openEditor(project, LocalFileSystem.getInstance()
+                .refreshAndFindFileByNioFile(folder.resolve("config/app.xini")));
+        this.client(project);
+        new InlayHintChecks(this).check(project, folder);
+        new RenameChecks(this, project, Files.createDirectories(folder.resolve("rename"))).check();
+        new UsageChecks(this, project, Files.createDirectories(folder.resolve("uses"))).checkWithoutServer();
+        this.checkLog(directory);
     }
 
     /**
@@ -389,7 +414,6 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final StructureChecks structure = new StructureChecks(this);
         structure.check(project, xini);
         new ColourChecks(this).check(project, xini);
-        new InlayHintChecks(this).check(project, xini);
         final OverrideChecks overrides = new OverrideChecks(this);
         overrides.check(project, xini);
         final ServerFeatureChecks features = new ServerFeatureChecks(this, project, xini);

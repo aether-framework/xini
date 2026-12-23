@@ -25,6 +25,8 @@ import com.intellij.find.usages.api.Usage;
 import com.intellij.find.usages.api.UsageOptions;
 import com.intellij.find.usages.impl.AllSearchOptions;
 import com.intellij.find.usages.impl.ImplKt;
+import com.intellij.notification.Notification;
+import com.intellij.notification.Notifications;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUiKind;
@@ -45,6 +47,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.util.messages.MessageBusConnection;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Files;
@@ -52,6 +55,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
 /**
@@ -129,6 +133,40 @@ final class UsageChecks {
         this.checkKinds();
         this.checkClosed();
         LibraryIdeCheck.say("the uses took " + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
+    /**
+     * Checks that a search without a server says so instead of only finding nothing.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    void checkWithoutServer() throws Exception {
+        final List<String> shown = new CopyOnWriteArrayList<>();
+        final MessageBusConnection connection = this.project.getMessageBus().connect();
+        connection.subscribe(Notifications.TOPIC, new Notifications() {
+            /**
+             * Records the text of a message.
+             *
+             * @param message the message
+             */
+            @Override
+            public void notify(@NotNull final Notification message) {
+                shown.add(message.getContent());
+            }
+        });
+        try {
+            final Editor editor = this.open("unserved.xini", SMALL);
+            this.check.client(this.project);
+            this.uses(editor, SMALL.indexOf("shipping"));
+            this.check.expect("a search with a server shows no message", shown.isEmpty(), shown);
+            this.check.stopServer(this.project);
+            this.uses(editor, SMALL.indexOf("shipping"));
+            this.check.expect("a search without a server says that it is not ready", LibraryIdeCheck.await(5,
+                    () -> shown.equals(List.of("The XINI language server is not ready. Search again in a moment."))),
+                    shown);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     /**

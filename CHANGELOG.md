@@ -50,7 +50,7 @@ change what is marked experimental; each such change is listed here with the ste
   by their `#include` lines, whatever they are called. Not searched are the folders `target`, `build`, `out` and
   `node_modules`, another Git checkout inside the workspace, and backups such as `base.xini.bak`: a file there that uses
   the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either.
-  Keys, sections and the functions of a section cannot be renamed yet.
+  Keys, sections and the functions of a section cannot be renamed yet. In IntelliJ IDEA it is *Shift+F6*.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
   show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
@@ -132,8 +132,9 @@ change what is marked experimental; each such change is listed here with the ste
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
 - In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
   accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
-  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =`. Choose
-  a suggestion with the arrow keys to accept it with *Enter* there.
+  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =` or
+  an opening bracket. Choose a suggestion with the arrow keys to accept it with *Enter* there. Behind `.`, `::` and in a
+  path *Enter* accepts the first suggestion.
 - A typed `{`, `(` or `[` in IntelliJ IDEA gets its closing bracket in unfinished files too, also when values with
   `${ }` follow the script. *Enter* behind a `{` without a closing bracket adds it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`

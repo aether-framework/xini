@@ -27,6 +27,7 @@ import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
+import com.intellij.util.text.CharArrayUtil;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -41,12 +42,19 @@ import org.jetbrains.annotations.Nullable;
  * always written.
  *
  * <p>A list that opened by itself, behind an equals sign for example, has not been asked for. As long as nothing is
- * typed for it, Enter closes it and breaks the line.
+ * typed for it, Enter closes it and breaks the line where a value may continue on the next one. A name cannot end
+ * behind a dot, a {@code ::} or in the middle of a path, so there Enter accepts the item as in Java.
  *
  * @author Erik Pförtner
  * @since 0.2.0
  */
 public final class XiniEnterInList extends EditorActionHandler {
+
+    /**
+     * Characters behind which a line may be broken.
+     */
+    @NotNull
+    private static final String BREAKS = "=[{(,";
 
     /**
      * Handler of the platform, which accepts the selected item.
@@ -88,7 +96,7 @@ public final class XiniEnterInList extends EditorActionHandler {
     protected void doExecute(@NotNull final Editor editor, @Nullable final Caret caret,
                              @Nullable final DataContext context) {
         final LookupEx list = LookupManager.getActiveLookup(editor) instanceof LookupEx open ? open : null;
-        if (list != null && isUnasked(list)) {
+        if (list != null && isUnasked(list) && mayBreak(editor)) {
             list.hideLookup(true);
             EditorActionManager.getInstance().getActionHandler(IdeActions.ACTION_EDITOR_ENTER)
                     .execute(editor, caret, context);
@@ -106,6 +114,18 @@ public final class XiniEnterInList extends EditorActionHandler {
             EditorActionManager.getInstance().getActionHandler(IdeActions.ACTION_EDITOR_ENTER)
                     .execute(editor, caret, context);
         }
+    }
+
+    /**
+     * Tells whether a line may be broken at the caret.
+     *
+     * @param editor the editor
+     * @return whether the last character in front of the caret, blanks aside, allows it
+     */
+    private static boolean mayBreak(@NotNull final Editor editor) {
+        final CharSequence text = editor.getDocument().getImmutableCharSequence();
+        final int last = CharArrayUtil.shiftBackward(text, editor.getCaretModel().getOffset() - 1, " \t");
+        return last >= 0 && BREAKS.indexOf(text.charAt(last)) >= 0;
     }
 
     /**
