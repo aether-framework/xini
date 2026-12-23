@@ -75,5 +75,7 @@
                               order="first"/>
         <typingActionsExtension implementation="de.splatgames.aether.xini.intellij.typing.XiniTypingActions"/>
         <typedHandler implementation="de.splatgames.aether.xini.intellij.typing.XiniBracketHandler"/>
+        <backspaceHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
+        <copyPastePreProcessor implementation="de.splatgames.aether.xini.intellij.typing.XiniPasteHandler"/>
     </extensions>
 </idea-plugin>

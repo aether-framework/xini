@@ -150,6 +150,8 @@ class PluginDescriptorTest {
             "enterHandlerDelegate, implementation, typing.XiniEnterInComment",
             "typingActionsExtension, implementation, typing.XiniTypingActions",
             "typedHandler, implementation, typing.XiniBracketHandler",
+            "backspaceHandlerDelegate, implementation, typing.XiniBackspaceHandler",
+            "copyPastePreProcessor, implementation, typing.XiniPasteHandler",
             "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
     @DisplayName("the extensions name their classes")
     void extensions(final String tag, final String attribute, final String type) throws Exception {

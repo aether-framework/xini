@@ -40,6 +40,14 @@ import java.util.Map;
 public final class XiniBraceMatcher implements PairedBraceMatcher {
 
     /**
+     * The pairs, built once: the platform asks for them at every token that it matches.
+     */
+    private static final BracePair @NotNull [] PAIRS = XiniTypingContext.bracketPairs().entrySet().stream()
+            .map((@NotNull final Map.Entry<XiniKind, XiniKind> pair) ->
+                    new BracePair(type(pair.getKey()), type(pair.getValue()), false))
+            .toArray(BracePair[]::new);
+
+    /**
      * Creates the matcher; the platform calls this.
      */
     public XiniBraceMatcher() {
@@ -48,14 +56,11 @@ public final class XiniBraceMatcher implements PairedBraceMatcher {
     /**
      * Returns the pairs.
      *
-     * @return one entry for each opening bracket
+     * @return one entry for each opening bracket, the same array on each call, which the platform does not change
      */
     @Override
     public @NotNull BracePair @NotNull [] getPairs() {
-        return XiniTypingContext.bracketPairs().entrySet().stream()
-                .map((@NotNull final Map.Entry<XiniKind, XiniKind> pair) ->
-                        new BracePair(type(pair.getKey()), type(pair.getValue()), false))
-                .toArray(BracePair[]::new);
+        return PAIRS;
     }
 
     /**

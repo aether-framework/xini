@@ -179,6 +179,20 @@ class XiniCommenterTest extends EditorTest {
         assertEquals(before, this.text());
     }
 
+    @Test
+    @DisplayName("lines inside a block comment get their slashes and lose them again")
+    void insideABlockComment() {
+        final String text = "k = ${\n  /* a\n  b\n  */ 1\n}\n";
+        this.open("a.xini", text);
+        this.commentLines(2, 2);
+        assertEquals("k = ${\n  /* a\n//   b\n  */ 1\n}\n", this.text());
+        this.commentLines(2, 2);
+        assertEquals(text, this.text());
+        this.commentLines(1, 3);
+        this.commentLines(1, 3);
+        assertEquals(text, this.text());
+    }
+
     /**
      * Comments some lines, or takes their comments away.
      *

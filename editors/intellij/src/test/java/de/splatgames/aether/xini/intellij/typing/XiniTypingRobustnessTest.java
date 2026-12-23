@@ -69,6 +69,8 @@ class XiniTypingRobustnessTest extends EditorTest {
                 });
                 assertTrue(this.text().startsWith(text.stripTrailing()),
                         () -> sample.path() + " lost text after " + text.length());
+                // Whatever the key added, Backspace behind it must not fail either.
+                this.press("\b");
             }
         }
         assertTrue(typed >= 500, "only " + typed + " keys were pressed");
@@ -81,6 +83,7 @@ class XiniTypingRobustnessTest extends EditorTest {
             this.open("a.xini", "|");
             this.press(String.valueOf(key));
             assertTrue(this.text().indexOf(key) >= 0, () -> "nothing was typed for " + (int) key);
+            this.press("\b\b");
         }
         this.open("a.xini", "|");
         this.perform(IdeActions.ACTION_COMMENT_BLOCK);

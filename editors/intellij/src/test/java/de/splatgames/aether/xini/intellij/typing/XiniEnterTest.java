@@ -190,4 +190,17 @@ class XiniEnterTest extends EditorTest {
             settings.SMART_INDENT_ON_ENTER = true;
         }
     }
+
+    @Test
+    @DisplayName("returns to the line of the statement behind the closing quotes of a text block")
+    void behindATextBlock() {
+        assertEquals("k = \"\"\"\n    a\n    \"\"\"\n|\n",
+                this.typed("k = \"\"\"\n    a\n    \"\"\"|\n", "\n"));
+        assertEquals("k = ${\n  let a = \"\"\"\n      x\n      \"\"\"\n  |\n}\n",
+                this.typed("k = ${\n  let a = \"\"\"\n      x\n      \"\"\"|\n}\n", "\n"));
+        assertEquals("k = [\n  \"\"\"\n      a\n      \"\"\",\n  |\n]\n",
+                this.typed("k = [\n  \"\"\"\n      a\n      \"\"\",|\n]\n", "\n"));
+        assertEquals("k = ${\n  let a = \"\"\"\n      \\{b}\n      \"\"\" + c\n  |\n}\n",
+                this.typed("k = ${\n  let a = \"\"\"\n      \\{b}\n      \"\"\" + c|\n}\n", "\n"));
+    }
 }

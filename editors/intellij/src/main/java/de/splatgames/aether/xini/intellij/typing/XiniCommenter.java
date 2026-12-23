@@ -32,6 +32,8 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Comments lines and selections in the way their place needs.
  *
@@ -74,14 +76,26 @@ public final class XiniCommenter implements SelfManagingCommenter<XiniCommentSta
     }
 
     /**
-     * Returns the beginning of a comment for callers that name no place.
+     * Returns no beginning of a comment, because it depends on the place. With one, the platform would write it in
+     * front of pasted lines by itself, which {@link XiniPasteHandler} does.
      *
-     * @return the one for data; without any the platform would switch the action off
+     * @return {@code null}
+     */
+    @Override
+    @Nullable
+    public String getLineCommentPrefix() {
+        return null;
+    }
+
+    /**
+     * Returns the beginnings of comments, which the platform needs to offer the action.
+     *
+     * @return the one for data and the one for a script
      */
     @Override
     @NotNull
-    public String getLineCommentPrefix() {
-        return DATA;
+    public List<String> getLineCommentPrefixes() {
+        return List.of(DATA, SCRIPT);
     }
 
     /**
@@ -156,7 +170,7 @@ public final class XiniCommenter implements SelfManagingCommenter<XiniCommentSta
             }
             final int first = CharArrayUtil.shiftForward(text, start, XiniTypingContext.BLANKS);
             leaf = leafAt(leaf, first);
-            commented[line - startLine] = isLineComment(leaf, first);
+            commented[line - startLine] = isLineComment(leaf, text, first);
             if (textLines == line - startLine) {
                 script = isInScript(file, leaf);
             }
@@ -413,20 +427,43 @@ public final class XiniCommenter implements SelfManagingCommenter<XiniCommentSta
     /**
      * Reports whether a comment to the end of the line begins at an offset.
      *
+     * <p>Inside a block comment such a comment is no token of its own, and the characters alone decide, so that a line
+     * commented there loses its comment again.
+     *
      * @param leaf token at the offset, or {@code null}
+     * @param text text of the file
      * @param offset offset of the first text of a line
      * @return {@code true} for an ordinary comment, {@code false} for a documentation comment and a directive
      */
-    private static boolean isLineComment(@Nullable final PsiElement leaf, final int offset) {
-        if (leaf == null || leaf.getTextRange().getStartOffset() != offset) {
+    private static boolean isLineComment(@Nullable final PsiElement leaf, @NotNull final CharSequence text,
+                                         final int offset) {
+        if (leaf == null) {
             return false;
         }
-        return switch (kindOf(leaf)) {
+        final XiniKind kind = kindOf(leaf);
+        final boolean begins = leaf.getTextRange().getStartOffset() == offset;
+        if (!begins && kind != XiniKind.BLOCK_COMMENT && kind != XiniKind.DOC_COMMENT) {
+            return false;
+        }
+        return switch (kind) {
             case SEMI_COMMENT, HASH_COMMENT -> true;
             // A library file is read without documentation comments, so they are ordinary ones in its tree.
-            case LINE_COMMENT -> !leaf.getText().startsWith("///") && !leaf.getText().startsWith("//!");
+            case LINE_COMMENT -> isOrdinary(text, offset);
+            case BLOCK_COMMENT, DOC_COMMENT -> !begins && isOrdinary(text, offset);
             case null, default -> false;
         };
+    }
+
+    /**
+     * Reports whether the characters of an ordinary comment of a script stand at an offset.
+     *
+     * @param text text of the file
+     * @param offset offset in the text
+     * @return {@code true} for {@code //} that begins no documentation comment
+     */
+    private static boolean isOrdinary(@NotNull final CharSequence text, final int offset) {
+        return CharArrayUtil.regionMatches(text, offset, SCRIPT) && !CharArrayUtil.regionMatches(text, offset, "///")
+                && !CharArrayUtil.regionMatches(text, offset, "//!");
     }
 
     /**

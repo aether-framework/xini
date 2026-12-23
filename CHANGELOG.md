@@ -44,7 +44,8 @@ change what is marked experimental; each such change is listed here with the ste
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 - Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
-  and a closing bracket moves below the line that it closes.
+  and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
+  stay in the comment.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Colours, problems and
   navigation still come from the language server.
 

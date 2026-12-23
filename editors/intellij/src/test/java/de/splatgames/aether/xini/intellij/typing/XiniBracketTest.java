@@ -23,6 +23,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
  * Tests the brackets one types.
@@ -143,5 +144,35 @@ class XiniBracketTest extends EditorTest {
         } finally {
             settings.AUTOINSERT_PAIR_BRACKET = true;
         }
+    }
+
+    @Test
+    @DisplayName("closes the brace of a block inside a script, whose own brace stays the script's")
+    void closesABlockInAScript() {
+        assertEquals("k = ${\n  if a {|}\n}\n", this.typed("k = ${\n  if a |\n}\n", "{"));
+        assertEquals("k = ${ if a {|} }\n", this.typed("k = ${ if a | }\n", "{"));
+        assertEquals("k = ${ if a {|}}\n", this.typed("k = ${ if a |}\n", "{"));
+        assertEquals("k = ${ \"\\{ x {|} }\" }\n", this.typed("k = ${ \"\\{ x | }\" }\n", "{"));
+        assertEquals("fn f() -> int {\n  if a {|}\n}\n", this.typed("fn f() -> int {\n  if a |\n}\n", "{"));
+        assertEquals("k = {\n  a = {|}\n}\n", this.typed("k = {\n  a = |\n}\n", "{"));
+        assertEquals("unit u {\n  unit v {|}\n}\n", this.typed("unit u {\n  unit v |\n}\n", "{"));
+        assertEquals("k = ${\n  if a {|}\n}\nm = {b = 1}\n",
+                this.typed("k = ${\n  if a |\n}\nm = {b = 1}\n", "{"));
+        this.press("\n");
+        assertEquals("k = ${\n  if a {\n      |\n  }\n}\nm = {b = 1}\n", this.shown());
+    }
+
+    @Test
+    @DisplayName("adds one brace to a block in a script that has no closing brace yet")
+    void closesABlockOnce() {
+        assertEquals("k = ${ if a {|}\n", this.typed("k = ${ if a |\n", "{"));
+        assertEquals("k = ${ if a {|}\n", this.typed("k = ${ if a {}|\n", "\b\b{"));
+    }
+
+    @Test
+    @DisplayName("gives the platform the same pairs for every token it asks about")
+    void keepsItsPairs() {
+        final XiniBraceMatcher matcher = new XiniBraceMatcher();
+        assertSame(matcher.getPairs(), matcher.getPairs());
     }
 }

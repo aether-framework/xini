@@ -21,6 +21,7 @@ import com.intellij.codeInsight.editorActions.SimpleTokenSetQuoteHandler;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
+import com.intellij.util.text.CharArrayUtil;
 import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
@@ -100,7 +101,29 @@ public final class XiniQuoteHandler extends SimpleTokenSetQuoteHandler implement
         }
         final CharSequence text = editor.getDocument().getCharsSequence();
         return (offset == 0 || !Character.isUnicodeIdentifierPart(text.charAt(offset - 1)))
-                && super.hasNonClosedLiteral(editor, tokens, offset);
+                && (hasTakenTheEnd(editor, tokens) || super.hasNonClosedLiteral(editor, tokens, offset));
+    }
+
+    /**
+     * Reports whether a string that was typed into the script of a string reaches into that string: it has the closing
+     * bracket of the script, and it ends with the quote that ended the string around.
+     *
+     * @param editor editor with XINI
+     * @param tokens tokens of the editor at the typed quote
+     * @return {@code true} when the string holds a closing curly bracket and stands in a script of a string
+     */
+    private static boolean hasTakenTheEnd(@NotNull final Editor editor, @NotNull final HighlighterIterator tokens) {
+        final CharSequence text = editor.getDocument().getCharsSequence();
+        if (CharArrayUtil.indexOf(text, "}", tokens.getStart(), tokens.getEnd()) < 0) {
+            return false;
+        }
+        for (int opener = XiniTypingContext.openerBefore(editor, tokens.getStart()); opener >= 0;
+             opener = XiniTypingContext.openerBefore(editor, opener)) {
+            if (XiniTypingContext.kindAt(editor, opener) == XiniKind.INTERPOLATION_OPEN) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

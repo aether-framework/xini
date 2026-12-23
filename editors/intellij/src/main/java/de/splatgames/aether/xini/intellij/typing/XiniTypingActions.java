@@ -19,14 +19,18 @@ package de.splatgames.aether.xini.intellij.typing;
 import com.intellij.codeInsight.editorActions.DefaultTypingActionsExtension;
 import com.intellij.codeInsight.editorActions.EnterHandler;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiDocumentManager;
+import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Indents the line of a typed bracket without reading the whole file again.
+ * Indents the line of a typed bracket without reading the whole file again, and keeps pasted lines as they are where
+ * moving them would change what the file means.
  *
  * <p>The platform asks for this when a curly or round bracket is the first text of its line. Its own way builds the
  * tree of the file first and needs a formatter in the IDE, which XINI has in the language server.
@@ -55,6 +59,29 @@ public final class XiniTypingActions extends DefaultTypingActionsExtension {
     }
 
     /**
+     * Reports whether pasted lines may be indented.
+     *
+     * <p>At the level of the entries a deeper line continues the value above it, and in a comment
+     * {@link XiniPasteHandler} has indented them already.
+     *
+     * @param editor editor with XINI
+     * @param start offset of the pasted text
+     * @return {@code true} within brackets and within a string
+     */
+    private static boolean mayMove(@NotNull final Editor editor, final int start) {
+        if (start <= 0) {
+            return false;
+        }
+        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, start - 1);
+        if (XiniElementTypes.COMMENTS.contains(tokens.getTokenType())) {
+            return false;
+        }
+        final XiniKind kind = XiniTypingContext.kindAt(tokens);
+        return kind == XiniKind.TEXT_BLOCK || kind == XiniKind.RAW_TEXT_BLOCK || kind == XiniKind.TEMPLATE_TEXT
+                || XiniTypingContext.openerBefore(editor, start) >= 0;
+    }
+
+    /**
      * Indents or formats a part of the text.
      *
      * @param project project of the editor
@@ -71,7 +98,7 @@ public final class XiniTypingActions extends DefaultTypingActionsExtension {
                        final int end, final int column, final boolean indentFirst, final boolean injected) {
         if (start == end) {
             EnterHandler.adjustLineIndentNoCommit(XiniPsiLanguage.INSTANCE, editor.getDocument(), editor, start);
-        } else {
+        } else if (mayMove(editor, start)) {
             super.format(project, editor, mode, start, end, column, indentFirst, injected);
         }
     }

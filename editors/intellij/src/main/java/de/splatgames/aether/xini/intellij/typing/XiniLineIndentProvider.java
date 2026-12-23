@@ -114,10 +114,62 @@ public final class XiniLineIndentProvider implements LineIndentProvider {
                     return DO_NOT_ADJUST;
                 }
             } else if (tokens.getTokenType() != TokenType.WHITE_SPACE) {
-                return below(editor, XiniTypingContext.kindAt(tokens), start);
+                final XiniKind kind = XiniTypingContext.kindAt(tokens);
+                final String indent = below(editor, kind, start);
+                return !indent.equals(DO_NOT_ADJUST) || XiniTypingContext.isOpener(kind) ? indent
+                        : behindTextBlock(editor, isText(kind) ? tokens.getEnd() - 1 : start);
             }
         }
         return DO_NOT_ADJUST;
+    }
+
+    /**
+     * Returns the indentation below a line that begins with the closing quotes of a text block: that of the line where
+     * the block begins, as the statement or the element goes on from there.
+     *
+     * @param editor editor with XINI
+     * @param offset offset of a character of the line
+     * @return the indentation, or {@link #DO_NOT_ADJUST} when the line begins otherwise
+     */
+    @NotNull
+    private static String behindTextBlock(@NotNull final Editor editor, final int offset) {
+        final Document document = editor.getDocument();
+        final CharSequence text = document.getCharsSequence();
+        final int first = CharArrayUtil.shiftForward(text,
+                document.getLineStartOffset(document.getLineNumber(offset)), XiniTypingContext.BLANKS);
+        if (!CharArrayUtil.regionMatches(text, first, "\"\"\"") && !CharArrayUtil.regionMatches(text, first, "'''")) {
+            return DO_NOT_ADJUST;
+        }
+        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, first);
+        final XiniKind kind = XiniTypingContext.kindAt(tokens);
+        if (!isText(kind)) {
+            return DO_NOT_ADJUST;
+        }
+        if (kind != XiniKind.TEMPLATE_END) {
+            // A block whose opening quotes are first on the line has not ended there.
+            return tokens.getStart() < first ? XiniTypingContext.indentOfLine(document, tokens.getStart())
+                    : DO_NOT_ADJUST;
+        }
+        int ended = 0;
+        for (int count = 0; count < XiniTypingContext.MAX_TOKENS && !tokens.atEnd(); count++, tokens.retreat()) {
+            final XiniKind part = XiniTypingContext.kindAt(tokens);
+            if (part == XiniKind.TEMPLATE_END) {
+                ended++;
+            } else if (part == XiniKind.TEMPLATE_START && --ended == 0) {
+                return XiniTypingContext.indentOfLine(document, tokens.getStart());
+            }
+        }
+        return DO_NOT_ADJUST;
+    }
+
+    /**
+     * Reports whether a token can end with the quotes of a text block.
+     *
+     * @param kind kind of the token, or {@code null}
+     * @return {@code true} for a text block and the end of a string with scripts
+     */
+    private static boolean isText(@Nullable final XiniKind kind) {
+        return kind == XiniKind.TEXT_BLOCK || kind == XiniKind.RAW_TEXT_BLOCK || kind == XiniKind.TEMPLATE_END;
     }
 
     /**

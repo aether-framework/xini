@@ -209,6 +209,80 @@ final class XiniTypingContext {
     }
 
     /**
+     * Returns the closing bracket that has the shape of a bracket. A script, a block and a script in a string all end
+     * with a curly one.
+     *
+     * @param kind kind of a token, or {@code null}
+     * @return {@link XiniKind#R_BRACE}, {@link XiniKind#R_BRACKET} or {@link XiniKind#R_PAREN}, or {@code null} for no
+     *         bracket
+     */
+    @Nullable
+    static XiniKind shapeOf(@Nullable final XiniKind kind) {
+        if (!isOpener(kind) && !isCloser(kind)) {
+            return null;
+        }
+        final XiniKind closer = isOpener(kind) ? BRACKETS.get(kind) : kind;
+        return closer == XiniKind.SCRIPT_CLOSE || closer == XiniKind.INTERPOLATION_CLOSE ? XiniKind.R_BRACE : closer;
+    }
+
+    /**
+     * Finds the outermost bracket of one shape that is open at an offset.
+     *
+     * <p>A {@code [} that is the first text of its line does not count, because it may be a section header. Unlike
+     * {@link #openerBefore} the search has no limit: it reads as far as the platform does to match a bracket.
+     *
+     * @param editor editor with XINI
+     * @param offset offset up to which the text counts
+     * @param shape shape of the bracket, as {@link #shapeOf} returns it
+     * @return the start of the bracket, or -1 without any
+     */
+    static int outermostOpener(@NotNull final Editor editor, final int offset, @NotNull final XiniKind shape) {
+        if (offset <= 0) {
+            return -1;
+        }
+        int closed = 0;
+        int outermost = -1;
+        for (final HighlighterIterator tokens = tokensAt(editor, offset - 1); !tokens.atEnd(); tokens.retreat()) {
+            final XiniKind kind = kindAt(tokens);
+            if (shapeOf(kind) != shape) {
+                continue;
+            }
+            if (isCloser(kind)) {
+                closed++;
+            } else if (closed > 0) {
+                closed--;
+            } else if (kind != XiniKind.L_BRACKET || !isFirstOnLine(editor.getDocument(), tokens.getStart())) {
+                outermost = tokens.getStart();
+                if (kind == XiniKind.SCRIPT_OPEN) {
+                    // No script stands in another one.
+                    break;
+                }
+            }
+        }
+        return outermost;
+    }
+
+    /**
+     * Reports whether an opening bracket has a closing one of its shape.
+     *
+     * @param editor editor with XINI
+     * @param opener start of the opening bracket
+     * @return {@code true} when the brackets of that shape are balanced again somewhere behind it
+     */
+    static boolean isClosed(@NotNull final Editor editor, final int opener) {
+        final HighlighterIterator tokens = tokensAt(editor, opener);
+        final XiniKind shape = shapeOf(kindAt(tokens));
+        int open = 0;
+        for (; !tokens.atEnd(); tokens.advance()) {
+            final XiniKind kind = kindAt(tokens);
+            if (shapeOf(kind) == shape && (open += isOpener(kind) ? 1 : -1) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Reports whether only blanks stand before an offset on its line.
      *
      * @param document text

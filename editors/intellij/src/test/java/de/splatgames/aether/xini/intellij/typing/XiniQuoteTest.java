@@ -143,4 +143,14 @@ class XiniQuoteTest extends EditorTest {
             settings.AUTOINSERT_PAIR_QUOTE = true;
         }
     }
+
+    @Test
+    @DisplayName("closes a string typed inside the script of a string")
+    void closesAStringInAString() {
+        assertEquals("k = ${ \"a \\{ \"|\" } b\" }\n", this.typed("k = ${ \"a \\{ | } b\" }\n", "\""));
+        assertEquals("k = ${ \"a \\{\"|\"}\" }\n", this.typed("k = ${ \"a \\{|}\" }\n", "\""));
+        assertEquals("k = ${ \"a \\{ f(\"|\") }\" }\n", this.typed("k = ${ \"a \\{ f(|) }\" }\n", "\""));
+        this.press("x\"");
+        assertEquals("k = ${ \"a \\{ f(\"x\"|) }\" }\n", this.shown());
+    }
 }

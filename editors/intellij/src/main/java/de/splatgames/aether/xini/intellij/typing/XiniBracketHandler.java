@@ -21,8 +21,11 @@ import com.intellij.codeInsight.editorActions.EnterHandler;
 import com.intellij.codeInsight.editorActions.TypedHandlerDelegate;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
+import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
+import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
@@ -31,8 +34,9 @@ import org.jetbrains.annotations.NotNull;
  * Does for two brackets what the platform does for all others.
  *
  * <p>A typed {@code ]} that is the first text of its line moves below the line of its opening bracket; for other
- * closing brackets the platform asks {@link XiniTypingActions}. The script that begins in a string is closed here,
- * because its closing bracket is missing until then and the platform would take the next one in the file for it.
+ * closing brackets the platform asks {@link XiniTypingActions}. Two brackets are closed here, because the platform
+ * takes a closing bracket that stands behind them for theirs: the script that begins in a string, and a block within a
+ * script or another block, whose closing bracket has the shape of the one of the script.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -45,9 +49,40 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
     private static final String ENDS = " \t\n\"";
 
     /**
+     * The outermost curly bracket around the caret that had its closing one before the key, or -1.
+     */
+    private int closedBefore = -1;
+
+    /**
      * Creates the handler; the platform calls this.
      */
     public XiniBracketHandler() {
+    }
+
+    /**
+     * Notes before a <code>{</code> whether the brackets around it are complete.
+     *
+     * @param typed typed character
+     * @param project project of the editor
+     * @param editor editor with any language
+     * @param file file in the editor
+     * @param fileType type of the file
+     * @return always {@link Result#CONTINUE}
+     */
+    @Override
+    @NotNull
+    public Result beforeCharTyped(final char typed, @NotNull final Project project, @NotNull final Editor editor,
+                                  @NotNull final PsiFile file, @NotNull final FileType fileType) {
+        this.closedBefore = -1;
+        if (typed == '{' && file instanceof XiniPsiFile
+                && CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET) {
+            final int opener = XiniTypingContext.outermostOpener(editor, editor.getCaretModel().getOffset(),
+                    XiniKind.R_BRACE);
+            if (opener >= 0 && XiniTypingContext.isClosed(editor, opener)) {
+                this.closedBefore = opener;
+            }
+        }
+        return Result.CONTINUE;
     }
 
     /**
@@ -73,7 +108,25 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
                 && CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET && isUnclosed(document, offset + 1)) {
             document.insertString(offset + 1, "}");
         }
+        if (typed == '{' && this.closedBefore >= 0 && XiniTypingContext.kindAt(editor, offset) == XiniKind.L_BRACE
+                && !XiniTypingContext.isClosed(editor, this.closedBefore) && allowsClosing(editor, offset + 1)) {
+            document.insertString(offset + 1, "}");
+        }
         return Result.CONTINUE;
+    }
+
+    /**
+     * Reports whether a curly bracket may be closed in front of what stands behind it.
+     *
+     * @param editor editor with XINI
+     * @param offset offset behind the opening bracket
+     * @return what {@link XiniBraceMatcher} says for the token there
+     */
+    private static boolean allowsClosing(@NotNull final Editor editor, final int offset) {
+        return new XiniBraceMatcher().isPairedBracesAllowedBeforeType(
+                XiniElementTypes.of(XiniKind.KINDS.kind(XiniKind.L_BRACE)),
+                offset < editor.getDocument().getTextLength()
+                        ? XiniTypingContext.tokensAt(editor, offset).getTokenType() : null);
     }
 
     /**
