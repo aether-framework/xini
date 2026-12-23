@@ -87,6 +87,10 @@
             section a key stays where it is, because it would get another path in the next one. To move it there, use
             <shortcut>Shift+Alt+Down</shortcut>, which moves the line without looking at sections. In a part of the file
             with a syntax error, both move the line.</p>
+        <p>Typing works as in Java. <control>Comment with Line Comment</control> writes <code>;</code> in data and
+            <code>//</code> in a script, and <control>Comment with Block Comment</control> works in scripts only. Brackets and
+            quotes close themselves, and a third quote opens a text block. Enter between two brackets indents the new
+            line, and Enter in a <code>///</code> comment continues it.</p>
         <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">

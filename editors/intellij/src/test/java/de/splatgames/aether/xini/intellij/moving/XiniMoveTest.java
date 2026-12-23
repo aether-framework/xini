@@ -159,8 +159,9 @@ class XiniMoveTest {
         assertEquals(head + "        let y = 2;\n        let x = n;\n        x\n" + tail,
                 down(head + "        |let x = n;\n        let y = 2;\n        x\n" + tail));
         assertEquals(head + "        let y = 2;\n        if n > 1 {\n            log(n);\n        }\n        y\n"
-                + tail, down(head + "        |if n > 1 {\n            log(n);\n        }\n        let y = 2;\n        y\n"
-                + tail));
+                + tail,
+                down(head + "        |if n > 1 {\n            log(n);\n        }\n        let y = 2;\n"
+                        + "        y\n" + tail));
         assertEquals("STAY", down(head + "        if n > 1 {\n            |log(n);\n        }\n        n\n" + tail));
     }
 

@@ -54,11 +54,14 @@ import com.intellij.openapi.actionSystem.impl.Utils;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ApplicationStarter;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorAction;
+import com.intellij.openapi.editor.actionSystem.EditorActionManager;
+import com.intellij.openapi.editor.actionSystem.TypedAction;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory;
@@ -370,6 +373,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkSelecting(project, xini);
         this.checkMoving(project, xini);
         this.checkLongFile(project, xini);
+        this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
 
@@ -1116,11 +1120,50 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      */
     private static void press(@NotNull final Project project, @NotNull final Editor editor,
                               @NotNull final String action) {
-        final DataContext context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
-                .add(CommonDataKeys.EDITOR, editor)
+        ((EditorAction) ActionManager.getInstance().getAction(action))
+                .actionPerformed(editor, context(project, editor));
+    }
+
+    /**
+     * Returns what an action needs to know about an editor.
+     *
+     * @param project project of the editor
+     * @param editor editor with an open file
+     * @return the project, the editor and its file
+     */
+    @NotNull
+    private static DataContext context(@NotNull final Project project, @NotNull final Editor editor) {
+        return SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.EDITOR, editor)
                 .add(CommonDataKeys.VIRTUAL_FILE, FileDocumentManager.getInstance().getFile(editor.getDocument()))
                 .build();
-        ((EditorAction) ActionManager.getInstance().getAction(action)).actionPerformed(editor, context);
+    }
+
+    /**
+     * Checks that a closing bracket and Enter change their own line only, also after the server had time to answer.
+     *
+     * @param project project of the file
+     * @param typed file to edit
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkKeys(@NotNull final Project project, @NotNull final Path typed) throws Exception {
+        final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(typed);
+        final Editor editor = openEditor(project, file);
+        final Document document = editor.getDocument();
+        final DataContext context = context(project, editor);
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            WriteCommandAction.runWriteCommandAction(project, () -> document.setText("k   =   ${\n 1+1\n    "));
+            editor.getCaretModel().moveToOffset(document.getTextLength());
+            CommandProcessor.getInstance().executeCommand(project, () -> {
+                TypedAction.getInstance().actionPerformed(editor, '}', context);
+                EditorActionManager.getInstance().getActionHandler(IdeActions.ACTION_EDITOR_ENTER)
+                        .execute(editor, editor.getCaretModel().getCurrentCaret(), context);
+            }, "Keys", null);
+        });
+        // An edit by the server would answer an earlier request than these colours do.
+        this.expect("the server colours the text after the keys", await(() -> serverColours(project, editor).stream()
+                .anyMatch((@NotNull final String colour) -> colour.startsWith("k "))), "no colour");
+        final String text = read(document::getText);
+        this.expect("a bracket and Enter change their own line only", text.equals("k   =   ${\n 1+1\n}\n"), text);
     }
 
     /**

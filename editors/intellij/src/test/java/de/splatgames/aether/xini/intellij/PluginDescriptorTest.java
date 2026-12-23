@@ -145,9 +145,19 @@ class PluginDescriptorTest {
             "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
             "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
             "statementUpDownMover, implementation, moving.XiniMover",
+            "lang.commenter, implementationClass, typing.XiniCommenter",
+            "lang.braceMatcher, implementationClass, typing.XiniBraceMatcher",
+            "lang.quoteHandler, implementationClass, typing.XiniQuoteHandler",
+            "lineIndentProvider, implementation, typing.XiniLineIndentProvider",
+            "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
+            "enterHandlerDelegate, implementation, typing.XiniEnterInComment",
+            "typingActionsExtension, implementation, typing.XiniTypingActions",
+            "typedHandler, implementation, typing.XiniBracketHandler",
+            "backspaceHandlerDelegate, implementation, typing.XiniBackspaceHandler",
+            "copyPastePreProcessor, implementation, typing.XiniPasteHandler",
             "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
-    @DisplayName("the library extensions name their classes")
-    void libraryExtensions(final String tag, final String attribute, final String type) throws Exception {
+    @DisplayName("the extensions name their classes")
+    void extensions(final String tag, final String attribute, final String type) throws Exception {
         final String name = "de.splatgames.aether.xini.intellij." + type;
 
         assertEquals(name, only(tag).getAttribute(attribute));
@@ -169,7 +179,8 @@ class PluginDescriptorTest {
     @DisplayName("the file type and the extensions of the language name it")
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
-                "psi.referenceContributor", "lang.foldingBuilder")) {
+                "psi.referenceContributor", "lang.foldingBuilder", "lang.commenter", "lang.braceMatcher",
+                "lang.quoteHandler", "enterBetweenBracesDelegate")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }
         assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());
