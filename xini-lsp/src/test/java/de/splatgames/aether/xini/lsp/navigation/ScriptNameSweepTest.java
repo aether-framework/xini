@@ -27,7 +27,6 @@ import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.text.TextRange;
-import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
@@ -86,12 +85,6 @@ final class ScriptNameSweepTest {
      * The name that a directive of the header gives.
      */
     private static final Pattern HEADER_NAME = Pattern.compile("(?m)^#(?:module|define)[ \\t]+'?([A-Za-z_][\\w.]*)");
-
-    /**
-     * Units of the built-in quantities.
-     */
-    private static final Set<String> BUILT_IN_UNITS = Set.of("h", "min", "s", "ms", "us", "ns", "B", "KB", "MB", "GB",
-            "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB");
 
     /**
      * The end of a path that starts at the root of the configuration.
@@ -353,7 +346,6 @@ final class ScriptNameSweepTest {
                 }
                 return;
             }
-            final List<TextRange> secrets = secretRanges(analysis, file);
             final Map<Integer, HighlightToken> tokens = new HashMap<>();
             for (final HighlightToken token : analysis.highlights(file, null, Cancellation.none())) {
                 tokens.put(token.start(), token);
@@ -382,16 +374,13 @@ final class ScriptNameSweepTest {
                 if (!declaration && targets.isEmpty()) {
                     lacks.add("definition");
                 }
-                final boolean secret = secrets.stream().anyMatch(range -> range.start() <= start
-                        && start < range.end());
-                if (lacks.isEmpty() && !secret) {
+                if (lacks.isEmpty()) {
                     final String wrong = check(analysis, file, text, token.text(), position, declaration, targets);
                     if (wrong != null) {
                         lacks.add(wrong);
                     }
                 }
-                if (!lacks.isEmpty() && (secret && lacks.size() >= 3 ? "secret" : reason(lacks, token.text(), text,
-                        start)) == null) {
+                if (!lacks.isEmpty() && reason(lacks, token.text(), text, start) == null) {
                     final int line = text.lastIndexOf('\n', start) + 1;
                     missing.computeIfAbsent(lacks + " " + token.parent().kind().name(),
                             _ -> Collections.synchronizedList(new ArrayList<>()))
@@ -420,22 +409,24 @@ final class ScriptNameSweepTest {
         if (before.endsWith("@") || line.startsWith("    @allow(") || line.startsWith("@allow(")) {
             return "an attribute is no name of the script; its token covers the whole attribute";
         }
+        final boolean symbol = SYMBOLS.contains(name)
+                || Pattern.compile("(?m)^#define [\\w.]*\\b" + name + "\\b").matcher(text).find();
+        if (symbol && !lacks.contains("hover") && Pattern.compile("\\$\\{\\s*+[\\w.]*$").matcher(line.substring(0,
+                before.length() - before.lastIndexOf('\n') - 1)).find()) {
+            return "a symbol as the whole value has no colour, and one that no directive defines has no definition";
+        }
         if (lacks.equals(List.of("definition"))) {
-            if (BUILT_IN_UNITS.contains(name) && before.endsWith(".")) {
-                return "no file declares the units of the built-in quantities";
-            }
             if (HOST_MODULES.contains(name) && (after.startsWith("::") || before.endsWith("extern "))) {
                 return "the application provides these functions, so no file declares the module";
             }
             return ROOT_PATH.matcher(before).find() && !text.contains("[" + name + "]")
                     ? "a section that is only written as part of a longer path from root has no header" : null;
         }
+        if (symbol && lacks.equals(List.of("token"))) {
+            return "a symbol that a script reads inside a larger expression has no colour";
+        }
         if (lacks.size() < 3) {
             return null;
-        }
-        final Matcher write = Pattern.compile("self\\.(\\w+) = ").matcher(line);
-        if (write.find() && text.contains("secret " + write.group(1) + " ")) {
-            return "nothing in a secret script or in a value for a secret key answers";
         }
         if (before.lastIndexOf("#if false") > before.lastIndexOf("#endif")) {
             return "the diagnostics grey an inactive branch";
@@ -443,33 +434,8 @@ final class ScriptNameSweepTest {
         if (name.equals("NaN") || name.equals("Infinity")) {
             return "a number, which is written like a name";
         }
-        return SYMBOLS.contains(name) || Pattern.compile("(?m)^#define [\\w.]*\\b" + name + "\\b").matcher(text).find()
+        return symbol
                 ? "a symbol of the conditional directives, which a script only reads" : null;
-    }
-
-    /**
-     * Finds the ranges of the elements that carry the modifier {@code secret}, by the syntax.
-     *
-     * @param analysis the analysis
-     * @param file the document
-     * @return the ranges
-     */
-    @NotNull
-    private static List<TextRange> secretRanges(@NotNull final Analysis analysis, @NotNull final FileId file) {
-        final List<TextRange> ranges = new ArrayList<>();
-        for (final SyntaxNode node : analysis.parse(file, Cancellation.none()).tree().root().descendants()) {
-            for (final SyntaxToken token : node.tokens()) {
-                if (token.text().equals("secret")) {
-                    SyntaxNode owner = node;
-                    while (owner.parent() != null && owner.kind().name().contains("MODIFIER")) {
-                        owner = owner.parent();
-                    }
-                    ranges.add(owner.range());
-                    break;
-                }
-            }
-        }
-        return ranges;
     }
 
     /**

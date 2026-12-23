@@ -92,6 +92,7 @@ public final class ConformanceStep {
      * @param deferredUnits whether context-free inference deferred unit-shaped composite elements
      * @param deferredFindingsTruncated whether first-pass findings truncated
      * @param deferredElementMismatchReported whether first-pass reporting emitted an element mismatch
+     * @param masksSecrets whether messages mask what a {@code secret} key holds
      * @param quantities lazy quantity types the occurrence's own file can name
      * @param names lazy meanings that the occurrence's own file gives to type names
      * @param reports one-element mutable submitted-report count
@@ -106,6 +107,7 @@ public final class ConformanceStep {
                              @NotNull final DeclaredType declared, @NotNull final TypeResolver types,
                              @NotNull final Cancellation cancellation, final boolean deferredUnits,
                              final boolean deferredFindingsTruncated, final boolean deferredElementMismatchReported,
+                             final boolean masksSecrets,
                              @NotNull final Supplier<NameableQuantities> quantities,
                              @NotNull final Supplier<AnnotationNames> names, @NotNull final int[] reports) {
         Objects.requireNonNull(diagnostics, "diagnostics");
@@ -135,10 +137,10 @@ public final class ConformanceStep {
                 final int remaining = ModelProviders.MAX_FORWARDED - reports[0];
                 final Span valueSpan = Objects.requireNonNull(candidate.valueSpan(), "declaration.valueSpan");
                 reports[0] += ValueReports.emitDeferred(diagnostics, document.unit().id(), inferred,
-                        candidate.isSecret() ? candidate.keySpan() : null, valueSpan.start(), remaining,
+                        masksSecrets && candidate.isSecret() ? candidate.keySpan() : null, valueSpan.start(), remaining,
                         type != null && !deferredElementMismatchReported, deferredFindingsTruncated);
             }
-            final boolean masked = candidate.isSecret();
+            final boolean masked = masksSecrets && candidate.isSecret();
             for (final ElementConformance failure : inferred.elementFailures()) {
                 if (!reserve(diagnostics, document, reports)) {
                     break;
@@ -168,44 +170,64 @@ public final class ConformanceStep {
             final boolean secret = value instanceof XiniValue.Secret;
             final XiniValue payload = secret ? SecretPayloads.reveal((XiniValue.Secret) value) : value;
             final XiniValue classified = LiteralClassifier.accessValue(payload);
-            final XiniValue classifiedCandidate = secret ? XiniValue.secret(classified) : classified;
-            final Conformance conformance = LiteralClassifier.conform(classifiedCandidate,
+            final boolean masked = secret && masksSecrets;
+            final Conformance conformance = LiteralClassifier.conform(masked ? XiniValue.secret(classified)
+                    : classified,
                     Objects.requireNonNull(declared.type(), "declared.type"), types, cancellation);
             if (!conformance.conforms()) {
                 if (reserve(diagnostics, document, reports)) {
-                    TypeReports.conformance(diagnostics, candidate, declared, conformance, types, quantities, names,
-                            cancellation, secret, secret, null);
+                    TypeReports.conformance(diagnostics, seen(candidate, masksSecrets), declared, conformance, types,
+                            quantities, names, cancellation, masked, masked, null);
                 }
                 return candidate;
             }
-            return candidate.withValue(Objects.requireNonNull(conformance.value(), "conformance.value"));
+            final XiniValue result = Objects.requireNonNull(conformance.value(), "conformance.value");
+            return candidate.withValue(secret && !masked ? XiniValue.secret(result) : result);
         }
         if (declared.status() == DeclaredType.Status.INVALID || declared.isDissenting(candidate)) {
             return candidate;
         }
         if (declared.status() == DeclaredType.Status.UNDECLARED) {
             if (reference == null) {
-                undeclaredLints(diagnostics, document, candidate, reports);
+                undeclaredLints(diagnostics, document, seen(candidate, masksSecrets), reports);
             }
             return candidate;
         }
 
         final XiniType type = Objects.requireNonNull(declared.type(), "declared.type");
         final Conformance conformance = LiteralClassifier.conform(value, type, types, cancellation);
+        final Declaration seen = seen(candidate, masksSecrets);
+        final Conformance told = seen == candidate ? conformance
+                : LiteralClassifier.conform(Objects.requireNonNull(seen.value(), "seen.value"), type, types,
+                        cancellation);
         if (!conformance.conforms()) {
             if (reserve(diagnostics, document, reports)) {
-                final boolean masked = candidate.isSecret()
-                        || (reference != null && reference.origin() == XiniSymbols.Origin.HOST);
-                TypeReports.conformance(diagnostics, candidate, declared, conformance, types, quantities, names,
-                        cancellation, masked, candidate.isSecret(), reference == null ? null : reference.name());
+                final boolean secret = masksSecrets && candidate.isSecret();
+                final boolean masked = secret
+                        || (masksSecrets && reference != null && reference.origin() == XiniSymbols.Origin.HOST);
+                TypeReports.conformance(diagnostics, seen, declared, told, types, quantities, names,
+                        cancellation, masked, secret, reference == null ? null : reference.name());
             }
             return candidate;
         }
-        final XiniValue conformed = Objects.requireNonNull(conformance.value(), "conformance.value");
         if (reference == null) {
-            declaredLints(diagnostics, document, candidate, type, conformed, reports);
+            declaredLints(diagnostics, document, seen, type,
+                    Objects.requireNonNull(told.value(), "told.value"), reports);
         }
-        return candidate.withValue(conformed);
+        return candidate.withValue(Objects.requireNonNull(conformance.value(), "conformance.value"));
+    }
+
+    /**
+     * Returns a declaration as reports see it.
+     *
+     * @param declaration declaration being conformed
+     * @param masksSecrets whether messages mask secrets
+     * @return the declaration itself, or, if messages are shown in full, one that holds the value of a secret openly
+     */
+    @NotNull
+    private static Declaration seen(@NotNull final Declaration declaration, final boolean masksSecrets) {
+        return !masksSecrets && declaration.value() instanceof final XiniValue.Secret secret
+                ? declaration.withValue(SecretPayloads.reveal(secret)) : declaration;
     }
 
     /**
@@ -273,7 +295,7 @@ public final class ConformanceStep {
         if (inferred != null && reports[0] < ModelProviders.MAX_FORWARDED) {
             final int remaining = ModelProviders.MAX_FORWARDED - reports[0];
             final Span valueSpan = Objects.requireNonNull(declaration.valueSpan(), "declaration.valueSpan");
-            reports[0] += ValueReports.emit(diagnostics, document.unit().id(), inferred, null,
+            reports[0] += ValueReports.emit(diagnostics, document.unit().id(), document.text(), inferred, null,
                     valueSpan.start(), remaining);
         }
         final XiniValue value = Objects.requireNonNull(declaration.value(), "declaration.value");

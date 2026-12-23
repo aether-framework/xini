@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -140,67 +141,24 @@ public final class OverrideRules {
                         .filter(candidate -> !candidate.equals(lastSegment)).toList();
                 final String suggestion = EditDistance.bestMatch(lastSegment, siblings);
                 if (reports < remaining && OverrideReports.overridesNothing(
-                        diagnostics, upper.representative(), suggestion)) {
+                        diagnostics, upper.representative(), suggestion, context.graph(), upper.rank())) {
                     reports++;
                 }
             }
 
-            Layer closed = null;
-            int closedLayers = 0;
-            Layer targeted = null;
-            Layer scriptWitness = null;
-            boolean needsOverride = false;
-            if (standing.size() == 1
-                    && standing.getFirst().representative().effectiveModifiers().contains(XiniModifier.FINAL)) {
-                closed = standing.getFirst();
-                closedLayers = 1;
-            } else {
-                for (final Layer lower : standing) {
-                    if ((cells & 1_023L) == 0L) {
-                        context.cancellation().checkCancelled();
-                    }
-                    cells++;
-                    final ModifierSet lowerModifiers = lower.representative().effectiveModifiers();
-                    final boolean upperScript = upper.form().isScript();
-                    final boolean lowerScript = lower.form().isScript();
-                    if (lowerModifiers.contains(XiniModifier.FINAL)) {
-                        closedLayers++;
-                        if (closed == null) {
-                            closed = lower;
-                        }
-                        continue;
-                    }
-                    if (lowerModifiers.contains(XiniModifier.OPEN)) {
-                        if (!permitted(lower, upperResource, context, modules)) {
-                            if (targeted == null) {
-                                targeted = lower;
-                            }
-                        } else if ((lowerScript || upperScript) && !written(upper, XiniModifier.OVERRIDE)) {
-                            needsOverride = true;
-                            scriptWitness = upperScript ? upper : lower;
-                        }
-                        continue;
-                    }
-                    if (lowerScript || (lower.form() == Form.DECLARATION && upperScript)
-                            || (lower.form() == Form.DATA && upperScript)) {
-                        closedLayers++;
-                        if (closed == null) {
-                            closed = lower;
-                        }
-                        if (lower.form() == Form.DATA && upperScript
-                                && !written(upper, XiniModifier.OVERRIDE)) {
-                            needsOverride = true;
-                            scriptWitness = upper;
-                        }
-                    }
-                }
-            }
+            final Obstacles obstacles = obstacles(standing, upper.form(), written(upper, XiniModifier.OVERRIDE),
+                    lower -> permitted(lower, upperResource, context, modules), context.cancellation());
+            cells += standing.size();
+            final Layer closed = obstacles.closed();
+            final Layer targeted = obstacles.targeted();
+            final boolean needsOverride = obstacles.needsOverride();
+            final Layer scriptWitness = needsOverride && !upper.form().isScript() ? obstacles.scriptBelow() : upper;
 
             if (closed != null || targeted != null || needsOverride) {
                 if (closed != null && reports < remaining) {
                     final ResourceId lowerResource = OverrideReports.resource(context.graph(), closed.rank());
                     if (OverrideReports.notOpen(diagnostics, upper.representative(), upperResource,
-                            closed.representative(), lowerResource, context.graph(), closedLayers == 1,
+                            closed.representative(), lowerResource, context.graph(), obstacles.closedLayers() == 1,
                             written(upper, XiniModifier.OVERRIDE))) {
                         reports++;
                     }
@@ -269,6 +227,88 @@ public final class OverrideRules {
             }
         }
         return new Verdict(accepted, refused, reports);
+    }
+
+    /**
+     * Finds what keeps one more definition from overriding the definitions that already stand.
+     *
+     * <p>The one rule of {@code final}, {@code open}, scripts and {@code override}: {@link #decide} reports by it, and
+     * whoever asks whether a definition that is not written yet would be accepted asks it too.
+     *
+     * @param standing the accepted definitions below, the lowest first
+     * @param upperForm the form of the definition above them
+     * @param writesOverride whether that definition writes {@code override}
+     * @param permits whether the targets of a lower {@code open} permit the upper file
+     * @param cancellation cooperative token
+     * @return the obstacles
+     */
+    @NotNull
+    public static Obstacles obstacles(@NotNull final List<Layer> standing, @NotNull final Form upperForm,
+                                      final boolean writesOverride, @NotNull final Predicate<Layer> permits,
+                                      @NotNull final Cancellation cancellation) {
+        if (standing.size() == 1
+                && standing.getFirst().representative().effectiveModifiers().contains(XiniModifier.FINAL)) {
+            return new Obstacles(standing.getFirst(), 1, null, null, false);
+        }
+        Layer closed = null;
+        int closedLayers = 0;
+        Layer targeted = null;
+        Layer scriptBelow = null;
+        boolean needsOverride = false;
+        final boolean upperScript = upperForm.isScript();
+        int steps = 0;
+        for (final Layer lower : standing) {
+            if ((steps++ & 1_023) == 0) {
+                cancellation.checkCancelled();
+            }
+            final ModifierSet lowerModifiers = lower.representative().effectiveModifiers();
+            final boolean lowerScript = lower.form().isScript();
+            if (lowerModifiers.contains(XiniModifier.FINAL)) {
+                closedLayers++;
+                if (closed == null) {
+                    closed = lower;
+                }
+                continue;
+            }
+            if (lowerModifiers.contains(XiniModifier.OPEN)) {
+                if (!permits.test(lower)) {
+                    if (targeted == null) {
+                        targeted = lower;
+                    }
+                } else if ((lowerScript || upperScript) && !writesOverride) {
+                    needsOverride = true;
+                    scriptBelow = lower;
+                }
+                continue;
+            }
+            if (lowerScript || (lower.form() == Form.DECLARATION && upperScript)
+                    || (lower.form() == Form.DATA && upperScript)) {
+                closedLayers++;
+                if (closed == null) {
+                    closed = lower;
+                }
+                if (lower.form() == Form.DATA && upperScript && !writesOverride) {
+                    needsOverride = true;
+                    scriptBelow = lower;
+                }
+            }
+        }
+        return new Obstacles(closed, closedLayers, targeted, scriptBelow, needsOverride);
+    }
+
+    /**
+     * What keeps a definition from overriding the definitions below it.
+     *
+     * @param closed the first definition that does not let itself be overridden, or {@code null}
+     * @param closedLayers number of definitions that do not let themselves be overridden
+     * @param targeted the first definition whose {@code open} does not permit the upper file, or {@code null}
+     * @param scriptBelow the last definition that made {@code override} necessary, or {@code null}
+     * @param needsOverride whether the definition has to write {@code override} and does not
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record Obstacles(@Nullable Layer closed, int closedLayers, @Nullable Layer targeted,
+                            @Nullable Layer scriptBelow, boolean needsOverride) {
     }
 
     /**

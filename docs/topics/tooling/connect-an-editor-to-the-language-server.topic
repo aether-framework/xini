@@ -56,6 +56,14 @@
                 <td>Each kind of item in its own color: sections, keys, directives, modifiers, script items and each <tooltip term="unit">unit</tooltip>.</td>
             </tr>
             <tr>
+                <td>Completion</td>
+                <td>What may stand at the caret: directives, sections, keys, types, values, units, include paths and names in scripts.</td>
+            </tr>
+            <tr>
+                <td>Signature help</td>
+                <td>The parameters of the function that a script calls, with the current one marked.</td>
+            </tr>
+            <tr>
                 <td>Outline and folding</td>
                 <td>Sections, keys and unit declarations as a tree; sections and blocks fold.</td>
             </tr>
@@ -63,12 +71,17 @@
                 <td>Hover</td>
                 <td>Type, value, modifiers, origin and
                     <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a> of a
-                    declaration, with <code>***</code> for a secret.</td>
+                    declaration, also for a <code>secret</code> key.</td>
             </tr>
             <tr>
                 <td>Go to definition</td>
                 <td>From a key to the entry it overrides, from an include to its file, and from a name in a script
                     to its declaration.</td>
+            </tr>
+            <tr>
+                <td>Overrides of a key</td>
+                <td>Where a key overrides another entry and where it is overridden, in all files of the workspace;
+                    an editor asks with an <a anchor="overrides">extra request</a>.</td>
             </tr>
             <tr>
                 <td>Find usages</td>
@@ -77,21 +90,24 @@
             </tr>
             <tr>
                 <td>Highlight occurrences</td>
-                <td>Every use of the name at the caret, outside broken entries; <code>[a.b]</code> is one name.</td>
+                <td>Every use of the name at the caret, outside broken entries; <code>[a.b]</code> is one name. Symbols of <code>#define</code>, <code>#undef</code> and conditions, in every branch.</td>
             </tr>
             <tr>
                 <td>Formatting</td>
                 <td>The whole file or a selection, with the editor's indentation settings.</td>
             </tr>
+            <tr>
+                <td>Quick fixes</td>
+                <td>A change for most mistakes; see <a anchor="quick-fixes">below</a>.</td>
+            </tr>
         </table>
-        <p>The hover hides a documentation comment that repeats a secret value. The editor knows the secrets of the
-            loaded files only. A file opened alone, an include in an inactive branch and a value that a script computes
-            are not known to it.</p>
+        <p>These features show the value of a <code>secret</code> key, because the open file shows it too.</p>
         <p>The diagnostics differ from a library load in five ways:</p>
         <list>
             <li>Undefined symbols (<code>XINI1721</code>) and host-grant findings (<code>XINI2610</code> to
                 <code>XINI2613</code>) are not shown.</li>
-            <li>A file with an error that mentions <code>secret</code> shows summaries only.</li>
+            <li>Every message is shown in full, also in a file with a
+                <a href="mark-a-value-as-secret.topic">secret</a>.</li>
             <li>A branch not taken is greyed with <code>XINI7200</code>.</li>
             <li>A function, constant, type, import or parameter that nothing uses is greyed with <code>XINI7202</code>.</li>
             <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
@@ -101,13 +117,53 @@
             <tooltip term="language level">language level</tooltip>, unless <code>#xini</code>, the <tooltip term="header">header</tooltip>, is its first line or the line
             after a shebang.</p>
     </chapter>
+    <chapter title="Repair a mistake with a quick fix" id="quick-fixes">
+        <p>At a mistake, the editor offers the change that repairs it. Nothing changes until you choose one. After
+            <code>port 80</code>, for example, it offers to write the missing <code>=</code>.</p>
+        <list>
+            <li>A fix is preferred when only one change can be meant, such as removing an import that nothing uses.
+                The action <control>Apply all safe fixes</control>, of the kind <code>source.fixAll</code>, applies exactly these.</li>
+            <li>A guess is offered, but not preferred. This holds for every name that is only similar.</li>
+            <li>An arm added to a <code>match</code> contains <code>todo()</code>. It stops the script there until
+                you write the arm.</li>
+            <li><code>#scripts allow</code> has a kind of its own, <code>quickfix.scripts.allow</code>. It is never
+                preferred and never part of <control>Apply all safe fixes</control>. The program that loads the file must still
+                grant scripts.</li>
+            <li>A file at the INI level has no quick fixes.</li>
+        </list>
+    </chapter>
+    <chapter title="Show the overrides of a key" id="overrides">
+        <p>The Language Server Protocol has no request for this, so the server adds <code>xini/keyOverrides</code>.
+            It is there when the answer to <code>initialize</code> holds
+            <code>experimental.xiniKeyOverrides</code>.</p>
+        <list>
+            <li>The request takes <code>textDocument</code> with the <code>uri</code> of a file.</li>
+            <li>The answer has one element in <code>keys</code> per key that overrides another entry or is
+                overridden. Each has a <code>name</code>, a <code>range</code>, and the locations
+                <code>overrides</code> and <code>overriddenBy</code>.</li>
+            <li>The locations are ordered by including file and then by nearness to the key. Nearness is not compared
+                between including files.</li>
+            <li>In a XINI file a key that is written twice is an error, so the file is not listed for its own keys. At
+                the INI level the later line overrides the earlier one.</li>
+            <li><code>complete</code> is <code>false</code> when the server stopped early, after about three seconds or at
+                one of its limits. What it lists is still correct.</li>
+            <li>No value appears in an answer.</li>
+        </list>
+        <p>The server finds files that are not open in the workspace folders. A client follows these rules:</p>
+        <list>
+            <li>Ask when a document is opened, after a pause in typing, and when another XINI file of the workspace
+                changes. Collect changes that follow one another closely. Never ask for each key typed.</li>
+            <li>While <code>complete</code> is <code>false</code>, ask again. The server keeps what it has read, so each
+                request gets further. Stop when the answers no longer grow, because a limit was reached.</li>
+            <li>When a request ends with an error, keep the last answer and ask again later. A change of any document
+                ends a running request with the error <code>ContentModified</code>.</li>
+        </list>
+    </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
-            <li>Completion, including unit names; planned for version 0.2</li>
-            <li>Usages and highlights of <code>#define</code> symbols and names in denied scripts</li>
+            <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
             <li>Rename</li>
-            <li>Code actions and quick fixes</li>
             <li>Inlay hints</li>
             <li>Semantic color deltas; the server sends every color again</li>
         </list>

@@ -16,8 +16,9 @@
 
 The XINI language server gains code actions with quick fixes, rename, inlay hints and a request for the overrides of a
 key, and definition and hover reach the last sites that answer nothing today, such as directives, attributes and `_`.
-Every feature is a view of the editor load, runs no script and shows no `secret` value. All of it is planned for 0.2.0
-with the slots of Aether Nodes 0.2.0; semantic-token deltas follow later.
+Every feature is a view of the editor load and runs no script. The editor shows the open file anyway, so no feature
+hides or shortens anything beside a `secret` key. All of it is planned for 0.2.0 with the slots of Aether Nodes 0.2.0;
+semantic-token deltas follow later.
 
 ## Motivation
 
@@ -71,15 +72,14 @@ request for overrides need no new slot and come first.
 - A diagnostic whose help names one replacement (`XINI1100` "did you mean `string`?", `XINI2501` "`world.respawn`
   exists") becomes a quick fix that writes it. Where the model has the replacement only as help text today, it
   attaches it as a structured suggestion with a span. `HostDiagnostics` keeps the suggestion and translates its span
-  to the host's source map; a suggestion whose span cannot be translated is dropped. A diagnostic that is reduced
-  to its summary beside a secret gives no quick fix, except the one that corrects a misspelled `secret`.
+  to the host's source map; a suggestion whose span cannot be translated is dropped.
 - The quick fixes that other proposals name are registered here: XIP-0001 (raise the header), XIP-0003 (`#feature`
   lines), XIP-0004 (`@name` to `#[name]`), XIP-0005 (doc comments).
 - **Rules no quick fix breaks.** No quick fix inserts `unsafe`, except the one case that XIP-0002 names. No quick fix
-  writes a symbol grant or a host grant into the editor settings. No quick fix reads, moves or shows a `secret` value; a
-  quick fix whose edit would lie inside a masked value is not offered.
-- A quick fix is *preferred* only when its diagnostic names exactly one replacement and the replacement cannot change
-  what the file is allowed to do. Only preferred fixes are part of a fix-all action.
+  writes a symbol grant or a host grant into the editor settings. A quick fix works beside a
+  `secret` key like beside any other key.
+- A quick fix is *preferred* only when its result is certain: the replacement is exact and not merely similar, and it
+  cannot change what the file is allowed to do. Exactly the preferred fixes are part of the fix-all action.
 - Source actions: "format document" (the existing formatter) and "sort keys of this section" are not offered; sorting
   changes the meaning of duplicate keys.
 
@@ -126,22 +126,27 @@ rename is refused with its site.
 - a unit literal in the base unit of its type (`5minute` in `Ticks` shows `= 6000 t`);
 - parameter names at call sites of user `fn` items with two or more parameters.
 
-No inlay hint shows a value read from a key. A hint never stands inside a masked `secret` value.
+No inlay hint shows a value read from a key.
 
 ### Hover and definition for the missing sites
 
 | Site | Hover | Definition |
 |---|---|---|
-| the symbol in `#if`, `#elif`, `#ifdef`, `#ifndef`, `#undef` and `${FAST}` | the value the load sees, and where it comes from | the `#define` in force there; none for a symbol of the host |
-| `#xini`, `#scripts`, `#define` and their values | what the directive does, and the effective script mode | none; the `#define` name is its own definition |
-| the word `override` before a key | the key it overrides, with its file | the next lower occurrence of the key |
+| the symbol in `#if`, `#elif`, `#ifdef`, `#ifndef`, `#undef`, `${FAST}` and a script expression | the value the load sees, and where it comes from; "not defined here" or "in a branch not taken" without one | the `#define` in force there; none for a symbol of the host |
+| `#xini`, `#scripts`, `#define`, `#if`, `#elif`, `#else`, `#endif`, `#ifdef`, `#ifndef`, `#undef`, `#include`, `#module` | what the directive does, and the effective script mode | none; the `#define` name is its own definition |
+| the word `override` before a key or a section header | what it overrides, with its file | the next lower occurrence of the key; the header of the section below, or its first key |
+| the word `override` before `fn` and `mut fn` | the function it overrides, with its file | the function below |
+| the word `override` before `check` | a check cannot be overridden | none |
 | the module in a key annotation (`app.base::Ticks`) | the module name and its file | the `#module` line of that file |
 | a unit of a built-in type (`5min`) | the unit and its factor | the type in the XINI library |
-| `@allow` and its argument | what the attribute silences | its entry in the XINI library, when it has one |
+| `@allow` and its arguments | what the attribute silences | its entry in the XINI library, when it has one |
 | `_` | "matches anything and binds nothing" | none |
 
-A value shown for a symbol is masked when a `secret` key uses the symbol. "None" is an answer by design: the site is
-known, and a test lists each such site with its reason, so that a new form of the language cannot be forgotten.
+The hover on a symbol that the host sets shows its value and says "set by the host".
+
+`#region`, `#endregion`, `#error`, `#warning` and the reserved directives have no hover of their own. "None" is an
+answer by design: the site is known, and a test walks the words of the conformance files and lists each silent one with
+its reason, so that a new form of the language cannot be forgotten.
 
 ### Overrides of a key
 
@@ -174,14 +179,16 @@ What the answer contains:
   it, directly or through others: open documents first, then the `.xini` and `.ini` files of the workspace folders. A
   file outside of them is not searched. An unsaved buffer wins over the file on disk.
 - **Several roots.** When two files include the same base and each overrides a key, both are listed, although they never
-  meet in one load. An occurrence that several loads contain is listed once.
+  meet in one load. An occurrence that several loads contain is listed once, and never in both directions: the load
+  of the document decides for the files that it reads, and an occurrence in another file that one including file puts
+  below the key and another above it counts as above.
 - **What does not count.** A `local` key has no relation to a public key of the same path. An entry in a branch not
   taken and an override that the load rejects are not part of a chain.
 - **Order.** The keys stand in document order. Occurrences of the same distance are ordered by URI and position.
 - **Bounds.** At most 1,000 keys, 100 occurrences for each direction of a key, 64 including files that are loaded and
   2,000 files that are searched for includes. When a bound is reached, `complete` is false and the rest is correct.
-- **Secrets.** The answer has names and positions, never a value or a type. In a file with a syntax error that
-  contains a word like `secret`, the answer is empty, because a name can be the rest of a password.
+- **Content.** The answer has names and positions, never a value or a type. A file with a syntax error answers for the
+  keys that were read.
 - **Errors.** An unknown document gives an empty list, a cancelled request the usual LSP error.
 
 VS Code shows the answer as code lenses above the key ("overrides 1", "overridden by 2"), and IntelliJ IDEA shows it as
@@ -213,7 +220,7 @@ None.
 
 ### Language server
 
-As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source`, `renameProvider` with
+As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source.fixAll`, `renameProvider` with
 `prepareProvider`, `inlayHintProvider` and the experimental capability of the overrides request. Code actions and hover
 are answered in less than 50 ms in a document of 5,000 lines once the load is warm; the overrides request has the same
 target when no file on disk has to be searched.
@@ -240,8 +247,8 @@ untouched: an INI-level file gets no quick fix that changes its level, and no re
   edits only files of the loads the editor has open.
 - **Files.** The overrides request reads `.xini` and `.ini` files of the workspace folders to find their includes. It
   follows no symbolic link out of them and returns nothing of a file but names and positions.
-- **Secrets.** No hover, inlay hint, quick fix title or edit carries a `secret` value; no edit lies inside one. The
-  secret token sweep test covers each new provider and the overrides request.
+- **Secrets.** The editor shows the text of the file, so its features show a `secret` value like any other. The log of
+  the server never holds one, and a test covers that. The library and the command line mask secrets as before.
 - **Limits.** Rename and code actions reuse the bounds of references; inlay hints are computed for the visible range
   only; the overrides request has the bounds above.
 - **Supply chain.** None.
@@ -250,8 +257,8 @@ untouched: an INI-level file gets no quick fix that changes its level, and no re
 
 `tooling/quick-fix` (one case per fix: input, diagnostic code, expected edited file), `tooling/rename` (sites renamed
 across two files; a key refused with its message; a collision refused), `tooling/inlay` (types, unit literals,
-parameter names, nothing in a secret value), `tooling/hover-sites` and `tooling/definition-sites` (the sites of the
-table). The secret sweep test adds one fixture per provider.
+parameter names), `tooling/hover-sites` and `tooling/definition-sites` (the sites of the
+table).
 
 - `quick-fix/scripts-allow`: the directive is written below `#xini`, the action is not preferred, and its title names
   the host.
@@ -261,7 +268,7 @@ table). The secret sweep test adds one fixture per provider.
 - `overrides/two-roots`: two files override the same base key and do not include each other.
 - `overrides/not-in-chain`: a `local` key, a branch not taken and a rejected override.
 - `overrides/unsaved` and `overrides/closed-file`: an unsaved buffer wins; an including file need not be open.
-- `overrides/secret`: a `secret` key in the chain gives positions and no value.
+- `overrides/secret`: a `secret` key in the chain answers like any other key.
 - `overrides/bounds`: a reached bound sets `complete` to false.
 
 ## Alternatives
@@ -269,8 +276,7 @@ table). The secret sweep test adds one fixture per provider.
 - **Raw-request hook.** Rejected for the reason of XIP-0035: the framework owns the protocol.
 - **Rename keys and sections too.** Rejected for now: the host's code reads them by name, and a rename that cannot see
   the host leaves the application broken while the files look consistent.
-- **Value inlay hints** (the effective value of an overridden key). Rejected: a value hint is one more view a
-  `secret` could leak through, and hover already shows the value of a non-secret key.
+- **Value inlay hints** (the effective value of an overridden key). Rejected: hover already shows the value.
 - **Overrides through a standard request.** `textDocument/implementation` has the right direction upwards only, and
   IntelliJ IDEA does not send it. The type hierarchy answers for one key at a time and calls keys types.
 - **Overrides in the hover only.** Hover lists them already, but one has to know which key to point at.

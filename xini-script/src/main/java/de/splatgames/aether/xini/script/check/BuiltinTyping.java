@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
@@ -187,6 +188,10 @@ final class BuiltinTyping {
         this.open(signature, variables);
         final Draft node = Draft.of(Draft.Kind.CALL_BUILTIN, span, CheckType.ERROR);
         node.builtin = signature;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature, variables));
+        }
         final boolean counted;
         if (!signature.typeParameters().isEmpty() && arguments.size() == signature.parameters().size()) {
             this.join(node, parameterTypes(signature, variables), arguments, expected);
@@ -370,13 +375,14 @@ final class BuiltinTyping {
     void reportMissing(@NotNull final SyntaxToken token, @NotNull final String name, @NotNull final Draft receiver,
                        @NotNull final CheckType type) {
         final BuiltinSignature newer = SIGNATURES.member(type, name, Integer.MAX_VALUE);
-        final String help;
+        final Repair repair;
         if (newer != null) {
-            help = "raise the header to `#xini 1." + newer.minor() + "`";
+            repair = new Repair("raise the header to `#xini 1." + newer.minor() + "`");
         } else {
-            help = this.reports.showsHelp() ? NearNames.help(name, this.methods(receiver, type)) : null;
+            repair = this.reports.showsHelp() ? NearNames.closest(token.span(), name, this.methods(receiver, type))
+                    : null;
         }
-        this.reports.noMember(token.span(), name, this.inference.show(type), help);
+        this.reports.noMember(token.span(), name, this.inference.show(type), repair);
     }
 
     /**
@@ -405,7 +411,7 @@ final class BuiltinTyping {
      * @param receiver the receiver
      * @return {@code true} for a mutable local and the places inside it
      */
-    private boolean isChangeable(@NotNull final Draft receiver) {
+    boolean isChangeable(@NotNull final Draft receiver) {
         Draft root = receiver;
         while (root.kind == Draft.Kind.FIELD || root.kind == Draft.Kind.INDEX) {
             this.checker.step();
@@ -413,7 +419,7 @@ final class BuiltinTyping {
         }
         final LocalScopes.Binding local = root.kind != Draft.Kind.LOCAL || root.local == null ? null
                 : this.scopes.find(root.local.name());
-        return local != null && local.id().equals(root.local) && local.mutable() && !this.scopes.isCaptured(local);
+        return local != null && local.id().equals(root.local) && this.scopes.isAssignable(local);
     }
 
     /**
@@ -456,6 +462,10 @@ final class BuiltinTyping {
         final Draft node = Draft.of(signature.isMutating() ? Draft.Kind.UPDATE_BUILTIN : Draft.Kind.CALL_BUILTIN, span,
                 CheckType.ERROR);
         node.builtin = signature;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature, variables));
+        }
         for (final BuiltinSignature.TypeParameter parameter : signature.typeParameters()) {
             if (parameter.explicit()) {
                 node.typeArgument = argument;
@@ -848,7 +858,8 @@ final class BuiltinTyping {
             this.reports.wrongKind(token.span(), "value", "method", name);
         } else {
             this.reports.noMember(token.span(), name, typeName,
-                    type == null || !this.reports.showsHelp() ? null : NearNames.help(name, constants(type)));
+                    type == null || !this.reports.showsHelp() ? null
+                            : NearNames.closest(token.span(), name, constants(type)));
         }
         return null;
     }

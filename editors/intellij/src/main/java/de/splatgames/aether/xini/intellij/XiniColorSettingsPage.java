@@ -31,10 +31,10 @@ import java.util.Map;
 /**
  * Lists XINI's colour-scheme entries under <b>Settings | Editor | Color Scheme | XINI</b>, with a preview.
  *
- * <p>The plugin has no lexer of its own; the language server colours files through semantic tokens. The preview is
- * therefore marked up completely: every coloured span of the demo file is wrapped in a tag that names its entry, and
- * the plain highlighter leaves the rest as text. Each entry starts with the colour of its Java counterpart, as
- * {@link XiniColors} declares, so a user only changes what should differ from Java.
+ * <p>In an editor the lexer colours what the kind of a token decides and the language server the names. The preview has
+ * no server, so it is marked up completely: every coloured span of the demo file is wrapped in a tag that names its
+ * entry, and the plain highlighter leaves the rest as text. Each entry starts with the colour of its Java counterpart,
+ * as {@link XiniColors} declares, so a user only changes what should differ from Java.
  *
  * <p>The page holds no state and is safe to use from any thread.
  *
@@ -117,12 +117,12 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
     @NotNull
     private static final String DEMO = """
             <comment>; Settings of a small game server.</comment>
-            <directive>#xini</directive> <number>1</number>
+            <directive>#xini</directive> 1.1
             <directive>#scripts</directive> allow
             <directive>#include</directive> <string>'base.xini'</string>
 
             <keyword>unit</keyword> <type>Ticks</type><operator>:</operator> <builtinType>long</builtinType> { \
-            <unit>t</unit> <operator>=</operator> <number>1</number>, <unit>sec</unit> <operator>=</operator> \
+            <unit>t</unit> <operator>=</operator> <string>1</string>, <unit>sec</unit> <operator>=</operator> \
             <number>20</number><unit>t</unit>, <unit>minute</unit> <operator>=</operator> <number>60</number><unit>sec</unit> }
 
             <keyword>script</keyword> {
@@ -148,8 +148,8 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
                 }
 
                 <keyword>fn</keyword> <functionDeclaration>label</functionDeclaration>(<parameter>mode</parameter>\
-            <operator>:</operator> <enum>Mode</enum>) <operator>-></operator> <builtinType>string</builtinType> = \
-            <keyword>match</keyword> <parameter>mode</parameter> {
+            <operator>:</operator> <enum>Mode</enum>) <operator>-></operator> <builtinType>string</builtinType> \
+            <operator>=</operator> <keyword>match</keyword> <parameter>mode</parameter> {
                     <enum>Mode</enum><operator>::</operator><enumMember>Survival</enumMember> <operator>=></operator> \
             <string>"survival"</string>,
                     <enum>Mode</enum><operator>::</operator><enumMember>Creative</enumMember> <operator>=></operator> \
@@ -161,11 +161,11 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             [<section>server</section>]
             <key>host</key> <operator>=</operator> <string>play.example.org</string>
             <modifier>final</modifier> <key>port</key><operator>:</operator> <builtinType>u16</builtinType> \
-            <operator>=</operator> <number>25565</number>
+            <operator>=</operator> <string>25565</string>
             <modifier>secret</modifier> <key>rcon_password</key><operator>:</operator> <builtinType>string</builtinType> \
             <operator>=</operator> <string>'qZ7vK9mR2pL4'</string>
             <key>threads</key><operator>:</operator> <builtinType>int</builtinType> <operator>=</operator> \
-            <string>${</string> <functionCall>half</functionCall>(<number>16</number>) <string>}</string>
+            ${ <functionCall>half</functionCall>(<number>16</number>) }
 
             <keyword>check</keyword> <functionDeclaration>unprivileged_port</functionDeclaration> \
             <operator>=</operator> <keyword>self</keyword>.<key>port</key> \
@@ -179,13 +179,12 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             <key>keepalive</key><operator>:</operator> <builtinType>duration</builtinType> <operator>=</operator> \
             <number>15</number><unit>s</unit>
             <key>workers</key><operator>:</operator> <builtinType>int</builtinType> <operator>=</operator> \
-            <string>${</string> <section>server</section>.<key>threads</key> <operator>*</operator> <number>2</number> \
-            <string>}</string>
+            ${ <section>server</section>.<key>threads</key> <operator>*</operator> <number>2</number> }
             <key>mode</key><operator>:</operator> <builtinType>string</builtinType> <operator>=</operator> \
-            <string>${</string> <functionCall>label</functionCall>(<enum>Mode</enum><operator>::</operator>\
-            <enumMember>Survival</enumMember>) <string>}</string>
+            ${ <functionCall>label</functionCall>(<enum>Mode</enum><operator>::</operator>\
+            <enumMember>Survival</enumMember>) }
             <key>banner</key><operator>:</operator> <builtinType>string</builtinType> <operator>=</operator> \
-            <string>${</string> <key>mode</key>.<methodCall>to_upper</methodCall>() <string>}</string>
+            ${ <key>mode</key>.<methodCall>to_upper</methodCall>() }
             """;
 
     /**

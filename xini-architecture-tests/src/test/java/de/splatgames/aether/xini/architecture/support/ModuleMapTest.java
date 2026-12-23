@@ -129,7 +129,7 @@ class ModuleMapTest {
                 "aether-nodes-core", "aether-nodes-json", "aether-nodes-driver");
         assertThat(ModuleMap.grantedNodes("xini-lsp", SourceSet.MAIN)).containsExactlyInAnyOrder(
                 "aether-nodes-core", "aether-nodes-query", "aether-nodes-format", "aether-nodes-ide",
-                "aether-nodes-lsp");
+                "aether-nodes-json", "aether-nodes-lsp");
     }
 
     @Test

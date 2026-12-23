@@ -1,0 +1,7 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "snapshots": [
+    "hover"
+  ]
+}

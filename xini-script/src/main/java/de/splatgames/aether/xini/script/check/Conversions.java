@@ -112,12 +112,26 @@ final class Conversions {
             return null;
         }
         final String start = position == Draft.Postfix.PARENTHESES ? "put parentheses around it and " : "";
-        if (to.equals(CheckType.STRING)) {
-            return TypeRules.isDisplayable(from) ? start + "convert it with `.to_string()`" : null;
-        }
-        if (from.equals(CheckType.STRING)) {
+        if (from.equals(CheckType.STRING) && !to.equals(CheckType.STRING)) {
             final String parsed = this.parseHelp(to, shown);
             return parsed == null ? null : start + parsed + ", which gives a `Result`";
+        }
+        final String call = this.call(from, to, shown);
+        return call == null ? null : start + "convert it with `" + call + "`";
+    }
+
+    /**
+     * Writes the call that turns a value of the wrong type into one of the wanted type.
+     *
+     * @param from the type of the value
+     * @param to the wanted type
+     * @param shown the wanted type as the file writes it
+     * @return the call from its dot on, or {@code null} when no conversion gives the wanted type itself
+     */
+    @Nullable
+    String call(@NotNull final CheckType from, @NotNull final CheckType to, @NotNull final String shown) {
+        if (to.equals(CheckType.STRING)) {
+            return TypeRules.isDisplayable(from) ? ".to_string()" : null;
         }
         if (!this.accepts(SIGNATURES.member(from, "to", this.minor), from, to)) {
             return null;
@@ -126,7 +140,7 @@ final class Conversions {
         if (rounded && SIGNATURES.member(from, "round", this.minor) == null) {
             return null;
         }
-        return start + "convert it with `" + (rounded ? ".round()" : "") + ".to<" + shown + ">()`";
+        return (rounded ? ".round()" : "") + ".to<" + shown + ">()";
     }
 
     /**

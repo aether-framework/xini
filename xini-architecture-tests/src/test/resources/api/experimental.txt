@@ -98,6 +98,8 @@ type de.splatgames.aether.xini.model.query.KeyRef
 type de.splatgames.aether.xini.model.query.LoadKey
 type de.splatgames.aether.xini.model.query.LocalKeyRef
 type de.splatgames.aether.xini.model.query.OpenPermit
+type de.splatgames.aether.xini.model.query.OverrideOutlook
+type de.splatgames.aether.xini.model.query.OverrideProbe
 type de.splatgames.aether.xini.model.query.XiniModelQueries
 type de.splatgames.aether.xini.model.source.ContentHash
 type de.splatgames.aether.xini.model.source.FileRead

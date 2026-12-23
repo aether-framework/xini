@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
@@ -572,6 +573,10 @@ final class PathTyping {
         }
         final Draft node = Draft.of(Draft.Kind.CALL, span, signature.result());
         node.item = item;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Item(item));
+        }
         return this.checker.arguments(node, item.name().text(), signature.parameterTypes(), arguments)
                 ? node : Draft.error(span);
     }
@@ -769,6 +774,10 @@ final class PathTyping {
         }
         final Draft node = Draft.of(Draft.Kind.CALL_METHOD, span, method.signature().result());
         node.method = new MethodRef(Objects.requireNonNull(target.item(), "item"), method.name());
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Method(target.item(), method.name()));
+        }
         return this.checker.arguments(node, text, method.signature().parameterTypes(), arguments) ? node
                 : Draft.error(span);
     }
@@ -797,13 +806,17 @@ final class PathTyping {
         final Draft node = Draft.of(Draft.Kind.VARIANT, span, CheckType.declared(item));
         node.item = item;
         node.index = target.variant();
+        final List<CheckType> fields = variant.fields().stream().map(TypeTable.Field::type).toList();
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Variant(item, variant.name()));
+        }
         // the record that holds a field value is one level of the tree
         if (!this.checker.enter(span)) {
             return Draft.error(span);
         }
         try {
-            if (!this.checker.arguments(node, text, variant.fields().stream().map(TypeTable.Field::type).toList(),
-                    arguments)) {
+            if (!this.checker.arguments(node, text, fields, arguments)) {
                 return Draft.error(span);
             }
         } finally {
@@ -900,8 +913,9 @@ final class PathTyping {
         }
         if (module == null || this.environment.scopes().module(this.environment.file(), module) == null) {
             this.reports.moduleNotVisible(qualifierSpan, qualifier.size() == 1 ? ModuleHints.TYPE_OR_MODULE
-                    : ModuleHints.MODULE, moduleText, this.reports.showsHelp() ? this.ownerHelp(qualifier.size() == 1
-                    ? first : null, moduleText, names, position, this.isFunctionWanted(expected)) : null);
+                    : ModuleHints.MODULE, moduleText, this.reports.showsHelp() ? this.ownerHelp(qualifierSpan,
+                    qualifier.size() == 1 ? first : null, moduleText, names, position,
+                    this.isFunctionWanted(expected)) : null);
             return null;
         }
         final SyntaxToken token = names.getFirst();
@@ -995,9 +1009,8 @@ final class PathTyping {
             return null;
         }
         if (PreludeNames.minorOf(name) == PreludeNames.ABSENT) {
-            final String near = PreludeNames.closest(name, minor);
             this.reports.nameNotFound(token.span(), name, PreludeNames.SCOPE,
-                    near == null ? null : NearNames.question(near));
+                    NearNames.closest(token.span(), name, PreludeNames.values(minor)));
             return null;
         }
         return name;
@@ -1118,10 +1131,11 @@ final class PathTyping {
         }
         if (module == null) {
             this.reports.nameNotFound(span, name, "this scope", this.help.plain(name, span, position,
-                    this.isFunctionWanted(expected), member -> member.equals(this.preludeName(member))));
+                    expected instanceof final Expectation.Check<CheckType> check ? check.expected() : null,
+                    member -> member.equals(this.preludeName(member))));
         } else {
             this.reports.nameNotFound(span, name, "module `" + module + "`",
-                    this.help.exported(name, position, Objects.requireNonNull(
+                    this.help.exported(name, span, position, Objects.requireNonNull(
                             this.environment.scopes().module(this.environment.file(), module), "module"),
                             this.isFunctionWanted(expected)));
         }
@@ -1255,7 +1269,8 @@ final class PathTyping {
         }
         if (enumType != null || types.struct(owner) != null) {
             this.reports.noMember(token.span(), name, owner.name().text(),
-                    this.reports.showsHelp() ? NearNames.help(name, this.members(owner, enumType, position)) : null);
+                    this.reports.showsHelp()
+                            ? NearNames.closest(token.span(), name, this.members(owner, enumType, position)) : null);
         }
         return null;
     }
@@ -1319,15 +1334,16 @@ final class PathTyping {
      *
      * <p>A type or a module is only offered when it has the name behind it.
      *
+     * @param span the span of the part
      * @param type the normalised part when it can be a type, else {@code null}
      * @param written the part as written
      * @param names the names behind it, at least one
      * @param position what the place of the path needs
      * @param functionWanted whether the place expects a function
-     * @return the help, or {@code null} when an import with its own error was to bring the name
+     * @return the help and the changes, or {@code null} when an import with its own error was to bring the name
      */
     @Nullable
-    private String ownerHelp(@Nullable final String type, @NotNull final String written,
+    private Repair ownerHelp(@NotNull final Span span, @Nullable final String type, @NotNull final String written,
                              @NotNull final List<SyntaxToken> names, @NotNull final NamePosition position,
                              final boolean functionWanted) {
         final ScriptScopes visible = this.environment.scopes();
@@ -1338,20 +1354,22 @@ final class PathTyping {
             if (visible.isRejectedImport(file, type)) {
                 return null;
             }
-            final List<String> imported = ModuleHints.importOf(visible, file,
-                    new ModuleHints.Need(type, XiniNamespace.TYPE, item -> this.hasMember(item, name, position)));
-            if (!imported.isEmpty()) {
-                return ModuleHints.importHelp(imported);
+            final Repair imported = ModuleHints.importOf(visible, file, span, new ModuleHints.Need(type,
+                    XiniNamespace.TYPE, item -> this.hasMember(item, name, position)), this.environment.useSite(),
+                    List::of);
+            if (imported != null) {
+                return imported;
             }
         }
-        final List<String> modules = ModuleHints.module(visible, file, written, names.size() == 1
+        final List<String> modules = ModuleHints.modules(visible, file, written, names.size() == 1
                 ? this.help.need(name, position, functionWanted)
                 : new ModuleHints.Need(name, XiniNamespace.TYPE, item -> names.size() == 2 && this.hasMember(item,
                         ScriptIdentifiers.normalize(names.get(1).text()), position)));
         if (typed && modules.isEmpty()) {
             // the written name is a type of another file, so the name behind it is the mistake and not a module
             final ModuleHints.Need exported = new ModuleHints.Need(type, XiniNamespace.TYPE, item -> true);
-            if (!ModuleHints.importOf(visible, file, exported).isEmpty() || this.isPrivateElsewhere(type)) {
+            if (ModuleHints.importOf(visible, file, span, exported, List::of, List::of) != null
+                    || this.isPrivateElsewhere(type)) {
                 return null;
             }
         }
@@ -1373,14 +1391,14 @@ final class PathTyping {
             }
         }
         if (!modules.isEmpty() && modules.getFirst().endsWith("." + written)) {
-            return ModuleHints.moduleHelp(modules);
+            return ModuleHints.moduleRepair(span, modules);
         }
         candidates.addAll(0, modules);
-        final String closest = NearNames.closest(written, candidates);
-        if (closest == null) {
-            return ModuleHints.moduleHelp(List.of());
+        final List<String> nearest = NearNames.nearest(written, candidates);
+        if (nearest.isEmpty() || modules.contains(nearest.getFirst())) {
+            return ModuleHints.moduleRepair(span, nearest.isEmpty() ? nearest : modules);
         }
-        return ModuleHints.moduleHelp(modules.contains(closest) ? modules : List.of(closest));
+        return NearNames.repair(span, nearest);
     }
 
     /**

@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.model.internal.modifier;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.diagnostic.XiniModifierCodes;
@@ -32,10 +34,12 @@ import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Builds override diagnostics with bounded metadata, stable labels, and include-entry notes.
@@ -47,6 +51,12 @@ import java.util.Objects;
  * @since 0.1.0
  */
 public final class OverrideReports {
+
+    /**
+     * A key that needs no quotation marks and is one segment.
+     */
+    @NotNull
+    private static final Pattern PLAIN_KEY = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
 
     /**
      * Prevents construction of the static helper.
@@ -124,11 +134,14 @@ public final class OverrideReports {
      * @param diagnostics active collector
      * @param declaration offending declaration
      * @param suggestion bounded sibling suggestion, or {@code null}
+     * @param graph source graph
+     * @param rank rank of the file that holds the declaration
      * @return whether the diagnostic was enabled and emitted
      */
     static boolean overridesNothing(@NotNull final Diagnostics diagnostics,
                                     @NotNull final Declaration declaration,
-                                    @Nullable final String suggestion) {
+                                    @Nullable final String suggestion,
+                                    @NotNull final XiniSourceGraph graph, final int rank) {
         final Span primary = Objects.requireNonNullElse(
                 declaration.modifiers().site(XiniModifier.OVERRIDE), declaration.keySpan());
         if (!diagnostics.isEnabled(XiniOverrideCodes.OVERRIDES_NOTHING, primary)) {
@@ -141,8 +154,36 @@ public final class OverrideReports {
         if (suggestion != null) {
             final Diagnostic.Builder _ = builder.help("did you mean `" + ModelReports.bounded(suggestion) + "`?");
         }
+        final Span key = declaration.keySpan();
+        if (suggestion != null && key.range().length() == declaration.path().last().length()
+                && PLAIN_KEY.matcher(suggestion).matches()) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Change to `" + suggestion + "`",
+                    TextEdit.replace(key, suggestion)));
+        } else if (suggestion == null && declaration.span().contains(primary)) {
+            withoutOverride(builder, primary, graph, rank);
+        }
         diagnostics.emit(builder.build());
         return true;
+    }
+
+    /**
+     * Offers to remove a word that has no effect.
+     *
+     * @param builder open diagnostic
+     * @param word place of the word {@code override}
+     * @param graph source graph
+     * @param rank rank of the file that holds the word
+     */
+    private static void withoutOverride(@NotNull final Diagnostic.Builder builder, @NotNull final Span word,
+                                        @NotNull final XiniSourceGraph graph, final int rank) {
+        final String text = graph.documents().get(rank).unit().text().asString();
+        if (!text.startsWith(XiniModifier.OVERRIDE.keyword(), word.start())) {
+            return;
+        }
+        final TextEdit edit = TextFixes.without(word, text.substring(word.end(), TextFixes.lineEnd(text, word.end())));
+        if (edit != null) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Remove `override`", edit));
+        }
     }
 
     /**
@@ -222,7 +263,8 @@ public final class OverrideReports {
         }
         final Diagnostic.Builder builder = Diagnostic.builder(XiniOverrideCodes.OVERRIDE_REQUIRED,
                         XiniOverrideCodes.OVERRIDE_REQUIRED.message())
-                .primary(upper.keySpan(), "write `override` here");
+                .primary(upper.keySpan(), "write `override` here")
+                .suggest(override(upper));
         if (!upper.keySpan().equals(witness.keySpan())) {
             final Diagnostic.Builder _ = builder.secondary(witness.keySpan(), "script definition involved here");
         }
@@ -366,9 +408,32 @@ public final class OverrideReports {
         if (!diagnostics.isEnabled(XiniModifierCodes.IMPLICIT_OVERRIDE, upper.keySpan())) {
             return false;
         }
-        diagnostics.report(XiniModifierCodes.IMPLICIT_OVERRIDE, upper.keySpan(),
-                Arg.code("path", ModelReports.bounded(upper.path().toString())));
+        diagnostics.emit(Diagnostic.builder(XiniModifierCodes.IMPLICIT_OVERRIDE,
+                        XiniModifierCodes.IMPLICIT_OVERRIDE.message(
+                                Arg.code("path", ModelReports.bounded(upper.path().toString()))))
+                .primary(upper.keySpan(), null)
+                .suggest(override(upper)).build());
         return true;
+    }
+
+    /**
+     * Builds the change that writes {@code override} in front of a declaration.
+     *
+     * @param declaration the declaration
+     * @return the change, which puts the word before the first modifier
+     */
+    @NotNull
+    private static Suggestion override(@NotNull final Declaration declaration) {
+        int start = declaration.keySpan().start();
+        for (final XiniModifier modifier : declaration.modifiers().asSet()) {
+            final Span site = declaration.modifiers().site(modifier);
+            // a modifier of the section stands in its header
+            if (site != null && site.start() < start && declaration.span().contains(site)) {
+                start = site.start();
+            }
+        }
+        return TextFixes.likely("Add `override`",
+                TextEdit.insert(declaration.keySpan().unit(), start, "override "));
     }
 
     /**
@@ -403,16 +468,23 @@ public final class OverrideReports {
      *
      * @param diagnostics active collector
      * @param section offending section declaration
+     * @param graph source graph
+     * @param rank rank of the file that holds the section
      * @return whether the diagnostic was enabled and emitted
      */
     public static boolean sectionOverridesNothing(@NotNull final Diagnostics diagnostics,
-                                           @NotNull final SectionDeclaration section) {
+                                                  @NotNull final SectionDeclaration section,
+                                                  @NotNull final XiniSourceGraph graph, final int rank) {
         final Span primary = site(section, XiniModifier.OVERRIDE);
         if (!diagnostics.isEnabled(XiniOverrideCodes.OVERRIDES_NOTHING, primary)) {
             return false;
         }
-        diagnostics.report(XiniOverrideCodes.OVERRIDES_NOTHING, primary,
-                Arg.code("path", ModelReports.bounded(section.path().toString())));
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniOverrideCodes.OVERRIDES_NOTHING,
+                        XiniOverrideCodes.OVERRIDES_NOTHING.message(
+                                Arg.code("path", ModelReports.bounded(section.path().toString()))))
+                .primary(primary, null);
+        withoutOverride(builder, primary, graph, rank);
+        diagnostics.emit(builder.build());
         return true;
     }
 

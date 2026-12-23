@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Pins the semantic tokens of script locals, parameters, enum members and built-in types where a name can be read in
  * two ways: pattern names that are constants, assignments, destructured closure parameters, inactive branches and
- * secret annotations.
+ * the annotations of secret entries.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -131,18 +131,16 @@ final class TypeTokenFindingsTest {
     }
 
     /**
-     * Verifies that a secret entry's annotation without a value is masked, which is the safe direction.
+     * Verifies that the annotation of a secret entry has its token while the value is still missing.
      */
     @Test
-    @DisplayName("the type annotation of a secret entry without a value is masked")
-    void secretAnnotationWithoutValueIsMasked() {
+    @DisplayName("the type annotation of a secret entry without a value is a type")
+    void secretAnnotationWithoutValue() {
         final String text = "#xini 1\n#scripts allow\nunit Ticks { t = 1 }\nsecret p: Ticks\nq: int = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             final int start = text.indexOf("Ticks\nq");
-            for (final HighlightToken token : highlights(fixture)) {
-                assertThat(token.start() >= start && token.start() < start + 5)
-                        .as("token %s at %d", token.kind().name(), token.start()).isFalse();
-            }
+            assertThat(highlights(fixture)).filteredOn(token -> token.start() == start)
+                    .extracting(token -> token.kind().name()).containsExactly("type");
         }
     }
 

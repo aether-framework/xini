@@ -501,7 +501,8 @@ public final class KeyFactsBuilder {
         }
         final AnnotationLowering open = AnnotationLowering.of(file, scopes,
                 context.get(XiniModelQueries.QUANTITY_TYPES, definition.file()),
-                context.get(XiniScriptQueries.TYPE_TABLE, load), context.diagnostics(), context.cancellation());
+                context.get(XiniScriptQueries.TYPE_TABLE, load), context.diagnostics(), context.cancellation(),
+                () -> context.get(XiniScriptQueries.USE_SITE, definition.file()));
         final AnnotationLowering lowering = secret ? open.masked() : open;
         final List<CheckType> parameters = new ArrayList<>();
         if (body.parameters() != null) {

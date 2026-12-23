@@ -18,12 +18,15 @@ package de.splatgames.aether.xini.syntax.lex;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.CharClass;
 import de.splatgames.aether.nodes.lex.LexContext;
 import de.splatgames.aether.nodes.lex.LexMode;
 import de.splatgames.aether.nodes.lex.ModeStack;
 import de.splatgames.aether.nodes.lex.TextChecks;
 import de.splatgames.aether.nodes.lex.TokenFlags;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
@@ -381,9 +384,16 @@ final class XiniRules implements LevelRules {
         final int nearMiss = DirectiveNames.nearMiss(cx.text(), cx.tokenStart(), end);
         if (nearMiss >= 0) {
             final String name = "#" + DirectiveNames.spelling(nearMiss);
-            cx.warning(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
-                    XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", name)),
-                    cx.tokenStart(), DirectiveNames.nearMissEnd(cx.text(), cx.tokenStart(), end));
+            final Span place = cx.unit().span(cx.tokenStart(),
+                    DirectiveNames.nearMissEnd(cx.text(), cx.tokenStart(), end));
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
+                    XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", name))).primary(place, null);
+            // a request for scripts is offered where one is missing, with a title that names the host
+            if (!name.equals("#scripts")) {
+                final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Change to `" + name + "`",
+                        TextEdit.replace(place, name)));
+            }
+            cx.report(builder.build());
         }
         return XiniKind.HASH_COMMENT;
     }

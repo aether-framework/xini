@@ -16,12 +16,8 @@
 
 package de.splatgames.aether.xini.conformance;
 
-import de.splatgames.aether.nodes.diagnostic.Label;
-import de.splatgames.aether.nodes.diagnostic.Note;
-import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
-import de.splatgames.aether.xini.cli.XiniMain;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
@@ -51,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Sweeps broken files in which something left open before a {@code secret} modifier swallows it.
  *
  * <p>Each file is one combination of an opener, a modifier, a value holding the marker and a closer. The marker must
- * not appear in any view of the diagnostics: the library, the command line and the editor analysis.
+ * not appear in any view of the diagnostics of the library and the command line. The editor analysis hides nothing.
  *
  * @author Erik Pförtner
  * @since 0.1.1
@@ -124,6 +120,8 @@ class SwallowedSecretSweepTest {
             "#xini 1\nsecret\uFFFDpassword = \"@\"\n",
             "#xini 1\nsec\uFFFDret password = \"@\"\n",
             "#xini 1\ns\uFFFDc\uFFFDe\uFFFDret password = \"@\"\n",
+            "#xini 1\nsec\u200Bret\u200Bpassword = \"@\"\n",
+            "#xini 1\nse\u200Bcr\u200Bet\u200Bpassword = \"@\"\n",
             "#xini 1\n\u24E2\u24D4\u24D2\u24E1\u24D4\u24E3 password = \"@\"\n");
 
     /**
@@ -217,106 +215,80 @@ class SwallowedSecretSweepTest {
 
     @Test
     @DisplayName("a failed load of a broken file shows no value of a swallowed secret in the library")
-    void libraryShowsNoSwallowedSecret() {
-        final Map<String, String> leaks = new TreeMap<>();
-        int shown = 0;
-        for (final Case item : cases()) {
+    void libraryShowsNoSwallowedSecret() throws InterruptedException {
+        final ParallelSweep.Findings found = ParallelSweep.run(cases(), (item, _) -> {
             final XiniLoadResult result = load(item.text());
-            shown += fails(result) ? 1 : 0;
-            if (fails(result) && diagnosticsLeak(result)) {
-                leaks.putIfAbsent(item.group(), item.name() + " " + result.codes());
+            if (!fails(result)) {
+                return ParallelSweep.Findings.NONE;
             }
-        }
-        assertThat(shown).as("failed loads").isGreaterThan(5_000);
-        assertThat(leaks).isEmpty();
+            return new ParallelSweep.Findings(1, diagnosticsLeak(result)
+                    ? Map.of(item.group(), item.name() + " " + result.codes()) : Map.of());
+        });
+        assertThat(found.counted()).as("failed loads").isGreaterThan(5_000);
+        assertThat(found.leaks()).isEmpty();
     }
 
     @Test
     @DisplayName("every view of a failed load hides the value of a swallowed secret")
-    void everyLibraryViewHidesASwallowedSecret() {
-        final Map<String, String> leaks = new TreeMap<>();
-        int failed = 0;
-        for (final Case item : cases()) {
+    void everyLibraryViewHidesASwallowedSecret() throws InterruptedException {
+        final ParallelSweep.Findings found = ParallelSweep.run(cases(), (item, _) -> {
             if (!item.modifier().equals("secret") && !item.modifier().equals("requierd secert")) {
-                continue;
+                return ParallelSweep.Findings.NONE;
             }
             final XiniSource source = XiniSource.memory(XiniMemoryFiles.create().put(ROOT, item.text()), ROOT);
             final XiniLoadResult result = Xini.tryLoad(source);
-            if (result.hasErrors()) {
-                failed++;
-                final List<String> views = new ArrayList<>(SecretViews.leaks(SecretViews.MARKER, result));
-                views.addAll(SecretViews.leaksOfLoad(SecretViews.MARKER, source));
-                if (!views.isEmpty()) {
-                    leaks.putIfAbsent(item.group(), item.name() + " " + views.getFirst());
-                }
+            if (!result.hasErrors()) {
+                return ParallelSweep.Findings.NONE;
             }
-        }
-        assertThat(failed).as("failed loads").isGreaterThan(1_000);
-        assertThat(leaks).isEmpty();
+            final List<String> views = new ArrayList<>(SecretViews.leaks(SecretViews.MARKER, result));
+            views.addAll(SecretViews.leaksOfLoad(SecretViews.MARKER, source));
+            return new ParallelSweep.Findings(1, views.isEmpty() ? Map.of()
+                    : Map.of(item.group(), item.name() + " " + views.getFirst()));
+        });
+        assertThat(found.counted()).as("failed loads").isGreaterThan(1_000);
+        assertThat(found.leaks()).isEmpty();
     }
 
     @Test
     @DisplayName("an included XINI or INI file shows no value of a swallowed secret")
-    void includedFileShowsNoSwallowedSecret() {
+    void includedFileShowsNoSwallowedSecret() throws InterruptedException {
         final Map<String, String> leaks = new TreeMap<>();
         for (final String extension : List.of(".xini", ".ini")) {
             final String root = "#xini 1\n#include '" + INCLUDED + extension + "'\n";
-            for (final Case item : cases()) {
+            leaks.putAll(ParallelSweep.run(cases(), (item, _) -> {
                 final String text = extension.equals(".ini") ? item.text().substring("#xini 1\n".length())
                         : item.text();
                 final XiniLoadResult result = Xini.tryLoad(XiniSource.memory(
                         XiniMemoryFiles.create().put(ROOT, root).put(INCLUDED + extension, text), ROOT));
-                if (fails(result) && diagnosticsLeak(result)) {
-                    leaks.putIfAbsent(extension + " " + item.group(), item.name() + " " + result.codes());
-                }
-            }
+                return fails(result) && diagnosticsLeak(result) ? new ParallelSweep.Findings(0,
+                        Map.of(extension + " " + item.group(), item.name() + " " + result.codes()))
+                        : ParallelSweep.Findings.NONE;
+            }).leaks());
         }
         assertThat(leaks).isEmpty();
     }
 
     @Test
     @DisplayName("the command line prints no value of a swallowed secret as text or as JSON")
-    void commandLinePrintsNoSwallowedSecret(@TempDir @NotNull final Path directory) throws IOException {
-        final Map<String, String> leaks = new TreeMap<>();
-        int checked = 0;
-        for (final Case item : cases()) {
+    void commandLinePrintsNoSwallowedSecret(@TempDir @NotNull final Path directory) throws InterruptedException {
+        final ParallelSweep.Findings found = ParallelSweep.run(cases(), (item, worker) -> {
             if (!item.modifier().equals("secret") || !fails(load(item.text()))) {
-                continue;
+                return ParallelSweep.Findings.NONE;
             }
-            checked++;
-            Files.writeString(directory.resolve(ROOT), item.text());
+            final Path own = Files.createDirectories(directory.resolve("worker" + worker));
+            final Map<String, String> leaks = new TreeMap<>();
+            Files.writeString(own.resolve(ROOT), item.text());
             for (final String form : List.of("human", "json")) {
-                final StringBuilder out = new StringBuilder();
-                final StringBuilder err = new StringBuilder();
-                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
-                final String text = out + "\n" + err;
-                assertThat(text).as(form + " " + item.name()).contains("XINI");
-                if (SecretViews.containsWindow(text, SecretViews.MARKER)) {
-                    leaks.putIfAbsent(form + " " + item.group(), item.name());
+                final String printed = ToolViews.commandLine(own, ROOT, form);
+                assertThat(printed).as(form + " " + item.name()).contains("XINI");
+                if (SecretViews.containsWindow(printed, SecretViews.MARKER)) {
+                    leaks.put(form + " " + item.group(), item.name());
                 }
             }
-        }
-        assertThat(checked).as("checked files").isGreaterThan(1_000);
-        assertThat(leaks).isEmpty();
-    }
-
-    @Test
-    @DisplayName("the editor analysis publishes no value of a swallowed secret")
-    void editorPublishesNoSwallowedSecret() {
-        final Map<String, String> leaks = new TreeMap<>();
-        for (final Case item : cases()) {
-            if (!fails(load(item.text()))) {
-                continue;
-            }
-            try (EditorHost host = EditorHost.open("file:///" + ROOT, item.text())) {
-                for (final FileDiagnostic diagnostic : host.diagnostics()) {
-                    if (SecretViews.containsWindow(texts(diagnostic), SecretViews.MARKER)) {
-                        leaks.putIfAbsent(item.group(), item.name() + " " + diagnostic.diagnostic().code());
-                    }
-                }
-            }
-        }
-        assertThat(leaks).isEmpty();
+            return new ParallelSweep.Findings(1, leaks);
+        });
+        assertThat(found.counted()).as("checked files").isGreaterThan(1_000);
+        assertThat(found.leaks()).isEmpty();
     }
 
     @Test
@@ -332,17 +304,9 @@ class SwallowedSecretSweepTest {
             }
             Files.writeString(directory.resolve(ROOT), text);
             for (final String form : List.of("human", "json")) {
-                final StringBuilder out = new StringBuilder();
-                final StringBuilder err = new StringBuilder();
-                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
-                if (SecretViews.containsWindow(out + "\n" + err, SecretViews.MARKER)) {
+                final String printed = ToolViews.commandLine(directory, ROOT, form);
+                if (SecretViews.containsWindow(printed, SecretViews.MARKER)) {
                     leaks.add(form + " " + escape(shape));
-                }
-            }
-            try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
-                if (host.diagnostics().stream()
-                        .anyMatch(item -> SecretViews.containsWindow(texts(item), SecretViews.MARKER))) {
-                    leaks.add("editor " + escape(shape));
                 }
             }
         }
@@ -366,16 +330,9 @@ class SwallowedSecretSweepTest {
             }
             Files.write(directory.resolve(ROOT), bytes(text));
             for (final String form : List.of("human", "json")) {
-                final StringBuilder out = new StringBuilder();
-                final StringBuilder err = new StringBuilder();
-                XiniMain.run(List.of("check", "--diagnostic-format", form, ROOT), out, err, directory);
-                if (shows(out + "\n" + err)) {
+                final String printed = ToolViews.commandLine(directory, ROOT, form);
+                if (shows(printed)) {
                     leaks.add(form + " " + escape(shape));
-                }
-            }
-            try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
-                if (host.diagnostics().stream().anyMatch(item -> shows(texts(item)))) {
-                    leaks.add("editor " + escape(shape));
                 }
             }
         }
@@ -441,28 +398,23 @@ class SwallowedSecretSweepTest {
             assertThat(result.render()).as(line).contains("unknown type `hunter2`", "port: hunter2 = 5");
 
             Files.writeString(directory.resolve(ROOT), text);
-            final StringBuilder out = new StringBuilder();
-            final StringBuilder err = new StringBuilder();
-            XiniMain.run(List.of("check", "--diagnostic-format", "human", ROOT), out, err, directory);
-            assertThat(out + "\n" + err).as(line).contains("unknown type `hunter2`", "port: hunter2 = 5");
+            final String printed = ToolViews.commandLine(directory, ROOT, "human");
+            assertThat(printed).as(line).contains("unknown type `hunter2`", "port: hunter2 = 5");
 
             try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
                 assertThat(host.diagnostics()).as(line)
-                        .anyMatch(item -> texts(item).contains("unknown type `hunter2`"));
+                        .anyMatch(item -> ToolViews.texts(item).contains("unknown type `hunter2`"));
             }
         }
     }
 
     @Test
     @DisplayName("positive control: the same files without a secret do show the marker")
-    void filesWithoutASecretShowTheMarker() {
-        int shown = 0;
-        for (final Case item : cases()) {
-            if (item.modifier().equals("secret")) {
-                shown += diagnosticsLeak(load(item.text().replace("secret ", ""))) ? 1 : 0;
-            }
-        }
-        assertThat(shown).isGreaterThan(1_000);
+    void filesWithoutASecretShowTheMarker() throws InterruptedException {
+        final ParallelSweep.Findings found = ParallelSweep.run(cases(), (item, _) -> new ParallelSweep.Findings(
+                item.modifier().equals("secret") && diagnosticsLeak(load(item.text().replace("secret ", "")))
+                        ? 1 : 0, Map.of()));
+        assertThat(found.counted()).isGreaterThan(1_000);
     }
 
     /**
@@ -537,24 +489,6 @@ class SwallowedSecretSweepTest {
             }
         }
         return false;
-    }
-
-    /**
-     * Joins every text of one editor diagnostic.
-     *
-     * @param item editor diagnostic
-     * @return message, label messages, notes and suggestions
-     */
-    @NotNull
-    private static String texts(@NotNull final FileDiagnostic item) {
-        final StringBuilder text = new StringBuilder(item.diagnostic().message().toPlainString());
-        for (final Label label : item.diagnostic().labels()) {
-            text.append('\n').append(label.message() == null ? "" : label.message().toPlainString());
-        }
-        for (final Note note : item.diagnostic().notes()) {
-            text.append('\n').append(note.message().toPlainString());
-        }
-        return text.append('\n').append(item.diagnostic().suggestions()).toString();
     }
 
     /**

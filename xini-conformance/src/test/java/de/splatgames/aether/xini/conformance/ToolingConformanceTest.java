@@ -45,8 +45,8 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Runs the {@code tooling} group: inactive ranges under editor symbol sets, folding ranges and outline, and formatter
- * output.
+ * Runs the {@code tooling} group: inactive ranges under editor symbol sets, folding ranges and outline, hovers and
+ * definitions, overrides between files, and formatter output.
  *
  * <p>Directory cases run through {@link ToolingCaseSubject}. The {@code formatted} corpora below {@code tooling/format}
  * map one input to its formatted text under the default options and run the formatting invariants on every input.
@@ -65,7 +65,9 @@ final class ToolingConformanceTest {
     /**
      * Committed lower bound of directory cases per subgroup, so an empty or moved directory cannot pass.
      */
-    private static final Map<String, Long> MINIMUM_CASES = Map.of("inactive", 4L, "outline", 8L, "format", 19L);
+    private static final Map<String, Long> MINIMUM_CASES = Map.of("inactive", 4L, "outline", 8L, "format", 19L,
+            "hover-sites", 3L, "definition-sites", 3L, "overrides", 7L,
+            "completion", 7L, "quick-fix", 6L);
 
     /**
      * Longest run of one dynamic test.
@@ -92,6 +94,46 @@ final class ToolingConformanceTest {
     @NotNull
     Stream<DynamicNode> outline() {
         return BoundedNodes.bound(cases("outline"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every hover case shows its expected text on its expected ranges")
+    @NotNull
+    Stream<DynamicNode> hoverSites() {
+        return BoundedNodes.bound(cases("hover-sites"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every definition case leads to its expected names")
+    @NotNull
+    Stream<DynamicNode> definitionSites() {
+        return BoundedNodes.bound(cases("definition-sites"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every completion case offers its expected items")
+    @NotNull
+    Stream<DynamicNode> completion() {
+        return BoundedNodes.bound(cases("completion"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case offers its expected changes at the caret and for the whole file")
+    @NotNull
+    Stream<DynamicNode> quickFix() {
+        return BoundedNodes.bound(cases("quick-fix"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every overrides case names the related occurrences of its keys, seen from each of its files")
+    @NotNull
+    Stream<DynamicNode> overrides() {
+        return BoundedNodes.bound(cases("overrides"), LIMIT);
     }
 
     @TestFactory
@@ -126,13 +168,6 @@ final class ToolingConformanceTest {
                         .count()).as(minimum.getKey()).isGreaterThanOrEqualTo(minimum.getValue());
             }
         }
-    }
-
-    @Test
-    @DisplayName("the secret scan collects a quoted value both as written and without its quotes")
-    void secretScanCollectsUnquotedContent() {
-        assertThat(ToolingCaseSubject.secretTexts("secret token = \"hunter22\"\nsecret pin = plain-text\n"))
-                .containsExactly("\"hunter22\"", "hunter22", "plain-text");
     }
 
     @Test

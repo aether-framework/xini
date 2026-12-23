@@ -512,6 +512,19 @@ public final class KeyTable {
     }
 
     /**
+     * Describes one name behind a path, as far as one file sees it.
+     *
+     * @param name the next segment
+     * @param section whether a section has the longer path
+     * @param key whether a key has the longer path
+     * @param local whether the key exists only as a {@code local} entry of the asking file
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Seen(@NotNull String name, boolean section, boolean key, boolean local) {
+    }
+
+    /**
      * Finds similar names behind one path, as far as one file sees them.
      *
      * <p>A lookup examines a bounded number of names, so a load with many misspelled paths costs the number of paths
@@ -603,6 +616,27 @@ public final class KeyTable {
                 budget.step();
                 if (child.getKey().length() <= length && this.isVisible(child.getValue())) {
                     result.add(child.getKey());
+                }
+            }
+            return result;
+        }
+
+        /**
+         * Lists every name with what the asking file sees there.
+         *
+         * @param budget budget stepped for every examined name
+         * @return the names in the order of the table
+         */
+        @NotNull
+        List<Seen> all(@NotNull final Budget budget) {
+            final List<Seen> result = new ArrayList<>();
+            for (final Map.Entry<String, Node> child : this.node.children.entrySet()) {
+                budget.step();
+                final Node below = child.getValue();
+                if (this.isVisible(below)) {
+                    final boolean hidden = this.own && below.localKeys.get(this.rank);
+                    result.add(new Seen(child.getKey(), below.isSection(this.seen, this.own, this.rank),
+                            hidden || below.keys.intersects(this.seen), hidden && !below.keys.get(this.rank)));
                 }
             }
             return result;

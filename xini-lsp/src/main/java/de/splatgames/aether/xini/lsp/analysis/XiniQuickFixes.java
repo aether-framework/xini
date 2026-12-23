@@ -1,0 +1,105 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.QuickFix;
+import de.splatgames.aether.nodes.ide.assist.QuickFixPolicy;
+import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
+
+/**
+ * Decides which quick fix the suggestion of a diagnostic becomes.
+ *
+ * <p>Every suggestion is offered. It is preferred, and part of the action that applies all safe fixes of a file, only
+ * when its result is certain. Two kinds are never certain, whatever the diagnostic claims:
+ * <ul>
+ *   <li>the request to run the scripts of a file changes what the file is allowed to do, so it has the kind
+ *       {@code quickfix.scripts.allow} of its own and is applied by hand only;</li>
+ *   <li>text in a branch that is not active was never checked with the values it is written for.</li>
+ * </ul>
+ *
+ * <h2>Thread safety</h2>
+ * Stateless and thread-safe.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+public final class XiniQuickFixes implements QuickFixPolicy {
+
+    /**
+     * The shared instance.
+     */
+    @NotNull
+    public static final XiniQuickFixes INSTANCE = new XiniQuickFixes();
+
+    /**
+     * Kind of the fix that requests the execution of the scripts of a file.
+     */
+    @NotNull
+    static final CodeActionKind ALLOW_SCRIPTS = CodeActionKind.of("quickfix.scripts.allow");
+
+    /**
+     * Code of the diagnostic for a script of a file that does not request execution.
+     */
+    private static final String SCRIPTS_NOT_REQUESTED = "XINI2015";
+
+    /**
+     * Code of the diagnostic for a problem in a branch that is not active.
+     */
+    private static final String INACTIVE_BRANCH = "XINI1716";
+
+    /**
+     * Creates the shared instance.
+     */
+    private XiniQuickFixes() {
+    }
+
+    /**
+     * Turns one suggestion into a quick fix.
+     *
+     * @param context feature context of the request
+     * @param diagnostic diagnostic that carries the suggestion
+     * @param suggestion suggestion on units of the host
+     * @return the quick fix
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Override
+    @Nullable
+    public QuickFix quickFix(@NotNull final FeatureContext context, @NotNull final FileDiagnostic diagnostic,
+                             @NotNull final Suggestion suggestion) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(diagnostic, "diagnostic");
+        Objects.requireNonNull(suggestion, "suggestion");
+        final DiagnosticCode code = diagnostic.diagnostic().code();
+        final String id = code == null ? "" : code.id();
+        final QuickFix fix = QuickFix.of(suggestion);
+        if (id.equals(SCRIPTS_NOT_REQUESTED)) {
+            return fix.withKind(ALLOW_SCRIPTS).withPreferred(false).withFixAll(false);
+        }
+        final boolean certain = suggestion.applicability() == Applicability.MACHINE_APPLICABLE
+                && !id.equals(INACTIVE_BRANCH);
+        return fix.withPreferred(certain).withFixAll(certain);
+    }
+}

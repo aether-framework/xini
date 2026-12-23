@@ -135,7 +135,8 @@ public final class GraphAssembly {
                     context.checkCancelled();
                 }
                 includeReports.add(GraphReports.edge(result.graph().edges().get(edgeIndex),
-                        result.facts().get(edgeIndex), result.graph(), limits));
+                        result.facts().get(edgeIndex), result.graph(), limits,
+                        document.unit().text().asString()));
             }
             final List<Integer> documentEdges = edgeIndexes.all().getOrDefault(documentResource, List.of());
             includeReports.addAll(GraphReports.caseMismatches(result.graph(), documentEdges, context.cancellation()));

@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.model.internal.entry;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.load.LoadProblem;
@@ -177,14 +178,26 @@ public final class ModelReports {
      * @throws NullPointerException if {@code diagnostics} or {@code span} is {@code null}
      */
     public static void unknownEscape(@NotNull final Diagnostics diagnostics, @NotNull final Span span) {
+        unknownEscape(diagnostics, span, null);
+    }
+
+    /**
+     * Reports an unknown escape in a quoted text with the change that repairs it.
+     *
+     * @param diagnostics active collector
+     * @param span span from the backslash through the escaped unit
+     * @param fix the change for tools, or {@code null}
+     * @throws NullPointerException if {@code diagnostics} or {@code span} is {@code null}
+     */
+    public static void unknownEscape(@NotNull final Diagnostics diagnostics, @NotNull final Span span,
+                                     @Nullable final Suggestion fix) {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(span, "span");
-        final Diagnostic diagnostic = Diagnostic.builder(XiniValueSyntaxCodes.UNKNOWN_ESCAPE,
+        final Diagnostic.Builder diagnostic = Diagnostic.builder(XiniValueSyntaxCodes.UNKNOWN_ESCAPE,
                         XiniValueSyntaxCodes.UNKNOWN_ESCAPE.message())
                 .primary(span, null)
-                .help("use \\\\, \\" + '\"' + ", \\n, \\t, \\u{...}, or a raw 'single-quoted' segment")
-                .build();
-        diagnostics.emit(diagnostic);
+                .help("use \\\\, \\" + '\"' + ", \\n, \\t, \\u{...}, or a raw 'single-quoted' segment");
+        diagnostics.emit((fix == null ? diagnostic : diagnostic.suggest(fix)).build());
     }
 
     /**

@@ -508,6 +508,9 @@ final class CoreSnapshots {
         if (value instanceof XiniValue.ListValue || value instanceof XiniValue.MapValue) {
             return dataValue(value);
         }
+        if (value instanceof final XiniValue.Struct struct && struct.fields().isEmpty()) {
+            return struct.variant();
+        }
         throw new AssertionError("unsupported core value kind " + value.kind());
     }
 

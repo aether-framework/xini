@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.Span;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,8 +38,9 @@ import java.util.Objects;
  * labels: a diagnostic with labels needs a primary one, and the host places a locationless diagnostic at the start of
  * the requested file. Notes keep their kind and message and keep only their translated labels.
  *
- * <p>Suggestions, trace frames and the payload are dropped. The editor offers no code actions for XINI yet, and a
- * payload would travel to the client as protocol data.
+ * <p>A suggestion is kept when {@link XiniEditorLoad#hostSuggestion(Suggestion)} finds the exact place of each of its
+ * edits, and dropped as a whole otherwise. {@link XiniQuickFixes} decides which quick fix it becomes. Trace frames and
+ * the payload are dropped, because a payload would travel to the client as protocol data.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -87,6 +89,12 @@ final class HostDiagnostics {
                 }
             }
             Objects.requireNonNull(builder.child(Note.of(note.kind(), note.message(), labels)), "builder");
+        }
+        for (final Suggestion suggestion : diagnostic.suggestions()) {
+            final Suggestion translated = load.hostSuggestion(suggestion);
+            if (translated != null) {
+                Objects.requireNonNull(builder.suggest(translated), "builder");
+            }
         }
         for (final DiagnosticTag tag : diagnostic.tags()) {
             Objects.requireNonNull(builder.tag(tag), "builder");

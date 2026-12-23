@@ -50,6 +50,27 @@ import java.util.Set;
 final class LocalScopes {
 
     /**
+     * What a new name for a binding changes in the source.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    enum Renaming {
+        /**
+         * Only the name.
+         */
+        NAME,
+        /**
+         * The name is also the one of a field, which has to stay.
+         */
+        FIELD,
+        /**
+         * Several places hold the name.
+         */
+        NONE
+    }
+
+    /**
      * One declared local.
      *
      * <p>The read counter is the only mutable part.
@@ -86,6 +107,14 @@ final class LocalScopes {
          * Number of reads.
          */
         private int reads;
+        /**
+         * What a new name for the binding changes in the source.
+         */
+        @NotNull private Renaming renaming = Renaming.NAME;
+        /**
+         * Whether {@code mut} in front of the name makes the binding mutable.
+         */
+        private boolean changeable;
 
         /**
          * Stores one binding.
@@ -177,6 +206,43 @@ final class LocalScopes {
          */
         int reads() {
             return this.reads;
+        }
+
+        /**
+         * Tells what a new name for the binding changes in the source.
+         *
+         * @return the way to give a name that is not used another one
+         */
+        @NotNull
+        Renaming renaming() {
+            return this.renaming;
+        }
+
+        /**
+         * Records what a new name for the binding changes in the source.
+         *
+         * @param way the way; {@link Renaming#NONE} stays
+         */
+        void renamedAs(@NotNull final Renaming way) {
+            if (this.renaming != Renaming.NONE) {
+                this.renaming = way;
+            }
+        }
+
+        /**
+         * Reports whether {@code mut} in front of the name makes the binding mutable.
+         *
+         * @return whether a {@code let} without {@code mut} declares the plain name
+         */
+        boolean changeable() {
+            return this.changeable;
+        }
+
+        /**
+         * Records that a {@code let} without {@code mut} declares the plain name.
+         */
+        void changeableByMut() {
+            this.changeable = true;
         }
 
         /**
@@ -369,6 +435,16 @@ final class LocalScopes {
                 break;
             }
         }
+    }
+
+    /**
+     * Reports whether an assignment at this point can change a binding.
+     *
+     * @param binding the binding
+     * @return {@code true} for a mutable binding that no closure captures
+     */
+    boolean isAssignable(@NotNull final Binding binding) {
+        return binding.mutable() && !this.isCaptured(binding);
     }
 
     /**

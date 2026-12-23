@@ -26,6 +26,8 @@ import de.splatgames.aether.xini.script.support.ScriptLoads;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -71,7 +73,8 @@ class CheckEnvironmentsTest {
     @DisplayName("the plain form rejects null arguments")
     void rejectsNulls() {
         assertThatThrownBy(() -> CheckEnvironments.of(ResourceId.parse("mem:/t.xini"), null, null, null, null,
-                Diagnostics.create(), null)).isInstanceOf(NullPointerException.class).hasMessage("budget");
+                Diagnostics.create(), null, List::of))
+                .isInstanceOf(NullPointerException.class).hasMessage("budget");
         assertThat(CheckEnvironment.class).isNotNull();
     }
 }

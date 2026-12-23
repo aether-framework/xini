@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -133,15 +134,35 @@ class PluginDescriptorTest {
 
     @ParameterizedTest
     @CsvSource({"additionalLibraryRootsProvider, implementation, XiniLibraryRootsProvider",
+            "codeInsight.lineMarkerProvider, implementationClass, overrides.XiniOverridesMarkers",
             "postStartupActivity, implementation, XiniLibraryPresence$Search",
-            "syntaxHighlighter, factoryClass, XiniLibraryHighlighterProvider",
+            "lang.syntaxHighlighterFactory, implementationClass, XiniHighlighterFactory",
+            "lang.parserDefinition, implementationClass, lang.XiniParserDefinition",
             "psi.referenceContributor, implementation, XiniLibraryReferences",
             "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
             "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
-            "lang.foldingBuilder, implementationClass, XiniLibraryFolding"})
-    @DisplayName("the library extensions name their classes")
-    void libraryExtensions(final String tag, final String attribute, final String type) throws Exception {
+            "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
+            "breadcrumbsInfoProvider, implementation, structure.XiniBreadcrumbs",
+            "codeInsight.gotoSuper, implementationClass, overrides.XiniGotoSuper",
+            "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
+            "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
+            "statementUpDownMover, implementation, moving.XiniMover",
+            "lang.commenter, implementationClass, typing.XiniCommenter",
+            "lang.braceMatcher, implementationClass, typing.XiniBraceMatcher",
+            "lang.quoteHandler, implementationClass, typing.XiniQuoteHandler",
+            "lineIndentProvider, implementation, typing.XiniLineIndentProvider",
+            "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
+            "enterHandlerDelegate, implementation, typing.XiniEnterInComment",
+            "typingActionsExtension, implementation, typing.XiniTypingActions",
+            "typedHandler, implementation, typing.XiniBracketHandler",
+            "backspaceHandlerDelegate, implementation, typing.XiniBackspaceHandler",
+            "copyPastePreProcessor, implementation, typing.XiniPasteHandler",
+            "completion.contributor, implementationClass, typing.XiniItemInsertion",
+            "lookup.charFilter, implementation, typing.XiniAcceptingCharacters",
+            "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
+    @DisplayName("the extensions name their classes")
+    void extensions(final String tag, final String attribute, final String type) throws Exception {
         final String name = "de.splatgames.aether.xini.intellij." + type;
 
         assertEquals(name, only(tag).getAttribute(attribute));
@@ -149,22 +170,46 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("the project listens for XINI files that arrive")
-    void arrivalListener() throws Exception {
-        final Element listener = only("listener");
-        final String name = "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival";
-
-        assertEquals(name, listener.getAttribute("class"));
-        assertEquals("com.intellij.openapi.vfs.newvfs.BulkFileListener", listener.getAttribute("topic"));
-        assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+    @DisplayName("library files and project files have one folding builder each")
+    void foldingBuilders() throws Exception {
+        final NodeList nodes = plugin.getElementsByTagName("lang.foldingBuilder");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final Element builder = (Element) nodes.item(index);
+            final String name = builder.getAttribute("implementationClass");
+            assertEquals("XINI", builder.getAttribute("language"), name);
+            assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+            names.add(name);
+        }
+        assertEquals(List.of("de.splatgames.aether.xini.intellij.XiniLibraryFolding",
+                "de.splatgames.aether.xini.intellij.structure.XiniFolding"), names);
     }
 
     @Test
-    @DisplayName("the library extensions answer for the XINI file type and for plain text")
-    void libraryExtensionKeys() {
-        assertEquals("XINI", only("syntaxHighlighter").getAttribute("key"));
-        assertEquals("TEXT", only("psi.referenceContributor").getAttribute("language"));
-        assertEquals("TEXT", only("lang.foldingBuilder").getAttribute("language"));
+    @DisplayName("the project listens for XINI files that arrive")
+    void listeners() throws Exception {
+        final NodeList listeners = plugin.getElementsByTagName("listener");
+        final List<String> found = new ArrayList<>();
+        for (int index = 0; index < listeners.getLength(); index++) {
+            final Element listener = (Element) listeners.item(index);
+            final String name = listener.getAttribute("class");
+            assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+            found.add(listener.getAttribute("topic") + " " + name);
+        }
+
+        assertEquals(List.of("com.intellij.openapi.vfs.newvfs.BulkFileListener "
+                        + "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"), found);
+    }
+
+    @Test
+    @DisplayName("the file type and the extensions of the language name it")
+    void languageKeys() {
+        for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
+                "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
+                "lang.quoteHandler", "completion.contributor", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
+            assertEquals("XINI", only(tag).getAttribute("language"), tag);
+        }
+        assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());
     }
 
     @Test

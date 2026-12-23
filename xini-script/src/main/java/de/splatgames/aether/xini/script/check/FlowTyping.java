@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.hir.HirExpr;
+import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
@@ -379,6 +380,11 @@ final class FlowTyping {
         final Draft node = Draft.with(Draft.Kind.CALL_VALUE, span, CheckType.ERROR, callee);
         if (type.form() == CheckType.Form.FUNCTION) {
             node.type = this.inference.yielded(type.arguments().getLast());
+            final CaretRecorder caret = this.checker.caret();
+            if (caret != null) {
+                caret.callee(span, callee.target instanceof final ConfigurationTarget.Key key
+                        ? new CaretTypes.Callee.Key(key, type) : new CaretTypes.Callee.Value(name, type));
+            }
             return this.checker.arguments(node, name, type.arguments().subList(0, type.arguments().size() - 1),
                     arguments) ? node : Draft.error(span);
         }

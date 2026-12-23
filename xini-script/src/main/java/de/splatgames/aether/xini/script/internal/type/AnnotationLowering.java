@@ -22,13 +22,16 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.script.check.TypeAnnotations;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Lowers the type annotations of a body in the same way the type table lowers item signatures.
@@ -70,6 +73,7 @@ public final class AnnotationLowering implements TypeAnnotations {
      * @param types finished type table, which supplies the lowered aliases and the unit declarations
      * @param diagnostics sink for the annotation diagnostics
      * @param cancellation token polled while lowering
+     * @param useSite gives the place of the file for another import; asked only by a report
      * @return a new seam
      * @throws NullPointerException if an argument is {@code null}
      */
@@ -77,11 +81,12 @@ public final class AnnotationLowering implements TypeAnnotations {
     public static AnnotationLowering of(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                                         @NotNull final QuantityTypes quantities, @NotNull final TypeTable types,
                                         @NotNull final Diagnostics diagnostics,
-                                        @NotNull final Cancellation cancellation) {
+                                        @NotNull final Cancellation cancellation,
+                                        @NotNull final Supplier<List<UseSite>> useSite) {
         Objects.requireNonNull(types, "types");
         Objects.requireNonNull(quantities, "quantities");
         return new AnnotationLowering(new TypeLowering(file, scopes, types::quantity, types::alias, diagnostics,
-                cancellation, new int[1]));
+                cancellation, new int[1], useSite));
     }
 
     /**

@@ -80,7 +80,7 @@ import java.util.Set;
  * until every effective secret definition has a common masking proof. Plans are immutable and thread-safe.
  *
  * <p>Whether a load writes a secret, whether it counts as failed and what a summary looks like is decided by
- * {@link SecretSummaries}, the same rule the language server applies to the diagnostics it publishes.
+ * {@link SecretSummaries}. A report with a shortened message ends with a note that says so.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -107,6 +107,12 @@ public final class RenderPlan {
          */
         SUMMARY
     }
+
+    /**
+     * Note that closes a report with a shortened message.
+     */
+    private static final String SHORTENED_NOTE = "some messages are shortened, because this file may contain a "
+            + "secret; the editor shows them in full";
 
     /**
      * Safe rendering strategy.
@@ -380,12 +386,32 @@ public final class RenderPlan {
     @NotNull
     public String render(@NotNull final List<ShownDiagnostic> diagnostics, final boolean terminal,
                          final int maximum) {
+        return this.render(diagnostics, terminal, maximum, "diagnostic", 0);
+    }
+
+    /**
+     * Renders a bounded prefix of a report of which some diagnostics were already left out.
+     *
+     * @param diagnostics projected diagnostics in report order
+     * @param terminal whether terminal-sensitive human styling is requested
+     * @param maximum maximum diagnostic blocks to render
+     * @param noun singular of what the diagnostics are called when some are left out
+     * @param omitted number of diagnostics left out before this call
+     * @return complete rendering without a trailing line feed
+     * @throws NullPointerException if an argument or an element is {@code null}
+     * @throws IllegalArgumentException if {@code maximum} is outside {@code [1, 10000]}
+     * @since 0.2.0
+     */
+    @NotNull
+    public String render(@NotNull final List<ShownDiagnostic> diagnostics, final boolean terminal,
+                         final int maximum, @NotNull final String noun, final int omitted) {
         Objects.requireNonNull(diagnostics, "diagnostics");
+        Objects.requireNonNull(noun, "noun");
         if (maximum < 1 || maximum > 10_000) {
             throw new IllegalArgumentException("maximum diagnostics must be between 1 and 10000: " + maximum);
         }
         if (diagnostics.isEmpty()) {
-            return "";
+            return close("", noun, omitted, null);
         }
         final int shownCount = Math.min(maximum, diagnostics.size());
         final List<Diagnostic> values = new ArrayList<>(shownCount);
@@ -407,12 +433,37 @@ public final class RenderPlan {
             }
             rendered = blocks.toString();
         }
-        if (shownCount == diagnostics.size()) {
-            return rendered;
+        String note = null;
+        for (int index = 0; index < shownCount && note == null; index++) {
+            note = diagnostics.get(index).note();
         }
-        final int remaining = diagnostics.size() - shownCount;
-        return rendered + (rendered.isEmpty() ? "" : "\n") + "... and " + remaining
-                + (remaining == 1 ? " more diagnostic" : " more diagnostics");
+        return close(rendered, noun, omitted + diagnostics.size() - shownCount, note);
+    }
+
+    /**
+     * Ends a report with the count of the diagnostics left out and the note about shortened messages.
+     *
+     * @param body rendered blocks without a trailing line feed
+     * @param noun singular of what the diagnostics are called
+     * @param omitted number of diagnostics left out
+     * @param note note of a shortened message of the report, or {@code null}
+     * @return the report without a trailing line feed
+     * @throws NullPointerException if {@code body} or {@code noun} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String close(@NotNull final String body, @NotNull final String noun, final int omitted,
+                               @Nullable final String note) {
+        final StringBuilder report = new StringBuilder(Objects.requireNonNull(body, "body"));
+        Objects.requireNonNull(noun, "noun");
+        if (omitted > 0) {
+            report.append(report.isEmpty() ? "" : "\n").append("... and ").append(omitted).append(" more ")
+                    .append(noun).append(omitted == 1 ? "" : "s");
+        }
+        if (note != null) {
+            report.append(report.isEmpty() ? "" : "\n").append("note: ").append(note);
+        }
+        return report.toString();
     }
 
     /**
@@ -501,7 +552,8 @@ public final class RenderPlan {
                 renderer.renderToString(DiagnosticList.of(List.of(shown)), sources));
         return new ShownDiagnostic(source, shown, code.id(), source.severity(), message, file, resource, line, column,
                 endLine, endColumn, help, block, this.sourceLine(anchor),
-                this.mode == Mode.HUMAN ? this.renderMap : null);
+                this.mode == Mode.HUMAN ? this.renderMap : null,
+                this.mode == Mode.SUMMARY && anchor != null ? SHORTENED_NOTE : null);
     }
 
     /**

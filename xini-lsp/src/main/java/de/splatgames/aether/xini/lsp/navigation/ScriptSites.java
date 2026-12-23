@@ -33,7 +33,6 @@ import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.query.FileKey;
-import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
@@ -68,28 +67,20 @@ import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
-import de.splatgames.aether.xini.script.type.KeyFacts;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
-import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
-import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.BindingPatternView;
-import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.CallExprView;
-import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
-import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
-import de.splatgames.aether.xini.syntax.view.script.expression.IndexExprView;
-import de.splatgames.aether.xini.syntax.view.script.expression.ParenExprView;
-import de.splatgames.aether.xini.syntax.view.script.statement.AssignStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.MethodCallExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.NamePatternView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.PatternView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.AttributeView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FieldDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
@@ -122,11 +113,8 @@ import java.util.function.Supplier;
  * needs no deeper Java stack. A typed node spans its whole expression; the name of the item it refers to is the
  * matching identifier at the front of that span. The names of {@code use} items and the type names in script
  * annotations come from the script syntax, resolved through the file's own items, its {@code use} items and the
- * modules it can see. The names of the standard library come from {@link BuiltInSites}, those of
- * fields and methods from {@link MemberSites}.
- *
- * <p>Nothing of a secret body becomes a site: the computed value of a secret key and the body of a secret function
- * are skipped whole, and every site that overlaps a masked range of the file is dropped.
+ * modules it can see. The names of the standard library come from {@link BuiltInSites}, those of fields and methods
+ * from {@link MemberSites}.
  *
  * <p>The walk over typed bodies duplicates the one of
  * {@code de.splatgames.aether.xini.script.internal.graph.HirMentions}, which is internal to its module and collects
@@ -188,12 +176,6 @@ final class ScriptSites {
     private final XiniDocument document;
 
     /**
-     * Masked ranges of the file.
-     */
-    @NotNull
-    private final SecretView secrets;
-
-    /**
      * Request cancellation.
      */
     @NotNull
@@ -234,24 +216,6 @@ final class ScriptSites {
      */
     @Nullable
     private final MemberSites members;
-
-    /**
-     * Ranges of secret bodies as start and end pairs.
-     */
-    @NotNull
-    private final List<int[]> secretBodies = new ArrayList<>();
-
-    /**
-     * The values that the body being walked assigns to secret keys, as disjoint ranges from start to end; their amounts
-     * and units have no sites.
-     */
-    @NotNull
-    private final TreeMap<Integer, Integer> secretAmounts = new TreeMap<>();
-
-    /**
-     * {@link #secretBodies} sorted and merged into disjoint ranges, or {@code null} while a body was added since.
-     */
-    private int @Nullable [] mergedBodies;
 
     /**
      * The parameters of the body being walked, closure parameters included.
@@ -387,23 +351,27 @@ final class ScriptSites {
     private int steps;
 
     /**
+     * Spans where a body reads a symbol.
+     */
+    @NotNull
+    private final List<Span> symbolReads = new ArrayList<>();
+
+    /**
      * Prepares a collection.
      *
      * @param load the load of the provider call
      * @param file the file whose sites are collected
      * @param document the parsed file
-     * @param secrets masked ranges of the file
      * @param scopes name resolution of the load
      * @param tree the script syntax of the file, or {@code null}
      */
     private ScriptSites(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
-                        @NotNull final XiniDocument document, @NotNull final SecretView secrets,
-                        @NotNull final ScriptScopes scopes, @Nullable final SyntaxTree tree) {
+                        @NotNull final XiniDocument document, @NotNull final ScriptScopes scopes,
+                        @Nullable final SyntaxTree tree) {
         this.load = load;
         this.file = file;
         this.key = new FileKey(load.key(), file);
         this.document = document;
-        this.secrets = secrets;
         this.cancellation = load.cancellation();
         this.evaluator = load.evaluator();
         this.scopes = scopes;
@@ -424,7 +392,7 @@ final class ScriptSites {
      * @param file a file the load read
      * @param document the parsed file
      * @param entries the model's entries of the file
-     * @param secrets masked ranges of the file
+     * @param symbolReads receives the spans where a body reads a symbol
      * @return the sites in discovery order, empty when the file's scripts are not analysed
      * @throws NullPointerException if an argument is {@code null}
      * @throws CancelledException if cancellation is observed
@@ -433,19 +401,19 @@ final class ScriptSites {
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                          @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final SecretView secrets) {
+                         @NotNull final List<Span> symbolReads) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
-        Objects.requireNonNull(secrets, "secrets");
+        Objects.requireNonNull(symbolReads, "symbolReads");
         final ScriptScopes scopes = load.evaluator().get(XiniScriptQueries.SCOPES, load.key());
         if (!scopes.analysedFiles().contains(file)) {
             return List.of();
         }
         final ScriptSyntax syntax = load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
                 new FileKey(load.key(), file));
-        final ScriptSites sites = new ScriptSites(load, file, document, secrets, scopes, syntax.tree());
+        final ScriptSites sites = new ScriptSites(load, file, document, scopes, syntax.tree());
         if (syntax.tree() != null) {
             sites.closureParameters(syntax.tree().root());
             sites.bindingNames(syntax.tree().root());
@@ -457,6 +425,7 @@ final class ScriptSites {
             sites.typeNames(syntax.tree().root());
             sites.wildcards();
         }
+        symbolReads.addAll(sites.symbolReads);
         return sites.result();
     }
 
@@ -499,14 +468,8 @@ final class ScriptSites {
             if (!declaration.resource().equals(this.file) || !(declaration.value() instanceof XiniValue.Script)) {
                 continue;
             }
-            final Span value = declaration.valueSpan();
-            final KeyDefinition definition = new KeyDefinition(this.key, declaration.path());
-            if (declaration.isSecret() || this.evaluator.get(XiniScriptQueries.KEY_FACTS, definition).secret()) {
-                this.secret(value == null ? declaration.span() : value);
-                continue;
-            }
             if (seen.add(declaration.path())) {
-                this.checkedKey(definition);
+                this.checkedKey(new KeyDefinition(this.key, declaration.path()));
             }
         }
     }
@@ -524,21 +487,9 @@ final class ScriptSites {
         }
         for (final SyntaxNode node : root.descendants()) {
             this.poll();
-            if (node.kind().equals(XiniKind.ENTRY.kind())) {
-                final EntryView entry = new EntryView(node);
-                if (hasSecret(entry.modifiers()) && entry.value() != null) {
-                    this.secret(entry.value().syntax().span());
-                }
-                continue;
-            }
             final boolean check = node.kind().equals(XiniKind.CHECK_ITEM.kind());
             if (!check && !node.kind().equals(XiniKind.FN_ITEM.kind())) {
                 continue;
-            }
-            final boolean written = check ? hasSecret(new CheckItemView(node).modifiers())
-                    : hasSecret(new FunctionItemView(node).modifiers());
-            if (written) {
-                this.secret(node.span());
             }
             final SyntaxToken nameToken = check ? new CheckItemView(node).nameToken()
                     : new FunctionItemView(node).nameToken();
@@ -547,98 +498,13 @@ final class ScriptSites {
             final XiniPath path = section == null || name == null || name.isEmpty()
                     || section.length() == XiniPath.MAX_LENGTH ? null
                     : section.child(ScriptIdentifiers.normalize(name));
-            if (!written && nameToken != null && nameToken.kind().equals(XiniKind.IDENT.kind())) {
+            if (nameToken != null && nameToken.kind().equals(XiniKind.IDENT.kind())) {
                 this.add(new Site.CallName(false, true, false, check ? null : path, nameToken.span(), this.file));
             }
-            if (written || path == null) {
-                continue;
-            }
-            final KeyDefinition definition = new KeyDefinition(this.key, path);
-            if (this.evaluator.get(XiniScriptQueries.KEY_FACTS, definition).secret()) {
-                this.secret(node.span());
-                continue;
-            }
-            this.secretWrites(node, section);
-            this.checkedKey(definition);
-        }
-    }
-
-    /**
-     * Masks the value of every assignment in a body whose target is a secret key of the section, written as
-     * {@code self.key} or {@code self.key[index]}.
-     *
-     * <p>The checked body keeps only an assignment it accepts; a refused one, such as an element assignment to a key
-     * or a write outside a {@code mut fn}, leaves no trace there. The value is masked from the syntax, so that no
-     * name inside it answers, whatever the checker made of the write.
-     *
-     * @param body the function or check
-     * @param section the section the body belongs to
-     */
-    private void secretWrites(@NotNull final SyntaxNode body, @NotNull final XiniPath section) {
-        for (final SyntaxNode node : body.descendants()) {
-            this.poll();
-            if (!node.kind().equals(XiniKind.ASSIGN_STMT.kind())) {
-                continue;
-            }
-            final AssignStmtView assignment = new AssignStmtView(node);
-            if (assignment.value() != null && assignment.place() != null
-                    && this.isSecretKey(selfKey(assignment.place(), section))) {
-                this.secret(assignment.value().syntax().span());
+            if (path != null) {
+                this.checkedKey(new KeyDefinition(this.key, path));
             }
         }
-    }
-
-    /**
-     * Finds the key that a place writes through {@code self}.
-     *
-     * @param place the target of an assignment
-     * @param section the section that {@code self} stands for
-     * @return the key path, or {@code null} when the place is no field path of {@code self}
-     */
-    @Nullable
-    private static XiniPath selfKey(@NotNull final ExprView place, @NotNull final XiniPath section) {
-        final List<String> names = new ArrayList<>();
-        ExprView at = place;
-        while (true) {
-            if (at instanceof final IndexExprView index) {
-                names.clear();
-                at = index.receiver();
-            } else if (at instanceof final FieldExprView field && field.nameToken() != null) {
-                names.addFirst(ScriptIdentifiers.normalize(field.nameToken().text()));
-                at = field.receiver();
-            } else if (at instanceof final ParenExprView paren) {
-                at = paren.inner();
-            } else {
-                break;
-            }
-        }
-        if (!(at instanceof final AnchorExprView anchor) || anchor.anchor() != AnchorExprView.Anchor.SELF
-                || names.isEmpty()) {
-            return null;
-        }
-        XiniPath path = section;
-        for (final String name : names) {
-            if (path.length() == XiniPath.MAX_LENGTH || name.isEmpty()) {
-                return null;
-            }
-            path = path.child(name);
-        }
-        return path;
-    }
-
-    /**
-     * Reports whether a path names a secret key, by the definition that the checker uses for it.
-     *
-     * @param path the key path, or {@code null}
-     * @return whether the path is a secret key
-     */
-    private boolean isSecretKey(@Nullable final XiniPath path) {
-        if (path == null) {
-            return false;
-        }
-        final KeyFacts facts = this.guarded(() -> this.evaluator.get(XiniScriptQueries.KEY_TYPE,
-                new KeyRef(this.load.key(), path)));
-        return facts != null && facts.secret();
     }
 
     /**
@@ -650,7 +516,7 @@ final class ScriptSites {
         }
         for (final ScriptItems.Declaration capability : this.items.capabilities()) {
             this.add(new Site.ModulePart(capability.symbol().name().text(), null, capability.nameSpan(), this.file,
-                    false));
+                    false, false));
         }
         for (final ScriptItems.Declaration declaration : this.items.declarations()) {
             this.poll();
@@ -667,9 +533,7 @@ final class ScriptSites {
             if (item.kind() == ItemKind.FN) {
                 final HirFunction function = this.guarded(
                         () -> this.evaluator.get(XiniScriptQueries.FUNCTION_BODY, ref));
-                if (function != null && function.signature().isSecret()) {
-                    this.secret(function.body().span());
-                } else if (function != null) {
+                if (function != null) {
                     this.body(function.body(), function.parameters());
                     this.reads(this.guarded(() -> this.evaluator.get(XiniScriptQueries.ITEM_READS, ref)));
                 }
@@ -750,9 +614,7 @@ final class ScriptSites {
                     method.nameSpan(), this.file));
             final ItemRef ref = new ItemRef(this.key, owner, ScriptIdentifiers.normalize(name));
             final HirMethod checked = this.guarded(() -> this.evaluator.get(XiniScriptQueries.METHOD_BODY, ref));
-            if (checked != null && checked.signature().isSecret()) {
-                this.secret(checked.body().span());
-            } else if (checked != null) {
+            if (checked != null) {
                 this.body(checked.body(), checked.parameters());
                 this.reads(this.guarded(() -> this.evaluator.get(XiniScriptQueries.ITEM_READS, ref)));
             }
@@ -771,6 +633,7 @@ final class ScriptSites {
             if (!node.kind().equals(XiniKind.TYPE_REFERENCE.kind())) {
                 this.declaredName(node);
                 this.callsAndPaths(node);
+                this.allow(node);
                 continue;
             }
             if (!inScript(node)) {
@@ -892,6 +755,43 @@ final class ScriptSites {
     }
 
     /**
+     * Adds the word and the arguments of an {@code @allow} attribute.
+     *
+     * <p>Every argument counts, as in {@code de.splatgames.aether.xini.script.internal.item.ItemCollector} and
+     * {@code de.splatgames.aether.xini.lsp.analysis.UnusedNames}, which read the same attribute.
+     *
+     * @param node a node of the script syntax
+     */
+    private void allow(@NotNull final SyntaxNode node) {
+        if (!node.kind().equals(XiniKind.ATTRIBUTE.kind())) {
+            return;
+        }
+        final AttributeView attribute = new AttributeView(node);
+        final SyntaxToken name = attribute.nameToken();
+        if (name == null || !ScriptIdentifiers.normalize(name.text()).equals("allow")) {
+            return;
+        }
+        final List<SyntaxToken> arguments = attribute.arguments();
+        this.add(new Site.AllowAttribute(arguments.stream().map(ScriptSites::unquoted).toList(), name.span(),
+                this.file));
+        for (final SyntaxToken argument : arguments) {
+            this.add(new Site.AllowAttribute(List.of(unquoted(argument)), argument.span(), this.file));
+        }
+    }
+
+    /**
+     * Returns the text of a string token between its quotes.
+     *
+     * @param token the string token
+     * @return the text, empty for a string without an end
+     */
+    @NotNull
+    private static String unquoted(@NotNull final SyntaxToken token) {
+        final String text = token.text();
+        return text.length() < 2 ? "" : text.substring(1, text.length() - 1);
+    }
+
+    /**
      * Adds a module part for every identifier of a module path.
      *
      * @param qualifier the tokens in front of the {@code ::}
@@ -905,7 +805,7 @@ final class ScriptSites {
         final ResourceId target = this.module(qualifier);
         for (final SyntaxToken part : qualifier) {
             if (part.kind().equals(XiniKind.IDENT.kind())) {
-                this.add(new Site.ModulePart(module, target, part.span(), this.file, imported));
+                this.add(new Site.ModulePart(module, target, part.span(), this.file, imported, false));
             }
         }
     }
@@ -1266,7 +1166,7 @@ final class ScriptSites {
      */
     private void literal(@NotNull final CheckType type, @NotNull final Span span) {
         final XiniType atom = type.atom();
-        if (atom == null || this.inSecretAmount(span)) {
+        if (atom == null) {
             return;
         }
         final ResourceId origin = type.origin();
@@ -1569,7 +1469,6 @@ final class ScriptSites {
         this.pendingLocals.clear();
         this.pendingPlaces.clear();
         this.localTypes.clear();
-        this.secretAmounts.clear();
         this.bound.clear();
         final ArrayDeque<Object> open = new ArrayDeque<>();
         open.push(root);
@@ -1747,8 +1646,8 @@ final class ScriptSites {
             }
             case final HirExpr.Matches test -> later(open, test.value(), test.pattern());
             case final HirExpr.Literal literal -> this.literal(literal.type(), literal.span());
-            case final HirExpr.Unit _, final HirExpr.Symbol _,
-                    final HirExpr.Continue _, final HirExpr.Error _, final HirExpr.KeyRead _,
+            case final HirExpr.Symbol symbol -> this.symbolReads.add(symbol.span());
+            case final HirExpr.Unit _, final HirExpr.Continue _, final HirExpr.Error _, final HirExpr.KeyRead _,
                     final HirExpr.SectionRead _ -> {
                 // names no item; reads come from the read set, which knows the span of the path
             }
@@ -1780,14 +1679,7 @@ final class ScriptSites {
                 later(open, update.value());
             }
             case final HirStmt.Expr expression -> later(open, expression.expression());
-            case final HirStmt.WriteKey write -> {
-                final Span value = write.value().span();
-                if (!this.inSecretAmount(value) && this.isSecret(write.target())) {
-                    this.secretAmounts.put(value.start(), value.end());
-                    this.secret(value);
-                }
-                later(open, write.value());
-            }
+            case final HirStmt.WriteKey write -> later(open, write.value());
         }
     }
 
@@ -1838,13 +1730,12 @@ final class ScriptSites {
     }
 
     /**
-     * Adds a built-in name, unless it stands in a value that is assigned to a secret key or the file declares the
-     * name once more.
+     * Adds a built-in name, unless the file declares the name once more.
      *
      * @param site the site, or {@code null} for a node that writes no built-in name
      */
     private void builtIn(@Nullable final Site.BuiltInName site) {
-        if (site != null && !this.inSecretAmount(site.span())) {
+        if (site != null) {
             final String written = textOf(this.document, site.span());
             if (written == null || site.kind() != Site.BuiltInName.Kind.FUNCTION
                     || !this.redeclared.contains(ScriptIdentifiers.normalize(written))) {
@@ -2035,41 +1926,6 @@ final class ScriptSites {
     }
 
     /**
-     * Reports whether a key is secret, by the definition that the checker uses for it.
-     *
-     * @param key the assigned key
-     * @return whether the key is secret
-     */
-    private boolean isSecret(@NotNull final ConfigurationTarget.Key key) {
-        final ResourceId file = key.definingFile();
-        return file == null
-                ? this.evaluator.get(XiniScriptQueries.KEY_TYPE, new KeyRef(this.load.key(), key.path())).secret()
-                : this.evaluator.get(XiniScriptQueries.KEY_FACTS,
-                        new KeyDefinition(new FileKey(this.load.key(), file), key.path())).secret();
-    }
-
-    /**
-     * Reports whether a span lies in a value that is assigned to a secret key.
-     *
-     * @param span a span of the body being walked
-     * @return whether the span lies in such a value
-     */
-    private boolean inSecretAmount(@NotNull final Span span) {
-        final Map.Entry<Integer, Integer> value = this.secretAmounts.floorEntry(span.start());
-        return value != null && span.end() <= value.getValue();
-    }
-
-    /**
-     * Records a secret body, whose range no site may overlap.
-     *
-     * @param span the body
-     */
-    private void secret(@NotNull final Span span) {
-        this.secretBodies.add(new int[] {span.start(), span.end()});
-        this.mergedBodies = null;
-    }
-
-    /**
      * Adds a site unless the collection is full.
      *
      * @param site the site
@@ -2100,7 +1956,7 @@ final class ScriptSites {
     }
 
     /**
-     * Returns the sites that lie in the file's own text and overlap no masked range and no secret body.
+     * Returns the sites that lie in the file's own text.
      *
      * @return the sites in discovery order
      */
@@ -2123,7 +1979,6 @@ final class ScriptSites {
                 continue;
             }
             if (site.file().equals(this.file) && span.unit().equals(unit) && span.end() <= length
-                    && !this.secrets.opaque(span.start(), span.end()) && !this.inSecretBody(span)
                     && !this.isInactive(span)) {
                 result.add(site);
             }
@@ -2152,19 +2007,6 @@ final class ScriptSites {
     }
 
     /**
-     * Reports whether a span overlaps a secret body.
-     *
-     * @param span a span of the file
-     * @return whether the span may not be a site
-     */
-    private boolean inSecretBody(@NotNull final Span span) {
-        if (this.mergedBodies == null) {
-            this.mergedBodies = SecretView.merge(this.secretBodies);
-        }
-        return SecretView.overlaps(this.mergedBodies, span.start(), span.end());
-    }
-
-    /**
      * Polls cancellation every {@value #POLL_INTERVAL} steps.
      *
      * @throws CancelledException if cancellation is observed
@@ -2183,7 +2025,7 @@ final class ScriptSites {
      * @return the path, or {@code null} when the item stands in no active section
      */
     @Nullable
-    private static XiniPath sectionOf(@NotNull final SyntaxNode node,
+    static XiniPath sectionOf(@NotNull final SyntaxNode node,
                                       @NotNull final Map<Integer, XiniPath> headers) {
         for (final SyntaxNode ancestor : node.ancestors()) {
             if (ancestor.kind().equals(XiniKind.SECTION.kind())) {
@@ -2209,21 +2051,6 @@ final class ScriptSites {
             if (kind.equals(XiniKind.SCRIPT_BLOCK.kind()) || kind.equals(XiniKind.SCRIPT_BODY.kind())
                     || kind.equals(XiniKind.FN_ITEM.kind()) || kind.equals(XiniKind.CHECK_ITEM.kind())
                     || kind.equals(XiniKind.COMPUTED_VALUE.kind())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Reports whether a modifier list holds {@code secret}.
-     *
-     * @param modifiers the written modifiers
-     * @return whether one of them is {@code secret}
-     */
-    private static boolean hasSecret(@NotNull final List<ModifierView> modifiers) {
-        for (final ModifierView modifier : modifiers) {
-            if (modifier.keyword() == XiniKind.SECRET) {
                 return true;
             }
         }

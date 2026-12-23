@@ -89,23 +89,40 @@ final class ValueHelp {
             return offending.isAdaptable() && isLiteral(literal, kind)
                     ? "add a unit, for example `" + literal + "`" : null;
         }
-        return LiteralClassifier.isBareText(offending) ? misspelledUnit(offending.text(), kind) : null;
+        final List<String> near = near(expected, offending);
+        return near.isEmpty() ? null : "did you mean `" + String.join("` or `", near) + "`?";
     }
 
     /**
-     * Returns the help for a literal with one misspelled unit.
+     * Returns the literals that a value with one misspelled unit can mean.
+     *
+     * @param expected type that the key declares
+     * @param offending value that does not have it
+     * @return one or two literals of the type, or none
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static List<String> near(@NotNull final XiniType expected, @NotNull final XiniValue offending) {
+        final XiniValueKind kind = Objects.requireNonNull(expected, "expected").kind();
+        return LiteralClassifier.isBareText(Objects.requireNonNull(offending, "offending"))
+                && (kind == XiniValueKind.DURATION || kind == XiniValueKind.SIZE)
+                ? misspelledUnit(offending.text(), kind) : List.of();
+    }
+
+    /**
+     * Returns the literals that a text with one misspelled unit can mean.
      *
      * <p>Two units that are equally near are both named; more than two say nothing.
      *
      * @param text value as written
      * @param kind kind of the declared type
-     * @return text of the help, or {@code null}
+     * @return one or two literals, or none
      */
-    @Nullable
-    private static String misspelledUnit(@NotNull final String text, @NotNull final XiniValueKind kind) {
+    @NotNull
+    private static List<String> misspelledUnit(@NotNull final String text, @NotNull final XiniValueKind kind) {
         final UnitLiteralShape shape = text.length() > MAX_LITERAL ? null : UnitLiteralShape.split(text);
         if (shape == null) {
-            return null;
+            return List.of();
         }
         final List<String> units = kind == XiniValueKind.DURATION
                 ? UnitLiteralShape.DURATION_UNITS : UnitLiteralShape.SIZE_UNITS;
@@ -113,23 +130,23 @@ final class ValueHelp {
         for (int part = 0; part < shape.size(); part++) {
             if (!units.contains(shape.unit(part))) {
                 if (wrong >= 0) {
-                    return null;
+                    return List.of();
                 }
                 wrong = part;
             }
         }
         if (wrong < 0 || shape.unit(wrong).length() < MIN_MISSPELLED_UNIT || MONTHS.contains(shape.unit(wrong))) {
-            return null;
+            return List.of();
         }
         final List<String> near = new ArrayList<>();
         for (final String unit : units) {
             final String literal = text.substring(0, shape.unitStart(wrong)) + unit
                     + text.substring(shape.unitEnd(wrong));
             if (EditDistance.distance(shape.unit(wrong), unit, 1) == 1 && isLiteral(literal, kind)) {
-                near.add("`" + literal + "`");
+                near.add(literal);
             }
         }
-        return near.isEmpty() || near.size() > 2 ? null : "did you mean " + String.join(" or ", near) + "?";
+        return near.size() > 2 ? List.of() : near;
     }
 
     /**

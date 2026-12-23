@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+a = ${ 1 }
+b = ${ let x = 2; x * 2  /* twice */ }
+c = ${ "t"
+}

@@ -20,6 +20,9 @@ import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.ModeTable;
 import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
+import de.splatgames.aether.xini.lsp.analysis.XiniQuickFixes;
+import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
+import de.splatgames.aether.xini.lsp.completion.XiniSignatureHelp;
 import de.splatgames.aether.xini.lsp.internal.XiniFolding;
 import de.splatgames.aether.xini.lsp.internal.XiniSyntaxProvider;
 import de.splatgames.aether.xini.lsp.navigation.XiniDefinition;
@@ -57,8 +60,17 @@ import java.util.Objects;
  * Quantity types and their units are navigable in their declaration, in factors, in key annotations and literals and
  * in scripts. Every include the model entered is a link to its file, and whole-document formatting runs the XINI
  * formatter. Semantic tokens mark units with the custom kind {@code unit}, which clients without it show as an enum
- * member, and quantity types, key reads and script items by what they are. A secret key shows {@code ***} as its
- * value, and no response starts or points inside a masked secret value.
+ * member, and quantity types, key reads and script items by what they are.
+ *
+ * <h2>Completion</h2>
+ * Completion suggests what may stand at the caret, also while the line does not parse: directives and their fixed
+ * arguments, the symbols of conditions, modifiers, types and the constants of {@code bool}. A comment and a string get
+ * no suggestions, except the path of an include. An item replaces the word at the caret.
+ *
+ * <h2>Signature help</h2>
+ * Between the parentheses of a call in a script, the signature of the called function is shown with the parameter at
+ * the caret marked. It has the parameter types of this call where the checker knows them, and the documentation of the
+ * function and its parameters.
  *
  * <h2>Diagnostics</h2>
  * Diagnostics come from the XINI model, the same checks a library load runs, over the editor's view of the files: an
@@ -66,6 +78,12 @@ import java.util.Objects;
  * included file is published on that file. The host's parse reports nothing of its own, so a syntax error is
  * published once, and one in an inactive conditional branch only as the model's demoted warning. Scripts are never
  * run.
+ *
+ * <h2>Quick fixes</h2>
+ * A diagnostic that knows how the text should read offers it as a quick fix. A fix is preferred, and part of the
+ * action that applies all safe fixes of a file, only when its result is certain. A similar name is offered
+ * and never preferred, and {@code #scripts allow} is written only when the user picks exactly that fix. A fix whose
+ * place cannot be found in the current text of a file is not offered.
  *
  * <h2>Level selection</h2>
  * An explicit {@code #xini} marker wins first. Otherwise a document URI ending in {@code .xini} selects XINI and one
@@ -79,10 +97,9 @@ import java.util.Objects;
  * }
  * <!-- @formatter:on -->
  *
- * <h2>Confidentiality</h2>
- * Highlighting and folding expose only source ranges and fixed categories. Outline entries contain names only and never
- * include value text or display detail, so a secret value cannot leave through a registered syntax feature. No script
- * is evaluated while providing syntax features.
+ * <h2>Secrets</h2>
+ * The file is open in the editor, so the features answer beside {@code secret} as everywhere else: nothing is hidden or
+ * shortened. No script is evaluated while providing features.
  *
  * <h2>Thread safety</h2>
  * Created feature sets and their providers are immutable and thread-safe. {@link #builder(XiniParseOptions)} returns a
@@ -167,7 +184,10 @@ public final class XiniLanguageFeatures {
                 .documentHighlights(XiniDocumentHighlights.INSTANCE)
                 .semanticHighlighting(XiniSemanticTokens.INSTANCE)
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
-                .formatting(XiniFormatting.INSTANCE);
+                .formatting(XiniFormatting.INSTANCE)
+                .quickFixes(XiniQuickFixes.INSTANCE)
+                .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
+                .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }
 
     /**

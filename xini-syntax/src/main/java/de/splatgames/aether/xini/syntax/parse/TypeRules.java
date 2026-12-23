@@ -19,11 +19,14 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.NestingScope;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
@@ -238,11 +241,11 @@ final class TypeRules extends ParserBase<XiniKind> {
      * Reports one malformed type and what to write instead.
      *
      * @param expected expected grammar text
-     * @param help text of the help, or {@code null} for none
+     * @param list the list type that a name in brackets means, or {@code null} for none
      * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
-    private void malformed(@NotNull final String expected, @Nullable final String help) {
+    private void malformed(@NotNull final String expected, @Nullable final String list) {
         if ((this.line.onLine() && this.line.flagged()) || this.unitQuiet) {
             return;
         }
@@ -251,20 +254,24 @@ final class TypeRules extends ParserBase<XiniKind> {
         final Diagnostic.Builder builder = Diagnostic.builder(code, code.message(Arg.text("expected", expected)))
                 .label(Label.primary(this.line.onLine()
                         ? this.line.span(this.line.index()) : this.parser().insertionSpan()));
-        if (help != null) {
-            builder.help(help);
+        if (list != null) {
+            final Span opening = this.line.span(this.line.index());
+            final Span closing = this.line.span(this.line.nextOnLine(this.line.nextOnLine(this.line.index())));
+            builder.help("a list type is written `" + list + "`")
+                    .suggest(TextFixes.likely("Change to `" + list + "`",
+                            TextEdit.replace(Span.of(opening.unit(), opening.start(), closing.end()), list)));
         }
         this.line.report(builder.build());
     }
 
     /**
-     * Returns the help for a list type that is written as a name in brackets, such as {@code [int]}.
+     * Returns the list type that is meant by a name in brackets, such as {@code [int]}.
      *
-     * <p>Before the value a bracket has no token kind of its own, so the text decides. The help is given only when the
+     * <p>Before the value a bracket has no token kind of its own, so the text decides. The type is given only when the
      * line has a complete type with it: the name is a built-in type, everything around the brackets is a {@code List}
      * or the value of a {@code Map} with string keys, and the value or the end of the line follows.
      *
-     * @return text of the help, or {@code null} when the position holds anything else
+     * @return the list type, or {@code null} when the position holds anything else
      * @since 0.2.0
      */
     @Nullable
@@ -278,7 +285,7 @@ final class TypeRules extends ParserBase<XiniKind> {
         }
         final int closer = this.line.nextOnLine(name);
         return closer < 0 || !"]".equals(this.line.text(closer)) || !this.closes(closer, this.enclosing())
-                || this.hidesCollection() ? null : "a list type is written `List<" + this.line.text(name) + ">`";
+                || this.hidesCollection() ? null : "List<" + this.line.text(name) + ">";
     }
 
     /**

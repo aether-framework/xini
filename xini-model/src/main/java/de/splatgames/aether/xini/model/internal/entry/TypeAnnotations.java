@@ -17,9 +17,10 @@
 package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
@@ -29,10 +30,12 @@ import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -44,6 +47,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.text.Normalizer;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -66,10 +70,6 @@ import java.util.stream.Stream;
  */
 public final class TypeAnnotations {
 
-    /**
-     * Most paths that one help offers for a type that another file has.
-     */
-    private static final int MAX_OFFERED_PATHS = 2;
     /**
      * Maximum distinct unknown names reported for one annotation.
      */
@@ -191,6 +191,7 @@ public final class TypeAnnotations {
      * @param types resolver for names declared by scripts
      * @param exported lookup of the types that the scripts of other files export
      * @param typeSpan complete annotation span used for semantic labels
+     * @param text text of the annotating file; only a report looks for the wrong name in it
      * @param diagnostics active collector
      * @param maximumReports maximum diagnostics this resolution may emit
      * @return resolved type including optionality, the declaration of the quantity type it names and its
@@ -202,6 +203,7 @@ public final class TypeAnnotations {
     public static Resolution resolve(@NotNull final TypeRef reference, @NotNull final NameableQuantities quantities,
                               @NotNull final ModuleTable modules, @NotNull final TypeResolver types,
                               @NotNull final ExportedTypes exported, @NotNull final Span typeSpan,
+                              @NotNull final String text,
                               @NotNull final Diagnostics diagnostics, final int maximumReports) {
         Objects.requireNonNull(reference, "reference");
         Objects.requireNonNull(quantities, "quantities");
@@ -209,6 +211,7 @@ public final class TypeAnnotations {
         Objects.requireNonNull(types, "types");
         Objects.requireNonNull(exported, "exported");
         Objects.requireNonNull(typeSpan, "typeSpan");
+        Objects.requireNonNull(text, "text");
         Objects.requireNonNull(diagnostics, "diagnostics");
         if (maximumReports < 0) {
             throw new IllegalArgumentException("maximumReports must not be negative: " + maximumReports);
@@ -251,7 +254,7 @@ public final class TypeAnnotations {
             }
             XiniType type = switch (current.form()) {
                 case NAME -> resolveName(current, current == reference && current.optionalMarks() == 0, quantities,
-                        modules, types, exported, typeSpan, diagnostics,
+                        modules, types, exported, typeSpan, text, diagnostics,
                         unknown, reports, maximumReports, named);
                 case LIST -> {
                     final XiniType element = resolved.get(current.arguments().getFirst());
@@ -295,6 +298,20 @@ public final class TypeAnnotations {
             }
             return new AnnotationNames.Meaning(module.toString(), name);
         }
+        return unqualified(name, minor, names);
+    }
+
+    /**
+     * Finds what a name without a module means in a file.
+     *
+     * @param name the written name
+     * @param minor minor version of the language that the file uses
+     * @param names names of the file
+     * @return the meaning; a type without a module is looked up as written
+     */
+    @NotNull
+    private static AnnotationNames.Meaning unqualified(@NotNull final String name, final int minor,
+                                                       @NotNull final Supplier<AnnotationNames> names) {
         if (XiniType.builtIn(name) != null) {
             return new AnnotationNames.Meaning(null, name);
         }
@@ -363,11 +380,24 @@ public final class TypeAnnotations {
         if (view.qualifier().isEmpty() && !AnnotationNames.PRELUDE.equals(meaning.module())
                 && ("List".equals(name) || "Map".equals(name))) {
             builder.note("`" + name + "` is a type that this file declares or imports")
-                    .help("write `" + AnnotationNames.PRELUDE + "::" + name + "` for the built-in type");
+                    .help("write `" + AnnotationNames.PRELUDE + "::" + name + "` for the built-in type")
+                    .suggest(TextFixes.likely("Change to `" + AnnotationNames.PRELUDE + "::" + name + "`",
+                            TextEdit.replace(token.span(), AnnotationNames.PRELUDE + "::" + name)));
         } else {
             final String type = collectionType(view);
             if (type != null && resolves(root, minor < RANKED_SINCE ? AnnotationNames.NONE : names.get())) {
-                builder.help("a " + (type.startsWith("List") ? "list" : "map") + " type is written `" + type + "`");
+                builder.help("a " + (type.startsWith("List") ? "list" : "map") + " type is written `" + type + "`")
+                        .suggest(spelling(view, type));
+                diagnostics.emit(builder.build());
+                return;
+            }
+            final String meant = view.qualifier().isEmpty() ? collectionName(name) : null;
+            if (meant != null && !meant.equals(name) && view.arguments().size() == ("List".equals(meant) ? 1 : 2)
+                    && AnnotationNames.PRELUDE.equals(unqualified(meant, minor, names).module())) {
+                final TextEdit edit = TextEdit.replace(token.span(), meant);
+                final String title = "Change to `" + meant + "`";
+                builder.suggest(meant.equalsIgnoreCase(name) ? TextFixes.certain(title, edit)
+                        : TextFixes.likely(title, edit));
             }
         }
         diagnostics.emit(builder.build());
@@ -418,6 +448,37 @@ public final class TypeAnnotations {
             }
         }
         return text.length() > MAX_HELP_TYPE ? null : text.toString();
+    }
+
+    /**
+     * Builds the change that spells each list and map in a type as the language does.
+     *
+     * @param view type whose own name is spelled wrong
+     * @param type the type as the change leaves it
+     * @return the change, which is certain when only the case of the letters is wrong
+     * @since 0.2.0
+     */
+    @NotNull
+    private static Suggestion spelling(@NotNull final TypeReferenceView view, @NotNull final String type) {
+        final List<TextEdit> edits = new ArrayList<>();
+        final ArrayDeque<TypeReferenceView> open = new ArrayDeque<>();
+        open.add(view);
+        boolean certain = true;
+        String only = type;
+        while (!open.isEmpty()) {
+            final TypeReferenceView current = open.removeFirst();
+            final SyntaxToken token = Objects.requireNonNull(current.nameToken(), "nameToken");
+            final String meant = current.hasArguments() ? collectionName(token.text()) : null;
+            if (meant != null && !meant.equals(token.text())) {
+                edits.add(TextEdit.replace(token.span(), meant));
+                certain &= meant.equalsIgnoreCase(token.text());
+                only = edits.size() == 1 ? meant : type;
+            }
+            open.addAll(current.arguments());
+        }
+        final String title = "Change to `" + only + "`";
+        return certain ? TextFixes.certain(title, edits.toArray(TextEdit[]::new))
+                : TextFixes.likely(title, edits.toArray(TextEdit[]::new));
     }
 
     /**
@@ -550,6 +611,7 @@ public final class TypeAnnotations {
      * @param types named-type resolver
      * @param exported lookup of the types that the scripts of other files export
      * @param typeSpan annotation span
+     * @param text text of the annotating file
      * @param diagnostics active collector
      * @param unknown names already reported
      * @param reports emitted-report counter
@@ -558,17 +620,19 @@ public final class TypeAnnotations {
      * @return resolved valid named or built-in type, or {@code null}
      */
     @Nullable
+    @SuppressWarnings("CheckReturnValue")
     private static XiniType resolveName(@NotNull final TypeRef reference, final boolean whole,
                                         @NotNull final NameableQuantities quantities,
                                         @NotNull final ModuleTable modules,
                                         @NotNull final TypeResolver types,
                                         @NotNull final ExportedTypes exported, @NotNull final Span typeSpan,
+                                        @NotNull final String text,
                                         @NotNull final Diagnostics diagnostics, @NotNull final Set<String> unknown,
                                         @NotNull final int[] reports, final int maximumReports,
                                         @NotNull final QuantityDeclaration[] named) {
         if (reference.module() != null) {
-            return resolveQualified(reference, quantities, modules, exported, typeSpan, diagnostics, unknown, reports,
-                    maximumReports, named);
+            return resolveQualified(reference, quantities, modules, exported, typeSpan, text, diagnostics, unknown,
+                    reports, maximumReports, named);
         }
         XiniType result = XiniType.builtIn(reference.name());
         if (result == null) {
@@ -591,16 +655,25 @@ public final class TypeAnnotations {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.UNKNOWN_TYPE,
                             XiniTypeCodes.UNKNOWN_TYPE.message(Arg.type("name", ModelReports.bounded(displayed))))
                     .primary(typeSpan, null);
-            final List<String> elsewhere = isKeyType(reference.name()) ? List.of()
-                    : pathsOf(reference.name(), quantities, exported);
-            final String suggestion = elsewhere.isEmpty() ? suggestion(reference.name()) : null;
-            final Diagnostic diagnostic = isKeyType(reference.name())
-                    ? builder.help("write `" + AnnotationNames.PRELUDE + "::" + reference.name()
-                            + "` for the built-in type").build()
-                    : !elsewhere.isEmpty() ? withPaths(builder, elsewhere, whole ? null : reference.name()).build()
-                    : suggestion == null ? builder.build()
-                    : builder.help("did you mean `" + suggestion + "`?").build();
-            diagnostics.emit(diagnostic);
+            if (isKeyType(displayed)) {
+                final String path = AnnotationNames.PRELUDE + "::" + displayed;
+                builder.help("write `" + path + "` for the built-in type");
+                change(builder, displayed, List.of(path), true, typeSpan, text);
+            } else {
+                final List<String> elsewhere = pathsOf(displayed, quantities, exported);
+                if (elsewhere.isEmpty()) {
+                    final List<String> near = suggestions(displayed);
+                    if (!near.isEmpty()) {
+                        builder.help("did you mean `" + near.getFirst() + "`?");
+                        change(builder, displayed, near, false, typeSpan, text);
+                    }
+                } else {
+                    withPaths(builder, elsewhere, whole ? null : displayed);
+                    change(builder, displayed, elsewhere, elsewhere.size() == 1
+                            && !hasSimilar(displayed, quantities.own()), typeSpan, text);
+                }
+            }
+            diagnostics.emit(builder.build());
         }
         return null;
     }
@@ -617,6 +690,7 @@ public final class TypeAnnotations {
      * @param modules module table of the load
      * @param exported lookup of the types that the scripts of other files export
      * @param typeSpan annotation span
+     * @param text text of the annotating file
      * @param diagnostics active collector
      * @param unknown names already reported
      * @param reports emitted-report counter
@@ -630,6 +704,7 @@ public final class TypeAnnotations {
                                              @NotNull final NameableQuantities quantities,
                                              @NotNull final ModuleTable modules,
                                              @NotNull final ExportedTypes exported, @NotNull final Span typeSpan,
+                                             @NotNull final String text,
                                              @NotNull final Diagnostics diagnostics,
                                              @NotNull final Set<String> unknown, @NotNull final int[] reports,
                                              final int maximumReports,
@@ -672,12 +747,14 @@ public final class TypeAnnotations {
                             XiniTypeCodes.UNKNOWN_TYPE.message(Arg.type("name", ModelReports.bounded(displayed))))
                     .primary(typeSpan, null);
             if (AnnotationNames.PRELUDE.equals(moduleText)) {
-                libraryNotes(builder, name);
+                libraryNotes(builder, name, typeSpan, text);
             } else if (lookup instanceof final NameableQuantities.Lookup.NoType missing) {
-                final String suggestion = EditDistance.bestMatch(name, missing.module().publicNames());
-                if (suggestion != null) {
+                final List<String> near = TextFixes.nearest(name, missing.module().publicNames());
+                if (!near.isEmpty()) {
                     builder.help("did you mean `" + ModelReports.bounded(moduleText) + "::"
-                            + ModelReports.bounded(suggestion) + "`?");
+                            + ModelReports.bounded(near.getFirst()) + "`?");
+                    change(builder, displayed, near.stream().map(found -> moduleText + "::" + found).toList(),
+                            false, typeSpan, text);
                 }
             } else if (moduleName != null && modules.isDuplicated(moduleName)) {
                 builder.note("`" + ModelReports.bounded(moduleText) + "` names more than one file");
@@ -687,6 +764,82 @@ public final class TypeAnnotations {
             diagnostics.emit(builder.build());
         }
         return null;
+    }
+
+    /**
+     * Offers names in place of a wrong one, wherever the annotation writes it.
+     *
+     * @param builder open report
+     * @param written the wrong name, with its module if the annotation writes one
+     * @param names names to offer, equally likely
+     * @param certain whether nothing else can have been meant than the one name to offer
+     * @param typeSpan annotation span
+     * @param text text of the annotating file
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private static void change(@NotNull final Diagnostic.Builder builder, @NotNull final String written,
+                               @NotNull final List<String> names, final boolean certain,
+                               @NotNull final Span typeSpan, @NotNull final String text) {
+        if (names.size() > TextFixes.MAX_CHANGES) {
+            return;
+        }
+        final List<Span> places = places(written, typeSpan, text);
+        if (places.isEmpty()) {
+            return;
+        }
+        for (final String name : names) {
+            final TextEdit[] edits = places.stream().map(place -> TextEdit.replace(place, name))
+                    .toArray(TextEdit[]::new);
+            final String title = "Change to `" + name + "`";
+            builder.suggest(certain ? TextFixes.certain(title, edits) : TextFixes.likely(title, edits));
+        }
+    }
+
+    /**
+     * Reports whether the name of another file's type can be a typing mistake for a type that this file has already.
+     *
+     * @param name the written name
+     * @param own quantity types of this file
+     * @return {@code true} if a built-in type or a quantity type of the file is spelled much like it
+     */
+    private static boolean hasSimilar(@NotNull final String name, @NotNull final QuantityTypes own) {
+        return !suggestions(name).isEmpty() || !TextFixes.nearest(name, own.declarations().stream()
+                .map(QuantityDeclaration::name).toList()).isEmpty();
+    }
+
+    /**
+     * Finds a name in an annotation.
+     *
+     * @param written the name, with its module if the annotation writes one
+     * @param typeSpan annotation span
+     * @param text text of the annotating file
+     * @return the spans; empty if the annotation spells the name in another way, as an imported name can be
+     */
+    @NotNull
+    private static List<Span> places(@NotNull final String written, @NotNull final Span typeSpan,
+                                     @NotNull final String text) {
+        final List<Span> places = new ArrayList<>();
+        final int end = Math.min(typeSpan.end(), text.length());
+        for (int start = text.indexOf(written, typeSpan.start()); start >= 0 && start + written.length() <= end;
+             start = text.indexOf(written, start + written.length())) {
+            final int behind = start + written.length();
+            if ((start == typeSpan.start() || !continuesPath(text.charAt(start - 1)))
+                    && (behind == end || !continuesPath(text.charAt(behind)))) {
+                places.add(Span.of(typeSpan.unit(), start, behind));
+            }
+        }
+        return places;
+    }
+
+    /**
+     * Tells whether a character beside a name belongs to the same path.
+     *
+     * @param character the character
+     * @return {@code true} for a part of a name and for the separators of a path
+     */
+    private static boolean continuesPath(final char character) {
+        return character == ':' || character == '.' || character == '-' || Character.isUnicodeIdentifierPart(character)
+                || Character.isSurrogate(character);
     }
 
     /**
@@ -726,7 +879,7 @@ public final class TypeAnnotations {
     @NotNull
     private static Diagnostic.Builder withPaths(@NotNull final Diagnostic.Builder builder,
                                                 @NotNull final List<String> paths, @Nullable final String part) {
-        if (paths.size() > MAX_OFFERED_PATHS) {
+        if (paths.size() > TextFixes.MAX_CHANGES) {
             return builder;
         }
         final String second = paths.size() > 1 ? " or `" + ModelReports.bounded(paths.getLast()) + "`" : "";
@@ -750,9 +903,12 @@ public final class TypeAnnotations {
      *
      * @param builder open report
      * @param name normalized name of the member
+     * @param typeSpan annotation span
+     * @param text text of the annotating file
      */
     @SuppressWarnings("CheckReturnValue")
-    private static void libraryNotes(@NotNull final Diagnostic.Builder builder, @NotNull final String name) {
+    private static void libraryNotes(@NotNull final Diagnostic.Builder builder, @NotNull final String name,
+                                     @NotNull final Span typeSpan, @NotNull final String text) {
         if ("Option".equals(name)) {
             builder.help("write `T?` for an optional type");
             return;
@@ -761,23 +917,26 @@ public final class TypeAnnotations {
             builder.note("`" + name + "` is a type of scripts; the value of a key cannot have it");
             return;
         }
-        final String suggestion = EditDistance.bestMatch(name, LIBRARY_TYPES);
-        if (suggestion != null) {
-            builder.help("did you mean `" + AnnotationNames.PRELUDE + "::" + suggestion + "`?");
+        final List<String> near = TextFixes.nearest(name, LIBRARY_TYPES);
+        if (!near.isEmpty()) {
+            builder.help("did you mean `" + AnnotationNames.PRELUDE + "::" + near.getFirst() + "`?");
+            change(builder, AnnotationNames.PRELUDE + "::" + name,
+                    near.stream().map(found -> AnnotationNames.PRELUDE + "::" + found).toList(), false, typeSpan,
+                    text);
         }
     }
 
     /**
-     * Finds an edit-distance or longest-prefix built-in suggestion.
+     * Finds the closest built-in types, by edit distance or else by the longest prefix.
      *
      * @param name unknown unqualified name
-     * @return suggested accepted spelling, or {@code null}
+     * @return names that are equally close; empty when none is close
      */
-    @Nullable
-    private static String suggestion(@NotNull final String name) {
-        final String edit = EditDistance.bestMatch(name, XiniType.builtInNames());
-        if (edit != null) {
-            return edit;
+    @NotNull
+    private static List<String> suggestions(@NotNull final String name) {
+        final List<String> near = TextFixes.nearest(name, XiniType.builtInNames());
+        if (!near.isEmpty()) {
+            return near;
         }
         String best = null;
         int bestLength = -1;
@@ -789,7 +948,7 @@ public final class TypeAnnotations {
                 bestLength = shorter;
             }
         }
-        return best;
+        return best == null ? List.of() : List.of(best);
     }
 
     /**

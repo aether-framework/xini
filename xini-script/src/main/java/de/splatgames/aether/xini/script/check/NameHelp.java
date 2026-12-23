@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.analysis.Name;
 import de.splatgames.aether.nodes.analysis.NameSuggestions;
 import de.splatgames.aether.nodes.analysis.Resolution;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
@@ -26,10 +27,12 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
 import org.jetbrains.annotations.NotNull;
@@ -140,55 +143,94 @@ final class NameHelp {
      * @param name the normalised name
      * @param span the span of the name
      * @param wanted what the place of the name needs
-     * @param functionWanted whether the place expects a function, so that the name of one can stand for a value
+     * @param expected the type that the place expects, or {@code null}
      * @param library whether a name of the library has its own meaning in the file
-     * @return the help, or {@code null} when nothing would be correct
+     * @return the help and the change, or {@code null} when nothing would be correct
      */
     @Nullable
-    String plain(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition wanted,
-                 final boolean functionWanted, @NotNull final Predicate<String> library) {
+    Repair plain(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition wanted,
+                 @Nullable final CheckType expected, @NotNull final Predicate<String> library) {
         if (!this.reports.showsHelp()) {
             return null;
         }
+        final CheckType wantedType = expected == null ? null : this.inference.resolve(expected);
+        final boolean functionWanted = wantedType != null && wantedType.form() == CheckType.Form.FUNCTION;
         final NamePosition position = span.equals(this.assignedPart) ? NamePosition.ASSIGN : wanted;
         if (position == NamePosition.VALUE && (name.equals("null") || name.equals("nil"))) {
-            return "the empty value is `None`";
+            return this.empty(span, wantedType, library);
         }
         final String key = this.environment.configuration().reads().keyNamedAt(span);
         if (key != null) {
-            return position == NamePosition.ASSIGN ? "a key is written with its section: `" + key + "`"
-                    : "a key is read with its section: `" + key + "`";
+            final boolean written = position == NamePosition.ASSIGN;
+            return new Repair("a key is " + (written ? "written" : "read") + " with its section: `" + key + "`",
+                    TextFixes.likely((written ? "Write" : "Read") + " the key as `" + key + "`",
+                            TextEdit.replace(span, key)));
         }
         if (this.environment.scopes().isRejectedImport(this.environment.file(), name)) {
             return null;
         }
-        final List<String> imported = ModuleHints.importOf(this.environment.scopes(), this.environment.file(),
-                this.need(name, position, functionWanted));
-        if (!imported.isEmpty()) {
-            return ModuleHints.importHelp(imported);
+        final Repair imported = ModuleHints.importOf(this.environment.scopes(), this.environment.file(), span,
+                this.need(name, position, functionWanted), this.environment.useSite(), this::locals);
+        if (imported != null) {
+            return imported;
         }
-        return this.near(name, position, this.all(name, this.environment.scopes()
+        return this.near(span, name, position, this.all(name, this.environment.scopes()
                 .spelledLike(this.environment.file(), position.namespace(), name), position, functionWanted),
                 library);
+    }
+
+    /**
+     * Offers the empty value of this language in place of the word that other languages have for it.
+     *
+     * @param span the span of the word
+     * @param expected the type that the place expects, or {@code null}
+     * @param library whether a name of the library has its own meaning in the file
+     * @return the help; its change is certain where an optional value is expected, and missing in a condition
+     */
+    @NotNull
+    private Repair empty(@NotNull final Span span, @Nullable final CheckType expected,
+                         @NotNull final Predicate<String> library) {
+        final String help = "the empty value is `None`";
+        if (expected != null && expected.equals(CheckType.BOOLEAN)) {
+            return new Repair(help);
+        }
+        final boolean certain = expected != null && expected.form() == CheckType.Form.OPTIONAL
+                && this.scopes.find("None") == null && library.test("None");
+        final TextEdit edit = TextEdit.replace(span, "None");
+        return new Repair(help, certain ? TextFixes.certain("Change to `None`", edit)
+                : TextFixes.likely("Change to `None`", edit));
+    }
+
+    /**
+     * Lists the locals that are visible at the current place, the closest declaration first.
+     *
+     * @return at most as many names as a search for a similar one compares
+     */
+    @NotNull
+    private List<String> locals() {
+        final List<LocalScopes.Binding> visible = this.scopes.visible(NearNames.MAX_CANDIDATES);
+        this.environment.budget().step(visible.size());
+        return visible.stream().map(local -> local.id().name()).toList();
     }
 
     /**
      * Finds the help for a name that a module does not have.
      *
      * @param name the normalised name
+     * @param span the span of the name
      * @param position what the place of the name needs
      * @param module the file of the module
      * @param functionWanted whether the place expects a function
-     * @return the help, or {@code null} when nothing would be correct
+     * @return the help and the change, or {@code null} when nothing would be correct
      */
     @Nullable
-    String exported(@NotNull final String name, @NotNull final NamePosition position,
+    Repair exported(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition position,
                     @NotNull final ResourceId module,
                     final boolean functionWanted) {
         if (!this.reports.showsHelp()) {
             return null;
         }
-        return NearNames.help(name, this.all(name, this.environment.scopes()
+        return NearNames.closest(span, name, this.all(name, this.environment.scopes()
                         .exportsSpelledLike(module, position.namespace(), name), position, functionWanted).stream()
                 .filter(item -> this.accepts(item, position))
                 .filter(item -> this.fitsValue(item, position, functionWanted))
@@ -250,14 +292,15 @@ final class NameHelp {
     /**
      * Finds the closest visible name that would be correct.
      *
+     * @param span the span of the name
      * @param name the normalised name
      * @param position what the place of the name needs
      * @param items the items and symbols of the file spelled like the name, the closest ones first
      * @param library whether a name of the library has its own meaning in the file
-     * @return the help, or {@code null}
+     * @return the help and the change, or {@code null}
      */
     @Nullable
-    private String near(@NotNull final String name, @NotNull final NamePosition position,
+    private Repair near(@NotNull final Span span, @NotNull final String name, @NotNull final NamePosition position,
                         @NotNull final List<XiniSymbol> items, @NotNull final Predicate<String> library) {
         final Set<String> candidates = new LinkedHashSet<>();
         final Set<String> hidden = new HashSet<>();
@@ -283,20 +326,21 @@ final class NameHelp {
             }
         }
         all.addAll(candidates);
-        final String found = NearNames.closest(name, all);
-        if (found == null) {
+        final List<String> nearest = NearNames.nearest(name, all);
+        final List<String> usable = nearest.stream().filter(found -> {
+            final LocalScopes.Binding local = this.scopes.find(found);
+            return local != null ? this.accepts(local, position) : !languages.contains(found) || library.test(found);
+        }).toList();
+        if (usable.isEmpty() || !usable.getFirst().equals(nearest.getFirst())) {
             return null;
         }
-        final LocalScopes.Binding local = this.scopes.find(found);
-        if (local != null) {
-            if (!this.accepts(local, position)) {
-                return null;
+        for (final String found : usable) {
+            final LocalScopes.Binding local = this.scopes.find(found);
+            if (local != null) {
+                local.read();
             }
-            local.read();
-        } else if (languages.contains(found) && !library.test(found)) {
-            return null;
         }
-        return NearNames.question(found);
+        return NearNames.repair(span, usable);
     }
 
     /**
@@ -316,7 +360,7 @@ final class NameHelp {
             case VALUE -> true;
             case CALL -> type.hasError() || type.form() == CheckType.Form.FUNCTION
                     || type.form() == CheckType.Form.VARIABLE;
-            case ASSIGN -> local.mutable() && !this.scopes.isCaptured(local);
+            case ASSIGN -> this.scopes.isAssignable(local);
             case CONSTANT, TUPLE_PATTERN, SHORTHAND, STRUCT, OWNER -> false;
         };
     }

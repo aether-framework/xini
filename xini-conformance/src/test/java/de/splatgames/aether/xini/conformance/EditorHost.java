@@ -17,25 +17,38 @@
 package de.splatgames.aether.xini.conformance;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileLoader;
+import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.IdeSettings;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
 import de.splatgames.aether.nodes.source.text.ColumnUnit;
 import de.splatgames.aether.nodes.source.text.LineColumn;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -171,6 +184,99 @@ final class EditorHost implements AutoCloseable {
     }
 
     /**
+     * Returns the hover at a caret position of the document.
+     *
+     * @param offset caret position in {@code [0, text length]}
+     * @return hover, or {@code null} where the editor shows none
+     * @since 0.2.0
+     */
+    @Nullable
+    Hover hover(final int offset) {
+        return this.host.snapshot().hover(new FilePosition(this.file(), offset), Cancellation.NONE);
+    }
+
+    /**
+     * Returns the completion items at a caret position of the document, asked for by hand.
+     *
+     * @param offset caret position in {@code [0, text length]}
+     * @return the items in the order an editor lists them
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<CompletionItem> completion(final int offset) {
+        return this.host.snapshot()
+                .completion(new FilePosition(this.file(), offset), CompletionTrigger.invoked(), Cancellation.NONE)
+                .items();
+    }
+
+    /**
+     * Returns the actions that the editor offers for a range of the document.
+     *
+     * @param range the range, empty for a caret
+     * @param only the kinds to ask for, none for those that a menu shows
+     * @return the actions in the order an editor lists them
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<CodeAction> actions(@NotNull final TextRange range, @NotNull final Set<CodeActionKind> only) {
+        return this.host.snapshot().codeActions(CodeActionRequest.of(this.file(), range).withOnly(only),
+                Cancellation.NONE);
+    }
+
+    /**
+     * Returns the edits that an action makes in the document.
+     *
+     * @param action an action of this host
+     * @return one line {@code L:C-L:C "<new text>"} per edit in the order of the file, a line break written as
+     *         {@code \\n}
+     * @throws AssertionError if the action changes another file
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<String> edits(@NotNull final CodeAction action) {
+        final WorkspaceEdit edit = action.edit();
+        if (edit == null || !edit.files().equals(List.of(this.file()))) {
+            throw new AssertionError(action.title() + ": the action does not change the document alone");
+        }
+        return edit.edits(this.file()).stream().map(one -> this.position(one.range().start()) + "-"
+                + this.position(one.range().end()) + " \"" + one.newText().replace("\n", "\\n") + "\"").toList();
+    }
+
+    /**
+     * Returns the places where <em>Go to definition</em> leads from a caret position of the document.
+     *
+     * @param offset caret position in {@code [0, text length]}
+     * @return one text {@code <file name> L:C-L:C} per target in provider order, the range that of the name
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<String> definition(final int offset) {
+        final List<String> targets = new ArrayList<>();
+        for (final NavigationTarget target : this.host.snapshot()
+                .definition(new FilePosition(this.file(), offset), Cancellation.NONE)) {
+            final String file = this.host.snapshot().path(target.file()).value();
+            final SourceText text = this.host.snapshot().text(target.file());
+            targets.add(file.substring(file.lastIndexOf('/') + 1) + ' ' + position(text, target.focusRange().start())
+                    + '-' + position(text, target.focusRange().end()));
+        }
+        return List.copyOf(targets);
+    }
+
+    /**
+     * Returns the length of the document.
+     *
+     * @return length in UTF-16 units, the last caret position
+     * @since 0.2.0
+     */
+    int length() {
+        return this.text().length();
+    }
+
+    /**
      * Converts a UTF-16 offset of the document into a one-based line and a one-based UTF-16 column.
      *
      * @param offset offset in {@code [0, text length]}
@@ -179,7 +285,21 @@ final class EditorHost implements AutoCloseable {
      */
     @NotNull
     String position(final int offset) {
-        final LineColumn position = this.text().lines().lineColumn(offset, ColumnUnit.UTF16);
+        return position(this.text(), offset);
+    }
+
+    /**
+     * Converts a UTF-16 offset of a text into a one-based line and a one-based UTF-16 column.
+     *
+     * @param text text of a file
+     * @param offset offset in {@code [0, text length]}
+     * @return {@code line:column}
+     * @throws IndexOutOfBoundsException if the offset lies outside the text
+     * @since 0.2.0
+     */
+    @NotNull
+    private static String position(@NotNull final SourceText text, final int offset) {
+        final LineColumn position = text.lines().lineColumn(offset, ColumnUnit.UTF16);
         return (position.line() + 1) + ":" + (position.column() + 1);
     }
 

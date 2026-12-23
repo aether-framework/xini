@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
 import de.splatgames.aether.xini.model.library.FileDocs;
@@ -36,7 +37,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -44,13 +44,11 @@ import java.util.Set;
 /**
  * Adds the documentation comments of a file to its hovers.
  *
- * <p>Only a file whose language version reads documentation comments has any. A documentation that repeats a
- * secret value of the load is replaced by a note, and every text is Markdown in which nothing acts. A hover without
- * documentation keeps its plain text.
+ * <p>Only a file whose language version reads documentation comments has any. Every text is Markdown in which nothing
+ * acts. A hover without documentation keeps its plain text.
  *
  * @author Erik Pförtner
  * @since 0.2.0
- * @see SecretTexts
  * @see LibraryMarkdown#documentation
  */
 final class DocView {
@@ -86,6 +84,16 @@ final class DocView {
             XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL, XiniKind.EXTERN_FN_DECL, XiniKind.EXTERN_CAPABILITY_DECL);
 
     /**
+     * All declarations that a doc comment stands above.
+     */
+    @NotNull
+    private static final Set<XiniKind> DECLARATIONS = EnumSet.copyOf(ENTRIES);
+
+    static {
+        DECLARATIONS.addAll(ITEMS);
+    }
+
+    /**
      * The load of the request.
      */
     @NotNull
@@ -109,26 +117,23 @@ final class DocView {
      *
      * @param text the plain hover
      * @param declaration the definition under the caret
-     * @param secret whether the key is secret by the rules of the model
      * @param deprecated the message of {@code deprecated}, or {@code null} if the key is not deprecated
      * @return the hover, in plain text without documentation
      */
     @NotNull
-    Markup key(@NotNull final String text, @NotNull final Declaration declaration, final boolean secret,
-               @Nullable final String deprecated) {
+    Markup key(@NotNull final String text, @NotNull final Declaration declaration, @Nullable final String deprecated) {
         final List<Declaration> chain = new ArrayList<>(this.load.lower(declaration).reversed());
         chain.add(declaration);
-        final boolean hidden = secret || chain.stream().anyMatch(Declaration::isSecret);
         LibraryDoc first = null;
         final List<String> more = new ArrayList<>();
         for (final Declaration definition : chain) {
-            final LibraryDoc doc = this.entry(definition.resource(), definition.keySpan(), hidden);
+            final LibraryDoc doc = this.entry(definition.resource(), definition.keySpan());
             if (doc == null) {
                 continue;
             }
             if (first == null) {
                 first = doc;
-                if (deprecated != null && !this.hides(deprecated, hidden)) {
+                if (deprecated != null) {
                     more.add(("**Deprecated** " + StrangerMarkdown.line(deprecated)).strip());
                 }
             } else if (more.size() <= HoverText.MAX_OVERRIDES) {
@@ -145,13 +150,11 @@ final class DocView {
      * @param text the plain hover, or {@code null}
      * @param file the file of the declaration
      * @param name the span of its name
-     * @param secret whether short secret values count: the declaration is secret or encloses what is
      * @return the hover, in plain text without documentation, or {@code null} without a plain hover
      */
     @Nullable
-    Markup declaration(@Nullable final String text, @NotNull final ResourceId file, @NotNull final Span name,
-                       final boolean secret) {
-        return text == null ? null : markup(text, this.entry(file, name, secret), List.of());
+    Markup declaration(@Nullable final String text, @NotNull final ResourceId file, @NotNull final Span name) {
+        return text == null ? null : markup(text, this.entry(file, name), List.of());
     }
 
     /**
@@ -170,7 +173,7 @@ final class DocView {
         final SyntaxTree tree = name == null || this.document(file) == null ? null
                 : this.load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
                         new FileKey(this.load.load().key(), file)).tree();
-        return markup(text, tree == null ? null : this.read(tree, name, ITEMS, false), List.of());
+        return markup(text, tree == null ? null : read(tree, name, ITEMS), List.of());
     }
 
     /**
@@ -184,7 +187,7 @@ final class DocView {
     Markup module(@NotNull final String text, @Nullable final ResourceId file) {
         final XiniDocument document = file == null ? null : this.document(file);
         final LibraryDoc doc = document == null ? null : FileDocs.file(document.syntax());
-        return markup(text, doc == null ? null : this.mask(doc, true), List.of());
+        return markup(text, doc, List.of());
     }
 
     /**
@@ -192,14 +195,13 @@ final class DocView {
      *
      * @param file the file
      * @param name the span of the declared name
-     * @param secret whether short secret values count: the declaration is secret or encloses what is
-     * @return the documentation without secret values, or {@code null} for none
+     * @return the documentation, or {@code null} for none
      */
     @Nullable
-    private LibraryDoc entry(@NotNull final ResourceId file, @NotNull final Span name, final boolean secret) {
+    private LibraryDoc entry(@NotNull final ResourceId file, @NotNull final Span name) {
         final XiniDocument document = this.document(file);
         return document == null || !name.unit().equals(document.unit().id()) ? null
-                : this.read(document.syntax(), name, ENTRIES, secret);
+                : read(document.syntax(), name, ENTRIES);
     }
 
     /**
@@ -208,12 +210,11 @@ final class DocView {
      * @param tree the tree that holds the declaration
      * @param name the span of the name
      * @param kinds kinds of the declaration
-     * @param secret whether short secret values count: the declaration is secret or encloses what is
-     * @return the documentation without secret values, or {@code null} for none
+     * @return the documentation, or {@code null} for none
      */
     @Nullable
-    private LibraryDoc read(@NotNull final SyntaxTree tree, @NotNull final Span name,
-                            @NotNull final Set<XiniKind> kinds, final boolean secret) {
+    private static LibraryDoc read(@NotNull final SyntaxTree tree, @NotNull final Span name,
+                                   @NotNull final Set<XiniKind> kinds) {
         if (name.end() > tree.root().fullRange().end()) {
             return null;
         }
@@ -222,8 +223,24 @@ final class DocView {
         while (node != null && !kinds.contains(XiniKind.of(node.kind()))) {
             node = node.parent();
         }
-        final LibraryDoc doc = node == null ? null : FileDocs.of(node);
-        return doc == null ? null : this.mask(doc, secret);
+        return node == null ? null : FileDocs.of(node);
+    }
+
+    /**
+     * Reads the documentation of a declaration of a file or of its scripts as it is written.
+     *
+     * @param load the load that read the file
+     * @param file the file
+     * @param name the span of the declared name
+     * @return the documentation, or {@code null} for none or when the version of the file reads no documentation
+     */
+    @Nullable
+    static LibraryDoc written(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                              @NotNull final Span name) {
+        final XiniDocument document = load.graph().find(file);
+        final SyntaxTree tree = document == null || !document.options().docComments() ? null
+                : load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, new FileKey(load.key(), file)).tree();
+        return tree == null ? null : read(tree, name, DECLARATIONS);
     }
 
     /**
@@ -236,37 +253,6 @@ final class DocView {
     private XiniDocument document(@NotNull final ResourceId file) {
         final XiniDocument document = this.load.load().graph().find(file);
         return document != null && document.options().docComments() ? document : null;
-    }
-
-    /**
-     * Replaces a documentation that repeats a secret value.
-     *
-     * @param doc the documentation as written
-     * @param near whether it documents a secret key or something that encloses one
-     * @return the documentation to show, a note instead of one that repeats a value, or {@code null} if not every
-     *         secret value is known
-     */
-    @Nullable
-    private LibraryDoc mask(@NotNull final LibraryDoc doc, final boolean near) {
-        final SecretTexts secrets = this.load.secretTexts();
-        if (!secrets.isComplete()) {
-            return null;
-        }
-        return secrets.repeats(doc, near, this.load.cancellation())
-                ? new LibraryDoc(SecretTexts.NOTE, SecretTexts.NOTE, null, new LinkedHashMap<>(), null,
-                        new LinkedHashMap<>(), List.of(), null, List.of(), List.of()) : doc;
-    }
-
-    /**
-     * Reports whether a text repeats a secret value, or cannot be checked.
-     *
-     * @param text the text as written
-     * @param near whether it belongs to a secret key
-     * @return whether it must not be shown
-     */
-    private boolean hides(@NotNull final String text, final boolean near) {
-        final SecretTexts secrets = this.load.secretTexts();
-        return !secrets.isComplete() || secrets.repeats(text, near, this.load.cancellation());
     }
 
     /**

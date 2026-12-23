@@ -51,7 +51,7 @@ class BodyFinisherTest {
         final BodyFinisher finisher = new BodyFinisher(inference, reports, scopes, new ArrayList<>(),
                 new ArrayList<>(), TypeTable.empty(),
                 MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build(),
-                at -> false);
+                at -> false, _ -> false);
 
         finisher.finish();
 
@@ -70,7 +70,7 @@ class BodyFinisherTest {
                 new Conversions(TypeTable.empty(), 0), _ -> false), reports, new LocalScopes(),
                 new ArrayList<>(), new ArrayList<>(), TypeTable.empty(),
                 MatchChecker.create(TypeTable.empty(), reports, Budget.builder().build()), Budget.builder().build(),
-                at -> false);
+                at -> false, _ -> false);
 
         final HirExpr.Block block = finisher.asBlock(Draft.error(SPAN));
 

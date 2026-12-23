@@ -441,7 +441,22 @@ kind `inactive` prints `[<set>]` and then one line `L:C-L:C` per inactive-branch
 UTF-16 columns and an exclusive end. `tooling/outline/<case>/` has kind `folding`, one line `L-L <kind>` per folding
 range from its first to its last line, sorted by start and then by end descending, and kind `outline`, one line
 `<name> <SymbolKind> L:C-L:C` per symbol in tree order, two blanks per depth, followed by ` inactive` for a symbol
-the editor marks inactive. Both take the first symbol set of the manifest, or none. No snapshot prints the text of a
+the editor marks inactive. Both take the first symbol set of the manifest, or none. `tooling/hover-sites/<case>/` has kind
+`hover`, one line `L:C-L:C <text>` per range that answers with a hover, ` | ` for a line break of the text, and
+`tooling/definition-sites/<case>/` has kind `definition`, one line `L:C-L:C -> <file> L:C-L:C` per run of neighbouring
+caret positions with the same targets, both ends of the run inclusive. Both use the symbols as the outline does.
+`tooling/completion/<case>/` has kind `completion`: the root holds the mark `<|>` where the caret stands, and the
+expectation one line `<label>`, tab, `<kind>` per offered item in the order an editor lists them, with a further tab and
+the detail where the item has one.
+`tooling/quick-fix/<case>/` has kind `actions`: the root holds the mark `<|>`, and the expectation one line `<title>`,
+tab, `<kind>` per action offered there, with a further tab and `preferred` for a preferred one, then the action that
+applies every certain change of the file. Below each action stands `  L:C-L:C "<new text>"` per edit, a line break as
+`\n`. An empty expectation means that nothing is offered.
+`tooling/overrides/<case>/` runs the language server with the case directory as its workspace. Kind `overrides` prints
+`[<file>]` for each file of the case, ` not complete` behind it when a bound cut the answer, then `<key> L:C-L:C` per key
+that overrides another occurrence or is overridden, with one line `  overrides <file> L:C-L:C` or
+`  overridden by <file> L:C-L:C` per occurrence, the nearest first. A file below `unsaved/` is the text the editor holds
+for the file of the same name; every other file is open only while the server is asked about it. No snapshot prints the text of a
 range, and a text expectation may hold neither a `secret` value of the input nor a window of the secret marker. A
 condition never reads a platform built-in (`os.`, `java.`, `file.`): the editor takes those from the machine.
 
@@ -452,6 +467,13 @@ tokens of input and output are equal apart from the formatter's own rewrites: in
 `N.0`, modifier order, a trailing comma of a unit list and a marker added on request. A case named `reserved-*` keeps
 every `#feature`, `#preview` and `#unsafe` line byte for byte. The `*.formatted.corpus` files map one input to its
 formatted text under the default options and run the same checks.
+
+`tooling/fixes/<case>/` holds the mistake in `input.xini`, with the files it includes beside it. Each diagnostic may
+carry changes that repair it: kind `fixes` lists them by position as `code certain|likely title`, `expected/<file>` is a
+file after the first change of every diagnostic, and kind `values` lists the keys of the repaired files with their
+values, scripts included. `certain` is a change that a tool may apply without a question; a similar name never is. Every
+change is also applied on its own and has to remove its mistake, add none and keep the value of every other key. The
+runner repeats each case with CRLF line ends, with a byte order mark and inside an included file.
 
 The runner lists a known defect by `<subgroup>/<case>/<kind>`: its expectation states the rule, and it passes only
 while the implementation still deviates from it. Formatting every UTF-8 input of the whole corpus must keep the

@@ -352,7 +352,7 @@ public final class XiniLibraryPresence implements Disposable {
             final ProjectFileIndex index = ProjectFileIndex.getInstance(this.project);
             final AtomicBoolean found = new AtomicBoolean();
             final AtomicInteger visited = new AtomicInteger();
-            ReadAction.run(() -> VfsUtilCore.iterateChildrenRecursively(folder, index::isInProject, file -> {
+            ReadAction.runBlocking(() -> VfsUtilCore.iterateChildrenRecursively(folder, index::isInProject, file -> {
                 if (!file.isDirectory() && file.getName().endsWith(".xini")) {
                     found.set(true);
                 }

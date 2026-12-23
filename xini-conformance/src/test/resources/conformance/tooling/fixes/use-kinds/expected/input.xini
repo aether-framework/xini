@@ -1,0 +1,13 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+script {
+    use app.lib::LIMIT;
+    use app.lib::Mode;
+    use app.lib::helper;
+    fn f() -> int = 1;
+}
+a = ${ LIMIT }
+b = ${ Mode::Fast == app.lib::Mode::Fast }
+c = ${ [1].map(helper)[0] }
+d = ${ LIMIT + 1 }

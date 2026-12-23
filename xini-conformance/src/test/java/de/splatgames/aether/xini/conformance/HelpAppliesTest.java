@@ -290,6 +290,8 @@ final class HelpAppliesTest {
             k: boolean = 1            | write `true` or `false`                | k: boolean = true
             k: boolean = "yes"        | write `true` or `false`                | k: boolean = true
             k: List<boolean> = [1]    | write `true` or `false`                | k: List<boolean> = [true]
+            k: boolean = TRUE         | did you mean `true`?                   | k: boolean = true
+            k: bool? = False          | did you mean `false`?                  | k: bool? = false
             k: list<int> = [1]        | a list type is written `List<int>`     | k: List<int> = [1]
             k: LIST<int> = [1]        | a list type is written `List<int>`     | k: List<int> = [1]
             k: array<int> = [1]       | a list type is written `List<int>`     | k: List<int> = [1]
@@ -332,7 +334,8 @@ final class HelpAppliesTest {
     @ValueSource(strings = {
             "t: duration = 0x5", "t: duration = 1e3", "t: duration = 99999999999999999999", "t: duration = soon",
             "t: size = -5", "t: duration = 5m", "t: duration = 5x", "t: duration = \"5\"", "t: size = 5qqq",
-            "t: duration = 5L", "k: int = yes", "k: List<int, int> = [1]", "k: list<int, int> = [1]",
+            "t: duration = 5L", "t: duration = TRUE", "t: size = False", "k: int = TRUE", "k: int = yes",
+            "k: List<int, int> = [1]", "k: list<int, int> = [1]",
             "k: map<int> = {}", "k: strng<int> = [1]", "k: [[int]] = [1]", "k: [] = [1]", "k: [int = [1]",
             "unit Ticks: [int] { t = 1 }", "k: map<int, string> = {}", "k: [list] = [1]", "k: [strng] = [1]",
             "k: list<strng> = [1]", "k: Map<[int], int> = {}", "k: [int]?? = [1]", "k: list<int??> = [1]"

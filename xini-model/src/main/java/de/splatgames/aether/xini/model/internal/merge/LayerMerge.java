@@ -52,6 +52,7 @@ import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.LocalKeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.TypeResolver;
@@ -430,6 +431,7 @@ final class LayerMerge {
         final List<ConformedSite> accepted = new ArrayList<>(conformanceOccurrences.size());
         final List<Declaration> conformedLocals = new ArrayList<>();
         DeclaredType localType = DeclaredType.undeclared(reference.path());
+        final boolean masksSecrets = MessageMasking.masks(context, reference.load());
         for (int index = 0; index < prepared.size(); index++) {
             if ((index & 1_023) == 0) {
                 context.checkCancelled();
@@ -450,7 +452,8 @@ final class LayerMerge {
                     occurrence, symbolReferences.get(index), expected,
                     typeResolver(context, reference.load(), expected, occurrence, resolvers.get(index)),
                     context.cancellation(), deferredUnits.get(index), deferredFindingsTruncated.get(index),
-                    deferredElementMismatches.get(index), quantities.get(index),
+                    deferredElementMismatches.get(index),
+                    masksSecrets, quantities.get(index),
                     conformanceOccurrences.get(index).names(), reportCounter);
             if (!(deferredUnits.get(index) && conformedOccurrence.value() == null)) {
                 final ConformedSite site = new ConformedSite(conformedOccurrence, documents.get(index),
@@ -726,7 +729,7 @@ final class LayerMerge {
                                 graph.documents().get(rank).unit().name(), maximum, "diagnostics", null);
                         return reports;
                     }
-                    if (OverrideReports.sectionOverridesNothing(context.diagnostics(), section)) {
+                    if (OverrideReports.sectionOverridesNothing(context.diagnostics(), section, graph, rank)) {
                         reports++;
                     }
                 }

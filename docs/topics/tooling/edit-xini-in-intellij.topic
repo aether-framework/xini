@@ -12,19 +12,17 @@
         <li>IntelliJ IDEA 2026.2 or later, build 262 or later; Android Studio and the open-source builds lack the
             language server support</li>
         <li>An IDE that runs on Java %java% or later, or a Java %java% installation in <code>XINI_JAVA_HOME</code></li>
-        <li>The archive <path>xini-intellij-%version%.zip</path>, with the server inside</li>
     </list>
-    <p>Version %version% has no marketplace listing.</p>
-    <include from="lib.topic" element-id="editor-package-source"/>
-    <p>The following steps install the plugin and check that the server runs.</p>
-    <procedure title="Install the plugin from its archive" id="install-the-plugin">
+    <p>The plugin is on the <a href="https://plugins.jetbrains.com/plugin/37502-xini">JetBrains Marketplace</a> and brings
+        the server along. The following steps install it and check that the server runs.</p>
+    <procedure title="Install the plugin" id="install-the-plugin">
         <step>
-            <p>Open <control>Settings | Plugins</control>, click the gear icon and choose
-                <control>Install Plugin from Disk</control>.</p>
+            <p>Open <control>Settings | Plugins</control>, choose the tab <control>Marketplace</control> and search for
+                <control>XINI</control>.</p>
         </step>
         <step>
-            <p>Select <path>xini-intellij-%version%.zip</path>, then click <control>Restart IDE</control> when
-                the IDE asks. The plugin <control>XINI</control> appears in the list of installed plugins.</p>
+            <p>Click <control>Install</control>, then <control>Restart IDE</control> when the IDE asks. The plugin
+                <control>XINI</control> appears in the list of installed plugins.</p>
         </step>
         <step>
             <p>Trust the project when the IDE asks. The server does not start in an untrusted project.</p>
@@ -38,6 +36,12 @@
                 <control>XINI</control> as running.</p>
         </step>
     </procedure>
+    <chapter title="Install the plugin from an archive" id="install-from-an-archive">
+        <p>An IDE without access to the Marketplace takes the archive <path>xini-intellij-%version%.zip</path>.</p>
+        <include from="lib.topic" element-id="editor-package-source"/>
+        <p>Open <control>Settings | Plugins</control>, click the gear icon, choose
+            <control>Install Plugin from Disk</control> and select the archive.</p>
+    </chapter>
     <chapter title="Fix a server that does not start" id="server-does-not-start">
         <p>When Java or the server jar is missing, the client shows as terminated in the
             <control>Language Services</control> widget. The IDE log names the cause, such as
@@ -69,8 +73,20 @@
     <chapter title="What the plugin shows" id="features">
         <p>The server checks each file as the Java library does and runs no script. The table of
             <a href="connect-an-editor-to-the-language-server.topic" anchor="features">what the server offers</a>
-            lists every feature. The IDE shows the structure in the <control>Structure</control> tool window and the
-            breadcrumbs. Reformat code formats the whole file or a selection.</p>
+            lists every feature. Reformat code formats the whole file or a selection.</p>
+        <p>Keys, sections, values, comments and keywords have their colors as soon as a file opens and while you type.
+            The server adds the colors of names in scripts, types and units a moment later.</p>
+        <p>The <control>Structure</control> tool window lists sections, keys, units and the functions and types in
+            scripts. A key or section in an <code>#if</code> group shows the condition in gray behind its name, also
+            when the condition does not hold. The breadcrumbs show the path to the caret, and the headers of the section and
+            the function you scroll through stay at the top of the editor.</p>
+        <p>An icon beside a key shows that it overrides an entry of another place, such as an included file, and another
+            icon that it is overridden. Click it to open the other place, or to choose from a list when there are several. The
+            icons need the language server and appear about a second after your last change. To hide them, clear
+            <control>Overriding or overridden key</control> under
+            <control>Settings | Editor | General | Gutter Icons</control>.</p>
+        <p>Sections, scripts with their functions, their blocks and their types, values over several lines, <code>#if</code> branches and
+            runs of includes fold. <code>#region</code> folds too, but does not appear in the structure.</p>
         <p>The IDE can show the <code>///</code> comments in scripts as formatted text, as it does for Java. In a file
             with <code>#xini 1.1</code>, this covers every
             <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a>: the
@@ -79,7 +95,33 @@
             <control>Render documentation comments</control> under
             <control>Settings | Editor | General | Appearance</control> for all files. The tags <code>@author</code> and
             <code>@since</code> then appear as sections of their own.</p>
-        <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
+        <p><shortcut>Ctrl+W</shortcut> extends the selection step by step: from a name over the expression, the statement
+            and the block to the whole function, then the function with its comments, the section and the file.
+            <shortcut>Ctrl+Shift+W</shortcut> takes the steps back.</p>
+        <p><shortcut>Ctrl+Shift+Down</shortcut> and <shortcut>Ctrl+Shift+Up</shortcut> move the key, section, function or
+            statement at the caret past its neighbour, together with its comments and attributes. At the end of a
+            section a key stays where it is, because it would get another path in the next one. To move it there, use
+            <shortcut>Shift+Alt+Down</shortcut>, which moves the line without looking at sections. A blank line moves past
+            the whole key or section beside it, unless that would separate a comment from what it describes. Several
+            carets move as one block, or nothing happens. In a part of the file with a syntax error, both move the
+            line.</p>
+        <p>Typing works as in Java. <control>Comment with Line Comment</control> writes <code>;</code> in data and
+            <code>//</code> in a script, and <control>Comment with Block Comment</control> works in scripts only. Brackets and
+            quotes close themselves, and a third quote opens a text block. Enter between two brackets indents the new
+            line, and Enter in a <code>///</code> comment continues it.</p>
+        <p><shortcut>Alt+Enter</shortcut> at a mistake lists the
+            <a href="connect-an-editor-to-the-language-server.topic" anchor="quick-fixes">quick fixes</a>.</p>
+        <p>The completion list opens by itself while you type: at a key or section, behind <code>.</code> and
+            <code>::</code>, in the path of an <code>#include</code> and in scripts. Enter inserts a suggestion and keeps
+            the text behind the caret, and Tab replaces the rest of the name, also behind a hyphen. A space or
+            <code>=</code> accepts nothing, so a new key stays as you type it. A suggestion can write more than its name, such as
+            <code>override</code>, the parentheses of a function or a missing <code>use</code> line, and one Undo takes
+            all of it back.</p>
+        <p>Inside the parentheses of a call, the IDE shows the parameters and marks the current one. Press
+            <shortcut>Ctrl+P</shortcut> to show them again.</p>
+        <p><control>Go to Super</control> (<shortcut>Ctrl+U</shortcut>) leads from an overriding key to the entry it
+            overrides.</p>
+        <p>The plugin offers no rename yet.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">
         <p>The types and functions that XINI brings along are declared in library modules. The
@@ -91,7 +133,7 @@
         <code-block lang="ini" src="samples/lg-script-syntax-section-example.xini"/>
         <p>Go to declaration on <code>clamp</code> opens the file that declares it. In a library file you find colors, folding,
             quick documentation and go to declaration. These files are read-only and come with the plugin, so they always
-            match the bundled server. Find usages and the <control>Structure</control> tool window do not cover them.</p>
+            match the bundled server. Find usages does not cover them.</p>
         <p>The documentation comments of a library file have the same rendered view. Click a name in one to see what it
             stands for.</p>
     </chapter>

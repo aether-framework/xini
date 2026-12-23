@@ -1,5 +1,7 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
 import java.time.Duration
+import java.util.zip.ZipFile
 
 plugins {
     java
@@ -9,23 +11,36 @@ plugins {
 group = "de.splatgames.aether.xini"
 version = "0.2.0"
 
+// Multiplies the time limits of this build and of ideCheck. They fit the machine of a developer; a slow or shared
+// machine passes -Ppatience=5.
+val patience = providers.gradleProperty("patience").getOrElse("1").let { text ->
+    text.toLongOrNull()?.takeIf { it in 1..20 }
+        ?: throw GradleException("The property patience must be a whole number from 1 to 20, not \"$text\".")
+}
+
 repositories {
     mavenCentral()
     intellijPlatform {
-        // The build needs only the IDE installer and locally described installer artifacts. Add
-        // defaultRepositories() only for tasks that need a separate runtime, verifier, or platform test framework.
+        // The IDE comes from its installer, and only the test framework from the repositories of JetBrains. Add
+        // defaultRepositories() only for tasks that need a separate runtime or verifier.
         jetbrainsIdeInstallers()
         localPlatformArtifacts()
+        releases()
+        intellijDependencies()
     }
 }
 
 dependencies {
     intellijPlatform {
         intellijIdea("2026.2")
+        // Tests press keys in an editor with it. Without a version it takes the build number of the IDE above.
+        testFramework(TestFrameworkType.Platform)
     }
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // The classes of the test framework extend those of JUnit 4. No test is written with it, so its engine is not here.
+    testRuntimeOnly("junit:junit:4.13.2")
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -46,7 +61,7 @@ intellijPlatform {
 }
 
 // Every packaging and runIde sandbox receives the separate server process below server/.
-// The server is never a library on the plugin class path.
+// The server runs only there. The plugin's class path has nothing of it but the parser, see xiniParserJar.
 // The default path in gradle.properties is relative to this directory and names the shaded jar of xini-lsp.
 // Pass -PserverJar=<path> to package a different jar. The copy is renamed so the bundled name carries no version.
 val serverJar = providers.gradleProperty("serverJar")
@@ -75,6 +90,41 @@ tasks.withType<PrepareSandboxTask>().configureEach {
     }
 }
 
+// XINI's own parser, cut out of the server jar: plugin and server come from the same commit and read a file the same way.
+val xiniParserJar = tasks.register<Jar>("xiniParserJar") {
+    description = "Packs the parser of the bundled language server as a library of the plugin."
+    inputs.property("serverJarPath", serverJar.map { it.asFile.path })
+    archiveBaseName = "xini-parser"
+    destinationDirectory = layout.buildDirectory.dir("xini-parser")
+    includeEmptyDirs = false
+    from(serverJar.map { zipTree(it) }) {
+        include("de/splatgames/aether/xini/syntax/**", "de/splatgames/aether/nodes/*.class")
+        listOf("control", "diagnostic", "kind", "lex", "parse", "pipeline", "source", "syntax", "tree").forEach {
+            include("de/splatgames/aether/nodes/$it/**")
+        }
+        include("META-INF/LICENSE", "META-INF/NOTICE")
+    }
+    val packed = archiveFile
+    doFirst { requireServerJar() }
+    // A renamed package would leave the jar without its classes, and the first to notice would be a user.
+    doLast {
+        ZipFile(packed.get().asFile).use { jar ->
+            listOf(
+                "de/splatgames/aether/xini/syntax/XiniLanguage.class",
+                "de/splatgames/aether/nodes/Language.class",
+            ).forEach {
+                if (jar.getEntry(it) == null) {
+                    throw GradleException("The parser jar has no $it. Correct the packages xiniParserJar selects.")
+                }
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(files(xiniParserJar))
+}
+
 // The texts the XINI library is declared in, and what the server knows about them. The bundled server writes both, so
 // the plugin shows exactly the library the server answers from.
 val exportLibrary = tasks.register<JavaExec>("exportLibrary") {
@@ -85,7 +135,7 @@ val exportLibrary = tasks.register<JavaExec>("exportLibrary") {
     classpath(serverJar)
     mainClass = "de.splatgames.aether.xini.lsp.LibraryExport"
     args(target.get().asFile.path)
-    timeout = Duration.ofMinutes(2)
+    timeout = Duration.ofMinutes(2 * patience)
     doFirst {
         requireServerJar()
         delete(target)
@@ -96,8 +146,14 @@ tasks.processResources {
     from(exportLibrary)
 }
 
+// Some tests start a small part of the platform and some the whole IDE. Both run in one process, and the IDE stays until
+// its end. By their names the packages with the small part come first.
 tasks.test {
     useJUnitPlatform()
+    systemProperty("junit.jupiter.testclass.order.default", "org.junit.jupiter.api.ClassOrderer\$ClassName")
+    // Tests compare the plugin with the bundled server, which is on no class path.
+    inputs.files(serverJar).withPropertyName("serverJar").withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("xini.server.jar", serverJar.get().asFile.path)
 }
 
 // A check in a real IDE without a window. A second plugin starts with it, opens projects below the build directory and
@@ -129,7 +185,7 @@ tasks.register<Exec>("ideCheck") {
     val home = intellijPlatform.platformPath.toFile()
     val work = layout.buildDirectory.dir("ide-check/run").get().asFile
     val log = work.resolve("output.txt")
-    timeout = Duration.ofSeconds(180)
+    timeout = Duration.ofSeconds(180 * patience)
     isIgnoreExitValue = true
     environment("LC_ALL", "C.UTF-8")
     environment.remove("XINI_JAVA_HOME")
@@ -151,6 +207,7 @@ tasks.register<Exec>("ideCheck") {
                     "-Didea.plugins.path=${ideCheckPlugins.get().asFile}", "-Didea.trust.all.projects=true",
                     "-Didea.initially.ask.config=never", "-Dide.no.platform.update=true",
                     "-Didea.disable.third.party.plugin.check=true", "-Dxini.check.directory=$work/projects",
+                    "-Dxini.check.patience=$patience",
                     "-cp", jars.joinToString(File.pathSeparator), launch["mainClass"] as String, "xini-ide-check",
                 ),
         )

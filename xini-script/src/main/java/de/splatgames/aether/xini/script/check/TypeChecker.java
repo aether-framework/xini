@@ -271,6 +271,10 @@ public final class TypeChecker {
      */
     @NotNull private final List<Draft> discarded = new ArrayList<>();
     /**
+     * Collector of what is known at a caret, or {@code null} for an ordinary check.
+     */
+    @Nullable private final CaretRecorder caret;
+    /**
      * Current level of the typed tree.
      */
     private int depth;
@@ -311,12 +315,28 @@ public final class TypeChecker {
                 this.data, this.flow, postfix);
         this.patterns = new PatternTyping(this, environment.types(), this.reports, this.inference, this.literals,
                 this.paths, this.data, this.scopes, this.deferred);
-        this.matches = new MatchTyping(this, this.inference, this.scopes, this.patterns);
+        this.matches = new MatchTyping(this, this.inference, this.scopes, this.patterns,
+                environment);
         this.effects = new EffectChecker(this.reports, this.flow);
         this.configuration = new ConfigurationTyping(this, environment, this.reports, this.inference, this.flow,
                 this.effects);
         this.members = new MemberTyping(this, environment.types(), this.reports, this.inference, this.paths,
                 this.scopes, this.configuration, postfix);
+        this.caret = environment.caret();
+        if (this.caret != null) {
+            this.caret.attach(this.inference, this.scopes, this.effects);
+        }
+    }
+
+    /**
+     * Returns the collector of what is known at a caret.
+     *
+     * @return the collector, or {@code null} for an ordinary check
+     * @since 0.2.0
+     */
+    @Nullable
+    CaretRecorder caret() {
+        return this.caret;
     }
 
     /**
@@ -361,6 +381,45 @@ public final class TypeChecker {
      */
     @NotNull
     public HirFunction checkFunction(@NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration) {
+        return this.function(function, declaration, false);
+    }
+
+    /**
+     * Checks an item function that the caller knows to be the accepted one of its name.
+     *
+     * <p>The result equals that of {@link #checkFunction(XiniSymbol.Item, FnDeclView)}, which compares the position of
+     * the declaration with the accepted one. The declaration may therefore stand in an edited copy of the file.
+     *
+     * @param function the function's symbol
+     * @param declaration the function's syntax
+     * @return the checked function, with poison where a diagnostic was reported
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code function} is not an {@code fn} item or belongs to another file
+     * @throws IllegalStateException if this checker has checked a body already
+     * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    public HirFunction checkFirstFunction(@NotNull final XiniSymbol.Item function,
+                                          @NotNull final FnDeclView declaration) {
+        return this.function(function, declaration, true);
+    }
+
+    /**
+     * Checks an item function against its signature.
+     *
+     * @param function the function's symbol
+     * @param declaration the function's syntax
+     * @param first whether the caller knows that the signature belongs to the declaration
+     * @return the checked function
+     * @throws NullPointerException if a symbol or a declaration is missing
+     * @throws IllegalArgumentException if {@code function} is not an {@code fn} item or belongs to another file
+     */
+    @NotNull
+    private HirFunction function(@NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration,
+                                 final boolean first) {
         Objects.requireNonNull(function, "function");
         Objects.requireNonNull(declaration, "declaration");
         if (function.kind() != ItemKind.FN) {
@@ -371,7 +430,7 @@ public final class TypeChecker {
         }
         this.begin();
         final SyntaxToken token = declaration.nameToken();
-        final Span accepted = this.environment.scopes().spanOf(function);
+        final Span accepted = first ? null : this.environment.scopes().spanOf(function);
         // two functions of one name have equal symbols, and the signature belongs to the accepted one
         final FunctionSignature declared = token != null && accepted != null && !accepted.equals(token.span()) ? null
                 : this.environment.types().signature(function);
@@ -571,6 +630,7 @@ public final class TypeChecker {
                     parameterSpans.getOrDefault(parameter.name(), span), true);
             parameterIds.add(binding.id());
         }
+        this.inference.resultBehind(declaration.parameters() == null ? null : declaration.parameters().syntax().span());
         return new Callable(signature, parameterIds, this.function(declaration.block(), declaration.expression(),
                 signature.result(), declaration.returnType() != null, span));
     }
@@ -788,9 +848,12 @@ public final class TypeChecker {
     @NotNull
     private BodyFinisher finisher() {
         return new BodyFinisher(this.inference, this.reports, this.scopes, this.deferred, this.discarded,
-                this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget),
+                this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget,
+                this.matches::missingArms),
                 this.budget, at -> this.environment.minor() >= PreludeNames.RANKED_SINCE
-                && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at));
+                && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at),
+                name -> this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.VALUE)
+                        .resolution() instanceof Resolution.Found<XiniSymbol>);
     }
 
     /**
@@ -927,6 +990,9 @@ public final class TypeChecker {
     @NotNull
     Draft condition(@NotNull final ExprView view) {
         final Draft draft = this.infer(view);
+        if (this.caret != null) {
+            this.caret.expected(view.syntax().span(), Expectation.check(CheckType.BOOLEAN));
+        }
         // the syntax error offers `==`; what stands in front of the `=` is no condition of its own
         if (stoppedAtEquals(view)) {
             return Draft.error(view.syntax().span());
@@ -1025,10 +1091,15 @@ public final class TypeChecker {
         if (!this.enter(span)) {
             return Draft.error(span);
         }
+        if (this.caret != null) {
+            this.caret.visit(span);
+            this.caret.expected(span, expected);
+        }
         try {
             final Draft read = this.configuration.read(view, span);
             final Draft draft = read != null ? read : this.dispatch(view, span, expected);
             draft.postfix = postfix(view);
+            draft.written = span;
             return draft;
         } finally {
             this.leave();
@@ -1511,6 +1582,16 @@ public final class TypeChecker {
         node.children.add(right);
         final CheckType first = this.inference.resolve(left.type);
         final CheckType second = this.inference.resolve(right.type);
+        if (this.caret != null
+                && (operator == BinaryOperator.EQUAL || operator == BinaryOperator.NOT_EQUAL)) {
+            // an operand that is still being typed has no type, the other one says what it has to be
+            if (!first.hasError() && first.isResolved()) {
+                this.caret.expected(right.span, Expectation.check(first));
+            }
+            if (!second.hasError() && second.isResolved()) {
+                this.caret.expected(left.span, Expectation.check(second));
+            }
+        }
         if (first.hasError() || second.hasError()) {
             this.inference.poison(first);
             this.inference.poison(second);
@@ -1749,6 +1830,9 @@ public final class TypeChecker {
         if (!this.enter(span)) {
             return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, Draft.error(span));
         }
+        if (this.caret != null) {
+            this.caret.visit(span);
+        }
         try {
             return switch (view) {
                 case final LetStmtView let -> this.let(let, span);
@@ -1841,6 +1925,9 @@ public final class TypeChecker {
         if (nameToken != null) {
             final LocalScopes.Binding binding = this.scopes.declare(ScriptIdentifiers.normalize(nameToken.text()),
                     type, view.isMutable(), nameToken.span(), false);
+            if (!view.isMutable()) {
+                binding.changeableByMut();
+            }
             node.local = binding.id();
             node.mutable = view.isMutable();
         }

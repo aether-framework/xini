@@ -16,7 +16,9 @@
 
 package de.splatgames.aether.xini.script.internal;
 
+import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -95,12 +97,26 @@ public final class ScriptProviders {
         if (document.options().scriptStructure() != ScriptStructure.OPAQUE) {
             return ScriptSyntax.of(document, document.syntax());
         }
-        final XiniParse structured = XiniLanguage.of(document.level(),
-                        document.options().withScriptStructure(ScriptStructure.STRUCTURED))
-                .parse(document.unit(), context.cancellation());
+        final XiniParse structured = structured(document, document.unit(), context.cancellation());
         SyntaxForwarding.forward(context, document, structured,
                 context.get(XiniModelQueries.ACTIVE_ITEMS, key));
         return ScriptSyntax.of(document, structured.tree());
+    }
+
+    /**
+     * Parses a text with the structure of its scripts.
+     *
+     * @param document document whose level and options apply
+     * @param unit the text, which may differ from that of the document
+     * @param cancellation token that ends the parse
+     * @return the parse with its own diagnostics
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniParse structured(@NotNull final XiniDocument document, @NotNull final SourceUnit unit,
+                                       @NotNull final Cancellation cancellation) {
+        return XiniLanguage.of(document.level(),
+                document.options().withScriptStructure(ScriptStructure.STRUCTURED)).parse(unit, cancellation);
     }
 
     /**

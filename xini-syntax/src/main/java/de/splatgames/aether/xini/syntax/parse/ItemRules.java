@@ -20,11 +20,14 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.diagnostic.ModifierHelp;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
@@ -36,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.BitSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Implements the line-oriented XINI configuration-item grammar.
@@ -69,6 +73,13 @@ final class ItemRules extends ParserBase<XiniKind> {
      * Structures every script body and accepts the declaration forms of library files.
      */
     static final int SCRIPTS_LIBRARY = 3;
+
+    /**
+     * Words that begin a script item, which a line without a key is more likely to be than a value without {@code =}.
+     */
+    @NotNull
+    private static final Set<String> SCRIPT_WORDS = Set.of("check", "const", "enum", "fn", "let", "pub", "script",
+            "struct", "type", "unit", "use");
 
     /**
      * Shared physical-line and diagnostic state.
@@ -953,15 +964,21 @@ final class ItemRules extends ParserBase<XiniKind> {
      * the word is the only one before one key, the arguments fit, and the value is there or missing as the modifier
      * wants it. Otherwise the help is the shape of a line. The line is read once, up to its first {@code =}.
      *
+     * <p>The question for {@code secret} is asked only together with the change to it. A shortened report never repeats
+     * that question.
+     *
      * @param word word as written
+     * @param change modifier that the change of the diagnostic writes, or {@code null} for none
      * @param wordIndex raw token index of the word
      * @param arguments whether an argument list follows directly
      * @return text of the help
      * @since 0.2.0
      */
     @NotNull
-    private String modifierHelp(@NotNull final String word, final int wordIndex, final boolean arguments) {
-        final String modifier = this.seenModifiers == 0 ? ModifierHelp.nearest(word) : null;
+    private String modifierHelp(@NotNull final String word, @Nullable final String change, final int wordIndex,
+                                final boolean arguments) {
+        final String near = "secret".equals(change) ? change : ModifierHelp.nearest(word);
+        final String modifier = this.seenModifiers == 0 ? near : null;
         if (modifier == null || (arguments ? !modifier.equals("deprecated") && !modifier.equals("open")
                 : modifier.equals("deprecated"))) {
             return ModifierHelp.LINE_SHAPE;
@@ -1065,21 +1082,24 @@ final class ItemRules extends ParserBase<XiniKind> {
                         : builder.suggestReplace(this.line.span(wordIndex), suggestion,
                                 "a modifier with a similar name exists");
                 final int next = this.line.nextOnLine(wordIndex);
+                if (suggestion == null && this.isKeyBeforeValue(word, next)) {
+                    final Span name = this.line.span(wordIndex);
+                    final Diagnostic.Builder _ = suggested.suggest(TextFixes.likely("Write `=` between key and value",
+                            TextEdit.replace(Span.of(name.unit(), name.end(), this.line.span(next).start()), " = ")));
+                }
                 final boolean unit = word.equals("unit") || (word.equals("pub") && next >= 0
                         && this.line.kindAt(next) == XiniKind.KEY_TEXT && this.line.text(next).equals("unit"));
                 final Diagnostic.Builder completed = word.equals("fn")
                         ? suggested.help("a function needs a parameter list: `fn name() = ...`")
                         : unit ? suggested.help("a unit declaration needs a body: `unit Ticks { t = 1 }`")
-                        : suggested.help(this.modifierHelp(word, wordIndex, arguments));
+                        : suggested.help(this.modifierHelp(word, suggestion, wordIndex, arguments));
                 this.line.report(completed.build());
             }
             this.bump();
         } else {
             final int mask = 1 << (keyword.ordinal() - XiniKind.READ_ONLY.ordinal());
             if ((this.seenModifiers & mask) != 0) {
-                this.line.report(XiniModifierSyntaxCodes.REPEATED_MODIFIER,
-                        XiniModifierSyntaxCodes.REPEATED_MODIFIER.message(Arg.code("name", word)),
-                        this.line.span(wordIndex));
+                this.repeatedModifier(word, wordIndex, arguments);
             }
             this.seenModifiers |= mask;
             if (keyword == XiniKind.DEPRECATED && !arguments) {
@@ -1269,6 +1289,46 @@ final class ItemRules extends ParserBase<XiniKind> {
             this.bump();
         } while (this.line.onLine());
         this.complete(error, XiniKind.ERROR);
+    }
+
+    /**
+     * Reports whether a line looks like a key and its value with nothing between them.
+     *
+     * @param word the first word that is no modifier
+     * @param next token index of what follows on the line, or a negative number
+     * @return {@code true} if something follows, and neither {@code =} nor {@code :} is on the line
+     */
+    private boolean isKeyBeforeValue(@NotNull final String word, final int next) {
+        if (next < 0 || SCRIPT_WORDS.contains(word)) {
+            return false;
+        }
+        for (int index = next; index >= 0; index = this.line.nextOnLine(index)) {
+            final XiniKind kind = this.line.kindAt(index);
+            if (kind == XiniKind.EQUALS || kind == XiniKind.COLON) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reports a modifier that the line already has.
+     *
+     * @param word modifier spelling
+     * @param index token index of the word
+     * @param arguments whether an argument follows, which can differ from the first one
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void repeatedModifier(@NotNull final String word, final int index, final boolean arguments) {
+        final Span span = this.line.span(index);
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniModifierSyntaxCodes.REPEATED_MODIFIER,
+                XiniModifierSyntaxCodes.REPEATED_MODIFIER.message(Arg.code("name", word))).primary(span, null);
+        final int next = this.line.nextOnLine(index);
+        if (!arguments && next >= 0) {
+            builder.suggest(TextFixes.certain("Remove the repeated modifier", TextEdit.delete(
+                    Span.of(span.unit(), span.range().start(), this.line.span(next).range().start()))));
+        }
+        this.line.report(builder.build());
     }
 
     /**

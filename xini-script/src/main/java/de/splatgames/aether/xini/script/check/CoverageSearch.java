@@ -212,6 +212,10 @@ final class CoverageSearch {
      */
     @NotNull private final Map<XiniSymbol.Item, List<Constructor>> enums = new HashMap<>();
     /**
+     * Declared types met so far, whose names the examples can hold.
+     */
+    @NotNull private final Set<XiniSymbol.Item> met = new LinkedHashSet<>();
+    /**
      * Arms that can be chosen.
      */
     @NotNull private final BitSet chosen = new BitSet();
@@ -862,6 +866,7 @@ final class CoverageSearch {
      */
     @Nullable
     private List<Constructor> declared(@NotNull final XiniSymbol.Item declaration) {
+        this.met.add(declaration);
         final TypeTable.StructType struct = this.types.struct(declaration);
         if (struct != null) {
             this.charge(struct.fields().size());
@@ -889,6 +894,16 @@ final class CoverageSearch {
             this.enums.put(declaration, result);
         }
         return result;
+    }
+
+    /**
+     * Lists the declared types that the search met.
+     *
+     * @return the declarations in the order in which they were met
+     */
+    @NotNull
+    List<XiniSymbol.Item> met() {
+        return List.copyOf(this.met);
     }
 
     /**

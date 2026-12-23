@@ -23,12 +23,14 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,13 +39,13 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.StringJoiner;
 
 /**
  * Builds the plaintext of a hover.
  *
- * <p>Lines are separated by a line feed and omitted when empty. A secret declaration, and a value in an opaque range,
- * shows {@link XiniValue#MASK} in place of its value and never its classified type, so no response text holds any part
- * of a secret value. The whole text is capped at {@link #MAX_HOVER} characters.
+ * <p>Lines are separated by a line feed and omitted when empty. The whole text is capped at {@link #MAX_HOVER}
+ * characters.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -85,31 +87,25 @@ final class HoverText {
      * @param declaration the declaration under the caret
      * @param text the text of the declaration's file
      * @param level the language level of the file
-     * @param secrets masked ranges of the file
      * @param lower the occurrences the declaration overrides, nearest first
      * @param quantity the quantity type the key is declared with, or {@code null}
-     * @param secretFacts whether the key's checked facts say it is secret, whatever this declaration says
      * @return the capped hover text
      * @throws NullPointerException if a required argument is {@code null}
      */
     @NotNull
     static String key(@NotNull final Declaration declaration, @NotNull final String text,
-                      @NotNull final XiniLevel level, @NotNull final SecretView secrets,
-                      @NotNull final List<Declaration> lower, @Nullable final XiniType quantity,
-                      final boolean secretFacts) {
+                      @NotNull final XiniLevel level, @NotNull final List<Declaration> lower,
+                      @Nullable final XiniType quantity) {
         Objects.requireNonNull(declaration, "declaration");
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(level, "level");
-        Objects.requireNonNull(secrets, "secrets");
         Objects.requireNonNull(lower, "lower");
         final StringBuilder result = new StringBuilder("key ").append(declaration.path());
-        final Span written = declaration.typeSpan();
-        final String type = written != null && secrets.opaque(written.start(), written.end()) ? null
-                : type(declaration, text, level);
+        final String type = type(declaration, text, level);
         if (type != null) {
             result.append(": ").append(type);
         }
-        line(result, valueLine(declaration, text, secrets, quantity, secretFacts));
+        line(result, valueLine(declaration, text, quantity));
         line(result, modifiers(declaration.effectiveModifiers()));
         line(result, "defined in " + shown(declaration.resource()) + ", line " + declaration.line());
         int listed = 0;
@@ -127,7 +123,6 @@ final class HoverText {
      *
      * @param declaration the declaration
      * @param text the text of the declaration's file
-     * @param secrets masked ranges of the file
      * @param quantity the quantity type the key is declared with, or {@code null}; a value that is a literal of it
      *                 shows its count in base units after the spelling
      * @return the value line, or the empty string when the declaration has no written value
@@ -135,41 +130,14 @@ final class HoverText {
      */
     @NotNull
     static String valueLine(@NotNull final Declaration declaration, @NotNull final String text,
-                            @NotNull final SecretView secrets, @Nullable final XiniType quantity) {
-        return valueLine(declaration, text, secrets, quantity, false);
-    }
-
-    /**
-     * Builds the value line of a key declaration.
-     *
-     * @param declaration the declaration
-     * @param text the text of the declaration's file
-     * @param secrets masked ranges of the file
-     * @param quantity the quantity type the key is declared with, or {@code null}; a value that is a literal of it
-     *                 shows its count in base units after the spelling
-     * @param secretFacts whether the key's checked facts say it is secret, whatever the declaration says
-     * @return the value line, or the empty string when the declaration has no written value
-     * @throws NullPointerException if a required argument is {@code null}
-     */
-    @NotNull
-    static String valueLine(@NotNull final Declaration declaration, @NotNull final String text,
-                            @NotNull final SecretView secrets, @Nullable final XiniType quantity,
-                            final boolean secretFacts) {
+                            @Nullable final XiniType quantity) {
         Objects.requireNonNull(declaration, "declaration");
         Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(secrets, "secrets");
-        final XiniValue value = declaration.value();
-        if (secretFacts || declaration.isSecret() || value instanceof XiniValue.Secret) {
-            return "value: " + XiniValue.MASK;
-        }
         final Span span = declaration.valueSpan();
         if (span == null || span.end() > text.length()) {
             return "";
         }
-        if (secrets.valueOpaque(span.start(), span.end())) {
-            return "value: " + XiniValue.MASK;
-        }
-        if (value instanceof XiniValue.Script) {
+        if (declaration.value() instanceof XiniValue.Script) {
             return SCRIPT_VALUE;
         }
         final String written = text.substring(span.start(), span.end());
@@ -236,15 +204,16 @@ final class HoverText {
         }
         final StringBuilder result = new StringBuilder("unit ").append(site.unit().name()).append(" of ")
                 .append(declaration.name());
-        final BigInteger factor = site.unit().factor();
-        if (factor != null && base != null) {
-            result.append(" = ").append(factor).append(' ').append(base);
+        final String worth = worth(site.unit(), base);
+        if (worth != null) {
+            result.append(" = ").append(worth);
         }
         return cap(result);
     }
 
     /**
-     * Builds the hover of a unit of a built-in type.
+     * Builds the hover of a unit of a built-in type: the unit, and what it is worth in the next smaller unit that
+     * divides it.
      *
      * @param site the unit site
      * @return the hover text
@@ -253,7 +222,136 @@ final class HoverText {
     @NotNull
     static String builtInUnit(@NotNull final Site.BuiltInUnit site) {
         Objects.requireNonNull(site, "site");
-        return cap("unit " + site.unit() + " of " + site.type().name());
+        final StringBuilder result = new StringBuilder("unit ").append(site.unit()).append(" of ")
+                .append(site.type().name());
+        final String worth = worth(UnitLiterals.of(site.type()), site.unit());
+        if (worth != null) {
+            result.append(" = ").append(worth);
+        }
+        return cap(result);
+    }
+
+    /**
+     * Says what a unit of a built-in type is worth in the next smaller unit that divides it.
+     *
+     * @param literals the units of the type
+     * @param unit the name of the unit
+     * @return the text, such as {@code 60 s}, or {@code null} for the smallest and for an unknown unit
+     * @since 0.2.0
+     */
+    @Nullable
+    static String worth(@NotNull final UnitLiterals literals, @NotNull final String unit) {
+        final BigInteger factor = literals.factor(unit);
+        if (factor == null) {
+            return null;
+        }
+        for (final String smaller : literals.units()) {
+            final BigInteger other = Objects.requireNonNull(literals.factor(smaller), "factor");
+            if (other.compareTo(factor) < 0) {
+                final BigInteger[] parts = factor.divideAndRemainder(other);
+                if (parts[1].signum() == 0) {
+                    return parts[0] + " " + smaller;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Says what a unit of a quantity type is worth in base units.
+     *
+     * @param unit the unit entry
+     * @param base the base unit's name, or {@code null} when the type has none
+     * @return the text, such as {@code 20 t}, or {@code null} when it is not known
+     * @since 0.2.0
+     */
+    @Nullable
+    static String worth(@NotNull final QuantityDeclaration.UnitSite unit, @Nullable final String base) {
+        return unit.factor() == null || base == null ? null : unit.factor() + " " + base;
+    }
+
+    /**
+     * Builds the hover of a symbol where it is read.
+     *
+     * @param use the site
+     * @param line the one-based line of the {@code #define} in force, or {@code null} without one
+     * @return the hover text
+     * @throws NullPointerException if {@code use} is {@code null}
+     */
+    @NotNull
+    static String symbol(@NotNull final Site.SymbolUse use, @Nullable final Integer line) {
+        Objects.requireNonNull(use, "use");
+        final StringBuilder result = new StringBuilder("symbol ").append(use.name());
+        if (use.value() != null) {
+            result.append(use.type() == null ? "" : ": " + use.type()).append(" = ").append(use.value());
+        }
+        line(result, switch (use.state()) {
+            case FILE -> "defined in " + shown(use.file()) + (line == null ? "" : ", line " + line);
+            case HOST -> "set by the host";
+            case BUILT_IN -> "built in";
+            case UNDEFINED -> "not defined here";
+            case INACTIVE -> "in a branch not taken";
+        });
+        return cap(result);
+    }
+
+    /**
+     * Builds the hover of a word of a directive.
+     *
+     * @param directive the directive
+     * @param mode the mode in which the scripts of the file run, shown for {@code #scripts} only
+     * @return the hover text
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static String directive(@NotNull final Site.Directive directive, @NotNull final String mode) {
+        Objects.requireNonNull(mode, "mode");
+        return switch (Objects.requireNonNull(directive, "directive")) {
+            case XINI -> "#xini: the version of the language this file is written in";
+            case SCRIPTS -> "#scripts: what the scripts of this file ask to do\neffective mode: " + mode;
+            case DEFINE -> "#define: gives a name a value that conditions and values of this file read";
+            case IF -> "#if and its branches: the lines of a branch are read only when its condition holds";
+            case UNDEF -> "#undef: removes a symbol, so that the lines below no longer see it";
+            case INCLUDE -> "#include: reads another file at this place";
+            case MODULE -> "#module: names this file, so that scripts can use what it makes public";
+        };
+    }
+
+    /**
+     * Builds the hover of the word {@code override}.
+     *
+     * @param path the path of the definition that is overridden
+     * @param file the file of that definition
+     * @param line the one-based line of that definition, or {@code null} when it is not known
+     * @return the hover text
+     * @throws NullPointerException if a required argument is {@code null}
+     */
+    @NotNull
+    static String override(@NotNull final XiniPath path, @NotNull final ResourceId file,
+                           @Nullable final Integer line) {
+        return cap("overrides " + Objects.requireNonNull(path, "path") + " in " + shown(file)
+                + (line == null ? "" : ", line " + line));
+    }
+
+    /**
+     * Builds the hover of an {@code @allow} attribute.
+     *
+     * @param lints the names of the checks that it silences, as written
+     * @return the hover text, one line for each check that exists
+     * @throws NullPointerException if {@code lints} is {@code null}
+     */
+    @NotNull
+    static String allow(@NotNull final List<String> lints) {
+        final StringJoiner result = new StringJoiner("\n");
+        if (lints.contains("unused")) {
+            result.add("@allow(\"unused\"): silences XINI2801, which reports an unused value or variable");
+        }
+        if (lints.contains(PreludeNames.SHADOWED_CHECK)) {
+            result.add("@allow(\"" + PreludeNames.SHADOWED_CHECK
+                    + "\"): silences XINI2814, which reports a name that hides a check function");
+        }
+        // An unknown name can be any text, so the answer does not repeat it.
+        return result.length() == 0 ? "@allow: silences nothing" : result.toString();
     }
 
     /**
@@ -265,11 +363,11 @@ final class HoverText {
      */
     @NotNull
     private static String factor(@NotNull final QuantityDeclaration.UnitSite unit, @Nullable final String base) {
-        final BigInteger factor = unit.factor();
-        if (factor == null || base == null && !BigInteger.ONE.equals(factor)) {
-            return "?";
+        if (BigInteger.ONE.equals(unit.factor())) {
+            return "1";
         }
-        return BigInteger.ONE.equals(factor) ? "1" : factor + " " + base;
+        final String worth = worth(unit, base);
+        return worth == null ? "?" : worth;
     }
 
     /**
@@ -279,7 +377,7 @@ final class HoverText {
      * @return the base unit's name, or {@code null} when no unit has factor one
      */
     @Nullable
-    private static String baseUnit(@NotNull final QuantityDeclaration declaration) {
+    static String baseUnit(@NotNull final QuantityDeclaration declaration) {
         for (final QuantityDeclaration.UnitSite unit : declaration.units()) {
             if (BigInteger.ONE.equals(unit.factor())) {
                 return unit.name();
@@ -474,19 +572,18 @@ final class HoverText {
      * @param declaration the declaration
      * @param text the text of the declaration's file
      * @param level the language level of the file
-     * @return the written annotation, else the classified kind; {@code null} for a secret, a script or a missing value
+     * @return the written annotation, else the classified kind; {@code null} for a script or a missing value
      */
     @Nullable
-    private static String type(@NotNull final Declaration declaration, @NotNull final String text,
-                               @NotNull final XiniLevel level) {
+    static String type(@NotNull final Declaration declaration, @NotNull final String text,
+                       @NotNull final XiniLevel level) {
         final Span annotation = declaration.typeSpan();
         if (annotation != null && annotation.unit().equals(declaration.keySpan().unit())
                 && annotation.end() <= text.length()) {
             return text.substring(annotation.start(), annotation.end());
         }
         final XiniValue value = declaration.value();
-        if (declaration.isSecret() || value == null || value instanceof XiniValue.Secret
-                || value instanceof XiniValue.Script) {
+        if (value == null || value instanceof XiniValue.Script) {
             return null;
         }
         return level == XiniLevel.INI ? "text" : value.type().name();

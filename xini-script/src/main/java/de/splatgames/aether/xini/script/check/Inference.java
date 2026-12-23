@@ -21,12 +21,16 @@ import de.splatgames.aether.nodes.analysis.unify.TableSnapshot;
 import de.splatgames.aether.nodes.analysis.unify.UnificationTable;
 import de.splatgames.aether.nodes.analysis.unify.Unifier;
 import de.splatgames.aether.nodes.analysis.unify.UnifyResult;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.Conformance;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.XiniTypeStructure;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -165,6 +169,11 @@ final class Inference {
      * Whether {@code XINI2300} was reported.
      */
     private boolean tooLargeReported;
+
+    /**
+     * Span of the parameters of the function that is checked, or {@code null}.
+     */
+    @Nullable private Span resultPlace;
 
     /**
      * Creates the solver for one body.
@@ -673,11 +682,11 @@ final class Inference {
         } else if (outcome == Outcome.MISMATCH && style == Style.CHECK) {
             this.reports.checkResult(draft.span, this.show(found));
         } else if (outcome == Outcome.MISMATCH) {
-            final String help = this.mismatchHelp(draft, found, wanted, style);
+            final Repair repair = this.repair(draft, found, wanted, style);
             if (style == Style.WRITE && path != null) {
-                this.reports.writtenType(draft.span, path, this.show(wanted), this.show(found), help);
+                this.reports.writtenType(draft.span, path, this.show(wanted), this.show(found), repair);
             } else {
-                this.reports.mismatch(draft.span, this.show(wanted), this.show(found), help,
+                this.reports.mismatch(draft.span, this.show(wanted), this.show(found), repair,
                         CheckReports.declarations(wanted, found));
             }
         }
@@ -696,19 +705,19 @@ final class Inference {
      * @param found its resolved type
      * @param wanted the resolved expected type
      * @param style which diagnostic the failure reports
-     * @return the help, or {@code null} when none would be accepted or shown
+     * @return the help and the change, or {@code null} when none would be accepted or shown
      */
     @Nullable
-    private String mismatchHelp(@NotNull final Draft draft, @NotNull final CheckType found,
+    private Repair repair(@NotNull final Draft draft, @NotNull final CheckType found,
                                 @NotNull final CheckType wanted, @NotNull final Style style) {
         if (wanted.form() == CheckType.Form.OPTIONAL && this.probe(wanted.arguments().getFirst(), found)) {
-            return "write `Some(..)` around the value";
+            return new Repair("write `Some(..)` around the value");
         }
         if (!this.reports.showsHelp()) {
             return null;
         }
         if (style == Style.RESULT) {
-            return this.isResultType(found) ? "add the result type: `-> " + this.show(found) + "`" : null;
+            return this.isResultType(found) ? this.resultType(this.show(found)) : null;
         }
         final CheckType from = this.defaulted(found);
         // a number written into the script is corrected there and not converted
@@ -723,7 +732,57 @@ final class Inference {
         if (value.kind == Draft.Kind.LITERAL && from.equals(CheckType.STRING)) {
             return null;
         }
-        return this.conversions.mismatchHelp(from, wanted, this.show(wanted), value.postfix);
+        final String shown = this.show(wanted);
+        final String call = this.conversions.call(from, wanted, shown);
+        return Repair.of(this.conversions.mismatchHelp(from, wanted, shown, value.postfix),
+                call == null ? null : converted(value, call, from.equals(CheckType.INT)
+                        && wanted.equals(CheckType.LONG)));
+    }
+
+    /**
+     * Builds the change that converts a value.
+     *
+     * @param value the value
+     * @param call the call that converts it
+     * @param exact whether the call keeps every value
+     * @return the change, or {@code null} where no call can be written
+     */
+    @Nullable
+    private static Suggestion converted(@NotNull final Draft value, @NotNull final String call, final boolean exact) {
+        final Span span = value.written;
+        if (span == null || value.postfix == Draft.Postfix.NONE) {
+            return null;
+        }
+        final boolean direct = value.postfix == Draft.Postfix.DIRECT;
+        final TextEdit behind = TextEdit.insert(span.unit(), span.end(), (direct ? "" : ")") + call);
+        final TextEdit[] edits = direct ? new TextEdit[] {behind}
+                : new TextEdit[] {TextEdit.insert(span.unit(), span.start(), "("), behind};
+        final String title = "Convert it with `" + call + "`";
+        return exact ? TextFixes.certain(title, edits) : TextFixes.likely(title, edits);
+    }
+
+    /**
+     * Offers to write the result type of a function.
+     *
+     * @param shown the type as a message shows it
+     * @return the help, with the change if the place is known and the type is not shortened
+     */
+    @NotNull
+    private Repair resultType(@NotNull final String shown) {
+        final String help = "add the result type: `-> " + shown + "`";
+        final Span place = this.resultPlace;
+        return place == null || shown.contains("...") ? new Repair(help)
+                : new Repair(help, TextFixes.likely("Add the result type `-> " + shown + "`",
+                TextEdit.insert(place.unit(), place.end(), " -> " + shown)));
+    }
+
+    /**
+     * Tells where the function that is checked can name its result type.
+     *
+     * @param parameters the span of its parameter list, or {@code null}
+     */
+    void resultBehind(@Nullable final Span parameters) {
+        this.resultPlace = parameters;
     }
 
     /**

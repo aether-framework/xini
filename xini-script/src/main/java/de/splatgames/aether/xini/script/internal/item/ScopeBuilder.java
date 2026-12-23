@@ -364,13 +364,13 @@ public final class ScopeBuilder {
                                          @NotNull final Counter reports) {
         if (reports.reserve()) {
             final String written = use.module().toString();
-            context.diagnostics().emit(Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
                             XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.text("what", ModuleHints.MODULE),
                                     Arg.code("module", written)))
-                    .primary(use.moduleSpan(), null)
-                    .help(ModuleHints.moduleHelp(ModuleHints.module(scopes, viewer, written,
-                            new ModuleHints.Need(use.name().text(), null, item -> true))))
-                    .build());
+                    .primary(use.moduleSpan(), null);
+            ModuleHints.moduleRepair(use.moduleSpan(), ModuleHints.modules(scopes, viewer, written,
+                    new ModuleHints.Need(use.name().text(), null, item -> true))).addTo(builder);
+            context.diagnostics().emit(builder.build());
         }
     }
 

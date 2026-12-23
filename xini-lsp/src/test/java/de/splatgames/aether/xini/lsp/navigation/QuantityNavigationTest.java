@@ -99,8 +99,8 @@ final class QuantityNavigationTest {
     @DisplayName("a compound duration literal gives one built-in unit per part")
     void builtInUnits() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, QUANTITY)) {
-            assertHover(fixture, 109, TextRange.of(108, 111), "unit min of duration");
-            assertHover(fixture, 113, TextRange.of(113, 114), "unit s of duration");
+            assertHover(fixture, 109, TextRange.of(108, 111), "unit min of duration = 60 s");
+            assertHover(fixture, 113, TextRange.of(113, 114), "unit s of duration = 1000 ms");
             assertThat(definition(fixture, 109)).isEmpty();
             assertThat(references(fixture, 109, true)).isEmpty();
         }
@@ -190,33 +190,30 @@ final class QuantityNavigationTest {
     }
 
     @Test
-    @DisplayName("a secret quantity key masks its value and its units are no site")
+    @DisplayName("a secret quantity key shows its value and its unit answers")
     void secretQuantityKey() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\nunit Ticks { t = 1 }\nsecret p: Ticks = 40t\n")) {
             final Hover key = hover(fixture, 36);
             assertThat(key).isNotNull();
-            assertThat(key.contents().value()).contains("***").doesNotContain("40");
-            for (int offset = 47; offset <= 50; offset++) {
-                assertThat(hover(fixture, offset)).as("offset %d", offset).isNull();
-                assertThat(definition(fixture, offset)).as("offset %d", offset).isEmpty();
-                assertThat(references(fixture, offset, true)).as("offset %d", offset).isEmpty();
-            }
+            assertThat(key.contents().value()).contains("value: 40t");
+            assertThat(hover(fixture, 49)).isNotNull();
+            assertThat(definition(fixture, 49)).hasSize(1);
             assertThat(references(fixture, 21, true)).extracting(FileRange::range)
-                    .containsExactlyInAnyOrder(TextRange.of(21, 22));
+                    .containsExactlyInAnyOrder(TextRange.of(21, 22), TextRange.of(49, 50));
         }
     }
 
     @Test
-    @DisplayName("a literal in the script of a secret key is no site")
+    @DisplayName("a literal in the script of a secret key answers")
     void secretScriptLiteral() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT,
                 "#xini 1\n#scripts allow\nunit Ticks { t = 1, sec = 20t }\nsecret s: Ticks = ${ 40sec }\n")) {
-            for (int offset = 73; offset <= 84; offset++) {
-                assertThat(hover(fixture, offset)).as("offset %d", offset).isNull();
-                assertThat(definition(fixture, offset)).as("offset %d", offset).isEmpty();
-            }
-            assertThat(references(fixture, 44, false)).isEmpty();
-            assertThat(hover(fixture, 68)).isNotNull();
+            final Hover literal = hover(fixture, 79);
+            assertThat(literal).isNotNull();
+            assertThat(literal.contents().value()).isEqualTo("Ticks: 800 t = 40sec");
+            assertThat(definition(fixture, 79)).hasSize(1);
+            assertThat(references(fixture, 44, false)).extracting(FileRange::range)
+                    .containsExactly(TextRange.of(78, 81));
         }
     }
 
@@ -247,7 +244,7 @@ final class QuantityNavigationTest {
             assertHover(fixture, 73, TextRange.of(72, 75), "unit sec of Ticks = 20 t");
             assertHover(fixture, 72, TextRange.of(72, 75), "unit sec of Ticks = 20 t");
             assertHover(fixture, 100, TextRange.of(99, 102), "unit sec of Ticks = 20 t");
-            assertHover(fixture, 128, TextRange.of(127, 130), "unit min of duration");
+            assertHover(fixture, 128, TextRange.of(127, 130), "unit min of duration = 60 s");
             assertHover(fixture, 94, TextRange.of(92, 97),
                     "unit Ticks: long\nunits: t = 1, sec = 20 t\ndefined in a.xini, line 3");
             assertThat(hover(fixture, 70)).as("the key around a script says nothing about a number in it").isNull();
@@ -323,18 +320,16 @@ final class QuantityNavigationTest {
     }
 
     @Test
-    @DisplayName("a postfix unit in the script of a secret key is no site")
+    @DisplayName("a postfix unit in the script of a secret key answers")
     void secretPostfixUnit() {
-        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\n#scripts allow\nunit Ticks { t = 1, sec = 20t }\n"
-                + "secret s: Ticks = ${ Ticks::sec(30.sec) }\n")) {
-            for (int offset = 73; offset <= 95; offset++) {
-                assertThat(hover(fixture, offset)).as("offset %d", offset).isNull();
-                assertThat(definition(fixture, offset)).as("offset %d", offset).isEmpty();
-                assertThat(references(fixture, offset, true)).as("offset %d", offset).isEmpty();
-            }
-            assertThat(references(fixture, 44, false)).isEmpty();
-            assertThat(references(fixture, 30, false)).extracting(FileRange::range)
-                    .containsExactly(TextRange.of(65, 70));
+        final String text = "#xini 1\n#scripts allow\nunit Ticks { t = 1, sec = 20t }\n"
+                + "secret s: Ticks = ${ Ticks::sec(30) + 30.sec }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final int postfix = text.indexOf("30.sec") + 3;
+            assertThat(hover(fixture, postfix)).isNotNull();
+            assertThat(definition(fixture, postfix)).hasSize(1);
+            assertThat(references(fixture, 44, false)).extracting(FileRange::range)
+                    .contains(TextRange.of(postfix, postfix + 3));
         }
     }
 

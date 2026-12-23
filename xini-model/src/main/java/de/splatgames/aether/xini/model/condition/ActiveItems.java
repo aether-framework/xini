@@ -296,8 +296,28 @@ public final class ActiveItems {
         if (first == second) {
             return false;
         }
-        final int firstBranch = this.branchAt(first);
-        final int secondBranch = this.branchAt(second);
+        return this.excludesBranch(this.branchAt(first), second);
+    }
+
+    /**
+     * Reports whether a branch and an offset stand in mutually exclusive sibling branches of any shared group.
+     *
+     * <p>Unlike {@link #excludes(int, int)} this also answers for a branch whose body is empty, which no offset names.
+     *
+     * @param branch index of a branch in {@link #conditions()}, or {@code -1} for none
+     * @param offset nonnegative UTF-16 offset
+     * @return whether one shared group places the branch and the offset in different branches
+     * @throws IllegalArgumentException if the offset is negative
+     * @throws IndexOutOfBoundsException if the branch is no index of a condition and not {@code -1}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean excludesBranch(@Range(from = -1, to = Integer.MAX_VALUE) final int branch,
+                                  @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
+        requireOffset(offset);
+        Objects.checkIndex(branch + 1, this.conditions.size() + 1);
+        final int firstBranch = branch;
+        final int secondBranch = this.branchAt(offset);
         if (firstBranch < 0 || secondBranch < 0) {
             return false;
         }

@@ -1,2 +1,3 @@
 mem:/input.xini:5:16: error[XINI2324]: malformed unit literal
 mem:/input.xini:6:23: error[XINI2324]: malformed unit literal
+note: some messages are shortened, because this file may contain a secret; the editor shows them in full

@@ -1,0 +1,129 @@
+# Builds and tests the IntelliJ plugin, which is outside the Maven reactor, so build.yml says nothing about it.
+#
+# There is no `paths` filter: the plugin carries the whole language server and XINI's parser, so nearly every change
+# reaches it. A job that a filter skips would also stay pending for ever once it is a required check.
+name: Editors
+
+on:
+  push:
+    branches: [ main, develop, 'release/**', 'hotfix/**' ]
+  pull_request:
+  workflow_dispatch:
+
+# A second push to the same branch cancels the first: CI feedback on stale commits is noise.
+concurrency:
+  group: editors-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Maven Central answers 429 to shared runners at times. Maven then waits longer and tries more often than it would by
+# itself: six times, after 15, 30, 45, 60, 75 and 90 seconds.
+env:
+  MAVEN_ARGS: >-
+    -B -ntp -e -T 1
+    -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=15000
+  MAVEN_OPTS: -Xmx2g
+
+jobs:
+  intellij:
+    name: IntelliJ plugin
+    runs-on: ubuntu-latest
+    # Only a build that hangs reaches this.
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # The IDE the plugin is compiled against, about 1.5 GB, and Gradle itself. The unpacked IDE is not kept: it is three
+      # times as large and made from the download. There are no `restore-keys`, or each new IDE would be added to the old.
+      - name: Restore the downloads
+        id: downloads
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: intellij-${{ runner.os }}-${{ hashFiles('editors/intellij/*.gradle.kts', 'editors/intellij/gradle.properties', 'editors/intellij/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Build the language server
+        shell: bash
+        run: mvn -pl xini-lsp -am package -DskipTests 2>&1 | tee "$RUNNER_TEMP/server.log"
+
+      # `ideCheck` starts the IDE without a window. `patience` multiplies the time limits, which fit the machine of a
+      # developer. `--continue` shows the failures of the tests and of the check in one run. Gradle tries a download six
+      # times, after 3, 6, 12, 24 and 48 seconds.
+      - name: Test and build the plugin
+        working-directory: editors/intellij
+        shell: bash
+        run: |
+          shopt -s nullglob
+          JARS=("$GITHUB_WORKSPACE"/xini-lsp/target/xini-lsp-*-all.jar)
+          if [ "${#JARS[@]}" -ne 1 ]; then
+            echo "::error title=Language server::Expected one jar of the language server, found ${#JARS[@]}."
+            exit 1
+          fi
+          ./gradlew --no-daemon --continue test ideCheck buildPlugin -Ppatience=5 "-PserverJar=${JARS[0]}" \
+            -Dorg.gradle.internal.network.retry.max.attempts=6 \
+            -Dorg.gradle.internal.network.retry.initial.backOff=3000 \
+            2>&1 | tee "$RUNNER_TEMP/plugin.log"
+
+      # Only develop writes the cache, so a pull request can put nothing into it.
+      - name: Keep the downloads
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && steps.downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: ${{ steps.downloads.outputs.cache-primary-key }}
+
+      # The log of a run is shown to signed-in users only; these notes are public. The IDE sometimes does not paint the
+      # colours the server sent, and the check then opens the file again. How often is worth watching in a green run too.
+      - name: Say how often a file was opened again
+        if: always()
+        shell: bash
+        run: |
+          OUTPUT=editors/intellij/build/ide-check/run/output.txt
+          COUNT="$(grep -a '^IDE-CHECK files opened again:' "$OUTPUT" 2> /dev/null | tail -n 1 | tr -d '\r' || true)"
+          echo "::notice title=Check in the IDE::${COUNT:-The check did not get as far as counting the files opened again.}"
+
+      - name: Name the errors
+        if: failure()
+        shell: bash
+        run: |
+          touch "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/plugin.log"
+          ERRORS="$(grep -ahE '^\[ERROR\]|^IDE-CHECK (FAILED|failed)|^[^>]+ > .+ FAILED|\.java:[0-9]+: error: |^\* What went wrong|^Execution failed|^> ' \
+            "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/plugin.log" \
+            | grep -avE '^> (Run with|Get more help)|^> Task .*([^D]|SKIPPED)$|^\[ERROR\] *$' | tr -d '\r' | cut -c 1-300 | awk '!seen[$0]++ && n++ < 40' || true)"
+          ERRORS="${ERRORS//'%'/%25}"
+          echo "::error title=Plugin errors::${ERRORS//$'\n'/%0A}"
+
+      - name: Upload the reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: intellij-reports
+          path: |
+            editors/intellij/build/reports/tests
+            editors/intellij/build/ide-check/run/output.txt
+            editors/intellij/build/ide-check/run/log
+          retention-days: 7
+
+      # A reviewer can install the plugin of a pull request with it.
+      - name: Upload the plugin
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: xini-intellij
+          path: editors/intellij/build/distributions/*.zip
+          if-no-files-found: error
+          retention-days: 7

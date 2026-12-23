@@ -270,6 +270,14 @@ public final class XiniModelQueries {
             QueryDef.of("xini.model.declarationChain", ModelProviders::declarationChain);
 
     /**
+     * What the language says about one more definition of a key, above the definitions of the included files, before it
+     * is written.
+     */
+    @NotNull
+    public static final QueryDef<OverrideProbe, OverrideOutlook> OVERRIDE_OUTLOOK =
+            QueryDef.of("xini.model.overrideOutlook", ModelProviders::overrideOutlook);
+
+    /**
      * Resolved immutable snapshot; reports merge-budget exhaustion.
      */
     @NotNull

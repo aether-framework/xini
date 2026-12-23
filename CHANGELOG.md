@@ -12,6 +12,33 @@ change what is marked experimental; each such change is listed here with the ste
 
 🖊️ **Editors**
 
+- Completion suggests what may stand at the caret while you type: directives and the words after `#xini` and
+  `#scripts`, the symbols of a condition with their origin, modifiers, `true` and `false` for a `bool`, and types,
+  those of the file and its modules included. A header offers the sections, and a key line the keys that the included
+  files have in this section and your file does not set yet, with `override` where the language asks for it. Behind a
+  number stand the units of the key's type. The documentation of a type or key is shown beside the list.
+- Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
+  `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
+  locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
+  type stands at the top of its group. A function writes its parentheses. A public name of an included file that you have
+  not imported stands last and adds its `use` line. A number gets the units of the expected type.
+- While you write the arguments of a call in a script, the editor shows the signature of the function and marks the
+  parameter you are at: for your own functions and methods, those of a section, `extern fn`, closures, enum variants and
+  everything built in. The documentation of the function and of its parameters comes with it, and `max(1, ` already
+  shows `int` instead of `T`.
+- Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
+  are not saved yet included.
+- Quick fixes at most mistakes: the missing `use`, `==` for `=`, a name that is nearly right, a conversion such as
+  `.to<long>()`, the missing fields of a struct, the missing arms of a `match`, `override`, `let mut`, the result type of
+  a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as`, a misspelt directive,
+  a word without effect such as `final` on a script, and more. A fix whose result is certain is preferred, and
+  *Apply all safe fixes* applies exactly these. A missing arm is added with `todo()`, which stops the script until you
+  write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
+  never does so on its own, and the host still decides.
+- The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
+  and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
+- The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
+  installs and updates it.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.
@@ -21,15 +48,24 @@ change what is marked experimental; each such change is listed here with the ste
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
 - In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
   `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
-  rendered view for both. A documentation that repeats the value of a `secret` key, in whatever spelling, is hidden and
-  the hover says so; the editor knows the secrets of the files of the loaded files only. Only web and mail addresses
-  become links, and an image is shown as a link.
+  rendered view for both. Only web and mail addresses become links, and an image is shown
+  as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
   `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
+- Symbols answer wherever conditions and values read them, such as `FAST` in `#ifdef FAST` or `${FAST}`: hovering shows
+  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. For a
+  symbol that the host sets, hovering shows its value and says so.
+- More places explain themselves on hover: the words `#xini`, `#scripts` with the effective mode, `#define` and
+  `override` with the definition it overrides, also before a function or a section, the other directive words, `@allow` with what it silences, the wildcard `_`, and built-in units with
+  their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
+  its type in the library and the module name in a type such as `shop.base::Wait` to its `#module` line.
+- VS Code shows above a key how many entries it overrides and how many override it, such as `overridden by 2`, from all
+  files of the workspace. A click opens the place or a list. Other editors can ask the language server with the request
+  `xini/keyOverrides`, which the capability `experimental.xiniKeyOverrides` announces.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
@@ -42,6 +78,36 @@ change what is marked experimental; each such change is listed here with the ste
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
   of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
+- Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
+  quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
+  and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
+  stay in the comment.
+- IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
+  still come from the language server.
+- *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole
+  function, key or section, and then takes the comments above it. It works before the language server has started.
+- *Move Statement Up* and *Move Statement Down* in IntelliJ IDEA move a whole key, section, function or statement with
+  its comments and attributes. Nothing happens where the move would change what the file means, so a key never leaves
+  its section; *Move Line Up* and *Move Line Down* still take a line over a header. A blank line moves past the whole
+  declaration beside it, and several carets move as one block or not at all.
+- The structure view, the breadcrumbs and the sticky lines in IntelliJ IDEA show the functions and types in scripts, and
+  the condition of an `#if` branch in grey behind what stands in it. They are there before the language server has
+  started, and files of the XINI library have them too.
+- Functions, types and the blocks in functions fold in IntelliJ IDEA too, and a folded function or type keeps its first
+  line.
+- IntelliJ IDEA highlights the name at the caret wherever the file uses it.
+- IntelliJ IDEA colours keys, sections, values, comments and keywords as soon as a file opens and while you type, also
+  without the language server. The server adds the colours of names in scripts, types and units.
+- IntelliJ IDEA shows an icon beside a key that overrides an entry of another place and beside a key that is overridden,
+  from all files of the project. A click opens the other place, or a list when there are several. The icons can be
+  switched off under *Settings | Editor | General | Gutter Icons*.
+- *Go to Super* (`Ctrl+U`) in IntelliJ IDEA leads from a key to the entry it overrides.
+- IntelliJ IDEA opens the completion list by itself while you type, and again after you choose a folder in the path of an
+  `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
+- In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
+  accepts no suggestion, so a new key stays as you type it.
+- Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
+  name them and where conditions test them.
 
 📝 **Language**
 
@@ -92,7 +158,8 @@ change what is marked experimental; each such change is listed here with the ste
   - `null` and `nil` get the help that the empty value is `None`.
   - A missing import comes with the line to add, such as `use xini.time::parse_date;`, for functions, types and units of
     the library. An unknown module comes with the right one. When two modules fit, both are named.
-  - A script that is `secret` or reads a `secret` key gets none of these helps.
+  - In the library and on the command line, a script that is `secret` or reads a `secret` key gets none of these helps.
+    The editor shows them.
 - An error about a type says what to write instead, if XINI knows a way that works:
   - `.to<long>()`, `.to_string()` or `.parse<int>()` for a value of the wrong type, and the result type for a function
     that returns a value but declares none.
@@ -107,9 +174,10 @@ change what is marked experimental; each such change is listed here with the ste
   - An unknown modifier, as in `port 80`, comes with the shape of a line. If the word is clearly a misspelled modifier, as
     in `overide port = 80`, the help asks whether you meant `override`. It asks only when the files of the load have no
     other syntax error and no other unknown word, and write neither `secret` nor a word close to it.
+    An editor always asks and offers the change.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
 - The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
-  value is secret. Before, it pointed at the start of the entry.
+  value is secret; the editor always shows the script. Before, it pointed at the start of the entry.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.
@@ -141,6 +209,15 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
+- IntelliJ IDEA no longer underlines the path of an `#include` permanently and shows no tooltip for it. `Ctrl`+click and
+  *Go to definition* still open the file.
+- A report with shortened messages, which you get for a failed load of a file that may contain a `secret`, ends with a
+  note that says so and points to the editor. The output of `--diagnostic-format short` has no notes, so it has not
+  this one either.
+- The language server shows every diagnostic in full, also in a file that may contain a `secret`. Its log holds no value
+  of the file.
+- More spellings of the word `secret` count for shortened messages, so a report can be shorter than before.
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you
   install the new one.

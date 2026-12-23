@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+read-only a = 1
+final b = 2
+deprecated("old") c = 3
+open e = ${ 5 }

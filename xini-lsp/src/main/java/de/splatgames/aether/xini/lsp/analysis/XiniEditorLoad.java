@@ -17,6 +17,9 @@
 package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.render.Provenance;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -28,16 +31,18 @@ import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
+import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -334,20 +339,68 @@ public final class XiniEditorLoad implements AutoCloseable {
         if (file == null) {
             return null;
         }
-        final SourceUnit unit = sources.findUnit(file.unit());
+        final HostUnit host = this.hostUnit(sources.findUnit(file.unit()));
+        if (host.id() == null || file.end() > host.length()) {
+            return null;
+        }
+        return new Span(host.id(), file.start(), file.end());
+    }
+
+    /**
+     * Translates a suggestion of the model's source map to the host's source map.
+     *
+     * <p>An edit has to stand exactly where it was meant, so this is stricter than {@link #hostSpan(Span)}: an edit in
+     * an expansion is mapped only to the spelling that was copied from the file, never to the range of the whole
+     * expansion, and the host has to hold a text of the same length as the model read. One edit without a place in the
+     * host's files drops the whole suggestion, because half a fix is none.
+     *
+     * @param xini suggestion whose edits name units of the load's source map
+     * @return the suggestion with the same title, applicability and style on host units, or {@code null} when an edit
+     *         has no exact place in a file the host holds
+     * @throws NullPointerException if {@code xini} is {@code null}
+     * @throws IllegalStateException if the load is empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    Suggestion hostSuggestion(@NotNull final Suggestion xini) {
+        Objects.requireNonNull(xini, "xini");
+        final SourceMap sources = this.graph().sources();
+        final Suggestion written = Provenance.mapToEditable(xini, sources);
+        if (written == null) {
+            return null;
+        }
+        final List<TextEdit> edits = new ArrayList<>(written.edits().size());
+        for (final TextEdit edit : written.edits()) {
+            final Span span = edit.span();
+            final SourceUnit unit = sources.findUnit(span.unit());
+            final HostUnit host = this.hostUnit(unit);
+            if (unit == null || host.id() == null || host.length() != unit.length() || span.end() > unit.length()) {
+                return null;
+            }
+            edits.add(new TextEdit(new Span(host.id(), span.start(), span.end()), edit.replacement()));
+        }
+        return Suggestion.of(written.message(), written.applicability(), edits).withStyle(written.style());
+    }
+
+    /**
+     * Returns the host unit that holds the text of a unit of the load, looking it up on first use.
+     *
+     * @param unit unit of the load's source map, or {@code null} when the map has none
+     * @return the host unit, or a unit without identity when there is no unit, no file resource or no host text
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private HostUnit hostUnit(@Nullable final SourceUnit unit) {
         final ResourceId resource = unit == null ? null : unit.resource();
         if (resource == null) {
-            return null;
+            return HostUnit.NONE;
         }
         HostUnit host = this.hostUnits.get(resource);
         if (host == null) {
             host = this.lookUp(resource, unit);
             this.hostUnits.put(resource, host);
         }
-        if (host.id() == null || file.end() > host.length()) {
-            return null;
-        }
-        return new Span(host.id(), file.start(), file.end());
+        return host;
     }
 
     /**

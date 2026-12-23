@@ -164,12 +164,13 @@ final class HelpFollowedTest {
     void theNamedValueIsAccepted() {
         final List<String> problems = new ArrayList<>();
         int followed = 0;
-        for (final String type : List.of("duration", "size", "boolean", "bool")) {
+        for (final String type : List.of("duration", "size", "boolean", "bool", "int", "float")) {
             for (final List<String> place : List.of(List.of("@", "#"), List.of("@?", "#"), List.of("List<@>", "[#]"),
                     List.of("List<@>", "[ # ]"), List.of("Map<string, @>", "{ a: # }"))) {
                 for (final String value : List.of("5", "-5", "0", "1.5", "-1.5", "1_000", "0x5", "1e3", "5m", "5minn",
                         "-5minn", "1h5imn", "5mis", "5MBB", "1.5MBB", "5kbb", "yes", "no", "on", "off", "1",
-                        "\"yes\"", "'5'", "99999999999999999999", "9999999999999999", "1.23456789012")) {
+                        "\"yes\"", "'5'", "99999999999999999999", "9999999999999999", "1.23456789012", "TRUE",
+                        "False", "0X1F", "nan", "+Infinity", "5MIN", "5kB", "2MIB")) {
                     final String before = "#xini 1\nk: " + place.getFirst().replace("@", type) + " = ";
                     final String wrong = before + place.getLast().replace("#", value) + "\n";
                     for (final String help : helps(load(wrong))) {

@@ -16,14 +16,28 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.platform.lsp.api.customization.LspCustomization;
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport;
+import com.intellij.platform.lsp.api.customization.LspDocumentLinkDisabled;
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
+import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
+import de.splatgames.aether.xini.intellij.lang.PlatformProject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Verifies that the customization hands the platform the XINI semantic-token support.
+ * Verifies that the customization hands the platform the XINI semantic-token support and turns off what the tree
+ * answers.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -37,5 +51,56 @@ class XiniLspCustomizationTest {
 
         assertInstanceOf(XiniSemanticTokensSupport.class, customization.getSemanticTokensCustomizer());
         assertSame(customization.getSemanticTokensCustomizer(), customization.getSemanticTokensCustomizer());
+    }
+
+    @Test
+    @DisplayName("turns the selection ranges of the server off, which the tree replaces")
+    void selectionRanges() {
+        assertSame(LspSelectionRangeDisabled.INSTANCE, new XiniLspCustomization().getSelectionRangeCustomizer());
+    }
+
+    @Test
+    @DisplayName("turns the outline and the folds of the server off, which the tree replaces")
+    void structure() {
+        final XiniLspCustomization customization = new XiniLspCustomization();
+
+        assertSame(LspDocumentSymbolDisabled.INSTANCE, customization.getDocumentSymbolCustomizer());
+        assertSame(LspFoldingRangeDisabled.INSTANCE, customization.getFoldingRangeCustomizer());
+    }
+
+    @Test
+    @DisplayName("asks the server for the uses of the name at the caret in XINI files")
+    void highlights() {
+        final XiniLspCustomization customization = new XiniLspCustomization();
+        final LspDocumentHighlightsSupport support =
+                assertInstanceOf(LspDocumentHighlightsSupport.class, customization.getDocumentHighlightsCustomizer());
+
+        try (PlatformProject platform = new PlatformProject()) {
+            assertTrue(support.shouldAskServerForDocumentHighlights(platform.file("a.xini", "a = 1\n")));
+        }
+    }
+
+    @Test
+    @DisplayName("turns the links of the server off, because colours get lost beside them")
+    void links() {
+        assertSame(LspDocumentLinkDisabled.INSTANCE, new XiniLspCustomization().getDocumentLinkCustomizer());
+    }
+
+    @Test
+    @DisplayName("knows every feature the platform can switch, so that a new one is decided and not just on")
+    void features() {
+        final List<String> getters = Arrays.stream(LspCustomization.class.getMethods()).map(Method::getName)
+                .filter(name -> name.startsWith("get") && name.endsWith("Customizer")).distinct().sorted().toList();
+
+        assertEquals(List.of(
+                "getCallHierarchyCustomizer", "getCodeActionsCustomizer", "getCodeLensCustomizer",
+                "getCommandsCustomizer", "getCompletionCustomizer", "getDiagnosticsCustomizer",
+                "getDocumentColorCustomizer", "getDocumentHighlightsCustomizer", "getDocumentLinkCustomizer",
+                "getDocumentSymbolCustomizer", "getFindReferencesCustomizer", "getFoldingRangeCustomizer",
+                "getFormattingCustomizer", "getGoToDefinitionCustomizer", "getGoToTypeDefinitionCustomizer",
+                "getHoverCustomizer", "getInlayHintCustomizer", "getOnTypeFormattingCustomizer",
+                "getOptimizeImportsCustomizer", "getRenameCustomizer", "getSelectionRangeCustomizer",
+                "getSemanticTokensCustomizer", "getSignatureHelpCustomizer", "getSymbolKindCustomizer",
+                "getTypeHierarchyCustomizer", "getWorkspaceSymbolCustomizer"), getters);
     }
 }

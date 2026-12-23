@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.script.name;
 
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,7 +47,6 @@ public final class NearNames {
      * Longest name for which one changed letter makes another name; it only matches without regard to case.
      */
     private static final int MAX_SHORT_NAME = 2;
-
     /**
      * Prevents construction of the static helper.
      */
@@ -67,10 +68,24 @@ public final class NearNames {
      */
     @Nullable
     public static String closest(@NotNull final String name, @NotNull final Iterable<String> candidates) {
+        return EditDistance.bestMatch(name, comparable(name, candidates));
+    }
+
+    /**
+     * Lists the candidates that can be a wrong name with a typing mistake.
+     *
+     * @param name the wrong name
+     * @param candidates the names that are correct there
+     * @return those that differ from the name and are not too short for a mistake, from the first
+     *         {@value #MAX_CANDIDATES}; empty for an empty name
+     * @throws NullPointerException if an argument or a candidate is {@code null}
+     */
+    @NotNull
+    private static List<String> comparable(@NotNull final String name, @NotNull final Iterable<String> candidates) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(candidates, "candidates");
         if (name.isEmpty()) {
-            return null;
+            return List.of();
         }
         final List<String> compared = new ArrayList<>();
         int seen = 0;
@@ -84,7 +99,7 @@ public final class NearNames {
                 compared.add(candidate);
             }
         }
-        return EditDistance.bestMatch(name, compared);
+        return compared;
     }
 
     /**
@@ -100,17 +115,46 @@ public final class NearNames {
     }
 
     /**
-     * Writes the help that offers the closest candidate.
+     * Finds the candidates that are equally close to a wrong name, none of them closer than another.
      *
      * @param name the wrong name, normalised
-     * @param candidates the names that are correct there, the most likely ones first
-     * @return the question, or {@code null} when no candidate is close
+     * @param candidates the names that are correct there, the most likely ones first; at most
+     *         {@value #MAX_CANDIDATES} of them are looked at
+     * @return the closest candidates in their order, the one of {@link #closest(String, Iterable)} first; empty when
+     *         none is close
      * @throws NullPointerException if an argument or a candidate is {@code null}
-     * @see #closest(String, Iterable)
+     */
+    @NotNull
+    public static List<String> nearest(@NotNull final String name, @NotNull final Iterable<String> candidates) {
+        return TextFixes.nearest(name, comparable(name, candidates));
+    }
+
+    /**
+     * Offers names in place of a wrong one.
+     *
+     * @param span the span of the wrong name
+     * @param names the names to offer, equally likely and spelled as the author has to write them
+     * @return the question and the changes of the name, or {@code null} without a name
+     * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
-    public static String help(@NotNull final String name, @NotNull final Iterable<String> candidates) {
-        final String near = closest(name, candidates);
-        return near == null ? null : question(near);
+    public static Repair repair(@NotNull final Span span, @NotNull final List<String> names) {
+        return names.isEmpty() ? null : new Repair(question(names.getFirst()), TextFixes.changes(span, names));
+    }
+
+    /**
+     * Offers the closest candidates in place of a wrong name.
+     *
+     * @param span the span of the wrong name
+     * @param name the wrong name, normalised
+     * @param candidates the names that are correct there, the most likely ones first
+     * @return the question and the changes of the name, or {@code null} when no candidate is close
+     * @throws NullPointerException if an argument or a candidate is {@code null}
+     * @see #nearest(String, Iterable)
+     */
+    @Nullable
+    public static Repair closest(@NotNull final Span span, @NotNull final String name,
+                                 @NotNull final Iterable<String> candidates) {
+        return repair(span, nearest(name, candidates));
     }
 }

@@ -1,0 +1,4 @@
+#xini 1
+[world]
+respawn = 1
+seed = 7

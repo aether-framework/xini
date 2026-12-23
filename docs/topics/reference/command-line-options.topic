@@ -82,7 +82,7 @@
                 <td><code>--diagnostic-format</code>, <code>--message-format</code></td>
                 <td><code>human</code>, <code>short</code>, <code>raw</code>, <code>json</code> or <code>sarif</code></td>
                 <td><code>human</code></td>
-                <td>Selects the format of the reported diagnostics.</td>
+                <td>Selects the format of the reported diagnostics; <code>short</code> writes no notes.</td>
             </tr>
             <tr id="diagnostics-output">
                 <td><code>--diagnostics-output</code></td>

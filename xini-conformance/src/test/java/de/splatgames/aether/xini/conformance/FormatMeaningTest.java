@@ -228,7 +228,7 @@ final class FormatMeaningTest {
      * @return rendering, to be compared and never printed
      */
     @NotNull
-    private static String value(@NotNull final ResolvedEntry entry) {
+    static String value(@NotNull final ResolvedEntry entry) {
         final XiniValue value = entry.value();
         if (value == null) {
             return "-";
