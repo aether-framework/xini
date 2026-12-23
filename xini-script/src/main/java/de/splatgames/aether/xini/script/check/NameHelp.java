@@ -143,20 +143,21 @@ final class NameHelp {
      * @param name the normalised name
      * @param span the span of the name
      * @param wanted what the place of the name needs
-     * @param functionWanted whether the place expects a function, so that the name of one can stand for a value
+     * @param expected the type that the place expects, or {@code null}
      * @param library whether a name of the library has its own meaning in the file
      * @return the help and the change, or {@code null} when nothing would be correct
      */
     @Nullable
     Repair plain(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition wanted,
-                 final boolean functionWanted, @NotNull final Predicate<String> library) {
+                 @Nullable final CheckType expected, @NotNull final Predicate<String> library) {
         if (!this.reports.showsHelp()) {
             return null;
         }
+        final CheckType wantedType = expected == null ? null : this.inference.resolve(expected);
+        final boolean functionWanted = wantedType != null && wantedType.form() == CheckType.Form.FUNCTION;
         final NamePosition position = span.equals(this.assignedPart) ? NamePosition.ASSIGN : wanted;
         if (position == NamePosition.VALUE && (name.equals("null") || name.equals("nil"))) {
-            return new Repair("the empty value is `None`",
-                    TextFixes.certain("Change to `None`", TextEdit.replace(span, "None")));
+            return this.empty(span, wantedType, library);
         }
         final String key = this.environment.configuration().reads().keyNamedAt(span);
         if (key != null) {
@@ -169,13 +170,47 @@ final class NameHelp {
             return null;
         }
         final Repair imported = ModuleHints.importOf(this.environment.scopes(), this.environment.file(), span,
-                this.need(name, position, functionWanted), this.environment.useSite());
+                this.need(name, position, functionWanted), this.environment.useSite(), this::locals);
         if (imported != null) {
             return imported;
         }
         return this.near(span, name, position, this.all(name, this.environment.scopes()
                 .spelledLike(this.environment.file(), position.namespace(), name), position, functionWanted),
                 library);
+    }
+
+    /**
+     * Offers the empty value of this language in place of the word that other languages have for it.
+     *
+     * @param span the span of the word
+     * @param expected the type that the place expects, or {@code null}
+     * @param library whether a name of the library has its own meaning in the file
+     * @return the help; its change is certain where an optional value is expected, and missing in a condition
+     */
+    @NotNull
+    private Repair empty(@NotNull final Span span, @Nullable final CheckType expected,
+                         @NotNull final Predicate<String> library) {
+        final String help = "the empty value is `None`";
+        if (expected != null && expected.equals(CheckType.BOOLEAN)) {
+            return new Repair(help);
+        }
+        final boolean certain = expected != null && expected.form() == CheckType.Form.OPTIONAL
+                && this.scopes.find("None") == null && library.test("None");
+        final TextEdit edit = TextEdit.replace(span, "None");
+        return new Repair(help, certain ? TextFixes.certain("Change to `None`", edit)
+                : TextFixes.likely("Change to `None`", edit));
+    }
+
+    /**
+     * Lists the locals that are visible at the current place, the closest declaration first.
+     *
+     * @return at most as many names as a search for a similar one compares
+     */
+    @NotNull
+    private List<String> locals() {
+        final List<LocalScopes.Binding> visible = this.scopes.visible(NearNames.MAX_CANDIDATES);
+        this.environment.budget().step(visible.size());
+        return visible.stream().map(local -> local.id().name()).toList();
     }
 
     /**
