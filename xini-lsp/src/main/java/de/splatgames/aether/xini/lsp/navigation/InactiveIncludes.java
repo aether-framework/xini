@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.directive.IncludeDirectiveView;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.nio.file.Files;
@@ -48,10 +49,11 @@ import java.util.function.BooleanSupplier;
 /**
  * Follows the include lines in branches that are not active, for one rename.
  *
- * <p>A load does not read the files behind such a line, but with other symbols it would, and then they can declare or
- * use the renamed name beside the files that are read now. When one of them holds the name, its include line is in the
- * way. A file that holds no such name can neither declare nor use what is renamed, because names of another file are
- * always written with their module or in a {@code use} item.
+ * <p>A load does not read the files behind such a line, but with other symbols it would, and then they stand beside the
+ * files that are read now. The line is in the way when a file behind it uses the name and nobody can say what it means
+ * there, or when the files on both sides of the line name two different things by it: modules of the same name can take
+ * each other's place. A file that names the renamed target itself is changed like every other one, because it includes
+ * the declaring file and is found by that.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -82,6 +84,12 @@ final class InactiveIncludes {
     private final String name;
 
     /**
+     * The name of the module that declares the target, or {@code null} when it has none.
+     */
+    @Nullable
+    private final String module;
+
+    /**
      * Tells whether the time for the search is over.
      */
     @NotNull
@@ -99,18 +107,20 @@ final class InactiveIncludes {
      * @param context the context of the request
      * @param target the renamed target
      * @param name the normalized name that the target has
+     * @param module the name of the module that declares the target, or {@code null} when it has none
      * @param spent tells whether the time for the search is over
      */
     InactiveIncludes(@NotNull final FeatureContext context, @NotNull final NameTarget target,
-                     @NotNull final String name, @NotNull final BooleanSupplier spent) {
+                     @NotNull final String name, @Nullable final String module, @NotNull final BooleanSupplier spent) {
         this.context = context;
         this.target = target;
         this.name = name;
+        this.module = module;
         this.spent = spent;
     }
 
     /**
-     * Finds the include lines of a load that are not active and lead to a file with the name.
+     * Finds the include lines of a load that are not active and lead to a use of the name that is in the way.
      *
      * @param load the load
      * @param found receives the lines
@@ -119,7 +129,10 @@ final class InactiveIncludes {
      */
     boolean collect(@NotNull final NavigationLoad load, @NotNull final List<NameObstacle> found) {
         final Set<ResourceId> read = Set.copyOf(load.files());
-        for (final Line line : lines(load)) {
+        final List<Line> lines = lines(load);
+        final boolean rival = !lines.isEmpty()
+                && !NameScan.uses(load, this.target, this.name, this.module).others().isEmpty();
+        for (final Line line : lines) {
             final Set<VfsPath> asked = new HashSet<>();
             final ArrayDeque<VfsPath> waiting = new ArrayDeque<>(List.of(line.target()));
             while (!waiting.isEmpty()) {
@@ -136,7 +149,7 @@ final class InactiveIncludes {
                     behind = this.open(file);
                     this.known.put(file, behind);
                 }
-                if (!read.containsAll(behind.holders())) {
+                if (!read.containsAll(behind.uses().others()) || rival && !read.containsAll(behind.uses().own())) {
                     found.add(new NameObstacle(line.file(), line.path().range(), load.load().locate(line.path()),
                             "`" + this.name + "` also stands in the file that is included here, and this branch is not "
                                     + "active, so its meaning is not known.", true));
@@ -161,14 +174,15 @@ final class InactiveIncludes {
             if (load == null) {
                 final Path path = file.resource().toPath();
                 // nothing can include a file that is not there; one that is there and cannot be read may hold the name
-                return new Behind(path == null || !Files.exists(path, LinkOption.NOFOLLOW_LINKS) ? Set.of()
-                        : Set.of(file.resource()), Set.of());
+                return new Behind(new NameScan.Uses(Set.of(), path == null
+                        || !Files.exists(path, LinkOption.NOFOLLOW_LINKS) ? Set.of() : Set.of(file.resource())),
+                        Set.of());
             }
             final Set<VfsPath> further = new LinkedHashSet<>();
             for (final Line line : lines(load)) {
                 further.add(line.target());
             }
-            return new Behind(NameScan.filesWith(load, this.target, this.name), further);
+            return new Behind(NameScan.uses(load, this.target, this.name, this.module), further);
         }
     }
 
@@ -224,12 +238,11 @@ final class InactiveIncludes {
     /**
      * What stands behind an include line.
      *
-     * @param holders the files that hold the name
+     * @param uses the files that use the name
      * @param further the files that these files include in branches that are not active either
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Behind(@NotNull @Unmodifiable Set<ResourceId> holders,
-                          @NotNull @Unmodifiable Set<VfsPath> further) {
+    private record Behind(@NotNull NameScan.Uses uses, @NotNull @Unmodifiable Set<VfsPath> further) {
     }
 }

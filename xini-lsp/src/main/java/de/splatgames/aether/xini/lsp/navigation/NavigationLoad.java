@@ -446,6 +446,55 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Returns the name that the header of a file gives its module.
+     *
+     * @param file a file, or {@code null}
+     * @return the name, or {@code null} when the header gives none or the load does not read the file
+     */
+    @Nullable
+    String moduleName(@Nullable final ResourceId file) {
+        if (file == null || this.load.graph().find(file) == null) {
+            return null;
+        }
+        final ModuleName name = this.load.evaluator().get(XiniModelQueries.HEADER, new FileKey(this.load.key(), file))
+                .moduleName();
+        return name == null ? null : name.toString();
+    }
+
+    /**
+     * Reports whether a file is a module, or none, under every condition.
+     *
+     * <p>Without a module {@code pub} means nothing, but a {@code #module} line in an inactive branch can give the file
+     * one with other symbols.
+     *
+     * @param file the file
+     * @return whether the load reads the file and its header names a module or holds no such line at all
+     */
+    boolean isModuleKnown(@NotNull final ResourceId file) {
+        final XiniDocument document = this.load.graph().find(file);
+        return document != null && (this.moduleName(file) != null || !document.text().contains("#module"));
+    }
+
+    /**
+     * Reports whether only its own file can use an item.
+     *
+     * @param item an item
+     * @return whether its declaration is read and no {@code pub} can count under any condition
+     */
+    boolean isPrivate(@NotNull final XiniSymbol.Item item) {
+        if (!this.isModuleKnown(item.file())) {
+            return false;
+        }
+        for (final ScriptItems.Declaration declaration : this.load.evaluator()
+                .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(this.load.key(), item.file())).declarations()) {
+            if (declaration.symbol().equals(item)) {
+                return !declaration.isPublic();
+            }
+        }
+        return false;
+    }
+
+    /**
      * Locates the name that the header of a file gives its module.
      *
      * @param file a file of the load

@@ -182,6 +182,33 @@ final class IncludingFilesTest {
     }
 
     @Test
+    @DisplayName("another checkout inside a workspace folder is not searched, the workspace folder itself is")
+    void otherCheckouts() throws IOException {
+        this.write(".git/HEAD", "ref: refs/heads/main\n");
+        this.write("src/top.xini", topAt("src"));
+        this.write("copies/one/.git", "gitdir: /elsewhere/one\n");
+        this.write("copies/one/top.xini", topAt("copies/one"));
+        this.write("copies/two/.git/HEAD", "ref: refs/heads/main\n");
+        this.write("copies/two/deep/top.xini", topAt("copies/two/deep"));
+
+        assertThat(this.find("base.xini")).containsExactly("complete", "src/top.xini");
+        assertThat(this.lines(this.files.find(this.path("base.xini"), List.of(),
+                List.of(this.folder, this.folder.resolve("copies/one")), Cancellation.none(), () -> false)))
+                .containsExactly("complete", "copies/one/top.xini", "src/top.xini");
+    }
+
+    @Test
+    @DisplayName("the checkout that holds the document is searched in a workspace of many")
+    void ownCheckout() throws IOException {
+        this.write("one/.git/HEAD", "ref: refs/heads/main\n");
+        this.write("one/src/top.xini", topAt("src"));
+        this.write("two/.git/HEAD", "ref: refs/heads/main\n");
+        this.write("two/top.xini", HEAD + "#include '../one/base.xini'\n");
+
+        assertThat(this.find("one/base.xini")).containsExactly("complete", "one/src/top.xini");
+    }
+
+    @Test
     @DisplayName("folders inside each other and repeated folders list a file once")
     void overlappingFolders() throws IOException {
         this.write("src/top.xini", topAt("src"));
@@ -255,7 +282,10 @@ final class IncludingFilesTest {
         Files.delete(this.folder.resolve("near.xini"));
         assertThat(this.unread()).isNull();
 
+        // a folder outside counts only when a file includes something in it
         Files.createSymbolicLink(this.folder.resolve("elsewhere"), outside);
+        assertThat(this.unread()).isNull();
+        this.write("user.xini", HEAD + "#include 'elsewhere/far.xini'\n");
         assertThat(this.unread()).isEqualTo(this.folder.resolve("elsewhere"));
     }
 

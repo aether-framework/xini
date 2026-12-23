@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -181,19 +182,57 @@ sealed interface NameTarget {
                     homes.add(declaration.resource());
                 }
             }
-            case final AliasTarget alias -> homes.add(alias.resource());
-            case final ItemTarget item -> homes.add(item.item().file());
-            case final QuantityTarget quantity -> homes.add(quantity.resource());
-            case final UnitTarget unit -> homes.add(unit.resource());
-            case final FieldTarget field -> homes.add(field.owner().file());
-            case final MethodTarget method -> homes.add(method.owner().file());
-            case final VariantTarget variant -> homes.add(variant.owner().file());
-            case final LocalTarget local -> homes.add(local.resource());
+            default -> homes.add(Objects.requireNonNull(home(target), "home"));
         }
         if (homes.isEmpty()) {
             homes.add(fallback);
         }
         return homes;
+    }
+
+    /**
+     * Returns the file that declares what a script or a unit names.
+     *
+     * @param target the target
+     * @return the file, or {@code null} for a key or section, which several files can declare
+     */
+    @Nullable
+    static ResourceId home(@NotNull final NameTarget target) {
+        return switch (target) {
+            case final AliasTarget alias -> alias.resource();
+            case final ItemTarget item -> item.item().file();
+            case final QuantityTarget quantity -> quantity.resource();
+            case final UnitTarget unit -> unit.resource();
+            case final FieldTarget field -> field.owner().file();
+            case final MethodTarget method -> method.owner().file();
+            case final VariantTarget variant -> variant.owner().file();
+            case final LocalTarget local -> local.resource();
+            case PathTarget _ -> null;
+        };
+    }
+
+    /**
+     * Returns the file that no use of a target can leave in a load.
+     *
+     * <p>Beside a target that never leaves its file this is the file of an item or quantity type without {@code pub}:
+     * no other file can name it. Its fields, variants, methods and units can still be used elsewhere, through a key.
+     *
+     * @param load a load that reads the declaring file
+     * @param target the target
+     * @return the file, or {@code null} when other files can use the name
+     */
+    @Nullable
+    static ResourceId onlyFile(@NotNull final NavigationLoad load, @NotNull final NameTarget target) {
+        final boolean hidden = switch (target) {
+            case final ItemTarget item -> load.isPrivate(item.item());
+            case final QuantityTarget quantity -> {
+                final QuantityDeclaration declaration = quantity.find(load);
+                yield declaration != null && !declaration.isPublic()
+                        && load.isModuleKnown(quantity.resource());
+            }
+            default -> false;
+        };
+        return hidden ? home(target) : target.onlyFile();
     }
 
     /**
