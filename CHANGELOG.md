@@ -17,6 +17,11 @@ change what is marked experimental; each such change is listed here with the ste
   those of the file and its modules included. A header offers the sections, and a key line the keys that the included
   files have in this section and your file does not set yet, with `override` where the language asks for it. Behind a
   number stand the units of the key's type. The documentation of a type or key is shown beside the list.
+- Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
+  `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
+  locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
+  type stands at the top of its group. A function writes its parentheses. A public name of an included file that you have
+  not imported stands last and adds its `use` line. A number gets the units of the expected type.
 - Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
   are not saved yet included.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares

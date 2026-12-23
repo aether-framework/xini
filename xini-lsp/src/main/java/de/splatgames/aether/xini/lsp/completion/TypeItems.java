@@ -224,13 +224,11 @@ final class TypeItems {
             if (declaration.isAccepted()
                     && (kind == ItemKind.STRUCT || kind == ItemKind.ENUM || kind == ItemKind.TYPE_ALIAS)) {
                 final String name = declaration.symbol().name().text();
-                if (name != null) {
-                    types.putIfAbsent(name, new Type(name, declaration.isPublic(), switch (kind) {
-                        case STRUCT -> CompletionKind.STRUCT;
-                        case ENUM -> CompletionKind.ENUM;
-                        default -> CompletionKind.CLASS;
-                    }, kind.phrase() + ' ' + name));
-                }
+                types.putIfAbsent(name, new Type(name, declaration.isPublic(), switch (kind) {
+                    case STRUCT -> CompletionKind.STRUCT;
+                    case ENUM -> CompletionKind.ENUM;
+                    default -> CompletionKind.CLASS;
+                }, kind.phrase() + ' ' + name));
             }
         }
         for (final QuantityDeclaration declaration : at.of(XiniModelQueries.QUANTITY_TYPES, file).declarations()) {
