@@ -112,13 +112,24 @@
             <li>The request takes <code>textDocument</code> with the <code>uri</code> of a file.</li>
             <li>The answer has one element in <code>keys</code> per key that overrides another entry or is
                 overridden. Each has a <code>name</code>, a <code>range</code>, and the locations
-                <code>overrides</code> and <code>overriddenBy</code>, the nearest first.</li>
+                <code>overrides</code> and <code>overriddenBy</code>.</li>
+            <li>The locations are ordered by including file and then by nearness to the key. Nearness is not compared
+                between including files.</li>
+            <li>In a XINI file a key that is written twice is an error, so the file is not listed for its own keys. At
+                the INI level the later line overrides the earlier one.</li>
             <li><code>complete</code> is <code>false</code> when the server stopped early, after about three seconds or at
                 one of its limits. What it lists is still correct.</li>
             <li>No value appears in an answer.</li>
         </list>
-        <p>Ask when a file is opened or saved and after a pause in typing, never for each key typed. After a change
-            the server loads every including file again. It finds files that are not open in the workspace folders.</p>
+        <p>The server finds files that are not open in the workspace folders. A client follows these rules:</p>
+        <list>
+            <li>Ask when a document is opened, after a pause in typing, and when another XINI file of the workspace
+                changes. Collect changes that follow one another closely. Never ask for each key typed.</li>
+            <li>While <code>complete</code> is <code>false</code>, ask again. The server keeps what it has read, so each
+                request gets further. Stop when the answers no longer grow, because a limit was reached.</li>
+            <li>When a request ends with an error, keep the last answer and ask again later. A change of any document
+                ends a running request with the error <code>ContentModified</code>.</li>
+        </list>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>

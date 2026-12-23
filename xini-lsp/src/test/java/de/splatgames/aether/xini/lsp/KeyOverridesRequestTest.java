@@ -36,6 +36,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -142,6 +144,47 @@ final class KeyOverridesRequestTest {
 
             assertThat(this.ask(client, "conf/mid.xini")).containsExactly("complete",
                     "x 2:0-1 | base.xini 1:0-1 | top%20one.xini 2:0-1");
+        }
+    }
+
+    @Test
+    @DisplayName("many folders with files of the same names each answer for their own")
+    void sameNames() throws IOException {
+        for (int index = 100; index < 180; index++) {
+            this.write("m" + index + "/base.xini", HEAD + "x = 1\n");
+            this.write("m" + index + "/app.xini", HEAD + "#include 'base.xini'\nx = 2\n");
+        }
+        try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+            client.open(this.uri("m165/base.xini"), "xini", HEAD + "x = 1\n");
+
+            assertThat(this.ask(client, "m165/base.xini")).containsExactly("complete",
+                    "x 1:0-1 |  | m165/app.xini 2:0-1");
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    @DisplayName("an include through a link reaches the file behind it, answered in the address of the editor")
+    void linkedFiles(@NotNull @TempDir final Path outside) throws IOException {
+        this.write("prod.xini", HEAD + "x = 1\n");
+        this.write("app.xini", HEAD + "#include 'cur.xini'\nx = 2\n");
+        Files.createSymbolicLink(this.folder.resolve("cur.xini"), this.folder.resolve("prod.xini"));
+        Files.createSymbolicLink(outside.resolve("ws"), this.folder);
+        final String linked = outside.resolve("ws/prod.xini").toUri().toString();
+        try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+            client.open(this.uri("prod.xini"), "xini", HEAD + "x = 1\n");
+            assertThat(this.ask(client, "prod.xini")).containsExactly("complete", "x 1:0-1 |  | app.xini 2:0-1");
+            client.open(this.uri("app.xini"), "xini", HEAD + "#include 'cur.xini'\nx = 2\n");
+            assertThat(this.ask(client, "app.xini")).containsExactly("complete", "x 2:0-1 | cur.xini 1:0-1 | ");
+
+            client.open(linked, "xini", HEAD + "x = 1\n");
+            final KeyOverridesCodec.Answer answer = KeyOverridesCodec.ANSWER.decode(
+                    client.request(METHOD, params(new LspTextDocumentIdentifier(linked))));
+            assertThat(answer.keys()).singleElement().satisfies(key -> {
+                assertThat(key.overrides()).isEmpty();
+                assertThat(key.overriddenBy()).singleElement()
+                        .satisfies(place -> assertThat(place.uri()).isEqualTo(this.uri("app.xini")));
+            });
         }
     }
 
