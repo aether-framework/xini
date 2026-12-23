@@ -235,10 +235,10 @@ final class DeclaredItems {
      */
     static void builtIn(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
                         @NotNull final BuiltinSignature signature, @NotNull final String written) {
-        items.add(caret.call(new ItemData(ItemData.Kind.BUILT_IN, null, signature.id()).addTo(
-                        CompletionItem.of(written, CompletionKind.FUNCTION).withDetail(CalleeSignatures.text(signature, Map.of()))),
-                        written,
-                !signature.parameters().isEmpty()), caret.fits(signature, Map.of()));
+        final CompletionItem item = new ItemData(ItemData.Kind.BUILT_IN, null, signature.id()).addTo(
+                CompletionItem.of(written, CompletionKind.FUNCTION)
+                        .withDetail(CalleeSignatures.text(signature, Map.of())));
+        items.add(caret.call(item, written, !signature.parameters().isEmpty()), caret.fits(signature, Map.of()));
     }
 
     /**
