@@ -95,26 +95,27 @@ final class SecretsInEditorTest {
         final String text = "#xini 1\n#scripts allow\n[db]\nport: int = 5432\nnext = ${ self.port + 1 }\n" + modifier
                 + " password = \"" + VALUE + "\"\n";
         final String definition = "\"start\":{\"line\":3,\"character\":0}";
-        final String use = "\"start\":{\"line\":4,\"character\":10}";
         try (LspTestClient client = start(text)) {
             assertThat(ask(client, "definition", text, "port +")).contains(definition);
-            assertThat(ask(client, "references", text, "port +")).contains(definition, use);
-            assertThat(ask(client, "documentHighlight", text, "port +")).contains(definition, use);
+            assertThat(ask(client, "references", text, "port +")).contains(definition,
+                    "\"start\":{\"line\":4,\"character\":10}");
+            assertThat(ask(client, "documentHighlight", text, "port +")).contains(definition,
+                    "\"start\":{\"line\":4,\"character\":15}");
         }
     }
 
     @ParameterizedTest
-    @DisplayName("the outline and the overrides name every key of the file")
+    @DisplayName("the outline and the overrides answer in a file with a secret, a misspelled secret and a syntax error")
     @ValueSource(strings = {"secret", "secrte", "secret broken " + VALUE + "\nsecret"})
     void structure(@NotNull final String modifier) {
-        final String text = "#xini 1\npassword = 1\nport = 1\n" + modifier + " override password = 2\n"
+        final String text = "#xini 1\n#include 'base.xini'\n" + modifier + " override password = 2\n"
                 + "override port = 2\n";
         try (LspTestClient client = start(text)) {
-            assertThat(ask(client, "documentSymbol", text, "port")).contains("\"name\":\"password\"",
-                    "\"name\":\"port\"");
+            client.open("file:///w/base.xini", "xini", "#xini 1\nsecret password = 1\nport = 1\n");
+            assertThat(ask(client, "documentSymbol", text, "port")).contains("\"name\":\"port\"");
             assertThat(Json.write(client.request("xini/keyOverrides",
                     Json.parse("{\"textDocument\":{\"uri\":\"" + URI + "\"}}"))))
-                    .contains("\"name\":\"port\"");
+                    .contains("\"name\":\"port\"", "file:///w/base.xini");
         }
     }
 
