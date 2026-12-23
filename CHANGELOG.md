@@ -44,8 +44,12 @@ change what is marked experimental; each such change is listed here with the ste
   inactive `#if` branch or behind an `#include` in one, nothing changes and the message names the place. Files are found
   by their `#include` lines, whatever they are called. Not searched are the folders `target`, `build`, `out` and
   `node_modules`, another Git checkout inside the workspace, and backups such as `base.xini.bak`: a file there that uses
-  the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either. Keys
-  and sections cannot be renamed yet.
+  the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either.
+- *Rename* also changes a key, a section or a function of a section, in every file of the workspace that writes or reads
+  it: overriding entries, headers, dotted keys and the paths in scripts. `self.has("port")` and a key in an INI file are
+  named and stop the rename. The new name may need quotes, as in `"max conn"`. Java code that reads the key by its name
+  is not found, and neither is a name that a script computes; the editor reminds you to change the application too.
+  `#define` symbols cannot be renamed yet.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE

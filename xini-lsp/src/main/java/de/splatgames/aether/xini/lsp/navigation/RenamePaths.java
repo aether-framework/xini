@@ -523,6 +523,11 @@ final class RenamePaths {
         private final SyntaxTree tree;
 
         /**
+         * Whether the scripts are taken apart, which a file that does not permit them prevents.
+         */
+        private final boolean structured;
+
+        /**
          * The headers in the order of the file.
          */
         @NotNull
@@ -553,6 +558,7 @@ final class RenamePaths {
             this.entries = RenamePaths.this.entries(file);
             this.items = read.load().evaluator().get(XiniModelQueries.ACTIVE_ITEMS, key);
             final SyntaxTree structured = read.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, key).tree();
+            this.structured = structured != null;
             this.tree = structured == null ? document.syntax() : structured;
         }
 
@@ -700,8 +706,11 @@ final class RenamePaths {
          */
         private void declared(@NotNull final List<SyntaxToken> names, @Nullable final XiniPath written,
                               final boolean known, final boolean local) {
-            for (final SyntaxToken name : names) {
-                this.seen.add(name.range().start());
+            if (known) {
+                // what the load does not know can be a broken line of another kind, such as a check
+                for (final SyntaxToken name : names) {
+                    this.seen.add(name.range().start());
+                }
             }
             final RenamePaths outer = RenamePaths.this;
             if (written == null || !known && !this.items.isEvaluated()) {
@@ -859,6 +868,10 @@ final class RenamePaths {
                 // the file asks for its scripts as text only, so no application runs them
                 return;
             }
+            if (!this.structured) {
+                this.denied();
+                return;
+            }
             for (final SyntaxNode node : this.tree.root().descendants()) {
                 this.poll();
                 final XiniKind kind = XiniKind.of(node.kind());
@@ -888,6 +901,23 @@ final class RenamePaths {
                 if (chain.path() == null ? outer.path.last().equals(text) || outer.fresh.last().equals(text)
                         : chain.path().equals(outer.path) || chain.path().equals(outer.fresh)) {
                     this.unknown(name.span(), text == null ? outer.path.last() : text);
+                }
+            }
+        }
+
+        /**
+         * Notes the names in scripts that the file does not permit: with the permission they can be paths.
+         */
+        private void denied() {
+            for (final SyntaxToken token : this.tree.root().descendantTokens()) {
+                this.poll();
+                if (COMMENTS.contains(token.kind()) || !ScriptSites.inScript(token.parent())) {
+                    continue;
+                }
+                for (final XiniPath wanted : List.of(RenamePaths.this.path, RenamePaths.this.fresh)) {
+                    if (holds(token.text(), wanted.last())) {
+                        this.unknown(token.span(), wanted.last());
+                    }
                 }
             }
         }

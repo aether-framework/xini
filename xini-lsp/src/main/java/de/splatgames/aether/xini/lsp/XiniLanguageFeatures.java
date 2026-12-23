@@ -64,9 +64,10 @@ import java.util.Objects;
  * member, and quantity types, key reads and script items by what they are.
  *
  * <h2>Rename</h2>
- * The names that a script declares or imports, its locals, quantity types and units are renamed in every open and
- * closed file that reads them. The changed files are loaded and compared before anything is written: a rename that
- * would change what a file means is refused, and the refusal names the place that is in the way.
+ * The names that a script declares or imports, its locals, quantity types, units, keys, sections and the functions of a
+ * section are renamed in every open and closed file that reads them. The changed files are loaded and compared before
+ * anything is written: a rename that would change what a file means is refused, and the refusal names the place that is
+ * in the way. An application that reads a key by its name is not found; the answer reminds of it.
  *
  * <h2>Completion</h2>
  * Completion suggests what may stand at the caret, also while the line does not parse: directives and their fixed

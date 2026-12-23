@@ -28,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -170,6 +171,44 @@ final class RenameKeyTest {
     void refuses(@NotNull final String before, @NotNull final String name, @NotNull final String reason) {
         try (RenameFixture files = RenameFixture.script(before.replace("\\n", "\n") + "\n")) {
             assertThat(files.refused(name)).isEqualTo(reason);
+        }
+    }
+
+    @Test
+    @DisplayName("a script that the file does not permit is named when it holds the old name")
+    void namesADeniedScript() {
+        for (final String head : List.of("#xini 1\n", "#xini 1\n#scripts deny\n")) {
+            try (RenameFixture files = RenameFixture.open("a.xini",
+                    head + "[server]\n^port = 1\nurl = ${ self.port }\n")) {
+                assertThat(files.refused("gate")).startsWith("`port` also stands here, and it is not known what it "
+                        + "names. @ a.xini:");
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a use at a syntax error changes too, or it is named and nothing changes")
+    @ValueSource(strings = {"url = ${ self.port + }", "[server.port\nx = 1", "url = ${ self.port", "port.x 1",
+            "url = ${ (self.port }", "url = ${ self port }", "url = ${ \"\\{self.port\" }", "[server.port.]\nx = 1",
+            "fn f() -> int = self.port +", "check high self.port > 0", "#if\nport = 2\n#endif", "override port 2"})
+    void neverLosesABrokenUse(@NotNull final String broken) {
+        final String text = "[server]\nport = 1\n" + broken + "\n";
+        try (RenameFixture files = RenameFixture.script(text.replace("port = 1", "^port = 1"))) {
+            if (files.rename("gate") instanceof RenameResult.Edits) {
+                assertThat(files.body("gate")).isEqualTo(text.replace("port", "gate"));
+            } else {
+                assertThat(files.refused("gate")).contains("port").contains(" @ a.xini:");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("every step up to a parent section and every spelling of a name is followed")
+    void followsParentsAndQuotes() {
+        try (RenameFixture files = RenameFixture.script("[a]\n^port = 1\n[a.b.c]\nx = ${ super.super.port }\n"
+                + "y = ${ root.a.\"port\" }\n[\"a\".port.z]\nw = 2\n")) {
+            assertThat(files.body("gate")).isEqualTo("[a]\ngate = 1\n[a.b.c]\nx = ${ super.super.gate }\n"
+                    + "y = ${ root.a.gate }\n[\"a\".gate.z]\nw = 2\n");
         }
     }
 

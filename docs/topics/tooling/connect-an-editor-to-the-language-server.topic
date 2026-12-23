@@ -132,6 +132,27 @@
             <li>A file at the INI level has no quick fixes.</li>
         </list>
     </chapter>
+    <chapter title="Rename a key or a section" id="rename">
+        <p>Rename changes a name in every file of the workspace that uses it, closed files included. This works for the
+            names in scripts, for units, and for keys, sections and the functions of a section. After renaming
+            <code>port</code> to <code>listen</code>, overriding entries and paths such as
+            <code>root.server.port</code> say <code>listen</code> too.</p>
+        <warning>
+            <p>Java code that reads a key by its name, as in <code>config.getInt("server.port")</code>, is not found.
+                Change it yourself, together with the records and schemas that name the key.</p>
+        </warning>
+        <p>These rules decide what changes:</p>
+        <list>
+            <li>The caret decides which part of a path changes. In <code>[server.tls]</code>, a rename at
+                <code>server</code> changes that section and everything in it.</li>
+            <li>When one place cannot be changed, nothing is, and the message names the place. Such a place is the same
+                key in an INI file or in an inactive <code>#if</code> branch, or a text such as
+                <code>root.server.has("port")</code>.</li>
+            <li>A name that a script computes, as in <code>root.server.has(name)</code>, is not found. The keys of a
+                <code>Map</code> are data and stay as they are.</li>
+            <li>A name of more than one word needs quotes, as in <code>"max conn"</code>.</li>
+        </list>
+    </chapter>
     <chapter title="Show the overrides of a key" id="overrides">
         <p>The Language Server Protocol has no request for this, so the server adds <code>xini/keyOverrides</code>.
             It is there when the answer to <code>initialize</code> holds
@@ -163,7 +184,7 @@
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
             <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
-            <li>Rename of keys, sections and <code>#define</code> symbols</li>
+            <li>Rename of <code>#define</code> symbols</li>
             <li>Inlay hints</li>
             <li>Semantic color deltas; the server sends every color again</li>
         </list>
