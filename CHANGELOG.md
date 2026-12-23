@@ -46,8 +46,8 @@ change what is marked experimental; each such change is listed here with the ste
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
   and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
   stay in the comment.
-- IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Colours, problems and
-  navigation still come from the language server.
+- IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
+  still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole
   function, key or section, and then takes the comments above it. It works before the language server has started.
 - *Move Statement Up* and *Move Statement Down* in IntelliJ IDEA move a whole key, section, function or statement with
@@ -58,6 +58,8 @@ change what is marked experimental; each such change is listed here with the ste
   started, and files of the XINI library have them too.
 - Functions and types in scripts fold in IntelliJ IDEA too, and a folded part keeps its first line.
 - IntelliJ IDEA highlights the name at the caret wherever the file uses it.
+- IntelliJ IDEA colours keys, sections, values, comments and keywords as soon as a file opens and while you type, also
+  without the language server. The server adds the colours of names in scripts, types and units.
 
 📝 **Language**
 

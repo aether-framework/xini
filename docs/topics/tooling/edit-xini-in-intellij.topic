@@ -70,6 +70,8 @@
         <p>The server checks each file as the Java library does and runs no script. The table of
             <a href="connect-an-editor-to-the-language-server.topic" anchor="features">what the server offers</a>
             lists every feature. Reformat code formats the whole file or a selection.</p>
+        <p>Keys, sections, values, comments and keywords have their colors as soon as a file opens and while you type.
+            The server adds the colors of names in scripts, types and units a moment later.</p>
         <p>The <control>Structure</control> tool window lists sections, keys, units and the functions and types in
             scripts. A key or section in an <code>#if</code> group shows the condition in gray behind its name, also
             when the condition does not hold. The breadcrumbs show the path to the caret, and the headers of the section and
