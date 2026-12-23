@@ -259,6 +259,32 @@ public final class IncludingFiles {
     }
 
     /**
+     * Returns the path of an include line without its quotes and escapes.
+     *
+     * @param include the include line
+     * @return the path as the file means it, or {@code null} when the line has none that can be read
+     * @throws NullPointerException if {@code include} is {@code null}
+     */
+    @Nullable
+    public static String writtenPath(@NotNull final IncludeDirectiveView include) {
+        final SyntaxToken path = Objects.requireNonNull(include, "include").path();
+        return path == null ? null : StringLiterals.decode(path.kind().equals(XiniKind.STRING.kind())
+                ? StringValueView.Form.STRING : StringValueView.Form.RAW_STRING, path.text()).value();
+    }
+
+    /**
+     * Returns whether a file name has one of the two extensions of a configuration file.
+     *
+     * @param name a file name
+     * @return whether it ends with {@code .xini} or {@code .ini}, in upper or lower case
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    public static boolean isConfigurationName(@NotNull final String name) {
+        final String lower = folded(Objects.requireNonNull(name, "name"));
+        return lower.endsWith(".xini") || lower.endsWith(".ini");
+    }
+
+    /**
      * Returns the file name that an include line ends with.
      *
      * @param include the include line
@@ -266,12 +292,7 @@ public final class IncludingFiles {
      */
     @Nullable
     private static String includedName(@NotNull final IncludeDirectiveView include) {
-        final SyntaxToken path = include.path();
-        if (path == null) {
-            return null;
-        }
-        final String written = StringLiterals.decode(path.kind().equals(XiniKind.STRING.kind())
-                ? StringValueView.Form.STRING : StringValueView.Form.RAW_STRING, path.text()).value();
+        final String written = writtenPath(include);
         if (written == null) {
             return null;
         }
@@ -550,8 +571,7 @@ public final class IncludingFiles {
             if (!this.goesOn()) {
                 return FileVisitResult.TERMINATE;
             }
-            final String name = folded(String.valueOf(file.getFileName()));
-            if (!attributes.isRegularFile() || !name.endsWith(".xini") && !name.endsWith(".ini")
+            if (!attributes.isRegularFile() || !isConfigurationName(String.valueOf(file.getFileName()))
                     || this.seen.containsKey(file)) {
                 return FileVisitResult.CONTINUE;
             }

@@ -15,6 +15,8 @@ change what is marked experimental; each such change is listed here with the ste
 - Completion suggests what may stand at the caret while you type: directives and the words after `#xini` and
   `#scripts`, the symbols of a condition with their origin, modifiers, `true` and `false` for a `bool`, and types,
   those of the file and its modules included. The documentation of a type is shown beside the list.
+- Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
+  are not saved yet included.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.
