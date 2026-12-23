@@ -52,7 +52,8 @@ change what is marked experimental; each such change is listed here with the ste
   function, key or section, and then takes the comments above it. It works before the language server has started.
 - *Move Statement Up* and *Move Statement Down* in IntelliJ IDEA move a whole key, section, function or statement with
   its comments and attributes. Nothing happens where the move would change what the file means, so a key never leaves
-  its section; *Move Line Up* and *Move Line Down* still take a line over a header.
+  its section; *Move Line Up* and *Move Line Down* still take a line over a header. A blank line moves past the whole
+  declaration beside it, and several carets move as one block or not at all.
 
 📝 **Language**
 
