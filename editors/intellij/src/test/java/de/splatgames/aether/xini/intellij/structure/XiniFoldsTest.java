@@ -85,6 +85,44 @@ class XiniFoldsTest {
     }
 
     @Test
+    @DisplayName("the blocks in a function fold as in Java, and so does a match")
+    void blocksInFunctions() {
+        final String text = """
+                fn f() {
+                  if a {
+                    1
+                  } else {
+                    2
+                  }
+                  for x in y {
+                    x
+                  }
+                  while a {
+                    1
+                  }
+                  loop {
+                    break;
+                  }
+                  match x {
+                    1 => {
+                      2
+                    }
+                    _ => 3,
+                  }
+                  let g = |n| {
+                    n
+                  };
+                }
+                """;
+        assertEquals(List.of("fn f() {...}", "  if a {...}", "  } else {...}", "  for x in y {...}",
+                        "  while a {...}", "  loop {...}", "  match x {...}", "    1 => {...}", "  let g = |n| {...}"),
+                XiniFolds.of(platform.file("a.xini", text), text).stream()
+                        .map((@NotNull final XiniFolds.Fold fold) -> text.substring(
+                                text.lastIndexOf('\n', fold.start()) + 1, fold.start()) + fold.placeholder())
+                        .toList());
+    }
+
+    @Test
     @DisplayName("a value keeps its key and its brackets")
     void values() {
         assertEquals(List.of("a = [...]\n"), folded("a = [\n 1,\n 2\n]\n"));
@@ -166,8 +204,8 @@ class XiniFoldsTest {
             }
         }
         assertEquals(EnumSet.of(XiniKind.SECTION, XiniKind.IF_BRANCH, XiniKind.ELIF_BRANCH, XiniKind.ELSE_BRANCH,
-                XiniKind.UNIT_DECLARATION, XiniKind.SCRIPT_BLOCK, XiniKind.FN_ITEM, XiniKind.CHECK_ITEM,
-                XiniKind.COMPUTED_VALUE, XiniKind.FN_DECL, XiniKind.ENUM_DECL, XiniKind.IMPL_DECL, XiniKind.HEADER,
+                XiniKind.UNIT_DECLARATION, XiniKind.SCRIPT_BLOCK, XiniKind.BLOCK_EXPR, XiniKind.MATCH_EXPR,
+                XiniKind.COMPUTED_VALUE, XiniKind.ENUM_DECL, XiniKind.IMPL_DECL, XiniKind.HEADER,
                 XiniKind.INCLUDE_DIRECTIVE, XiniKind.REGION_DIRECTIVE, XiniKind.LIST_VALUE, XiniKind.MAP_VALUE), kinds);
     }
 

@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.intellij.moving;
 
+import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiFile;
 import de.splatgames.aether.xini.intellij.lang.PlatformProject;
 import org.jetbrains.annotations.NotNull;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -139,6 +141,49 @@ class XiniMoveTest {
         assertEquals("STAY", down(a + "\n" + b.replace("[b]", "|[b]")));
         assertEquals("STAY", down("|[a]\nx = 1\n"));
         assertEquals("STAY", up("k = 1\n\n|[a]\nx = 1\n"));
+    }
+
+    @Test
+    @DisplayName("a comment above a header with modifiers belongs to that section")
+    void sectionsWithModifiers() {
+        final String head = "#xini 1.1\n\n";
+        final String a = "[a]\nx = 1\n";
+        final String b = "[b]\nz = 1\n";
+        final String d = "/// About d.\nopen [d]\ny = 2\n";
+
+        assertEquals(head + b + "\n" + a + "\n" + d, up(head + a + "\n" + b.replace("[b]", "|[b]") + "\n" + d));
+        assertEquals(head + d + "\n" + b, down(head + b.replace("[b]", "|[b]") + "\n" + d));
+        assertEquals(head + d + "\n" + b, up(head + b + "\n" + d.replace("[d]", "|[d]")));
+    }
+
+    @Test
+    @DisplayName("a blank line jumps over the whole unit beside it")
+    void blankJumps() {
+        final String block = "t = \"\"\"\n  x\n  \"\"\"\n";
+        final String port = "; doc\nport = 8080\n";
+
+        assertEquals("a = 1\n" + block + "\n", down("a = 1\n|\n" + block));
+        assertEquals("\n" + port + "b = 1\n", up(port + "|\nb = 1\n"));
+        assertEquals("a = 1\nb = 2\n\n\n", down("a = 1\n|\n\nb = 2\n"));
+        assertEquals("[s]\na = 1\n\nb = 2\n", down("[s]\n|\na = 1\nb = 2\n"));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("a blank line stays where a move would join a comment, leave its unit or enter a value")
+    @ValueSource(strings = {"; note\n|\na = 1\n", "a = [\n  1,\n|\n  2\n]\n", "a = 1\n|", "a = 1\n\n|\n",
+            "#xini 1.1\n\nscript {\n    fn f() -> int {\n        1\n|\n    }\n}\n", "", "|\n",
+            "a = [1,\n|\nb = 2\n"})
+    void blankStays(final String text) {
+        final String marked = text.contains("|") ? text : "|" + text;
+
+        assertEquals("STAY", down(marked));
+    }
+
+    @Test
+    @DisplayName("a blank line does not go above the version line, nor join a comment from below")
+    void blankStaysUp() {
+        assertEquals("STAY", up("#xini 1\n|\na = 1\n"));
+        assertEquals("STAY", up("; note\n|\na = 1\n"));
     }
 
     @Test
@@ -269,13 +314,13 @@ class XiniMoveTest {
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
-    @DisplayName("on blank lines and beside errors the platform moves the line")
-    @ValueSource(strings = {"a = 1\n|\nb = 2\n", "", "|\n", "|a = [1,\nb = 2\n", "a = 1\n|b = [2\n",
+    @DisplayName("beside errors the platform moves the line")
+    @ValueSource(strings = {"|a = [1,\nb = 2\n", "a = 1\n|b = [2\n",
             "|a = \"x\nb = 2\n", "#xini 1.1\n\nscript {\n    |fn f() {\n        let x = 1;\n",
-            "|a = 1\n]\nb = 2\n", "a = 1\n|",
+            "|a = 1\n]\nb = 2\n",
             "|a = \"\"\"\nb = 2\n", "#xini 1.1\n\nscript {\n    |let a = 1; /* x\n}\n"})
     void lines(final String text) {
-        assertEquals("LINES", down(text.contains("|") ? text : "|"));
+        assertEquals("LINES", down(text));
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
@@ -334,7 +379,7 @@ class XiniMoveTest {
         assertNotNull(file.findElementAt(caret));
         final long start = System.nanoTime();
         for (int move = 0; move < 200; move++) {
-            XiniMove.plan(file, text, caret, caret, true);
+            XiniMove.plan(file, text, List.of(TextRange.from(caret, 0)), true);
         }
         return System.nanoTime() - start;
     }
@@ -374,7 +419,8 @@ class XiniMoveTest {
         final int start = marked.indexOf('|');
         final int last = marked.lastIndexOf('|');
         final PsiFile file = platform.file("a.xini", text);
-        return switch (XiniMove.plan(file, text, start, last == start ? start : last - 1, down)) {
+        final TextRange selection = new TextRange(start, last == start ? start : last - 1);
+        return switch (XiniMove.plan(file, text, List.of(selection), down)) {
             case XiniMove.Swap swap -> Moves.apply(text, swap);
             case XiniMove.Stay _ -> "STAY";
             case XiniMove.Lines _ -> "LINES";

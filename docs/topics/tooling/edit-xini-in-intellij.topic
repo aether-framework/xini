@@ -76,7 +76,7 @@
             scripts. A key or section in an <code>#if</code> group shows the condition in gray behind its name, also
             when the condition does not hold. The breadcrumbs show the path to the caret, and the headers of the section and
             the function you scroll through stay at the top of the editor.</p>
-        <p>Sections, scripts with their functions and types, values over several lines, <code>#if</code> branches and
+        <p>Sections, scripts with their functions, their blocks and their types, values over several lines, <code>#if</code> branches and
             runs of includes fold. <code>#region</code> folds too, but does not appear in the structure.</p>
         <p>The IDE can show the <code>///</code> comments in scripts as formatted text, as it does for Java. In a file
             with <code>#xini 1.1</code>, this covers every
@@ -92,8 +92,10 @@
         <p><shortcut>Ctrl+Shift+Down</shortcut> and <shortcut>Ctrl+Shift+Up</shortcut> move the key, section, function or
             statement at the caret past its neighbour, together with its comments and attributes. At the end of a
             section a key stays where it is, because it would get another path in the next one. To move it there, use
-            <shortcut>Shift+Alt+Down</shortcut>, which moves the line without looking at sections. In a part of the file
-            with a syntax error, both move the line.</p>
+            <shortcut>Shift+Alt+Down</shortcut>, which moves the line without looking at sections. A blank line moves past
+            the whole key or section beside it, unless that would separate a comment from what it describes. Several
+            carets move as one block, or nothing happens. In a part of the file with a syntax error, both move the
+            line.</p>
         <p>Typing works as in Java. <control>Comment with Line Comment</control> writes <code>;</code> in data and
             <code>//</code> in a script, and <control>Comment with Block Comment</control> works in scripts only. Brackets and
             quotes close themselves, and a third quote opens a text block. Enter between two brackets indents the new

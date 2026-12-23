@@ -95,6 +95,16 @@ class XiniOutlineNamesTest {
     }
 
     @Test
+    @DisplayName("the conditions around the innermost one stand before it, shortened")
+    void outerConditions() {
+        final PsiFile file = platform.file("a.xini",
+                "#if " + "A".repeat(80) + "\n#if B\n#if C\nk = 1\n#endif\n#endif\n#endif\n");
+        final PsiElement key = XiniOutlineTree.children(file).getFirst();
+
+        assertEquals("#if " + "A".repeat(26) + "... \u203a #if C", XiniOutlineNames.condition(key));
+    }
+
+    @Test
     @DisplayName("the caret goes to the name, not to a modifier or an attribute before it")
     void offsets() {
         assertEquals(7, XiniOutlineNames.offset(XiniOutlineTree.children(

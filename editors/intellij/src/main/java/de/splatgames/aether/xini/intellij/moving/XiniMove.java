@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.intellij.moving;
 
 import com.intellij.lang.ASTNode;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -25,12 +26,15 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Decides what <em>Move Statement Up</em> and <em>Move Statement Down</em> do at a place of a XINI file.
  *
  * <p>A unit changes places with its neighbour in the same container. It stays where a move would change what the file
  * means as data: a key never leaves its section, and two parts with the same key, a definition or half a region never
- * pass each other.
+ * pass each other. A blank line passes a whole unit or nothing.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -47,25 +51,55 @@ final class XiniMove {
     /**
      * Decides about one move.
      *
+     * <p>Several selections move together as one block when the units they touch are the same or neighbours in one
+     * container; otherwise nothing happens.
+     *
      * @param file XINI file with a tree that fits the text
      * @param text text of the file
-     * @param selectionStart start of the selection, or the caret
-     * @param selectionEnd end of the selection, or the caret; at the start of a line, that line is not meant
+     * @param selections the selection of each caret, empty at the caret, in the order of the carets and at least one;
+     *                   a selection that ends at the start of a line does not mean that line
      * @param down whether to move down instead of up
      * @return what happens
      */
     @NotNull
-    static Plan plan(@NotNull final PsiFile file, @NotNull final CharSequence text, final int selectionStart,
-                     final int selectionEnd, final boolean down) {
-        final int start = StringUtil.lastIndexOf(text, '\n', 0, selectionStart) + 1;
-        final int inside = selectionEnd > selectionStart && text.charAt(selectionEnd - 1) == '\n'
-                ? selectionEnd - 1 : selectionEnd;
-        final int lineEnd = StringUtil.indexOf(text, '\n', inside);
-        final int end = lineEnd < 0 ? text.length() : lineEnd;
-        final ASTNode firstLeaf = visibleLeaf(file, start, end, true);
-        final ASTNode lastLeaf = visibleLeaf(file, start, end, false);
-        if (firstLeaf == null || lastLeaf == null || isBroken(firstLeaf) || isBroken(lastLeaf)) {
-            return Lines.INSTANCE;
+    static Plan plan(@NotNull final PsiFile file, @NotNull final CharSequence text,
+                     @NotNull final List<TextRange> selections, final boolean down) {
+        final List<Span> spans = new ArrayList<>();
+        for (final TextRange selection : selections) {
+            ProgressManager.checkCanceled();
+            final int start = StringUtil.lastIndexOf(text, '\n', 0, selection.getStartOffset()) + 1;
+            final int inside = !selection.isEmpty() && text.charAt(selection.getEndOffset() - 1) == '\n'
+                    ? selection.getEndOffset() - 1 : selection.getEndOffset();
+            final int lineEnd = StringUtil.indexOf(text, '\n', inside);
+            final int end = lineEnd < 0 ? text.length() : lineEnd;
+            final ASTNode firstLeaf = visibleLeaf(file, start, end, true);
+            final ASTNode lastLeaf = visibleLeaf(file, start, end, false);
+            if (firstLeaf == null || lastLeaf == null) {
+                return selections.size() == 1 ? planBlank(file, text, start, end, down) : Stay.INSTANCE;
+            }
+            final Span span = span(firstLeaf, lastLeaf);
+            if (span != null) {
+                spans.add(span);
+            }
+        }
+        if (spans.size() < selections.size()) {
+            return spans.isEmpty() ? Lines.INSTANCE : Stay.INSTANCE;
+        }
+        final Span block = joined(spans);
+        return block == null ? Stay.INSTANCE : plan(text, block.first(), block.last(), down);
+    }
+
+    /**
+     * Returns the units from one leaf to another, both in the same container.
+     *
+     * @param firstLeaf first leaf that is meant
+     * @param lastLeaf last leaf that is meant
+     * @return the units, or {@code null} where the platform has to move lines
+     */
+    @Nullable
+    private static Span span(@NotNull final ASTNode firstLeaf, @NotNull final ASTNode lastLeaf) {
+        if (isBroken(firstLeaf) || isBroken(lastLeaf)) {
+            return null;
         }
         XiniUnit first = XiniUnit.at(firstLeaf);
         XiniUnit last = XiniUnit.at(lastLeaf);
@@ -76,7 +110,84 @@ final class XiniMove {
                 last = XiniUnit.above(last.container());
             }
         }
-        return first == null || last == null ? Lines.INSTANCE : plan(text, first, last, down);
+        return first == null || last == null ? null : new Span(first, last);
+    }
+
+    /**
+     * Returns the one block that several spans make up.
+     *
+     * @param spans spans in the order of the file, at least one
+     * @return the block, or {@code null} when they are in different containers or code stands between them
+     */
+    @Nullable
+    private static Span joined(@NotNull final List<Span> spans) {
+        Span block = spans.getFirst();
+        for (final Span span : spans.subList(1, spans.size())) {
+            ProgressManager.checkCanceled();
+            if (span.first().container() != block.first().container()) {
+                return null;
+            }
+            if (span.first().first().getStartOffset() >= block.last().end()) {
+                final XiniUnit next = block.last().neighbour(true);
+                if (next == null || next.first() != span.first().first()) {
+                    return null;
+                }
+            }
+            if (span.last().end() > block.last().end()) {
+                block = new Span(block.first(), span.last());
+            }
+        }
+        return block;
+    }
+
+    /**
+     * Decides about the move of blank lines.
+     *
+     * <p>Blank lines pass the whole unit beside them. They stay where that unit holds them, where a comment would
+     * start or stop to belong to a declaration, and at the edges of the file.
+     *
+     * @param file file with the lines
+     * @param text text of the file
+     * @param start start of the first blank line
+     * @param end end of the last blank line, at its line break
+     * @param down whether to move down
+     * @return a swap, or {@link Stay}
+     */
+    @NotNull
+    private static Plan planBlank(@NotNull final PsiFile file, @NotNull final CharSequence text, final int start,
+                                  final int end, final boolean down) {
+        final PsiElement blank = end >= text.length() ? null : file.findElementAt(start);
+        if (blank == null) {
+            return Stay.INSTANCE;
+        }
+        final ASTNode above = XiniNodes.visible(blank.getNode(), false);
+        final ASTNode below = XiniNodes.visible(blank.getNode(), true);
+        final ASTNode near = down ? below : above;
+        final XiniUnit unit = near == null || above != null && isBroken(above) || below != null && isBroken(below)
+                ? null : XiniUnit.at(near);
+        if (unit == null || (down ? unit.first().getStartOffset() <= end : unit.end() > start)
+                || XiniContents.of(unit.first(), unit.end()).broken()
+                // A file has to begin with its version line, if it has one.
+                || !down && unit.node() != null && XiniNodes.kindOf(unit.node()) == XiniKind.HEADER
+                // Behind a last line without a break, the blank line would be that break and so be gone.
+                || down && unit.end() == text.length()) {
+            return Stay.INSTANCE;
+        }
+        final ASTNode upper = down ? above : unit.last();
+        final ASTNode lower = down ? unit.first() : below;
+        final boolean meet = upper != null && lower != null && (down
+                ? line(text, upper.getStartOffset() + upper.getTextLength()) == line(text, start) - 1
+                : line(text, lower.getStartOffset()) == line(text, end) + 1);
+        if (meet && XiniNodes.isComment(upper) && XiniNodes.kindOf(upper) != XiniKind.INNER_DOC_LINE
+                && XiniNodes.startsLine(upper)) {
+            return Stay.INSTANCE;
+        }
+        final int blankLine = line(text, start);
+        final int blankEnd = line(text, end) + 1;
+        final int unitLine = line(text, unit.first().getStartOffset());
+        final int unitEnd = line(text, unit.end()) + 1;
+        return down ? new Swap(blankLine, blankEnd, unitLine, unitEnd)
+                : new Swap(unitLine, unitEnd, blankLine, blankEnd);
     }
 
     /**
@@ -269,6 +380,17 @@ final class XiniMove {
      */
     private static int line(@NotNull final CharSequence text, final int offset) {
         return StringUtil.countChars(text, '\n', 0, offset, false);
+    }
+
+    /**
+     * Units that stand one behind the other in one container.
+     *
+     * @param first first unit
+     * @param last last unit, which may be the first
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Span(@NotNull XiniUnit first, @NotNull XiniUnit last) {
     }
 
     /**

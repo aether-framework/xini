@@ -52,14 +52,18 @@ change what is marked experimental; each such change is listed here with the ste
   function, key or section, and then takes the comments above it. It works before the language server has started.
 - *Move Statement Up* and *Move Statement Down* in IntelliJ IDEA move a whole key, section, function or statement with
   its comments and attributes. Nothing happens where the move would change what the file means, so a key never leaves
-  its section; *Move Line Up* and *Move Line Down* still take a line over a header.
+  its section; *Move Line Up* and *Move Line Down* still take a line over a header. A blank line moves past the whole
+  declaration beside it, and several carets move as one block or not at all.
 - The structure view, the breadcrumbs and the sticky lines in IntelliJ IDEA show the functions and types in scripts, and
   the condition of an `#if` branch in grey behind what stands in it. They are there before the language server has
   started, and files of the XINI library have them too.
-- Functions and types in scripts fold in IntelliJ IDEA too, and a folded part keeps its first line.
+- Functions, types and the blocks in functions fold in IntelliJ IDEA too, and a folded function or type keeps its first
+  line.
 - IntelliJ IDEA highlights the name at the caret wherever the file uses it.
 - IntelliJ IDEA colours keys, sections, values, comments and keywords as soon as a file opens and while you type, also
   without the language server. The server adds the colours of names in scripts, types and units.
+- Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
+  name them and where conditions test them.
 
 📝 **Language**
 

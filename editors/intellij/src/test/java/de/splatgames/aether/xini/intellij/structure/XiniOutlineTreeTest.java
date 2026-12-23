@@ -117,7 +117,7 @@ class XiniOutlineTreeTest {
     @DisplayName("branches are no level of their own, and a declaration in one carries its directive")
     void branches() {
         assertEquals(List.of("url (#if DEV)", "url (#elif TEST)", "url (#else)", "db", " a (#if DEV)",
-                " b (#if X && Y)", " c"), outline("""
+                " b (#if DEV \u203a #if X && Y)", " c"), outline("""
                 #if DEV
                 url = 1
                 #elif TEST
@@ -133,6 +133,27 @@ class XiniOutlineTreeTest {
                 #endif
                 #endif
                 c = 3
+                """));
+    }
+
+    @Test
+    @DisplayName("a function inside a function is listed below it")
+    void functionsInFunctions() {
+        assertEquals(List.of("outer()", " inner(a: int)", "  deepest()", "script", " o()", "  i()"), outline("""
+                fn outer() {
+                  fn inner(a: int) -> int {
+                    if a > 0 {
+                      fn deepest() { 1 }
+                    }
+                    a
+                  }
+                  inner(1)
+                }
+                script {
+                  pub fn o() {
+                    fn i() { 1 }
+                  }
+                }
                 """));
     }
 

@@ -68,6 +68,13 @@ record XiniUnit(@NotNull ASTNode container, @Nullable ASTNode node, @NotNull AST
             XiniKind.SECTION_HEADER, XiniKind.IF_DIRECTIVE, XiniKind.ELIF_DIRECTIVE, XiniKind.ELSE_DIRECTIVE));
 
     /**
+     * Directives that end a branch of a condition. A comment before one of them stays with what is in the branch.
+     */
+    @NotNull
+    private static final @Unmodifiable Set<XiniKind> BRANCH_ENDS = Collections.unmodifiableSet(EnumSet.of(
+            XiniKind.ELIF_DIRECTIVE, XiniKind.ELSE_DIRECTIVE, XiniKind.ENDIF_DIRECTIVE));
+
+    /**
      * Returns the smallest unit with a leaf.
      *
      * @param leaf leaf that is not blank
@@ -296,7 +303,8 @@ record XiniUnit(@NotNull ASTNode container, @Nullable ASTNode node, @NotNull AST
             ProgressManager.checkCanceled();
             final XiniComments.Run run = XiniComments.around(leaf);
             leaf = XiniNodes.visible(run.last(), true);
-            if (leaf != null && XiniNodes.kindOf(leaf.getTreeParent()) == XiniKind.SECTION_HEADER
+            // Comments that touch what follows belong to it, except before the end of the branch around the section.
+            if (leaf != null && !BRANCH_ENDS.contains(XiniNodes.kindOf(leaf.getTreeParent()))
                     && XiniComments.first(leaf, false) == run.first()) {
                 break;
             }

@@ -43,8 +43,8 @@ import java.util.regex.Pattern;
  *   <li>A number with letters behind it may be an amount of a unit or a plain text, which only the type decides.
  * </ul>
  *
- * <p>The names and amounts get the kind of a name, {@link XiniKind#IDENT}. The lexer looks at the same line only, so the
- * platform may start at the same tokens as before.
+ * <p>The names and amounts get the kind of a name, {@link XiniKind#IDENT}. The lexer looks at the same line only, so
+ * the platform may start at the same tokens as before.
  *
  * @author Erik Pförtner
  * @since 0.2.0

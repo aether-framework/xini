@@ -25,6 +25,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.StringJoiner;
 
 /**
@@ -41,6 +43,12 @@ final class XiniOutlineNames {
      * Largest number of characters of a condition; a longer one ends in three dots.
      */
     private static final int CONDITION_LENGTH = 60;
+
+    /**
+     * Stands between the conditions of nested branches, the outer one first.
+     */
+    @NotNull
+    private static final String NESTING = " \u203a ";
 
     /**
      * Prevents instances of a class with static members only.
@@ -77,27 +85,46 @@ final class XiniOutlineNames {
     }
 
     /**
+     * Reports whether {@link #of(PsiElement)} has a name for an element, without building it. The editor asks this for
+     * every element of a file when it collects its sticky lines.
+     *
+     * @param element element of any file
+     * @return {@code true} for a section, a script block and every other declaration that has a name
+     */
+    static boolean isNamed(@NotNull final PsiElement element) {
+        final ASTNode node = element.getNode();
+        final XiniKind kind = node == null ? null : XiniNodes.kindOf(node);
+        return kind != null && (kind == XiniKind.SCRIPT_BLOCK || kind == XiniKind.SECTION
+                || textOf(nameNode(node, kind), 1) != null);
+    }
+
+    /**
      * Returns the directive of the branch a declaration stands in.
      *
      * @param element element of the outline
-     * @return the innermost directive between the declaration and the one around it, such as {@code #if DEV}, or
+     * @return the directive between the declaration and the one around it, such as {@code #if DEV}; of nested ones
+     *         the outer ones, shortened together, then the innermost one, as in {@code #if DEV › #if TEST}; or
      *         {@code null} when there is none
      */
     @Nullable
     static String condition(@NotNull final PsiElement element) {
         final ASTNode node = element.getNode();
         ASTNode at = node == null ? null : node.getTreeParent();
+        final List<String> directives = new ArrayList<>();
         while (at != null) {
             final String directive = directive(at);
             if (directive != null) {
-                return directive;
-            }
-            if (XiniNodes.kindOf(at) != XiniKind.CONDITIONAL_GROUP) {
-                return null;
+                directives.addFirst(directive);
+            } else if (XiniNodes.kindOf(at) != XiniKind.CONDITIONAL_GROUP) {
+                break;
             }
             at = at.getTreeParent();
         }
-        return null;
+        if (directives.size() < 2) {
+            return directives.isEmpty() ? null : directives.getFirst();
+        }
+        final String outer = String.join(NESTING, directives.subList(0, directives.size() - 1));
+        return shortened(outer, CONDITION_LENGTH / 2) + NESTING + directives.getLast();
     }
 
     /**
@@ -116,11 +143,22 @@ final class XiniOutlineNames {
             default -> null;
         };
         final String text = textOf(directive);
-        if (text == null || text.length() <= CONDITION_LENGTH) {
+        return text == null ? null : shortened(text, CONDITION_LENGTH);
+    }
+
+    /**
+     * Cuts a long text without splitting a character.
+     *
+     * @param text text to cut
+     * @param length number of characters that stay
+     * @return the text, or its start followed by three dots
+     */
+    @NotNull
+    private static String shortened(@NotNull final String text, final int length) {
+        if (text.length() <= length) {
             return text;
         }
-        final int end = Character.isHighSurrogate(text.charAt(CONDITION_LENGTH - 1))
-                ? CONDITION_LENGTH - 1 : CONDITION_LENGTH;
+        final int end = Character.isHighSurrogate(text.charAt(length - 1)) ? length - 1 : length;
         return text.substring(0, end) + "...";
     }
 
@@ -241,6 +279,18 @@ final class XiniOutlineNames {
      */
     @Nullable
     private static String textOf(@Nullable final ASTNode node) {
+        return textOf(node, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Reads the start of a node on one line, as {@link #textOf(ASTNode)} does.
+     *
+     * @param node node to read, or {@code null}
+     * @param length number of characters after which no further token is read
+     * @return the text, or {@code null} when nothing is left
+     */
+    @Nullable
+    private static String textOf(@Nullable final ASTNode node, final int length) {
         if (node == null) {
             return null;
         }
@@ -249,7 +299,7 @@ final class XiniOutlineNames {
         final boolean path = kind == XiniKind.SECTION_PATH || kind == XiniKind.KEY_PATH;
         boolean gap = false;
         ASTNode at = node;
-        while (at != null) {
+        while (at != null && text.length() < length) {
             if (XiniNodes.isBlank(at) || XiniNodes.isComment(at)
                     || !path && XiniNodes.kindOf(at) == XiniKind.ERROR) {
                 gap = true;

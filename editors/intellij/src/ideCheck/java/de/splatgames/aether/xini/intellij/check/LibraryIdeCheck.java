@@ -370,11 +370,14 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkSelecting(project, xini);
         this.checkMoving(project, xini);
         this.checkLongFile(project, xini);
-        new StructureChecks(this).check(project, xini);
+        final StructureChecks structure = new StructureChecks(this);
+        structure.check(project, xini);
         new ColourChecks(this).check(project, xini);
         this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
+        // Stops the server of the project, so nothing that needs it may follow.
+        structure.checkWithoutServer(project);
 
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
         final Path late = Files.writeString(plain.resolve("late.xini"), APP);
@@ -849,9 +852,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final int name = SHARED.indexOf("port:");
         this.expect("the server colours a file of the project",
                 await(() -> serverColours(project, editor).contains("copy XINI_KEY")), serverColours(project, editor));
-        // The order matters. The server drops the colours it is working out when another file opens meanwhile, which is
-        // a defect of its framework, and the platform does not ask again before the next edit. So the second file opens
-        // only once the first has its colours.
+        // The order matters. When the second file opens right after the first, the first sometimes gets no colours, and
+        // the platform does not ask again before the next edit. So the second file opens only once the first has its
+        // colours.
         openEditor(project, declaring);
 
         final PsiFile file = read(() -> PsiManager.getInstance(project).findFile(reading));
@@ -1257,6 +1260,19 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
+     * Returns the class that brings the language server of XINI.
+     *
+     * @return the class, loaded by the XINI plugin
+     * @throws ClassNotFoundException if the plugin has no such class
+     */
+    @NotNull
+    static Class<? extends LspIntegrationProvider> provider() throws ClassNotFoundException {
+        final PluginDescriptor plugin = PluginManagerCore.getPlugin(PluginId.getId("de.splatgames.aether.xini"));
+        return Class.forName("de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider", true,
+                plugin.getPluginClassLoader()).asSubclass(LspIntegrationProvider.class);
+    }
+
+    /**
      * Returns the language client of a project once it runs.
      *
      * @param project project with an open XINI file
@@ -1265,10 +1281,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      */
     @NotNull
     private LspClient client(@NotNull final Project project) throws Exception {
-        final PluginDescriptor plugin = PluginManagerCore.getPlugin(PluginId.getId("de.splatgames.aether.xini"));
-        final Class<? extends LspIntegrationProvider> provider = Class.forName(
-                "de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider", true, plugin.getPluginClassLoader())
-                .asSubclass(LspIntegrationProvider.class);
+        final Class<? extends LspIntegrationProvider> provider = provider();
         final LspClientManager manager = LspClientManager.getInstance(project);
         this.expect("the language server runs", await(() -> {
             final Collection<? extends LspClient> clients = manager.getClients(provider);

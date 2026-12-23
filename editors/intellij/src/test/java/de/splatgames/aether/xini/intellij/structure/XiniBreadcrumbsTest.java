@@ -74,6 +74,13 @@ class XiniBreadcrumbsTest {
     }
 
     @Test
+    @DisplayName("a function inside a function shows both")
+    void functionsInFunctions() {
+        assertEquals(List.of("outer()", "inner(a: int)"),
+                Outlines.crumbs(platform, "fn outer() {\n  fn inner(a: int) { |a }\n}\n"));
+    }
+
+    @Test
     @DisplayName("a comment and a blank line belong to the section above them")
     void gaps() {
         assertEquals(List.of("db"), crumbs("[db]\na = 1\n; no|te\nb = 2\n"));

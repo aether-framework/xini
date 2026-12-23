@@ -192,18 +192,15 @@ final class XiniFolds {
                 }
                 this.includes(node);
             }
-            case SCRIPT_BLOCK, STRUCT_DECL, ENUM_DECL, IMPL_DECL -> {
+            case SCRIPT_BLOCK, STRUCT_DECL, ENUM_DECL, IMPL_DECL, MATCH_EXPR -> {
                 final ASTNode brace = XiniNodes.child(node, XiniKind.L_BRACE);
                 if (brace != null) {
                     this.add(this.folds, node, brace.getStartOffset(), end, BRACES);
                 }
             }
             case UNIT_DECLARATION -> this.block(node, XiniNodes.child(node, XiniKind.UNIT_LIST));
-            case FN_DECL -> this.block(node, XiniNodes.child(node, XiniKind.BLOCK_EXPR));
-            case FN_ITEM, CHECK_ITEM -> {
-                final ASTNode body = XiniNodes.child(node, XiniKind.SCRIPT_BODY);
-                this.block(node, body == null ? null : XiniNodes.child(body, XiniKind.BLOCK_EXPR));
-            }
+            // Every block of a script: the body of a function or a check, of if, else, a loop, a closure or an arm.
+            case BLOCK_EXPR -> this.add(this.folds, node, start, end, BRACES);
             case COMPUTED_VALUE -> this.add(this.folds, node, start, end, "${...}");
             case LIST_VALUE -> this.add(this.folds, node, start, end, "[...]");
             case MAP_VALUE -> this.add(this.folds, node, start, end, BRACES);
@@ -228,7 +225,7 @@ final class XiniFolds {
     }
 
     /**
-     * Adds the block of a declaration.
+     * Adds the braces of a declaration.
      *
      * @param node declaration
      * @param block its braces with everything between them, or {@code null} when it has none
