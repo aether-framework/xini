@@ -292,7 +292,7 @@ final class NameHelp {
             case VALUE -> true;
             case CALL -> type.hasError() || type.form() == CheckType.Form.FUNCTION
                     || type.form() == CheckType.Form.VARIABLE;
-            case ASSIGN -> local.mutable() && !this.scopes.isCaptured(local);
+            case ASSIGN -> this.scopes.isAssignable(local);
             case CONSTANT, TUPLE_PATTERN, SHORTHAND, STRUCT, OWNER -> false;
         };
     }

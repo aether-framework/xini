@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.check;
 
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -39,6 +40,8 @@ import java.util.Objects;
  *
  * @param receiver type of the value before the dot, {@link CheckType#SECTION} for a section, or {@code null} when the
  *        caret is behind no dot or the type is unknown
+ * @param section path of the section before the dot, or {@code null} when no path names one there
+ * @param changeable whether a method may change the value before the dot in place
  * @param expected type that the position asks for, the tested type for a pattern, or {@code null} when any type fits
  * @param locals visible locals and parameters, the innermost and latest first; a shadowed one is left out
  * @param call innermost call whose arguments contain the caret, or {@code null}
@@ -47,13 +50,15 @@ import java.util.Objects;
  * @since 0.2.0
  */
 @ApiStatus.Internal
-public record CaretTypes(@Nullable CheckType receiver, @Nullable CheckType expected,
-                         @NotNull @Unmodifiable List<Local> locals, @Nullable Call call, boolean mutating) {
+public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath section, boolean changeable,
+                         @Nullable CheckType expected, @NotNull @Unmodifiable List<Local> locals,
+                         @Nullable Call call, boolean mutating) {
 
     /**
      * Answer for a caret in no checked body.
      */
-    @NotNull public static final CaretTypes NONE = new CaretTypes(null, null, List.of(), null, false);
+    @NotNull public static final CaretTypes NONE = new CaretTypes(null, null, false, null, List.of(), null,
+            false);
 
     /**
      * Copies the locals.
@@ -71,10 +76,11 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable CheckType expec
      * @param name the normalized name
      * @param type its type, the error type when the body does not settle it
      * @param parameter whether it is a parameter of the function or of a closure
+     * @param assignable whether an assignment may give it another value at the caret
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    public record Local(@NotNull String name, @NotNull CheckType type, boolean parameter) {
+    public record Local(@NotNull String name, @NotNull CheckType type, boolean parameter, boolean assignable) {
 
         /**
          * Rejects missing components.

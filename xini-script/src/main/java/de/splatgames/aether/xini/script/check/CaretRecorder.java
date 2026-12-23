@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.type.CheckType;
 import org.jetbrains.annotations.ApiStatus;
@@ -90,6 +91,10 @@ public final class CaretRecorder {
      */
     @NotNull private List<Seen> types = List.of();
     /**
+     * Whether each of {@link #locals} could be assigned when it was noted, in the same order.
+     */
+    @NotNull private List<Boolean> assignable = List.of();
+    /**
      * Whether the innermost visited node may write keys.
      */
     private boolean mutating;
@@ -97,6 +102,14 @@ public final class CaretRecorder {
      * Type of the receiver.
      */
     @Nullable private Seen receiver;
+    /**
+     * Path of the section before the dot, or {@code null}.
+     */
+    @Nullable private XiniPath section;
+    /**
+     * Whether the receiver is a place that a method can change.
+     */
+    private boolean changeable;
     /**
      * Type that the position asks for.
      */
@@ -148,6 +161,7 @@ public final class CaretRecorder {
     void visit(@NotNull final Span span) {
         if (span.start() <= this.caret.start() && this.caret.end() <= span.end()) {
             this.locals = Objects.requireNonNull(this.scopes, "scopes").visible(MAX_LOCALS);
+            this.assignable = this.locals.stream().map(this.scopes::isAssignable).toList();
             this.types = this.locals.stream().map(local -> this.seen(local.type())).toList();
             this.mutating = Objects.requireNonNull(this.effects, "effects").mayWrite();
         }
@@ -170,9 +184,11 @@ public final class CaretRecorder {
      *
      * @param span span of the field access or the method call
      * @param type type of the value before the dot
+     * @param inPlace whether that value is a place that a method can change
      */
-    void receiver(@NotNull final Span span, @NotNull final CheckType type) {
+    void receiver(@NotNull final Span span, @NotNull final CheckType type, final boolean inPlace) {
         if (span.equals(this.member)) {
+            this.changeable = inPlace;
             this.receiver = this.seen(type);
         }
     }
@@ -199,7 +215,8 @@ public final class CaretRecorder {
      * @param target what the path before the dot names, or {@code null}
      */
     public void before(@Nullable final ConfigurationTarget target) {
-        if (target instanceof ConfigurationTarget.Section) {
+        if (target instanceof final ConfigurationTarget.Section named) {
+            this.section = named.path();
             this.receiver = new Seen(CheckType.SECTION, CheckType.SECTION);
         }
     }
@@ -218,10 +235,10 @@ public final class CaretRecorder {
             final LocalScopes.Binding local = this.locals.get(index);
             final CheckType type = this.known(this.types.get(index));
             visible.add(new CaretTypes.Local(local.id().name(), type == null ? CheckType.ERROR : type,
-                    local.parameter()));
+                    local.parameter(), this.assignable.get(index)));
         }
-        return new CaretTypes(this.known(this.receiver), this.known(this.expected), visible,
-                called == null ? null : new CaretTypes.Call(called, this.argument), this.mutating);
+        return new CaretTypes(this.known(this.receiver), this.section, this.changeable, this.known(this.expected),
+                visible, called == null ? null : new CaretTypes.Call(called, this.argument), this.mutating);
     }
 
     /**

@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -177,5 +178,34 @@ class CaretTypesTest {
     @DisplayName("an unclosed call knows its callee and the argument")
     void calls(@NotNull final String body, @NotNull final String expected) {
         assertThat(shown(at(body.replace('^', '\n') + "\n"))).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiterString = "~~", textBlock = """
+            'v = ${ root.a.| }'~~'a'
+            'v = ${ self.| }'~~'main'
+            'v = ${ root.| }'~~''
+            'v = ${ root.a.b.de| }'~~'a.b'
+            """)
+    @DisplayName("a section before the dot has its path")
+    void sections(@NotNull final String body, @NotNull final String expected) {
+        assertThat(String.join(".", Objects.requireNonNull(at(body + "\n").section()).segments()))
+                .isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiterString = "~~", textBlock = """
+            'v = ${ let mut a = [1]; let b = 2; a.| }'~~'true / b a+'
+            'v = ${ let mut a = [1]; let b = [2]; b.| }'~~'false / b a+'
+            'v = ${ let mut a = [1]; let f = || a.|; 1 }'~~'false / a'
+            'v = ${ let mut a = [[1]]; a[0].| }'~~'true / a+'
+            'v = ${ root.a.n.| }'~~'false / '
+            """)
+    @DisplayName("what a script can change at the caret is known")
+    void changeable(@NotNull final String body, @NotNull final String expected) {
+        final CaretTypes types = at(body.replace(".|", ".¦") + "\n");
+        assertThat(types.changeable() + " / " + types.locals().stream()
+                .map(local -> local.name() + (local.assignable() ? "+" : "")).collect(Collectors.joining(" ")))
+                .isEqualTo(expected);
     }
 }

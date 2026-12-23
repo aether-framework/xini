@@ -142,7 +142,7 @@ final class MemberTyping {
             return Draft.error(span);
         }
         final Draft receiver = this.checker.infer(receiverView);
-        this.receiver(span, receiver.type);
+        this.receiver(span, receiver);
         if (isMalformed(view)) {
             this.inference.poison(receiver.type);
             return Draft.error(span);
@@ -370,13 +370,13 @@ final class MemberTyping {
      * Notes the type of a receiver when the caret is behind it.
      *
      * @param span span of the field access or the method call
-     * @param type type of the value before the dot
+     * @param value the value before the dot
      * @since 0.2.0
      */
-    private void receiver(@NotNull final Span span, @NotNull final CheckType type) {
+    private void receiver(@NotNull final Span span, @NotNull final Draft value) {
         final CaretRecorder caret = this.checker.caret();
         if (caret != null) {
-            caret.receiver(span, type);
+            caret.receiver(span, value.type, this.checker.builtins().isChangeable(value));
         }
     }
 
@@ -401,7 +401,7 @@ final class MemberTyping {
         final SyntaxToken token = view.nameToken();
         final List<ExprView> arguments = view.arguments();
         final Draft receiver = receiverView == null ? Draft.error(span) : this.checker.infer(receiverView);
-        this.receiver(span, receiver.type);
+        this.receiver(span, receiver);
         if (token == null) {
             this.checker.inferAll(arguments, 0);
             return Draft.error(span);

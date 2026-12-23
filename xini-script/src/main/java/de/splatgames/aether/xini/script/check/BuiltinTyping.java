@@ -403,7 +403,7 @@ final class BuiltinTyping {
      * @param receiver the receiver
      * @return {@code true} for a mutable local and the places inside it
      */
-    private boolean isChangeable(@NotNull final Draft receiver) {
+    boolean isChangeable(@NotNull final Draft receiver) {
         Draft root = receiver;
         while (root.kind == Draft.Kind.FIELD || root.kind == Draft.Kind.INDEX) {
             this.checker.step();
@@ -411,7 +411,7 @@ final class BuiltinTyping {
         }
         final LocalScopes.Binding local = root.kind != Draft.Kind.LOCAL || root.local == null ? null
                 : this.scopes.find(root.local.name());
-        return local != null && local.id().equals(root.local) && local.mutable() && !this.scopes.isCaptured(local);
+        return local != null && local.id().equals(root.local) && this.scopes.isAssignable(local);
     }
 
     /**
