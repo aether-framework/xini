@@ -84,7 +84,7 @@ public final class XiniQuickFixes implements QuickFixPolicy {
      * @param context feature context of the request
      * @param diagnostic diagnostic that carries the suggestion
      * @param suggestion suggestion on units of the host
-     * @return the quick fix, or {@code null} when {@link UnusedNameActions} decides about it
+     * @return the quick fix, or {@code null} when {@link XiniCodeActions} decides about it
      * @throws NullPointerException if an argument is {@code null}
      */
     @Override
@@ -96,7 +96,8 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         Objects.requireNonNull(suggestion, "suggestion");
         final DiagnosticCode code = diagnostic.diagnostic().code();
         final String id = code == null ? "" : code.id();
-        if (UnusedNameActions.handles(diagnostic.diagnostic(), suggestion)) {
+        if (UnusedNameActions.handles(diagnostic.diagnostic(), suggestion)
+                || MistakeActions.handles(diagnostic.diagnostic())) {
             return null;
         }
         final QuickFix fix = titled(suggestion);

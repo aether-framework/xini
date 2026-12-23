@@ -1,0 +1,2 @@
+Create the function `cost`	quickfix
+  4:25-4:25 "\n\n    fn cost(n: int, value: int) -> int = todo();"

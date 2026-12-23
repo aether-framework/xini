@@ -20,7 +20,7 @@ import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.ModeTable;
-import de.splatgames.aether.xini.lsp.analysis.UnusedNameActions;
+import de.splatgames.aether.xini.lsp.analysis.XiniCodeActions;
 import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.analysis.XiniQuickFixes;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
@@ -189,7 +189,7 @@ public final class XiniLanguageFeatures {
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
                 .quickFixes(XiniQuickFixes.INSTANCE)
-                .codeActions(UnusedNameActions.INSTANCE, Set.of(CodeActionKind.QUICK_FIX))
+                .codeActions(XiniCodeActions.INSTANCE, Set.of(CodeActionKind.QUICK_FIX))
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }

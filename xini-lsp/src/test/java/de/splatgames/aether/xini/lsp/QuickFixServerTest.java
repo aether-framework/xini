@@ -388,7 +388,10 @@ final class QuickFixServerTest {
                 final String changed = apply(text, action);
                 assertThat(changed).isEqualTo((HEAD + fix.after()).replace("\n", end));
                 client.change(URI, List.of(new LspContentChange(null, changed)));
-                assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message).isEmpty();
+                // a new declaration has no use yet for its own parameters
+                assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message)
+                        .allMatch(message -> fix.title().startsWith("Create the")
+                                && message.startsWith("unused parameter"));
                 assertThat(client.serverRequests()).noneMatch(sent -> sent.method().equals("workspace/applyEdit"));
             }
         }
@@ -503,6 +506,123 @@ final class QuickFixServerTest {
             client.awaitDiagnostics(URI);
             assertThat(actions(client, text, 0, text.length(), "", List.of())).extracting(LspCodeAction::title)
                     .noneMatch(offered -> offered.startsWith(title));
+        }
+    }
+
+    /**
+     * Lists the mistakes that take a look at the whole file to repair.
+     *
+     * @return the title, the file with {@code <|>} at the mistake, and the file after the change
+     */
+    @NotNull
+    static Stream<Fix> mistakes() {
+        return Stream.of(
+                new Fix("Create the function `cost`", false,
+                        "script {\n    const N: int = 1;\n}\nn: int = 3\na: int = ${ <|>cost(self.n, N) }\n",
+                        "script {\n    const N: int = 1;\n\n    fn cost(n: int, value: int) -> int = todo();\n}\n"
+                                + "n: int = 3\na: int = ${ cost(self.n, N) }\n"),
+                new Fix("Create the constant `LIMIT`", false,
+                        "script {\n    fn q() -> int = <|>LIMIT;\n}\na = ${ q() }\n",
+                        "script {\n    const LIMIT: int = 0;\n    fn q() -> int = LIMIT;\n}\na = ${ q() }\n"),
+                new Fix("Create the variable `sum`", false,
+                        "script {\n    fn q() -> int {\n        <|>sum\n    }\n}\na = ${ q() }\n",
+                        "script {\n    fn q() -> int {\n        let sum: int = todo();\n        sum\n    }\n}\n"
+                                + "a = ${ q() }\n"),
+                new Fix("Create the struct `Zone`", false,
+                        "script {\n    fn q(z: <|>Zone?) -> int = 1;\n}\na = ${ q(None) }\n",
+                        "script {\n    fn q(z: Zone?) -> int = 1;\n\n    struct Zone { }\n}\na = ${ q(None) }\n"),
+                new Fix("Create the enum `Mode` with `Fast`", false,
+                        "script {\n    fn q() -> int = 1;\n}\nm: <|>Mode = Fast\na = ${ q() }\n",
+                        "script {\n    fn q() -> int = 1;\n\n    enum Mode { Fast }\n}\n"
+                                + "m: Mode = Fast\na = ${ q() }\n"),
+                new Fix("Change to `s`", false, "t: duration = ${ <|>5sec }\n", "t: duration = ${ 5s }\n"),
+                new Fix("Move the unit out of the script", false,
+                        "script {\n    <|>unit Health { hp = 1 }\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
+                                + "h: Health = 3hp\n",
+                        "unit Health { hp = 1 }\n\nscript {\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
+                                + "h: Health = 3hp\n"),
+                new Fix("Add the missing argument as `todo()`", false,
+                        "script { fn q(n: int, m: int) -> int = n + m; }\na: int = ${ <|>q(1) }\n",
+                        "script { fn q(n: int, m: int) -> int = n + m; }\na: int = ${ q(1, todo()) }\n"),
+                new Fix("Remove the last argument", false,
+                        "script { fn q(n: int) -> int = n; }\na = ${ <|>q(1, 2) }\n",
+                        "script { fn q(n: int) -> int = n; }\na = ${ q(1) }\n"),
+                new Fix("Change the type to `string`", false, "a = ${ let n: int = <|>\"x\"; n }\n",
+                        "a = ${ let n: string = \"x\"; n }\n"),
+                new Fix("Remove the arm that never runs", false,
+                        "a = ${ match 1 { 1 => 2, _ => 3, <|>4 => 5 } }\n", "a = ${ match 1 { 1 => 2, _ => 3 } }\n"),
+                new Fix("Remove the second `port`", false, "port = 1\n<|>port = 2\nb = 3\n", "port = 1\nb = 3\n"),
+                new Fix("Change to `self.port`", false,
+                        "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.<|>old }\n",
+                        "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.port }\n"));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("a mistake that takes a look at the whole file has a change that removes it")
+    @MethodSource("mistakes")
+    void mistake(@NotNull final Fix fix) {
+        this.fix(fix);
+    }
+
+    /**
+     * Lists the places where such a change could be wrong.
+     *
+     * @return the file, with {@code <|>} at the mistake, and the title that is not offered
+     */
+    @NotNull
+    static Stream<Arguments> unsureMistakes() {
+        return Stream.of(
+                Arguments.of(HEAD + "a = ${ let n = <|>cost(1); 2 }\n", "Create"),
+                Arguments.of(HEAD + "a: int = ${ <|>cost(gone) }\n", "Create the function"),
+                Arguments.of(HEAD + "a = ${ <|>n = 2; 1 }\n", "Create"),
+                Arguments.of(HEAD + "a: int = ${ <|>Cost(1) }\n", "Create"),
+                Arguments.of(HEAD + "script { fn q(d: duration) -> int = 1; }\na = ${ q(<|>LIMIT) }\n",
+                        "Create the constant"),
+                Arguments.of(HEAD + "z: <|>zone = 1\n", "Create"),
+                Arguments.of(HEAD + "a: List<<|>Mode> = [Fast]\n", "Create"),
+                Arguments.of(HEAD + "t: duration = ${ <|>5parsec }\n", "Change to"),
+                Arguments.of(HEAD + "script { unit <|>Health { hp = 1 } const F: Health = 1hp; }\na = 1\n", "Create"),
+                Arguments.of(HEAD + "a = ${ match 1 { _ => 3, /* why */ <|>4 => 5 } }\n", "Remove the arm"),
+                Arguments.of(HEAD + "script { fn q(n: int) -> int = n; }\na = ${ <|>q(1, /* why */ 2) }\n", "Remove"),
+                Arguments.of(HEAD + "a = ${ let n: int = <|>\"x\"; n + 1 }\n", "Change the type"),
+                Arguments.of(HEAD + "a = ${ <|>max(1) }\n", "Add the missing argument"),
+                Arguments.of(HEAD + "deprecated(\"use `gone`\") old = 2\na = ${ self.<|>old }\n", "Change to"),
+                Arguments.of(HEAD + "p = 1\nq = 1\ndeprecated(\"use `p` or `q`\") old = 2\na = ${ self.<|>old }\n",
+                        "Change to"),
+                Arguments.of(HEAD + "port = 1\n#if DEBUG == 1\n<|>port = 2\n#endif\n", "Remove the second"));
+    }
+
+    @ParameterizedTest(name = "[{index}] {1}: {0}")
+    @DisplayName("a change of the whole file that could be wrong is not offered")
+    @MethodSource("unsureMistakes")
+    void unsureMistake(@NotNull final String marked, @NotNull final String title) {
+        this.refused(marked, title);
+    }
+
+    @Test
+    @DisplayName("a key that is there twice can go in a file that runs no scripts")
+    void secondKeyWithoutScripts() {
+        final String text = "#xini 1\nport = 1\nport = 2\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.lastIndexOf("port"), "", shown)).singleElement()
+                    .satisfies(one -> assertThat(one.title()).isEqualTo("Remove the second `port`"))
+                    .satisfies(one -> assertThat(apply(text, one)).isEqualTo("#xini 1\nport = 1\n"));
+        }
+    }
+
+    @ParameterizedTest(name = "beside `{0}` and `{1}`: {2}")
+    @DisplayName("a key keeps its type when an open file that includes it names it")
+    @CsvSource({"#include 'a.xini', override size = 3, false", "#include 'a.xini', sizes = 3, true",
+            "#include 'b.xini', size = 3, true"})
+    void keyOfAnotherFile(@NotNull final String include, @NotNull final String line, final boolean isOffered) {
+        final String text = HEAD + "size: int\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            client.open("file:///w/c.xini", "xini", HEAD + include + "\n" + line + "\n");
+
+            assertThat(actions(client, text, text.indexOf("size: int"), "", shown).stream()
+                    .anyMatch(one -> one.title().equals("Allow no value with `?`"))).isEqualTo(isOffered);
         }
     }
 

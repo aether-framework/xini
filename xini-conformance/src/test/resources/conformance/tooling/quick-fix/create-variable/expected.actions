@@ -1,0 +1,2 @@
+Create the variable `sum`	quickfix
+  3:13-3:13 "let sum: int = todo(); "

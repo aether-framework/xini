@@ -104,7 +104,19 @@ refused security/secrets/computed-secret	XINI4102
 refused security/secrets/computed-secret-text-mode	XINI4102
 refused security/secrets/dynamic-read-fails	XINI4102
 refused security/secrets/script-behind-a-secret	XINI4102
+refused tooling/quick-fix/arm-that-never-runs	XINI4102
+refused tooling/quick-fix/create-constant	XINI4102
+refused tooling/quick-fix/create-function	XINI4102
+refused tooling/quick-fix/create-struct	XINI4102
+refused tooling/quick-fix/create-variable	XINI4102
+refused tooling/quick-fix/create-without-a-type	XINI4102
+refused tooling/quick-fix/declared-type	XINI4102
+refused tooling/quick-fix/deprecated-key	XINI4102
+refused tooling/quick-fix/extra-argument	XINI4102
+refused tooling/quick-fix/missing-argument	XINI4102
 refused tooling/quick-fix/similar-name	XINI4102
+refused tooling/quick-fix/similar-unit	XINI4102
+refused tooling/quick-fix/unit-in-script	XINI4102
 refused tooling/quick-fix/unused-function	XINI4102
 refused tooling/quick-fix/unused-variable	XINI4102
 refused tooling/quick-fix/unused-variable-that-can-fail	XINI4102
@@ -112,7 +124,7 @@ refused tooling/quick-fix/unused-variable-that-decides-a-type	XINI4102
 refused tooling/quick-fix/unused-variable-with-a-call	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 726
+skipped load-errors 728
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit

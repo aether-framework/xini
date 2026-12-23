@@ -44,6 +44,13 @@ change what is marked experimental; each such change is listed here with the ste
   without the name and offers the removal only when that changes no type and brings no new message, except that another
   name is unused then, in files of up to 4,000 lines. A parameter and a `pub` item are never removed, and *Apply all
   safe fixes* leaves all of these to you.
+- More fixes for *Alt+Enter*: create the function, constant, variable or struct that a script uses and nobody declares,
+  with the types of the place, and the enum of a key from its value; add the missing argument or remove the one too
+  many; give a declaration the type of its value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a
+  match arm that never runs or the second line of a key; use the key that a deprecation names. The editor applies each
+  in memory first, in files of up to 4,000 lines, and offers it only when the mistake is gone and no new one has come.
+  New code contains `todo()` where you decide.
+- *Allow no value with `?`* is no longer offered while an open file that includes this one names the key.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE

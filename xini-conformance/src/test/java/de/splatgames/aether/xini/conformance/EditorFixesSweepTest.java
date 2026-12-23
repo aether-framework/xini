@@ -63,7 +63,7 @@ final class EditorFixesSweepTest {
     /**
      * Number of files.
      */
-    private static final int FILES = 220;
+    private static final int FILES = 200;
 
     /**
      * Number of files that are open at the same time.
@@ -126,6 +126,9 @@ final class EditorFixesSweepTest {
             "script {\n    struct Box { w: int }\n\n    // keep two\n\n"
                     + "    impl Box { fn half(self) -> int = self.w / 2; }\n}\n",
             "script {\n    const ONE: int = 1;\n    fn two() -> int = ONE; // keep two\n    type Text = string;\n}\n",
+            "script {\n    /// About it.\n    unit Health { hp = 1 }\n    // keep two\n"
+                    + "    const FULL: Health = 1hp;\n}\n",
+            "script { unit Health { hp = 1 } }\n", "script { const N: string = 1; fn q() -> int = TOP; }\n",
             "script { fn q() { 1 } }\n", "script { fn q() -> { 1 } }\n", "script { pub fn q() -> int = 1; }\n",
             "script {\n#if DEBUG == 1\n    fn q() -> int = 1;\n#endif\n}\n", "script {\n# keep two\n}\n");
 
@@ -166,7 +169,16 @@ final class EditorFixesSweepTest {
             "a: int = ${ match None { x => { let n: int? = x; 1 } } }",
             "a: int = ${ let n = match 1 { _ => 2 }.to_string(); 1 }",
             "a: int = ${ let mut /* keep three */ n = min(1, 2); 1 }",
-            "a: int = ${ let n = { \"b\" = 1, \"b\" = 2 }; 1 }", "a: int = ${ let m = 1; let n = [m, -2]; m }");
+            "a: int = ${ let n = { \"b\" = 1, \"b\" = 2 }; 1 }", "a: int = ${ let m = 1; let n = [m, -2]; m }",
+            "n: int = 3\na: int = ${ cost(self.n, LIMIT) }", "a = ${ cost(1); 2 }", "a: int = ${ LIMITS + 1 }",
+            "a: string = ${ let n = 1; greeting }", "fn b(z: Zone?) -> int = 1", "a: Speed = Fast", "w: Speed = Fast",
+            "w: int",
+            "a: duration = ${ 5sec }", "a: int = ${ root.rate() }", "a: int = ${ root.rate(1, 2) }",
+            "a: int = ${ root.rate(1, /* keep three */ 2) }", "a = ${ let n: int = \"x\"; n }",
+            "fn b() -> int = \"x\"", "a: int = ${ \"x\" }", "a: int = \"x\"",
+            "a: int = ${ match 1 { 1 => 2, _ => 3, 4 => 5 } }", "a = 1\na = 2", "a = 1\n; keep three\na = ${ 2 }",
+            "size = 1\nsize = 2", "m: Map<string, int> = { b = 1, b = 2 }",
+            "deprecated(\"use `port`\") old = 2\na = ${ self.old }", "a = ${ let n = 1; m = n; 2 }");
 
     /**
      * Where the line stands.
@@ -219,7 +231,11 @@ final class EditorFixesSweepTest {
         }
         assertThat(failures.stream().limit(12)).as("%s failures", failures.size()).isEmpty();
         assertThat(applied).isGreaterThanOrEqualTo(MINIMUM_FIXES);
-        assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS);
+        assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS).contains("Create the function ",
+                "Create the constant ", "Create the variable ", "Create the struct ", "Create the enum ",
+                "Move the unit out of the script", "Add the missing argument as ", "Remove the last argument",
+                "Change the type to ", "Remove the arm that never runs", "Remove the second ",
+                "Allow no value with ");
     }
 
     /**

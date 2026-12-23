@@ -27,7 +27,6 @@ import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
 import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.source.text.TextRange;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,14 +55,13 @@ import java.util.Objects;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
-public final class UnusedNameActions implements CodeActionProvider {
+final class UnusedNameActions implements CodeActionProvider {
 
     /**
      * The shared instance.
      */
     @NotNull
-    public static final UnusedNameActions INSTANCE = new UnusedNameActions();
+    static final UnusedNameActions INSTANCE = new UnusedNameActions();
 
     /**
      * Removals that one request checks.
@@ -145,7 +143,7 @@ public final class UnusedNameActions implements CodeActionProvider {
         final List<CodeAction> actions = new ArrayList<>();
         final long lines = Math.max(1, context.text().asString().lines().limit(MAX_LINES + 1L).count());
         int proofs = (int) Math.min(MAX_PROOFS, MAX_LINES / lines);
-        try (RemovalProof proof = new RemovalProof(context)) {
+        try (ChangeProof proof = new ChangeProof(context)) {
             for (final Map.Entry<Change, List<FileDiagnostic>> entry : changes.entrySet()) {
                 final Change change = entry.getKey();
                 if (change.title().startsWith(REMOVE) && (proofs-- <= 0 || !proof.holds(change.edits()))) {
