@@ -135,10 +135,11 @@ change what is marked experimental; each such change is listed here with the ste
 
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
 - A report with shortened messages, which you get for a failed load of a file that may contain a `secret`, ends with a
-  note that says so and points to the editor.
+  note that says so and points to the editor. The output of `--diagnostic-format short` has no notes, so it has not
+  this one either.
 - The language server shows every diagnostic in full, also in a file that may contain a `secret`. Its log holds no value
   of the file.
-- The word `secret` is recognised with any invisible character in it, so such a file gets shortened messages too.
+- More spellings of the word `secret` count for shortened messages, so a report can be shorter than before.
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you
   install the new one.
