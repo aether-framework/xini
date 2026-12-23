@@ -95,6 +95,12 @@ change what is marked experimental; each such change is listed here with the ste
     write `xini.prelude::List` or `xini.prelude::Map` for the built-in type.
   - A unit that the file declares wins over an imported one with the same name. Two units of the file with the same name
     are still ambiguous.
+- An unknown name in a script comes with the name you probably meant, if that name works at that place: a local variable,
+  a constant, a function, a field, a method, an enum variant or a constant of a type. For a misspelled local variable
+  the extra warning about an unused variable is gone.
+  - A key written without its section, such as `slots * 4`, gets the help to write `self.slots` or `root.slots`.
+  - `null` and `nil` get the help that the empty value is `None`.
+  - A script that is `secret` or reads a `secret` key gets none of these helps.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.
@@ -113,6 +119,9 @@ change what is marked experimental; each such change is listed here with the ste
   
 ### 🐛 Fixed
 
+- A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no
+  longer also reports the right field as missing. A field that is given twice says "repeats field", also when another
+  field is missing.
 - A function type without a result, such as `fn(int)`, no longer ends in the internal error `XINI3026` when a function
   returns it or a script stores it in a variable, a list, a field or an optional.
 - Function types are now checked: a file that passed a function of the wrong type to a parameter such as `fn(int)`

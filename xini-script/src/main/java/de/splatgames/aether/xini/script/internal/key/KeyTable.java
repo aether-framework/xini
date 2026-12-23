@@ -383,11 +383,14 @@ public final class KeyTable {
      * @param secret whether the definition is secret by itself or by a section of any file
      * @param declaredSecret whether the own file says {@code secret}, on the definition or on a header around it
      * @param deprecated deprecation message of a function, empty without a readable one, or {@code null}
+     * @param readOnly whether a script cannot write the key
+     * @param dependent whether the value of a computed key names another key or item, so that it can depend on one
      * @author Erik Pförtner
      * @since 0.1.0
      */
     public record Item(@NotNull XiniPath path,
-            @NotNull Kind kind, boolean local, boolean secret, boolean declaredSecret, @Nullable String deprecated) {
+            @NotNull Kind kind, boolean local, boolean secret, boolean declaredSecret, @Nullable String deprecated,
+            boolean readOnly, boolean dependent) {
 
         /**
          * Validates the references.
@@ -410,7 +413,8 @@ public final class KeyTable {
         public boolean equals(@Nullable final Object other) {
             return other instanceof final Item that && this.path.equals(that.path)
                     && this.kind == that.kind && this.local == that.local && this.secret == that.secret
-                    && this.declaredSecret == that.declaredSecret && Objects.equals(this.deprecated, that.deprecated);
+                    && this.declaredSecret == that.declaredSecret && Objects.equals(this.deprecated, that.deprecated)
+                    && this.readOnly == that.readOnly && this.dependent == that.dependent;
         }
 
         /**
@@ -425,6 +429,8 @@ public final class KeyTable {
             result = 31 * result + Boolean.hashCode(this.local);
             result = 31 * result + Boolean.hashCode(this.secret);
             result = 31 * result + Boolean.hashCode(this.declaredSecret);
+            result = 31 * result + Boolean.hashCode(this.readOnly);
+            result = 31 * result + Boolean.hashCode(this.dependent);
             return 31 * result + Objects.hashCode(this.deprecated);
         }
     }

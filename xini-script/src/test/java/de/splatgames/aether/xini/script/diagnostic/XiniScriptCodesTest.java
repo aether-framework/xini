@@ -127,8 +127,8 @@ class XiniScriptCodesTest {
                 .toPlainString()).isEqualTo("a postfix unit needs an integer that `int` contains, found `long`");
         assertThat(XiniScriptCodes.UNQUALIFIED_VARIANT.message(Arg.code("path", "Sink::Console")).toPlainString())
                 .isEqualTo("enum variants are written qualified: `Sink::Console`");
-        assertThat(XiniScriptCodes.STRUCT_FIELD.message(Arg.code("name", "Server"), Arg.code("field", "port"))
-                .toPlainString()).isEqualTo("struct `Server`: missing, unknown or repeated field `port`");
+        assertThat(XiniScriptCodes.STRUCT_FIELD.message(Arg.code("name", "Server"), Arg.text("problem", "has no"),
+                Arg.code("field", "port")).toPlainString()).isEqualTo("struct `Server` has no field `port`");
         assertThat(XiniScriptCodes.NOT_DISPLAYABLE.message(Arg.type("type", "List<int>")).toPlainString())
                 .isEqualTo("`List<int>` is not displayable; convert it explicitly");
         assertThat(XiniScriptCodes.NOT_MUTABLE.message(Arg.code("name", "x")).toPlainString())

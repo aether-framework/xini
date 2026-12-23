@@ -1,0 +1,9 @@
+error[XINI2209]: no field or method to_strng on type int
+ --> mem:/input.xini:3:10
+  |
+3 | v = ${ 5.to_strng() }
+  |          ^^^^^^^^
+  |
+  | = help: did you mean `to_string`?
+
+error: aborting due to 1 previous error

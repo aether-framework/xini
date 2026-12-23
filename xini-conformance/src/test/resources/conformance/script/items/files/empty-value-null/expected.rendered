@@ -1,0 +1,17 @@
+error[XINI2106]: null is not part of XINI script (there is no null; use `T?` with `None`)
+ --> mem:/input.xini:3:22
+  |
+3 | v = ${ let e: int? = null; e.is_none() }
+  |                      ^^^^
+  |
+  | = help: there is no null; use `T?` with `None`
+
+error[XINI2201]: cannot find null in this scope
+ --> mem:/input.xini:3:22
+  |
+3 | v = ${ let e: int? = null; e.is_none() }
+  |                      ^^^^
+  |
+  | = help: the empty value is `None`
+
+error: aborting due to 2 previous errors

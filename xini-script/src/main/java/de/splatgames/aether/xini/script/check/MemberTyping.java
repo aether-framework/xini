@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -252,7 +253,8 @@ final class MemberTyping {
                 case TUPLE_INDEX -> text;
                 case QUOTED, TEMPLATE -> "\"...\"";
             };
-            this.reports.noMember(token == null ? span : token.span(), name, this.inference.show(type));
+            this.reports.noMember(token == null ? span : token.span(), name, this.inference.show(type),
+                    form == FieldExprView.Form.NAME && this.reports.showsHelp() ? this.nearField(type, name) : null);
             return false;
         }
         node.index = index;
@@ -260,6 +262,20 @@ final class MemberTyping {
                 : Objects.requireNonNull(this.types.struct(Objects.requireNonNull(type.declaration(),
                         "declaration")), "struct").fields().get(index).type();
         return true;
+    }
+
+    /**
+     * Finds the field of a struct that an unknown name most likely means.
+     *
+     * @param type the type of the receiver
+     * @param name the normalised name
+     * @return the help, or {@code null}
+     */
+    @Nullable
+    private String nearField(@NotNull final CheckType type, @NotNull final String name) {
+        final TypeTable.StructType struct = type.declaration() == null ? null : this.types.struct(type.declaration());
+        return struct == null ? null
+                : NearNames.help(name, struct.fields().stream().map(TypeTable.Field::name).toList());
     }
 
     /**
@@ -396,7 +412,7 @@ final class MemberTyping {
         if (method == null || !method.hasSelf()) {
             this.checker.inferAll(arguments, 0);
             if (method == null) {
-                this.checker.builtins().reportMissing(token, name, type);
+                this.checker.builtins().reportMissing(token, name, receiver, type);
             } else {
                 this.reports.wrongKind(token.span(), "method", "associated function", name);
             }
@@ -448,6 +464,9 @@ final class MemberTyping {
                 break;
             }
             root = inner;
+        }
+        if (root != place && root instanceof NameExprView) {
+            this.checker.paths().help().assigningPart(root.syntax().span());
         }
         final LocalScopes.Binding local = this.root(root);
         if (root != null && local == null) {

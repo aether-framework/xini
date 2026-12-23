@@ -95,13 +95,13 @@ class TypeCheckerPatternTest {
             match n { 5 .. 5 => 1 } ~ XINI2406 ~ empty range pattern `5 .. 5`
             match t { (a, a) => 1 } ~ XINI2407 ~ `a` is bound more than once in this pattern
             match p { Point { x, y: x } => 1 } ~ XINI2407 ~ `x` is bound more than once in this pattern
-            match p { Point { z: 1, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `z`
-            match p { Point { z, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `z`
-            match p { Point { x: 1 } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `y`
-            match p { Point { x, x, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
-            match p { Point { x, x: 1, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
-            match p { Point { x: 1, x, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
-            match p { Point {x: a, x: c, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
+            match p { Point { z: 1, .. } => 1 } ~ XINI2310 ~ struct `Point` has no field `z`
+            match p { Point { z, .. } => 1 } ~ XINI2310 ~ struct `Point` has no field `z`
+            match p { Point { x: 1 } => 1 } ~ XINI2310 ~ struct `Point` needs field `y`
+            match p { Point { x, x, .. } => 1 } ~ XINI2310 ~ struct `Point` repeats field `x`
+            match p { Point { x, x: 1, .. } => 1 } ~ XINI2310 ~ struct `Point` repeats field `x`
+            match p { Point { x: 1, x, .. } => 1 } ~ XINI2310 ~ struct `Point` repeats field `x`
+            match p { Point {x: a, x: c, .. } => 1 } ~ XINI2310 ~ struct `Point` repeats field `x`
             match None { None ..= None => 1 } ~ XINI2405 ~ range / Option<_>
             match None { None => 1, None ..= None => 1 } ~ XINI2405 ~ range / Option<_>
             let f = |x| match x { None ..= None => 1, _ => 2 }; f(None) ~ XINI2405 ~ range / Option<_>
