@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import org.jetbrains.annotations.NotNull;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
@@ -172,7 +173,7 @@ final class XiniFeaturesFuzzTest {
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("the navigation templates exercise every navigation feature")
     void theNavigationTemplatesExerciseEveryNavigationFeature() {
-        final int[] totals = new int[6];
+        final int[] totals = new int[7];
         for (final String template : TEMPLATES) {
             final int[] offsets = new int[template.length() + 1];
             for (int offset = 0; offset <= template.length(); offset++) {
@@ -183,7 +184,7 @@ final class XiniFeaturesFuzzTest {
                 totals[index] += counts[index];
             }
         }
-        assertThat(totals).as("hover, definition, references, links, highlights, marks").doesNotContain(0);
+        assertThat(totals).as("hover, definition, references, links, highlights, marks, renames").doesNotContain(0);
     }
 
     /**
@@ -306,7 +307,7 @@ final class XiniFeaturesFuzzTest {
      */
     @NotNull
     private static int[] navigate(@NotNull final String text, @NotNull final int[] offsets) {
-        final int[] counts = new int[6];
+        final int[] counts = new int[7];
         final MapFileLoader disk = new MapFileLoader().put("file:///w/b.xini", INCLUDED);
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
             final Analysis analysis = fixture.analysis();
@@ -316,6 +317,11 @@ final class XiniFeaturesFuzzTest {
                 counts[1] += analysis.definition(position, Cancellation.NONE).isEmpty() ? 0 : 1;
                 counts[2] += analysis.references(position, true, Cancellation.NONE).isEmpty() ? 0 : 1;
                 counts[5] += analysis.documentHighlights(position, Cancellation.NONE).isEmpty() ? 0 : 1;
+                counts[6] += analysis.rename(position, "other", Cancellation.NONE) instanceof RenameResult.Edits
+                        ? 1 : 0;
+                // whatever stands behind the caret is a new name too, most often one that is taken or no name at all
+                analysis.rename(position, text.substring(offset, Math.min(text.length(), offset + 3)),
+                        Cancellation.NONE);
                 assertCompletes(fixture, text, offset);
                 final int end = Math.min(text.length(), offset + 16);
                 if (offset < end) {

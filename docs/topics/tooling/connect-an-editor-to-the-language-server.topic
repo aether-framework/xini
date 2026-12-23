@@ -163,7 +163,7 @@
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
             <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
-            <li>Rename</li>
+            <li>Rename of keys, sections and <code>#define</code> symbols</li>
             <li>Inlay hints</li>
             <li>Semantic color deltas; the server sends every color again</li>
         </list>

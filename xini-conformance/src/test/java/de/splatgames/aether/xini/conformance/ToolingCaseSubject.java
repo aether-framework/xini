@@ -73,6 +73,9 @@ import java.util.regex.Pattern;
  *   <li>{@code overrides} - {@code [<file>]} per file of the case, then {@code <key> L:C-L:C} per key that overrides
  *       or is overridden and one indented line per related occurrence, the nearest first; {@code not complete} stands
  *       behind the file when a bound cut the answer;</li>
+ *   <li>{@code rename} - for the mark {@code <|name>} in the root, which gives the caret and the new name: {@code
+ *       [<file>]} per changed file and {@code L:C-L:C "<new text>"} per change, or {@code refused: } and the message
+ *       with the place in the way;</li>
  *   <li>{@code format} - the formatter status, then {@code code severity} per diagnostic;</li>
  *   <li>{@code formatted} - the exact bytes the formatter returns.</li>
  * </ul>
@@ -119,6 +122,12 @@ final class ToolingCaseSubject implements CaseSubject {
     private static final String CARET = "<|>";
 
     /**
+     * Marks the caret and the new name of a rename case in its input.
+     */
+    @NotNull
+    private static final Pattern NEW_NAME = Pattern.compile("<\\|([^<>|\\s]+)>");
+
+    /**
      * Upper bound of outline symbols rendered for one document.
      */
     private static final int MAX_SYMBOLS = 100_000;
@@ -156,7 +165,8 @@ final class ToolingCaseSubject implements CaseSubject {
      *
      * @param subject case and parsed manifest
      * @param kind {@code inactive}, {@code folding}, {@code outline}, {@code hover}, {@code definition},
-     *             {@code completion}, {@code actions}, {@code overrides} or {@code format}
+     *             {@code completion}, {@code actions}, {@code overrides}, {@code rename} or
+     *             {@code format}
      * @return newline-terminated lines
      * @throws AssertionError if the kind is not produced by tooling cases, or a known defect no longer
      *         deviates as recorded
@@ -173,6 +183,7 @@ final class ToolingCaseSubject implements CaseSubject {
             case "completion" -> completion(subject);
             case "actions" -> actions(subject);
             case "overrides" -> overrides(subject);
+            case "rename" -> rename(subject);
             case "format" -> run(subject).report();
             default -> throw new AssertionError(subject.name() + ": tooling cases do not produce kind '" + kind + "'");
         };
@@ -234,7 +245,9 @@ final class ToolingCaseSubject implements CaseSubject {
      */
     @Override
     public boolean hasErrors(@NotNull final ConformanceCase subject) {
-        final String text = FormatRun.decode(subject.bytes(subject.manifest().root())).replace(CARET, "");
+        final String marked = FormatRun.decode(subject.bytes(subject.manifest().root())).replace(CARET, "");
+        final String text = subject.manifest().snapshots().contains("rename")
+                ? NEW_NAME.matcher(marked).replaceFirst("") : marked;
         return XiniLanguage.of(subject.manifest().level(),
                         XiniSyntax.versioned(XiniFormatOptions.defaults().parseOptions()
                                 .withProfile(subject.manifest().profile()), text))
@@ -532,6 +545,29 @@ final class ToolingCaseSubject implements CaseSubject {
             }
         }
         return text.toString();
+    }
+
+    /**
+     * Renders the answer to a rename, with the case directory as the workspace of a language server and only the root
+     * open.
+     *
+     * @param subject case and parsed manifest
+     * @return the changes per file, or the refusal
+     * @throws AssertionError if the root holds no mark
+     */
+    @NotNull
+    private static String rename(@NotNull final ConformanceCase subject) {
+        final String root = subject.manifest().root();
+        final String marked = subject.text(root);
+        final Matcher mark = NEW_NAME.matcher(marked);
+        if (!mark.find()) {
+            throw new AssertionError(subject.name() + ": the root holds no mark with a new name");
+        }
+        final String text = marked.substring(0, mark.start()) + marked.substring(mark.end());
+        try (EditorServer server = EditorServer.open(subject.directory())) {
+            server.show(root, text);
+            return server.rename(root, text, mark.start(), mark.group(1)).render();
+        }
     }
 
     /**

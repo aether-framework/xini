@@ -456,7 +456,10 @@ applies every certain change of the file. Below each action stands `  L:C-L:C "<
 `[<file>]` for each file of the case, ` not complete` behind it when a bound cut the answer, then `<key> L:C-L:C` per key
 that overrides another occurrence or is overridden, with one line `  overrides <file> L:C-L:C` or
 `  overridden by <file> L:C-L:C` per occurrence, the nearest first. A file below `unsaved/` is the text the editor holds
-for the file of the same name; every other file is open only while the server is asked about it. No snapshot prints the text of a
+for the file of the same name; every other file is open only while the server is asked about it.
+`tooling/rename/<case>/` runs the language server in the same way with only the root open. The root holds the mark
+`<|name>` at the caret, which gives the new name. Kind `rename` prints `[<file>]` per changed file and
+`  L:C-L:C "<new text>"` per change, or `refused: ` and the message with the place in the way. No snapshot prints the text of a
 range, and a text expectation may hold neither a `secret` value of the input nor a window of the secret marker. A
 condition never reads a platform built-in (`os.`, `java.`, `file.`): the editor takes those from the machine.
 

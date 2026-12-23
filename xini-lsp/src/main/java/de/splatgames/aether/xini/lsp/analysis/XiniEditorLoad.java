@@ -193,6 +193,27 @@ public final class XiniEditorLoad implements AutoCloseable {
     }
 
     /**
+     * Opens the load that a root file would have if some of its files had another text.
+     *
+     * <p>Nothing of it is kept for a later request. Its spans count in the other texts, so {@link #hostSpan(Span)} and
+     * {@link #locate(Span)} have no meaning for a file that has one.
+     *
+     * @param context feature context of the running provider call
+     * @param root path of the load's root file
+     * @param texts the texts to read in the place of what the host has, by file
+     * @return a new load, valid until the provider call returns; empty when {@code root} does not resolve
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalStateException if the provider call has already ended
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniEditorLoad openEdited(@NotNull final FeatureContext context, @NotNull final VfsPath root,
+                                            @NotNull final Map<ResourceId, String> texts) {
+        return new XiniEditorLoad(context, new LoadState(context, root, false, texts), null);
+    }
+
+    /**
      * Opens the load of the context's document that answers questions about what is being written inside its scripts.
      *
      * <p>Such help does not depend on whether a file asks to run its scripts, because the editor never runs any. For a

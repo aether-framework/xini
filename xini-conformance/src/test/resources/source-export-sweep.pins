@@ -108,12 +108,15 @@ refused tooling/quick-fix/similar-name	XINI4102
 refused tooling/quick-fix/unused-function	XINI4102
 refused tooling/quick-fix/unused-variable	XINI4102
 refused tooling/quick-fix/unused-variable-with-a-call	XINI4102
+refused tooling/rename/capture	XINI4102
+refused tooling/rename/field-shorthand	XINI4102
+refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 726
+skipped load-errors 727
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 557
+written 558
