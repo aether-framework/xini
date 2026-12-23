@@ -44,10 +44,32 @@ public sealed interface XiniMode extends LexMode {
      * {@code false} and do not interpret the flag.
      *
      * @param header whether a XINI-level run is still in its header region
+     * @param cuts number of forms without their closing bracket that ended early above this line
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Line(boolean header) implements XiniMode {
+    record Line(boolean header, int cuts) implements XiniMode {
+
+        /**
+         * Rejects a negative number of forms.
+         *
+         * @throws IllegalArgumentException if {@code cuts} is negative
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Line {
+            if (cuts < 0) {
+                throw new IllegalArgumentException("cuts must not be negative: " + cuts);
+            }
+        }
+
+        /**
+         * Creates the line context of a file in which every form so far has its closing bracket.
+         *
+         * @param header whether a XINI-level run is still in its header region
+         */
+        public Line(final boolean header) {
+            this(header, 0);
+        }
     }
 
     /**
@@ -147,21 +169,49 @@ public sealed interface XiniMode extends LexMode {
      * Represents a list, map or unit list whose nested bracket depth is counted without matching bracket kinds.
      *
      * @param depth positive number of currently open square or curly brackets
+     * @param indent number of blanks before the line that opens the form; a line of the file that stands further
+     *         left or as far left ends a form that lacks its closing bracket
+     * @param closes whether the closing bracket is known to stand further down in the file
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Composite(int depth) implements XiniMode {
+    record Composite(int depth, int indent, boolean closes) implements XiniMode {
 
         /**
-         * Rejects a non-positive open-bracket depth.
+         * Rejects a non-positive open-bracket depth and a negative indentation.
          *
-         * @throws IllegalArgumentException if {@code depth} is less than one
+         * @throws IllegalArgumentException if {@code depth} is less than one or {@code indent} is negative
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Composite {
             if (depth < 1) {
                 throw new IllegalArgumentException("depth must be positive: " + depth);
             }
+            if (indent < 0) {
+                throw new IllegalArgumentException("indent must not be negative: " + indent);
+            }
+        }
+
+        /**
+         * Creates the state of a form whose line starts without blanks.
+         *
+         * @param depth positive number of currently open square or curly brackets
+         * @throws IllegalArgumentException if {@code depth} is less than one
+         */
+        public Composite(final int depth) {
+            this(depth, 0, false);
+        }
+
+        /**
+         * Returns the state of the same form with another number of open brackets.
+         *
+         * @param open positive number of currently open square or curly brackets
+         * @return the state with that depth
+         * @throws IllegalArgumentException if {@code open} is less than one
+         */
+        @NotNull
+        Composite withDepth(final int open) {
+            return new Composite(open, this.indent, this.closes);
         }
     }
 
@@ -179,20 +229,24 @@ public sealed interface XiniMode extends LexMode {
      * Represents one opaque script region while its delimiters are counted lexically.
      *
      * <p>Brace regions have positive depth. A head or line body combines parenthesis, square-bracket and curly-brace
-     * depth and may therefore have depth zero.
+     * depth and may therefore have depth zero, and so has an item block before its opening bracket.
      *
      * @param region kind of enclosing script form
      * @param depth current delimiter depth
+     * @param indent number of blanks before the line that opens the form; a line of the file that stands further
+     *         left or as far left ends a form that lacks its closing bracket
+     * @param closes whether the closing bracket is known to stand further down in the file
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Script(@NotNull Region region, int depth) implements XiniMode {
+    record Script(@NotNull Region region, int depth, int indent, boolean closes) implements XiniMode {
 
         /**
          * Validates the region and its depth invariant.
          *
          * @throws NullPointerException if {@code region} is {@code null}
-         * @throws IllegalArgumentException if {@code depth} is negative or a brace region has depth zero
+         * @throws IllegalArgumentException if {@code depth} or {@code indent} is negative or a brace region has depth
+         *         zero
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Script {
@@ -200,9 +254,38 @@ public sealed interface XiniMode extends LexMode {
             if (depth < 0) {
                 throw new IllegalArgumentException("depth must not be negative: " + depth);
             }
-            if (depth == 0 && region != Region.HEAD && region != Region.LINE_BODY) {
+            if (indent < 0) {
+                throw new IllegalArgumentException("indent must not be negative: " + indent);
+            }
+            if (depth == 0 && region != Region.HEAD && region != Region.LINE_BODY && region != Region.ITEMS) {
                 throw new IllegalArgumentException("a brace region has a positive depth: " + region);
             }
+        }
+
+        /**
+         * Creates the state of a region whose line starts without blanks.
+         *
+         * @param region kind of enclosing script form
+         * @param depth current delimiter depth
+         * @throws NullPointerException if {@code region} is {@code null}
+         * @throws IllegalArgumentException if {@code depth} is negative or a brace region has depth zero
+         */
+        public Script(@NotNull final Region region, final int depth) {
+            this(region, depth, 0, false);
+        }
+
+        /**
+         * Returns the state of the same form in another part or with another number of open brackets.
+         *
+         * @param part kind of the part
+         * @param open delimiter depth in it
+         * @return the state in that part
+         * @throws NullPointerException if {@code part} is {@code null}
+         * @throws IllegalArgumentException if {@code open} is negative or a brace region has depth zero
+         */
+        @NotNull
+        Script with(@NotNull final Region part, final int open) {
+            return new Script(part, open, this.indent, this.closes);
         }
 
         /**
@@ -218,7 +301,7 @@ public sealed interface XiniMode extends LexMode {
              */
             VALUE,
             /**
-             * A function, check or script-block head.
+             * A function or check head.
              */
             HEAD,
             /**
@@ -226,9 +309,13 @@ public sealed interface XiniMode extends LexMode {
              */
             LINE_BODY,
             /**
-             * A curly-braced function or script body.
+             * A curly-braced function body.
              */
             BLOCK,
+            /**
+             * A script block, whose head is its opening bracket alone and which holds items.
+             */
+            ITEMS,
             /**
              * A template interpolation opened by a backslash and left curly bracket.
              */

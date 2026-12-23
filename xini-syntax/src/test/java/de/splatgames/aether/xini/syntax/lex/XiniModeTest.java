@@ -50,14 +50,14 @@ class XiniModeTest {
                 () -> assertThat(new XiniMode.Type(XiniMode.Type.Form.UNIT_HEAD))
                         .hasToString("Type[form=UNIT_HEAD]")
                         .isNotEqualTo(new XiniMode.Type(XiniMode.Type.Form.ANNOTATION)),
-                () -> assertThat(new XiniMode.Composite(2)).hasToString("Composite[depth=2]"),
+                () -> assertThat(new XiniMode.Composite(2)).hasToString("Composite[depth=2, indent=0, closes=false]"),
                 () -> assertThat(new XiniMode.Trailer(true)).hasToString("Trailer[spaced=true]"),
-                () -> assertThat(new XiniMode.Line(false)).hasToString("Line[header=false]"),
+                () -> assertThat(new XiniMode.Line(false)).hasToString("Line[header=false, cuts=0]"),
                 () -> assertThat(new XiniMode.SectionHeader(true)).hasToString("SectionHeader[closed=true]"),
                 () -> assertThat(new XiniMode.Value()).hasToString("Value[]"),
                 () -> assertThat(new XiniMode.Key()).hasToString("Key[]"),
                 () -> assertThat(new XiniMode.Script(XiniMode.Script.Region.VALUE, 1))
-                        .hasToString("Script[region=VALUE, depth=1]"),
+                        .hasToString("Script[region=VALUE, depth=1, indent=0, closes=false]"),
                 () -> assertThat(new XiniMode.Template(XiniMode.Template.Form.STRING))
                         .hasToString("Template[form=STRING]"),
                 () -> assertThat(new XiniMode.TupleIndex()).hasToString("TupleIndex[]"),

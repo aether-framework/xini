@@ -220,6 +220,12 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- A forgotten `}` or `]` no longer takes the rest of the file with it. The list, map, block or script ends before the
+  line that can only be a new section, key or item, the missing bracket is reported there, and everything behind it keeps
+  its meaning, its colours and its names. A file that loads is read exactly as before.
+- A missing `;`, `)`, `]`, `}`, `{` or body is reported at the end of the line it is missing on, no longer at the next
+  item or statement. A script with several forgotten semicolons gets one error for each and none for what follows, and a
+  quick fix adds the `;`.
 - The language server answers faster after an edit. It keeps what it knows about a file and its includes and computes
   only what the edit changed.
 - A loaded file needs less memory, most of all when it defines the same keys many times.

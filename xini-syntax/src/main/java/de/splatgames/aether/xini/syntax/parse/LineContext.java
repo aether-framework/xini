@@ -29,6 +29,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -148,6 +149,37 @@ final class LineContext {
         return !this.parser.atEof()
                 && (this.parser.position() == this.lineStart
                 || (this.flags() & TokenFlags.AT_LINE_START) == 0);
+    }
+
+    /**
+     * Reports whether the open form ends before the current token.
+     *
+     * <p>That is the end of the file, or the first line behind a form without its closing bracket. The answer holds
+     * inside a form only: the line behind such a form is an ordinary line for the rules that read lines.
+     *
+     * @return whether no token of the open form is left
+     */
+    boolean formEnded() {
+        if (this.parser.atEof()) {
+            return true;
+        }
+        final TokenInput tokens = this.parser.tokens();
+        for (int index = this.index() - 1; index >= 0 && tokens.kind(index).isTrivia(); index--) {
+            if (this.isCut(index)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a form without its closing bracket ends at a token.
+     *
+     * @param index raw token index inside the stream
+     * @return whether the token is the line terminator at which the form ends
+     */
+    boolean isCut(final int index) {
+        return (this.parser.tokens().flags(index) & XiniLexer.REGION_CUT) != 0;
     }
 
     /**
@@ -480,7 +512,7 @@ final class LineContext {
      * {@code ValueRules.composite()} additionally tracks the comment hint needed by collection diagnostics.
      *
      * @param open raw index of an opening square or curly bracket
-     * @return raw index at which the combined depth returns to zero, or {@code -1} at input end
+     * @return raw index at which the combined depth returns to zero, or {@code -1} when the form has no closer
      */
     int compositeCloser(final int open) {
         final TokenInput tokens = this.parser.tokens();
@@ -491,13 +523,15 @@ final class LineContext {
             }
             final XiniKind kind = this.kindAt(index);
             if (kind == XiniKind.SCRIPT_OPEN) {
-                while (index + 1 < tokens.size() && this.kindAt(index) != XiniKind.SCRIPT_CLOSE) {
+                while (index + 1 < tokens.size() && this.kindAt(index) != XiniKind.SCRIPT_CLOSE && !this.isCut(index)) {
                     index++;
                     if ((index - open) % POLL_INTERVAL == 0) {
                         this.parser.options().cancellation().checkCancelled();
                     }
                 }
-                continue;
+            }
+            if (this.isCut(index)) {
+                return -1;
             }
             if (kind == XiniKind.L_BRACKET || kind == XiniKind.L_BRACE) {
                 depth++;

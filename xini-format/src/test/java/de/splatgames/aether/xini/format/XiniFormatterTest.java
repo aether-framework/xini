@@ -165,9 +165,41 @@ final class XiniFormatterTest {
     }
 
     @Test
+    @DisplayName("lines behind a list without its closing bracket are formatted")
+    void formatsBehindAnUnclosedList() {
+        final XiniFormatResult result = format(XiniFormatter.create(), "error.xini", "[a]\nk = [1\nother=2\n");
+
+        assertThat(result.status()).isEqualTo(XiniFormatResult.Status.FORMATTED);
+        assertThat(result.text()).isEqualTo("[a]\nk = [1\nother = 2\n");
+    }
+
+    @Test
+    @DisplayName("a body that ends with a comma instead of its bracket gets no second comma")
+    void addsNoCommaToAnUnclosedBody() {
+        final XiniFormatResult units = format(
+                XiniFormatter.create(), "error.xini", "#xini 1\nunit T {\n    t = 1,\nx=5\n");
+        final XiniFormatResult list = format(XiniFormatter.create(), "error.xini", "a = [\n    1,\nx=5\n");
+
+        assertThat(units.text()).isEqualTo("#xini 1\nunit T {\n    t = 1,\nx = 5\n");
+        assertThat(list.text()).isEqualTo("a = [\n    1,\nx = 5\n");
+    }
+
+    @Test
+    @DisplayName("a broken file whose lines would change their meaning stays as it is")
+    void keepsABrokenFileThatALayoutWouldChange() {
+        final String input = "#xini 1\nmap = {a = [1,2]\n#warning warning\ntrue\n #xini 1\n"
+                + "\n#undef X\nunit Time: long {\n";
+        final XiniFormatResult result = format(XiniFormatter.create(), "error.xini", input);
+
+        assertThat(result.status()).isEqualTo(XiniFormatResult.Status.UNCHANGED);
+        assertThat(result.text()).isEqualTo(input);
+        assertThat(codes(result)).containsExactly("XINI7000");
+    }
+
+    @Test
     @DisplayName("syntax-error sections stay verbatim and report translated retained regions")
     void keepsErrorRegionsVerbatim() {
-        final String input = "[a]\nk = [1\nother=2\n";
+        final String input = "[a]\nk = [1\n  other=2\n";
         final XiniFormatResult result = format(XiniFormatter.create(), "error.xini", input);
 
         assertThat(result.text()).isEqualTo(input);

@@ -238,6 +238,7 @@ class XiniRulesFuzzTest {
                 LexerSupport.xiniOptions());
         boolean firstNonBlank = true;
         boolean header = true;
+        int cuts = 0;
         int expectedCompositeDepth = -1;
         XiniKind activeDirective = null;
         while (stream.advance()) {
@@ -258,14 +259,16 @@ class XiniRulesFuzzTest {
             }
             assertThat(stream.modes().depth()).as("mode depth for %s", escaped(text)).isLessThanOrEqualTo(3);
             assertThat(stream.modes().frames().getFirst()).as("base mode for %s", escaped(text))
-                    .isEqualTo(new XiniMode.Line(header));
+                    .isEqualTo(new XiniMode.Line(header, cuts));
             if (expectedCompositeDepth >= 0) {
+                final int depth = expectedCompositeDepth;
                 if (expectedCompositeDepth == 0) {
                     assertThat(stream.modes().top()).as("composite close for %s", escaped(text))
                             .isNotInstanceOf(XiniMode.Composite.class);
                 } else {
                     assertThat(stream.modes().top()).as("composite depth for %s", escaped(text))
-                            .isEqualTo(new XiniMode.Composite(expectedCompositeDepth));
+                            .isInstanceOfSatisfying(XiniMode.Composite.class, found ->
+                                    assertThat(found.depth()).isEqualTo(depth));
                 }
                 expectedCompositeDepth = -1;
             }
@@ -286,6 +289,7 @@ class XiniRulesFuzzTest {
             if (kind == XiniKind.NEWLINE) {
                 firstNonBlank = true;
                 activeDirective = null;
+                cuts += (stream.flags() & XiniLexer.REGION_CUT) != 0 ? 1 : 0;
             } else if (kind != XiniKind.WHITESPACE && kind != XiniKind.BYTE_ORDER_MARK && kind != XiniKind.EOF) {
                 firstNonBlank = false;
             }
@@ -309,7 +313,7 @@ class XiniRulesFuzzTest {
                     .anyMatch(diagnostic -> diagnostic.anchorSpan().start() >= tokens.start(tokenIndex)
                             && diagnostic.anchorSpan().start() < tokens.end(tokenIndex));
             final int flags = LexerSupport.flags(tokens, tokenIndex);
-            final int diagnosticFlags = flags & ~XiniLexer.REGION_END;
+            final int diagnosticFlags = flags & ~(XiniLexer.REGION_END | XiniLexer.REGION_CUT);
             assertThat(diagnosticFlags != 0).as("diagnostic flag for %s at %s", escaped(text), index)
                     .isEqualTo(flaggingDiagnosticStartsInside);
             if (kind == XiniKind.ERROR_TOKEN) {

@@ -1,0 +1,328 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.conformance;
+
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.Xini;
+import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.load.XiniLoadResult;
+import de.splatgames.aether.xini.load.XiniMemoryFiles;
+import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.xini.runtime.host.ScriptPolicy;
+import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Removes each bracket of normal files in turn and checks that the text behind it keeps its meaning.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@DisplayName("one missing bracket")
+final class MissingBracketSweepTest {
+
+    /**
+     * Largest number of errors that one missing bracket may cause.
+     */
+    private static final int MOST_ERRORS = 2;
+
+    /**
+     * Largest number of errors in a script on one line, where no layout tells which block is unfinished.
+     */
+    private static final int MOST_ERRORS_ON_ONE_LINE = 4;
+
+    /**
+     * Largest text of the conformance suite that is swept, in UTF-16 units.
+     */
+    private static final int LARGEST_CASE = 4_000;
+
+    /**
+     * Declarations that must survive behind the place.
+     */
+    @NotNull
+    private static final Set<XiniKind> DECLARATIONS = EnumSet.of(XiniKind.SECTION_HEADER, XiniKind.ENTRY,
+            XiniKind.FN_ITEM, XiniKind.SCRIPT_BLOCK, XiniKind.FN_DECL, XiniKind.STRUCT_DECL, XiniKind.ENUM_DECL,
+            XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL, XiniKind.IMPL_DECL, XiniKind.USE_DECL);
+
+    /**
+     * Blanks at the start of a line.
+     */
+    @NotNull
+    private static final Pattern INDENTED = Pattern.compile("(?m)^[ \\t]+");
+
+    /**
+     * What one removal does to a file.
+     *
+     * @param errors rendered errors of the load
+     * @param lost declarations behind the place that the damaged file lacks
+     * @param recoloured number of tokens of these declarations with another kind
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Outcome(@NotNull List<String> errors, @NotNull List<String> lost, int recoloured) {
+
+        /**
+         * Reports whether the removal stays harmless.
+         *
+         * @param most largest number of errors that is allowed
+         * @return whether the file has an error, few of them, and all declarations behind the place
+         */
+        boolean harmless(final int most) {
+            return !this.errors.isEmpty() && this.errors.size() <= most && this.lost.isEmpty()
+                    && this.recoloured == 0;
+        }
+    }
+
+    /**
+     * Removes each closing bracket of a file in turn.
+     *
+     * @param name name of the file
+     * @throws IOException if the file cannot be read
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"town.xini", "flat.xini"})
+    @Timeout(100)
+    @DisplayName("a missing closing bracket gives at most two errors and leaves the text behind it alone")
+    void closingBrackets(@NotNull final String name) throws IOException {
+        final String text = read(name);
+        assertThat(errors(text)).as("the file itself").isEmpty();
+
+        final Map<String, List<String>> harmful = sweep(name, text, MOST_ERRORS);
+        sweep(name + " with CRLF", text.replace("\n", "\r\n"), MOST_ERRORS)
+                .forEach((bracket, places) -> harmful.computeIfAbsent(bracket, key -> new ArrayList<>())
+                        .addAll(places));
+
+        assertThat(harmful.getOrDefault("}", List.of())).as("removed }").isEmpty();
+        assertThat(harmful.getOrDefault("]", List.of())).as("removed ]").isEmpty();
+    }
+
+    /**
+     * Removes each closing bracket of every healthy file of the conformance suite in turn.
+     *
+     * @throws IOException if the suite cannot be read
+     */
+    @Test
+    @Timeout(100)
+    @DisplayName("a missing closing bracket is as harmless in every file of the conformance suite")
+    void closingBracketsOfTheSuite() throws IOException {
+        final List<String> harmful = new ArrayList<>();
+        int files = 0;
+        for (final Path path : suite()) {
+            final String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+            // a bracket that is missing in an inactive group is no error
+            if (!text.startsWith("#xini") || text.length() > LARGEST_CASE || text.contains("#if")
+                    || !errors(text).isEmpty()) {
+                continue;
+            }
+            files++;
+            sweep(path.toString(), text, MOST_ERRORS_ON_ONE_LINE).forEach((bracket, places) -> {
+                if (bracket.equals("}") || bracket.equals("]")) {
+                    harmful.addAll(places);
+                }
+            });
+        }
+        assertThat(files).as("swept files").isGreaterThan(300);
+        assertThat(harmful).isEmpty();
+    }
+
+    /**
+     * Checks that a file whose brackets are all there reads the same when no line is indented.
+     *
+     * @throws IOException if the suite cannot be read
+     */
+    @Test
+    @Timeout(100)
+    @DisplayName("a file with all its brackets reads the same without indentation")
+    void filesWithoutIndentation() throws IOException {
+        int files = 0;
+        for (final Path path : suite()) {
+            final String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+            // blanks at the start of a line belong to the text of a block and to a continued value
+            if (!INDENTED.matcher(text).find() || text.contains("\"\"\"") || text.contains("'''")
+                    || !errors(text).isEmpty()) {
+                continue;
+            }
+            files++;
+            assertThat(words(INDENTED.matcher(text).replaceAll(""))).as(path.toString()).isEqualTo(words(text));
+        }
+        assertThat(files).as("compared files").isGreaterThan(50);
+    }
+
+    /**
+     * Lists the files of the conformance suite.
+     *
+     * @return paths of all inputs in a stable order
+     * @throws IOException if the suite cannot be read
+     */
+    @NotNull
+    private static List<Path> suite() throws IOException {
+        try (Stream<Path> walk = Files.walk(Path.of("src/test/resources/conformance"))) {
+            return walk.filter(path -> path.endsWith("input.xini")).sorted().toList();
+        }
+    }
+
+    /**
+     * Lists the tokens of a text that are no blanks.
+     *
+     * @param text whole file
+     * @return kind and text of each token
+     */
+    @NotNull
+    private static List<String> words(@NotNull final String text) {
+        final List<String> words = new ArrayList<>();
+        for (final SyntaxToken token : XiniSyntax.parse(XiniParseOptions.defaults(), text).tree().root()
+                .descendantTokens()) {
+            if (XiniKind.of(token.kind()) != XiniKind.WHITESPACE) {
+                words.add(token.kind() + " " + token.text());
+            }
+        }
+        return words;
+    }
+
+    /**
+     * Removes each bracket of a text in turn and collects the places at which that does harm.
+     *
+     * @param name name in a message
+     * @param text whole file
+     * @param most largest number of errors that is allowed
+     * @return harmful places by bracket
+     */
+    @NotNull
+    private static Map<String, List<String>> sweep(@NotNull final String name, @NotNull final String text,
+                                                   final int most) {
+        final XiniParse whole = XiniSyntax.parse(XiniParseOptions.defaults(), text);
+        final Map<String, List<String>> harmful = new TreeMap<>();
+        for (final SyntaxToken token : whole.tree().root().descendantTokens()) {
+            final String bracket = token.text();
+            final boolean opensScript = bracket.equals("${");
+            if (!opensScript && (bracket.length() != 1 || "{}[]()".indexOf(bracket.charAt(0)) < 0)) {
+                continue;
+            }
+            final int place = token.range().start() + (opensScript ? 1 : 0);
+            final Outcome outcome = remove(whole, text, place);
+            if (!outcome.harmless(most)) {
+                final int line = (int) text.substring(0, place).chars().filter(unit -> unit == '\n').count() + 1;
+                harmful.computeIfAbsent(bracket, key -> new ArrayList<>())
+                        .add(name + " line " + line + ": " + outcome);
+            }
+        }
+        return harmful;
+    }
+
+    /**
+     * Removes one bracket and compares what stands behind it.
+     *
+     * @param whole parse of the whole file
+     * @param text whole file
+     * @param place offset of the bracket
+     * @return what the removal does
+     */
+    @NotNull
+    private static Outcome remove(@NotNull final XiniParse whole, @NotNull final String text, final int place) {
+        final String damaged = text.substring(0, place) + text.substring(place + 1);
+        final SyntaxNode root = XiniSyntax.parse(XiniParseOptions.defaults(), damaged).tree().root();
+        final Set<String> present = new HashSet<>();
+        for (final SyntaxNode node : root.descendants()) {
+            if (DECLARATIONS.contains(XiniKind.of(node.kind()))) {
+                present.add(node.range().start() + " " + node.kind() + " " + node.text());
+            }
+        }
+        final Map<Integer, String> kinds = new HashMap<>();
+        for (final SyntaxToken token : root.descendantTokens()) {
+            kinds.put(token.range().start(), token.kind() + " " + token.text());
+        }
+        final List<String> lost = new ArrayList<>();
+        int recoloured = 0;
+        for (final SyntaxNode node : whole.tree().root().descendants()) {
+            if (!DECLARATIONS.contains(XiniKind.of(node.kind())) || node.range().start() <= place) {
+                continue;
+            }
+            if (!present.contains(node.range().start() - 1 + " " + node.kind() + " " + node.text())) {
+                lost.add(node.kind() + " " + node.text().lines().findFirst().orElse(""));
+            }
+            for (final SyntaxToken token : node.descendantTokens()) {
+                if (!(token.kind() + " " + token.text()).equals(kinds.get(token.range().start() - 1))) {
+                    recoloured++;
+                }
+            }
+        }
+        return new Outcome(errors(damaged), lost, recoloured);
+    }
+
+    /**
+     * Loads a text with scripts allowed.
+     *
+     * @param text whole file
+     * @return line, code and message of each error
+     */
+    @NotNull
+    private static List<String> errors(@NotNull final String text) {
+        final XiniLoadResult result = Xini.loader().scripts(ScriptPolicy.allow().build()).build()
+                .tryLoad(XiniSource.memory(XiniMemoryFiles.create()
+                        .putBytes("main.xini", text.getBytes(StandardCharsets.UTF_8)), "main.xini"));
+        final List<String> errors = new ArrayList<>();
+        for (final XiniDiagnostic diagnostic : result.diagnostics()) {
+            if (diagnostic.severity() == XiniDiagnostic.Severity.ERROR) {
+                errors.add(diagnostic.toString());
+            }
+        }
+        return errors;
+    }
+
+    /**
+     * Reads a file of the sweep.
+     *
+     * @param name name of the file
+     * @return its text
+     * @throws IOException if the file is missing or cannot be read
+     */
+    @NotNull
+    private static String read(@NotNull final String name) throws IOException {
+        try (InputStream in = MissingBracketSweepTest.class.getResourceAsStream("/brackets/" + name)) {
+            if (in == null) {
+                throw new IOException("missing resource " + name);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        }
+    }
+}

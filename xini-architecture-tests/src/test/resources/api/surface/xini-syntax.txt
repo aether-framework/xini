@@ -642,6 +642,7 @@ experimental public enum de.splatgames.aether.xini.syntax.lex.UnitLiteralShape$C
     public static method values(): UnitLiteralShape$Category[]
 
 experimental public final class de.splatgames.aether.xini.syntax.lex.XiniLexer implements de.splatgames.aether.nodes.lex.EnumLexer<de.splatgames.aether.xini.syntax.kind.XiniKind>
+    public static final field REGION_CUT: int = 64
     public static final field REGION_END: int = 32
     public static method ini(de.splatgames.aether.xini.syntax.profile.XiniProfile): XiniLexer
     public method initialModes(): de.splatgames.aether.nodes.lex.ModeStack
@@ -657,10 +658,15 @@ experimental public sealed interface de.splatgames.aether.xini.syntax.lex.XiniMo
 
 experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Composite implements XiniMode
     component depth
+    component indent
+    component closes
     public constructor(int)
+    public constructor(int, int, boolean)
+    public method closes(): boolean
     public method depth(): int
     public final method equals(java.lang.Object): boolean
     public final method hashCode(): int
+    public method indent(): int
     public final method toString(): java.lang.String
 
 experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Condition implements XiniMode
@@ -687,7 +693,10 @@ experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Key imp
 
 experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Line implements XiniMode
     component header
+    component cuts
     public constructor(boolean)
+    public constructor(boolean, int)
+    public method cuts(): int
     public final method equals(java.lang.Object): boolean
     public final method hashCode(): int
     public method header(): boolean
@@ -696,10 +705,15 @@ experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Line im
 experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Script implements XiniMode
     component region
     component depth
+    component indent
+    component closes
     public constructor(XiniMode$Script$Region, int)
+    public constructor(XiniMode$Script$Region, int, int, boolean)
+    public method closes(): boolean
     public method depth(): int
     public final method equals(java.lang.Object): boolean
     public final method hashCode(): int
+    public method indent(): int
     public method region(): XiniMode$Script$Region
     public final method toString(): java.lang.String
 
@@ -708,6 +722,7 @@ experimental public enum de.splatgames.aether.xini.syntax.lex.XiniMode$Script$Re
     constant HEAD
     constant LINE_BODY
     constant BLOCK
+    constant ITEMS
     constant INTERPOLATION
     public static method valueOf(java.lang.String): XiniMode$Script$Region
     public static method values(): XiniMode$Script$Region[]
