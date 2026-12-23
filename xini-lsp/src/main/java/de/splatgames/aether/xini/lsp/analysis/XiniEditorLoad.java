@@ -34,10 +34,14 @@ import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.syntax.XiniLevel;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -79,6 +83,12 @@ import java.util.function.Supplier;
  */
 @ApiStatus.Internal
 public final class XiniEditorLoad implements AutoCloseable {
+
+    /**
+     * What marks a text that may hold scripts.
+     */
+    @NotNull
+    private static final Pattern SCRIPT = Pattern.compile("\\$\\{|\\b(script|fn|check)\\b");
 
     /**
      * Feature context that opened the load.
@@ -198,8 +208,10 @@ public final class XiniEditorLoad implements AutoCloseable {
     /**
      * Opens the load that a root file would have if some of its files had another text.
      *
-     * <p>Nothing of it is kept for a later request. Its spans count in the other texts, so {@link #hostSpan(Span)} and
-     * {@link #locate(Span)} have no meaning for a file that has one.
+     * <p>It is read as {@link #openForHelp(FeatureContext, VfsPath)} reads. Nothing of it is kept for a later request.
+     * Its spans
+     * count in the other texts, so {@link #hostSpan(Span)} and {@link #locate(Span)} have no meaning for a file that
+     * has one.
      *
      * @param context feature context of the running provider call
      * @param root path of the load's root file
@@ -213,17 +225,20 @@ public final class XiniEditorLoad implements AutoCloseable {
     @NotNull
     public static XiniEditorLoad openEdited(@NotNull final FeatureContext context, @NotNull final VfsPath root,
                                             @NotNull final Map<ResourceId, String> texts) {
-        return new XiniEditorLoad(context, new LoadState(context, root, false, texts), null);
+        final LoadState state = new LoadState(context, root, false, texts);
+        final XiniEditorLoad written = new XiniEditorLoad(context, state, null);
+        return written.leavesScriptsUnread()
+                ? new XiniEditorLoad(context, new LoadState(context, root, true, texts), null) : written;
     }
 
     /**
-     * Opens the load of the context's document that answers questions about what is being written inside its scripts.
+     * Opens the load of the context's document that the editor helps with.
      *
-     * <p>Such help does not depend on whether a file asks to run its scripts, because the editor never runs any. For a
-     * document that runs its scripts this is the load of {@link #openShared(FeatureContext, VfsPath)}. For any other,
-     * it is another load whose files are all read as if they ran theirs. It tells nothing about what is wrong, and it
-     * is closed like any other. A document without the word {@code #scripts} asks for none, so the load as written is
-     * not opened for it.
+     * <p>Help does not depend on whether a file asks to run its scripts, because the editor never runs any; what a file
+     * says about running decides about the messages of the library alone. This is the load as written unless a file of
+     * it holds scripts that it does not run. Then it is another load whose files are all read as if they ran theirs. It
+     * tells nothing about what is wrong. A document with scripts and without the word {@code #scripts} cannot run them,
+     * so the load as written is not opened for it.
      *
      * @param context feature context of the running provider call
      * @return a load, valid until it is closed; empty when the document does not resolve
@@ -234,18 +249,67 @@ public final class XiniEditorLoad implements AutoCloseable {
      */
     @NotNull
     public static XiniEditorLoad openForHelp(@NotNull final FeatureContext context) {
-        Objects.requireNonNull(context, "context");
-        // only the directive can make a file run its scripts, and asking a load costs as much as using it
-        if (context.text().asString().contains("#scripts")) {
-            final XiniEditorLoad written = openShared(context, context.path());
-            final FileKey root = written.isLoaded() ? written.rootFile() : null;
-            if (root == null || written.evaluator().get(XiniModelQueries.SCRIPT_MODE, root).runsScripts()) {
-                return written;
-            }
-            written.close();
+        final String text = Objects.requireNonNull(context, "context").text().asString();
+        // asking a load costs as much as using it
+        if (text.startsWith("#xini") && !text.contains("#scripts") && SCRIPT.matcher(text).find()) {
+            return openAssumed(context, context.path());
         }
+        return openForHelp(context, context.path());
+    }
+
+    /**
+     * Opens the load of a root file that the editor helps with, as {@link #openForHelp(FeatureContext)} does for the
+     * context's own document.
+     *
+     * @param context feature context of the running provider call
+     * @param root path of the load's root file
+     * @return a load, valid until it is closed; empty when {@code root} does not resolve
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalStateException if the provider call has already ended
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniEditorLoad openForHelp(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
+        final XiniEditorLoad written = openShared(context, root);
+        if (!written.leavesScriptsUnread()) {
+            return written;
+        }
+        written.close();
+        return openAssumed(context, root);
+    }
+
+    /**
+     * Opens the load of a root file whose files are all read as if they ran their scripts.
+     *
+     * @param context feature context of the running provider call
+     * @param root path of the load's root file
+     * @return a load, valid until it is closed
+     */
+    @NotNull
+    static XiniEditorLoad openAssumed(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         final LoadCache cache = LoadCache.of(context);
-        return new XiniEditorLoad(context, cache.take(context, context.path(), true), cache);
+        return new XiniEditorLoad(context, cache.take(context, root, true), cache);
+    }
+
+    /**
+     * Tells whether a file of the load holds scripts that it does not run, so that help needs another reading of it.
+     *
+     * @return {@code true} if there is such a file
+     */
+    boolean leavesScriptsUnread() {
+        if (!this.isLoaded()) {
+            return false;
+        }
+        for (final XiniDocument read : this.graph().documents()) {
+            final XiniFileImage image = read.image();
+            if (image != null && read.level() == XiniLevel.XINI && SCRIPT.matcher(read.text()).find()
+                    && !this.evaluator().get(XiniModelQueries.SCRIPT_MODE, new FileKey(this.key(), image.resource()))
+                    .runsScripts()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -582,7 +582,7 @@ public final class ItemTexts {
                                           @NotNull final XiniPath path) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(path, "path");
-        try (NavigationLoad load = NavigationLoad.openForHelp(context)) {
+        try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null || load.load().graph().find(file) == null) {
                 return null;
             }
@@ -700,7 +700,7 @@ public final class ItemTexts {
     @Nullable
     private static NavigationLoad open(@NotNull final FeatureContext context, @NotNull final ResourceId file) {
         Objects.requireNonNull(file, "file");
-        final NavigationLoad load = NavigationLoad.openForHelp(context);
+        final NavigationLoad load = NavigationLoad.open(context);
         if (load != null && load.load().graph().find(file) == null) {
             load.close();
             return null;
