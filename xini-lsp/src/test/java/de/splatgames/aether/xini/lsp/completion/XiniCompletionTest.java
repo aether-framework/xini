@@ -339,6 +339,15 @@ final class XiniCompletionTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"a = ${ <|>gr }", "a = ${ <|>gr() }", "a = ${ 1 + <|>gr }", "a = ${<|>gr}",
+            "a = ${ <|>gr", "a = ${ g<|>r }", "script { fn f() = <|>gr; }", "script { fn f() { <|>gr(); } }",
+            "script { fn f() {\n <|>gr\n } }", "a = ${ greet(<|>gr) }", "a = ${ [1, <|>gr] }"})
+    @DisplayName("a name is completed also from in front of it")
+    void beforeName(@NotNull final String line) {
+        assertThat(labels("#xini 1.1\nscript { fn greet() = 1; }\n" + line + "\n")).contains("greet");
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"#if <|>", "#if FA<|>", "#if !<|>", "#if FAST && <|>", "#if (<|>", "#if defined(<|>",
             "#ifdef <|>", "#ifndef FA<|>ST", "#if FAST\n#elif <|>\n#endif"})
     @DisplayName("a condition offers the symbols in force, those of the file first")

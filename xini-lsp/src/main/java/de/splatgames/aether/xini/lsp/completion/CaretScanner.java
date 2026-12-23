@@ -1209,7 +1209,8 @@ final class CaretScanner {
     /**
      * Finds the identifier at the caret.
      *
-     * @return its range, empty between words
+     * @return its range, empty between words; directly in front of a name the range covers it, unless it starts with a
+     * digit, where the caret is before a number and its unit
      */
     @NotNull
     private TextRange identifier() {
@@ -1218,8 +1219,8 @@ final class CaretScanner {
             first -= Character.charCount(this.text.codePointBefore(first));
         }
         int last = this.offset;
-        while (first < this.offset && last < this.end
-                && Character.isUnicodeIdentifierPart(this.text.codePointAt(last))) {
+        final boolean number = first == this.offset && this.offset < this.end && isDigit(this.text.charAt(first));
+        while (!number && last < this.end && Character.isUnicodeIdentifierPart(this.text.codePointAt(last))) {
             last += Character.charCount(this.text.codePointAt(last));
         }
         return TextRange.of(first, last);
