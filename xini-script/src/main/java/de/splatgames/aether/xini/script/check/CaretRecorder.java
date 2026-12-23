@@ -247,6 +247,8 @@ public final class CaretRecorder {
             case final CaretTypes.Callee.Value value ->
                     new CaretTypes.Callee.Value(value.name(), this.settled(value.type()));
             case final CaretTypes.Callee.Key key -> new CaretTypes.Callee.Key(key.key(), this.settled(key.type()));
+            case final CaretTypes.Callee.Constructor constructor ->
+                    new CaretTypes.Callee.Constructor(constructor.name(), this.settled(constructor.type()));
             case final CaretTypes.Callee.Builtin builtin ->
                     new CaretTypes.Callee.Builtin(builtin.signature(), this.bound());
             default -> this.callee;

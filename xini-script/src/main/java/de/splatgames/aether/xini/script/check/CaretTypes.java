@@ -204,6 +204,17 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
         }
 
         /**
+         * Names a constructor of an optional value or of a result.
+         *
+         * @param name {@code Some}, {@code Ok} or {@code Err}
+         * @param type the type of its argument, the error type when nothing settles it
+         * @author Erik Pförtner
+         * @since 0.2.0
+         */
+        record Constructor(@NotNull String name, @NotNull CheckType type) implements Callee {
+        }
+
+        /**
          * Names anything else of a function type, such as a local.
          *
          * @param name the name as reports show it

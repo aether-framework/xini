@@ -334,17 +334,25 @@ final class DataTyping {
                     this.inference.show(CheckType.optionalOf(this.inference.literals().fresh())));
             return Draft.error(span);
         }
+        final boolean some = name.equals("Some");
+        final int side = name.equals("Err") ? 1 : 0;
+        final List<CheckType> wanted = this.parts(expected, some ? CheckType.Form.OPTIONAL : CheckType.Form.RESULT);
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Constructor(name, wanted == null ? CheckType.ERROR
+                    : wanted.get(side)));
+        }
         if (arguments.size() != 1) {
             this.checker.inferAll(arguments, 0);
             this.reports.wrongArgumentCount(span, name, 1, arguments.size());
             return Draft.error(span);
         }
-        final boolean some = name.equals("Some");
-        final int side = name.equals("Err") ? 1 : 0;
-        final List<CheckType> wanted = this.parts(expected, some ? CheckType.Form.OPTIONAL : CheckType.Form.RESULT);
         final Draft value = wanted == null ? this.checker.infer(arguments.getFirst())
                 : this.checker.check(arguments.getFirst(), wanted.get(side), Inference.Style.MISMATCH);
         final CheckType type = wanted == null ? value.type : wanted.get(side);
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Constructor(name, type));
+        }
         final Draft node = Draft.of(some ? Draft.Kind.OPTIONAL : Draft.Kind.RESULT, span, CheckType.ERROR);
         node.children.add(value);
         if (some) {

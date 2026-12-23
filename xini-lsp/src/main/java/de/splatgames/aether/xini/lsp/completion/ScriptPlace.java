@@ -97,6 +97,21 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
             XiniKind.R_BRACE, XiniKind.SEMI, XiniKind.PUB, XiniKind.R_BRACKET);
 
     /**
+     * Nodes whose own expression is followed by a block, so that no struct literal stands in it.
+     */
+    @NotNull
+    private static final Set<XiniKind> HEADS = EnumSet.of(XiniKind.IF_ARM, XiniKind.LET_CONDITION,
+            XiniKind.WHILE_EXPR, XiniKind.MATCH_EXPR, XiniKind.FOR_EXPR);
+
+    /**
+     * Nodes that close an expression in, so that a struct literal stands in it also inside a head.
+     */
+    @NotNull
+    private static final Set<XiniKind> ENCLOSURES = EnumSet.of(XiniKind.PAREN_EXPR, XiniKind.TUPLE_EXPR,
+            XiniKind.ARG_LIST, XiniKind.LIST_EXPR, XiniKind.MAP_EXPR, XiniKind.STRUCT_EXPR, XiniKind.BLOCK_EXPR,
+            XiniKind.MATCH_ARM);
+
+    /**
      * Rejects a missing kind.
      *
      * @throws NullPointerException if {@code kind} is {@code null}
@@ -146,6 +161,11 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
         if (token == null) {
             return NONE;
         }
+        // a type cannot hold a dotted module name, and closing the text would drop the rest of the path
+        final ScriptPlace module = new ScriptPlace(Kind.NONE, token);
+        if (module.isModulePart() || module.isModuleBeforePath()) {
+            return module;
+        }
         final ScriptPlace place = classify(token);
         if (place.kind != Kind.NONE || !is(token.parent(), XiniKind.ERROR)) {
             return place;
@@ -184,6 +204,18 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
     String qualifier() {
         final SyntaxToken separator = before(this.name);
         return is(separator, XiniKind.COLON_COLON) ? path(separator) : null;
+    }
+
+    /**
+     * Reads the name behind the {@code ::} that follows the name.
+     *
+     * @return that name, or {@code null} when no {@code ::} and name follow
+     */
+    @Nullable
+    String following() {
+        final SyntaxToken separator = behind(this.name);
+        final SyntaxToken next = is(separator, XiniKind.COLON_COLON) ? behind(separator) : null;
+        return is(next, XiniKind.IDENT) ? next.text() : null;
     }
 
     /**
@@ -256,6 +288,15 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
             token = is(token, XiniKind.IDENT) ? behind(token) : null;
         }
         return dotted && is(token, XiniKind.COLON_COLON);
+    }
+
+    /**
+     * Reports whether the name is a part of a dotted module name behind which {@code ::} goes on.
+     *
+     * @return whether a dot stands in front of the name and {@code ::} with a name behind it
+     */
+    boolean isModuleBeforePath() {
+        return !this.parts().isEmpty() && this.following() != null;
     }
 
     /**
@@ -543,6 +584,32 @@ record ScriptPlace(@NotNull Kind kind, @Nullable SyntaxToken name) {
      */
     boolean isTakenApart() {
         return is(this.around(1), XiniKind.STRUCT_PATTERN);
+    }
+
+    /**
+     * Reports whether the name stands in the head of a control flow expression, in front of its block.
+     *
+     * @return whether a struct literal cannot stand here
+     */
+    boolean isHead() {
+        for (SyntaxNode node = this.around(0); node != null && node.parent() != null; node = node.parent()) {
+            if (ENCLOSURES.contains(XiniKind.of(node.kind()))) {
+                return false;
+            }
+            if (HEADS.contains(XiniKind.of(node.parent().kind()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether the name stands in a {@code match}.
+     *
+     * @return whether a {@code match} is around it, where an arm can take every other value
+     */
+    boolean isInMatch() {
+        return this.isIn(Set.of(XiniKind.MATCH_EXPR));
     }
 
     /**
