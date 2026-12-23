@@ -1,0 +1,506 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.intellij.check;
+
+import com.intellij.codeInsight.hint.ParameterInfoControllerBase;
+import com.intellij.codeInsight.hint.ParameterInfoListener;
+import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.codeInsight.lookup.LookupManager;
+import com.intellij.codeInsight.lookup.impl.LookupImpl;
+import com.intellij.openapi.actionSystem.ActionManager;
+import com.intellij.openapi.actionSystem.ActionPlaces;
+import com.intellij.openapi.actionSystem.ActionUiKind;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.command.undo.UndoManager;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.actionSystem.TypedAction;
+import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Checks completion, signature help and the ways to another file while a user types.
+ *
+ * <p>In all texts of the checks, {@code |} is the caret.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class ServerFeatureChecks {
+
+    /**
+     * Action of the Enter key in an open list.
+     */
+    @NotNull
+    private static final String ENTER = "EditorChooseLookupItem";
+
+    /**
+     * Action of the Tab key in an open list.
+     */
+    @NotNull
+    private static final String TAB = "EditorChooseLookupItemReplace";
+
+    /**
+     * How long a list that must not open is waited for, in milliseconds.
+     */
+    private static final int ABSENCE = 1_500;
+
+    /**
+     * First lines of a file that includes a file with keys and a module.
+     */
+    @NotNull
+    private static final String HEAD =
+            "#xini 1.1\n#include 'parts/keys.xini'\n#include 'parts/world.xini'\n#scripts allow\n";
+
+    /**
+     * Text of the file with the keys.
+     */
+    @NotNull
+    private static final String KEYS = "#xini 1.1\n#scripts allow\nport = 1\nopen calc = ${ 1 }\n"
+            + "[db]\nhost = 'a'\nhouse = 2\n";
+
+    /**
+     * Text of the module.
+     */
+    @NotNull
+    private static final String WORLD = "#xini 1.1\n#module world\n#scripts allow\nscript {\n"
+            + "    pub fn grow(size: int, by: int) -> int { size + by }\n}\n";
+
+    /**
+     * Check that counts the failures.
+     */
+    @NotNull
+    private final LibraryIdeCheck check;
+
+    /**
+     * Project with the files.
+     */
+    @NotNull
+    private final Project project;
+
+    /**
+     * Folder of the files.
+     */
+    @NotNull
+    private final Path folder;
+
+    /**
+     * Creates the checks.
+     *
+     * @param check check that counts the failures
+     * @param project project with a running language server
+     * @param directory directory of the project
+     */
+    ServerFeatureChecks(@NotNull final LibraryIdeCheck check, @NotNull final Project project,
+                        @NotNull final Path directory) {
+        this.check = check;
+        this.project = project;
+        this.folder = directory.resolve("config/typing");
+    }
+
+    /**
+     * Runs the checks.
+     *
+     * @param library a file of the library
+     * @throws Exception if the IDE cannot answer
+     */
+    void check(@NotNull final VirtualFile library) throws Exception {
+        Files.createDirectories(this.folder.resolve("parts/deep"));
+        Files.writeString(this.folder.resolve("parts/world.xini"), WORLD);
+        LibraryIdeCheck.openText(this.project, this.folder.resolve("parts/keys.xini"), KEYS);
+
+        this.checkData();
+        this.checkPaths();
+        this.checkScripts();
+        this.checkNoList(library);
+        this.checkSignatureHelp();
+        this.checkWays();
+    }
+
+    /**
+     * Checks that completion ends without a list when the server is stopped.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    void checkWithoutServer() throws Exception {
+        final Editor editor = this.open("stopped.xini", HEAD + "p|\n");
+        this.run(editor, "CodeCompletion");
+        this.expectNoList(editor, "there is no list without the server");
+    }
+
+    /**
+     * Checks the lists for keys, sections, values, types and directives.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkData() throws Exception {
+        this.accept("a directive", "#xini 1.1\n|", "#i", List.of("#include", "#include?"), ENTER,
+                "#xini 1.1\n#include|");
+        this.accept("a type", "a|", ": in", List.of("int"), ENTER, "a: int|");
+        this.accept("a key", HEAD + "|", "p", List.of("port"), ENTER, HEAD + "port|");
+        this.accept("a key that needs its modifier", HEAD + "|", "cal", List.of("override calc"), ENTER,
+                HEAD + "override calc|");
+        this.accept("a section", HEAD + "|", "[", List.of("db"), ENTER, HEAD + "[db|]");
+        this.accept("a key after a dot", HEAD + "db|", ".", List.of("host", "house"), ENTER, HEAD + "db.host|");
+        this.accept("Enter keeps the text behind the caret", HEAD + "[db]\n|use = 3\n", "ho",
+                List.of("host", "house"), ENTER, HEAD + "[db]\nhost|use = 3\n");
+        this.accept("Tab replaces the text behind the caret", HEAD + "[db]\n|use = 3\n", "ho",
+                List.of("host", "house"), TAB, HEAD + "[db]\nhost| = 3\n");
+        this.accept("a value", HEAD + "x: boolean =|", " t", List.of("true"), ENTER, HEAD + "x: boolean = true|");
+        this.accept("a unit", HEAD + "a: duration = 5|", "m", List.of("min", "ms"), ENTER,
+                HEAD + "a: duration = 5min|");
+    }
+
+    /**
+     * Checks the lists in an include path, which open again after a folder.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkPaths() throws Exception {
+        final Editor editor = this.open("#xini 1.1\n#include |\n");
+        this.type(editor, "'");
+        if (!this.expectList(editor, "a path starts with the folders", List.of("parts/"))) {
+            return;
+        }
+        this.run(editor, ENTER);
+        if (!this.expectList(editor, "the list opens again after a folder",
+                List.of("deep/", "keys.xini", "world.xini"))) {
+            return;
+        }
+        this.type(editor, "k");
+        this.expectList(editor, "a letter filters the files", List.of("keys.xini"));
+        this.run(editor, ENTER);
+        this.expectText(editor, "the path is complete", "#xini 1.1\n#include 'parts/keys.xini|'\n");
+    }
+
+    /**
+     * Checks the lists in scripts, with everything an item writes beside its name.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkScripts() throws Exception {
+        this.accept("a function of a module", HEAD + "a = ${ | }\n", "gr", List.of("grow(${0})"), ENTER,
+                HEAD + "\nscript {\n    use world::grow;\n}\na = ${ grow(|) }\n");
+        this.accept("a name after a module", HEAD + "script {\n    use world:|;\n}\n", ":", List.of("grow"), ENTER,
+                HEAD + "script {\n    use world::grow|;\n}\n");
+        this.accept("a member after a dot", HEAD + "a = ${ \"x\"| }\n", ".ch", List.of("char_at(${0})"), ENTER,
+                HEAD + "a = ${ \"x\".char_at(|) }\n");
+        this.accept("a filtered list keeps the order of the server",
+                HEAD + "script {\n    fn growing() -> int { 1 }\n}\na = ${ | }\n", "gro",
+                List.of("growing()", "grow(${0})"), ENTER,
+                HEAD + "script {\n    fn growing() -> int { 1 }\n}\na = ${ growing()| }\n");
+
+        final Editor editor = this.open(HEAD + "a = ${ gr| }\n");
+        this.run(editor, "CodeCompletion");
+        this.expectText(editor, "a call for the only item writes it",
+                HEAD + "\nscript {\n    use world::grow;\n}\na = ${ grow(|) }\n");
+        this.type(editor, "1)");
+        this.expectText(editor, "a typed bracket replaces the one of the item",
+                HEAD + "\nscript {\n    use world::grow;\n}\na = ${ grow(1)| }\n");
+
+        // The server offers nothing below an open bracket; the log must stay free of errors.
+        final Editor broken = this.open(HEAD + "b = [1, 2\na = ${ | }\n");
+        this.type(broken, "gr");
+        this.run(broken, "CodeCompletion");
+        this.expectText(broken, "typing goes on below an open bracket", HEAD + "b = [1, 2\na = ${ gr| }\n");
+    }
+
+    /**
+     * Checks the places without a list, and that a second call gives the same list.
+     *
+     * @param library a file of the library
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkNoList(@NotNull final VirtualFile library) throws Exception {
+        final Editor twice = this.open(HEAD + "ho|\n[db]\n");
+        this.run(twice, "CodeCompletion");
+        final List<String> first = items(twice);
+        this.hide();
+        this.run(twice, "CodeCompletion");
+        this.check.expect("a second call gives the same list", first.equals(items(twice)), first);
+        this.hide();
+
+        final Editor plain = this.open("plain.ini", "[a]\nb = ${ | }\n");
+        this.type(plain, "cla");
+        this.expectNoList(plain, "an INI file has no list for scripts");
+        final Editor text = LibraryIdeCheck.openEditor(this.project, library);
+        ApplicationManager.getApplication().invokeAndWait(() ->
+                UIUtil.markAsShowing(text.getContentComponent(), true));
+        this.run(text, "CodeCompletion");
+        this.expectNoList(text, "a file of the library has no list");
+    }
+
+    /**
+     * Checks that the parameters appear at a bracket and that a comma goes on to the next one.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSignatureHelp() throws Exception {
+        final List<String> seen = new CopyOnWriteArrayList<>();
+        ParameterInfoListener.EP_NAME.getPoint().registerExtension(new ParameterInfoListener() {
+            @Override
+            public void hintUpdated(@NotNull final ParameterInfoControllerBase.Model model) {
+                if (!model.signatures.isEmpty() && model.signatures.getFirst()
+                        instanceof final ParameterInfoControllerBase.SignatureItem item) {
+                    seen.add(model.current + " " + item.text);
+                }
+            }
+
+            @Override
+            public void hintHidden(@NotNull final Project hidden) {
+                // The checks look only at what is shown.
+            }
+        }, this.project);
+        final Editor editor = this.open("call.xini",
+                HEAD + "script {\n    use world::grow;\n}\na = ${ grow| }\n");
+        this.type(editor, "(");
+        this.check.expect("a bracket shows the parameters", LibraryIdeCheck.await(() ->
+                seen.contains("0 fn grow(size: int, by: int) -> int")), seen);
+        this.type(editor, "1,");
+        this.check.expect("a comma goes on to the next parameter", LibraryIdeCheck.await(() ->
+                seen.contains("1 fn grow(size: int, by: int) -> int")), seen);
+    }
+
+    /**
+     * Checks the ways to an included file and to an overridden key.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkWays() throws Exception {
+        for (final String path : List.of("'par|ts/keys.xini'", "'parts/ke|ys.xini'")) {
+            this.expectWay("GotoDeclaration", "#xini 1.1\n#include " + path + "\n", "keys.xini 0");
+        }
+        this.expectWay("GotoSuperMethod", HEAD + "override ca|lc = 2\n", "keys.xini 3");
+    }
+
+    /**
+     * Expects an action to lead to another file.
+     *
+     * @param action the action
+     * @param marked text of the file it starts in
+     * @param target name of the file it leads to and zero-based line
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectWay(@NotNull final String action, @NotNull final String marked,
+                           @NotNull final String target) throws Exception {
+        final Editor editor = this.open("way.xini", marked);
+        final String[] caret = {""};
+        // The server may still read the file, so the action is repeated until it has an answer.
+        this.check.expect(action + " leads to " + target, LibraryIdeCheck.await(() -> {
+            this.run(editor, action);
+            Thread.sleep(200);
+            caret[0] = OverrideChecks.caret(this.project);
+            return target.equals(caret[0]);
+        }), caret[0]);
+    }
+
+    /**
+     * Types a text, accepts the first item of the list that opens, and takes it back.
+     *
+     * @param what what is completed
+     * @param marked text of the file
+     * @param typed what is typed
+     * @param first first items of the list
+     * @param key action that accepts
+     * @param accepted text after it
+     * @throws Exception if the IDE cannot answer
+     */
+    private void accept(@NotNull final String what, @NotNull final String marked, @NotNull final String typed,
+                        @NotNull final List<String> first, @NotNull final String key,
+                        @NotNull final String accepted) throws Exception {
+        final Editor editor = this.open(marked);
+        this.type(editor, typed);
+        if (!this.expectList(editor, what, first)) {
+            return;
+        }
+        final String before = editor.getDocument().getText();
+        this.run(editor, key);
+        this.expectText(editor, what + " is written", accepted);
+        ApplicationManager.getApplication().invokeAndWait(() -> UndoManager.getInstance(this.project)
+                .undo(FileEditorManager.getInstance(this.project).getSelectedEditor()));
+        this.check.expect(what + " is taken back in one step", before.equals(editor.getDocument().getText()),
+                shown(editor));
+    }
+
+    /**
+     * Expects a list with some items at its start and each item once.
+     *
+     * @param editor editor of the list
+     * @param what what is completed
+     * @param first first items of the list
+     * @return whether it has them
+     * @throws Exception if the IDE cannot answer
+     */
+    private boolean expectList(@NotNull final Editor editor, @NotNull final String what,
+                               @NotNull final List<String> first) throws Exception {
+        final List<String> found = new ArrayList<>();
+        final boolean holds = LibraryIdeCheck.await(() -> {
+            found.clear();
+            found.addAll(items(editor));
+            return found.size() >= first.size() && found.subList(0, first.size()).equals(first)
+                    && found.size() == found.stream().distinct().count();
+        });
+        this.check.expect("the list opens: " + what, holds, found);
+        return holds;
+    }
+
+    /**
+     * Expects that no list opens.
+     *
+     * @param editor the editor
+     * @param expectation what is expected
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectNoList(@NotNull final Editor editor, @NotNull final String expectation) throws Exception {
+        final List<String> found = items(editor);
+        this.check.expect(expectation, found.isEmpty(), found);
+        this.hide();
+    }
+
+    /**
+     * Waits for a text.
+     *
+     * @param editor its editor
+     * @param expectation what is expected
+     * @param marked the text
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectText(@NotNull final Editor editor, @NotNull final String expectation,
+                            @NotNull final String marked) throws Exception {
+        this.check.expect(expectation, LibraryIdeCheck.await(() -> marked.equals(shown(editor))), shown(editor));
+    }
+
+    /**
+     * Opens the file that most checks type in.
+     *
+     * <p>They share one file, because the server may not know a new one yet when the first character is typed.
+     *
+     * @param marked its text
+     * @return the editor
+     * @throws IOException if the file cannot be written
+     */
+    @NotNull
+    private Editor open(@NotNull final String marked) throws IOException {
+        return this.open("typed.xini", marked);
+    }
+
+    /**
+     * Opens a file as if its window were visible, because lists open by themselves only there.
+     *
+     * @param name name of the file
+     * @param marked its text
+     * @return the editor
+     * @throws IOException if the file cannot be written
+     */
+    @NotNull
+    private Editor open(@NotNull final String name, @NotNull final String marked) throws IOException {
+        this.hide();
+        final String text = marked.replace("|", "");
+        final Editor editor = LibraryIdeCheck.openText(this.project, this.folder.resolve(name), text);
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            WriteCommandAction.runWriteCommandAction(this.project, () -> editor.getDocument().setText(text));
+            editor.getCaretModel().moveToOffset(marked.indexOf('|'));
+            UIUtil.markAsShowing(editor.getContentComponent(), true);
+        });
+        return editor;
+    }
+
+    /**
+     * Types a text.
+     *
+     * @param editor the editor
+     * @param text the text
+     */
+    private void type(@NotNull final Editor editor, @NotNull final String text) {
+        for (final char typed : text.toCharArray()) {
+            ApplicationManager.getApplication().invokeAndWait(() -> TypedAction.getInstance()
+                    .actionPerformed(editor, typed, LibraryIdeCheck.context(this.project, editor)));
+        }
+    }
+
+    /**
+     * Runs an action in an editor.
+     *
+     * @param editor the editor
+     * @param id name of the action
+     */
+    private void run(@NotNull final Editor editor, @NotNull final String id) {
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            final AnAction action = ActionManager.getInstance().getAction(id);
+            ActionUtil.performAction(action, AnActionEvent.createEvent(action,
+                    LibraryIdeCheck.context(this.project, editor), null, ActionPlaces.KEYBOARD_SHORTCUT,
+                    ActionUiKind.NONE, null));
+        });
+    }
+
+    /**
+     * Closes the list.
+     */
+    private void hide() {
+        ApplicationManager.getApplication().invokeAndWait(() -> LookupManager.hideActiveLookup(this.project));
+    }
+
+    /**
+     * Returns the items of the list once it is complete.
+     *
+     * @param editor its editor
+     * @return the texts the items insert, or none when no complete list opens within the wait
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private static List<String> items(@NotNull final Editor editor) throws Exception {
+        final List<String> items = new ArrayList<>();
+        final long end = System.nanoTime() + ABSENCE * 1_000_000L;
+        while (items.isEmpty() && System.nanoTime() < end) {
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                final LookupImpl list = (LookupImpl) LookupManager.getActiveLookup(editor);
+                if (list != null && !list.isCalculating()) {
+                    list.getItems().stream().map(LookupElement::getLookupString).forEach(items::add);
+                }
+            });
+            Thread.sleep(50);
+        }
+        return items;
+    }
+
+    /**
+     * Returns the text of an editor with its caret.
+     *
+     * @param editor the editor
+     * @return the text
+     */
+    @NotNull
+    private static String shown(@NotNull final Editor editor) {
+        final String[] shown = new String[1];
+        ApplicationManager.getApplication().invokeAndWait(() -> shown[0] = new StringBuilder(
+                editor.getDocument().getText()).insert(editor.getCaretModel().getOffset(), '|').toString());
+        return shown[0];
+    }
+}

@@ -224,7 +224,7 @@ final class OverrideChecks {
      * @return the name of the selected file and the zero-based line of the caret
      */
     @NotNull
-    private static String caret(@NotNull final Project project) {
+    static String caret(@NotNull final Project project) {
         final String[] caret = new String[1];
         ApplicationManager.getApplication().invokeAndWait(() -> {
             final Editor editor = FileEditorManager.getInstance(project).getSelectedTextEditor();

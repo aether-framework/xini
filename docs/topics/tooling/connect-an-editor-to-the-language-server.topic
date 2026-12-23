@@ -56,6 +56,14 @@
                 <td>Each kind of item in its own color: sections, keys, directives, modifiers, script items and each <tooltip term="unit">unit</tooltip>.</td>
             </tr>
             <tr>
+                <td>Completion</td>
+                <td>What may stand at the caret: directives, sections, keys, types, values, units, include paths and names in scripts.</td>
+            </tr>
+            <tr>
+                <td>Signature help</td>
+                <td>The parameters of the function that a script calls, with the current one marked.</td>
+            </tr>
+            <tr>
                 <td>Outline and folding</td>
                 <td>Sections, keys and unit declarations as a tree; sections and blocks fold.</td>
             </tr>
@@ -135,7 +143,6 @@
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
-            <li>Completion, including unit names; planned for version 0.2</li>
             <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
             <li>Rename</li>
             <li>Code actions and quick fixes</li>
