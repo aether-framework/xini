@@ -24,6 +24,7 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.tree.IElementType;
 import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
@@ -31,12 +32,13 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Does for two brackets what the platform does for all others.
+ * Closes a typed bracket and steps over a closing one.
  *
- * <p>A typed {@code ]} that is the first text of its line moves below the line of its opening bracket; for other
- * closing brackets the platform asks {@link XiniTypingActions}. Two brackets are closed here, because the platform
- * takes a closing bracket that stands behind them for theirs: the script that begins in a string, and a block within a
- * script or another block, whose closing bracket has the shape of the one of the script.
+ * <p>The platform decides both by counting the brackets of the whole file. While a file is written, a bracket is often
+ * missing somewhere, and then the platform takes the closing bracket of another block for the one of the new bracket.
+ * Here {@link XiniBracketLayout} decides by the lines around it. A typed {@code ]} that is the first text of its line
+ * also moves below the line of its opening bracket; for other closing brackets the platform asks
+ * {@link XiniTypingActions}.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -49,44 +51,39 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
     private static final String ENDS = " \t\n\"";
 
     /**
-     * The outermost curly bracket around the caret that had its closing one before the key, or -1.
-     */
-    private int closedBefore = -1;
-
-    /**
      * Creates the handler; the platform calls this.
      */
     public XiniBracketHandler() {
     }
 
     /**
-     * Notes before a <code>{</code> whether the brackets around it are complete.
+     * Steps over a closing bracket that belongs to the opening one before the caret.
      *
      * @param typed typed character
      * @param project project of the editor
      * @param editor editor with any language
      * @param file file in the editor
      * @param fileType type of the file
-     * @return always {@link Result#CONTINUE}
+     * @return {@link Result#STOP} when the caret has moved behind the bracket, otherwise {@link Result#CONTINUE}
      */
     @Override
     @NotNull
     public Result beforeCharTyped(final char typed, @NotNull final Project project, @NotNull final Editor editor,
                                   @NotNull final PsiFile file, @NotNull final FileType fileType) {
-        this.closedBefore = -1;
-        if (typed == '{' && file instanceof XiniPsiFile
-                && CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET) {
-            final int opener = XiniTypingContext.outermostOpener(editor, editor.getCaretModel().getOffset(),
-                    XiniKind.R_BRACE);
-            if (opener >= 0 && XiniTypingContext.isClosed(editor, opener)) {
-                this.closedBefore = opener;
-            }
+        final int offset = editor.getCaretModel().getOffset();
+        final CharSequence text = editor.getDocument().getCharsSequence();
+        if (")]}".indexOf(typed) >= 0 && file instanceof XiniPsiFile && offset < text.length()
+                && text.charAt(offset) == typed && !editor.getSelectionModel().hasSelection()
+                && CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET
+                && XiniBracketLayout.isOwnCloser(editor, offset)) {
+            editor.getCaretModel().moveToOffset(offset + 1);
+            return Result.STOP;
         }
         return Result.CONTINUE;
     }
 
     /**
-     * Indents the line or closes the script after the bracket was typed.
+     * Closes the bracket or indents the line after a bracket was typed.
      *
      * @param typed typed character
      * @param project project of the editor
@@ -98,35 +95,47 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
     @NotNull
     public Result charTyped(final char typed, @NotNull final Project project, @NotNull final Editor editor,
                             @NotNull final PsiFile file) {
+        if ("([{]".indexOf(typed) < 0 || !(file instanceof XiniPsiFile)) {
+            return Result.CONTINUE;
+        }
         final Document document = editor.getDocument();
         final int offset = editor.getCaretModel().getOffset() - 1;
-        if (typed == ']' && XiniTypingContext.kindAt(editor, offset) == XiniKind.R_BRACKET
-                && XiniTypingContext.isFirstOnLine(document, offset)) {
-            EnterHandler.adjustLineIndentNoCommit(XiniPsiLanguage.INSTANCE, document, editor, offset);
+        final XiniKind kind = XiniTypingContext.kindAt(editor, offset);
+        if (typed == ']') {
+            if (kind == XiniKind.R_BRACKET && XiniTypingContext.isFirstOnLine(document, offset)) {
+                EnterHandler.adjustLineIndentNoCommit(XiniPsiLanguage.INSTANCE, document, editor, offset);
+            }
+            return Result.CONTINUE;
         }
-        if (typed == '{' && XiniTypingContext.kindAt(editor, offset) == XiniKind.INTERPOLATION_OPEN
-                && CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET && isUnclosed(document, offset + 1)) {
-            document.insertString(offset + 1, "}");
+        final XiniKind shape = XiniTypingContext.shapeOf(kind);
+        if (!CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET || !XiniTypingContext.isOpener(kind)
+                || shape == null) {
+            return Result.CONTINUE;
         }
-        if (typed == '{' && this.closedBefore >= 0 && XiniTypingContext.kindAt(editor, offset) == XiniKind.L_BRACE
-                && !XiniTypingContext.isClosed(editor, this.closedBefore) && allowsClosing(editor, offset + 1)) {
-            document.insertString(offset + 1, "}");
+        if (kind == XiniKind.INTERPOLATION_OPEN ? isUnclosed(document, offset + 1)
+                : allowsClosing(editor, offset + 1) && !XiniBracketLayout.hasOwnCloser(editor, offset)) {
+            document.insertString(offset + 1, shape == XiniKind.R_BRACE ? "}" : shape == XiniKind.R_PAREN ? ")" : "]");
         }
         return Result.CONTINUE;
     }
 
     /**
-     * Reports whether a curly bracket may be closed in front of what stands behind it.
+     * Reports whether a bracket may be closed in front of what stands behind it.
      *
      * @param editor editor with XINI
      * @param offset offset behind the opening bracket
-     * @return what {@link XiniBraceMatcher} says for the token there
+     * @return {@code true} at the end of the text and before a blank, a comment, a separator and a closing bracket
      */
     private static boolean allowsClosing(@NotNull final Editor editor, final int offset) {
-        return new XiniBraceMatcher().isPairedBracesAllowedBeforeType(
-                XiniElementTypes.of(XiniKind.KINDS.kind(XiniKind.L_BRACE)),
-                offset < editor.getDocument().getTextLength()
-                        ? XiniTypingContext.tokensAt(editor, offset).getTokenType() : null);
+        if (offset >= editor.getDocument().getTextLength()) {
+            return true;
+        }
+        final IElementType next = XiniTypingContext.tokensAt(editor, offset).getTokenType();
+        if (XiniElementTypes.WHITE_SPACE.contains(next) || XiniElementTypes.COMMENTS.contains(next)) {
+            return true;
+        }
+        final XiniKind kind = XiniTypingContext.kindOf(next);
+        return kind == XiniKind.COMMA || kind == XiniKind.SEMI || XiniTypingContext.isCloser(kind);
     }
 
     /**

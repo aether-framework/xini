@@ -136,6 +136,12 @@ The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlig
 to declaration, find usages, the occurrences of the name under the caret, completion, the parameters of a call, quick
 fixes, and whole-file or selection reformatting. The server does not provide rename.
 
+*Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
+`XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
+hands its search to the one that the platform runs for *Find usages*. Where the server knows a place, that place wins: a
+key that overrides another one leads to that key. Declared names in library texts lead nowhere, and neither do the names of
+`#define`, whose uses the server does not list.
+
 The quick fixes come from the platform without code of the plugin. The platform asks for the fixes of one message at a
 time, so the server's action for the whole file, `source.fixAll`, does not appear.
 
@@ -143,9 +149,14 @@ The plugin adds little to completion and the parameters of a call: the platform 
 The platform ignores where the server's edit ends, and it writes the further edits, such as a `use` line, once for each
 caret. `XiniItemInsertion` corrects both when a suggestion is accepted, and opens the list again after a folder in an
 include path. `XiniAcceptingCharacters` keeps a space and `=` from accepting a suggestion. `XiniEnterInList` breaks the
-line when Enter accepts a word that is complete already, unless the suggestion adds something or was chosen by hand. `XiniGotoSuper` leads from an overriding key to the overridden one, like *Go to super* in
-Java. The plugin turns the server's document links off: *Go to definition* opens the same files, and the platform can
+line when Enter accepts a word that is complete already, unless the suggestion adds something or was chosen by hand, and
+when a list opened by itself and nothing was typed for it. `XiniGotoSuper` leads from an overriding key to the
+overridden one, like *Go to super* in Java. The plugin turns the server's document links off: *Go to definition* opens the same files, and the platform can
 lose the colours of a file when it draws links as well.
+
+The plugin closes typed brackets itself. The platform counts the brackets of the whole file, and in an unfinished file the
+count is wrong. `XiniBracketLayout` decides by the layout instead: a closing bracket below belongs to the typed one only
+if it stands at the indentation of its line, with nothing but deeper lines between.
 
 The structure view, the breadcrumbs, the sticky lines and the folds come from the plugin's own reading of the file, so
 they also cover the functions in scripts and work before the server has started. The plugin turns the server's document
@@ -183,7 +194,7 @@ brackets are links in library texts, where the index knows the declaration. The 
 ## The tree of a file
 
 XINI files have a language of their own in the IDE. `XiniParserDefinition` builds their tree with XINI's parser, so it
-has the parser's nodes, tokens and ranges, also for a broken file. The elements have no names, references or errors:
+has the parser's nodes, tokens and ranges, also for a broken file. The elements have no references or errors:
 problems, declarations, usages and the colours of names come from the language server, and each appears once.
 `XiniSemanticTokensSupport` asks for the server's colours, which the platform otherwise leaves out for a file with a
 language of its own. The IDE checks the spelling of comments; keys and values are not checked.

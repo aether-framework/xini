@@ -101,6 +101,8 @@ change what is marked experimental; each such change is listed here with the ste
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
   of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
+- *Go to Declaration* in IntelliJ IDEA works in both directions, as in Java: from a use to the declaration, and on the
+  declared name itself to its uses, also in files that are not open. One use opens at once.
 - Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
   and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
@@ -129,7 +131,10 @@ change what is marked experimental; each such change is listed here with the ste
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
 - In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
   accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
-  in `size: int`.
+  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =`. Choose
+  a suggestion with the arrow keys to accept it with *Enter* there.
+- A typed `{`, `(` or `[` in IntelliJ IDEA gets its closing bracket in unfinished files too, also when values with
+  `${ }` follow the script. *Enter* behind a `{` without a closing bracket adds it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 

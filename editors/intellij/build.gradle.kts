@@ -166,6 +166,7 @@ val ideCheckJar = tasks.register<Jar>("ideCheckJar") {
     from(ideCheckSources.output.classesDirs)
     // Not a resource of the source set: the IntelliJ plugin would replace it by the descriptor of XINI.
     from("src/ideCheck/plugin.xml") { into("META-INF") }
+    from("src/test/resources/de/splatgames/aether/xini/intellij/typing/rules.xini")
     archiveClassifier = "ide-check"
 }
 
