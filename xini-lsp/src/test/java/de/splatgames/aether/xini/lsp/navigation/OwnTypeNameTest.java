@@ -104,7 +104,8 @@ final class OwnTypeNameTest {
     void scriptTypeWithoutScripts() {
         final String text = "#xini 1.1\n#scripts deny\nscript { struct List { a: int } }\na: List = 3\n";
         try (XiniAnalysis fixture = open(text, new MapFileLoader())) {
-            assertThat(definition(fixture, text.indexOf("List = 3"))).isEmpty();
+            assertThat(definition(fixture, text.indexOf("List = 3"))).singleElement().satisfies(target ->
+                    assertThat(target.focus().range().start()).isEqualTo(text.indexOf("List {")));
         }
     }
 
