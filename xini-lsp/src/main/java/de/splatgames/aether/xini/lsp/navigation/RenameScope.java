@@ -230,6 +230,13 @@ final class RenameScope {
                     this.context.cancellation(), spent);
             if (!found.complete()) {
                 this.refusal = RenameRefusal.of(INCOMPLETE);
+            } else if (found.unread() != null) {
+                this.refusal = RenameRefusal.of("`" + found.unread() + "` may use this name and cannot be read, so "
+                        + "nothing was renamed.");
+            }
+            // whoever includes one of these files includes the asked one too, so the search has them already
+            for (final VfsPath root : found.roots()) {
+                this.asked.add(root.resource());
             }
             for (final VfsPath root : found.roots()) {
                 if (this.refusal != null) {

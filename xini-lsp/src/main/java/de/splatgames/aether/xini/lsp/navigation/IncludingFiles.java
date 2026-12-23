@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.load.LoadProblem;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.load.SourceLoader;
 import de.splatgames.aether.nodes.source.text.SourceText;
@@ -47,6 +48,8 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.FileVisitor;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -187,7 +190,7 @@ public final class IncludingFiles {
         addresses.removeIf(file -> !listed.add(identity(file, real)));
         final boolean whole = files.entrySet().stream()
                 .allMatch(file -> !file.getValue().cut() || listed.contains(identity(file.getKey(), real)));
-        return new Found(addresses, !walk.cut && whole);
+        return new Found(addresses, !walk.cut && whole, walk.unread);
     }
 
     /**
@@ -391,11 +394,13 @@ public final class IncludingFiles {
      *
      * @param roots files that can include the document: the open ones first, then the nearest first
      * @param complete whether every file was searched; {@code false} when a bound was reached or the time was spent
+     * @param unread a file or folder that was passed over because it is too large or may not be read, or {@code null}
+     *               when there is none; a file whose bytes are no text does not count, because nothing can load it
      * @author Erik Pförtner
      * @since 0.2.0
      */
     @ApiStatus.Internal
-    public record Found(@NotNull @Unmodifiable List<VfsPath> roots, boolean complete) {
+    public record Found(@NotNull @Unmodifiable List<VfsPath> roots, boolean complete, @Nullable Path unread) {
 
         /**
          * Copies the files.
@@ -516,6 +521,12 @@ public final class IncludingFiles {
         private boolean cut;
 
         /**
+         * The first file or folder that was passed over though a load could read it, or {@code null}.
+         */
+        @Nullable
+        private Path unread;
+
+        /**
          * Whether every folder was passed to its end.
          */
         private boolean whole = true;
@@ -554,8 +565,10 @@ public final class IncludingFiles {
                     }
                     Files.walkFileTree(child, this);
                 }
+            } catch (final NoSuchFileException | NotDirectoryException missing) {
+                // a workspace may name a folder that is gone
             } catch (final IOException | DirectoryIteratorException unreadable) {
-                // a folder that is missing or may not be read holds nothing a load could read
+                this.pass(folder);
             }
             this.whole = !this.cut;
         }
@@ -644,12 +657,34 @@ public final class IncludingFiles {
             final Known earlier = this.before.get(file);
             if (earlier != null && earlier.isCurrent(attributes)) {
                 this.keep(file, path, earlier);
-            } else if (attributes.size() <= LOADER.maxBytes()
-                    && LOADER.load(file, path.value()) instanceof final LoadResult.Loaded loaded) {
-                this.keep(file, path, new Known(attributes.lastModifiedTime(), attributes.size(), attributes.fileKey(),
-                        includes(loaded.text(), this.cancellation)));
+                return FileVisitResult.CONTINUE;
+            }
+            if (attributes.size() > LOADER.maxBytes()) {
+                this.pass(file);
+                return FileVisitResult.CONTINUE;
+            }
+            switch (LOADER.load(file, path.value())) {
+                case final LoadResult.Loaded loaded -> this.keep(file, path, new Known(attributes.lastModifiedTime(),
+                        attributes.size(), attributes.fileKey(), includes(loaded.text(), this.cancellation)));
+                case final LoadResult.Failed failed -> {
+                    if (failed.problem().kind() == LoadProblem.Kind.IO
+                            || failed.problem().kind() == LoadProblem.Kind.TOO_LARGE) {
+                        this.pass(file);
+                    }
+                }
             }
             return FileVisitResult.CONTINUE;
+        }
+
+        /**
+         * Notes a file or folder that cannot be searched.
+         *
+         * @param path the file or folder
+         */
+        private void pass(@NotNull final Path path) {
+            if (this.unread == null) {
+                this.unread = path;
+            }
         }
 
         /**
@@ -677,6 +712,10 @@ public final class IncludingFiles {
         @NotNull
         @Override
         public FileVisitResult visitFileFailed(@NotNull final Path file, @NotNull final IOException failure) {
+            if (!(failure instanceof NoSuchFileException)
+                    && (Files.isDirectory(file) || isConfigurationName(String.valueOf(file.getFileName())))) {
+                this.pass(file);
+            }
             return this.goesOn() ? FileVisitResult.CONTINUE : FileVisitResult.TERMINATE;
         }
 
