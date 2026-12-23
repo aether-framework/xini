@@ -813,6 +813,28 @@ final class Inference {
     }
 
     /**
+     * Returns the type that a local has when nothing else decides it.
+     *
+     * @param type the type of the local
+     * @return the resolved type, or {@code null} if it is open and has no literals
+     */
+    @Nullable
+    CheckType wanted(@NotNull final CheckType type) {
+        return this.defaulted(this.resolve(type));
+    }
+
+    /**
+     * Tells whether a value could be assigned to a place, without deciding any type.
+     *
+     * @param wanted the type of the place, or {@code null} if it is not known
+     * @param value the type of the value
+     * @return {@code true} if the value fits
+     */
+    boolean accepts(@Nullable final CheckType wanted, @NotNull final CheckType value) {
+        return wanted != null && this.probe(this.resolve(wanted), this.resolve(value));
+    }
+
+    /**
      * Reports whether a type can be written as the result of a function by the name that a message shows.
      *
      * <p>That is certain for the built-in types and what is composed of them; a declared type may need an import.

@@ -33,6 +33,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -123,6 +124,27 @@ final class QuickFixServerTest {
                         }
                         a = ${ mode(Mode::Fast) }
                         """),
+                new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ (self.n + 1) <|>as long }\n",
+                        "n: int = 3\na = ${ (self.n + 1).to<long>() }\n"),
+                new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ self.n + 1 <|>as long }\n",
+                        "n: int = 3\na = ${ (self.n + 1).to<long>() }\n"),
+                new Fix("Add `override`", false, "#include 'b.xini'\n<|>fn rate(x: int) -> int = x * 2\n",
+                        "#include 'b.xini'\noverride fn rate(x: int) -> int = x * 2\n"),
+                new Fix("Write the backslash as `\\\\`", false, "text = \"a\\nb<|>\\q\"\n", "text = \"a\\nb\\\\q\"\n"),
+                new Fix("Remove the unused import", true, """
+                        script {
+                            /// About it.
+                            /// More.
+                            use xini.prelude::<|>min;
+                            fn one() -> int = 1;
+                        }
+                        a = ${ one() }
+                        """, """
+                        script {
+                            fn one() -> int = 1;
+                        }
+                        a = ${ one() }
+                        """),
                 new Fix("Add `override`", false, "#include 'b.xini'\n<|>hook = ${ 2 }\n",
                         "#include 'b.xini'\noverride hook = ${ 2 }\n"),
                 new Fix("Change to `_n`", false, "a = ${ let <|>n = 2; 1 }\n", "a = ${ let _n = 2; 1 }\n"),
@@ -155,7 +177,7 @@ final class QuickFixServerTest {
                 new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ self.n <|>as long }\n",
                         "n: int = 3\na = ${ self.n.to<long>() }\n"),
                 new Fix("Change to `true`", false, "debug: bool = <|>yes\n", "debug: bool = true\n"),
-                new Fix("Remove `final`", true, "<|>final a = ${ 1 }\n", "a = ${ 1 }\n"),
+                new Fix("Remove `final`", false, "<|>final a = ${ 1 }\n", "a = ${ 1 }\n"),
                 new Fix("Remove `pub`", false, "script { <|>pub fn one() -> int = 1; }\na = ${ one() }\n",
                         "script { fn one() -> int = 1; }\na = ${ one() }\n"),
                 new Fix("Remove `override`", false, "<|>override a = 1\n", "a = 1\n"),
@@ -194,6 +216,96 @@ final class QuickFixServerTest {
                 assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message).isEmpty();
                 assertThat(client.serverRequests()).noneMatch(sent -> sent.method().equals("workspace/applyEdit"));
             }
+        }
+    }
+
+    /**
+     * Lists the mistakes for which a change could be wrong.
+     *
+     * @return the file, with {@code <|>} at the mistake, and the title that is not offered
+     */
+    @NotNull
+    static Stream<Arguments> refusals() {
+        return Stream.concat(Stream.of("\"3\" <|>as int", "true <|>as int", "5s <|>as int", "!true <|>as string",
+                        "-1 <|>as long", "self.n <|>as /* why */ long", "self.n /* why */ <|>as long",
+                        "(self.n == 1) <|>as int", "self.n == 1 <|>as int", "self.n <|>as long + self.n",
+                        "\"x\" + self.n <|>as int", "[1] <|>as int", "self.n <|>as Mode")
+                .map(cast -> Arguments.of(HEAD + "n: int = 3\na = ${ " + cast + " }\n", "Convert it")),
+                Stream.of(Arguments.of(HEAD + "open [s]\n<|>final a = ${ 1 }\n", "Remove `final`"),
+                Arguments.of("#xini 1\na = 1\n<|>#inlcude 'b.xini'\n", "Change to"),
+                Arguments.of("#xini 1\n[s]\n<|>#defin Q 4\n", "Change to"),
+                Arguments.of(HEAD + "a = ${ <|>null }\n", "Change to `None`"),
+                Arguments.of(HEAD + "open [s]\n[s.t]\n<|>final a = ${ 1 }\n", "Remove `final`"),
+                Arguments.of(HEAD + "<|>final open a = ${ 1 }\n", "Remove `final`"),
+                Arguments.of(HEAD + "script { fn helper(x: int) -> int = x; fn q() -> { <|>helper(1) } }\n",
+                        "Add the result type"),
+                Arguments.of(HEAD + """
+                        script {
+                            const None: int = 5;
+                            struct Box { width: int, height: int? }
+                            fn width(b: Box) -> int = b.width;
+                        }
+                        a = ${ width(<|>Box { width: 3 }) + None }
+                        """, "Add the missing fields"),
+                Arguments.of(HEAD + """
+                        script {
+                            const None: int = 5;
+                            fn mode(m: int?) -> int = match <|>m { Some(x) => x };
+                        }
+                        a = ${ mode(1) + None }
+                        """, "Add the missing arms"),
+                Arguments.of(HEAD + "#include 'b.xini'\noverride hook = ${ 2 }\n<|>override hoook = ${ 3 }\n",
+                        "Change to"),
+                Arguments.of(HEAD + "#include 'b.xini'\n<|>override hoook = ${ 3 }\noverride hook = ${ 2 }\n",
+                        "Change to"),
+                Arguments.of("// About it.\n<|>#xini 1\na = 1\n", "Add `#xini"),
+                Arguments.of("\n<|>#xini 1.1\na = 1\n", "Add `#xini"),
+                Arguments.of("<|>a = 1\n\n  #xini 1\n", "Add `#xini"),
+                Arguments.of(HEAD + "a = 1\n<|>#end\n", "Change to"),
+                Arguments.of(HEAD + "a = 1\n<|>#includes some notes\n", "Change to"),
+                Arguments.of(HEAD + "a = 1\n<|>#include? some notes\n", "Change to"),
+                Arguments.of(HEAD + "a = 1\n<|>#If you want\n", "Change to"),
+                Arguments.of(HEAD + "a = 1\n<|>#els\n", "Change to"),
+                Arguments.of(HEAD + "a = 1\n<|>#defin the word\n", "Change to"),
+                Arguments.of(HEAD + "script {\n<|>#if DEBUG == 1\n    fn q() -> int = 1;\n#endif\n}\na = ${ q() }\n",
+                        "script comments"),
+                Arguments.of(HEAD + "<|>int port 80\n", "Write `=`"),
+                Arguments.of(HEAD + "text = \"a\\nb<|>\\q\"\n", "Write it as a raw string"),
+                Arguments.of(HEAD + "a = ${ let n = 1; <|>n = \"x\"; n }\n", "Declare it with"),
+                Arguments.of(HEAD + "#include 'lib.xini'\nscript { use app.lib::<|>helper; }\na = helper(1)\n"
+                                + "last = ${ let unused = 1; 2 }\n",
+                        "Remove the unused import")));
+    }
+
+    /**
+     * Checks that a change which could be wrong is not offered.
+     *
+     * @param marked the file, with {@code <|>} at the mistake
+     * @param title the start of the title
+     */
+    @ParameterizedTest(name = "[{index}] {1}: {0}")
+    @DisplayName("a change that could be wrong is not offered")
+    @MethodSource("refusals")
+    void refused(@NotNull final String marked, @NotNull final String title) {
+        final String text = marked.replace("<|>", "");
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            assertThat(actions(client, text, 0, text.length(), "", List.of())).extracting(LspCodeAction::title)
+                    .noneMatch(offered -> offered.startsWith(title));
+        }
+    }
+
+    /**
+     * Checks the file that includes the changed one: a word that it relies on does not leave with a change of the whole
+     * file.
+     */
+    @Test
+    @DisplayName("the action for the whole file leaves the word `final`")
+    void finalStays() {
+        final String text = HEAD + "final a = ${ 1 }\nopen [s]\nfinal b = ${ 1 }\nfinal open c = ${ 1 }\n";
+        try (LspTestClient client = start(text)) {
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).isNotEmpty();
+            assertThat(actions(client, text, 0, "source.fixAll", List.of())).isEmpty();
         }
     }
 
@@ -332,7 +444,8 @@ final class QuickFixServerTest {
     private static LspTestClient start(@NotNull final String text) {
         final LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(20));
         client.initialize(ClientCapabilityPresets.vscodeLike());
-        client.open("file:///w/b.xini", "xini", HEAD + "open hook = ${ 1 }\n");
+        client.open("file:///w/b.xini", "xini", HEAD
+                + "open hook = ${ 1 }\nopen fn rate(x: int) -> int = x\nopen spare = ${ 1 }\n");
         client.open("file:///w/lib.xini", "xini", """
                 #xini 1
                 #module app.lib

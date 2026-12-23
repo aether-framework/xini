@@ -379,12 +379,40 @@ final class UnusedNames {
             }
         }
         for (final Node node : imports) {
-            if (!node.used) {
+            if (!node.used && !this.isWritten(node)) {
                 this.hint(node.phrase, node.name, node.nameSpan, node.whole);
             }
         }
         this.hints.sort(Comparator.comparingInt(hint -> hint.labels().getFirst().span().start()));
         return this.hints;
+    }
+
+    /**
+     * Reports whether the name of an import stands somewhere else in the file, also where it is only plain text: it can
+     * be a script that lost its braces.
+     *
+     * @param node the import
+     * @return {@code true} if the name stands outside of comments and of the import itself
+     */
+    private boolean isWritten(@NotNull final Node node) {
+        for (final SyntaxToken token : this.document.syntax().root().descendantTokens()) {
+            this.poll();
+            final Span span = token.span();
+            if (node.whole != null && node.whole.start() <= span.start() && span.end() <= node.whole.end()) {
+                continue;
+            }
+            final String text = token.text();
+            for (int at = text.indexOf(node.name); at >= 0; at = text.indexOf(node.name, at + 1)) {
+                final int end = at + node.name.length();
+                final int place = span.start() + at;
+                if ((at == 0 || !Character.isUnicodeIdentifierPart(text.charAt(at - 1)))
+                        && (end == text.length() || !Character.isUnicodeIdentifierPart(text.charAt(end)))
+                        && (node.whole == null || place < node.whole.start() || place >= node.whole.end())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -1016,7 +1044,7 @@ final class UnusedNames {
     }
 
     /**
-     * Deletes an import, with its line if nothing else stands there.
+     * Deletes an import, with its line and the documentation above it if nothing else stands there.
      *
      * @param text the text of the file
      * @param span the span of the import
@@ -1034,10 +1062,35 @@ final class UnusedNames {
         }
         final boolean first = start == 0 || isLineEnd(text.charAt(start - 1));
         if (first && end < text.length() && isLineEnd(text.charAt(end))) {
+            start = documented(text, start);
             return TextEdit.replace(Span.of(span.unit(), start,
                     end + (text.startsWith("\r\n", end) ? 2 : 1)), "");
         }
         return TextEdit.replace(Span.of(span.unit(), span.start(), end), "");
+    }
+
+    /**
+     * Finds the documentation lines directly above a line.
+     *
+     * @param text the text of the file
+     * @param line the start of the line
+     * @return the start of the first of them, or {@code line} without any
+     */
+    private static int documented(@NotNull final String text, final int line) {
+        int start = line;
+        while (start > 0) {
+            int above = start - (start > 1 && text.charAt(start - 1) == '\n' && text.charAt(start - 2) == '\r' ? 2 : 1);
+            final int end = above;
+            while (above > 0 && !isLineEnd(text.charAt(above - 1))) {
+                above--;
+            }
+            final String content = text.substring(above, end).strip();
+            if (!content.startsWith("///") || content.startsWith("////")) {
+                break;
+            }
+            start = above;
+        }
+        return start;
     }
 
     /**

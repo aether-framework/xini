@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
@@ -33,6 +34,7 @@ import de.splatgames.aether.xini.script.hir.UnaryOperator;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.XiniEdge;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -41,6 +43,7 @@ import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ParamListView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.statement.AssignStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.BinaryExprView;
@@ -630,7 +633,7 @@ public final class TypeChecker {
                     parameterSpans.getOrDefault(parameter.name(), span), true);
             parameterIds.add(binding.id());
         }
-        this.inference.resultBehind(declaration.parameters() == null ? null : declaration.parameters().syntax().span());
+        this.inference.resultBehind(resultPlace(declaration));
         return new Callable(signature, parameterIds, this.function(declaration.block(), declaration.expression(),
                 signature.result(), declaration.returnType() != null, span));
     }
@@ -886,6 +889,33 @@ public final class TypeChecker {
         }
         this.depth++;
         return true;
+    }
+
+    /**
+     * Finds where a function can name its result type.
+     *
+     * @param declaration the function
+     * @return the span of its parameter list, or {@code null} if it has none or if an arrow follows already
+     */
+    @Nullable
+    private static Span resultPlace(@NotNull final FnDeclView declaration) {
+        final ParamListView parameters = declaration.parameters();
+        final SyntaxToken last = parameters == null ? null : parameters.syntax().lastToken();
+        final SyntaxToken next = last == null ? null : last.nextToken();
+        return next == null || next.kind().equals(XiniKind.ARROW.kind()) ? null : parameters.syntax().span();
+    }
+
+    /**
+     * Reports whether a short name still means what the library declares.
+     *
+     * @param name a name of the prelude
+     * @return {@code false} if a visible local or an item of the file has the name
+     */
+    boolean meansLibrary(@NotNull final String name) {
+        return this.scopes.bindings().stream().noneMatch(binding -> name.equals(binding.id().name()))
+                && !(this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.VALUE)
+                instanceof ScriptScopes.Lookup(Resolution.Found<XiniSymbol> _, final XiniEdge edge)
+                && edge != XiniEdge.PRELUDE);
     }
 
     /**
@@ -1975,6 +2005,16 @@ public final class TypeChecker {
             } else {
                 this.paths.lookup(null, name, placeSpan, NamePosition.ASSIGN, null);
             }
+        }
+        if (local != null && this.members.lacksMut(local)) {
+            final CheckType wanted = this.inference.wanted(local.type());
+            this.inference.poison(local.type());
+            final List<Diagnostic> outer = this.reports.hold();
+            final Draft value = this.infer(valueView);
+            this.reports.release(outer, () -> this.members.notMutable(local, placeSpan,
+                    this.inference.accepts(wanted, value.type)));
+            this.inference.poison(value.type);
+            return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, value);
         }
         if (local == null || !this.members.isWritable(local, placeSpan)) {
             final Draft value = this.infer(valueView);

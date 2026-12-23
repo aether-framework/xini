@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.xini.conformance;
 
+import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonNull;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonValue;
@@ -29,11 +31,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Runs the XINI language server on one workspace folder and speaks its protocol, as an editor does.
@@ -51,7 +59,16 @@ final class EditorServer implements AutoCloseable {
     private static final int ANSWER_SECONDS = 30;
 
     /**
-     * Address of the workspace folder, with a slash at the end.
+     * An editor that takes changes with an action.
+     */
+    @NotNull
+    private static final JsonObject CLIENT = JsonFields.requireObject(Json.parse("""
+            {"workspace": {"workspaceEdit": {"documentChanges": true}}, "textDocument": {"codeAction": {
+             "isPreferredSupport": true, "codeActionLiteralSupport": {"codeActionKind": {"valueSet": ["quickfix"]}}}}}
+            """));
+
+    /**
+     * The address of the workspace folder, with a slash at the end.
      */
     @NotNull
     private final String folder;
@@ -63,6 +80,12 @@ final class EditorServer implements AutoCloseable {
     private final JsonRpcEndpoint client;
 
     /**
+     * The latest messages of every address, as the server sent them.
+     */
+    @NotNull
+    private final Map<String, JsonArray> messages = new ConcurrentHashMap<>();
+
+    /**
      * Starts and initializes a server.
      *
      * @param folder the workspace folder
@@ -72,7 +95,10 @@ final class EditorServer implements AutoCloseable {
         this.folder = address.endsWith("/") ? address : address + '/';
         final InMemoryTransport.Pair pair = InMemoryTransport.pair();
         this.client = JsonRpcEndpoint.builder(pair.right())
-                .fallbackNotification(_ -> {
+                .fallbackNotification(sent -> {
+                    if (sent.method().equals("textDocument/publishDiagnostics")) {
+                        this.publish(JsonFields.requireObject(sent.params()));
+                    }
                 })
                 .fallbackRequest(_ -> RpcWork.result(JsonNull.INSTANCE))
                 .build();
@@ -82,7 +108,7 @@ final class EditorServer implements AutoCloseable {
         this.request("initialize", JsonObject.builder()
                 .put("processId", JsonNull.INSTANCE)
                 .put("rootUri", this.folder)
-                .put("capabilities", JsonObject.empty())
+                .put("capabilities", CLIENT)
                 .build());
         this.client.notify("initialized", JsonObject.empty());
     }
@@ -235,6 +261,82 @@ final class EditorServer implements AutoCloseable {
     }
 
     /**
+     * Keeps the messages of one address.
+     *
+     * @param sent the address and its messages
+     */
+    private void publish(@NotNull final JsonObject sent) {
+        synchronized (this.messages) {
+            this.messages.put(JsonFields.require(sent, "uri", JsonCodecs.STRING),
+                    (JsonArray) JsonFields.require(sent, "diagnostics", JsonCodecs.RAW));
+            this.messages.notifyAll();
+        }
+    }
+
+    /**
+     * Waits for the first messages of a file that was shown.
+     *
+     * @param file file name inside the workspace
+     * @return the messages
+     * @throws NullPointerException if {@code file} is {@code null}
+     */
+    @NotNull
+    @Unmodifiable
+    List<Message> messages(@NotNull final String file) {
+        final String address = this.folder + Objects.requireNonNull(file, "file");
+        final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(ANSWER_SECONDS);
+        synchronized (this.messages) {
+            while (!this.messages.containsKey(address)) {
+                final long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
+                assertThat(left).as("time left for the messages of %s", file).isPositive();
+                try {
+                    this.messages.wait(left);
+                } catch (final InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError("the wait was interrupted", interrupted);
+                }
+            }
+            return Message.list(this.messages.get(address));
+        }
+    }
+
+    /**
+     * Asks for the quick fixes of a whole file.
+     *
+     * @param file file name inside the workspace
+     * @param text the text of the file
+     * @return the quick fixes
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    @Unmodifiable
+    List<Action> quickFixes(@NotNull final String file, @NotNull final String text) {
+        final String address = this.folder + Objects.requireNonNull(file, "file");
+        final String lines = "{\"start\": {\"line\": 0, \"character\": 0}, \"end\": {\"line\": "
+                + Objects.requireNonNull(text, "text").lines().count() + ", \"character\": 0}}";
+        final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(ANSWER_SECONDS);
+        while (true) {
+            final JsonArray shown;
+            synchronized (this.messages) {
+                shown = Objects.requireNonNull(this.messages.get(address), "the messages of the file");
+            }
+            final JsonValue answer = this.request("textDocument/codeAction", JsonObject.builder()
+                    .put("textDocument", JsonObject.builder().put("uri", address).build())
+                    .put("range", Json.parse(lines))
+                    .put("context", JsonObject.builder().put("diagnostics", shown)
+                            .put("only", Json.parse("[\"quickfix\"]")).build())
+                    .build());
+            final List<JsonObject> actions = answer instanceof final JsonArray sent
+                    ? sent.elements().stream().map(JsonFields::requireObject).toList() : List.of();
+            // the server names no message that it has replaced since, so ask again with the new ones
+            if (actions.stream().allMatch(action -> JsonFields.find(action, "diagnostics", JsonCodecs.RAW) != null)) {
+                return actions.stream().map(action -> Action.of(action, text)).toList();
+            }
+            assertThat(System.nanoTime()).as("end of the wait for the fixes of %s", file).isLessThan(end);
+        }
+    }
+
+    /**
      * Shuts the server down and ends the connection.
      */
     @Override
@@ -246,6 +348,94 @@ final class EditorServer implements AutoCloseable {
             Thread.currentThread().interrupt();
         } catch (final ExecutionException | TimeoutException failure) {
             throw new AssertionError("shutdown failed", failure);
+        }
+    }
+
+    /**
+     * One message of the server.
+     *
+     * @param code its code
+     * @param text its text
+     * @param error whether it is an error
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Message(@NotNull String code, @NotNull String text, boolean error) {
+
+        /**
+         * Reads messages, without those that repeat a message as an including file sees it: they arrive when that file
+         * is checked, which may be later.
+         *
+         * @param sent the messages as the server sent them
+         * @return the messages
+         */
+        @NotNull
+        @Unmodifiable
+        private static List<Message> list(@NotNull final JsonArray sent) {
+            return sent.elements().stream().map(JsonFields::requireObject)
+                    .filter(one -> !JsonFields.require(one, "message", JsonCodecs.STRING)
+                            .contains(" is included from here"))
+                    .map(one -> new Message(JsonFields.require(one, "code", JsonCodecs.STRING),
+                            JsonFields.require(one, "message", JsonCodecs.STRING).lines().findFirst().orElse(""),
+                            JsonFields.require(one, "severity", JsonCodecs.INT) == 1)).toList();
+        }
+    }
+
+    /**
+     * One quick fix.
+     *
+     * @param title its title
+     * @param preferred whether the server recommends it
+     * @param repairs the messages that it is offered for
+     * @param changed the text behind the change
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Action(@NotNull String title, boolean preferred, @NotNull @Unmodifiable List<Message> repairs,
+                  @NotNull String changed) {
+
+        /**
+         * Reads a quick fix and applies its change, character by character as it is sent.
+         *
+         * @param sent the quick fix as the server sent it
+         * @param text the text of the file
+         * @return the quick fix
+         */
+        @NotNull
+        private static Action of(@NotNull final JsonObject sent, @NotNull final String text) {
+            final List<JsonObject> documents = objects(JsonFields.requireObject(
+                    JsonFields.require(sent, "edit", JsonCodecs.RAW)), "documentChanges");
+            assertThat(documents).hasSize(1);
+            final List<JsonObject> edits = new ArrayList<>(objects(documents.getFirst(), "edits"));
+            edits.sort(Comparator.comparingInt((JsonObject edit) -> offset(text, edit, "start")).reversed());
+            final StringBuilder changed = new StringBuilder(text);
+            for (final JsonObject edit : edits) {
+                changed.replace(offset(text, edit, "start"), offset(text, edit, "end"),
+                        JsonFields.require(edit, "newText", JsonCodecs.STRING));
+            }
+            return new Action(JsonFields.require(sent, "title", JsonCodecs.STRING),
+                    Boolean.TRUE.equals(JsonFields.find(sent, "isPreferred", JsonCodecs.BOOLEAN)),
+                    Message.list((JsonArray) JsonFields.require(sent, "diagnostics", JsonCodecs.RAW)),
+                    changed.toString());
+        }
+
+        /**
+         * Finds one end of an edit in the text.
+         *
+         * @param text the text
+         * @param edit the edit
+         * @param end {@code start} or {@code end}
+         * @return the offset
+         */
+        private static int offset(@NotNull final String text, @NotNull final JsonObject edit,
+                                  @NotNull final String end) {
+            final JsonObject position = JsonFields.requireObject(JsonFields.require(JsonFields.requireObject(
+                    JsonFields.require(edit, "range", JsonCodecs.RAW)), end, JsonCodecs.RAW));
+            int start = 0;
+            for (int line = JsonFields.require(position, "line", JsonCodecs.INT); line > 0; line--) {
+                start = text.indexOf('\n', start) + 1;
+            }
+            return start + JsonFields.require(position, "character", JsonCodecs.INT);
         }
     }
 }

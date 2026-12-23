@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Applies the stateless XINI-level configuration token rules.
@@ -51,6 +52,19 @@ import java.util.Objects;
  */
 final class XiniRules implements LevelRules {
 
+    /**
+     * Longest rest of a line that is read behind a word that is similar to a directive, in UTF-16 units.
+     */
+    private static final int MAX_DIRECTIVE = 512;
+    /**
+     * What follows an include: one quoted path.
+     */
+    private static final Pattern INCLUDED = Pattern.compile("\"[^\"\\\\]+\"|'[^']+'");
+    /**
+     * What follows a definition: an upper-case name, and a number, a text, a truth value or nothing.
+     */
+    private static final Pattern DEFINED = Pattern.compile(
+            "[A-Z][A-Z0-9_]*(\\s+([0-9]+|true|false|\"[^\"\\\\]*\"|'[^']*'))?");
     /**
      * Contains every code point except LF and CR, including lone surrogate values.
      */
@@ -388,14 +402,40 @@ final class XiniRules implements LevelRules {
                     DirectiveNames.nearMissEnd(cx.text(), cx.tokenStart(), end));
             final Diagnostic.Builder builder = Diagnostic.builder(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
                     XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", name))).primary(place, null);
-            // a request for scripts is offered where one is missing, with a title that names the host
-            if (!name.equals("#scripts")) {
+            // below the first section or key the directive would be an error
+            if (cx.mode() instanceof XiniMode.Line(final boolean header) && header
+                    && isMeant(name, cx.text(), place.end(), end)) {
                 final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Change to `" + name + "`",
                         TextEdit.replace(place, name)));
             }
             cx.report(builder.build());
         }
         return XiniKind.HASH_COMMENT;
+    }
+
+    /**
+     * Tells whether the rest of a line shows that a directive was meant and not a sentence.
+     *
+     * <p>A condition can only follow from the lines around it, and a request for scripts is offered where one is
+     * missing, so neither is decided here.
+     *
+     * @param name the directive with a similar name
+     * @param text complete source text
+     * @param start offset behind the word
+     * @param end exclusive physical-line end
+     * @return {@code true} for an include with one quoted path and for a definition of an upper-case name
+     */
+    private static boolean isMeant(@NotNull final String name, @NotNull final String text, final int start,
+                                   final int end) {
+        if (end - start > MAX_DIRECTIVE) {
+            return false;
+        }
+        final String rest = text.substring(start, end).strip();
+        return switch (name) {
+            case "#include", "#include?" -> INCLUDED.matcher(rest).matches();
+            case "#define" -> DEFINED.matcher(rest).matches();
+            default -> false;
+        };
     }
 
     /**

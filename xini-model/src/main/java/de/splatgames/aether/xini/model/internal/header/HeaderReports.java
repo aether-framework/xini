@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.internal.header;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.report.DiagnosticBuilder;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.diagnostic.report.ErrorReported;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
@@ -80,12 +81,11 @@ public final class HeaderReports {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(unit, "unit");
         final Span insertion = Span.of(unit.id(), 0, 0);
-        final ErrorReported _ = diagnostics.build(XiniSyntaxCodes.MISSING_MARKER, insertion,
+        final DiagnosticBuilder report = diagnostics.build(XiniSyntaxCodes.MISSING_MARKER, insertion,
                         XiniSyntaxCodes.MISSING_MARKER.message(
                                 Arg.code("file", ModelReports.boundedFileName(unit.name()))))
-                .help("add `#xini 1` as the first line")
-                .suggest(TextFixes.marker(unit.id(), unit.text().asString()))
-                .emit();
+                .help("add `#xini 1` as the first line");
+        withMarker(report, unit);
     }
 
     /**
@@ -99,12 +99,22 @@ public final class HeaderReports {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(unit, "unit");
         final Span insertion = Span.of(unit.id(), 0, 0);
-        final ErrorReported _ = diagnostics.build(XiniSyntaxCodes.MARKER_REQUIRED, insertion,
+        final DiagnosticBuilder report = diagnostics.build(XiniSyntaxCodes.MARKER_REQUIRED, insertion,
                         XiniSyntaxCodes.MARKER_REQUIRED.message(
                                 Arg.code("file", ModelReports.boundedFileName(unit.name()))))
-                .help("add `#xini 1` as the first line")
-                .suggest(TextFixes.marker(unit.id(), unit.text().asString()))
-                .emit();
+                .help("add `#xini 1` as the first line");
+        withMarker(report, unit);
+    }
+
+    /**
+     * Emits a report about a missing marker, with the line to add if no marker stands further down.
+     *
+     * @param report the open report
+     * @param unit the source
+     */
+    private static void withMarker(@NotNull final DiagnosticBuilder report, @NotNull final SourceUnit unit) {
+        final Suggestion marker = TextFixes.marker(unit.id(), unit.text().asString());
+        final ErrorReported _ = (marker == null ? report : report.suggest(marker)).emit();
     }
 
     /**

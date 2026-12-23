@@ -207,11 +207,23 @@ public final class TextFixes {
      *
      * @param unit the unit of the file
      * @param text its text
-     * @return the change, which writes the first line, or the second one behind a {@code #!} line
+     * @return the change, which writes the first line, or the second one behind a {@code #!} line, or {@code null} if
+     *         a marker stands on another line, which has to move instead
      * @throws NullPointerException if an argument is {@code null}
      */
-    @NotNull
+    @Nullable
     public static Suggestion marker(@NotNull final SourceId unit, @NotNull final String text) {
+        Objects.requireNonNull(unit, "unit");
+        for (int start = 0; start < Objects.requireNonNull(text, "text").length(); start++) {
+            final int end = lineEnd(text, start);
+            while (start < end && (text.charAt(start) == ' ' || text.charAt(start) == '\t')) {
+                start++;
+            }
+            if (MarkerScan.isMarkerLine(text, start, end)) {
+                return null;
+            }
+            start = end;
+        }
         final int start = MarkerScan.position(text, true);
         final String line = "#xini 1";
         return likely("Add `" + line + "` as the first line", start < 0
@@ -259,6 +271,49 @@ public final class TextFixes {
     }
 
     /**
+     * Builds the change for a backslash that starts no escape: a raw string, or two backslashes where another part of
+     * the string is an escape on purpose.
+     *
+     * @param unit the unit of the file
+     * @param text the text of the file, or a part that holds the whole string
+     * @param base the offset of {@code text} in the file
+     * @param at the offset of the wrong escape in {@code text}
+     * @return the change, or {@code null} if neither is surely what the author meant
+     * @throws NullPointerException if {@code unit} or {@code text} is {@code null}
+     */
+    @Nullable
+    public static Suggestion backslash(@NotNull final SourceId unit, @NotNull final String text, final int base,
+                                       final int at) {
+        final Suggestion raw = rawString(unit, text, base, at);
+        if (raw != null || at <= 0 || at >= text.length() || text.charAt(at) != '\\') {
+            return raw;
+        }
+        int open = at - 1;
+        while (open >= 0 && at - open <= MAX_STRING && !isQuote(text, open)) {
+            open--;
+        }
+        if (open < 0 || !isQuote(text, open) || open > 0 && text.charAt(open - 1) == '"') {
+            return null;
+        }
+        boolean escape = false;
+        for (int index = open + 1; index < text.length() && index - at <= MAX_STRING; index++) {
+            final char unitAt = text.charAt(index);
+            if (unitAt == '\n' || unitAt == '\r') {
+                return null;
+            }
+            if (unitAt == '"') {
+                return !escape ? null : likely("Write the backslash as `\\\\`",
+                        TextEdit.insert(unit, base + at, "\\"));
+            }
+            if (unitAt == '\\' && index + 1 < text.length()) {
+                index++;
+                escape |= isEscape(text.charAt(index), text, index + 1);
+            }
+        }
+        return null;
+    }
+
+    /**
      * Reports whether a place holds a quotation mark that no backslash escapes.
      *
      * @param text the text
@@ -294,11 +349,23 @@ public final class TextFixes {
             }
             index++;
             final char escaped = index < body.length() ? body.charAt(index) : '"';
-            if (escaped == '"' || escaped == '\\' || escaped == 'u' && isCodePoint(body, index + 1)) {
+            if (isEscape(escaped, body, index + 1)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * Reports whether a character behind a backslash makes an escape.
+     *
+     * @param escaped the character
+     * @param body the text
+     * @param next the place behind the character
+     * @return {@code true} for an escape with a meaning
+     */
+    private static boolean isEscape(final char escaped, @NotNull final String body, final int next) {
+        return "\"\\ntr0".indexOf(escaped) >= 0 || escaped == 'u' && isCodePoint(body, next);
     }
 
     /**

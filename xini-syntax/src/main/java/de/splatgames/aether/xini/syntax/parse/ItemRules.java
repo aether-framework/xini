@@ -1296,17 +1296,26 @@ final class ItemRules extends ParserBase<XiniKind> {
      *
      * @param word the first word that is no modifier
      * @param next token index of what follows on the line, or a negative number
-     * @return {@code true} if something follows, and neither {@code =} nor {@code :} is on the line
+     * @return {@code true} if one value follows, and neither {@code =} nor {@code :} is on the line
      */
     private boolean isKeyBeforeValue(@NotNull final String word, final int next) {
         if (next < 0 || SCRIPT_WORDS.contains(word)) {
             return false;
         }
+        final char first = this.line.text(next).charAt(0);
+        final boolean closed = first == '"' || first == '\'' || first == '[' || first == '{';
+        int end = -1;
         for (int index = next; index >= 0; index = this.line.nextOnLine(index)) {
             final XiniKind kind = this.line.kindAt(index);
             if (kind == XiniKind.EQUALS || kind == XiniKind.COLON) {
                 return false;
             }
+            // a second word could as well be the key, as in `int port 80`
+            if (!closed && (end >= 0 && this.line.span(index).start() != end
+                    || this.line.text(index).strip().chars().anyMatch(Character::isWhitespace))) {
+                return false;
+            }
+            end = this.line.span(index).end();
         }
         return true;
     }

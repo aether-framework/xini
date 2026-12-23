@@ -1,4 +1,4 @@
 #xini 1
 #scripts allow
-<|>final a = ${ let n = 1; n = 2; n }
-final b = ${ 1 }
+read-only <|>read-only a = ${ let n = 1; n = 2; n }
+read-only read-only b = ${ 1 }
