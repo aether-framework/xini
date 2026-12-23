@@ -77,6 +77,12 @@ final class BlockRules extends ParserBase<XiniKind> {
             XiniKind.INDEX_EXPR);
 
     /**
+     * Expressions of {@link #SURE_VALUES} that may still have the type {@code ()}, such as the element of a list.
+     */
+    @NotNull private static final KindSet UNTYPED_VALUES = XiniKind.KINDS.setOf(XiniKind.FIELD_EXPR,
+            XiniKind.INDEX_EXPR);
+
+    /**
      * Shared script-region state.
      */
     @NotNull
@@ -132,6 +138,13 @@ final class BlockRules extends ParserBase<XiniKind> {
      * @since 0.2.0
      */
     private int valueSemicolon = -1;
+
+    /**
+     * Whether the expression in front of {@link #valueSemicolon} surely has another type than {@code ()}.
+     *
+     * @since 0.2.0
+     */
+    private boolean typedValue;
 
     /**
      * Creates block rules over one parser and the mutually recursive rule families.
@@ -291,6 +304,7 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.lastStatementToken = this.parser().currentIndex();
             if (SURE_VALUES.contains(expression.kind())) {
                 this.valueSemicolon = this.lastStatementToken;
+                this.typedValue = !UNTYPED_VALUES.contains(expression.kind());
             }
             this.bump();
             this.complete(statement, XiniKind.EXPR_STMT);
@@ -467,6 +481,16 @@ final class BlockRules extends ParserBase<XiniKind> {
      */
     boolean endsInValue() {
         return this.lastStatementToken >= 0 && this.lastStatementToken == this.valueSemicolon;
+    }
+
+    /**
+     * Reports whether that value surely has another type than {@code ()}, so that the body was meant to have it.
+     *
+     * @return {@code true} if {@link #endsInValue()} holds and the form of the expression says what it is
+     * @since 0.2.0
+     */
+    boolean endsInTypedValue() {
+        return this.typedValue && this.endsInValue();
     }
 
     /**

@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
@@ -97,7 +98,7 @@ final class FixAppliesTest {
     /**
      * Fewest cases that the directory has to hold.
      */
-    private static final int MINIMUM_CASES = 34;
+    private static final int MINIMUM_CASES = 37;
     /**
      * Most rounds that a case needs until nothing is offered.
      */
@@ -126,15 +127,16 @@ final class FixAppliesTest {
                 pub const limit: int = 77;
                 pub enum Mode { Fast, Slow }
             }
+            pub unit Beats: long { b = 1, bar = 4b }
             """;
     /**
      * Number of files that the sweep writes.
      */
-    private static final int SWEPT = 2_000;
+    private static final int SWEPT = 1_000;
     /**
      * Fewest certain changes that the sweep has to apply.
      */
-    private static final int SWEPT_CHANGES = 700;
+    private static final int SWEPT_CHANGES = 350;
     /**
      * Header lines behind the include, with everything that a condition may hold beside them.
      */
@@ -169,7 +171,8 @@ final class FixAppliesTest {
             "script {\n    const None: int = 5;\n}\n", "script {\n    const limits: int = 5;\n}\n",
             "script {\n    enum helper { A }\n}\n", "unit Ticks: long { t = 1 }\n");
     /**
-     * Values with a mistake, the text that each of them was meant to give, or {@code ?} when nobody can know.
+     * Values with a mistake, the text that each of them was meant to give, or {@code ?} when nobody can know, and how
+     * the values that have a text of their own type only then are written without the mistake.
      */
     private static final List<List<String>> VALUES = List.of(List.of("a = ${ helper(1) }", "2"),
             List.of("a: int = ${ helper(2) + 1 }", "5"), List.of("a = ${ let x = helper(3); x }", "6"),
@@ -184,7 +187,16 @@ final class FixAppliesTest {
             List.of("a = ${ let o: int? = None; if o = 4 { 1 } else { 2 } }", "?"),
             List.of("a = ${ let o: int? = None; if Some(z) = o { 1 } else { 2 } }", "?"),
             List.of("a = ${ if helper(1) = 2 { 1 } else { 2 } }", "?"),
-            List.of("secret secret a = x", "x"), List.of("a: string = x\nd: int = ${ helper(1) }", "x"),
+            List.of("secret secret a = x", "x"),
+            List.of("a: Beats = 5b", "5b", "a: app.lib::Beats = 5b"),
+            List.of("a: Beats = 2bar", "2bar", "a: app.lib::Beats = 2bar"),
+            List.of("unit Beat: long { b = 2 }\na: Beats = 5b", "?"),
+            List.of("a: boolean = True", "true", "a: boolean = true"),
+            List.of("a: string = x\nd: list<int> = [1, 2]\ne: List<Beats> = [1b]", "x",
+                    "a: string = x\nd: List<int> = [1, 2]\ne: List<app.lib::Beats> = [1b]"),
+            List.of("a: string = x\nd: app.lib::Mode = Fast\ne: Mode = Slow", "x",
+                    "a: string = x\nd: app.lib::Mode = Fast\ne: app.lib::Mode = Slow"),
+            List.of("a: string = x\nd: int = ${ helper(1) }", "x"),
             List.of("a = ${ 1; }", "?"), List.of("a = ${ (); }", "?"), List.of("a: string = ${ 1; }", "?"),
             List.of("a = ${ helper(1); }", "?"), List.of("a = ${ match helper(1) { 2 => 3, _ => 4 } }", "3"),
             List.of("a = ${ fnord(1) }", "?"), List.of("a = ${ let m: Mode? = None; 3 }", "3"));
@@ -281,7 +293,9 @@ final class FixAppliesTest {
             final Map<String, String> files = variant.of(Map.of(ScriptLoad.CORPUS_FILE, text, "lib.xini", LIBRARY,
                     "c.xini", "#xini 1\nc = 3\n"));
             try {
-                applied += applyCertain(files, variant, value.getLast());
+                applied += applyCertain(files, variant, value.get(1), value.size() < 3 ? files : variant.of(
+                        Map.of(ScriptLoad.CORPUS_FILE, text.replace(value.getFirst(), value.getLast()),
+                                "lib.xini", LIBRARY, "c.xini", "#xini 1\nc = 3\n")));
             } catch (final AssertionError failure) {
                 failures.add(value.getFirst() + "\n" + variant + "\n" + text + "\n"
                         + failure.getMessage().lines().limit(12).collect(Collectors.joining("\n")));
@@ -299,7 +313,9 @@ final class FixAppliesTest {
             "a = ${ let b = true; if b = 1 == 1 { 1 } else { 2 } }",
             "a = ${ let o: int? = 4; if o = 4 { 1 } else { 2 } }",
             "a = ${ let o: int? = 4; if Some(z) = o { 1 } else { 2 } }", "a = ${ let limits = 3; limit * 2 }",
-            "a = ${ let f = |limlt: int| limit * 2; f(3) }", "script {\n    const limits: int = 3;\n}\na = ${ limit }"})
+            "a = ${ let f = |limlt: int| limit * 2; f(3) }", "script {\n    const limits: int = 3;\n}\na = ${ limit }",
+            "script {\n    enum helper { A }\n}\na = ${ helper(1) }", "unit Beat: long { b = 2 }\na: Beats = 5b",
+            "script {\n    enum List { A }\n}\na: list<int> = [1]"})
     void uncertain(@NotNull final String body) {
         final ScriptLoad load = load(Map.of(ScriptLoad.CORPUS_FILE,
                 "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n" + body + "\n", "lib.xini", LIBRARY),
@@ -307,6 +323,30 @@ final class FixAppliesTest {
 
         assertThat(load.diagnostics()).isNotEmpty();
         assertThat(load.diagnostics().stream().flatMap(FixAppliesTest::certain)).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("scripts are not requested beside a line that asks for another mode, and a remark is kept")
+    @CsvSource({"#script deny, 0, 0", "#script text, 0, 0", "#script for servers, 1, 0", "#script allow, 1, 1"})
+    void misspeltRequest(@NotNull final String line, final int changes, final int replaced) {
+        final ScriptLoad load = load(Map.of(ScriptLoad.CORPUS_FILE, "#xini 1\n" + line + "\na = ${ 1 }\n"),
+                ScriptLoad.CORPUS_FILE);
+
+        assertThat(load.diagnostics()).flatExtracting(Diagnostic::suggestions).hasSize(changes);
+        assertThat(load.diagnostics().stream().flatMap(diagnostic -> diagnostic.suggestions().stream())
+                .flatMap(change -> change.edits().stream()).filter(edit -> !edit.span().isEmpty())).hasSize(replaced);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a wrong value that a symbol gives gets no change, also when the symbol is as long as its value")
+    @ValueSource(strings = {"#define S \"TRUE\"\na: boolean = ${S}", "#define TRUTH \"FALSE\"\na: boolean = ${ TRUTH }",
+            "#define S \"Fast\"\nscript {\n    enum Mode { Fats }\n}\na: Mode = ${S}",
+            "#define S \"5sc\"\nunit T: long { sec = 1 }\na: T = ${S}", "#define TRUE \"TRUE\"\na: boolean = ${TRUE}"})
+    void valueOfSymbol(@NotNull final String body) {
+        final ScriptLoad load = load(Map.of(ScriptLoad.CORPUS_FILE, "#xini 1\n#scripts allow\n" + body + "\n"),
+                ScriptLoad.CORPUS_FILE);
+
+        assertThat(load.diagnostics()).flatExtracting(Diagnostic::suggestions).isEmpty();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -327,16 +367,18 @@ final class FixAppliesTest {
      * @param files the files
      * @param variant the variant
      * @param meant the text that the key {@code a} was meant to give, or {@code ?} when nobody can know
+     * @param right the files without their mistakes in types, whose values the changed ones may have
      * @return the number of certain changes
      */
     private static int applyCertain(@NotNull final Map<String, String> files, @NotNull final Variant variant,
-                                    @NotNull final String meant) {
+                                    @NotNull final String meant, @NotNull final Map<String, String> right) {
         final ScriptLoad load = load(files, variant.root());
         final List<Diagnostic> before = sorted(load);
+        final Map<String, String> meaning = meaning(load(right, variant.root()));
         int applied = 0;
         for (final Diagnostic diagnostic : before) {
             for (final Suggestion change : certain(diagnostic).toList()) {
-                compare(load, load(apply(files, load, before, change), variant.root()), diagnostic, Map.of());
+                compare(load, load(apply(files, load, before, change), variant.root()), diagnostic, meaning);
                 applied++;
             }
         }

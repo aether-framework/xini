@@ -27,10 +27,12 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.diagnostic.XiniHeaderCodes;
 import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -55,6 +57,10 @@ public final class HeaderReports {
      * Directive that says whether the scripts of a file run.
      */
     private static final String SCRIPTS = "#scripts";
+    /**
+     * Mode of that directive in which the scripts run.
+     */
+    private static final String ALLOW = ScriptMode.ALLOW.keyword();
 
     /**
      * Prevents instantiation of the static helper.
@@ -161,13 +167,13 @@ public final class HeaderReports {
     }
 
     /**
-     * Builds the change that requests script execution below the version marker.
+     * Builds the change that requests script execution below the version marker, or in the line that was meant to.
      *
      * <p>The author decides whether the scripts of a file run, so the change is never certain.
      *
      * @param document document whose header requests nothing
      * @return the change, or {@code null} without a valid marker, beside a mistake in the header and beside a
-     *         {@code #scripts} line that does not count
+     *         {@code #scripts} line that does not count or asks for another mode
      */
     @Nullable
     private static Suggestion scriptRequest(@NotNull final XiniDocument document) {
@@ -184,9 +190,44 @@ public final class HeaderReports {
             }
         }
         final String text = document.text();
+        final String line = SCRIPTS + " " + ALLOW;
+        final String title = "Request script execution with `" + line + "` (the host must still grant it)";
+        final Span misspelt = misspeltRequest(document, file);
+        if (misspelt != null) {
+            final int behind = TextFixes.lineEnd(text, misspelt.end());
+            final String mode = text.substring(misspelt.end(), behind).strip();
+            if (mode.equals(ALLOW)) {
+                return TextFixes.likely(title, TextEdit.replace(misspelt, SCRIPTS));
+            }
+            if (mode.equals(ScriptMode.DENY.keyword()) || mode.equals(ScriptMode.TEXT.keyword())) {
+                return null;
+            }
+        }
         final int end = TextFixes.lineEnd(text, document.detection().markerEnd());
-        return TextFixes.likely("Request script execution with `" + SCRIPTS + " allow` (the host must still grant it)",
-                TextEdit.insert(document.unit().id(), end, TextFixes.terminatorAt(text, end) + SCRIPTS + " allow"));
+        return TextFixes.likely(title,
+                TextEdit.insert(document.unit().id(), end, TextFixes.terminatorAt(text, end) + line));
+    }
+
+    /**
+     * Finds a comment that was meant to be the {@code #scripts} line of the header.
+     *
+     * @param document document whose header requests nothing
+     * @param file its tree
+     * @return the span of the misspelt name, or {@code null} without one in front of the first section or key
+     */
+    @Nullable
+    private static Span misspeltRequest(@NotNull final XiniDocument document, @NotNull final FileView file) {
+        final SyntaxNode body = file.syntax().child(XiniKind.ROOT_SECTION.kind());
+        final SyntaxNode first = body == null || body.children().isEmpty() ? null : body.children().getFirst();
+        for (final Diagnostic diagnostic : document.diagnostics()) {
+            final Span place = diagnostic.anchorSpan();
+            if (diagnostic.code() == XiniDirectiveCodes.DIRECTIVE_NEAR_MISS && place != null
+                    && (first == null || place.end() <= first.range().start())
+                    && diagnostic.message().toPlainString().contains("`" + SCRIPTS + "`")) {
+                return place;
+            }
+        }
+        return null;
     }
 
     /**
