@@ -74,7 +74,7 @@
             scripts. A key or section in an <code>#if</code> group shows the condition in gray behind its name, also
             when the condition does not hold. The breadcrumbs show the path to the caret, and the headers of the section and
             the function you scroll through stay at the top of the editor.</p>
-        <p>Sections, scripts with their functions and types, values over several lines, <code>#if</code> branches and
+        <p>Sections, scripts with their functions, their blocks and their types, values over several lines, <code>#if</code> branches and
             runs of includes fold. <code>#region</code> folds too, but does not appear in the structure.</p>
         <p>The IDE can show the <code>///</code> comments in scripts as formatted text, as it does for Java. In a file
             with <code>#xini 1.1</code>, this covers every
