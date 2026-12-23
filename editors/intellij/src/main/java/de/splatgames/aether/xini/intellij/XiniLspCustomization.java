@@ -17,25 +17,28 @@
 package de.splatgames.aether.xini.intellij;
 
 import com.intellij.platform.lsp.api.customization.LspCustomization;
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsCustomizer;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeCustomizer;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, and the selection ranges
- * of the server are off, because {@code XiniSelectionHandler} finds them in the tree.
+ * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, and highlights of the
+ * name at the caret use {@code XiniDocumentHighlightsSupport}. The selection ranges of the
+ * server are off, because {@code XiniSelectionHandler} finds them in the tree.
  *
  * <p>Every other customizer - diagnostics, hover, navigation, formatting and the rest - stays the platform default. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
  *
- * <p>The single support instance is created with the customization and returned on every call; it holds no state and
- * is thread-safe.
+ * <p>The support instances are created with the customization and returned on every call; they hold no state and
+ * are thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniClientDescriptor
  * @see XiniSemanticTokensSupport
+ * @see XiniDocumentHighlightsSupport
  */
 final class XiniLspCustomization extends LspCustomization {
 
@@ -44,6 +47,14 @@ final class XiniLspCustomization extends LspCustomization {
      */
     @NotNull
     private final XiniSemanticTokensSupport semanticTokens = new XiniSemanticTokensSupport();
+
+    /**
+     * Support that asks the server where the name at the caret is used.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final XiniDocumentHighlightsSupport highlights = new XiniDocumentHighlightsSupport();
 
     /**
      * Creates the customization of the XINI client.
@@ -74,5 +85,17 @@ final class XiniLspCustomization extends LspCustomization {
     @NotNull
     public LspSelectionRangeCustomizer getSelectionRangeCustomizer() {
         return LspSelectionRangeDisabled.INSTANCE;
+    }
+
+    /**
+     * Returns the support for the highlights of the name at the caret.
+     *
+     * @return the same {@code XiniDocumentHighlightsSupport} on every call
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspDocumentHighlightsCustomizer getDocumentHighlightsCustomizer() {
+        return this.highlights;
     }
 }
