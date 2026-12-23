@@ -154,6 +154,9 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(grammarContribution.path, `./syntaxes/${LANGUAGE_ID}.tmLanguage.json`);
     equal(grammar.scopeName, grammarContribution.scopeName);
     deepStrictEqual(settingEntries.map(([key]) => key).sort(), [
+        'xini.inlayHints.parameterNames',
+        'xini.inlayHints.types',
+        'xini.inlayHints.units',
         'xini.server.jar',
         'xini.server.javaHome',
         'xini.trace.server'
@@ -165,6 +168,10 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(properties['xini.server.jar'].scope, 'machine');
     equal(properties['xini.server.javaHome'].scope, 'machine');
     equal(properties['xini.trace.server'].scope, 'window');
+    deepStrictEqual(properties['xini.inlayHints.parameterNames'].enum, ['literals', 'all', 'off']);
+    equal(properties['xini.inlayHints.parameterNames'].default, 'literals');
+    equal(properties['xini.inlayHints.types'].default, true);
+    equal(properties['xini.inlayHints.units'].default, false);
     deepStrictEqual(properties['xini.trace.server'].enum, ['off', 'messages', 'verbose']);
     equal(properties['xini.trace.server'].default, 'off');
     match(properties['xini.trace.server'].description ?? '', /verbose trace contains the text of open files/);

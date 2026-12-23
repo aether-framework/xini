@@ -389,6 +389,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final StructureChecks structure = new StructureChecks(this);
         structure.check(project, xini);
         new ColourChecks(this).check(project, xini);
+        new InlayHintChecks(this).check(project, xini);
         final OverrideChecks overrides = new OverrideChecks(this);
         overrides.check(project, xini);
         final ServerFeatureChecks features = new ServerFeatureChecks(this, project, xini);
