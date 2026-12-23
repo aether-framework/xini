@@ -68,11 +68,17 @@ final class DirectiveWordSweepTest {
             "RESERVED_DIRECTIVE keyword", "the diagnostic of the line says that the name is reserved");
 
     /**
-     * Cases without an answer: a file refused as a whole, for a language version this build does not read or a value
-     * nested past the limit, and a symbol whose name is not allowed, which the diagnostic of the line says.
+     * Cases whose file is refused as a whole, so that no word of it is answered: a language version this build does
+     * not read, and a value nested past the limit.
      */
-    private static final List<String> REFUSED = List.of("invalid-symbol-name/", "xini0001/", "xini0040/",
-            "version-1-4/", "version-1-9/", "version-2-cr/", "version-2-crlf/", "version-2/", "version-9999/");
+    private static final List<String> REFUSED = List.of("xini0001/", "xini0040/", "version-1-4/", "version-1-9/",
+            "version-2-cr/", "version-2-crlf/", "version-2/", "version-9999/");
+
+    /**
+     * Case whose symbols have names that are not allowed. The diagnostic of the line says so in place of a hover; the
+     * directives around them are answered.
+     */
+    private static final String INVALID_NAMES = "invalid-symbol-name/";
 
     @Test
     @DisplayName("every directive word, symbol and override word of the corpus has a hover or a reason")
@@ -99,6 +105,7 @@ final class DirectiveWordSweepTest {
         assertThat(asked).as("words asked").isGreaterThan(500);
         missing.keySet().removeAll(REASONS.keySet());
         missing.values().forEach(places -> places.removeIf(place -> REFUSED.stream().anyMatch(place::startsWith)));
+        missing.getOrDefault("SYMBOL_REF name", List.of()).removeIf(place -> place.startsWith(INVALID_NAMES));
         missing.values().removeIf(List::isEmpty);
         assertThat(missing).isEmpty();
     }
