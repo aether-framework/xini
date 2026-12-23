@@ -101,7 +101,8 @@ change what is marked experimental; each such change is listed here with the ste
   the extra warning about an unused variable is gone.
   - A key written without its section, such as `slots * 4`, gets the help to write `self.slots` or `root.slots`.
   - `null` and `nil` get the help that the empty value is `None`.
-  - A script that is `secret` or reads a `secret` key gets none of these helps.
+  - In the library and on the command line, a script that is `secret` or reads a `secret` key gets none of these helps.
+    The editor shows them.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.

@@ -235,7 +235,7 @@ class KeyWriteTest {
         final KeyScript script = loads.keyScript("root.xini", "t.v");
         assertThatThrownBy(() -> new ReadCollector(loads.load().key().root(), XiniPath.parse("t"), false, false,
                 loads.table(), loads.scopes(), Diagnostics.create(),
-                Budget.builder().cancellation(() -> true).build(), 0)
+                Budget.builder().cancellation(() -> true).build(), 0, true)
                 .collect(Objects.requireNonNull(script.node(), "node"), true)).isInstanceOf(CancelledException.class);
     }
 }

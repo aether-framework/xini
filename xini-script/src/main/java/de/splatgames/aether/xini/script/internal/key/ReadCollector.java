@@ -143,6 +143,11 @@ public final class ReadCollector {
      * Minor version of the language that the file uses.
      */
     private final int minor;
+
+    /**
+     * Whether messages mask secrets, so that no help names a {@code secret} key.
+     */
+    private final boolean masksSecrets;
     /**
      * Methods that a section has in this version, which a path does not consume as a segment.
      */
@@ -212,12 +217,14 @@ public final class ReadCollector {
      * @param diagnostics report sink
      * @param budget budget stepped for every node
      * @param minor minor version of the language that the file uses
+     * @param masksSecrets whether messages mask secrets, so that no help names a {@code secret} key
      * @throws NullPointerException if an argument other than {@code section} is {@code null}
      * @throws IllegalArgumentException if {@code minor} is negative
      */
     public ReadCollector(@NotNull final ResourceId file, @Nullable final XiniPath section, final boolean receiver,
                   final boolean constant, @NotNull final KeyTable table, @NotNull final ScriptScopes scopes,
-                  @NotNull final Diagnostics diagnostics, @NotNull final Budget budget, final int minor) {
+                  @NotNull final Diagnostics diagnostics, @NotNull final Budget budget, final int minor,
+                  final boolean masksSecrets) {
         this.file = Objects.requireNonNull(file, "file");
         this.section = section;
         this.receiver = receiver;
@@ -227,6 +234,7 @@ public final class ReadCollector {
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.budget = Objects.requireNonNull(budget, "budget");
         this.minor = minor;
+        this.masksSecrets = masksSecrets;
         this.methods = sectionMethods(minor);
     }
 
@@ -626,7 +634,7 @@ public final class ReadCollector {
      * @param name the syntax of the name, whose surroundings decide what the key has to be
      * @param base segments of the section
      * @param key name of the key
-     * @return {@code true} for a key that is no secret and can be read, called or written there
+     * @return {@code true} for a key that can be read, called or written there and that a help may name
      */
     private boolean isUsable(@NotNull final SyntaxNode name, @NotNull final List<String> base,
                              @NotNull final String key) {
@@ -645,7 +653,8 @@ public final class ReadCollector {
         final SyntaxNode parent = name.parent();
         final boolean called = parent != null && XiniKind.of(parent.kind()) == XiniKind.CALL_EXPR;
         // an element or a field of a key cannot be assigned, so the key would not help there
-        return placed != null && !(this.partial && this.use != Use.READ) && !placed.item().secret()
+        return placed != null && !(this.partial && this.use != Use.READ)
+                && !(this.masksSecrets && placed.item().secret())
                 && this.fits(placed.item(), path, called, name);
     }
 

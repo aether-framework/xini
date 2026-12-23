@@ -178,7 +178,7 @@ class PlainKeyHelpTest {
     private static ReadSet reads(@NotNull final String text) {
         final KeyLoads loads = KeyLoads.script(text);
         return new ReadCollector(loads.load().key().root(), XiniPath.of("s"), false, false, loads.table(),
-                loads.scopes(), Diagnostics.create(), Budget.builder().build(), 0)
+                loads.scopes(), Diagnostics.create(), Budget.builder().build(), 0, true)
                 .collect(Objects.requireNonNull(loads.keyScript("root.xini", "s.v").node(), "node"));
     }
 

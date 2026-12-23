@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.internal.item;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.BodyKind;
@@ -82,7 +83,8 @@ public final class ItemChecks {
         return new ReadCollector(key.file().resource(), null, found.receiver(),
                 found.symbol().kind() == ItemKind.CONST, context.get(KeyQueries.KEY_TABLE, key.file().load()),
                 context.get(XiniScriptQueries.SCOPES, key.file().load()), context.diagnostics(),
-                KeyChecks.budget(context), CheckEnvironments.minor(context, key.file())).collect(found.view().syntax());
+                KeyChecks.budget(context), CheckEnvironments.minor(context, key.file()),
+                MessageMasking.masks(context, key.file().load())).collect(found.view().syntax());
     }
 
     /**

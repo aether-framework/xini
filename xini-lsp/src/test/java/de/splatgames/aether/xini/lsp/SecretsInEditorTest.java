@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import org.jetbrains.annotations.NotNull;
@@ -116,6 +117,46 @@ final class SecretsInEditorTest {
             assertThat(Json.write(client.request("xini/keyOverrides",
                     Json.parse("{\"textDocument\":{\"uri\":\"" + URI + "\"}}"))))
                     .contains("\"name\":\"port\"", "file:///w/base.xini");
+        }
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("diagnostics carry the same messages and helps with and without secret")
+    @ValueSource(strings = {
+            "[db]\n§slots = 4\nv = ${ slots * 4 }\n",
+            "[db]\n§slots: int = 4\nmut fn set(x: int) { slots = x; }\n",
+            "[db]\n§fn twice(n: int) -> int = n * 2\nv = ${ twice(4) }\n",
+            "§top = 4\n[db]\nv = ${ top * 4 }\n",
+            "§[db]\nslots = 4\n[s]\nv = ${ db.slots + nope }\n",
+            "[db]\n§slots = 4\nv = ${ self.slost }\n",
+            "[db]\n§v: int = ${ null }\n",
+            "[db]\n§size: int = \"many\"\n",
+            "[db]\n§sizes: List<int> = [1, \"two\"]\n",
+            "[db]\n§wait: duration = 5parsec\n",
+            "[db]\n§small: u8 = 300\n",
+            "[db]\n§letter: char = \"ab\"\n",
+            "enum Color { red, green }\n[db]\n§c: Color = rde\n",
+            "[db]\n§slots = 4\nslots = 5\n",
+            "[db]\n§slots = 4\nsize: int = ${ slots }\n",
+            "#define TOKEN \"many\"\n[db]\n§a = ${TOKEN}\nb: int = ${TOKEN}\n",
+            "[db]\n§name = \"x\"\nlist: List<int> = [${ self.name }]\n"})
+    void diagnostics(@NotNull final String file) {
+        final String text = "#xini 1\n#scripts allow\n" + file;
+
+        assertThat(messages(text.replace("§", "secret "))).isNotEmpty().containsExactlyInAnyOrderElementsOf(
+                messages(text.replace("§", "")));
+    }
+
+    /**
+     * Opens a document and returns the messages of its diagnostics.
+     *
+     * @param text the text of the document
+     * @return the published messages with their helps, one for each diagnostic
+     */
+    @NotNull
+    private static List<String> messages(@NotNull final String text) {
+        try (LspTestClient client = start(text)) {
+            return client.awaitDiagnostics(URI).diagnostics().stream().map(LspDiagnostic::message).toList();
         }
     }
 
