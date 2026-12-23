@@ -126,6 +126,10 @@ public final class CheckEnvironment {
      * Tells whether an item around a place of the file silences a lint.
      */
     @NotNull private final BiPredicate<String, Span> allowances;
+    /**
+     * Collector of what is known at a caret, or {@code null} for an ordinary check.
+     */
+    @Nullable private final CaretRecorder caret;
 
     /**
      * Stores the components.
@@ -152,7 +156,8 @@ public final class CheckEnvironment {
                              final boolean masked, @NotNull final ExternDeclarations externs,
                              @NotNull final AtomicReference<Scoped> quantities, final int minor,
                              @NotNull final Function<ResourceId, String> modules,
-                             @NotNull final BiPredicate<String, Span> allowances) {
+                             @NotNull final BiPredicate<String, Span> allowances,
+                             @Nullable final CaretRecorder caret) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -167,6 +172,7 @@ public final class CheckEnvironment {
         this.minor = minor;
         this.modules = modules;
         this.allowances = allowances;
+        this.caret = caret;
     }
 
     /**
@@ -192,7 +198,7 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
                 ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null,
-                (lint, at) -> false);
+                (lint, at) -> false, null);
     }
 
     /**
@@ -208,7 +214,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances);
+                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances, this.caret);
     }
 
     /**
@@ -236,7 +242,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withExterns(@NotNull final ExternDeclarations externs) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked,
-                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules, this.allowances);
+                Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules, this.allowances,
+                this.caret);
     }
 
     /**
@@ -251,7 +258,7 @@ public final class CheckEnvironment {
     public CheckEnvironment masked() {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, true, this.externs,
-                this.quantities, this.minor, this.modules, this.allowances);
+                this.quantities, this.minor, this.modules, this.allowances, this.caret);
     }
 
     /**
@@ -273,7 +280,7 @@ public final class CheckEnvironment {
         }
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor,
-                this.modules, this.allowances);
+                this.modules, this.allowances, this.caret);
     }
 
     /**
@@ -291,7 +298,7 @@ public final class CheckEnvironment {
     public CheckEnvironment withModules(@NotNull final Function<ResourceId, String> modules) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances);
+                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances, this.caret);
     }
 
     /**
@@ -309,7 +316,34 @@ public final class CheckEnvironment {
     public CheckEnvironment withAllowances(@NotNull final BiPredicate<String, Span> allowances) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"));
+                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"), this.caret);
+    }
+
+    /**
+     * Returns an environment whose checker notes what it knows at a caret.
+     *
+     * @param recorder the collector, which serves one check
+     * @return a new environment that shares everything else with this one
+     * @throws NullPointerException if {@code recorder} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    public CheckEnvironment withCaret(@NotNull final CaretRecorder recorder) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.minor, this.modules, this.allowances, Objects.requireNonNull(recorder, "recorder"));
+    }
+
+    /**
+     * Returns the collector of what is known at a caret.
+     *
+     * @return the collector, or {@code null} for an ordinary check
+     * @since 0.2.0
+     */
+    @Nullable
+    CaretRecorder caret() {
+        return this.caret;
     }
 
     /**

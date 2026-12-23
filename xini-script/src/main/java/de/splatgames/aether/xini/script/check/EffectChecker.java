@@ -87,6 +87,16 @@ final class EffectChecker {
     }
 
     /**
+     * Reports whether keys may be written here.
+     *
+     * @return whether an assignment of a key and a call of a {@code mut fn} are allowed
+     * @since 0.2.0
+     */
+    boolean mayWrite() {
+        return this.place == Place.MUT_FUNCTION && !this.flow.isInClosure();
+    }
+
+    /**
      * Reports whether a key can be assigned here.
      *
      * @param span span of the assigned place
