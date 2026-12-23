@@ -262,8 +262,9 @@ final class MistakeFixes {
                                   @NotNull final Diagnostic diagnostic) {
         final SyntaxNode declaration = around(value, Set.of(XiniKind.LET_STMT, XiniKind.CONST_DECL, XiniKind.FN_DECL,
                 XiniKind.CLOSURE_EXPR, XiniKind.ENTRY));
-        final String expected = argument(diagnostic, "expected");
-        final String found = argument(diagnostic, "found");
+        final String kind = argument(diagnostic, "kind");
+        final String expected = argument(diagnostic, kind == null ? "expected" : "type");
+        final String found = kind == null ? argument(diagnostic, "found") : typeOf(kind);
         if (declaration == null || expected == null || found == null) {
             return null;
         }
@@ -275,6 +276,23 @@ final class MistakeFixes {
             }
         }
         return null;
+    }
+
+    /**
+     * Finds the type for what the message about a key calls its value.
+     *
+     * @param kind the word of the message
+     * @return the type, or {@code null} for a value that needs more than one word
+     */
+    @Nullable
+    private static String typeOf(@NotNull final String kind) {
+        return switch (kind) {
+            case "text", "string" -> "string";
+            case "integer" -> "int";
+            case "real" -> "double";
+            case "boolean" -> "boolean";
+            default -> null;
+        };
     }
 
     /**

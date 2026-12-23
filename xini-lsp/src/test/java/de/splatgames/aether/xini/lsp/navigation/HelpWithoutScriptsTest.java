@@ -108,7 +108,6 @@ class HelpWithoutScriptsTest {
             #xini 1
             #scripts allow
             script {
-                unit Weight: long { g = 1; kg = 1000 g; }
                 fn f() -> int { 1 }
             }
             port = 1
@@ -166,8 +165,7 @@ class HelpWithoutScriptsTest {
         }
 
         assertThat(different).as(() -> String.join("\n----\n", different)).isEmpty();
-        assertThat(kinds).contains("Move the unit out of the script", "Remove the second", "Change the type to",
-                "Allow no value with");
+        assertThat(kinds).contains("Remove the second", "Change the type to", "Create the enum", "Allow no value with");
     }
 
     @Test
