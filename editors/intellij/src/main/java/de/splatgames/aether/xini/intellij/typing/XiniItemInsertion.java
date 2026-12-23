@@ -113,6 +113,24 @@ public final class XiniItemInsertion extends CompletionContributor implements Du
             item.getDelegate().handleInsert(context);
         } else {
             placeCaret(context);
+            spaceBehindSign(context);
+        }
+    }
+
+    /**
+     * Writes the blank in front of an item that stands directly behind {@code =} or the {@code :} of a type.
+     *
+     * <p>The language server writes it as an edit beside the item, which the platform applies at the primary caret
+     * only.
+     *
+     * @param context the place of the item
+     */
+    private static void spaceBehindSign(@NotNull final InsertionContext context) {
+        final CharSequence text = context.getDocument().getCharsSequence();
+        final int start = context.getStartOffset();
+        if (start > 0 && (text.charAt(start - 1) == '='
+                || text.charAt(start - 1) == ':' && (start < 2 || text.charAt(start - 2) != ':'))) {
+            context.getDocument().insertString(start, " ");
         }
     }
 
