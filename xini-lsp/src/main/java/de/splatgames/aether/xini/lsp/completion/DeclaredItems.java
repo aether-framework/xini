@@ -19,7 +19,6 @@ package de.splatgames.aether.xini.lsp.completion;
 import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
-import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.name.ItemKind;
@@ -70,7 +69,8 @@ final class DeclaredItems {
     static void add(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
                     @NotNull final XiniSymbol.Item item, @NotNull final String written,
                     @NotNull final List<TextReplacement> edits) {
-        if ((caret.place().isQualifier() || caret.place().isBraced()) && (item.kind() == ItemKind.FN || item.kind() == ItemKind.EXTERN_FN
+        if ((caret.place().isQualifier() || caret.place().isBraced())
+                && (item.kind() == ItemKind.FN || item.kind() == ItemKind.EXTERN_FN
                 || item.kind() == ItemKind.CONST)) {
             return;
         }
