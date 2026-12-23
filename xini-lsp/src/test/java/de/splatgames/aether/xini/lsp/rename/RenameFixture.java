@@ -147,6 +147,18 @@ final class RenameFixture implements AutoCloseable {
     }
 
     /**
+     * Renames the name at the caret in a request that may be cancelled.
+     *
+     * @param newName the new name
+     * @param cancellation tells whether the request is cancelled
+     * @return the answer of the host
+     */
+    @Nullable
+    RenameResult rename(@NotNull final String newName, @NotNull final Cancellation cancellation) {
+        return this.analysis.analysis().rename(this.position(this.caret), newName, cancellation);
+    }
+
+    /**
      * Renames and returns the changed texts.
      *
      * @param newName the new name

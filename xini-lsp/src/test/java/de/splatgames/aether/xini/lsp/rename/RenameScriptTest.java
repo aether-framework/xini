@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.lsp.rename;
 
+import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.ide.rename.RenameTarget;
@@ -29,8 +30,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Verifies which places a rename of a script name, a unit or a local changes in one file.
@@ -88,6 +91,8 @@ final class RenameScriptTest {
                     + "~ tick ~ unit Ticks { t = 1, tick = 20t }\\na: Ticks = 40tick\\nb: Ticks = ${ 2tick }",
             "unit Ticks { ^t = 1, sec = 20t }\\na: Ticks = 1sec5t~ u ~ unit Ticks { u = 1, sec = 20u }\\na:"
                     + " Ticks = 1sec5u",
+            "unit Ticks { t = 1, ^sec = 20t }\\na: Ticks = ${ 30.sec + Ticks::sec(2) }"
+                    + "~ tick ~ unit Ticks { t = 1, tick = 20t }\\na: Ticks = ${ 30.tick + Ticks::tick(2) }",
             "unit ^Ticks { t = 1 }\\na: Ticks = 4t\\nscript { fn f(v: Ticks) -> Ticks = v; }"
                     + "~ Time ~ unit Time { t = 1 }\\na: Time = 4t\\nscript { fn f(v: Time) -> Time = v; }"})
     void changesEveryPlace(@NotNull final String before, @NotNull final String name, @NotNull final String after) {
@@ -188,6 +193,27 @@ final class RenameScriptTest {
         try (RenameFixture files = RenameFixture.script(body + "\n")) {
             assertThat(files.rename("other")).isInstanceOfSatisfying(RenameResult.Edits.class,
                     edits -> assertThat(edits.notice()).isEqualTo(notice));
+        }
+    }
+
+    @Test
+    @DisplayName("a rename that is cancelled in any of its steps throws a cancellation")
+    void cancelsEveryStep() {
+        try (RenameFixture files = RenameFixture.open(
+                "b.xini", "#xini 1\n#scripts allow\n#module base\nscript { pub fn ^f() -> int = 1; }\n",
+                "a.xini", "#xini 1\n#scripts allow\n#include 'b.xini'\nk = ${ base::f() }\n",
+                "c.xini", "#xini 1\n#scripts allow\n#include 'b.xini'\nk = ${ base::f() + 1 }\n")) {
+            assertThat(files.renamed("g")).hasSize(3);
+            final AtomicInteger polls = new AtomicInteger();
+            files.rename("g", () -> polls.incrementAndGet() < 0);
+            final int total = polls.get();
+            assertThat(total).isGreaterThan(20);
+            for (int trip = 0; trip < total; trip += Math.max(1, total / 100)) {
+                final int last = trip;
+                final AtomicInteger seen = new AtomicInteger();
+                assertThatThrownBy(() -> files.rename("g", () -> seen.incrementAndGet() > last))
+                        .as("cancelled after %d of %d", last, total).isInstanceOf(CancelledException.class);
+            }
         }
     }
 
