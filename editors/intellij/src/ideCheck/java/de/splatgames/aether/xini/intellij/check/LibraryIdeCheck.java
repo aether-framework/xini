@@ -20,7 +20,6 @@ import java.io.UncheckedIOException;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.ExactFileNameMatcher;
 import com.intellij.openapi.editor.ex.EditorEx;
-import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.documentation.render.DocRenderItem;
 import com.intellij.codeInsight.documentation.render.DocRenderItemManager;
 import com.intellij.codeInsight.documentation.render.DocRenderManager;
@@ -54,21 +53,25 @@ import com.intellij.openapi.actionSystem.impl.Utils;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ApplicationStarter;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.actionSystem.EditorAction;
+import com.intellij.openapi.editor.actionSystem.EditorActionManager;
+import com.intellij.openapi.editor.actionSystem.TypedAction;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
-import com.intellij.openapi.editor.impl.DocumentMarkupModel;
-import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
+import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
@@ -106,6 +109,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -165,6 +169,31 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                 }
             }
             copy = ${ twice(root.server.port) }
+            """;
+
+    /**
+     * Text of the file in which declarations are selected and moved.
+     */
+    @NotNull
+    private static final String MOVED = """
+            #xini 1.1
+            #scripts allow
+            [a]
+            x = 1
+            last = 2
+
+            [b]
+            y = 1
+
+            script {
+                /// Doubles.
+                fn twice(n: int) -> int {
+                    let x = n * 2;
+                    x
+                }
+
+                fn one() -> int { 1 }
+            }
             """;
 
     /**
@@ -243,9 +272,24 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             """;
 
     /**
+     * Factor for every time limit of the check, 1 on the machine of a developer and more on a slow or shared one.
+     */
+    private static final int PATIENCE = Integer.getInteger("xini.check.patience", 1);
+
+    /**
      * Number of expectations that did not hold.
      */
     private int failures;
+
+    /**
+     * Number of waits for colours of the server.
+     */
+    private int waits;
+
+    /**
+     * Number of those waits after which the file had to be opened again.
+     */
+    private int reopened;
 
     /**
      * Creates the check.
@@ -339,8 +383,21 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkTwoFiles(project, shared, reader);
         this.checkSpelling(project, shared);
         this.checkTyping(project, typed);
+        this.checkSelecting(project, xini);
+        this.checkMoving(project, xini);
+        this.checkLongFile(project, xini);
+        final StructureChecks structure = new StructureChecks(this);
+        structure.check(project, xini);
+        new ColourChecks(this).check(project, xini);
+        final OverrideChecks overrides = new OverrideChecks(this);
+        overrides.check(project, xini);
+        this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
+        // Stops the server of the project, so nothing that needs it may follow.
+        structure.checkWithoutServer(project);
+        overrides.checkWithoutServer(project, xini);
+        this.checkReopened();
 
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
         final Path late = Files.writeString(plain.resolve("late.xini"), APP);
@@ -357,6 +414,57 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("the modules appear when a XINI file arrives that nobody opens",
                 await(() -> libraries(waiting).size() == 4), libraries(waiting));
         this.checkLog(directory);
+    }
+
+    /**
+     * Waits for colours of the language server and, if they do not come, closes the file and opens it again.
+     *
+     * <p>The platform now and then receives the server's colours and does not paint them, and then asks again only
+     * after an edit. The check counts how often it had to open a file again, and {@link #checkReopened()} fails when
+     * that happens too often. Only colours of the server are waited for like this. More patience opens the file more
+     * often instead of waiting longer, because colours that were lost never come.
+     *
+     * @param expectation what is expected
+     * @param project project of the editor
+     * @param editor editor of the file
+     * @param arrived whether the colours of the server, each a text, a space and a name, are those awaited
+     * @return the editor that shows the file now, which is a new one after the file was opened again
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    Editor awaitServerColours(@NotNull final String expectation, @NotNull final Project project,
+                              @NotNull final Editor editor, @NotNull final Predicate<List<String>> arrived)
+            throws Exception {
+        this.waits++;
+        if (await(30, () -> arrived.test(serverColours(project, editor)))) {
+            return editor;
+        }
+        this.reopened++;
+        final VirtualFile file = read(() -> FileDocumentManager.getInstance().getFile(editor.getDocument()));
+        Editor shown = editor;
+        for (int attempt = 0; attempt < PATIENCE; attempt++) {
+            say("no colours of the server, opening again: " + file.getName() + " " + serverColours(project, shown));
+            ApplicationManager.getApplication().invokeAndWait(() ->
+                    FileEditorManager.getInstance(project).closeFile(file));
+            final Editor again = openEditor(project, file);
+            if (await(30, () -> arrived.test(serverColours(project, again)))) {
+                return again;
+            }
+            shown = again;
+        }
+        this.expect(expectation, false, serverColours(project, shown));
+        return shown;
+    }
+
+    /**
+     * Fails when more than one wait in ten needed its file opened again; one is allowed for fewer than ten waits.
+     * Patience multiplies what is allowed, but at least one wait has to do without.
+     */
+    private void checkReopened() {
+        final String count = this.reopened + " of " + this.waits + " waits for the server's colours";
+        say("files opened again: " + count);
+        this.expect("few files have to be opened again for the server's colours",
+                this.reopened <= Math.max(1, Math.min(this.waits - 1, PATIENCE * Math.max(1, this.waits / 10))), count);
     }
 
     /**
@@ -518,6 +626,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("int has documentation", documentation.contains("int"), documentation);
         final int folds = folds(file, editor.getDocument());
         this.expect("the text can be folded", folds > 0, folds);
+        final List<String> outline = StructureChecks.outlineOf(file, editor);
+        this.expect("the structure view lists the methods of a library text", outline.contains("List<T>")
+                && outline.contains("len(self)"), outline);
 
         ApplicationManager.getApplication().invokeAndWait(() -> {
             editor.getCaretModel().moveToOffset(use + 1);
@@ -785,8 +896,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("the language server serves the file of the project",
                 read(() -> (Boolean) serves.invoke(client, app)), app);
         final List<String> colours = colours(project, app);
-        this.expect("the file of the project gets no colour from the index",
-                colours.stream().noneMatch(colour -> colour.contains("XINI_")), colours);
+        this.expect("the file of the project has the colours of the lexer and none from the index",
+                ColourChecks.onlyLexerColours(colours), colours);
         final PsiFile file = read(() -> PsiManager.getInstance(project).findFile(app));
         this.expect("the file of the project gets no reference", read(() -> file.getReferences().length) == 0, app);
         this.expect("the file of the project gets no documentation", documentation(file, 12).isEmpty(), app);
@@ -807,14 +918,14 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             throws Exception {
         final VirtualFile declaring = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(shared);
         final VirtualFile reading = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(reader);
-        final Editor editor = openEditor(project, reading);
+        final Editor opened = openEditor(project, reading);
         final int use = READER.indexOf("root.server.port");
         final int name = SHARED.indexOf("port:");
-        this.expect("the server colours a file of the project",
-                await(() -> serverColours(project, editor).contains("copy XINI_KEY")), serverColours(project, editor));
-        // The order matters. The server drops the colours it is working out when another file opens meanwhile, which is
-        // a defect of its framework, and the platform does not ask again before the next edit. So the second file opens
-        // only once the first has its colours.
+        final Editor editor = this.awaitServerColours("the server colours a file of the project", project, opened,
+                (@NotNull final List<String> colours) -> colours.contains("copy XINI_KEY"));
+        // The order matters. When the second file opens right after the first, the first sometimes gets no colours, and
+        // the platform does not ask again before the next edit. So the second file opens only once the first has its
+        // colours.
         openEditor(project, declaring);
 
         final PsiFile file = read(() -> PsiManager.getInstance(project).findFile(reading));
@@ -866,20 +977,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws Exception if the IDE cannot answer
      */
     @NotNull
-    private static List<String> serverColours(@NotNull final Project project, @NotNull final Editor editor)
+    static List<String> serverColours(@NotNull final Project project, @NotNull final Editor editor)
             throws Exception {
-        return read(() -> {
-            final List<String> colours = new ArrayList<>();
-            for (final RangeHighlighter part : DocumentMarkupModel.forDocument(editor.getDocument(), project, true)
-                    .getAllHighlighters()) {
-                final HighlightInfo info = HighlightInfo.fromRangeHighlighter(part);
-                if (info != null && info.forcedTextAttributesKey != null) {
-                    colours.add(editor.getDocument().getText(part.getTextRange()) + " "
-                            + info.forcedTextAttributesKey.getExternalName());
-                }
-            }
-            return colours;
-        });
+        return read(() -> ColourChecks.texts(editor, ColourChecks.serverParts(project, editor)));
     }
 
     /**
@@ -939,6 +1039,197 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             });
         }
         this.expect("the tree after each edit equals a fresh one", wrong.isEmpty(), wrong);
+    }
+
+    /**
+     * Checks the steps of a growing and a shrinking selection, right after the file was opened.
+     *
+     * @param project project of the file
+     * @param directory directory of the project
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSelecting(@NotNull final Project project, @NotNull final Path directory) throws Exception {
+        final Editor editor = openText(project, directory.resolve("config/selected.xini"), MOVED);
+        final String function = MOVED.substring(MOVED.indexOf("fn twice"), MOVED.indexOf("\n\n    fn one"));
+        final List<String> steps = List.of("n", "n * 2", "let x = n * 2;", "let x = n * 2;\n        x",
+                function.substring(function.indexOf('{')), function, "/// Doubles.\n    " + function);
+        final List<String> grown = new ArrayList<>();
+        final List<String> shrunk = new ArrayList<>();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("n * 2"));
+            for (int step = 0; step < steps.size(); step++) {
+                press(project, editor, IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET);
+                grown.add(editor.getSelectionModel().getSelectedText());
+            }
+            for (int step = 1; step < steps.size(); step++) {
+                press(project, editor, IdeActions.ACTION_EDITOR_UNSELECT_WORD_AT_CARET);
+                shrunk.add(editor.getSelectionModel().getSelectedText());
+            }
+        });
+        final List<String> brace = new ArrayList<>();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getSelectionModel().removeSelection();
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("}\n\n    fn one"));
+            press(project, editor, IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET);
+            brace.add(editor.getSelectionModel().getSelectedText());
+            press(project, editor, IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET);
+            brace.add(editor.getSelectionModel().getSelectedText());
+        });
+        this.expect("the selection grows from a closing brace to the block and the function",
+                brace.equals(steps.subList(4, 6)), brace);
+        this.expect("the selection grows from a name to the function with its comment", grown.equals(steps), grown);
+        this.expect("the selection shrinks by the same steps", shrunk.equals(steps.reversed().subList(1, steps.size())),
+                shrunk);
+    }
+
+    /**
+     * Checks that a function moves with its comment and back in one step, that a key stays in its section, and that
+     * moving a line does not ask for sections.
+     *
+     * @param project project of the file
+     * @param directory directory of the project
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkMoving(@NotNull final Project project, @NotNull final Path directory) throws Exception {
+        final Editor editor = openText(project, directory.resolve("config/moved.xini"), MOVED);
+        final List<String> texts = new ArrayList<>();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("fn twice"));
+            press(project, editor, IdeActions.ACTION_MOVE_STATEMENT_DOWN_ACTION);
+            texts.add(editor.getDocument().getText());
+            UndoManager.getInstance(project).undo(TextEditorProvider.getInstance().getTextEditor(editor));
+            texts.add(editor.getDocument().getText());
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("fn one"));
+            press(project, editor, IdeActions.ACTION_MOVE_STATEMENT_UP_ACTION);
+            texts.add(editor.getDocument().getText());
+            UndoManager.getInstance(project).undo(TextEditorProvider.getInstance().getTextEditor(editor));
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("last"));
+            press(project, editor, IdeActions.ACTION_MOVE_STATEMENT_DOWN_ACTION);
+            texts.add(editor.getDocument().getText());
+            press(project, editor, IdeActions.ACTION_MOVE_LINE_DOWN_ACTION);
+            press(project, editor, IdeActions.ACTION_MOVE_LINE_DOWN_ACTION);
+            texts.add(editor.getDocument().getText());
+        });
+        final String one = "    fn one() -> int { 1 }\n";
+        final String twice = MOVED.substring(MOVED.indexOf("    /// Doubles"), MOVED.indexOf("\n" + one));
+        final String swapped = MOVED.replace(twice + "\n" + one, one + "\n" + twice);
+        this.expect("a function moves down with its comment", texts.get(0).equals(swapped), texts.get(0));
+        this.expect("one step takes the move back", texts.get(1).equals(MOVED), texts.get(1));
+        this.expect("a function moves up over another one with its comment", texts.get(2).equals(swapped),
+                texts.get(2));
+        this.expect("the last key of a section stays", texts.get(3).equals(MOVED), texts.get(3));
+        this.expect("moving a line takes it over a header", texts.get(4).contains("x = 1\n\n[b]\nlast = 2\ny = 1\n"),
+                texts.get(4));
+    }
+
+    /**
+     * Measures both actions in the middle of a file with 5,000 lines.
+     *
+     * @param project project of the file
+     * @param directory directory of the project
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkLongFile(@NotNull final Project project, @NotNull final Path directory) throws Exception {
+        final StringBuilder text = new StringBuilder("#xini 1\n");
+        for (int section = 0; section < 500; section++) {
+            text.append("[section").append(section).append("]\n");
+            for (int key = 0; key < 9; key++) {
+                text.append("key").append(key).append(" = [").append(key).append(", 2]\n");
+            }
+        }
+        final Editor editor = openText(project, directory.resolve("config/long.xini"), text.toString());
+        for (final String action : List.of(IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET,
+                IdeActions.ACTION_MOVE_STATEMENT_DOWN_ACTION, IdeActions.ACTION_MOVE_STATEMENT_UP_ACTION)) {
+            final List<Long> times = new ArrayList<>();
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                for (int round = 0; round < 21; round++) {
+                    editor.getSelectionModel().removeSelection();
+                    editor.getCaretModel().moveToOffset(
+                            editor.getDocument().getText().indexOf("key4", text.length() / 2));
+                    final long start = System.nanoTime();
+                    press(project, editor, action);
+                    times.add((System.nanoTime() - start) / 1_000);
+                }
+            });
+            final long first = times.getFirst();
+            times.sort(null);
+            final long median = times.get(times.size() / 2);
+            say(action + " in 5,000 lines: first " + first + " us, median " + median + " us, longest "
+                    + times.getLast() + " us");
+            this.expectQuick(action + " in a long file", 1_000, median);
+        }
+    }
+
+    /**
+     * Creates a file and opens it.
+     *
+     * @param project project of the file
+     * @param path path of the new file
+     * @param text text of the file
+     * @return the editor
+     * @throws IOException if the file cannot be written
+     */
+    @NotNull
+    static Editor openText(@NotNull final Project project, @NotNull final Path path, @NotNull final String text)
+            throws IOException {
+        Files.writeString(path, text);
+        return openEditor(project, LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path));
+    }
+
+    /**
+     * Runs an action as its keys do.
+     *
+     * @param project project of the editor
+     * @param editor editor with the caret
+     * @param action identifier of the action
+     */
+    private static void press(@NotNull final Project project, @NotNull final Editor editor,
+                              @NotNull final String action) {
+        ((EditorAction) ActionManager.getInstance().getAction(action))
+                .actionPerformed(editor, context(project, editor));
+    }
+
+    /**
+     * Returns what an action needs to know about an editor.
+     *
+     * @param project project of the editor
+     * @param editor editor with an open file
+     * @return the project, the editor and its file
+     */
+    @NotNull
+    private static DataContext context(@NotNull final Project project, @NotNull final Editor editor) {
+        return SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.EDITOR, editor)
+                .add(CommonDataKeys.VIRTUAL_FILE, FileDocumentManager.getInstance().getFile(editor.getDocument()))
+                .build();
+    }
+
+    /**
+     * Checks that a closing bracket and Enter change their own line only, also after the server had time to answer.
+     *
+     * @param project project of the file
+     * @param typed file to edit
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkKeys(@NotNull final Project project, @NotNull final Path typed) throws Exception {
+        final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(typed);
+        final Editor editor = openEditor(project, file);
+        final Document document = editor.getDocument();
+        final DataContext context = context(project, editor);
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            WriteCommandAction.runWriteCommandAction(project, () -> document.setText("k   =   ${\n 1+1\n    "));
+            editor.getCaretModel().moveToOffset(document.getTextLength());
+            CommandProcessor.getInstance().executeCommand(project, () -> {
+                TypedAction.getInstance().actionPerformed(editor, '}', context);
+                EditorActionManager.getInstance().getActionHandler(IdeActions.ACTION_EDITOR_ENTER)
+                        .execute(editor, editor.getCaretModel().getCurrentCaret(), context);
+            }, "Keys", null);
+        });
+        // An edit by the server would answer an earlier request than these colours do.
+        this.awaitServerColours("the server colours the text after the keys", project, editor,
+                (@NotNull final List<String> colours) -> colours.stream()
+                        .anyMatch((@NotNull final String colour) -> colour.startsWith("k ")));
+        final String text = read(document::getText);
+        this.expect("a bracket and Enter change their own line only", text.equals("k   =   ${\n 1+1\n}\n"), text);
     }
 
     /**
@@ -1041,6 +1332,19 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
+     * Returns the class that brings the language server of XINI.
+     *
+     * @return the class, loaded by the XINI plugin
+     * @throws ClassNotFoundException if the plugin has no such class
+     */
+    @NotNull
+    static Class<? extends LspIntegrationProvider> provider() throws ClassNotFoundException {
+        final PluginDescriptor plugin = PluginManagerCore.getPlugin(PluginId.getId("de.splatgames.aether.xini"));
+        return Class.forName("de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider", true,
+                plugin.getPluginClassLoader()).asSubclass(LspIntegrationProvider.class);
+    }
+
+    /**
      * Returns the language client of a project once it runs.
      *
      * @param project project with an open XINI file
@@ -1049,10 +1353,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      */
     @NotNull
     private LspClient client(@NotNull final Project project) throws Exception {
-        final PluginDescriptor plugin = PluginManagerCore.getPlugin(PluginId.getId("de.splatgames.aether.xini"));
-        final Class<? extends LspIntegrationProvider> provider = Class.forName(
-                "de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider", true, plugin.getPluginClassLoader())
-                .asSubclass(LspIntegrationProvider.class);
+        final Class<? extends LspIntegrationProvider> provider = provider();
         final LspClientManager manager = LspClientManager.getInstance(project);
         this.expect("the language server runs", await(() -> {
             final Collection<? extends LspClient> clients = manager.getClients(provider);
@@ -1252,7 +1553,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return the editor
      */
     @NotNull
-    private static Editor openEditor(@NotNull final Project project, @NotNull final VirtualFile file) {
+    static Editor openEditor(@NotNull final Project project, @NotNull final VirtualFile file) {
         final Editor[] editor = new Editor[1];
         ApplicationManager.getApplication().invokeAndWait(() -> editor[0] = FileEditorManager.getInstance(project)
                 .openTextEditor(new OpenFileDescriptor(project, file), true));
@@ -1267,19 +1568,31 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return the answer
      * @throws Exception if the question fails
      */
-    private static <T> T read(@NotNull final Callable<T> question) throws Exception {
+    static <T> T read(@NotNull final Callable<T> question) throws Exception {
         return ReadAction.nonBlocking(question).executeSynchronously();
     }
 
     /**
-     * Waits for a condition for at most 30 seconds.
+     * Waits for a condition for at most 30 seconds, times the patience.
      *
      * @param condition condition to wait for
      * @return whether it held in time
      * @throws Exception if the condition fails
      */
-    private static boolean await(@NotNull final Callable<Boolean> condition) throws Exception {
-        final long end = System.nanoTime() + 30_000_000_000L;
+    static boolean await(@NotNull final Callable<Boolean> condition) throws Exception {
+        return await(30 * PATIENCE, condition);
+    }
+
+    /**
+     * Waits for a condition.
+     *
+     * @param seconds longest time to wait
+     * @param condition condition to wait for
+     * @return whether it held in time
+     * @throws Exception if the condition fails
+     */
+    private static boolean await(final int seconds, @NotNull final Callable<Boolean> condition) throws Exception {
+        final long end = System.nanoTime() + seconds * 1_000_000_000L;
         while (System.nanoTime() < end) {
             if (condition.call()) {
                 return true;
@@ -1290,13 +1603,25 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
+     * Expects that something took less than a time, times the patience.
+     *
+     * @param what what was measured
+     * @param limit limit in milliseconds
+     * @param micros measured time in microseconds
+     */
+    void expectQuick(@NotNull final String what, final int limit, final long micros) {
+        final long allowed = (long) limit * PATIENCE;
+        this.expect(what + " takes less than " + allowed + " ms", micros < allowed * 1_000, micros + " us");
+    }
+
+    /**
      * Records one expectation and reports it when it does not hold.
      *
      * @param expectation what is expected
      * @param holds whether it holds
      * @param seen what was seen instead
      */
-    private void expect(@NotNull final String expectation, final boolean holds, final Object seen) {
+    void expect(@NotNull final String expectation, final boolean holds, final Object seen) {
         if (!holds) {
             this.failures++;
             final String detail = String.valueOf(seen);
@@ -1309,7 +1634,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      *
      * @param line text of the line
      */
-    private static void say(@NotNull final String line) {
+    static void say(@NotNull final String line) {
         System.out.println("IDE-CHECK " + line.replace('\n', ' '));
         System.out.flush();
     }

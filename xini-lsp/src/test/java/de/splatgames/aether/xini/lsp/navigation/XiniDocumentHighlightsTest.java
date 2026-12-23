@@ -311,10 +311,10 @@ final class XiniDocumentHighlightsTest {
     }
 
     /**
-     * Verifies that a secret key is marked by name and that neither its value nor an equal text is.
+     * Verifies that a secret key is marked by name like any other key, and that no text value is.
      */
     @Test
-    @DisplayName("a secret key is marked by its name, never by its value")
+    @DisplayName("a secret key is marked by its name")
     void secretKey() {
         final String text = HEAD + "secret <w:token>: string = token\nplain = token\n";
         verify(text);
@@ -322,6 +322,21 @@ final class XiniDocumentHighlightsTest {
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, plain)) {
             assertThat(marks(open, plain.indexOf("token\nplain") + 2)).isEmpty();
         }
+    }
+
+    /**
+     * Verifies the symbols of the preprocessor in the header, in conditions of every form and in untaken branches.
+     */
+    @Test
+    @DisplayName("a preprocessor symbol is marked where it is defined, removed and tested")
+    void preprocessorSymbols() {
+        verify("#xini 1\n#define <w:DEV>\n#if <r:DEV>\na = 1\n#elif !<r:DEV> && X\nb = 2\n#endif\n");
+        verify("#xini 1\n#define <w:DEV>\n#undef <w:DEV>\n#ifdef <r:DEV>\na = 1\n#endif\n#ifndef <r:DEV>\n#endif\n"
+                + "#if defined(<r:DEV>)\n#endif\n");
+        verify("#xini 1\n#define <w:app.debug>\n#if <r:app.debug> == true\n#endif\n"
+                + "#ifdef <r:app.debug>\n#endif\n");
+        verify("#xini 1\n#if false\n#if <r:HOST>\nk = 1\n#endif\n#endif\n#if <r:HOST>\nHOST = 1\n#endif\n");
+        silent("#xini 1\n#define LEVEL ", "3", "\n#if LEVEL > 2\n#endif\n");
     }
 
     /**
@@ -550,16 +565,16 @@ final class XiniDocumentHighlightsTest {
     }
 
     /**
-     * Verifies a key whose list has units, and that a secret one gives no unit away.
+     * Verifies keys whose list or map has units, secret ones included.
      */
     @Test
-    @DisplayName("a key with a list of units is marked, the units of a secret list are not")
+    @DisplayName("a key with a list of units is marked, and so are the units of a secret list")
     void listWithUnits() {
         verify("#xini 1\n#scripts allow\nunit Ticks { t = 1 }\n<w:a>: List<Ticks> = [5t]\n"
                 + "b: int = ${ self.<r:a>.len() }\n");
-        final String head = "#xini 1\nunit Ticks { t = 1, sec = 20t }\n";
-        silent(head + "secret a: List<Ticks> ", "= [5sec, 1t]", "\nc: Ticks = 1sec\n");
-        silent(head + "secret a: Map<string, Ticks> ", "= {x = 5sec}", "\nc: Ticks = 1sec\n");
+        final String head = "#xini 1\nunit Ticks { t = 1, <w:sec> = 20t }\n";
+        verify(head + "secret a: List<Ticks> = [5<r:sec>, 1t]\nc: Ticks = 1<r:sec>\n");
+        verify(head + "secret a: Map<string, Ticks> = {x = 5<r:sec>}\nc: Ticks = 1<r:sec>\n");
     }
 
     /**

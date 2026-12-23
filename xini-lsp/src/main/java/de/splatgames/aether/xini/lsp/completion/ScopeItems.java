@@ -39,6 +39,7 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -87,8 +88,13 @@ final class ScopeItems {
     static void add(@NotNull final ScriptCaret caret, @NotNull final ItemList items, @NotNull final SyntaxNode part,
                     final int start, @Nullable final XiniPath own) {
         final Set<String> taken = new HashSet<>();
-        locals(caret, items, taken);
+        if (!caret.place().isWritten() && caret.place().isBehindIf()) {
+            items.add(keyword(caret, "else"), true);
+            items.close();
+        }
+        final List<CompletionItem> unfitting = locals(caret, items, taken);
         if (caret.place().isWritten()) {
+            others(unfitting, items);
             if (!caret.constant() && caret.types().mutating() && !caret.place().isTarget()) {
                 anchors(items, taken, own);
                 items.close();
@@ -97,9 +103,11 @@ final class ScopeItems {
         }
         final boolean braced = caret.place().isBraced();
         if (braced || caret.place().isQualifier()) {
+            others(unfitting, items);
             file(caret, items, taken);
         } else {
             values(caret, items, "");
+            others(unfitting, items);
             file(caret, items, taken);
             language(caret, items, taken);
             keywords(caret, items, taken, own);
@@ -114,23 +122,42 @@ final class ScopeItems {
     }
 
     /**
-     * Adds the locals, the innermost and latest first.
+     * Adds the locals that fit the place, the innermost and latest first, and holds the others back.
      *
      * @param caret the caret
-     * @param items receives the locals
-     * @param taken receives their names
+     * @param items receives the locals that fit
+     * @param taken receives the names of all locals
+     * @return the items of the other locals that the place can name, in the same order
      */
-    private static void locals(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
-                               @NotNull final Set<String> taken) {
+    @NotNull
+    private static List<CompletionItem> locals(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
+                                               @NotNull final Set<String> taken) {
+        final List<CompletionItem> unfitting = new ArrayList<>();
         for (final CaretTypes.Local local : caret.types().locals()) {
             taken.add(local.name());
             if (caret.place().isWritten() ? local.assignable()
                     : !caret.place().isQualifier() && !caret.place().isBraced()) {
-                items.add(CompletionItem.of(local.name(), CompletionKind.VARIABLE)
-                        .withDetail(local.type().hasError() ? "local" : local.type().name()),
-                        caret.fits(local.type()));
+                final CompletionItem item = CompletionItem.of(local.name(), CompletionKind.VARIABLE)
+                        .withDetail(local.type().hasError() ? "local" : local.type().name());
+                if (caret.fits(local.type())) {
+                    items.add(item, true);
+                } else {
+                    unfitting.add(item);
+                }
             }
         }
+        items.close();
+        return unfitting;
+    }
+
+    /**
+     * Adds the locals that do not fit the place as one group.
+     *
+     * @param unfitting the locals
+     * @param items receives them
+     */
+    private static void others(@NotNull final List<CompletionItem> unfitting, @NotNull final ItemList items) {
+        unfitting.forEach(item -> items.add(item, false));
         items.close();
     }
 
@@ -220,7 +247,7 @@ final class ScopeItems {
      */
     static void patterns(@NotNull final ScriptCaret caret, @NotNull final ItemList items) {
         if (!caret.place().isQualifier()) {
-            values(caret, items, "_");
+            values(caret, items, caret.place().isInMatch() ? "_" : "");
             return;
         }
         final CheckType expected = caret.types().expected();
@@ -272,6 +299,16 @@ final class ScopeItems {
                 DeclaredItems.add(caret, items, item, name, List.of());
             }
         }
+        for (final ScriptItems.PreludeUse use : own.preludeUses()) {
+            final String name = use.localName().text();
+            if (!name.equals(use.name().text()) && taken.add(name)) {
+                for (final BuiltinSignature function : BuiltinSignatures.standard().functions(caret.minor())) {
+                    if (function.name().equals(use.name().text())) {
+                        DeclaredItems.builtIn(caret, items, function, name);
+                    }
+                }
+            }
+        }
         items.closeByName();
     }
 
@@ -316,9 +353,6 @@ final class ScopeItems {
      */
     private static void keywords(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
                                  @NotNull final Set<String> taken, @Nullable final XiniPath own) {
-        if (caret.place().isBehindIf()) {
-            items.add(keyword(caret, "else"), true);
-        }
         if (caret.place().kind() == ScriptPlace.Kind.STATEMENT) {
             STATEMENTS.forEach(word -> items.add(keyword(caret, word), false));
             if (caret.place().isIn(Set.of(XiniKind.FN_DECL, XiniKind.FN_ITEM, XiniKind.CLOSURE_EXPR))) {
@@ -403,6 +437,11 @@ final class ScopeItems {
             }
         }
         items.closeByName();
+        if (caret.place().isQualifier() && own.declarations().stream().anyMatch(declaration ->
+                declaration.isAccepted() && declaration.symbol().kind() == ItemKind.EXTERN_FN)) {
+            items.add(CompletionItem.of(PathItems.HOST, CompletionKind.MODULE).withDetail("functions of the host"),
+                    false);
+        }
         final Set<String> named = new HashSet<>();
         for (final ScriptItems.Declaration capability : own.capabilities()) {
             final String name = capability.symbol().name().text();

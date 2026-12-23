@@ -212,12 +212,13 @@ jobs:
           npm run bundle
           npm run package
 
-      # The build downloads the IDE it compiles against.
+      # The build downloads the IDE it compiles against, and `ideCheck` starts that IDE without a window. `patience`
+      # multiplies the time limits, which fit the machine of a developer.
       - name: Build the IntelliJ plugin
         working-directory: editors/intellij
         env:
           VERSION: ${{ needs.verify.outputs.version }}
-        run: ./gradlew --no-daemon test buildPlugin "-PserverJar=../../xini-lsp/target/xini-lsp-$VERSION-all.jar"
+        run: ./gradlew --no-daemon test ideCheck buildPlugin -Ppatience=5 "-PserverJar=../../xini-lsp/target/xini-lsp-$VERSION-all.jar"
 
       # Both files carry the version in their names; a plugin left at another version fails here.
       - name: Collect the plugins

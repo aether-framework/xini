@@ -33,21 +33,17 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * Parses editor documents at the level selected by their marker and URI.
  *
  * <p>The provider keeps one immutable language instance per level, and one more for the versions that have
- * documentation comments, and parses the source unit supplied by the IDE host.
- * A provider that reports diagnostics emits parse and level-detection diagnostics unchanged except that a
- * missing-delimiter argument is masked when secret-modifier recovery makes the apparent key ambiguous. The registered
- * editor features use a provider that reports nothing, because the XINI model reports the same findings with
- * conditional branches taken into account, and two sources would publish one error twice with different severities.
- * A text with a library address is read with the forms that only the library may write; every other file, whatever it
- * contains, is not.
- * Malformed source returns a lossless tree and never causes a provider failure. Instances are immutable and
- * thread-safe.
+ * documentation comments, and parses the source unit supplied by the IDE host. A provider that reports diagnostics
+ * emits parse and level-detection diagnostics unchanged. The registered editor features use a provider that reports
+ * nothing, because the XINI model reports the same findings with conditional branches taken into account, and two
+ * sources would publish one error twice with different severities. A text with a library address is read with the
+ * forms that only the library may write; every other file, whatever it contains, is not. Malformed source returns a
+ * lossless tree and never causes a provider failure. Instances are immutable and thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -109,8 +105,7 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
     }
 
     /**
-     * Parses the current host unit and, when reporting, forwards every XINI diagnostic with ambiguous secret recovery
-     * masked.
+     * Parses the current host unit and, when reporting, forwards every diagnostic.
      *
      * @param text exact immutable document text
      * @param sources current source lineage
@@ -144,14 +139,12 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
         if (!this.reportDiagnostics) {
             return new ParsedFile(text, result.tree());
         }
-        final Set<Integer> ambiguousSecretKeys =
-                SecretKeyMasking.ambiguousSecretKeys(result.tree().root(), cancellation);
         int diagnosticCount = 0;
         for (final Diagnostic diagnostic : result.diagnostics()) {
             if (diagnosticCount++ % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            diagnostics.emit(SecretKeyMasking.mask(diagnostic, ambiguousSecretKeys));
+            diagnostics.emit(diagnostic);
         }
         for (final Diagnostic diagnostic : detection.diagnostics(unit.id())) {
             if (diagnosticCount++ % POLL_INTERVAL == 0) {

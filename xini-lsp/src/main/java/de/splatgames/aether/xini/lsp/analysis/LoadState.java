@@ -36,6 +36,7 @@ import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.source.FileRead;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -188,6 +189,7 @@ final class LoadState {
                 .build();
         this.engine.update(inputs -> {
             inputs.set(XiniModelQueries.LOAD_OPTIONS, this.key, options);
+            inputs.set(MessageMasking.SHOWN_IN_FULL, this.key, Boolean.TRUE);
             inputs.set(XiniModelQueries.KNOWN_DOCUMENTS, this.key, KnownDocuments.create(RecentParses::find));
         });
         this.snapshot = this.engine.snapshot(context.cancellation());

@@ -29,6 +29,7 @@ The first build reaches these hosts over HTTPS; a firewall must let them through
 | `plugins.gradle.org` | plugin portal metadata |
 | `plugins-artifacts.gradle.org` | POMs, module files and jars of the IntelliJ Platform Gradle Plugin |
 | `repo.maven.apache.org` | JUnit, Kotlin and other transitive libraries |
+| `cache-redirector.jetbrains.com` | the test framework of the platform and its libraries |
 | `www.jetbrains.com`, `jb.gg`, `data.services.jetbrains.com` | JetBrains product-release metadata |
 | `download.jetbrains.com`, `download-cdn.jetbrains.com` | the IntelliJ IDEA 2026.2 distribution |
 
@@ -53,6 +54,13 @@ Then test and build the plugin from this directory:
 
 The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
 `build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
+On a slow or shared machine, `-Ppatience=5` multiplies its time limits; the value is a whole number from 1 to 20.
+The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
+the file once more and prints how often it had to; more than one time in ten fails the check. Patience allows more of
+both.
+
+The workflow `.github/workflows/editors.yml` runs the same three tasks for each pull request and keeps the archive for
+seven days.
 
 The installable archive is `build/distributions/xini-intellij-0.2.0.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
@@ -124,9 +132,20 @@ project must be trusted before the platform starts the server.
 
 ## Supported features
 
-The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlighting, document structure and
-breadcrumbs, folding, quick documentation on hover, go to declaration, find usages, the occurrences of the name under
-the caret, and whole-file or selection reformatting. The server does not provide completion, rename or code actions.
+The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlighting, quick documentation on hover, go
+to declaration, find usages, the occurrences of the name under the caret, and whole-file or selection reformatting. The
+server does not provide completion, rename or code actions.
+
+The structure view, the breadcrumbs, the sticky lines and the folds come from the plugin's own reading of the file, so
+they also cover the functions in scripts and work before the server has started. The plugin turns the server's document
+symbols and folding ranges off, so no part appears twice.
+
+Icons in the gutter mark the keys that override an entry of another place and those that are overridden, like the icons
+of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`, which
+`XiniOverridesServer` declares. It is the only class of the plugin that names the types with which the IDE speaks the
+protocol: the platform takes such an interface in no other form, and `PluginSourcesTest` keeps them out of every other
+class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a pause of 0.7
+seconds, however many keys were pressed. Until the next answer the icons move with their lines.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
@@ -136,7 +155,7 @@ The build runs the bundled server once (`exportLibrary`), which writes the texts
 documentation and foldable parts. Both are packed into the plugin jar, below `xini-library/` and `xini-library-index/`,
 so they belong to the version of the plugin, also when `XINI_SERVER_JAR` selects another server. The IDE asks a language
 server only about files of the project, so these files are never sent to it: the plugin answers from the index. Find
-usages and the structure view do not cover them. An address without a text opens nothing. The colour element types
+usages does not cover them; the structure view does. An address without a text opens nothing. The colour element types
 of these texts are registered for the XINI language and are not released when the plugin is unloaded; installing or
 updating the plugin therefore asks for a restart of the IDE. A XINI file that is created, copied, moved or renamed
 into a project later also brings the library entries.
@@ -154,15 +173,30 @@ brackets are links in library texts, where the index knows the declaration. The 
 
 XINI files have a language of their own in the IDE. `XiniParserDefinition` builds their tree with XINI's parser, so it
 has the parser's nodes, tokens and ranges, also for a broken file. The elements have no names, references or errors:
-colours, problems, declarations and usages come from the language server, and each appears once.
+problems, declarations, usages and the colours of names come from the language server, and each appears once.
 `XiniSemanticTokensSupport` asks for the server's colours, which the platform otherwise leaves out for a file with a
 language of its own. The IDE checks the spelling of comments; keys and values are not checked.
 
 The tree is built in the background after an edit. While you type, the editor needs only the tokens near the caret.
-`XiniEditorLexer` starts at the last place where a token can begin on its own; inside a script it reads on to the end
-of that script.
+`XiniEditorLexer` can start again at the beginning of each line, also inside a script, and the editor stops reading as
+soon as the tokens after the change are the old ones.
 
-## Semantic colours
+## Colours
+
+A file has colours from two sources. `XiniLexerColors` gives each kind of token its colour at once and while you type:
+keys, sections, values, numbers, comments, keywords, directives and operators. It needs no server. The server adds the
+names in scripts, the types and the units, because only it knows what a name stands for; until it answers they have the
+plain text colour.
+
+Both sources use the same words, such as `property` for a key, and `XiniColors` turns a word into a colour. So nothing
+changes its colour when the answer arrives. `XiniLexerColorsTest` compares every kind with the table inside the bundled
+server, and `XiniSteadyColorsTest` compares every sample file of the repository with the server's answer. The two
+differ on purpose in three places: the unit in `40sec`, the `@` in a pattern, and `///` and `//!` in a file of version
+1.0, which has no documentation comments.
+
+`XiniColorLexer` looks at the rest of a line to tell a modifier such as `secret` from a key. It leaves the names between
+braces to the server. An amount such as `20t` also stays plain, because only its type tells whether it is a text, unless
+the line itself names a type that holds no amount, as `string` or `int` do, or the file is read as INI.
 
 The server colours XINI through semantic tokens. The plugin maps every token to a colour-scheme entry of its own,
 listed under **Settings | Editor | Color Scheme | XINI** with a preview of a small server configuration. Each entry

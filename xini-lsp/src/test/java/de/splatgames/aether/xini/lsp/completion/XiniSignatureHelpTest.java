@@ -128,6 +128,10 @@ final class XiniSignatureHelpTest {
             'max(1, <|>)'~~'fn max(a: int, «b: int») -> int'
             '[1, 2].contains(<|>)'~~'fn contains(self, «x: int») -> boolean'
             '[1, 2].map(<|>)'~~'fn map<U>(self, «f: fn(int) -> U») -> List<U>'
+            'let a: int? = Some(<|>'~~'Some(«int»)'
+            'Some(1<|>)'~~'Some(«int»)'
+            'Ok(<|>)'~~'Ok(«T»)'
+            'Err("a"<|>)'~~'Err(«string»)'
             """)
     @DisplayName("the innermost call shows its signature with the parameter at the caret")
     void signatures(@NotNull final String body, @NotNull final String expected) {

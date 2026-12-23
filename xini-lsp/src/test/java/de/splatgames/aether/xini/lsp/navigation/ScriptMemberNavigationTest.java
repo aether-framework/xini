@@ -223,8 +223,8 @@ final class ScriptMemberNavigationTest {
     }
 
     @Test
-    @DisplayName("nothing in a secret script answers")
-    void secretStaysSilent() {
+    @DisplayName("a secret script answers like any other")
+    void secretScript() {
         final String text = """
                 #xini 1
                 #scripts allow
@@ -236,10 +236,11 @@ final class ScriptMemberNavigationTest {
                 secret pw: string = ${ P { x: "HUSH" }.x }
                 """;
         for (final String place : List.of("p.^x", "{ ^x: \"HUSH", "}.^x }")) {
-            assertThat(hover(text, place)).as(place).doesNotContain("field").doesNotContain("HUSH");
-            assertThat(definition(text, place)).as(place).isEmpty();
+            assertThat(hover(text, place)).as(place).startsWith("field ");
+            assertThat(definition(text, place)).as(place).isEqualTo("4: struct P { x: string }");
         }
-        assertThat(references(text, "P { ^x: string")).containsExactly(at(text, "P { ^x: string"));
+        assertThat(references(text, "P { ^x: string")).containsExactly(at(text, "P { ^x: string"), at(text, "p.^x"),
+                at(text, "{ ^x: \"HUSH"), at(text, "}.^x }"));
     }
 
     /**

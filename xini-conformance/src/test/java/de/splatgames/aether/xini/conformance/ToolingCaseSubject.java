@@ -73,8 +73,7 @@ import java.util.regex.Pattern;
  *
  * <p>Folding, outline, hover and definition are taken under the first symbol set of the manifest, or with nothing
  * configured when it names none. The check refuses a condition that reads a platform built-in ({@code os.}, {@code
- * java.}, {@code file.}), because the editor reads the real machine; refuses a text expectation that holds the
- * value of a {@code secret} entry or a fragment of the secret marker; and runs the formatting invariants of {@link
+ * java.}, {@code file.}), because the editor reads the real machine, and runs the formatting invariants of {@link
  * FormatRun} for every case that formats. A case named {@code reserved-*} must keep every reserved directive line
  * byte for byte.
  *
@@ -98,12 +97,6 @@ final class ToolingCaseSubject implements CaseSubject {
     private static final Pattern PLATFORM = Pattern.compile("\\b(?:os|java|file)\\.");
 
     /**
-     * The value of an entry line that carries the {@code secret} modifier.
-     */
-    private static final Pattern SECRET_VALUE =
-            Pattern.compile("(?m)^[ \\t]*[^=\\n]*\\bsecret\\b[^=\\n]*=[ \\t]*(.*?)[ \\t]*$");
-
-    /**
      * A reserved directive line.
      */
     private static final Pattern RESERVED = Pattern.compile("(?m)^[ \\t]*#(?:feature|preview|unsafe)\\b[^\\r\\n]*");
@@ -118,11 +111,6 @@ final class ToolingCaseSubject implements CaseSubject {
      */
     @NotNull
     private static final String CARET = "<|>";
-
-    /**
-     * Shortest secret value whose text is searched for in expectations.
-     */
-    private static final int MINIMUM_SECRET = 4;
 
     /**
      * Upper bound of outline symbols rendered for one document.
@@ -247,8 +235,7 @@ final class ToolingCaseSubject implements CaseSubject {
     }
 
     /**
-     * Requires platform-free conditions, secret-free text expectations, the formatting invariants and kept reserved
-     * directive lines.
+     * Requires platform-free conditions, the formatting invariants and kept reserved directive lines.
      *
      * @param subject case and parsed manifest
      * @throws AssertionError if one of the rules is broken
@@ -260,17 +247,6 @@ final class ToolingCaseSubject implements CaseSubject {
             if (CONDITION.matcher(line).matches() && PLATFORM.matcher(line).find()) {
                 throw new AssertionError(subject.name() + ": a condition reads a platform built-in, which the "
                         + "editor takes from the machine");
-            }
-        }
-        final List<String> secrets = secretTexts(input);
-        for (final String kind : subject.manifest().snapshots()) {
-            if (ConformanceLayout.isByteKind(kind)) {
-                continue;
-            }
-            final String expected = expectation(subject, kind);
-            if (SecretViews.containsWindow(expected, SecretViews.MARKER)
-                    || secrets.stream().anyMatch(expected::contains)) {
-                throw new AssertionError(subject.name() + ": expected." + kind + " shows a secret value");
             }
         }
         if (!subject.manifest().snapshots().contains("format")
@@ -297,35 +273,6 @@ final class ToolingCaseSubject implements CaseSubject {
                 throw new AssertionError(subject.name() + ": a reserved case holds no reserved directive");
             }
         }
-    }
-
-    /**
-     * Collects the texts of the secret entries of an input that an expectation must not show.
-     *
-     * <p>Each value is collected as written and, when it is quoted, once more without its quotes, so an expectation
-     * that shows only the content is caught too. Values shorter than four characters are left out.
-     *
-     * @param input decoded input text
-     * @return texts to search for
-     */
-    @NotNull
-    static List<String> secretTexts(@NotNull final String input) {
-        final List<String> secrets = new ArrayList<>();
-        final Matcher secret = SECRET_VALUE.matcher(input);
-        while (secret.find()) {
-            final String written = secret.group(1);
-            if (written.length() >= MINIMUM_SECRET) {
-                secrets.add(written);
-            }
-            if (written.length() >= 2 && (written.charAt(0) == '"' || written.charAt(0) == '\'')
-                    && written.charAt(written.length() - 1) == written.charAt(0)) {
-                final String content = written.substring(1, written.length() - 1);
-                if (content.length() >= MINIMUM_SECRET) {
-                    secrets.add(content);
-                }
-            }
-        }
-        return secrets;
     }
 
     /**

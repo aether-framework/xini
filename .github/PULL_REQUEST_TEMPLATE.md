@@ -34,7 +34,7 @@ Closes #...
 - [ ] The value of a `secret` key is readable only in the places [SECURITY.md](/SECURITY.md) lists: typed getters and
       binding, the typed call of a secret function, the text of the file and its document, an export with `REVEAL`,
       arguments of a granted host function, the script executor and its isolation worker, layer types documented to hold
-      a revealed value, and a verbose trace or a formatting edit of the language server
+      a revealed value, and the answers and the verbose trace of the language server
 
 ## Breaking Changes
 

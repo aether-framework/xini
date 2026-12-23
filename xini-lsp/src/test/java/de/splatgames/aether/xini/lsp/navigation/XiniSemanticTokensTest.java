@@ -146,17 +146,17 @@ final class XiniSemanticTokensTest {
     }
 
     /**
-     * A secret value and the script of a secret key yield no semantic token, while the key and its type do.
+     * A secret value and the script of a secret key have the tokens of any other value.
      */
     @Test
-    @DisplayName("no semantic token inside a secret value or a secret script")
-    void secretValuesAreOpaque() {
+    @DisplayName("a secret value and a secret script have semantic tokens")
+    void secretValues() {
         final String text = "#xini 1\n#scripts allow\nunit Ticks { t = 1, sec = 20t }\nsecret s: Ticks = ${ 40sec }\n"
                 + "secret p: Ticks = 40t\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             final List<HighlightToken> tokens = highlights(fixture, null);
             assertThat(ranges(tokens, "unit")).containsExactly(TextRange.of(36, 37), TextRange.of(43, 46),
-                    TextRange.of(51, 52));
+                    TextRange.of(51, 52), TextRange.of(78, 81), TextRange.of(104, 105));
             assertThat(ranges(tokens, "type")).containsExactly(TextRange.of(28, 33), TextRange.of(65, 70),
                     TextRange.of(94, 99));
         }

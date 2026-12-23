@@ -98,14 +98,47 @@ record ScriptCaret(@NotNull LoadedCaret at, @NotNull ScriptPlace place, @NotNull
     }
 
     /**
-     * Reports whether a value has exactly the type that the place asks for.
+     * Reports whether a value has the type that the place asks for. Where the place asks for a function, a part of
+     * that function type that the arguments of a generic call have not settled allows any type.
      *
      * @param type the type of the value, or {@code null} when it is not known
      * @return whether the place asks for that type
      */
     boolean fits(@Nullable final CheckType type) {
         final CheckType expected = this.types.expected();
-        return type != null && expected != null && !expected.hasError() && expected.equals(type);
+        if (type == null || expected == null) {
+            return false;
+        }
+        if (expected.form() == CheckType.Form.FUNCTION) {
+            return matches(expected, type);
+        }
+        return !expected.hasError() && expected.equals(type);
+    }
+
+    /**
+     * Compares a type with one that has parts that are not settled.
+     *
+     * @param expected the type with its unsettled parts as error types
+     * @param type the type to compare
+     * @return whether the two agree wherever the first one says something
+     */
+    private static boolean matches(@NotNull final CheckType expected, @NotNull final CheckType type) {
+        if (expected.form() == CheckType.Form.ERROR) {
+            return true;
+        }
+        if (!expected.hasError()) {
+            return expected.equals(type);
+        }
+        if (expected.form() != type.form() || !Objects.equals(expected.declaration(), type.declaration())
+                || expected.arguments().size() != type.arguments().size()) {
+            return false;
+        }
+        for (int index = 0; index < expected.arguments().size(); index++) {
+            if (!matches(expected.arguments().get(index), type.arguments().get(index))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

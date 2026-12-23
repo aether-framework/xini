@@ -94,6 +94,7 @@ final class CalleeSignatures {
             case final CaretTypes.Callee.Variant variant -> this.variant(variant.owner(), variant.name());
             case final CaretTypes.Callee.Builtin function -> builtin(function.signature(), function.types(),
                     documentation(function.signature().declaration()));
+            case final CaretTypes.Callee.Constructor constructor -> constructor(constructor);
             case final CaretTypes.Callee.Capability capability -> capability(capability.function());
             case final CaretTypes.Callee.Key key -> this.key(key);
             case final CaretTypes.Callee.Value value -> value.type().form() == CheckType.Form.FUNCTION
@@ -224,6 +225,19 @@ final class CalleeSignatures {
             }
         }
         return null;
+    }
+
+    /**
+     * Writes a constructor of an optional value or of a result.
+     *
+     * @param callee the constructor
+     * @return the signature, in which a type that nothing settles is {@code T}, or {@code E} for an error
+     */
+    @NotNull
+    private static Signature constructor(@NotNull final CaretTypes.Callee.Constructor callee) {
+        final String open = callee.name().equals("Err") ? "E" : "T";
+        final String type = callee.type().hasError() ? open : shown(callee.type());
+        return signature(callee.name() + "(", List.of(new Parameter(null, type)), null, null);
     }
 
     /**

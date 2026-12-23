@@ -45,13 +45,14 @@ import java.util.Objects;
  * one by one. A path of another file, such as {@code app.base::root.server.port}, names that file's own key, and an
  * alias that a {@code use} item introduces is a name of its own.
  *
- * <p>The parts of a section header such as {@code [a.b]} are one name. Symbols of the preprocessor are not marked,
- * and neither are names in the scripts of a file that does not allow them, because such scripts are not analysed.
+ * <p>The parts of a section header such as {@code [a.b]} are one name. A symbol of the preprocessor is marked where
+ * {@code #define} and {@code #undef} name it, as a write, and where a condition tests it, as a read, also in a branch
+ * that is not active. Names in the scripts of a file that does not allow them are not marked, because such scripts are
+ * not analysed.
  *
  * <p>Values, keywords, literals and comments mark nothing. Neither does a name inside an element with a syntax error,
- * because a recovered name may be wrong; the names around it are marked as far as they resolve. Only names become
- * sites, so no text of a secret value is ever marked. The result holds at most {@link XiniReferences#MAX_REFERENCES}
- * ranges. A text of the standard library has none.
+ * because a recovered name may be wrong; the names around it are marked as far as they resolve. The result holds at
+ * most {@link XiniReferences#MAX_REFERENCES} ranges. A text of the standard library has none.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -94,6 +95,10 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
         Objects.requireNonNull(context, "context");
         if (LibraryDocuments.isLibraryDocument(context)) {
             return List.of();
+        }
+        final List<DocumentHighlight> symbols = PreprocessorSymbols.highlights(context, offset);
+        if (!symbols.isEmpty()) {
+            return symbols;
         }
         try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
@@ -217,14 +222,11 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
      * @param context active feature context
      * @param load the load of the provider call
      * @param index the sites of the document
-     * @return the range, or {@code null} when the site has none or lies in a masked range
+     * @return the range, or {@code null} when the site has none
      */
     @Nullable
     private static TextRange name(@NotNull final Site site, @NotNull final FeatureContext context,
                                   @NotNull final NavigationLoad load, @NotNull final SiteIndex index) {
-        if (index.secrets().opaque(site.span().start(), site.span().end())) {
-            return null;
-        }
         final TextRange name = load.ownRange(site.nameSpan());
         return name == null || name.isEmpty() || name.end() > context.text().length() ? null : name;
     }

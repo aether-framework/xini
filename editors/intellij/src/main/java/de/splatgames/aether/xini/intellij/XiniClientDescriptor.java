@@ -27,6 +27,7 @@ import com.intellij.platform.eel.provider.LocalEelDescriptor;
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor;
 import com.intellij.platform.lsp.api.customization.LspCustomization;
 import com.intellij.util.EnvironmentUtil;
+import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -155,6 +156,17 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @NotNull
     public LspCustomization getLspCustomization() {
         return this.customization;
+    }
+
+    /**
+     * Names the interface the platform reaches the server through, which adds the request for overridden keys.
+     *
+     * @return the interface with the requests of the protocol and the one of XINI
+     */
+    @Override
+    @NotNull
+    public Class<XiniOverridesServer> getLsp4jServerClass() {
+        return XiniOverridesServer.class;
     }
 
     /**

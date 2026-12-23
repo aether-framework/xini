@@ -91,11 +91,36 @@ final class IncludingFilesTest {
     }
 
     @Test
+    @DisplayName("an include names the file at its path, not every file of the same name")
+    void sameNames() throws IOException {
+        for (int index = 100; index < 180; index++) {
+            this.write("m" + index + "/base.xini", HEAD);
+            this.write("m" + index + "/app.xini", TOP);
+        }
+
+        assertThat(this.find("m165/base.xini")).containsExactly("complete", "m165/app.xini");
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    @DisplayName("an include through a link names the file behind it, and a document opened through a link too")
+    void linkedTargets(@NotNull @TempDir final Path outside) throws IOException {
+        this.write("prod.xini", HEAD);
+        this.write("app.xini", HEAD + "#include 'cur.xini'\n");
+        Files.createSymbolicLink(this.folder.resolve("cur.xini"), this.folder.resolve("prod.xini"));
+        Files.createSymbolicLink(outside.resolve("ws"), this.folder);
+
+        assertThat(this.find("prod.xini")).containsExactly("complete", "app.xini");
+        assertThat(this.lines(this.files.find(VfsPath.of(ResourceId.file(outside.resolve("ws/prod.xini"))), List.of(),
+                List.of(this.folder), Cancellation.none(), () -> false))).containsExactly("complete", "app.xini");
+    }
+
+    @Test
     @DisplayName("every written form of an include names its file")
     void writtenForms() throws IOException {
-        this.write("escape.xini", HEAD + "#include \"a/\\u{62}ase.xini\"\n");
+        this.write("escape.xini", HEAD + "#include \"a/../\\u{62}ase.xini\"\n");
         this.write("branch.xini", HEAD + "#define A 1\n#if A\n#include \"BASE.xini\"\n#end\nx = 1\n");
-        this.write("backslash.xini", HEAD + "#include 'a\\base.xini'\n");
+        this.write("backslash.xini", HEAD + "#include 'a\\..\\base.xini'\n");
         this.write("carriage.xini", "#xini 1\r\n  #include 'base.xini'\r\n[s]\r\n");
         this.write("marked.ini", TOP);
         this.write("last.xini", HEAD + "#include 'base.xini'");
@@ -145,9 +170,9 @@ final class IncludingFilesTest {
     @DisplayName("folders of tools and hidden folders are not searched, a workspace folder of that name is")
     void skippedFolders() throws IOException {
         for (final String skipped : List.of(".git", "target", "build", "out", "node_modules", "src/target")) {
-            this.write(skipped + "/top.xini", TOP);
+            this.write(skipped + "/top.xini", topAt(skipped));
         }
-        this.write("src/top.xini", TOP);
+        this.write("src/top.xini", topAt("src"));
 
         assertThat(this.find("base.xini")).containsExactly("complete", "src/top.xini");
         assertThat(this.lines(this.files.find(this.path("base.xini"), List.of(), List.of(this.folder.resolve("build")),
@@ -157,7 +182,7 @@ final class IncludingFilesTest {
     @Test
     @DisplayName("folders inside each other and repeated folders list a file once")
     void overlappingFolders() throws IOException {
-        this.write("src/top.xini", TOP);
+        this.write("src/top.xini", topAt("src"));
 
         assertThat(this.lines(this.files.find(this.path("base.xini"), List.of(),
                 List.of(this.folder.resolve("src"), this.folder, this.folder), Cancellation.none(), () -> false)))
@@ -205,7 +230,7 @@ final class IncludingFilesTest {
         Files.createSymbolicLink(this.folder.resolve("linked"), outside);
 
         assertThat(this.find("base.xini")).containsExactly("complete", "top.xini");
-        assertThat(this.lines(this.files.find(this.path("base.xini"), List.of(),
+        assertThat(this.lines(this.files.find(this.path("linked/base.xini"), List.of(),
                 List.of(this.folder.resolve("linked")), Cancellation.none(), () -> false)))
                 .containsExactly("complete", "linked/far.xini");
     }
@@ -243,18 +268,19 @@ final class IncludingFilesTest {
     }
 
     @Test
-    @DisplayName("sixty-four includes of one file are read, one more is cut")
-    void nameBound() throws IOException {
+    @DisplayName("every include of a file counts up to the load's limit, beyond it only an unfound file is cut")
+    void includeBound() throws IOException {
         final StringBuilder text = new StringBuilder(HEAD);
-        for (int index = 1; index < 64; index++) {
+        for (int index = 0; index < 10_000; index++) {
             text.append("#include 'n").append(index).append(".xini'\n");
         }
-        this.write("top.xini", text + "#include 'base.xini'\n");
-        assertThat(this.find("base.xini")).containsExactly("complete", "top.xini");
+        this.write("top.xini", text.toString());
+        assertThat(this.find("n9999.xini")).containsExactly("complete", "top.xini");
+        assertThat(this.find("base.xini")).containsExactly("complete");
 
-        this.write("top.xini", text + "#include 'n64.xini'\n#include 'base.xini'\n");
+        this.write("top.xini", text + "#include 'base.xini'\n");
         assertThat(this.find("base.xini")).containsExactly("cut");
-        assertThat(this.find("n64.xini")).containsExactly("cut", "top.xini");
+        assertThat(this.find("n0.xini")).containsExactly("complete", "top.xini");
     }
 
     @Test
@@ -280,6 +306,17 @@ final class IncludingFilesTest {
 
         assertThatThrownBy(() -> this.files.find(this.path("base.xini"), List.of(), List.of(this.folder), () -> true,
                 () -> false)).isInstanceOf(CancelledException.class);
+    }
+
+    /**
+     * Writes a file that includes {@code base.xini} of the workspace folder.
+     *
+     * @param folder the folder of the file, relative to the workspace
+     * @return the text
+     */
+    @NotNull
+    private static String topAt(@NotNull final String folder) {
+        return HEAD + "#include '" + "../".repeat(folder.split("/").length) + "base.xini'\n";
     }
 
     /**

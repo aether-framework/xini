@@ -36,7 +36,7 @@ import java.util.List;
  * static {@code enumMember}.
  *
  * <p>The platform asks a server for semantic tokens only in plain-text and TextMate files, because it expects a
- * language of its own to colour its files itself. XINI leaves the colours to the server, so its files are asked too.
+ * language of its own to colour its files itself. The lexer of XINI cannot colour names, so its files are asked too.
  *
  * <p>Instances hold no state and are safe for the platform's concurrent highlighting passes.
  *

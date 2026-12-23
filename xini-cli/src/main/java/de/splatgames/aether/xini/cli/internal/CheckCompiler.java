@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.cli.internal;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.CodeRegistry;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
@@ -33,6 +34,7 @@ import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.audit.XiniAudit;
 import de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes;
+import de.splatgames.aether.xini.host.XiniHost;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,6 +46,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 /**
  * Checks one driver unit by loading it through the XINI facade and re-reporting the facade's diagnostics.
@@ -151,7 +154,9 @@ final class CheckCompiler {
      *
      * <p>Every file a diagnostic names is shown relative to the working directory, with control and format characters
      * replaced, so a file name cannot break a report line or reorder it; the conversion keeps each
-     * diagnostic's severity and its already masked message. Cancellation is observed between diagnostics.
+     * diagnostic's severity and its already masked message. The note about shortened messages is a note of the first
+     * error, or of the first diagnostic if there is none, so it stands once and no error limit drops it. Cancellation
+     * is observed between diagnostics.
      *
      * @param context active job context
      * @param working absolute working directory of the run
@@ -171,11 +176,17 @@ final class CheckCompiler {
                     return name == null ? null : CliText.clean(name);
                 }, CheckCompiler::realText);
         final CodeRegistry registry = CliCodes.registry();
-        for (final XiniDiagnostic diagnostic : diagnostics) {
+        final String note = XiniHost.closingNote(diagnostics);
+        final int noted = IntStream.range(0, diagnostics.size())
+                .filter(index -> diagnostics.get(index).severity() == XiniDiagnostic.Severity.ERROR)
+                .findFirst().orElse(0);
+        for (int index = 0; index < diagnostics.size(); index++) {
             context.cancellation().checkCancelled();
-            final String help = diagnostic.help();
-            context.diagnostics().emit(convert(diagnostic, shown.span(diagnostic), registry,
-                    diagnostic.message(), help));
+            final XiniDiagnostic diagnostic = diagnostics.get(index);
+            final Diagnostic converted = convert(diagnostic, shown.span(diagnostic), registry,
+                    diagnostic.message(), diagnostic.help());
+            context.diagnostics().emit(note == null || index != noted ? converted
+                    : converted.withNote(Note.note(note)));
         }
     }
 

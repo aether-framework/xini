@@ -61,6 +61,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.DeclarationChain;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
@@ -470,7 +471,8 @@ public final class ModelProviders {
         // the graph changes with every edit, the protection seldom, and entries of unchanged files depend on both
         final LoadProtection protection = context.get(ModelQueries.PROTECTION, key.load());
         return EntryReader.read(key, document, options, protection, context.diagnostics(), context.cancellation(),
-                scripts.retainsScriptText(), scripts.runsScripts(), active, steps, header.versionMinor(),
+                scripts.retainsScriptText(), scripts.runsScripts(), MessageMasking.masks(context, key.load()), active,
+                steps, header.versionMinor(),
                 () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));
     }
 

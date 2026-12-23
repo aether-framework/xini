@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.completion;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
@@ -36,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,9 +72,16 @@ final class ScriptItemsSweepTest {
      * Errors that say that a name is unknown or that it cannot be used at its place.
      */
     private static final Set<String> NAME_ERRORS = Set.of("XINI2201", "XINI2202", "XINI2204", "XINI2206", "XINI2208",
-            "XINI2209", "XINI2210", "XINI2211", "XINI2212", "XINI2311", "XINI2312", "XINI2317", "XINI2501", "XINI2502",
+            "XINI2203", "XINI2209", "XINI2210", "XINI2211", "XINI2212", "XINI2311", "XINI2312", "XINI2317",
+            "XINI2501", "XINI2502",
             "XINI2503", "XINI2504", "XINI2505", "XINI2513", "XINI2601", "XINI2602", "XINI2603", "XINI2604", "XINI2605",
             "XINI2609", "XINI2616", "XINI2618", "XINI2619");
+
+    /**
+     * The error of a wrong number of arguments. A function that was just written has none yet, so it says something
+     * only about the name that stood at the place before.
+     */
+    private static final String ARGUMENTS = "XINI2305";
 
     /**
      * A name in a script.
@@ -96,6 +105,85 @@ final class ScriptItemsSweepTest {
      */
     private static final int ITEMS = 5;
 
+    /**
+     * Places that the conformance cases hold too rarely: assigned values, patterns, functions as arguments, functions
+     * in sections and a renamed function of the language beside a module that has its new name.
+     */
+    private static final Map<String, String> PLACES = Map.of(
+            "places.xini", """
+                    #xini 1.1
+                    #include "cap.xini"
+                    #scripts allow
+                    script {
+                        use xini.prelude::max as biggest;
+                        struct Point { y: int, x: int }
+                        enum Color { Red, Rgb(int, int, int) }
+                        fn half(n: int) -> int { n / 2 }
+                        fn same(n: int) -> bool { n == 0 }
+                        fn add(a: int, b: int) -> int { a + b }
+                        fn set() -> int {
+                            let mut open = Point { x: 1, y: 2 };
+                            let fixed = Point { x: 1, y: 2 };
+                            let list = [fixed];
+                            open.x = fixed.y;
+                            let a = list[0].x;
+                            let b = [1, 2].map(half).filter(same).len();
+                            let c = [1, 2].fold(0, add);
+                            biggest(a, b) + c
+                        }
+                        fn given(p: Point) -> int { let v = p.x; v }
+                        fn kinds(c: Color?, o: int?) -> int {
+                            if let Some(n) = o { return n; }
+                            match c { Some(Color::Rgb(r, g, b)) => r, Some(Color::Red) => 0, None => 1 }
+                        }
+                    }
+                    port: int = 1
+                    [s]
+                    x: int = 2
+                    fn k(n: int) -> int = n + self.x + root.port
+                    check positive = self.x > 0
+                    """,
+            "cap.xini", """
+                    #xini 1.1
+                    #module cap
+                    #scripts allow
+                    script {
+                        pub fn biggest(a: int, b: int) -> int { a }
+                    }
+                    """);
+
+    /**
+     * Assignments into values that cannot change, which have no error of their own name until a field is chosen.
+     */
+    private static final List<String> ASSIGNED = List.of("fixed.<|> = 2;", "list[0].<|> = 2;", "p.<|> = 2;");
+
+    @Test
+    @DisplayName("every item at a place that cases hold rarely leaves no error about its name")
+    void rarePlacesCheck() {
+        final AtomicInteger applied = new AtomicInteger();
+        final List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        sweep("places", "places.xini", PLACES, applied, failures, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        final String text = PLACES.get("places.xini");
+        final MapFileLoader disk = new MapFileLoader().put(FOLDER + "cap.xini", PLACES.get("cap.xini"));
+        for (final String assigned : ASSIGNED) {
+            final String marked = text.replace("let v = p.x; v", "let fixed = p; let list = [p]; " + assigned + " 1");
+            final String opened = marked.replace("<|>", "");
+            try (XiniAnalysis fixture = XiniAnalysis.open(FOLDER + "places.xini", opened,
+                    XiniLanguageFeatures.create(), disk)) {
+                final CompletionList list = XiniCompletionTest.complete(fixture, marked.indexOf("<|>"));
+                for (final CompletionItem item : list.items()) {
+                    applied.incrementAndGet();
+                    final Set<String> errors = errorsAfter(FOLDER + "places.xini", opened, list, item, disk, false);
+                    if (!errors.isEmpty()) {
+                        failures.add(assigned + " with " + item.label() + ": " + errors);
+                    }
+                }
+            }
+        }
+        assertThat(failures).isEmpty();
+        assertThat(applied.get()).as("applied items").isGreaterThan(200);
+    }
+
     @Test
     @DisplayName("an accepted item never leads to an error about its name")
     void acceptedItemsCheck() throws IOException {
@@ -111,7 +199,8 @@ final class ScriptItemsSweepTest {
         // each document has an analysis of its own, so the documents do not wait for each other
         folders.entrySet().parallelStream().forEach(folder -> {
             for (final String name : folder.getValue().keySet()) {
-                sweep(folder.getKey().getFileName() + "/" + name, name, folder.getValue(), applied, failures);
+                sweep(folder.getKey().getFileName() + "/" + name, name, folder.getValue(), applied, failures, CARETS,
+                        ITEMS);
             }
         });
         assertThat(failures).isEmpty();
@@ -126,10 +215,12 @@ final class ScriptItemsSweepTest {
      * @param files the files of its folder
      * @param applied counts the applied items
      * @param failures receives the items that led to an error
+     * @param most the number of carets that are asked
+     * @param each the number of items that are applied for each
      */
     private static void sweep(@NotNull final String label, @NotNull final String name,
                               @NotNull final Map<String, String> files, @NotNull final AtomicInteger applied,
-                              @NotNull final List<String> failures) {
+                              @NotNull final List<String> failures, final int most, final int each) {
         final String text = files.get(name);
         final MapFileLoader disk = new MapFileLoader();
         files.forEach((other, content) -> disk.put(FOLDER + other, content));
@@ -139,55 +230,120 @@ final class ScriptItemsSweepTest {
             }
             final Random random = new Random(label.hashCode());
             final List<Integer> carets = new ArrayList<>();
+            final Map<Integer, String> written = new HashMap<>();
             final Matcher names = NAME.matcher(text);
             while (names.find()) {
                 if (!KEYWORDS.contains(names.group())) {
                     carets.add(names.end());
+                    written.put(names.end(), names.group());
                 }
             }
             Collections.shuffle(carets, random);
-            for (final int caret : carets.subList(0, Math.min(CARETS, carets.size()))) {
+            for (final int caret : carets.subList(0, Math.min(most, carets.size()))) {
                 final CompletionList list = XiniCompletionTest.complete(fixture, caret);
                 final List<CompletionItem> items = new ArrayList<>(list.items());
                 // these go on behind the caret, so they mean nothing on their own yet
                 items.removeIf(item -> item.kind() == CompletionKind.KEYWORD || item.kind() == CompletionKind.MODULE
                         || item.insertText() != null && item.insertText().endsWith("<"));
                 Collections.shuffle(items, random);
-                for (final CompletionItem item : items.subList(0, Math.min(ITEMS, items.size()))) {
-                    final Set<String> errors = errorsAfter(FOLDER + name, text, list, item, disk);
+                final List<CompletionItem> asked = new ArrayList<>(items.subList(0, Math.min(each, items.size())));
+                // the name that stood here is right here, so writing it again must be right too
+                final List<CompletionItem> same = items.stream()
+                        .filter(item -> item.label().equals(written.get(caret))).toList();
+                same.stream().filter(item -> !asked.contains(item)).forEach(asked::add);
+                for (final CompletionItem item : asked) {
+                    final Set<String> errors = errorsAfter(FOLDER + name, text, list, item, disk, same.contains(item));
                     applied.incrementAndGet();
                     if (!errors.isEmpty()) {
-                        failures.add(label + " at " + caret + " `"
-                                + text.substring(Math.max(0, caret - 30), caret).replace("\n", "|") + "` with "
+                        failures.add(label + " at " + caret + " `" + context(text, caret) + "` with "
                                 + item.label() + ": " + errors);
                     }
+                }
+                retype(label, FOLDER + name, text, caret, written.get(caret), disk, applied, failures);
+            }
+        }
+    }
+
+    /**
+     * Cuts the name at a caret down to its start, as if it were being typed, and expects that the item of the whole
+     * name writes it back without an error.
+     *
+     * @param label the file as a failure names it
+     * @param uri the address of the file
+     * @param text its text
+     * @param caret the end of the name
+     * @param name the name
+     * @param disk the other files
+     * @param applied counts the applied items
+     * @param failures receives the items that led to an error
+     */
+    private static void retype(@NotNull final String label, @NotNull final String uri, @NotNull final String text,
+                               final int caret, @NotNull final String name, @NotNull final MapFileLoader disk,
+                               @NotNull final AtomicInteger applied, @NotNull final List<String> failures) {
+        final int typed = caret - name.length() + Math.min(2, name.length());
+        final String cut = text.substring(0, typed) + text.substring(caret);
+        try (XiniAnalysis fixture = XiniAnalysis.open(uri, cut, XiniLanguageFeatures.create(), disk)) {
+            final CompletionList list = XiniCompletionTest.complete(fixture, typed);
+            for (final CompletionItem item : list.items()) {
+                if (!item.label().equals(name) || item.kind() == CompletionKind.KEYWORD
+                        || item.kind() == CompletionKind.MODULE) {
+                    continue;
+                }
+                applied.incrementAndGet();
+                final Set<String> errors = errorsAfter(uri, cut, list, item, disk, true);
+                if (!errors.isEmpty()) {
+                    failures.add(label + " retyped at " + caret + " `" + context(text, caret) + "`: " + errors);
                 }
             }
         }
     }
 
     /**
-     * Applies an item and lists the errors on the text that it wrote. What stands behind the replaced name was written
-     * for that name, so an error there says nothing about the item. Type arguments that the user still has to write are
-     * filled in.
+     * Writes what stands in front of a caret on one line.
+     *
+     * @param text the text
+     * @param caret the caret
+     * @return the last characters in front of it
+     */
+    @NotNull
+    private static String context(@NotNull final String text, final int caret) {
+        return text.substring(Math.max(0, caret - 30), caret).replace("\n", "|");
+    }
+
+    /**
+     * Applies an item and lists the errors on the text that it wrote, additional edits included. What stands behind
+     * the replaced name was written for that name, so an error there says nothing about the item. Type arguments that
+     * the user still has to write are filled in.
      *
      * @param uri the address of the file
      * @param text its text
      * @param list the offered list
      * @param item the item
      * @param disk the other files
+     * @param arguments whether a wrong number of arguments counts too
      * @return the codes and messages of the errors about a name
      */
     @NotNull
     static @Unmodifiable Set<String> errorsAfter(@NotNull final String uri, @NotNull final String text,
                                                  @NotNull final CompletionList list, @NotNull final CompletionItem item,
-                                                 @NotNull final MapFileLoader disk) {
+                                                 @NotNull final MapFileLoader disk, final boolean arguments) {
         final String changed = ScriptCompletionTest.apply(text, list, item);
         final int end = changed.length() - (text.length() - list.range().end());
         final int start = end - Objects.requireNonNullElse(item.insertText(), item.label()).length();
         final String filled = changed.substring(0, end).replace("<>()", "<int>()") + changed.substring(end);
         try (XiniAnalysis fixture = XiniAnalysis.open(uri, filled, XiniLanguageFeatures.create(), disk)) {
-            return nameErrors(fixture, start, end);
+            final Set<String> errors = new TreeSet<>(nameErrors(fixture, start, end));
+            int moved = 0;
+            for (final TextReplacement edit : item.additionalEdits().stream()
+                    .sorted(Comparator.comparingInt((TextReplacement edit) -> edit.range().start())).toList()) {
+                final int at = edit.range().start() + moved;
+                errors.addAll(nameErrors(fixture, at, at + edit.newText().length()));
+                moved += edit.newText().length() - edit.range().length();
+            }
+            if (!arguments) {
+                errors.removeIf(error -> error.startsWith(ARGUMENTS));
+            }
+            return errors;
         }
     }
 
@@ -205,7 +361,8 @@ final class ScriptItemsSweepTest {
         final Set<String> errors = new TreeSet<>();
         fixture.analysis().diagnostics(fixture.file(), Cancellation.none()).stream()
                 .map(item -> item.diagnostic())
-                .filter(error -> error.severity() == Severity.ERROR && NAME_ERRORS.contains(error.code().id()))
+                .filter(error -> error.severity() == Severity.ERROR
+                        && (NAME_ERRORS.contains(error.code().id()) || ARGUMENTS.equals(error.code().id())))
                 .filter(error -> error.anchorSpan() == null
                         || error.anchorSpan().start() < end && error.anchorSpan().end() > start)
                 .forEach(error -> errors.add(error.code().id() + " " + error.message().toPlainString()));

@@ -163,13 +163,6 @@ final class ToolingConformanceTest {
     }
 
     @Test
-    @DisplayName("the secret scan collects a quoted value both as written and without its quotes")
-    void secretScanCollectsUnquotedContent() {
-        assertThat(ToolingCaseSubject.secretTexts("secret token = \"hunter22\"\nsecret pin = plain-text\n"))
-                .containsExactly("\"hunter22\"", "hunter22", "plain-text");
-    }
-
-    @Test
     @DisplayName("every known defect names a case that snapshots the listed kind")
     void knownDefectsNameCases() {
         for (final String defect : KNOWN_DEFECTS.keySet()) {

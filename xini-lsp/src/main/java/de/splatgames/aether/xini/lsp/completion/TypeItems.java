@@ -157,7 +157,9 @@ final class TypeItems {
             final String module = entry.getValue().module();
             final String name = entry.getValue().name();
             if (AnnotationNames.PRELUDE.equals(module)) {
-                items.add(builtIn(entry.getKey(), entry.getKey(), name));
+                if (XiniType.builtIn(name) != null || GENERIC.contains(name)) {
+                    items.add(builtIn(entry.getKey(), entry.getKey(), name));
+                }
                 continue;
             }
             final ResourceId file = module == null ? at.file().resource() : modules.find(ModuleName.of(module));

@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.intellij;
 
 import com.intellij.lang.LanguageParserDefinitions;
 import com.intellij.lexer.Lexer;
+import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.fileTypes.SyntaxHighlighter;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.LightVirtualFile;
@@ -27,6 +28,9 @@ import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -64,18 +68,18 @@ class PluginInIdeTest {
     }
 
     @Test
-    @DisplayName("splits a file of a project for the editor and leaves its colours to the server")
+    @DisplayName("splits a file of a project for the editor and colours it without the server")
     void splitsAFile() {
         final LightVirtualFile file = new LightVirtualFile("x.xini", XiniFileType.INSTANCE, "a = 1\n");
         final SyntaxHighlighter highlighter = new XiniHighlighterFactory().getSyntaxHighlighter(null, file);
         final Lexer lexer = highlighter.getHighlightingLexer();
         lexer.start("a = 1\n");
-        int tokens = 0;
+        final List<String> colours = new ArrayList<>();
         while (lexer.getTokenType() != null) {
-            assertEquals(0, highlighter.getTokenHighlights(lexer.getTokenType()).length);
-            tokens++;
+            final TextAttributesKey[] keys = highlighter.getTokenHighlights(lexer.getTokenType());
+            colours.add(lexer.getTokenText() + (keys.length == 0 ? "" : keys[0].getExternalName()));
             lexer.advance();
         }
-        assertEquals(6, tokens);
+        assertEquals(List.of("aXINI_KEY", " ", "=XINI_OPERATOR", " ", "1XINI_STRING", "\n"), colours);
     }
 }

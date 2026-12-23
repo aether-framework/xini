@@ -25,7 +25,9 @@ import de.splatgames.aether.nodes.source.load.SourceLoader;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.load.LoadLimits;
+import de.splatgames.aether.xini.model.load.XiniResolvers;
 import de.splatgames.aether.xini.model.value.StringLiterals;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
@@ -44,6 +46,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.FileVisitor;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -65,18 +68,18 @@ import java.util.function.BooleanSupplier;
 /**
  * Finds the files of a workspace that can include a document, directly or through other files.
  *
- * <p>The search compares file names only: a file counts when one of its {@code #include} lines ends with the name of
- * the document, or with the name of a file that counts. Upper and lower case are the same. So the answer can hold a
- * file that includes another document of the same name, and only a load of the file decides.
+ * <p>A file counts when one of its {@code #include} lines names the document, or a file that counts, seen from its own
+ * folder. Files are compared behind their links, and upper and lower case are the same. Conditions are not evaluated,
+ * so only a load of a found file decides whether it includes the document.
  *
  * <p>The search reads the {@code .xini} and {@code .ini} files of the given folders. It follows no symbolic link and
  * skips hidden folders and the output folders of common tools. A file that cannot be read, that is no text or that is
  * larger than a load accepts is skipped, because no load can read it either.
  *
  * <h2>Memory</h2>
- * The names in the {@code #include} lines are kept together with the time and size of each file, so the next search
- * reads changed files only. At most {@value #MAX_FILES} files are remembered, and none that the last whole search did
- * not see.
+ * The paths in the {@code #include} lines are kept together with the time and size of each file, so the next search
+ * reads changed files only. At most {@value #MAX_FILES} files and {@value #MAX_REMEMBERED} paths are remembered, and
+ * no file that the last whole search did not see.
  *
  * <h2>Thread safety</h2>
  * Thread-safe. Searches at the same time share what they remember and never wait for one another.
@@ -98,14 +101,14 @@ public final class IncludingFiles {
     private static final int MAX_VISITED = 100_000;
 
     /**
-     * Largest number of names kept for one file.
+     * Largest number of include paths kept for one file, the number of include lines that a load follows.
      */
-    private static final int MAX_NAMES = 64;
+    private static final int MAX_INCLUDES = LoadLimits.defaults().maxIncludeRequests();
 
     /**
-     * Longest name kept; file systems allow no longer one.
+     * Largest number of include paths of all files that is remembered for the next search.
      */
-    private static final int MAX_NAME_LENGTH = 256;
+    private static final int MAX_REMEMBERED = 100_000;
 
     /**
      * Reads files as the language server does, up to the size that a load accepts.
@@ -158,10 +161,10 @@ public final class IncludingFiles {
                       @NotNull final BooleanSupplier spent) {
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(cancellation, "cancellation");
-        final Map<VfsPath, Names> files = new HashMap<>();
+        final Map<VfsPath, Includes> files = new HashMap<>();
         for (final Open file : List.copyOf(Objects.requireNonNull(open, "open"))) {
             cancellation.checkCancelled();
-            files.put(file.path(), names(file.text(), cancellation));
+            files.put(file.path(), includes(file.text(), cancellation));
         }
         final Set<VfsPath> opened = Set.copyOf(files.keySet());
         final Walk walk = new Walk(this.known.get(), files, cancellation, Objects.requireNonNull(spent, "spent"));
@@ -172,12 +175,19 @@ public final class IncludingFiles {
         } finally {
             this.known.updateAndGet(walk::remember);
         }
-        final Set<VfsPath> found = including(document, files, cancellation);
-        final List<VfsPath> roots = new ArrayList<>(found);
-        roots.removeIf(file -> !opened.contains(file));
+        final RealFiles real = new RealFiles();
+        final Set<VfsPath> found = including(document, files, real, cancellation);
+        final List<VfsPath> addresses = new ArrayList<>(found);
+        addresses.removeIf(file -> !opened.contains(file));
         found.removeAll(opened);
-        roots.addAll(found);
-        return new Found(roots, !walk.cut && files.values().stream().noneMatch(Names::cut));
+        addresses.addAll(found);
+        // one file has one root; an open document stands for the files that link to it
+        final Set<String> listed = new HashSet<>();
+        listed.add(identity(document, real));
+        addresses.removeIf(file -> !listed.add(identity(file, real)));
+        final boolean whole = files.entrySet().stream()
+                .allMatch(file -> !file.getValue().cut() || listed.contains(identity(file.getKey(), real)));
+        return new Found(addresses, !walk.cut && whole);
     }
 
     /**
@@ -190,19 +200,25 @@ public final class IncludingFiles {
     }
 
     /**
-     * Follows the names from the document upwards until no file is added.
+     * Follows the include lines from the document upwards until no file is added.
      *
      * @param document the document
-     * @param files the names in the include lines of each file
+     * @param files the include lines of each file
+     * @param real tells which files are the same
      * @param cancellation token of the request
      * @return the files that count, the nearest first and then by address, without the document
      */
     @NotNull
-    private static Set<VfsPath> including(@NotNull final VfsPath document, @NotNull final Map<VfsPath, Names> files,
+    private static Set<VfsPath> including(@NotNull final VfsPath document,
+                                          @NotNull final Map<VfsPath, Includes> files, @NotNull final RealFiles real,
                                           @NotNull final Cancellation cancellation) {
         final Map<String, List<VfsPath>> naming = new HashMap<>();
-        files.forEach((file, names) -> names.names()
-                .forEach(name -> naming.computeIfAbsent(name, _ -> new ArrayList<>()).add(file)));
+        files.forEach((file, includes) -> {
+            cancellation.checkCancelled();
+            for (final Path target : targets(file, includes)) {
+                naming.computeIfAbsent(folded(real.of(target).toString()), _ -> new ArrayList<>()).add(file);
+            }
+        });
         final Set<VfsPath> found = new LinkedHashSet<>();
         final Set<String> asked = new HashSet<>();
         Collection<VfsPath> level = List.of(document);
@@ -210,9 +226,9 @@ public final class IncludingFiles {
             final Collection<VfsPath> next = new TreeSet<>();
             for (final VfsPath file : level) {
                 cancellation.checkCancelled();
-                final String name = folded(file.fileName());
-                if (asked.add(name)) {
-                    next.addAll(naming.getOrDefault(name, List.of()));
+                final String target = folded(identity(file, real));
+                if (asked.add(target)) {
+                    next.addAll(naming.getOrDefault(target, List.of()));
                 }
             }
             next.removeAll(found);
@@ -224,38 +240,76 @@ public final class IncludingFiles {
     }
 
     /**
-     * Reads the file names from the include lines of a text.
+     * Returns the files that the include lines of one file name, each as written from the folder of that file.
+     *
+     * @param file the file that holds the lines
+     * @param includes its include lines
+     * @return the named files; none for an address that names no local file
+     */
+    @NotNull
+    private static List<Path> targets(@NotNull final VfsPath file, @NotNull final Includes includes) {
+        final Path path = file.resource().toPath();
+        final Path folder = path == null ? null : path.getParent();
+        if (folder == null) {
+            return List.of();
+        }
+        final List<Path> targets = new ArrayList<>(includes.requests().size());
+        for (final String request : includes.requests()) {
+            try {
+                targets.add(folder.resolve(request).normalize());
+            } catch (final InvalidPathException unnamable) {
+                // the file system holds no file of such a name
+            }
+        }
+        return targets;
+    }
+
+    /**
+     * Returns what is the same for all addresses of one file.
+     *
+     * @param file an address
+     * @param real tells which files are the same
+     * @return the real path of a local file, else the address
+     */
+    @NotNull
+    private static String identity(@NotNull final VfsPath file, @NotNull final RealFiles real) {
+        final Path path = file.resource().toPath();
+        return path == null ? file.value() : real.of(path).toString();
+    }
+
+    /**
+     * Reads the include lines of a text.
      *
      * <p>Only the text up to its last include line is parsed, which is the header of nearly every file.
      *
      * @param text the text of a file
      * @param cancellation token of the request
-     * @return the names; none for a text at the INI level, where such a line is a comment
+     * @return the written paths; none for a text at the INI level, where such a line is a comment
      */
     @NotNull
-    private static Names names(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
+    private static Includes includes(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
         final String content = text.asString();
         final int last = content.lastIndexOf(INCLUDE);
         if (last < 0 || XiniLanguage.detectLevel(text, null, text.name()).level() != XiniLevel.XINI) {
-            return Names.NONE;
+            return Includes.NONE;
         }
         final int lineEnd = content.indexOf('\n', last);
         final SourceText header = lineEnd < 0 ? text : SourceText.of(text.name(), content.substring(0, lineEnd + 1));
-        final Set<String> names = new HashSet<>();
+        final Set<String> requests = new LinkedHashSet<>();
         for (final SyntaxNode node : XiniLanguage.xini().parse(SourceUnit.standalone(header), cancellation).tree()
                 .root().descendants()) {
             if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())) {
                 continue;
             }
-            final String name = includedName(new IncludeDirectiveView(node));
-            if (name != null && !names.contains(name)) {
-                if (names.size() == MAX_NAMES) {
-                    return new Names(names, true);
+            final String request = request(new IncludeDirectiveView(node));
+            if (request != null && !requests.contains(request)) {
+                if (requests.size() == MAX_INCLUDES) {
+                    return new Includes(requests, true);
                 }
-                names.add(name);
+                requests.add(request);
             }
         }
-        return new Names(names, false);
+        return new Includes(requests, false);
     }
 
     /**
@@ -285,19 +339,17 @@ public final class IncludingFiles {
     }
 
     /**
-     * Returns the file name that an include line ends with.
+     * Returns the path that an include line asks for.
      *
      * @param include the include line
-     * @return the name in lower case, or {@code null} when the line names no file
+     * @return the path in normal form, or {@code null} when a load would not ask for it
      */
     @Nullable
-    private static String includedName(@NotNull final IncludeDirectiveView include) {
+    private static String request(@NotNull final IncludeDirectiveView include) {
         final String written = writtenPath(include);
-        if (written == null) {
-            return null;
-        }
-        final String name = written.substring(Math.max(written.lastIndexOf('/'), written.lastIndexOf('\\')) + 1);
-        return name.isEmpty() || name.length() > MAX_NAME_LENGTH ? null : folded(name);
+        return written != null
+                && XiniResolvers.checkIncludePath(written) instanceof final IncludePathCheck.Accepted accepted
+                ? accepted.request() : null;
     }
 
     /**
@@ -357,27 +409,27 @@ public final class IncludingFiles {
     }
 
     /**
-     * The file names in the include lines of one file.
+     * The include lines of one file.
      *
-     * @param names the names in lower case
-     * @param cut whether the file has more names than are kept
+     * @param requests the paths asked for, in normal form
+     * @param cut whether the file has more of them than a load follows
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Names(@NotNull @Unmodifiable Set<String> names, boolean cut) {
+    private record Includes(@NotNull @Unmodifiable Set<String> requests, boolean cut) {
 
         /**
-         * The names of a file without an include.
+         * The lines of a file without an include.
          */
         @NotNull
-        private static final Names NONE = new Names(Set.of(), false);
+        private static final Includes NONE = new Includes(Set.of(), false);
 
         /**
-         * Copies the names.
+         * Copies the paths.
          */
         @SuppressWarnings("RequireJavadocComplete")
-        private Names {
-            names = Set.copyOf(names);
+        private Includes {
+            requests = Set.copyOf(requests);
         }
     }
 
@@ -387,11 +439,11 @@ public final class IncludingFiles {
      * @param time the time of its last change
      * @param size its size in bytes
      * @param identity the identity that the file system gives it, or {@code null} where it gives none
-     * @param names the names in its include lines
+     * @param includes its include lines
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Known(@NotNull FileTime time, long size, @Nullable Object identity, @NotNull Names names) {
+    private record Known(@NotNull FileTime time, long size, @Nullable Object identity, @NotNull Includes includes) {
 
         /**
          * Reports whether the file is still the one that was read.
@@ -420,10 +472,10 @@ public final class IncludingFiles {
         private final Map<Path, Known> before;
 
         /**
-         * The names by file, with the open documents from the start.
+         * The include lines by file, with the open documents from the start.
          */
         @NotNull
-        private final Map<VfsPath, Names> files;
+        private final Map<VfsPath, Includes> files;
 
         /**
          * Token of the request.
@@ -442,6 +494,11 @@ public final class IncludingFiles {
          */
         @NotNull
         private final Map<Path, Known> seen = new LinkedHashMap<>();
+
+        /**
+         * Include paths of the files in {@link #seen}.
+         */
+        private int requests;
 
         /**
          * Files of the two extensions passed so far.
@@ -467,11 +524,11 @@ public final class IncludingFiles {
          * Creates a pass.
          *
          * @param before what earlier searches read
-         * @param files the names of the open documents, to which the pass adds
+         * @param files the include lines of the open documents, to which the pass adds
          * @param cancellation token of the request
          * @param spent tells whether the time is over
          */
-        private Walk(@NotNull final Map<Path, Known> before, @NotNull final Map<VfsPath, Names> files,
+        private Walk(@NotNull final Map<Path, Known> before, @NotNull final Map<VfsPath, Includes> files,
                      @NotNull final Cancellation cancellation, @NotNull final BooleanSupplier spent) {
             this.before = before;
             this.files = files;
@@ -586,16 +643,28 @@ public final class IncludingFiles {
             this.searched++;
             final Known earlier = this.before.get(file);
             if (earlier != null && earlier.isCurrent(attributes)) {
-                this.seen.put(file, earlier);
-                this.files.put(path, earlier.names());
+                this.keep(file, path, earlier);
             } else if (attributes.size() <= LOADER.maxBytes()
                     && LOADER.load(file, path.value()) instanceof final LoadResult.Loaded loaded) {
-                final Names names = names(loaded.text(), this.cancellation);
-                this.seen.put(file, new Known(attributes.lastModifiedTime(), attributes.size(), attributes.fileKey(),
-                        names));
-                this.files.put(path, names);
+                this.keep(file, path, new Known(attributes.lastModifiedTime(), attributes.size(), attributes.fileKey(),
+                        includes(loaded.text(), this.cancellation)));
             }
             return FileVisitResult.CONTINUE;
+        }
+
+        /**
+         * Adds one file to the search and, as far as the bound allows, to what is remembered.
+         *
+         * @param file the file
+         * @param path its address
+         * @param read what was read of it
+         */
+        private void keep(@NotNull final Path file, @NotNull final VfsPath path, @NotNull final Known read) {
+            this.files.put(path, read.includes());
+            if (this.requests + read.includes().requests().size() <= MAX_REMEMBERED) {
+                this.requests += read.includes().requests().size();
+                this.seen.put(file, read);
+            }
         }
 
         /**

@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.BodyKind;
@@ -145,7 +146,8 @@ public final class ItemChecks {
                                    @NotNull final Diagnostics diagnostics, @NotNull final Budget budget) {
         return new ReadCollector(file.resource(), null, found.receiver(), found.symbol().kind() == ItemKind.CONST,
                 context.get(KeyQueries.KEY_TABLE, file.load()), context.get(XiniScriptQueries.SCOPES, file.load()),
-                diagnostics, budget, CheckEnvironments.minor(context, file)).collect(syntax);
+                diagnostics, budget, CheckEnvironments.minor(context, file),
+                MessageMasking.masks(context, file.load())).collect(syntax);
     }
 
     /**

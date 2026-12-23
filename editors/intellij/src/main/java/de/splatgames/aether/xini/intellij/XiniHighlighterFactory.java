@@ -35,7 +35,7 @@ import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.util.FileContentUtilCore;
-import de.splatgames.aether.xini.intellij.lang.XiniEditorLexer;
+import de.splatgames.aether.xini.intellij.lang.XiniColorLexer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,11 +46,12 @@ import java.util.Objects;
 /**
  * Creates the highlighters of XINI files.
  *
- * <p>A library text has its colours from its index. Every other file is split into the tokens of XINI, but gets its
- * colours from the language server.
+ * <p>A library text has its colours from its index. Every other file has the colours that its tokens alone decide, at
+ * once and without a server; the language server adds those of the names.
  *
  * @author Erik Pförtner
  * @since 0.2.0
+ * @see XiniLexerColors
  * @see XiniLibraryHighlighter
  * @see XiniSemanticTokensSupport
  */
@@ -81,7 +82,7 @@ public final class XiniHighlighterFactory extends SyntaxHighlighterFactory {
         final String address = file == null ? null : XiniLibrary.address(file);
         final XiniLibraryIndex index = address == null ? null : XiniLibraryIndex.of(address);
         return index != null ? new XiniLibraryHighlighter(index)
-                : new Plain(file == null ? NAME : file.getName(), address != null);
+                : new Lexed(file == null ? NAME : file.getName(), address != null);
     }
 
     /**
@@ -150,12 +151,12 @@ public final class XiniHighlighterFactory extends SyntaxHighlighterFactory {
     }
 
     /**
-     * Splits a text into the tokens of XINI and gives none of them a colour.
+     * Splits a text into the tokens of XINI and gives each the colour that its kind decides.
      *
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private static final class Plain extends SyntaxHighlighterBase {
+    private static final class Lexed extends SyntaxHighlighterBase {
 
         /**
          * Name of the file.
@@ -174,7 +175,7 @@ public final class XiniHighlighterFactory extends SyntaxHighlighterFactory {
          * @param name name of the file
          * @param library whether the file belongs to the XINI library
          */
-        private Plain(@NotNull final String name, final boolean library) {
+        private Lexed(@NotNull final String name, final boolean library) {
             this.name = Objects.requireNonNull(name, "name");
             this.library = library;
         }
@@ -187,18 +188,18 @@ public final class XiniHighlighterFactory extends SyntaxHighlighterFactory {
         @Override
         @NotNull
         public Lexer getHighlightingLexer() {
-            return new XiniEditorLexer(this.name, this.library);
+            return new XiniColorLexer(this.name, this.library);
         }
 
         /**
          * Returns the colour of an element type.
          *
          * @param type type from the lexer
-         * @return an empty array
+         * @return an array with the colour, empty for a type without one
          */
         @Override
         public @NotNull TextAttributesKey @NotNull [] getTokenHighlights(@NotNull final IElementType type) {
-            return TextAttributesKey.EMPTY_ARRAY;
+            return XiniLexerColors.of(type);
         }
     }
 }

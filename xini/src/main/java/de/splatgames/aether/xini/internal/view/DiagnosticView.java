@@ -37,7 +37,7 @@ import java.util.Objects;
 /**
  * Implements the serializable scalar facade view of one safely projected diagnostic.
  *
- * <p>The internal projection reference is transient. All public behavior after deserialization uses the nine retained
+ * <p>The internal projection reference is transient. All public behavior after deserialization uses the retained
  * scalar values, making instances immutable and thread-safe.
  *
  * @author Erik Pförtner
@@ -120,6 +120,12 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
     private final String sourceLine;
 
     /**
+     * Note that closes a report with this diagnostic, or {@code null}.
+     */
+    @Nullable
+    private final String note;
+
+    /**
      * Live internal rendering projection, absent after deserialization.
      */
     @Nullable
@@ -145,6 +151,7 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
         this.help = shown.help();
         this.block = shown.block();
         this.sourceLine = shown.sourceLine();
+        this.note = shown.note();
     }
 
     /**
@@ -197,21 +204,19 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
         }
         final int count = Math.min(diagnostics.size(), options.maxDiagnostics());
         final StringBuilder result = new StringBuilder();
+        String note = null;
         for (int index = 0; index < count; index++) {
             if (index > 0) {
                 result.append(humanBlocks ? "\n\n" : "\n");
             }
-            result.append(Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']').render());
-        }
-        if (count < diagnostics.size()) {
-            final int remaining = diagnostics.size() - count;
-            if (!result.isEmpty()) {
-                result.append('\n');
+            final XiniDiagnostic diagnostic =
+                    Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']');
+            result.append(diagnostic.render());
+            if (note == null && diagnostic instanceof final DiagnosticView view) {
+                note = view.note;
             }
-            result.append("... and ").append(remaining)
-                    .append(remaining == 1 ? " more diagnostic" : " more diagnostics");
         }
-        return result.toString();
+        return RenderPlan.close(result.toString(), "diagnostic", diagnostics.size() - count, note);
     }
 
     /**
@@ -354,7 +359,7 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
     }
 
     /**
-     * Compares all nine retained facade values structurally.
+     * Compares all retained facade values structurally.
      *
      * @param other candidate value
      * @return {@code true} when every retained value is equal
@@ -373,18 +378,19 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
                 && Objects.equals(this.file, view.file)
                 && Objects.equals(this.resource, view.resource)
                 && this.block.equals(view.block)
-                && Objects.equals(this.sourceLine, view.sourceLine));
+                && Objects.equals(this.sourceLine, view.sourceLine)
+                && Objects.equals(this.note, view.note));
     }
 
     /**
-     * Hashes all nine retained facade values.
+     * Hashes all retained facade values.
      *
      * @return structural hash
      */
     @Override
     public int hashCode() {
         return Objects.hash(this.code, this.severity, this.message, this.file, this.resource, this.line, this.column,
-                this.endLine, this.endColumn, this.help, this.block, this.sourceLine);
+                this.endLine, this.endColumn, this.help, this.block, this.sourceLine, this.note);
     }
 
     /**

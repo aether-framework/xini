@@ -51,7 +51,6 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.script.ScriptSyntax;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
@@ -85,10 +84,9 @@ import java.util.function.Function;
  * One load of a provider call with the site indexes of the files it read.
  *
  * <p>Indexes are built lazily per file and kept with the model load, so a later request on unchanged files finds them
- * again; a caller closes the load when its call ends. Every range this type hands out passes the secret
- * view of its file: a target is either a name site of its file or the start of a whole file, so no response points
- * into a masked range. Included files are never parsed by the host; their ranges are located through the model's own
- * text, which {@link XiniEditorLoad#locate(Span)} enters into the host's source map.
+ * again; a caller closes the load when its call ends. Every range that this type hands out is a name site of its file
+ * or the start of a whole file. Included files are never parsed by the host; their ranges are located through the
+ * model's own text, which {@link XiniEditorLoad#locate(Span)} enters into the host's source map.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -245,41 +243,6 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the secret values of the load, collecting them on first use.
-     *
-     * @return the texts that no documentation may show
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    @NotNull
-    SecretTexts secretTexts() {
-        SecretTexts texts = this.indexes.secrets;
-        if (texts == null) {
-            texts = SecretTexts.of(this.load);
-            this.indexes.secrets = texts;
-        }
-        return texts;
-    }
-
-    /**
-     * Replaces the documentation of a field or variant that repeats a secret value of the load.
-     *
-     * @param documentation the documentation as written, or {@code null}
-     * @return the text to show, or {@code null} for none
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    @Nullable
-    private String masked(@Nullable final String documentation) {
-        if (documentation == null) {
-            return null;
-        }
-        final SecretTexts secrets = this.secretTexts();
-        if (!secrets.isComplete()) {
-            return null;
-        }
-        return secrets.repeats(documentation, false, this.cancellation()) ? SecretTexts.NOTE : documentation;
-    }
-
-    /**
      * Ends the use of the load.
      */
     @Override
@@ -355,30 +318,6 @@ final class NavigationLoad implements AutoCloseable {
                 : read.syntax().root().tokenAtOffset(key.end() - 1).preferRight();
         final int start = last == null ? key.start() : Math.max(key.start(), last.range().start());
         return this.load.locate(new Span(key.unit(), start, key.end()));
-    }
-
-    /**
-     * Reports whether a name of a file can be the rest of a secret value.
-     *
-     * <p>In a file with a syntax error an open quote or bracket can swallow a {@code secret} modifier, and a part of
-     * the value then stands where a key is expected. No token of the file tells, so the rule of
-     * {@link SecretSummaries#mayHoldSecret} decides.
-     *
-     * @param file a file of the load
-     * @return whether no name of the file may be shown; {@code false} when the load did not read the file
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    boolean hidesNames(@NotNull final ResourceId file) {
-        Boolean hidden = this.indexes.hidden.get(file);
-        if (hidden == null) {
-            final XiniDocument read = this.load.graph().find(file);
-            final List<Diagnostic> errors = read == null ? List.of()
-                    : BrokenElements.syntaxErrors(this.load, file, read);
-            hidden = !errors.isEmpty()
-                    && SecretSummaries.mayHoldSecret(read.text(), DiagnosticList.of(errors), this.cancellation());
-            this.indexes.hidden.put(file, hidden);
-        }
-        return hidden;
     }
 
     /**
@@ -639,21 +578,6 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Reports whether the load may hold a secret that nothing marks, by the rule that shortens the diagnostics.
-     *
-     * @return whether a value of the load may be such a secret
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    boolean mayHoldSecret() {
-        Boolean possible = this.indexes.possibleSecret;
-        if (possible == null) {
-            possible = SecretSummaries.summarise(this.load.graph(), this.diagnostics(), this.cancellation());
-            this.indexes.possibleSecret = possible;
-        }
-        return possible;
-    }
-
-    /**
      * Returns the occurrences of a key that override one another, in ascending rank.
      *
      * <p>A file whose definition the override rules refuse takes no part, with none of its occurrences.
@@ -858,7 +782,7 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Field candidate : fields) {
             if (candidate.name().equals(field.name())) {
                 return HoverText.field(field, owner, candidate.type().name(),
-                        this.masked(((Site.FieldName) declaration).documentation()), line);
+                        ((Site.FieldName) declaration).documentation(), line);
             }
         }
         return null;
@@ -883,7 +807,7 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Variant candidate : type.variants()) {
             if (candidate.name().equals(variant.name())) {
                 return HoverText.variant(owner + "::" + candidate.name() + payload(candidate), owner,
-                        this.masked(this.variantDocumentation(declaration)), declaration.file(), line);
+                        this.variantDocumentation(declaration), declaration.file(), line);
             }
         }
         return this.itemHover(variant.item());
@@ -1116,25 +1040,9 @@ final class NavigationLoad implements AutoCloseable {
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
 
         /**
-         * Whether the names of a file may not be shown, by file.
-         */
-        private final Map<ResourceId, Boolean> hidden = new HashMap<>();
-
-        /**
          * What the load reports.
          */
         private DiagnosticList diagnostics;
-
-        /**
-         * Whether the load may hold a secret that nothing marks.
-         */
-        private Boolean possibleSecret;
-
-        /**
-         * The secret values of all files, or {@code null} until they are asked for.
-         */
-        @Nullable
-        private SecretTexts secrets;
 
         /**
          * Creates an empty set of indexes.

@@ -134,6 +134,7 @@ class PluginDescriptorTest {
 
     @ParameterizedTest
     @CsvSource({"additionalLibraryRootsProvider, implementation, XiniLibraryRootsProvider",
+            "codeInsight.lineMarkerProvider, implementationClass, overrides.XiniOverridesMarkers",
             "postStartupActivity, implementation, XiniLibraryPresence$Search",
             "lang.syntaxHighlighterFactory, implementationClass, XiniHighlighterFactory",
             "lang.parserDefinition, implementationClass, lang.XiniParserDefinition",
@@ -141,14 +142,44 @@ class PluginDescriptorTest {
             "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
             "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
-            "lang.foldingBuilder, implementationClass, XiniLibraryFolding",
+            "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
+            "breadcrumbsInfoProvider, implementation, structure.XiniBreadcrumbs",
+            "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
+            "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
+            "statementUpDownMover, implementation, moving.XiniMover",
+            "lang.commenter, implementationClass, typing.XiniCommenter",
+            "lang.braceMatcher, implementationClass, typing.XiniBraceMatcher",
+            "lang.quoteHandler, implementationClass, typing.XiniQuoteHandler",
+            "lineIndentProvider, implementation, typing.XiniLineIndentProvider",
+            "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
+            "enterHandlerDelegate, implementation, typing.XiniEnterInComment",
+            "typingActionsExtension, implementation, typing.XiniTypingActions",
+            "typedHandler, implementation, typing.XiniBracketHandler",
+            "backspaceHandlerDelegate, implementation, typing.XiniBackspaceHandler",
+            "copyPastePreProcessor, implementation, typing.XiniPasteHandler",
             "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
-    @DisplayName("the library extensions name their classes")
-    void libraryExtensions(final String tag, final String attribute, final String type) throws Exception {
+    @DisplayName("the extensions name their classes")
+    void extensions(final String tag, final String attribute, final String type) throws Exception {
         final String name = "de.splatgames.aether.xini.intellij." + type;
 
         assertEquals(name, only(tag).getAttribute(attribute));
         assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+    }
+
+    @Test
+    @DisplayName("library files and project files have one folding builder each")
+    void foldingBuilders() throws Exception {
+        final NodeList nodes = plugin.getElementsByTagName("lang.foldingBuilder");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final Element builder = (Element) nodes.item(index);
+            final String name = builder.getAttribute("implementationClass");
+            assertEquals("XINI", builder.getAttribute("language"), name);
+            assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+            names.add(name);
+        }
+        assertEquals(List.of("de.splatgames.aether.xini.intellij.XiniLibraryFolding",
+                "de.splatgames.aether.xini.intellij.structure.XiniFolding"), names);
     }
 
     @Test
@@ -166,7 +197,8 @@ class PluginDescriptorTest {
     @DisplayName("the file type and the extensions of the language name it")
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
-                "psi.referenceContributor", "lang.foldingBuilder")) {
+                "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
+                "lang.quoteHandler", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }
         assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());

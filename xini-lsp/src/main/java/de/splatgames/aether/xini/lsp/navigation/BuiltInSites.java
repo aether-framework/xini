@@ -85,7 +85,6 @@ final class BuiltInSites {
      *
      * @param root the root of the document tree
      * @param names the meanings that the file gives to the type names of its keys
-     * @param secrets the masked ranges of the file
      * @param file the file
      * @param cancellation the token polled while the tree is read
      * @return the sites in written order, at most {@link ScriptSites#MAX_SITES}
@@ -95,11 +94,10 @@ final class BuiltInSites {
     @NotNull
     @Unmodifiable
     static List<Site> annotations(@NotNull final SyntaxNode root, @NotNull final AnnotationNames names,
-                                  @NotNull final SecretView secrets, @NotNull final ResourceId file,
+                                  @NotNull final ResourceId file,
                                   @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(names, "names");
-        Objects.requireNonNull(secrets, "secrets");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(cancellation, "cancellation");
         final List<Site> found = new ArrayList<>();
@@ -118,7 +116,7 @@ final class BuiltInSites {
             }
             final Span span = token.span();
             final BuiltinDeclaration declaration = BuiltinSignatures.standard().typeDeclaration(name);
-            if (declaration != null && !secrets.opaque(span.start(), span.end())) {
+            if (declaration != null) {
                 found.add(new Site.BuiltInType(declaration, true, span, file));
             }
         }

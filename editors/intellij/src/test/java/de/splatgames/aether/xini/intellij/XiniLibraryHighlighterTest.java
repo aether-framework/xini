@@ -20,7 +20,7 @@ import com.intellij.lexer.Lexer;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.fileTypes.SyntaxHighlighter;
 import com.intellij.psi.tree.IElementType;
-import de.splatgames.aether.xini.intellij.lang.XiniEditorLexer;
+import de.splatgames.aether.xini.intellij.lang.XiniColorLexer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -108,7 +108,7 @@ class XiniLibraryHighlighterTest {
         final SyntaxHighlighter plain = new XiniHighlighterFactory().getSyntaxHighlighter(null, null);
 
         assertFalse(plain instanceof XiniLibraryHighlighter);
-        assertInstanceOf(XiniEditorLexer.class, plain.getHighlightingLexer());
+        assertInstanceOf(XiniColorLexer.class, plain.getHighlightingLexer());
     }
 
     /**
