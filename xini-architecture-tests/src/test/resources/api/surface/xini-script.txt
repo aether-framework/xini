@@ -135,6 +135,7 @@ experimental public final class de.splatgames.aether.xini.script.XiniScriptQueri
     public static final field FUNCTION_BODY: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.hir.HirFunction>
     public static final field HOST_GRANTS: de.splatgames.aether.nodes.pipeline.query.InputDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.HostGrants>
     public static final field ITEM_READS: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.name.ReadSet>
+    public static final field KEY_CHOICES: de.splatgames.aether.nodes.pipeline.query.QueryDef<KeyPlace, java.util.List<KeyChoice>> @ApiStatus.Internal
     public static final field KEY_DEPENDENCIES: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, KeyDependencies>
     public static final field KEY_FACTS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.type.KeyFacts>
     public static final field KEY_READS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.name.ReadSet>

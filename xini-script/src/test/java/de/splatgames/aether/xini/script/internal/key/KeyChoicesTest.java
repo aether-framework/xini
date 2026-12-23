@@ -64,7 +64,7 @@ class KeyChoicesTest {
                 deep = 1
                 """);
         assertThat(names(loads, null, "", null, KeyPlace.Use.READ)).isEqualTo("a. f= port= twice=");
-        assertThat(names(loads, null, "a", null, KeyPlace.Use.READ)).isEqualTo("n= b.");
+        assertThat(names(loads, null, "a", null, KeyPlace.Use.READ)).isEqualTo("b. n=");
         assertThat(names(loads, null, "none", null, KeyPlace.Use.READ)).isEmpty();
     }
 
