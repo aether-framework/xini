@@ -36,10 +36,11 @@ import java.util.Set;
  * Says which declarations of a XINI file stand in its outline, and below which other one.
  *
  * <p>The branches of a conditional group are no level of their own: their declarations belong to whatever surrounds the
- * group. Text the parser could not read has no declarations.
+ * group. A function, or a check, has the functions declared in its body below it. Text the parser could not read has
+ * no declarations.
  *
  * <p>The language server has an outline of its own for other editors, in its class {@code XiniOutline}. It does not
- * look into scripts; for everything else both should list the same.
+ * look into scripts or bodies of functions; for everything else both should list the same.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -64,6 +65,13 @@ final class XiniOutlineTree {
             XiniKind.FIELD_DECL));
 
     /**
+     * Declarations with a body that may declare functions.
+     */
+    @NotNull
+    private static final @Unmodifiable Set<XiniKind> FUNCTIONS = Collections.unmodifiableSet(EnumSet.of(
+            XiniKind.FN_ITEM, XiniKind.CHECK_ITEM, XiniKind.FN_DECL));
+
+    /**
      * Nodes whose declarations belong to the declaration around them.
      */
     @NotNull
@@ -86,7 +94,9 @@ final class XiniOutlineTree {
     @NotNull
     static @Unmodifiable List<PsiElement> children(@NotNull final PsiElement element) {
         final ASTNode owner = element.getNode();
-        if (owner == null || !(element instanceof PsiFile) && !OWNERS.contains(XiniNodes.kindOf(owner))) {
+        final XiniKind ownerKind = owner == null ? null : XiniNodes.kindOf(owner);
+        final boolean function = ownerKind != null && FUNCTIONS.contains(ownerKind);
+        if (owner == null || !(element instanceof PsiFile) && !function && !OWNERS.contains(ownerKind)) {
             return List.of();
         }
         final List<PsiElement> found = new ArrayList<>();
@@ -97,13 +107,16 @@ final class XiniOutlineTree {
                 ProgressManager.checkCanceled();
             }
             final XiniKind kind = XiniNodes.kindOf(at);
-            if (kind != null && TRANSPARENT.contains(kind) && at.getFirstChildNode() != null) {
+            // In a function every node is looked into until the next function, which lists its own.
+            final boolean listed = function ? kind == XiniKind.FN_DECL : isKind(kind);
+            final boolean entered = function ? !listed : kind != null && TRANSPARENT.contains(kind);
+            if (entered && at.getFirstChildNode() != null) {
                 at = at.getFirstChildNode();
                 continue;
             }
-            if (isKind(kind)) {
+            if (listed) {
                 final PsiElement child = at.getPsi();
-                if (XiniOutlineNames.of(child) != null) {
+                if (XiniOutlineNames.isNamed(child)) {
                     found.add(child);
                 }
             }
@@ -125,7 +138,7 @@ final class XiniOutlineTree {
      * @return {@code true} for a declaration with a name that is not part of a value or of unreadable text
      */
     static boolean isDeclaration(@NotNull final PsiElement element) {
-        return isPlaced(element) && XiniOutlineNames.of(element) != null;
+        return isPlaced(element) && XiniOutlineNames.isNamed(element);
     }
 
     /**
@@ -146,11 +159,29 @@ final class XiniOutlineTree {
                 return true;
             }
             if (!TRANSPARENT.contains(kind)) {
-                return false;
+                return XiniNodes.kindOf(node) == XiniKind.FN_DECL && isInFunction(at);
             }
             at = at.getTreeParent();
         }
         return true;
+    }
+
+    /**
+     * Reports whether a node is a function or stands in one.
+     *
+     * @param node node of the file
+     * @return {@code true} when the node or one around it is a function or a check
+     */
+    private static boolean isInFunction(@NotNull final ASTNode node) {
+        ASTNode at = node;
+        while (at != null) {
+            final XiniKind kind = XiniNodes.kindOf(at);
+            if (kind != null && FUNCTIONS.contains(kind)) {
+                return true;
+            }
+            at = at.getTreeParent();
+        }
+        return false;
     }
 
     /**
