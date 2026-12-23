@@ -146,12 +146,14 @@ public final class OverrideRules {
             }
 
             Layer closed = null;
+            int closedLayers = 0;
             Layer targeted = null;
             Layer scriptWitness = null;
             boolean needsOverride = false;
             if (standing.size() == 1
                     && standing.getFirst().representative().effectiveModifiers().contains(XiniModifier.FINAL)) {
                 closed = standing.getFirst();
+                closedLayers = 1;
             } else {
                 for (final Layer lower : standing) {
                     if ((cells & 1_023L) == 0L) {
@@ -162,6 +164,7 @@ public final class OverrideRules {
                     final boolean upperScript = upper.form().isScript();
                     final boolean lowerScript = lower.form().isScript();
                     if (lowerModifiers.contains(XiniModifier.FINAL)) {
+                        closedLayers++;
                         if (closed == null) {
                             closed = lower;
                         }
@@ -180,6 +183,7 @@ public final class OverrideRules {
                     }
                     if (lowerScript || (lower.form() == Form.DECLARATION && upperScript)
                             || (lower.form() == Form.DATA && upperScript)) {
+                        closedLayers++;
                         if (closed == null) {
                             closed = lower;
                         }
@@ -196,7 +200,7 @@ public final class OverrideRules {
                 if (closed != null && reports < remaining) {
                     final ResourceId lowerResource = OverrideReports.resource(context.graph(), closed.rank());
                     if (OverrideReports.notOpen(diagnostics, upper.representative(), upperResource,
-                            closed.representative(), lowerResource, context.graph())) {
+                            closed.representative(), lowerResource, context.graph(), closedLayers == 1)) {
                         reports++;
                     }
                 }

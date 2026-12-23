@@ -8,6 +8,7 @@ error[XINI1600]: `hook` is not open for overriding
 2 | hook = ${ 1 }
   | ---- closed definition here
   |
+  | = help: add `open` to `hook` in mem:/base.xini
   | = note: mem:/base.xini is included from here
  ::: mem:/input.xini:2:10
   |

@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.xini.syntax.diagnostic.ModifierHelp;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
@@ -987,7 +988,8 @@ final class ItemRules extends ParserBase<XiniKind> {
                         && this.line.kindAt(next) == XiniKind.KEY_TEXT && this.line.text(next).equals("unit"));
                 final Diagnostic.Builder completed = word.equals("fn")
                         ? suggested.help("a function needs a parameter list: `fn name() = ...`")
-                        : unit ? suggested.help("a unit declaration needs a body: `unit Ticks { t = 1 }`") : suggested;
+                        : unit ? suggested.help("a unit declaration needs a body: `unit Ticks { t = 1 }`")
+                        : suggested.help(ModifierHelp.LINE_SHAPE);
                 this.line.report(completed.build());
             }
             this.bump();

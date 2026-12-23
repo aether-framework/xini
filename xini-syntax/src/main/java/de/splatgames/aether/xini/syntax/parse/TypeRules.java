@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.xini.syntax.parse;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.NestingScope;
@@ -24,6 +26,7 @@ import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -38,6 +41,11 @@ import java.util.Objects;
  * @since 0.1.0
  */
 final class TypeRules extends ParserBase<XiniKind> {
+
+    /**
+     * Longest type name that a help repeats.
+     */
+    private static final int MAX_HELP_NAME = 60;
 
     /**
      * Shared line state used for bounded reports and raw lookups.
@@ -126,7 +134,7 @@ final class TypeRules extends ParserBase<XiniKind> {
      */
     private boolean reference() {
         if (!this.line.onLine() || !this.rawAt(XiniKind.IDENT)) {
-            this.malformed("a type name");
+            this.malformed("a type name", this.bracketedType());
             return false;
         }
         try (final NestingScope scope = this.nest()) {
@@ -207,13 +215,52 @@ final class TypeRules extends ParserBase<XiniKind> {
      * @param expected expected syntactic form
      */
     private void malformed(@NotNull final String expected) {
+        this.malformed(expected, null);
+    }
+
+    /**
+     * Reports one malformed type and what to write instead.
+     *
+     * @param expected expected grammar text
+     * @param help text of the help, or {@code null} for none
+     * @since 0.2.0
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void malformed(@NotNull final String expected, @Nullable final String help) {
         if ((this.line.onLine() && this.line.flagged()) || this.unitQuiet) {
             return;
         }
         final XiniTypeSyntaxCodes code = this.unitHead ? XiniTypeSyntaxCodes.MALFORMED_UNIT_DECLARATION
                 : XiniTypeSyntaxCodes.MALFORMED_TYPE;
-        this.line.report(code, code.message(Arg.text("expected", expected)),
-                this.line.onLine() ? this.line.span(this.line.index()) : this.parser().insertionSpan());
+        final Diagnostic.Builder builder = Diagnostic.builder(code, code.message(Arg.text("expected", expected)))
+                .label(Label.primary(this.line.onLine()
+                        ? this.line.span(this.line.index()) : this.parser().insertionSpan()));
+        if (help != null) {
+            builder.help(help);
+        }
+        this.line.report(builder.build());
+    }
+
+    /**
+     * Returns the help for a list type that is written as a name in brackets, such as {@code [int]}.
+     *
+     * <p>Before the value a bracket has no token kind of its own, so the text decides.
+     *
+     * @return text of the help, or {@code null} when the position holds anything else
+     * @since 0.2.0
+     */
+    @Nullable
+    private String bracketedType() {
+        if (this.unitHead || !this.line.onLine() || !"[".equals(this.line.text(this.line.index()))) {
+            return null;
+        }
+        final int name = this.line.nextOnLine(this.line.index());
+        if (name < 0 || this.line.kindAt(name) != XiniKind.IDENT || this.line.text(name).length() > MAX_HELP_NAME) {
+            return null;
+        }
+        final int closer = this.line.nextOnLine(name);
+        return closer < 0 || !"]".equals(this.line.text(closer)) ? null
+                : "a list type is written `List<" + this.line.text(name) + ">`";
     }
 
     /**

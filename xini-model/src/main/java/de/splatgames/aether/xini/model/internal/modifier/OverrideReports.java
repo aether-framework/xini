@@ -153,11 +153,13 @@ public final class OverrideReports {
      * @param lower refusing declaration
      * @param lowerResource lower file identity
      * @param graph source graph
+     * @param only whether no other definition below refuses the replacement, so that opening this one is enough
      * @return whether the diagnostic was enabled and emitted
      */
     static boolean notOpen(@NotNull final Diagnostics diagnostics, @NotNull final Declaration upper,
                            @NotNull final ResourceId upperResource, @NotNull final Declaration lower,
-                           @NotNull final ResourceId lowerResource, @NotNull final XiniSourceGraph graph) {
+                           @NotNull final ResourceId lowerResource, @NotNull final XiniSourceGraph graph,
+                           final boolean only) {
         if (!diagnostics.isEnabled(XiniOverrideCodes.NOT_OPEN, upper.keySpan())) {
             return false;
         }
@@ -169,6 +171,15 @@ public final class OverrideReports {
                                 Arg.code("path", ModelReports.bounded(upper.path().toString()))))
                 .primary(upper.keySpan(), "override refused here")
                 .secondary(lowerSite, "closed definition here");
+        final String key = "`" + ModelReports.bounded(lower.path().toString()) + "`";
+        final XiniDocument document = graph.find(lowerResource);
+        final String file = document == null ? ModelReports.displayName(lowerResource)
+                : ModelReports.boundedFileName(document.unit().name());
+        if (lower.effectiveModifiers().contains(XiniModifier.FINAL)) {
+            final Diagnostic.Builder _ = builder.help(key + " is `final` in " + file);
+        } else if (only && !lower.effectiveModifiers().contains(XiniModifier.LOCAL)) {
+            final Diagnostic.Builder _ = builder.help("add `open` to " + key + " in " + file);
+        }
         ModelReports.enteringNote(builder, upperResource, graph);
         ModelReports.enteringNote(builder, lowerResource, graph);
         diagnostics.emit(builder.build());

@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.entry.TypeAnnotationView;
 import de.splatgames.aether.xini.syntax.view.entry.TypeReferenceView;
@@ -46,6 +47,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -90,6 +92,11 @@ public final class TypeAnnotations {
     @NotNull
     private static final List<String> LIBRARY_TYPES =
             Stream.concat(XiniType.builtInNames().stream(), Stream.of("List", "Map")).distinct().toList();
+
+    /**
+     * Longest type that a help writes out.
+     */
+    private static final int MAX_HELP_TYPE = 60;
 
     /**
      * Prevents construction of the stateless translator.
@@ -147,7 +154,7 @@ public final class TypeAnnotations {
                 }
                 final String expected = arityExpectation(view, meaning);
                 if (expected != null) {
-                    reportArity(view, meaning, expected, diagnostics);
+                    reportArity(view, meaning, expected, minor, names, diagnostics);
                     return new Reading(typeSpan, null, 1);
                 }
                 stack.addLast(new ReadFrame(view, meaning));
@@ -339,11 +346,14 @@ public final class TypeAnnotations {
      * @param view syntactic reference
      * @param meaning meaning of its name
      * @param expected expected form text
+     * @param minor minor version of the language that the file uses
+     * @param names names of the file
      * @param diagnostics active collector
      */
     @SuppressWarnings("CheckReturnValue")
     private static void reportArity(@NotNull final TypeReferenceView view,
                                     @NotNull final AnnotationNames.Meaning meaning, @NotNull final String expected,
+                                    final int minor, @NotNull final Supplier<AnnotationNames> names,
                                     @NotNull final Diagnostics diagnostics) {
         final SyntaxToken token = Objects.requireNonNull(view.nameToken(), "nameToken");
         final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeSyntaxCodes.MALFORMED_TYPE,
@@ -353,8 +363,77 @@ public final class TypeAnnotations {
                 && ("List".equals(name) || "Map".equals(name))) {
             builder.note("`" + name + "` is a type that this file declares or imports")
                     .help("write `" + AnnotationNames.PRELUDE + "::" + name + "` for the built-in type");
+        } else {
+            final String type = collectionType(view);
+            if (type != null && (minor < RANKED_SINCE
+                    || names.get().find(type.substring(0, type.indexOf('<'))) == null)) {
+                builder.help("a " + (type.startsWith("List") ? "list" : "map") + " type is written `" + type + "`");
+            }
         }
         diagnostics.emit(builder.build());
+    }
+
+    /**
+     * Writes a list or map type as the language spells it.
+     *
+     * <p>Only a name that means a list or a map in another spelling counts, and only with the number of type arguments
+     * that the type takes. The same names inside the arguments are written right as well.
+     *
+     * @param view reference with type arguments
+     * @return the type without a trailing question mark, or {@code null} when the name means something else or the text
+     *         is too long for a help
+     * @since 0.2.0
+     */
+    @Nullable
+    private static String collectionType(@NotNull final TypeReferenceView view) {
+        final String constructor = collectionName(Objects.requireNonNull(view.nameToken(), "nameToken").text());
+        if (constructor == null || !view.qualifier().isEmpty()
+                || view.arguments().size() != ("List".equals(constructor) ? 1 : 2)) {
+            return null;
+        }
+        final StringBuilder text = new StringBuilder();
+        String name = null;
+        int depth = 0;
+        for (final SyntaxToken token : view.syntax().descendantTokens()) {
+            if (token.kind().isTrivia()) {
+                continue;
+            }
+            if (name != null) {
+                final String spelled = token.kind() == XiniKind.LT.kind() ? collectionName(name) : null;
+                text.append(spelled == null ? name : spelled);
+                name = null;
+            }
+            if (token.kind() == XiniKind.IDENT.kind()) {
+                name = token.text();
+            } else {
+                text.append(token.text()).append(token.kind() == XiniKind.COMMA.kind() ? " " : "");
+            }
+            if (token.kind() == XiniKind.LT.kind()) {
+                depth++;
+            } else if (token.kind() == XiniKind.GT.kind() && --depth == 0) {
+                break;
+            }
+            if (text.length() > MAX_HELP_TYPE) {
+                return null;
+            }
+        }
+        return text.length() > MAX_HELP_TYPE ? null : text.toString();
+    }
+
+    /**
+     * Returns the built-in type constructor that a name of other languages means.
+     *
+     * @param name name as written
+     * @return {@code List} or {@code Map}, or {@code null} when the name means neither
+     * @since 0.2.0
+     */
+    @Nullable
+    private static String collectionName(@NotNull final String name) {
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "list", "array" -> "List";
+            case "map" -> "Map";
+            default -> null;
+        };
     }
 
     /**

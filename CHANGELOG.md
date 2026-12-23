@@ -98,6 +98,13 @@ change what is marked experimental; each such change is listed here with the ste
     that returns a value but declares none.
   - A comparison for a condition that is a number or a text, and `==` for an assignment inside a condition.
   - The help to remove the last `;` when it hides the value of a block.
+- An error about a value, a type or an override says what to write instead as well:
+  - A number without a unit at a `duration` or a `size` gets the help to write `5s` or `5MB`, and a misspelled unit
+    such as `5minn` the question whether you meant `5min`. A wrong value at a `boolean` gets the help to write `true` or
+    `false`.
+  - `list<int>`, `[int]` and `map<string, int>` get the help to write `List<int>` or `Map<string, int>`.
+  - `XINI1600` says in which file the key is `final` or needs `open`.
+  - An unknown modifier, as in `port 80`, comes with the shape of a line. This help is the same for every word.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
 - The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
   value is secret. Before, it pointed at the start of the entry.

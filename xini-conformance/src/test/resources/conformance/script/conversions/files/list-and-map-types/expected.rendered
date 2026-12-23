@@ -1,0 +1,33 @@
+error[XINI1101]: malformed type; expected a type name
+ --> mem:/input.xini:3:8
+  |
+3 | hosts: [string] = ["a"]
+  |        ^
+  |
+  | = help: a list type is written `List<string>`
+
+error[XINI1101]: malformed type; expected no type arguments
+ --> mem:/input.xini:2:8
+  |
+2 | ports: list<int> = [80]
+  |        ^^^^
+  |
+  | = help: a list type is written `List<int>`
+
+error[XINI1101]: malformed type; expected no type arguments
+ --> mem:/input.xini:4:8
+  |
+4 | sizes: map<string, int> = {}
+  |        ^^^
+  |
+  | = help: a map type is written `Map<string, int>`
+
+error[XINI1101]: malformed type; expected no type arguments
+ --> mem:/input.xini:5:14
+  |
+5 | nested: List<list<int>> = [[1]]
+  |              ^^^^
+  |
+  | = help: a list type is written `List<int>`
+
+error: aborting due to 4 previous errors

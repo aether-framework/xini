@@ -32,6 +32,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
+import de.splatgames.aether.xini.syntax.diagnostic.ModifierHelp;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -51,8 +52,9 @@ import java.util.Set;
  * fragment quoted by a lexer error, the literal of a script or the path a script derives a value from can all carry
  * secret text into a message. So a load that writes a secret and fails shows no message and no source line of its
  * own: every diagnostic that has a position is reduced to the summary of its code, its labels lose their messages and
- * it has no notes. This is the one rule for every view of the diagnostics of a load: the library facade renders a
- * failed load with it, and the language server publishes the diagnostics of an editor check with it.
+ * it has no notes; only an unknown modifier has a help, whose text is fixed. This is the one rule for every view of the
+ * diagnostics of a load: the library facade renders a failed load with it, and the language server publishes the
+ * diagnostics of an editor check with it.
  *
  * <p>A load fails when its diagnostics hold an error, or when one of them is the warning copy of a problem in a
  * branch not taken: that copy quotes the original message, and a malformed secret entry can leave its would-be value
@@ -414,7 +416,8 @@ public final class SecretSummaries {
      *
      * <p>A diagnostic with a position gets the summary of {@code code} as its message; one without a position keeps
      * its message, which then speaks of the load as a whole. Labels keep their spans and styles without messages,
-     * tags and severity are kept, and notes, suggestions, trace and payload are dropped.
+     * tags and severity are kept, and notes, suggestions, trace and payload are dropped. An unknown modifier gets the
+     * fixed help about the shape of a line, which is the same for every word.
      *
      * @param source diagnostic to reduce
      * @param code code the summary is shown under
@@ -434,6 +437,9 @@ public final class SecretSummaries {
         }
         for (final DiagnosticTag tag : source.tags()) {
             builder.tag(tag);
+        }
+        if (XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.equals(code)) {
+            builder.help(ModifierHelp.LINE_SHAPE);
         }
         return builder.build().withSeverity(source.severity());
     }

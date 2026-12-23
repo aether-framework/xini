@@ -303,7 +303,8 @@ public final class TypeReports {
         final XiniType expected = Objects.requireNonNull(conformance.expected(), "expected");
         final XiniValue offending = Objects.requireNonNull(conformance.offending(), "offending");
         Diagnostic.Builder builder = switch (conformance.outcome()) {
-            case MISMATCH -> mismatch(declaration, expected, names.get(), offending, primary, masked, secret);
+            case MISMATCH -> mismatch(declaration, expected, names.get(), offending, primary, masked, secret,
+                    symbol != null);
             case OUT_OF_RANGE -> valueFailure(XiniTypeCodes.VALUE_OUT_OF_RANGE, primary, expected, offending, masked);
             case NOT_EXACT -> valueFailure(XiniTypeCodes.VALUE_NOT_EXACT, primary, expected, offending, masked);
             case EMPTY -> Diagnostic.builder(XiniTypeCodes.EMPTY_TYPED_VALUE,
@@ -567,6 +568,7 @@ public final class TypeReports {
      * @param span value span
      * @param masked whether source-derived arguments are masked
      * @param secret whether the declaration is actually secret
+     * @param symbolic whether the value comes from a symbol, so that it is not written at the key
      * @return open diagnostic builder
      */
     @NotNull
@@ -574,7 +576,8 @@ public final class TypeReports {
                                                @NotNull final XiniType expected,
                                                @NotNull final AnnotationNames names,
                                                @NotNull final XiniValue offending, @NotNull final Span span,
-                                               final boolean masked, final boolean secret) {
+                                               final boolean masked, final boolean secret,
+                                               final boolean symbolic) {
         Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.TYPE_MISMATCH,
                         XiniTypeCodes.TYPE_MISMATCH.message(
                                 Arg.code("key", ModelReports.bounded(declaration.path().toString())),
@@ -582,11 +585,13 @@ public final class TypeReports {
                                 Arg.text("kind", secret ? "secret" : kind(offending)),
                                 Arg.code("text", shown(offending, masked))))
                 .primary(span, null);
+        boolean helped = false;
         if (!masked && LiteralClassifier.isBareText(offending)) {
             for (final LiteralFinding finding : LiteralClassifier.classify(offending.text()).findings()) {
                 if (finding.kind() == LiteralFinding.Kind.NEAR_LITERAL) {
                     final String detail = Objects.requireNonNull(finding.detail(), "detail");
                     builder = builder.help("did you mean `" + detail + "`?");
+                    helped = true;
                     break;
                 }
             }
@@ -594,8 +599,10 @@ public final class TypeReports {
         if ((offending instanceof XiniValue.Int || offending instanceof XiniValue.Real)
                 && !offending.isAdaptable() && numeric(expected)) {
             builder = builder.help("a fixed literal must have the declared type; remove the suffix");
+            helped = true;
         }
-        return builder;
+        final String help = masked || symbolic || helped ? null : ValueHelp.find(expected, offending);
+        return help == null ? builder : builder.help(help);
     }
 
     /**
