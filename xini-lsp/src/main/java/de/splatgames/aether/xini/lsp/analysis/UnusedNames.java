@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
@@ -374,6 +375,23 @@ final class UnusedNames {
     }
 
     /**
+     * Reports whether an error has one sure repair, as a forgotten semicolon at the end of a line has.
+     *
+     * <p>Such an error leaves no doubt either where the item ends.
+     *
+     * @param diagnostic the error
+     * @return whether a tool may repair it without a question
+     */
+    private static boolean isSure(@NotNull final Diagnostic diagnostic) {
+        for (final Suggestion suggestion : diagnostic.suggestions()) {
+            if (suggestion.applicability() == Applicability.MACHINE_APPLICABLE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Reports whether a diagnostic is an error of a document.
      *
      * @param unit the unit of the document
@@ -386,7 +404,7 @@ final class UnusedNames {
         for (final Diagnostic diagnostic : reported) {
             if (diagnostic.severity().compareTo(Severity.ERROR) < 0
                     || syntax && (!(diagnostic.code() instanceof final XiniScriptSyntaxCodes code)
-                    || CLEAR.contains(code))) {
+                    || CLEAR.contains(code) || isSure(diagnostic))) {
                 continue;
             }
             if (diagnostic.labels().isEmpty()) {
