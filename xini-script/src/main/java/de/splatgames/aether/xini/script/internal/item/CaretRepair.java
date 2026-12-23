@@ -88,10 +88,10 @@ record CaretRepair(@NotNull String text, int anchor, boolean behind) {
     /**
      * Nodes that no other body needs. The declarations come from the load, not from the text.
      */
-    @NotNull private static final Set<XiniKind> OTHERS = EnumSet.of(XiniKind.SECTION, XiniKind.ENTRY,
-            XiniKind.FN_ITEM, XiniKind.CHECK_ITEM, XiniKind.SCRIPT_BLOCK, XiniKind.FN_DECL, XiniKind.STRUCT_DECL,
-            XiniKind.ENUM_DECL, XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL, XiniKind.IMPL_DECL,
-            XiniKind.USE_DECL, XiniKind.EXTERN_FN_DECL, XiniKind.EXTERN_CAPABILITY_DECL);
+    @NotNull private static final Set<XiniKind> OTHERS = EnumSet.of(XiniKind.ROOT_SECTION, XiniKind.SECTION,
+            XiniKind.ENTRY, XiniKind.FN_ITEM, XiniKind.CHECK_ITEM, XiniKind.SCRIPT_BLOCK, XiniKind.FN_DECL,
+            XiniKind.STRUCT_DECL, XiniKind.ENUM_DECL, XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL,
+            XiniKind.IMPL_DECL, XiniKind.USE_DECL, XiniKind.EXTERN_FN_DECL, XiniKind.EXTERN_CAPABILITY_DECL);
 
     /**
      * Completes a body at a caret.
@@ -165,7 +165,8 @@ record CaretRepair(@NotNull String text, int anchor, boolean behind) {
     }
 
     /**
-     * Blanks the items beside a body and beside the nodes around it. Every offset and every line stays.
+     * Blanks the items beside a body and beside the nodes around it. Every offset stays, and so does the line break
+     * before and behind what is blanked.
      *
      * @param file text of the file
      * @param body the node that holds the body
@@ -177,19 +178,77 @@ record CaretRepair(@NotNull String text, int anchor, boolean behind) {
                                 @NotNull final Cancellation cancellation) {
         final char[] text = file.toCharArray();
         for (SyntaxNode kept = body; kept.parent() != null; kept = kept.parent()) {
+            int start = 0;
+            int end = 0;
             for (final SyntaxNode beside : kept.parent().children()) {
                 cancellation.checkCancelled();
-                if (beside.range().equals(kept.range()) || !OTHERS.contains(XiniKind.of(beside.kind()))) {
+                final TextRange range = beside.range();
+                if (range.equals(kept.range()) || !OTHERS.contains(XiniKind.of(beside.kind()))) {
                     continue;
                 }
-                for (int index = beside.range().start(); index < beside.range().end(); index++) {
-                    if (text[index] != '\n' && text[index] != '\r') {
-                        text[index] = ' ';
-                    }
+                if (!isBlank(text, end, range.start())) {
+                    blank(text, start, end);
+                    start = range.start();
+                } else if (start == end) {
+                    start = range.start();
                 }
+                end = range.end();
             }
+            blank(text, start, end);
         }
         return new String(text);
+    }
+
+    /**
+     * Blanks a range. Only its first and its last line break stay, so that the parser gets one blank line instead of
+     * one for each line of the file.
+     *
+     * @param text the text to change
+     * @param start start of the range
+     * @param end end of the range
+     */
+    private static void blank(@NotNull final char[] text, final int start, final int end) {
+        int first = start;
+        while (first < end && !isLineBreak(text[first])) {
+            first++;
+        }
+        int last = end;
+        while (last > first && !isLineBreak(text[last - 1])) {
+            last--;
+        }
+        for (int index = start; index < end; index++) {
+            // a line break may be a pair of characters
+            if (!isLineBreak(text[index]) || (index > first + 1 && index < last - 2)) {
+                text[index] = ' ';
+            }
+        }
+    }
+
+    /**
+     * Reports whether a range holds nothing but blanks and line breaks.
+     *
+     * @param text the text
+     * @param start start of the range
+     * @param end end of the range
+     * @return whether nothing else stands there
+     */
+    private static boolean isBlank(@NotNull final char[] text, final int start, final int end) {
+        for (int index = start; index < end; index++) {
+            if (text[index] != ' ' && text[index] != '\t' && !isLineBreak(text[index])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reports whether a character ends a line.
+     *
+     * @param character the character
+     * @return whether it is a line feed or a carriage return
+     */
+    private static boolean isLineBreak(final char character) {
+        return character == '\n' || character == '\r';
     }
 
     /**
@@ -228,7 +287,7 @@ record CaretRepair(@NotNull String text, int anchor, boolean behind) {
      */
     private static boolean isOnNextLine(@NotNull final String text, final int from, final int to) {
         for (int index = from; index < to; index++) {
-            if (text.charAt(index) == '\n' || text.charAt(index) == '\r') {
+            if (isLineBreak(text.charAt(index))) {
                 return true;
             }
         }
