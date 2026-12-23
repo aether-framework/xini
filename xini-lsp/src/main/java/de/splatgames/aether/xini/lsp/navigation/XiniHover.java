@@ -93,7 +93,7 @@ public final class XiniHover implements HoverProvider {
         if (sites != null) {
             return sites.hover(offset);
         }
-        try (NavigationLoad load = NavigationLoad.openForHelp(context)) {
+        try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return null;
             }

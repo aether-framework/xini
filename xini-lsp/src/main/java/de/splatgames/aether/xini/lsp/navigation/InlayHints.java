@@ -185,7 +185,7 @@ public final class InlayHints {
         if (!hasScripts && !settings.units()) {
             return List.of();
         }
-        try (NavigationLoad load = hasScripts ? NavigationLoad.openForHelp(context) : NavigationLoad.open(context)) {
+        try (NavigationLoad load = NavigationLoad.open(context)) {
             return load == null ? List.of() : new InlayHints(load, settings, range).find();
         } catch (final QueryFailedException failed) {
             if (failed.getCause() instanceof final CancelledException cancelled) {
