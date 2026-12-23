@@ -335,7 +335,7 @@ class XiniModelQueriesTest {
                 new KeyRef(new LoadKey(load.key().root(), ""), XiniPath.of("paths", "tmp")));
 
         assertAll(
-                () -> assertThat(load.evaluator().statistics().executions()).isEqualTo(14),
+                () -> assertThat(load.evaluator().statistics().executions()).isEqualTo(16),
                 () -> assertThat(load.evaluator().statistics().memoHits()).isEqualTo(memoHits + 2));
     }
 }

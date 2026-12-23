@@ -70,6 +70,27 @@ final class ItemWalkTest {
     }
 
     @Test
+    @DisplayName("a batch keeps the places of its entries and creates each view when it is read")
+    void entriesAreViewsOnDemand() {
+        final Walk walk = walk("""
+                #xini 1
+                a = 1
+                ; comment
+                b = 2
+
+                c = 3
+                d = 4
+                e = 5
+                f = 6
+                """);
+
+        assertThat(walk.steps()).singleElement().isInstanceOfSatisfying(ItemWalk.Entries.class, entries -> assertAll(
+                () -> assertThat(entries.entries()).extracting(entry -> entry.syntax().text().strip())
+                        .containsExactly("a = 1", "b = 2", "c = 3", "d = 4", "e = 5", "f = 6"),
+                () -> assertThat(entries.entries().getFirst()).isNotSameAs(entries.entries().getFirst())));
+    }
+
+    @Test
     @DisplayName("unit declarations retain section and branch activity while splitting entry batches")
     void unitDeclarationsAreWalkSteps() {
         final Walk walk = walk("""

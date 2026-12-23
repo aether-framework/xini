@@ -326,8 +326,7 @@ public final class XiniHover implements HoverProvider {
      */
     @Nullable
     static Markup key(@NotNull final NavigationLoad load, @NotNull final Declaration declaration) {
-        final SiteIndex index = load.index(declaration.resource());
-        final XiniDocument document = index.document();
+        final XiniDocument document = load.load().graph().find(declaration.resource());
         if (document == null) {
             return null;
         }

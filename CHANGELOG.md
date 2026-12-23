@@ -169,6 +169,10 @@ change what is marked experimental; each such change is listed here with the ste
   
 ### 🐛 Fixed
 
+- A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was
+  in `#ifdef`. Loading such a file ended in an internal error before.
+- A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the
+  load in an internal error when another key follows it in the branch.
 - A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no
   longer also reports the right field as missing. A field that is given twice says "repeats field", also when another
   field is missing.
@@ -182,6 +186,8 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- The language server answers faster after an edit. It keeps what it knows about a file and its includes and computes
+  only what the edit changed.
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
 - IntelliJ IDEA no longer underlines the path of an `#include` permanently and shows no tooltip for it. `Ctrl`+click and
   *Go to definition* still open the file.

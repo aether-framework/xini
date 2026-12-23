@@ -37,6 +37,7 @@ import de.splatgames.aether.nodes.source.load.LoadProblem;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.SourceCodes;
 import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
+import de.splatgames.aether.xini.model.load.KnownDocuments;
 import de.splatgames.aether.xini.model.load.LoadLimits;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
@@ -90,9 +91,10 @@ public final class GraphLoad {
      * @param options immutable load options and shared resource snapshot
      * @param scanner scanner applying XINI directive rules to each document
      * @param seeded query-input lookup for resolved identities
+     * @param known documents of the previous graph, replaced by those of this one, or {@code null} to parse every file
      * @param cancellation cooperative cancellation token
      * @return graph, load-order documents and framework facts
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if an argument other than {@code known} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      * @throws IllegalStateException if the framework graph violates its documented contract
      */
@@ -101,6 +103,7 @@ public final class GraphLoad {
     public static Result run(@NotNull final XiniFileImage root, @NotNull final XiniLoadOptions options,
                              @NotNull final FileScanner scanner,
                              @NotNull final Function<ResourceId, @Nullable XiniFileImage> seeded,
+                             @Nullable final KnownDocuments known,
                              @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(options, "options");
@@ -138,7 +141,10 @@ public final class GraphLoad {
                             }
                             final XiniLoadOptions documentOptions = unit == rootUnit ? options
                                     : options.withForcedLevel(null);
-                            final XiniDocument document = XiniDocument.parse(image, unit, documentOptions, token);
+                            final XiniDocument kept = known == null ? null
+                                    : known.find(image, unit, documentOptions);
+                            final XiniDocument document = kept != null ? kept
+                                    : XiniDocument.parse(image, unit, documentOptions, token);
                             loadOrder.add(document);
                             final List<IncludeLine> scanned = scanner.scan(document, token);
                             final List<IncludeRequest> requests = new ArrayList<>(scanned.size());
@@ -216,6 +222,9 @@ public final class GraphLoad {
         }
         final boolean complete = !framework.budgetExhausted() && !depthZeroBudgetExhausted;
         final XiniSourceGraph graph = XiniSourceGraph.of(documents, edges, complete, sources);
+        if (known != null) {
+            known.replace(documents);
+        }
         return new Result(graph, loadOrder, facts, requestLimitSite, requestLimitCode);
     }
 

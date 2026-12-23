@@ -18,11 +18,17 @@ package de.splatgames.aether.xini.syntax;
 
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.parse.InputStatus;
+import de.splatgames.aether.nodes.source.SourceMap;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 /**
@@ -60,6 +66,58 @@ final class XiniParseTest {
                 .isEqualTo("XiniParse[xini xini, unit=test.ini, length=19, diagnostics=0, "
                         + "errors=false, status=COMPLETE]")
                 .doesNotContain("password", "hunter2");
+    }
+
+    @Test
+    @DisplayName("a parse of another unit with the same text equals a new parse, for every start of a broken file")
+    void movesToAnotherUnit() {
+        final String text = """
+                #xini 1.1
+                ## lost
+                #scripts allow
+                #if a && (b
+                key key2 = "a\\q
+                public export = [1, , 2
+                [open
+                ${ x }
+                const 9x: int = 07
+                script { fn f( { let 1 } struct {} } }
+                #endif
+                #elif
+                unit U { base = }
+                """;
+        int found = 0;
+        for (final XiniLanguage language : List.of(XiniLanguage.ini(), XiniLanguage.xini(),
+                XiniLanguage.of(XiniLevel.XINI, XiniParseOptions.defaults().withDocComments(true)
+                        .withScriptStructure(ScriptStructure.STRUCTURED)))) {
+            for (int end = 0; end <= text.length(); end++) {
+                final SourceText source = SourceText.of("a.xini", text.substring(0, end));
+                final SourceMap sources = SourceMap.create();
+                final SourceUnit first = sources.addRoot(source);
+                final SourceUnit second = sources.addRoot(SourceText.of("b.xini", text.substring(0, end)));
+                final XiniParse moved = language.parse(first).withUnit(second);
+                final XiniParse parsed = language.parse(second);
+                assertThat(moved.unit()).isSameAs(second);
+                assertThat(moved.diagnostics()).isEqualTo(parsed.diagnostics());
+                assertThat(moved.status()).isEqualTo(parsed.status());
+                assertThat(moved.tree().unit()).isEqualTo(second.id());
+                assertThat(moved.tree().green().isEquivalentTo(parsed.tree().green())).isTrue();
+                found = Math.max(found, moved.diagnostics().size());
+            }
+        }
+        assertThat(found).isGreaterThan(5);
+    }
+
+    @Test
+    @DisplayName("a unit with another text or another byte order mark is refused")
+    void refusesAnotherText() {
+        final XiniParse parse = ParserSupport.parseXini("a = 1\n");
+        final SourceUnit other = ParserSupport.unit("a = 2\n");
+
+        assertThat(parse.isParseOf(SourceText.of("x", "a = 1\n"))).isTrue();
+        assertThat(parse.isParseOf(other.text())).isFalse();
+        assertThatIllegalArgumentException().isThrownBy(() -> parse.withUnit(other))
+                .withMessage("the unit must have the text of the parse");
     }
 
     @Test

@@ -20,7 +20,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
-import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.pipeline.query.QueryEngine;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.SourceLimitException;
@@ -46,12 +46,12 @@ import java.util.function.Supplier;
  * Runs the XINI model over the editor's view of one document for the length of one provider call.
  *
  * <p>The analysis host offers language providers no input of their own and no tracked text read outside a provider
- * call, so the XINI queries cannot live on the host's engine. A load therefore builds one batch
- * {@link QueryEvaluator} per provider call, seeded with load options whose resource snapshot reads through
- * {@link FeatureContext#resolver()}. Every file the model reads goes through that resolver: an unsaved buffer wins over
- * disk, and the host records the read as a dependency of the running feature, so it memoises the feature's result and
- * runs it again exactly when a file the load read, an overlay or the settings change. The evaluator runs on the
- * calling thread and observes the context's cancellation; it is dropped with the load.
+ * call, so the XINI queries cannot live on the host's engine. A load therefore has a {@link QueryEngine} of its own,
+ * seeded with load options whose resource snapshot reads through {@link FeatureContext#resolver()}. Every file the
+ * model reads goes through that resolver: an unsaved buffer wins over disk, and the host records the read as a
+ * dependency of the running feature, so it memoises the feature's result and runs it again exactly when a file the load
+ * read, an overlay or the settings change. The engine runs on the calling thread and observes the context's
+ * cancellation.
  *
  * <p>Spans of the model's own source map are translated to the host's source map by {@link #hostSpan(Span)}, because
  * the host locates only spans of its own units. Both maps hold the same text of the same revision, read through the
@@ -60,8 +60,8 @@ import java.util.function.Supplier;
  * <h2>Lifetime</h2>
  * A load is valid only during the provider call whose context opened it. The context's resolver and query access end
  * with the call, and so does every use of the load. What a load computed can outlive the call: a load of
- * {@link #openShared(FeatureContext, VfsPath)} gives it back at {@link #close()}, and a later request continues with it
- * while no file it read has changed.
+ * {@link #openShared(FeatureContext, VfsPath)} gives it back at {@link #close()}, and a later request continues with
+ * it. After an edit it computes only what the edit changed.
  *
  * <h2>Thread safety</h2>
  * Not thread-safe; a load is confined to the thread of its provider call.
@@ -168,8 +168,8 @@ public final class XiniEditorLoad implements AutoCloseable {
     }
 
     /**
-     * Opens the load of a root file and continues with what an earlier request computed, if no file it read and no
-     * symbol of the settings has changed since.
+     * Opens the load of a root file and continues with what an earlier request computed, as far as no edit since then
+     * changed it.
      *
      * <p>The load equals one of {@link #open(FeatureContext, VfsPath)}. It must be closed when the provider call ends;
      * a load that is not closed only leaves nothing for the next request.
@@ -188,11 +188,11 @@ public final class XiniEditorLoad implements AutoCloseable {
     }
 
     /**
-     * Ends the use of the load and keeps what it computed for the next request, unless this one was cancelled.
+     * Ends the use of the load and keeps what it computed for the next request, also when this one was cancelled.
      */
     @Override
     public void close() {
-        if (this.cache != null && this.isLoaded() && !this.context.cancellation().isCancelled()) {
+        if (this.cache != null && this.isLoaded()) {
             this.cache.give(this.state);
         }
     }
@@ -205,7 +205,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @param <T> the type of the object
      * @param type the class that identifies the object
      * @param create creates the object
-     * @return the object, the same one for every request that continues with this load
+     * @return the object, the same one until a file of the load changes or a request is cancelled
      * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
@@ -236,12 +236,12 @@ public final class XiniEditorLoad implements AutoCloseable {
     /**
      * Returns the evaluator that holds the options and files of the load.
      *
-     * @return the batch evaluator of this provider call
+     * @return the query engine of this provider call
      * @throws IllegalStateException if the load is empty
      */
     @NotNull
-    public QueryEvaluator evaluator() {
-        final QueryEvaluator evaluator = this.state.evaluator();
+    public QueryEngine evaluator() {
+        final QueryEngine evaluator = this.state.evaluator();
         if (evaluator == null) {
             throw new IllegalStateException("the document did not resolve");
         }

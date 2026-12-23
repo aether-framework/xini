@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.lsp.analysis;
 
+import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.IdeInputs;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -32,9 +33,9 @@ import java.util.Objects;
  * Keeps the states of recent editor loads between requests.
  *
  * <p>A request takes a state out and puts it back when it ends, so no two requests share one; a second request for the
- * same file meanwhile opens its own. A state is used again only when the host still gives the answers it was built
- * from. Every host has a cache of its own, which goes with the host when the host is closed. The states are softly
- * reachable and give way when memory runs short.
+ * same file meanwhile opens its own. A state is used again after an edit too; it then computes what the edit changed. A
+ * cancelled request leaves its state to the next one. Every host has a cache of its own, which goes with the host when
+ * the host is closed. The states are softly reachable and give way when memory runs short.
  *
  * <h2>Thread safety</h2>
  * Thread-safe.
@@ -82,7 +83,7 @@ final class LoadCache {
     }
 
     /**
-     * Opens the load of a root file, from a kept state when nothing it read has changed.
+     * Opens the load of a root file, from a kept state when that can follow the changes since.
      *
      * @param context the context of the request
      * @param root the path of the root file
@@ -95,7 +96,17 @@ final class LoadCache {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(root, "root");
         final LoadState state = this.remove(root);
-        return state != null && state.attach(context) ? state : new LoadState(context, root);
+        if (state == null) {
+            return new LoadState(context, root);
+        }
+        final boolean usable;
+        try {
+            usable = state.attach(context);
+        } catch (final CancelledException cancelled) {
+            this.give(state);
+            throw cancelled;
+        }
+        return usable ? state : new LoadState(context, root);
     }
 
     /**

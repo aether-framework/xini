@@ -82,6 +82,7 @@ type de.splatgames.aether.xini.model.header.ScriptCeiling
 type de.splatgames.aether.xini.model.header.XiniHeader
 type de.splatgames.aether.xini.model.load.IncludeEdgeInfo
 type de.splatgames.aether.xini.model.load.IncludePathCheck
+type de.splatgames.aether.xini.model.load.KnownDocuments
 type de.splatgames.aether.xini.model.load.XiniDocument
 type de.splatgames.aether.xini.model.load.XiniLoadOptions
 type de.splatgames.aether.xini.model.load.XiniResolvers

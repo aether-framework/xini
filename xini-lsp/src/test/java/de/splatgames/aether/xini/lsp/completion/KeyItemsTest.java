@@ -119,7 +119,7 @@ final class KeyItemsTest {
                 .put("file:///w/deep.xini", "#xini 1\nport: u16 = 80\nlow = 1.5\npath.a = 1\n");
         final CompletionList list = complete(ROOT, "#xini 1\n#include 'base.xini'\n<|>\n", disk);
         assertThat(item(list, "port").detail()).isEqualTo("u16 in base.xini");
-        assertThat(item(list, "pass").detail()).isEqualTo("secret in base.xini");
+        assertThat(item(list, "pass").detail()).isEqualTo("secret string in base.xini");
         assertThat(item(list, "code").detail()).isEqualTo("secret string in base.xini");
         assertThat(item(list, "name").detail()).isEqualTo("required string in base.xini");
         assertThat(item(list, "calc").detail()).isEqualTo("script in base.xini");

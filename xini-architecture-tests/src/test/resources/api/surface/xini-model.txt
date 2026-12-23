@@ -724,6 +724,13 @@ experimental public enum de.splatgames.aether.xini.model.load.IncludePathCheck$R
     public static method valueOf(java.lang.String): IncludePathCheck$Rule
     public static method values(): IncludePathCheck$Rule[]
 
+experimental public final class de.splatgames.aether.xini.model.load.KnownDocuments @ApiStatus.Experimental
+    public static method create(): KnownDocuments
+    public static method create(java.util.function.Function<? super de.splatgames.aether.nodes.source.text.SourceText, de.splatgames.aether.xini.syntax.XiniParse>): KnownDocuments
+    public method find(de.splatgames.aether.xini.model.source.XiniFileImage, de.splatgames.aether.nodes.source.SourceUnit, XiniLoadOptions): @Nullable XiniDocument @ApiStatus.Internal
+    public method replace(java.util.List<XiniDocument>): void @ApiStatus.Internal
+    public method toString(): java.lang.String
+
 stable public final class de.splatgames.aether.xini.model.load.LoadLimits
     public static final field MAX_FILES_CEILING: int = 65536
     public static final field MAX_FILE_BYTES_CEILING: int = 2147483639
@@ -1083,6 +1090,7 @@ experimental public final class de.splatgames.aether.xini.model.query.XiniModelQ
     public static final field FILE_ENTRIES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.entry.FileEntries>
     public static final field FILE_TEXT: de.splatgames.aether.nodes.pipeline.query.InputDef<de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.source.XiniFileImage>
     public static final field HEADER: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.header.XiniHeader>
+    public static final field KNOWN_DOCUMENTS: de.splatgames.aether.nodes.pipeline.query.InputDef<LoadKey, de.splatgames.aether.xini.model.load.KnownDocuments>
     public static final field LOAD_OPTIONS: de.splatgames.aether.nodes.pipeline.query.InputDef<LoadKey, de.splatgames.aether.xini.model.load.XiniLoadOptions>
     public static final field LOCAL_DECLARED_TYPE: de.splatgames.aether.nodes.pipeline.query.QueryDef<LocalKeyRef, de.splatgames.aether.xini.model.entry.DeclaredType>
     public static final field MODEL_CHECK: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, java.lang.Boolean>
