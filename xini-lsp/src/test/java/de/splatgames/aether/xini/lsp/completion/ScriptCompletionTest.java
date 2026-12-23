@@ -170,6 +170,18 @@ final class ScriptCompletionTest {
     }
 
     @Test
+    @DisplayName("a function shows the signature that signature help shows")
+    void signatures() {
+        assertThat(detail("fn f() { let v = <|>; }", "half")).isEqualTo("fn half(n: int) -> int");
+        assertThat(detail("fn f() { let v = <|>; }", "clamp"))
+                .isEqualTo("fn clamp<T: ord>(x: T, lo: T, hi: T) -> T");
+        assertThat(detail("fn f(p: Point) { let v = p.<|>; }", "len")).isEqualTo("fn len(self) -> int");
+        assertThat(detail("fn f(l: List<int>) { let v = l.<|>; }", "contains"))
+                .isEqualTo("fn contains(self, x: int) -> bool");
+        assertThat(detail("fn f() { let v = Point::<|>; }", "zero")).isEqualTo("fn zero() -> Point");
+    }
+
+    @Test
     @DisplayName("a pattern in braces offers the fields that it does not name yet")
     void patternFields() {
         assertThat(body("fn f(p: Point) { let Point { x, <|> } = p; }")).containsExactly("y");
@@ -415,6 +427,19 @@ final class ScriptCompletionTest {
                         .as(sample + " with " + item.label()).isEmpty();
             }
         }
+    }
+
+    /**
+     * Reads the text beside an item.
+     *
+     * @param marked the script with the caret
+     * @param label the label of the item
+     * @return the detail of the item
+     */
+    @NotNull
+    private static String detail(@NotNull final String marked, @NotNull final String label) {
+        return complete(block(marked)).items().stream().filter(item -> item.label().equals(label))
+                .map(item -> String.valueOf(item.detail())).findFirst().orElseThrow();
     }
 
     /**

@@ -139,7 +139,7 @@ final class MemberItems {
                     final CompletionItem item = new ItemData(ItemData.Kind.MEMBER, receiver.declaration().file(),
                             receiver.declaration().name().text() + DeclaredItems.SEPARATOR + method.name()).addTo(
                             CompletionItem.of(method.name(), CompletionKind.METHOD)
-                                    .withDetail(method.signature().toString()));
+                                    .withDetail(CalleeSignatures.text(method)));
                     items.add(caret.call(item, method.name(), !method.signature().parameters().isEmpty()),
                             caret.fits(method.signature().result()));
                 }
@@ -159,7 +159,8 @@ final class MemberItems {
                 continue;
             }
             final CompletionItem item = new ItemData(ItemData.Kind.BUILT_IN, null, member.id()).addTo(
-                    CompletionItem.of(member.name(), CompletionKind.METHOD).withDetail(member.text()));
+                    CompletionItem.of(member.name(), CompletionKind.METHOD)
+                            .withDetail(CalleeSignatures.text(member, bound)));
             items.add(typed ? item : isExplicit(member) && !caret.place().isCalled()
                             ? item.withInsertText(member.name() + "<>()").withCaret(member.name().length() + 1)
                             : caret.call(item, member.name(), !member.parameters().isEmpty()),

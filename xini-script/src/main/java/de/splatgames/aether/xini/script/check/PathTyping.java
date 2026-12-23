@@ -806,7 +806,7 @@ final class PathTyping {
         final List<CheckType> fields = variant.fields().stream().map(TypeTable.Field::type).toList();
         final CaretRecorder caret = this.checker.caret();
         if (caret != null) {
-            caret.callee(span, new CaretTypes.Callee.Value(text, CheckType.functionOf(fields, node.type)));
+            caret.callee(span, new CaretTypes.Callee.Variant(item, variant.name()));
         }
         // the record that holds a field value is one level of the tree
         if (!this.checker.enter(span)) {

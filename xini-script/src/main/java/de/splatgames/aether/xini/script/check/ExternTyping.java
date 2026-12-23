@@ -133,8 +133,8 @@ final class ExternTyping {
                         .parameterTypes();
         final CaretRecorder caret = this.checker.caret();
         if (caret != null) {
-            caret.callee(span, node.item != null ? new CaretTypes.Callee.Item(node.item)
-                    : new CaretTypes.Callee.Value(path, CheckType.functionOf(parameters, node.type)));
+            caret.callee(span, node.capability != null ? new CaretTypes.Callee.Capability(node.capability)
+                    : new CaretTypes.Callee.Item(node.item));
         }
         if (node.capability == CapabilityFunction.ENV_GET && arguments.size() == 1) {
             return this.variable(node, arguments.getFirst());

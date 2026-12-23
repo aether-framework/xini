@@ -128,7 +128,9 @@ record CaretRepair(@NotNull String text, int anchor, boolean behind) {
         final boolean behind = !touched && left != null
                 && (ENDS.contains(XiniKind.of(left.kind())) || LITERALS.contains(XiniKind.of(left.kind())))
                 && after != XiniKind.IDENT && !LITERALS.contains(after)
-                && !isOnNextLine(text, left.range().end(), caret);
+                && !isOnNextLine(text, left.range().end(), caret)
+                // a comment between them may hold the caret
+                && text.substring(left.range().end(), caret).isBlank();
         if (behind || inWord || before == XiniKind.IDENT || LITERALS.contains(before)) {
             anchor = left.range().start();
             // behind a blank, what is missing is written at the caret

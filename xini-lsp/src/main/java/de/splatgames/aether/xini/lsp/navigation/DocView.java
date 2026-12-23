@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
 import de.splatgames.aether.xini.model.library.FileDocs;
@@ -84,6 +85,16 @@ final class DocView {
     @NotNull
     private static final Set<XiniKind> ITEMS = EnumSet.of(XiniKind.FN_DECL, XiniKind.STRUCT_DECL, XiniKind.ENUM_DECL,
             XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL, XiniKind.EXTERN_FN_DECL, XiniKind.EXTERN_CAPABILITY_DECL);
+
+    /**
+     * All declarations that a doc comment stands above.
+     */
+    @NotNull
+    private static final Set<XiniKind> DECLARATIONS = EnumSet.copyOf(ENTRIES);
+
+    static {
+        DECLARATIONS.addAll(ITEMS);
+    }
 
     /**
      * The load of the request.
@@ -214,6 +225,21 @@ final class DocView {
     @Nullable
     private LibraryDoc read(@NotNull final SyntaxTree tree, @NotNull final Span name,
                             @NotNull final Set<XiniKind> kinds, final boolean secret) {
+        final LibraryDoc doc = written(tree, name, kinds);
+        return doc == null ? null : this.mask(doc, secret);
+    }
+
+    /**
+     * Reads the documentation of the declaration around a name as it is written.
+     *
+     * @param tree the tree that holds the declaration
+     * @param name the span of the name
+     * @param kinds kinds of the declaration
+     * @return the documentation, or {@code null} for none
+     */
+    @Nullable
+    private static LibraryDoc written(@NotNull final SyntaxTree tree, @NotNull final Span name,
+                                      @NotNull final Set<XiniKind> kinds) {
         if (name.end() > tree.root().fullRange().end()) {
             return null;
         }
@@ -222,8 +248,24 @@ final class DocView {
         while (node != null && !kinds.contains(XiniKind.of(node.kind()))) {
             node = node.parent();
         }
-        final LibraryDoc doc = node == null ? null : FileDocs.of(node);
-        return doc == null ? null : this.mask(doc, secret);
+        return node == null ? null : FileDocs.of(node);
+    }
+
+    /**
+     * Reads the documentation of a declaration of a file or of its scripts as it is written.
+     *
+     * @param load the load that read the file
+     * @param file the file
+     * @param name the span of the declared name
+     * @return the documentation, or {@code null} for none or when the version of the file reads no documentation
+     */
+    @Nullable
+    static LibraryDoc written(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                              @NotNull final Span name) {
+        final XiniDocument document = load.graph().find(file);
+        final SyntaxTree tree = document == null || !document.options().docComments() ? null
+                : load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, new FileKey(load.key(), file)).tree();
+        return tree == null ? null : written(tree, name, DECLARATIONS);
     }
 
     /**

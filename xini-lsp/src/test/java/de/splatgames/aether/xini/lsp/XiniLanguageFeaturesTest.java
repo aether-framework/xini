@@ -54,6 +54,7 @@ final class XiniLanguageFeaturesTest {
         assertThat(features.supports(LanguageFeatures.Feature.DOCUMENT_HIGHLIGHTS)).isTrue();
         assertThat(features.supports(LanguageFeatures.Feature.FORMATTING)).isTrue();
         assertThat(features.supports(LanguageFeatures.Feature.COMPLETION)).isTrue();
+        assertThat(features.supports(LanguageFeatures.Feature.SIGNATURE_HELP)).isTrue();
     }
 
     /**

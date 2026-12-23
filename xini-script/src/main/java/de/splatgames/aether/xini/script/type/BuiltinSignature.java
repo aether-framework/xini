@@ -615,7 +615,7 @@ public final class BuiltinSignature {
          * @return the word behind the colon
          */
         @NotNull
-        String key() {
+        public String key() {
             return this.key;
         }
 

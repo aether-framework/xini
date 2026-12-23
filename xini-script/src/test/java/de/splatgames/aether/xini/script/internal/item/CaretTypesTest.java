@@ -26,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -186,13 +187,17 @@ class CaretTypesTest {
             'v = ${ add([1, 2].len(), | }'~~'null / int /  / Item#1'
             'v = ${ P::make(1, | }'~~'null / string /  / Method#1'
             'v = ${ P { x: 1, y: "" }.grown(1, | }'~~'null / string /  / Method#1'
-            'v = ${ Shape::Circle(1, | }'~~'null / string /  / Value#1'
+            'v = ${ Shape::Circle(1, | }'~~'null / string /  / Variant#1'
             'v = ${ let f = |a: int| a; f(¦ }'~~'null / int / f:fn(int) -> int / Value#0'
             'v = ${ max(1, | }'~~'null / null /  / Builtin#1'
             'v = ${ "abc".contains(| }'~~'null / string /  / Builtin#0'
-            'v = ${ self.g(| }^fn g(n: int) -> int = n'~~'null / int /  / Value#0'
+            'v = ${ self.g(| }^fn g(n: int) -> int = n'~~'null / int /  / Key#0'
             'v = ${ add(1, (| }'~~'null / int /  / Item#1'
             'v = ${ add(1 | }'~~'null / null /  / Item#0'
+            'v = ${ add(1, 2) | }'~~'null / null /  / null'
+            'v = ${ add(add(1, 2) |) }'~~'null / null /  / Item#0'
+            'v = ${ add((1) |) }'~~'null / null /  / Item#0'
+            'v = ${ add(1, 2 // a, |^) }'~~'null / null /  / null'
             'v = ${ add(1, "a|'~~'null / int /  / Item#1'
             'v = ${ add(1, "a| }'~~'null / int /  / Item#1'
             'v = ${ add(1, "a|^let k = 2; k }'~~'null / int /  / Item#1'
@@ -231,5 +236,26 @@ class CaretTypesTest {
         assertThat(types.changeable() + " / " + types.locals().stream()
                 .map(local -> local.name() + (local.assignable() ? "+" : "")).collect(Collectors.joining(" ")))
                 .isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiterString = "~~", textBlock = """
+            'v = ${ max(| }'~~'{}'
+            'v = ${ max(1, | }'~~'{T=int}'
+            'v = ${ max(1.5, |) }'~~'{T=double}'
+            'v = ${ max("a", "b|") }'~~'{T=string}'
+            'v = ${ [1, 2].contains(| }'~~'{Self=List<int>, T=int}'
+            'v = ${ [1, 2].fold("", | }'~~'{Self=List<int>, T=int, U=string}'
+            'v = ${ [1, 2].map(| }'~~'{Self=List<int>, T=int}'
+            'v = ${ let mut xs = []; xs.push(| }'~~'{}'
+            'v = ${ let mut xs = []; xs.push(|);^xs.push(P { x: 1, y: "" }); 1 }'~~'{Self=List<P>, T=P}'
+            'v = ${ "a".contains(| }'~~'{Self=string}'
+            """)
+    @DisplayName("a built-in callee knows what its type parameters stand for")
+    void bindings(@NotNull final String body, @NotNull final String expected) {
+        final CaretTypes.Call call = at(body.replace('^', '\n') + "\n").call();
+        assertThat(call).isNotNull();
+        assertThat(call.callee()).isInstanceOfSatisfying(CaretTypes.Callee.Builtin.class,
+                builtin -> assertThat(new TreeMap<>(builtin.types())).hasToString(expected));
     }
 }

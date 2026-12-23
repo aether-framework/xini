@@ -81,7 +81,7 @@ final class DeclaredItems {
                         && (!signature.isMutating() || caret.types().mutating())) {
                     final boolean asValue = caret.fits(signature.functionType());
                     final CompletionItem function = item(caret, item, written,
-                            signature.toString()).withAdditionalEdits(edits);
+                            CalleeSignatures.text(item, signature)).withAdditionalEdits(edits);
                     items.add(asValue ? function : caret.call(function, written, !signature.parameters().isEmpty())
                             .withAdditionalEdits(edits), asValue || caret.fits(signature.result()));
                 }
@@ -236,7 +236,8 @@ final class DeclaredItems {
     static void builtIn(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
                         @NotNull final BuiltinSignature signature, @NotNull final String written) {
         items.add(caret.call(new ItemData(ItemData.Kind.BUILT_IN, null, signature.id()).addTo(
-                        CompletionItem.of(written, CompletionKind.FUNCTION).withDetail(signature.text())), written,
+                        CompletionItem.of(written, CompletionKind.FUNCTION).withDetail(CalleeSignatures.text(signature, Map.of()))),
+                        written,
                 !signature.parameters().isEmpty()), caret.fits(signature, Map.of()));
     }
 
@@ -268,7 +269,7 @@ final class DeclaredItems {
         for (final CapabilityFunction function : CapabilityFunction.values()) {
             if (function.module().equals(module)) {
                 items.add(caret.call(CompletionItem.of(function.functionName(), CompletionKind.FUNCTION)
-                                .withDetail(CheckType.functionOf(function.parameterTypes(), function.result()).name()),
+                                .withDetail(CalleeSignatures.text(function)),
                         function.functionName(), !function.parameterTypes().isEmpty()), caret.fits(function.result()));
             }
         }

@@ -172,7 +172,7 @@ final class PathItems {
                 items.add(caret.call(new ItemData(ItemData.Kind.MEMBER, type.declaration().file(),
                                 type.declaration().name().text() + DeclaredItems.SEPARATOR + method.name()).addTo(
                                 CompletionItem.of(method.name(), CompletionKind.FUNCTION)
-                                        .withDetail(signature.toString())), method.name(),
+                                        .withDetail(CalleeSignatures.text(method))), method.name(),
                         !signature.parameters().isEmpty()), caret.fits(signature.result()));
             }
         }
