@@ -268,6 +268,56 @@ final class XiniCompletionTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"mode: Mode = <|>", "mode: Mode =<|>", "mode: Mode? = F<|>", "mode: M = <|>",
+            "mode: Alias = <|>", "mode: b::Mode = <|>"})
+    @DisplayName("a key of an enum offers the variants that are written bare")
+    void enumValues(@NotNull final String line) {
+        final MapFileLoader disk = new MapFileLoader().put("file:///w/b.xini",
+                "#xini 1\n#module b\n#scripts allow\nscript { pub enum Mode { Fast, Slow, Custom(int) } }\n");
+        final String head = "#xini 1\n#include 'b.xini'\nscript { use b::Mode as M; "
+                + (line.contains("Mode") && !line.contains("b::") ? "enum Mode { Fast, Slow, Custom(int) } " : "")
+                + "enum Other { X, Y } type Alias = Other; }\n";
+        assertThat(labels(ROOT, head + line + "\n", disk))
+                .isEqualTo(line.contains("Alias") ? List.of("X", "Y") : List.of("Fast", "Slow"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"flag: bool = <|>", "flag: bool =<|>", "mode: Mode = <|>"})
+    @DisplayName("the list of values opens behind the equals sign and behind a blank")
+    void valueTriggers(@NotNull final String line) {
+        final String text = "#xini 1\nscript { enum Mode { Fast, Slow } }\n" + line;
+        assertThat(XiniCompletion.TRIGGERS).contains('=', ' ');
+        assertThat(typed(text, line.endsWith(" <|>") ? ' ' : '=')).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a = <|>", "a: int = <|>", "a =<|>", "<|>", "a = 1 <|>", "[s] <|>", "#if <|>",
+            "script { let a = <|> }", "a = ${ 1 == <|> }", "# x = <|>", "flag: bool = true <|>"})
+    @DisplayName("a blank and an equals sign open no other list")
+    void noOtherList(@NotNull final String line) {
+        final char typed = line.endsWith("=<|>") ? '=' : ' ';
+        assertThat(typed("#xini 1\n" + line, typed)).isEmpty();
+    }
+
+    /**
+     * Completes as an editor does after a typed character.
+     *
+     * @param marked the text with the mark of the caret
+     * @param character the typed character
+     * @return the labels in the order of the answer
+     */
+    @NotNull
+    private static List<String> typed(@NotNull final String marked, final char character) {
+        final int offset = marked.indexOf(CARET);
+        final String text = marked.substring(0, offset) + marked.substring(offset + CARET.length());
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), new MapFileLoader())) {
+            return fixture.analysis().completion(new FilePosition(fixture.file(), offset),
+                            CompletionTrigger.character(character), Cancellation.none())
+                    .items().stream().map(CompletionItem::label).toList();
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"#if <|>", "#if FA<|>", "#if !<|>", "#if FAST && <|>", "#if (<|>", "#if defined(<|>",
             "#ifdef <|>", "#ifndef FA<|>ST", "#if FAST\n#elif <|>\n#endif"})
     @DisplayName("a condition offers the symbols in force, those of the file first")

@@ -1063,7 +1063,7 @@ final class CaretScanner {
      *
      * @param from the offset behind the equals sign
      * @param type the type as written, or an empty text
-     * @return a constant or a unit where one can stand
+     * @return a constant, a variant or a unit where one can stand
      */
     @NotNull
     private CaretContext value(final int from, @NotNull final String type) {
@@ -1088,8 +1088,11 @@ final class CaretScanner {
             if (required.startsWith(prelude)) {
                 required = required.substring(prelude.length());
             }
-            return required.equals("bool") || required.equals("boolean")
-                    ? new CaretContext.Constant(word) : this.none();
+            if (required.equals("bool") || required.equals("boolean")) {
+                return new CaretContext.Constant(word);
+            }
+            return required.isEmpty() || required.contains("<") || XiniType.builtIn(required) != null
+                    ? this.none() : new CaretContext.Variant(word, required);
         }
         for (int index = this.skipBlank(from); index < before; index++) {
             final char current = this.text.charAt(index);

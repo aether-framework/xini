@@ -289,6 +289,28 @@ sealed interface CaretContext {
     }
 
     /**
+     * The caret stands at the value of a key that names a declared type, which lists its values when it is an enum.
+     *
+     * @param word range of the word under the caret, empty between words
+     * @param type the type as written, without the mark of an optional value
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Variant(@NotNull TextRange word, @NotNull String type) implements CaretContext {
+
+        /**
+         * Rejects a missing component.
+         *
+         * @throws NullPointerException if a required component is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Variant {
+            Objects.requireNonNull(word, "word");
+            Objects.requireNonNull(type, "type");
+        }
+    }
+
+    /**
      * The caret stands in script code where a name can stand: not in a comment, in a string, in a number or in the
      * head of an item.
      *

@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -141,6 +142,55 @@ final class TypeItems {
             exported(at, module.getValue(), module.getKey() + SEPARATOR, items);
         }
         return List.copyOf(items);
+    }
+
+    /**
+     * Lists the values of a key of an enum: the variants without fields, which alone are written bare.
+     *
+     * @param at the caret in the load
+     * @param written the type as written
+     * @return the variants in the order of their declaration, empty when the name is no enum the file sees
+     */
+    @NotNull
+    static @Unmodifiable List<CompletionItem> variants(@NotNull final LoadedCaret at, @NotNull final String written) {
+        final int split = written.indexOf(SEPARATOR);
+        final AnnotationNames.Meaning meaning;
+        if (split < 0) {
+            final Map<String, AnnotationNames.Meaning> names = new TreeMap<>(
+                    at.own(XiniModelQueries.ANNOTATION_NAMES).meanings());
+            scripted(at, names);
+            meaning = names.get(written);
+        } else {
+            meaning = new AnnotationNames.Meaning(written.substring(0, split),
+                    written.substring(split + SEPARATOR.length()));
+        }
+        if (meaning == null) {
+            return List.of();
+        }
+        final String module = meaning.module();
+        ResourceId file = at.file().resource();
+        if (module != null) {
+            file = ModuleName.check(module) != null ? null : at.load().evaluator()
+                    .get(XiniModelQueries.MODULE_TABLE, at.load().key()).find(ModuleName.of(module));
+            if (file == null || !at.load().graph().sees(at.file().resource(), file)) {
+                return List.of();
+            }
+            final Type declared = types(at, file).get(meaning.name());
+            if (!file.equals(at.file().resource()) && (declared == null || !declared.isPublic())) {
+                return List.of();
+            }
+        }
+        final TypeResolver resolver = at.load().evaluator()
+                .get(XiniScriptQueries.TYPE_TABLE, at.load().key()).resolver(file);
+        List<String> variants = resolver.enumVariants(meaning.name());
+        final XiniType aliased = variants == null ? resolver.resolve(meaning.name()) : null;
+        if (aliased != null) {
+            variants = resolver.enumVariants(aliased.name());
+        }
+        return variants == null ? List.of() : variants.stream()
+                .map(variant -> CompletionItem.of(variant, CompletionKind.ENUM_MEMBER)
+                        .withDetail("variant of " + written))
+                .toList();
     }
 
     /**

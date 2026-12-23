@@ -59,13 +59,14 @@ public enum XiniCompletion implements CompletionProvider {
     INSTANCE;
 
     /**
-     * Characters after which an editor asks without being told to.
+     * Characters after which an editor asks without being told to. Behind {@code =} and a blank only the values of a
+     * key are offered.
      *
      * <p>{@code #} is none of them: it starts a comment as often as a directive, and an editor that opens a list
      * behind it takes Enter as the choice of the first item.
      */
     @NotNull
-    public static final Set<Character> TRIGGERS = Set.of('[', '.', ':', '<', '/', '\'', '"', '@');
+    public static final Set<Character> TRIGGERS = Set.of('[', '.', ':', '<', '/', '\'', '"', '@', '=', ' ');
 
     /**
      * {@inheritDoc}
@@ -87,11 +88,16 @@ public enum XiniCompletion implements CompletionProvider {
             return CompletionList.empty(offset);
         }
         final CaretContext caret = CaretContext.at(context, offset);
+        if (isValueTrigger(trigger) && !(caret instanceof CaretContext.Constant
+                || caret instanceof CaretContext.Variant)) {
+            return CompletionList.empty(offset);
+        }
         return switch (caret) {
             case final CaretContext.None none -> CompletionList.empty(none.word().start());
             case final CaretContext.DirectiveName name -> list(caret, FixedItems.directives(name));
             case final CaretContext.DirectiveArgument argument -> list(caret, FixedItems.argument(argument));
             case final CaretContext.Constant constant -> list(caret, FixedItems.constants());
+            case final CaretContext.Variant variant -> loaded(context, offset, caret);
             case final CaretContext.IncludePath path -> IncludePathItems.complete(context, offset, path);
             case final CaretContext.ScriptName name -> loaded(context, offset, caret);
             case final CaretContext.ItemModifier item -> list(caret, FixedItems.modifiers(item.written()));
@@ -102,6 +108,17 @@ public enum XiniCompletion implements CompletionProvider {
                     : loaded(context, offset, caret);
             case final CaretContext.UnitName unit -> loaded(context, offset, caret);
         };
+    }
+
+    /**
+     * Reports whether a character asks that stands in front of a value and nearly everywhere else.
+     *
+     * @param trigger why the editor asks
+     * @return whether it asks because of an equals sign or a blank
+     */
+    private static boolean isValueTrigger(@NotNull final CompletionTrigger trigger) {
+        final Character typed = trigger.character();
+        return typed != null && (typed == '=' || typed == ' ');
     }
 
     /**
@@ -172,6 +189,7 @@ public enum XiniCompletion implements CompletionProvider {
     @NotNull
     private static List<CompletionItem> items(@NotNull final CaretContext caret, @Nullable final LoadedCaret at) {
         return switch (caret) {
+            case final CaretContext.Variant variant -> at == null ? List.of() : TypeItems.variants(at, variant.type());
             case final CaretContext.Symbol symbol -> at == null ? List.of() : SymbolItems.items(at, symbol);
             case final CaretContext.SectionName section -> at == null ? List.of() : SectionItems.items(at, section);
             case final CaretContext.KeyStart key -> KeyItems.items(at, key);

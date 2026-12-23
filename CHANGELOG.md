@@ -17,6 +17,7 @@ change what is marked experimental; each such change is listed here with the ste
   those of the file and its modules included. A header offers the sections, and a key line the keys that the included
   files have in this section and your file does not set yet, with `override` where the language asks for it. Behind a
   number stand the units of the key's type. The documentation of a type or key is shown beside the list.
+  A key of a `bool` or of an enum lists its values as soon as you type `=` or the blank behind it.
 - Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
   `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
   locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
