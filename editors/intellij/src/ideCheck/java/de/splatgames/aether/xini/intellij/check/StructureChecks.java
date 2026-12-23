@@ -41,6 +41,8 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.ProperTextRange;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.lsp.api.LspClientManager;
+import com.intellij.platform.lsp.api.LspIntegrationProvider;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -70,6 +72,7 @@ final class StructureChecks {
     private static final String TEXT = """
             #xini 1.1
             #scripts allow
+            #define DEV
             [db]
             url = "x"
             #if DEV
@@ -88,8 +91,14 @@ final class StructureChecks {
                 }
 
                 fn one() -> int { double(1) }
+                fn address() -> string { root.db.url }
             }
             """;
+
+    /**
+     * The open editor of the file, once {@link #check(Project, Path)} has run.
+     */
+    private Editor structure;
 
     /**
      * Check that counts the failures.
@@ -119,7 +128,9 @@ final class StructureChecks {
         this.checkOutline(file, editor);
         this.checkCrumbs(project, editor);
         this.checkFolds(project, editor);
-        this.checkHighlights(file, editor);
+        this.checkHighlights(project, file, editor);
+        this.checkFoldsWhileTyping(project, editor);
+        this.structure = editor;
         this.checkLongFile(project, directory);
     }
 
@@ -140,7 +151,8 @@ final class StructureChecks {
             final List<String> outline = LibraryIdeCheck.read(() -> outline(model.getRoot()));
             this.check.expect("the structure view lists the functions of a script directly after opening",
                     outline.equals(List.of("structure.xini", "db", "url", "port #if DEV", "list", "script",
-                            "double(a: int)", "one()")), outline);
+                            "double(a: int)", "one()", "address()")),
+                    outline);
             caret(editor, "let x");
             final Object current = LibraryIdeCheck.read(model::getCurrentEditorElement);
             this.check.expect("the structure view marks the function around the caret", current instanceof PsiElement
@@ -234,21 +246,133 @@ final class StructureChecks {
     }
 
     /**
-     * Checks that the name at the caret is highlighted wherever it is used.
+     * Checks that the name at the caret is highlighted where it is written and read: a function, a key, a symbol of the
+     * preprocessor, and a use typed after the server has answered.
      *
+     * @param project project of the editor
      * @param file open file
      * @param editor its editor
      * @throws Exception if the IDE cannot answer
      */
-    private void checkHighlights(@NotNull final PsiFile file, @NotNull final Editor editor) throws Exception {
-        caret(editor, "double(a");
-        final Set<Integer> found = new HashSet<>();
+    private void checkHighlights(@NotNull final Project project, @NotNull final PsiFile file,
+                                 @NotNull final Editor editor) throws Exception {
+        this.expectHighlights("a function", file, editor, "double(a",
+                Set.of("write double(a", "read double(1"));
+        this.expectHighlights("a key", file, editor, "url =", Set.of("write url =", "read url }"));
+        this.expectHighlights("a symbol of the preprocessor", file, editor, "DEV\nport",
+                Set.of("write DEV\n[db]", "read DEV\nport"));
+        final int at = editor.getDocument().getText().indexOf("fn address");
+        ApplicationManager.getApplication().invokeAndWait(() ->
+                WriteCommandAction.runWriteCommandAction(project, () -> {
+                    editor.getDocument().insertString(at, "fn two() -> int { double(2) }\n    ");
+                    PsiDocumentManager.getInstance(project).commitDocument(editor.getDocument());
+                }));
+        this.expectHighlights("a function after an edit", file, editor, "double(a",
+                Set.of("write double(a", "read double(1", "read double(2"));
+    }
+
+    /**
+     * Waits until exactly the expected places are highlighted.
+     *
+     * @param what what the caret is on
+     * @param file open file
+     * @param editor its editor
+     * @param caret text in front of which the caret is put
+     * @param expected for each place {@code write} or {@code read}, a blank and the text it starts with
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectHighlights(@NotNull final String what, @NotNull final PsiFile file,
+                                  @NotNull final Editor editor, @NotNull final String caret,
+                                  @NotNull final Set<String> expected) throws Exception {
+        caret(editor, caret);
+        final String text = editor.getDocument().getText();
+        final Set<String> wanted = new HashSet<>();
+        for (final String place : expected) {
+            final int blank = place.indexOf(' ');
+            wanted.add(place.substring(0, blank) + " " + text.indexOf(place.substring(blank + 1)));
+        }
+        final Set<String> found = new HashSet<>();
         final boolean complete = LibraryIdeCheck.await(() -> {
+            found.clear();
             found.addAll(LibraryIdeCheck.read(() -> highlighted(file, editor)));
-            return found.size() == 2;
+            return found.equals(wanted);
         });
-        this.check.expect("the name at the caret is highlighted at its declaration and its use", complete
-                && found.equals(Set.of(TEXT.indexOf("double(a"), TEXT.indexOf("double(1"))), found);
+        this.check.expect("the name at the caret is highlighted: " + what, complete, found + " for " + wanted);
+    }
+
+    /**
+     * Checks that a folded function stays folded while another part of the file is typed.
+     *
+     * @param project project of the editor
+     * @param editor open file with the function {@code double} folded
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkFoldsWhileTyping(@NotNull final Project project, @NotNull final Editor editor)
+            throws Exception {
+        for (final String typed : List.of("k", "e", "y", " = 1", "\n")) {
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                WriteCommandAction.runWriteCommandAction(project, () -> {
+                    final int list = editor.getDocument().getText().indexOf("list = [");
+                    editor.getDocument().insertString(list, typed);
+                    PsiDocumentManager.getInstance(project).commitDocument(editor.getDocument());
+                });
+                CodeFoldingManager.getInstance(project).updateFoldRegions(editor);
+            });
+        }
+        final List<Boolean> hidden = LibraryIdeCheck.read(() -> {
+            final String text = editor.getDocument().getText();
+            return List.of(editor.getFoldingModel().isOffsetCollapsed(text.indexOf("fn double")),
+                    editor.getFoldingModel().isOffsetCollapsed(text.indexOf("let x")));
+        });
+        this.check.expect("a folded function stays folded while the file is typed",
+                hidden.equals(List.of(false, true)), hidden);
+    }
+
+    /**
+     * Stops the language server and checks that structure, breadcrumbs and folds still follow the text, and that
+     * nothing is highlighted. The server of the project stays stopped.
+     *
+     * @param project project of the file that {@link #check(Project, Path)} opened
+     * @throws Exception if the IDE cannot answer
+     */
+    void checkWithoutServer(@NotNull final Project project) throws Exception {
+        final Editor editor = this.structure;
+        final LspClientManager manager = LspClientManager.getInstance(project);
+        final Class<? extends LspIntegrationProvider> provider = LibraryIdeCheck.provider();
+        ApplicationManager.getApplication().invokeAndWait(() -> manager.stopClients(provider));
+        this.check.expect("the language server is stopped", LibraryIdeCheck.await(() ->
+                manager.getClients(provider).stream().noneMatch(client ->
+                        "Running".equals(client.getState().toString()))), manager.getClients(provider));
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            WriteCommandAction.runWriteCommandAction(project, () -> {
+                editor.getDocument().insertString(editor.getDocument().getText().indexOf("list = ["), "late = {\n}\n");
+                PsiDocumentManager.getInstance(project).commitDocument(editor.getDocument());
+            });
+            CodeFoldingManager.getInstance(project).updateFoldRegions(editor);
+        });
+        final PsiFile file = fileOf(project, editor);
+        final List<String> outline = outlineOf(file, editor);
+        this.check.expect("without the server the structure view follows the text", outline.contains("late"),
+                outline);
+        final int late = editor.getDocument().getText().indexOf("{\n}\n");
+        this.check.expect("without the server a new part folds", LibraryIdeCheck.await(() -> LibraryIdeCheck.read(
+                () -> folds(editor).stream().anyMatch((@NotNull final String fold) -> fold.startsWith(late + "..")))),
+                LibraryIdeCheck.read(() -> folds(editor)));
+        final VirtualFile virtual = file.getVirtualFile();
+        final List<String> crumbs = LibraryIdeCheck.read(() -> {
+            final List<String> texts = new ArrayList<>();
+            for (final Crumb crumb : FileBreadcrumbsCollector.findBreadcrumbsCollector(project, virtual)
+                    .computeCrumbs(virtual, editor.getDocument(),
+                            editor.getDocument().getText().indexOf("let x"), true)) {
+                texts.add(crumb.getText());
+            }
+            return texts;
+        });
+        this.check.expect("without the server the breadcrumbs name the function",
+                crumbs.equals(List.of("db", "script", "double(a: int)")), crumbs);
+        caret(editor, "double(a");
+        final List<String> found = LibraryIdeCheck.read(() -> highlighted(file, editor));
+        this.check.expect("without the server nothing is highlighted", found.isEmpty(), found);
     }
 
     /**
@@ -405,19 +529,22 @@ final class StructureChecks {
      *
      * @param file open file
      * @param editor its editor
-     * @return the offsets of the highlighted names, empty while the server has not answered
+     * @return for each highlighted name {@code read} or {@code write}, a blank and its offset; empty while the server
+     *         has not answered
      */
     @NotNull
-    private static List<Integer> highlighted(@NotNull final PsiFile file, @NotNull final Editor editor) {
+    private static List<String> highlighted(@NotNull final PsiFile file, @NotNull final Editor editor) {
         final HighlightUsagesHandlerBase<PsiElement> handler = HighlightUsagesHandler.createCustomHandler(
                 editor, file, ProperTextRange.create(file.getTextRange()));
         if (handler == null) {
             return List.of();
         }
         handler.computeUsages(handler.getTargets());
-        final List<TextRange> ranges = new ArrayList<>(handler.getReadUsages());
-        ranges.addAll(handler.getWriteUsages());
-        return ranges.stream().map(TextRange::getStartOffset).toList();
+        final List<String> found = new ArrayList<>();
+        handler.getReadUsages().forEach((@NotNull final TextRange range) -> found.add("read " + range.getStartOffset()));
+        handler.getWriteUsages().forEach((@NotNull final TextRange range) ->
+                found.add("write " + range.getStartOffset()));
+        return found;
     }
 
     /**
