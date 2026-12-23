@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
@@ -900,8 +901,9 @@ final class PathTyping {
         }
         if (module == null || this.environment.scopes().module(this.environment.file(), module) == null) {
             this.reports.moduleNotVisible(qualifierSpan, qualifier.size() == 1 ? ModuleHints.TYPE_OR_MODULE
-                    : ModuleHints.MODULE, moduleText, this.reports.showsHelp() ? this.ownerHelp(qualifier.size() == 1
-                    ? first : null, moduleText, names, position, this.isFunctionWanted(expected)) : null);
+                    : ModuleHints.MODULE, moduleText, this.reports.showsHelp() ? this.ownerHelp(qualifierSpan,
+                    qualifier.size() == 1 ? first : null, moduleText, names, position,
+                    this.isFunctionWanted(expected)) : null);
             return null;
         }
         final SyntaxToken token = names.getFirst();
@@ -995,9 +997,8 @@ final class PathTyping {
             return null;
         }
         if (PreludeNames.minorOf(name) == PreludeNames.ABSENT) {
-            final String near = PreludeNames.closest(name, minor);
             this.reports.nameNotFound(token.span(), name, PreludeNames.SCOPE,
-                    near == null ? null : NearNames.question(near));
+                    NearNames.closest(token.span(), name, PreludeNames.values(minor)));
             return null;
         }
         return name;
@@ -1122,7 +1123,7 @@ final class PathTyping {
                     member -> member.equals(this.preludeName(member))));
         } else {
             this.reports.nameNotFound(span, name, "module `" + module + "`",
-                    this.help.exported(name, position, missing.suggestions(), Objects.requireNonNull(
+                    this.help.exported(name, span, position, missing.suggestions(), Objects.requireNonNull(
                             this.environment.scopes().module(this.environment.file(), module), "module"),
                             this.isFunctionWanted(expected)));
         }
@@ -1256,7 +1257,8 @@ final class PathTyping {
         }
         if (enumType != null || types.struct(owner) != null) {
             this.reports.noMember(token.span(), name, owner.name().text(),
-                    this.reports.showsHelp() ? NearNames.help(name, this.members(owner, enumType, position)) : null);
+                    this.reports.showsHelp()
+                            ? NearNames.closest(token.span(), name, this.members(owner, enumType, position)) : null);
         }
         return null;
     }
@@ -1320,15 +1322,16 @@ final class PathTyping {
      *
      * <p>A type or a module is only offered when it has the name behind it.
      *
+     * @param span the span of the part
      * @param type the normalised part when it can be a type, else {@code null}
      * @param written the part as written
      * @param names the names behind it, at least one
      * @param position what the place of the path needs
      * @param functionWanted whether the place expects a function
-     * @return the help, or {@code null} when an import with its own error was to bring the name
+     * @return the help and the changes, or {@code null} when an import with its own error was to bring the name
      */
     @Nullable
-    private String ownerHelp(@Nullable final String type, @NotNull final String written,
+    private Repair ownerHelp(@NotNull final Span span, @Nullable final String type, @NotNull final String written,
                              @NotNull final List<SyntaxToken> names, @NotNull final NamePosition position,
                              final boolean functionWanted) {
         final ScriptScopes visible = this.environment.scopes();
@@ -1342,10 +1345,10 @@ final class PathTyping {
             final String imported = ModuleHints.importOf(visible, file, new ModuleHints.Need(type, XiniNamespace.TYPE,
                     item -> this.hasMember(item, name, position)));
             if (imported != null) {
-                return ModuleHints.importHelp(imported);
+                return new Repair(ModuleHints.importHelp(imported));
             }
         }
-        final String module = ModuleHints.module(visible, file, written, names.size() == 1
+        final List<String> modules = ModuleHints.modules(visible, file, written, names.size() == 1
                 ? this.help.need(name, position, functionWanted)
                 : new ModuleHints.Need(name, XiniNamespace.TYPE, item -> names.size() == 2 && this.hasMember(item,
                         ScriptIdentifiers.normalize(names.get(1).text()), position)));
@@ -1367,13 +1370,11 @@ final class PathTyping {
                 }
             }
         }
-        if (module != null && module.endsWith("." + written)) {
-            return ModuleHints.moduleHelp(module);
+        if (!modules.isEmpty() && modules.getFirst().endsWith("." + written)) {
+            return ModuleHints.moduleRepair(span, modules);
         }
-        if (module != null) {
-            candidates.addFirst(module);
-        }
-        return ModuleHints.moduleHelp(NearNames.closest(written, candidates));
+        candidates.addAll(0, modules);
+        return ModuleHints.moduleRepair(span, NearNames.nearest(written, candidates));
     }
 
     /**

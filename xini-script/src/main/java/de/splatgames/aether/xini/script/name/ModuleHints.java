@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.name;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.scope.Scope;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -97,20 +98,20 @@ public final class ModuleHints {
     }
 
     /**
-     * Finds the module that a wrong module name was meant to be.
+     * Finds the modules that a wrong module name can have meant.
      *
-     * <p>A module whose last part is the written name wins; otherwise the closest name does.
+     * <p>Modules whose last part is the written name win; otherwise the closest names do.
      *
      * @param scopes scopes of the load
      * @param file the file that wrote the name
      * @param written the module name as written
      * @param need the name that the module has to export, and what it has to be
-     * @return the module name, or {@code null} when no module comes close
+     * @return the module names, equally likely; empty when no module comes close
      * @throws NullPointerException if an argument is {@code null}
      */
-    @Nullable
-    public static String module(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
-                                @NotNull final String written, @NotNull final Need need) {
+    @NotNull
+    public static List<String> modules(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                                       @NotNull final String written, @NotNull final Need need) {
         Objects.requireNonNull(written, "written");
         Objects.requireNonNull(need, "need");
         final Map<String, ModuleName> near = new TreeMap<>();
@@ -120,12 +121,8 @@ public final class ModuleHints {
                 near.put(text, module);
             }
         }
-        for (final String text : near.keySet()) {
-            if (text.endsWith("." + written)) {
-                return text;
-            }
-        }
-        return NearNames.closest(written, near.keySet());
+        final List<String> ending = near.keySet().stream().filter(text -> text.endsWith("." + written)).toList();
+        return ending.isEmpty() ? NearNames.nearest(written, near.keySet()) : ending;
     }
 
     /**
@@ -141,14 +138,16 @@ public final class ModuleHints {
     }
 
     /**
-     * Writes the help for a module name that means nothing.
+     * Offers names in place of a module name that means nothing.
      *
-     * @param module the module that was meant, or {@code null} when it is not known
-     * @return the question, or where module names come from
+     * @param span the span of the module name
+     * @param modules the names that can be meant, equally likely
+     * @return the question and the changes of the name, or only where module names come from
      */
     @NotNull
-    public static String moduleHelp(@Nullable final String module) {
-        return module == null ? ORIGIN : NearNames.question(module);
+    public static Repair moduleRepair(@NotNull final Span span, @NotNull final List<String> modules) {
+        final Repair repair = NearNames.repair(span, modules);
+        return repair == null ? new Repair(ORIGIN) : repair;
     }
 
     /**

@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.check;
 
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
@@ -24,9 +25,11 @@ import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
@@ -144,10 +147,10 @@ final class NameHelp {
      * @param items the items and symbols of the file with a similar name, the closest ones first
      * @param functionWanted whether the place expects a function, so that the name of one can stand for a value
      * @param library whether a name of the library has its own meaning in the file
-     * @return the help, or {@code null} when nothing would be correct
+     * @return the help and the change, or {@code null} when nothing would be correct
      */
     @Nullable
-    String plain(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition wanted,
+    Repair plain(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition wanted,
                  @NotNull final List<XiniSymbol> items, final boolean functionWanted,
                  @NotNull final Predicate<String> library) {
         if (!this.reports.showsHelp()) {
@@ -155,12 +158,15 @@ final class NameHelp {
         }
         final NamePosition position = span.equals(this.assignedPart) ? NamePosition.ASSIGN : wanted;
         if (position == NamePosition.VALUE && (name.equals("null") || name.equals("nil"))) {
-            return "the empty value is `None`";
+            return new Repair("the empty value is `None`",
+                    TextFixes.certain("Change to `None`", TextEdit.replace(span, "None")));
         }
         final String key = this.environment.configuration().reads().keyNamedAt(span);
         if (key != null) {
-            return position == NamePosition.ASSIGN ? "a key is written with its section: `" + key + "`"
-                    : "a key is read with its section: `" + key + "`";
+            final boolean written = position == NamePosition.ASSIGN;
+            return new Repair("a key is " + (written ? "written" : "read") + " with its section: `" + key + "`",
+                    TextFixes.likely((written ? "Write" : "Read") + " the key as `" + key + "`",
+                            TextEdit.replace(span, key)));
         }
         if (this.environment.scopes().isRejectedImport(this.environment.file(), name)) {
             return null;
@@ -168,9 +174,9 @@ final class NameHelp {
         final String imported = ModuleHints.importOf(this.environment.scopes(), this.environment.file(),
                 this.need(name, position, functionWanted));
         if (imported != null) {
-            return ModuleHints.importHelp(imported);
+            return new Repair(ModuleHints.importHelp(imported));
         }
-        return this.near(name, position, this.all(items, this.environment.scopes()
+        return this.near(span, name, position, this.all(items, this.environment.scopes()
                 .fileScope(this.environment.file()).visible(position.namespace()), position, functionWanted), library);
     }
 
@@ -178,20 +184,21 @@ final class NameHelp {
      * Finds the help for a name that a module does not have.
      *
      * @param name the normalised name
+     * @param span the span of the name
      * @param position what the place of the name needs
      * @param items the exported items of the module with a similar name, the closest ones first
      * @param module the file of the module
      * @param functionWanted whether the place expects a function
-     * @return the help, or {@code null} when nothing would be correct
+     * @return the help and the change, or {@code null} when nothing would be correct
      */
     @Nullable
-    String exported(@NotNull final String name, @NotNull final NamePosition position,
+    Repair exported(@NotNull final String name, @NotNull final Span span, @NotNull final NamePosition position,
                     @NotNull final List<XiniSymbol> items, @NotNull final ResourceId module,
                     final boolean functionWanted) {
         if (!this.reports.showsHelp()) {
             return null;
         }
-        return NearNames.help(name, this.all(items, this.environment.scopes().exports(module).stream()
+        return NearNames.closest(span, name, this.all(items, this.environment.scopes().exports(module).stream()
                         .filter(item -> item.namespace().equals(position.namespace())).toList(), position,
                 functionWanted).stream().filter(item -> this.accepts(item, position))
                 .filter(item -> this.fitsValue(item, position, functionWanted))
@@ -253,14 +260,15 @@ final class NameHelp {
     /**
      * Finds the closest visible name that would be correct.
      *
+     * @param span the span of the name
      * @param name the normalised name
      * @param position what the place of the name needs
      * @param items the items and symbols of the file with a similar name, the closest ones first
      * @param library whether a name of the library has its own meaning in the file
-     * @return the help, or {@code null}
+     * @return the help and the change, or {@code null}
      */
     @Nullable
-    private String near(@NotNull final String name, @NotNull final NamePosition position,
+    private Repair near(@NotNull final Span span, @NotNull final String name, @NotNull final NamePosition position,
                         @NotNull final List<XiniSymbol> items, @NotNull final Predicate<String> library) {
         final Set<String> candidates = new LinkedHashSet<>();
         final Set<String> hidden = new HashSet<>();
@@ -284,20 +292,21 @@ final class NameHelp {
             }
         }
         all.addAll(candidates);
-        final String found = NearNames.closest(name, all);
-        if (found == null) {
+        final List<String> nearest = NearNames.nearest(name, all);
+        final List<String> usable = nearest.stream().filter(found -> {
+            final LocalScopes.Binding local = this.scopes.find(found);
+            return local != null ? this.accepts(local, position) : !languages.contains(found) || library.test(found);
+        }).toList();
+        if (usable.isEmpty() || !usable.getFirst().equals(nearest.getFirst())) {
             return null;
         }
-        final LocalScopes.Binding local = this.scopes.find(found);
-        if (local != null) {
-            if (!this.accepts(local, position)) {
-                return null;
+        for (final String found : usable) {
+            final LocalScopes.Binding local = this.scopes.find(found);
+            if (local != null) {
+                local.read();
             }
-            local.read();
-        } else if (languages.contains(found) && !library.test(found)) {
-            return null;
         }
-        return NearNames.question(found);
+        return NearNames.repair(span, usable);
     }
 
     /**

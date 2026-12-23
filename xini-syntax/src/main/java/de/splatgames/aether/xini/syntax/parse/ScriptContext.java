@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
@@ -492,6 +493,20 @@ final class ScriptContext {
      * @throws IllegalStateException if no region is active
      */
     void expected(@NotNull final String expected, @Nullable final String help) {
+        this.expected(expected, help, null);
+    }
+
+    /**
+     * Reports a fixed expected-syntax mismatch that one change repairs.
+     *
+     * @param expected fixed description of the required construct
+     * @param help optional repair guidance
+     * @param fix the change that the guidance describes, or {@code null}
+     * @throws NullPointerException if {@code expected} is {@code null}
+     * @throws IllegalStateException if no region is active
+     */
+    @SuppressWarnings("CheckReturnValue")
+    void expected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
         Objects.requireNonNull(expected, "expected");
         this.requireActive();
         if (this.flagged() || this.line.truncatedAtBoundary()) {
@@ -503,7 +518,13 @@ final class ScriptContext {
                         XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
                                 Arg.text("expected", expected), Arg.text("found", found)))
                 .label(Label.primary(ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex())));
-        this.report(help == null ? builder.build() : builder.help(help).build());
+        if (help != null) {
+            builder.help(help);
+        }
+        if (fix != null) {
+            builder.suggest(fix);
+        }
+        this.report(builder.build());
     }
 
     /**

@@ -453,6 +453,13 @@ tokens of input and output are equal apart from the formatter's own rewrites: in
 every `#feature`, `#preview` and `#unsafe` line byte for byte. The `*.formatted.corpus` files map one input to its
 formatted text under the default options and run the same checks.
 
+`tooling/fixes/<case>/` holds the mistake in `input.xini`, with the files it includes beside it. Each diagnostic may
+carry changes that repair it: kind `fixes` lists them by position as `code certain|likely title`, `expected/<file>` is a
+file after the first change of every diagnostic, and kind `values` lists the keys of the repaired files with their
+values, scripts included. `certain` is a change that a tool may apply without a question; a similar name never is. Every
+change is also applied on its own and has to remove its mistake, add none and keep the value of every other key. The
+runner repeats each case with CRLF line ends, with a byte order mark and inside an included file.
+
 The runner lists a known defect by `<subgroup>/<case>/<kind>`: its expectation states the rule, and it passes only
 while the implementation still deviates from it. Formatting every UTF-8 input of the whole corpus must keep the
 values, types, secret flags and model-check diagnostics of the reloaded file; the inputs the formatter refuses are an

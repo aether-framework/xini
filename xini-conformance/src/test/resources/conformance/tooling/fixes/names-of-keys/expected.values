@@ -1,0 +1,8 @@
+top = 1
+server.slots = 4
+server.a = 16
+server.b = 2
+server.c = 10
+server.d = 4 slots
+server.pool.slots = 9
+server.pool.e = 9

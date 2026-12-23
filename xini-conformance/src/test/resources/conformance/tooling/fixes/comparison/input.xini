@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+a = ${ let b = true; if b = true { 1 } else { 2 } }
+b = ${ let mut n = 1; while n=1 { n += 1; } n }

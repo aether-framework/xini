@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.syntax.parse;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.parse.CompletedMarker;
 import de.splatgames.aether.nodes.parse.Marker;
@@ -25,6 +26,7 @@ import de.splatgames.aether.nodes.parse.NestingScope;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
@@ -762,7 +764,12 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.block();
             return;
         }
-        this.context.expected("a block", this.assignsInCondition(condition) ? "compare with `==`" : null);
+        if (this.assignsInCondition(condition)) {
+            this.context.expected("a block", "compare with `==`", TextFixes.certain("Compare with `==`",
+                    TextEdit.replace(this.context.span(this.parser().currentIndex()), "==")));
+        } else {
+            this.context.expected("a block", null);
+        }
         this.complete(this.open(), XiniKind.ERROR);
     }
 

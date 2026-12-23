@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+script {
+    struct Pt { width: int, height: int }
+}
+a = ${ Pt { width: 1, height: 2 }.width }
+b = ${ let widht = 3; Pt { height: 2, width: widht }.width }
+c = ${ Pt { width: 4, height: 2 }.width }
+d = ${ let width = 5; Pt { width, height: 3 }.width }
+e = ${ let p = Pt { width: 6, height: 3 }; match p { Pt { width: w, height: _ } => w } }

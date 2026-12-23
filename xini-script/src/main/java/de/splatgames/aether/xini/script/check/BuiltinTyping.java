@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
@@ -370,13 +371,14 @@ final class BuiltinTyping {
     void reportMissing(@NotNull final SyntaxToken token, @NotNull final String name, @NotNull final Draft receiver,
                        @NotNull final CheckType type) {
         final BuiltinSignature newer = SIGNATURES.member(type, name, Integer.MAX_VALUE);
-        final String help;
+        final Repair repair;
         if (newer != null) {
-            help = "raise the header to `#xini 1." + newer.minor() + "`";
+            repair = new Repair("raise the header to `#xini 1." + newer.minor() + "`");
         } else {
-            help = this.reports.showsHelp() ? NearNames.help(name, this.methods(receiver, type)) : null;
+            repair = this.reports.showsHelp() ? NearNames.closest(token.span(), name, this.methods(receiver, type))
+                    : null;
         }
-        this.reports.noMember(token.span(), name, this.inference.show(type), help);
+        this.reports.noMember(token.span(), name, this.inference.show(type), repair);
     }
 
     /**
@@ -848,7 +850,8 @@ final class BuiltinTyping {
             this.reports.wrongKind(token.span(), "value", "method", name);
         } else {
             this.reports.noMember(token.span(), name, typeName,
-                    type == null || !this.reports.showsHelp() ? null : NearNames.help(name, constants(type)));
+                    type == null || !this.reports.showsHelp() ? null
+                            : NearNames.closest(token.span(), name, constants(type)));
         }
         return null;
     }

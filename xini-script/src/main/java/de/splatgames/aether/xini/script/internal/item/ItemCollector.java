@@ -694,7 +694,7 @@ public final class ItemCollector {
                             XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.text("what", ModuleHints.MODULE),
                                     Arg.code("module", module)))
                     .primary(span, null)
-                    .help(ModuleHints.moduleHelp(null))
+                    .help(ModuleHints.ORIGIN)
                     .build());
         }
     }

@@ -184,7 +184,7 @@ final class ExternTyping {
      */
     private void unknownFunction(@NotNull final String module, @NotNull final String name, @NotNull final Span span) {
         this.reports.nameNotFound(span, CheckReports.bounded(name), "module `" + module + "`",
-                this.reports.showsHelp() ? NearNames.help(name, Arrays.stream(CapabilityFunction.values())
+                this.reports.showsHelp() ? NearNames.closest(span, name, Arrays.stream(CapabilityFunction.values())
                         .filter(function -> function.module().equals(module))
                         .map(CapabilityFunction::functionName).toList()) : null);
     }
