@@ -255,7 +255,7 @@ message.
 
 | Editor | What you need | Guide |
 |---|---|---|
-| **IntelliJ IDEA** 2026.2 or later | `xini-intellij-0.1.1.zip` | [Edit XINI in IntelliJ IDEA](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) |
+| **IntelliJ IDEA** 2026.2 or later | [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini) or `xini-intellij-0.1.1.zip` | [Edit XINI in IntelliJ IDEA](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) |
 | **VS Code** 1.91 or later | `xini-0.1.1.vsix` | [Edit XINI in VS Code](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html) |
 | Any editor with a language client | `xini-lsp-0.1.1-all.jar` | [Connect an editor](https://docs.splatgames.de/user/aether/xini/connect-an-editor-to-the-language-server.html) |
 

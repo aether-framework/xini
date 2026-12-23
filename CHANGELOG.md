@@ -12,6 +12,7 @@ change what is marked experimental; each such change is listed here with the ste
 
 🖊️ **Editors**
 
+- The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE installs and updates it.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.
