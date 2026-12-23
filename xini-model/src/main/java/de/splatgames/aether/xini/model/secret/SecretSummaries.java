@@ -65,11 +65,11 @@ import java.util.Set;
  * or a script left open takes the modifiers after it into its own text, and the closing quote of a later secret can
  * end that literal, so that the secret value stands in the open and no {@code secret} token is left. For the same
  * reason the place of a word on its line does not decide. Letters are compared without case and in their compatibility
- * form, so full-width letters count as well. Only letters, digits, punctuation, symbols and the plain white space of a
- * line are seen; every other character, such as a control or format character, a space of another width or the
- * replacement character of a broken byte, neither joins nor parts words for certain: the word around it, the pieces
- * between two of them and each run of pieces as long as the modifier count. A UTF-16 file read as UTF-8 is covered by
- * this. The words {@code secure}, {@code secured} and {@code socket} count for nothing: they are ordinary words of
+ * form, so full-width letters count as well. Letters, digits, punctuation, symbols and every space that has a width
+ * are seen, so a no-break space parts two words as a plain space does; every other character, such as a control or
+ * format character or the replacement character of a broken byte, neither joins nor parts words for certain: the word
+ * around it, the pieces between two of them and each run of pieces as long as the modifier count. A UTF-16 file read
+ * as UTF-8 is covered by this. The words {@code secure}, {@code secured} and {@code socket} count for nothing: they are ordinary words of
  * configuration files and no plausible misspelling. Other ordinary words that are as close, such as {@code regret} or
  * {@code secrecy}, and a file that mentions {@code secret} only in a comment get summaries too; that is accepted,
  * because a summary too many costs a message and a message too many costs a secret. A close word decides nothing else:
@@ -327,28 +327,27 @@ public final class SecretSummaries {
     /**
      * Returns whether a reader does not see a character, so that it may stand inside a word or between two.
      *
-     * <p>Seen are the letters, digits and other numbers, punctuation and symbols, and the plain white space of a line:
-     * space, tab, line feed and carriage return. Every other character is unseen, whether it is a control or format
-     * character, a combining mark, a space of another width, a line separator, or one that no font has to show as it
-     * is unassigned or private. A few letters and symbols are blank by design, which their category does not tell: the
-     * Hangul fillers, the empty Braille pattern, the empty musical note head and the replacement character of a broken
-     * byte.
+     * <p>Seen are the letters, digits and other numbers, punctuation and symbols, every space that has a width, and
+     * tab, line feed and carriage return. Every other character is unseen, whether it is a control or format
+     * character, a combining mark, a line or paragraph separator, or one that no font has to show as it is unassigned
+     * or private. A few letters and symbols are blank by design, which their category does not tell: the Hangul
+     * fillers, the empty Braille pattern, the empty musical note head, the object replacement character and the
+     * replacement character of a broken byte.
      *
      * @param codePoint the character
      * @return whether the character is unseen
      * @since 0.1.1
      */
     private static boolean isUnseen(final int codePoint) {
-        if (codePoint == ' ' || codePoint == '\t' || codePoint == '\n' || codePoint == '\r') {
+        if (codePoint == '\t' || codePoint == '\n' || codePoint == '\r') {
             return false;
         }
         return switch (Character.getType(codePoint)) {
             case Character.CONTROL, Character.FORMAT, Character.UNASSIGNED, Character.PRIVATE_USE,
-                 Character.SURROGATE, Character.SPACE_SEPARATOR, Character.LINE_SEPARATOR,
-                 Character.PARAGRAPH_SEPARATOR,
+                 Character.SURROGATE, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR,
                  Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK -> true;
             default -> codePoint == 0x115F || codePoint == 0x1160 || codePoint == 0x2800 || codePoint == 0x3164
-                    || codePoint == 0xFFA0 || codePoint == 0xFFFD || codePoint == 0x1D159;
+                    || codePoint == 0xFFA0 || codePoint == 0xFFFC || codePoint == 0xFFFD || codePoint == 0x1D159;
         };
     }
 
