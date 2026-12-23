@@ -29,7 +29,6 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
@@ -92,7 +91,7 @@ public final class ModuleHints {
     @Nullable
     public static Repair importOf(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
                                   @NotNull final Span span, @NotNull final Need need,
-                                  @NotNull final Supplier<Optional<UseSite>> site,
+                                  @NotNull final Supplier<List<UseSite>> site,
                                   @NotNull final Supplier<List<String>> locals) {
         Objects.requireNonNull(need, "need");
         if (scopes.isRejectedImport(file, need.name())) {
@@ -111,8 +110,8 @@ public final class ModuleHints {
         final boolean certain = paths.size() == 1 && !hasSimilar(scopes, file, need, locals.get());
         final String second = paths.size() > 1 ? " or `use " + paths.getLast() + ";`" : "";
         return new Repair("add `use " + paths.getFirst() + ";`" + second + " to a `script { }` block",
-                site.get().map(found -> paths.stream()
-                        .map(path -> found.add(span.unit(), path, certain)).toList()).orElse(List.of()));
+                site.get().stream().flatMap(found -> paths.stream()
+                        .map(path -> found.add(span.unit(), path, certain))).toList());
     }
 
     /**

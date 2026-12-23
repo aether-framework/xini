@@ -212,6 +212,7 @@ public final class TextFixes {
      *
      * @param title the title
      * @return the title, or its start and an ellipsis
+     * @throws NullPointerException if {@code title} is {@code null}
      */
     @NotNull
     private static String bounded(@NotNull final String title) {

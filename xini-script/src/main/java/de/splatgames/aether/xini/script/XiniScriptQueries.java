@@ -47,7 +47,7 @@ import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Optional;
+import java.util.List;
 
 /**
  * Defines the incremental queries that discover script declarations, names, and types, and that check the
@@ -108,14 +108,15 @@ public final class XiniScriptQueries {
             QueryDef.of("xini.script.typeTable", ScriptProviders::typeTable);
 
     /**
-     * Where a file takes another {@code use} line, empty for a file that runs no script or has a mistake in its header.
+     * The one place where a file takes another {@code use} line, empty for a file that runs no script or has a mistake
+     * in its header.
      *
      * <p>Only a report about a name that an import would bring asks for it, so a file without one never computes it.
      *
      * @since 0.2.0
      */
     @NotNull
-    public static final QueryDef<FileKey, Optional<UseSite>> USE_SITE =
+    public static final QueryDef<FileKey, List<UseSite>> USE_SITE =
             QueryDef.of("xini.script.useSite", UseSites::find);
 
     /**

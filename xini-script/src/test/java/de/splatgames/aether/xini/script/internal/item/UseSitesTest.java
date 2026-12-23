@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Timeout;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -95,7 +94,7 @@ class UseSitesTest {
      * @return the place
      */
     @NotNull
-    private static Optional<UseSite> site(@NotNull final String text) {
+    private static List<UseSite> site(@NotNull final String text) {
         final KeyLoads loads = KeyLoads.files("root.xini", text);
         return loads.load().evaluator().get(XiniScriptQueries.USE_SITE, loads.file("root.xini"));
     }

@@ -36,7 +36,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Finds the place where a file takes another {@code use} line.
@@ -77,33 +76,33 @@ public final class UseSites {
      *
      * @param context the active query context
      * @param key the file
-     * @return the place, empty for a file that runs no script or has a mistake in its header
+     * @return the one place, empty for a file that runs no script or has a mistake in its header
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    public static Optional<UseSite> find(@NotNull final QueryContext context, @NotNull final FileKey key) {
+    public static List<UseSite> find(@NotNull final QueryContext context, @NotNull final FileKey key) {
         final ScriptSyntax syntax = Objects.requireNonNull(context, "context").get(XiniScriptQueries.SCRIPT_SYNTAX,
                 Objects.requireNonNull(key, "key"));
         if (syntax.tree() == null) {
-            return Optional.empty();
+            return List.of();
         }
         final SyntaxNode root = syntax.tree().root();
         final SyntaxNode header = root.child(XiniKind.HEADER.kind());
         if (header == null || isBroken(header.range().end(), syntax)) {
-            return Optional.empty();
+            return List.of();
         }
         final String text = syntax.document().text();
         for (final SyntaxNode block : ScriptBlockWalk.activeBlocks(root,
                 context.get(XiniModelQueries.ACTIVE_ITEMS, key), context.cancellation())) {
             final SyntaxToken brace = block.token(XiniKind.L_BRACE.kind());
             if (brace != null && !isConditional(block)) {
-                return Optional.of(inBlock(block, brace, text, context.cancellation()));
+                return List.of(inBlock(block, brace, text, context.cancellation()));
             }
         }
         final SyntaxNode last = lastHeaderLine(root, header, context.cancellation());
-        return last == null || isBroken(last.range().end(), syntax) ? Optional.empty()
-                : Optional.of(behind(last, text, context.cancellation()));
+        return last == null || isBroken(last.range().end(), syntax) ? List.of()
+                : List.of(behind(last, text, context.cancellation()));
     }
 
     /**
