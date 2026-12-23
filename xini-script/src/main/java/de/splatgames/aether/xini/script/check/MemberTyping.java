@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
@@ -503,13 +504,22 @@ final class MemberTyping {
         if (root == null || local == null) {
             return this.notPlace(root, place, valueView, span);
         }
-        final boolean writable = this.isWritable(local, place.syntax().span());
+        final boolean lacksMut = this.lacksMut(local);
+        if (lacksMut) {
+            this.inference.poison(local.type());
+        }
+        final boolean writable = !lacksMut && this.isWritable(local, place.syntax().span());
         final Draft node = Draft.of(Draft.Kind.UPDATE, span, CheckType.UNIT);
         node.local = local.id();
         node.binary = operator;
+        final List<Diagnostic> outer = lacksMut ? this.reports.hold() : null;
         final CheckType type = this.path(node, local, links.reversed());
         if (type == null || !writable) {
             final Draft value = this.checker.infer(valueView);
+            if (lacksMut) {
+                this.reports.release(outer, () -> this.notMutable(local, place.syntax().span(),
+                        this.inference.accepts(type, value.type)));
+            }
             this.inference.poison(value.type);
             return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, value);
         }
@@ -560,17 +570,39 @@ final class MemberTyping {
             return false;
         }
         if (!local.mutable()) {
-            this.reports.notMutable(span, name, name.equals(PathTyping.RECEIVER)
-                    ? new Repair("a method cannot change its receiver; return the changed value")
-                    : Repair.of("declare it `let mut " + name + "`", !local.changeable() ? null
-                    : TextFixes.likely("Declare it with `let mut`",
-                    TextEdit.insert(local.span().unit(), local.span().start(), "mut "))));
+            this.notMutable(local, span, true);
             this.inference.poison(local.type());
             return false;
         }
         // another name would have to change here as well
         local.renamedAs(LocalScopes.Renaming.NONE);
         return true;
+    }
+
+    /**
+     * Reports whether a local could be assigned if its declaration had {@code mut}.
+     *
+     * @param local the local
+     * @return {@code true} if the word is all that is missing
+     */
+    boolean lacksMut(@NotNull final LocalScopes.Binding local) {
+        return !local.mutable() && local.changeable() && !this.scopes.isCaptured(local);
+    }
+
+    /**
+     * Reports an assignment to a local that is not declared {@code mut}.
+     *
+     * @param local the local
+     * @param span the span of the place
+     * @param fits whether the value has the type of the place, so that the word is all that is missing
+     */
+    void notMutable(@NotNull final LocalScopes.Binding local, @NotNull final Span span, final boolean fits) {
+        final String name = local.id().name();
+        this.reports.notMutable(span, name, name.equals(PathTyping.RECEIVER)
+                ? new Repair("a method cannot change its receiver; return the changed value")
+                : Repair.of("declare it `let mut " + name + "`", !fits || !local.changeable() ? null
+                : TextFixes.likely("Declare it with `let mut`",
+                TextEdit.insert(local.span().unit(), local.span().start(), "mut "))));
     }
 
     /**

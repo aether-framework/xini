@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
@@ -216,6 +217,31 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     @NotNull
     private static final Set<String> CAST_TYPES = Set.of("double", "int", "long");
+    /**
+     * What may stand in front of the operand of a cast that can be rewritten.
+     */
+    private static final Set<XiniKind> CAST_STARTS = Set.of(XiniKind.SCRIPT_OPEN, XiniKind.L_BRACE,
+            XiniKind.L_PAREN, XiniKind.COMMA, XiniKind.EQUALS, XiniKind.SEMI, XiniKind.FAT_ARROW, XiniKind.RETURN);
+    /**
+     * What may stand behind the type of a cast that can be rewritten, where the end of the region reads as
+     * {@link XiniKind#EOF}.
+     */
+    private static final Set<XiniKind> CAST_ENDS = Set.of(XiniKind.EOF, XiniKind.R_BRACE,
+            XiniKind.R_PAREN, XiniKind.COMMA, XiniKind.SEMI);
+    /**
+     * Operators whose result has the type of a number.
+     */
+    private static final Set<XiniKind> ARITHMETIC = Set.of(XiniKind.PLUS, XiniKind.MINUS, XiniKind.STAR,
+            XiniKind.SLASH, XiniKind.PERCENT);
+    /**
+     * What an operand may have besides names, groups and operators.
+     */
+    private static final Set<XiniKind> CAST_PARTS = Set.of(XiniKind.DOT, XiniKind.COLON_COLON,
+            XiniKind.INT_LITERAL, XiniKind.FLOAT_LITERAL, XiniKind.COMMA);
+    /**
+     * Largest number of tokens that are read back from a cast.
+     */
+    private static final int MAX_CAST_OPERAND = 64;
 
     /**
      * Raw token index of the comparison already seen at the current condition level.
@@ -1259,19 +1285,91 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 .help("convert with `.to<T>()`, `.try_to<T>()` or a `*_to` form");
         final String conversion = type.equals("string") ? ".to_string()"
                 : CAST_TYPES.contains(type) ? ".to<" + type + ">()" : null;
-        if (conversion != null) {
-            int last = cast - 1;
-            while (this.parser().tokens().kind(last).isTrivia()) {
-                last--;
-            }
-            final Span target = this.rawSpan(typeIndex);
-            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Convert it with `" + conversion + "`",
-                    TextEdit.replace(Span.of(target.unit(), this.rawSpan(last).end(), target.end()), conversion)));
+        final Suggestion change = conversion == null ? null : this.conversion(cast, typeIndex, afterType, conversion);
+        if (change != null) {
+            final Diagnostic.Builder _ = builder.suggest(change);
         }
         this.context.report(builder.build());
         this.bump();
         this.scriptTypes.type();
         return this.complete(error, XiniKind.ERROR);
+    }
+
+    /**
+     * Builds the change that writes a cast as a conversion.
+     *
+     * <p>Only an arithmetic operand with a name in it is read here, back to where it starts. Everything else, such as
+     * a comparison, a text or a quantity, may have no such conversion, and a comment would be lost.
+     *
+     * @param cast raw index of the word {@code as}
+     * @param type raw index of the target type
+     * @param behind raw index of the token behind the type
+     * @param conversion the call that converts
+     * @return the change, or {@code null} where it could be wrong
+     */
+    @Nullable
+    private Suggestion conversion(final int cast, final int type, final int behind,
+                                  @NotNull final String conversion) {
+        if (!CAST_ENDS.contains(this.context.kindAt(behind))) {
+            return null;
+        }
+        for (int index = cast + 1; index < type; index++) {
+            if (!isBlank(this.rawKind(index))) {
+                return null;
+            }
+        }
+        int last = cast - 1;
+        while (last > 0 && isBlank(this.rawKind(last))) {
+            last--;
+        }
+        if (this.parser().tokens().kind(last).isTrivia()) {
+            return null;
+        }
+        boolean named = false;
+        boolean compound = false;
+        int depth = 0;
+        int first = -1;
+        for (int index = last; index >= 0 && cast - index <= MAX_CAST_OPERAND; index--) {
+            final XiniKind kind = this.rawKind(index);
+            if (this.parser().tokens().kind(index).isTrivia()) {
+                continue;
+            }
+            if (kind == XiniKind.R_PAREN) {
+                depth++;
+            } else if (kind == XiniKind.L_PAREN && depth > 0) {
+                depth--;
+            } else if (depth == 0 && CAST_STARTS.contains(kind)) {
+                final Span target = this.rawSpan(type);
+                final int end = this.rawSpan(last).end();
+                if (!named || first < 0) {
+                    return null;
+                }
+                final String title = "Convert it with `" + conversion + "`";
+                return compound ? TextFixes.likely(title,
+                        TextEdit.insert(target.unit(), this.rawSpan(first).start(), "("),
+                        TextEdit.replace(Span.of(target.unit(), end, target.end()), ")" + conversion))
+                        : TextFixes.likely(title,
+                        TextEdit.replace(Span.of(target.unit(), end, target.end()), conversion));
+            } else if (kind == XiniKind.IDENT || kind == XiniKind.SELF) {
+                named = true;
+            } else if (ARITHMETIC.contains(kind)) {
+                compound |= depth == 0;
+            } else if (!CAST_PARTS.contains(kind)) {
+                return null;
+            }
+            first = index;
+        }
+        return null;
+    }
+
+    /**
+     * Reports whether a token is only space between two others.
+     *
+     * @param kind the kind of the token
+     * @return {@code true} for blanks and line ends
+     */
+    private static boolean isBlank(@NotNull final XiniKind kind) {
+        return kind == XiniKind.WHITESPACE || kind == XiniKind.NEWLINE;
     }
 
     /**

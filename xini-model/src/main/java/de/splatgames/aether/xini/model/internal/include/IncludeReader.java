@@ -414,7 +414,7 @@ final class IncludeReader implements FileScanner {
         final int end = Math.min(path.span().end() - 1, start + 1 + Character.charCount(escapedCodePoint));
         final DiagnosticsSink sink = new DiagnosticsSink(reports);
         ModelReports.unknownEscape(sink.collector(), Span.of(path.span().unit(), start, end),
-                TextFixes.rawString(path.span().unit(), text, path.span().start(), problem));
+                TextFixes.backslash(path.span().unit(), text, path.span().start(), problem));
         sink.finish();
         return null;
     }

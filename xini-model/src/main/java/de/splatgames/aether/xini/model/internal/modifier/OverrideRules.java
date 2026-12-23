@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.OpenTarget;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,6 +41,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
@@ -140,8 +142,10 @@ public final class OverrideRules {
                         OverrideReports.parent(upper.representative().path()), upper.rank()).stream()
                         .filter(candidate -> !candidate.equals(lastSegment)).toList();
                 final String suggestion = EditDistance.bestMatch(lastSegment, siblings);
-                if (reports < remaining && OverrideReports.overridesNothing(
-                        diagnostics, upper.representative(), suggestion, context.graph(), upper.rank())) {
+                final boolean replaceable = suggestion != null && context.replaceable().test(upper.rank(),
+                        OverrideReports.parent(upper.representative().path()).child(suggestion));
+                if (reports < remaining && OverrideReports.overridesNothing(diagnostics,
+                        upper.representative(), suggestion, replaceable, context.graph(), upper.rank())) {
                     reports++;
                 }
             }
@@ -540,6 +544,7 @@ public final class OverrideRules {
      * @param cancellation cooperative token
      * @param scriptItemBelow whether a file ranked below the given rank holds a function or a check at the path
      * under decision
+     * @param replaceable whether the file of the given rank can override the given path, which it does not define yet
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -547,7 +552,8 @@ public final class OverrideRules {
                    @NotNull Supplier<ModuleTable> moduleTable,
                    @NotNull Function<ResourceId, FileGrants> grants,
                    @NotNull Cancellation cancellation,
-                   @NotNull IntPredicate scriptItemBelow) {
+                   @NotNull IntPredicate scriptItemBelow,
+                   @NotNull BiPredicate<Integer, XiniPath> replaceable) {
 
         /**
          * Creates a context for a path that no function or check of a lower file takes.
@@ -563,7 +569,7 @@ public final class OverrideRules {
                 @NotNull final Supplier<ModuleTable> moduleTable,
                 @NotNull final Function<ResourceId, FileGrants> grants,
                 @NotNull final Cancellation cancellation) {
-            this(graph, paths, moduleTable, grants, cancellation, _ -> false);
+            this(graph, paths, moduleTable, grants, cancellation, _ -> false, (_, _) -> true);
         }
 
         /**
@@ -579,6 +585,7 @@ public final class OverrideRules {
             Objects.requireNonNull(grants, "grants");
             Objects.requireNonNull(cancellation, "cancellation");
             Objects.requireNonNull(scriptItemBelow, "scriptItemBelow");
+            Objects.requireNonNull(replaceable, "replaceable");
         }
     }
 

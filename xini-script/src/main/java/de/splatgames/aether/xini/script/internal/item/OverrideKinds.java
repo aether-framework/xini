@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
@@ -41,6 +42,7 @@ import de.splatgames.aether.xini.script.internal.key.KeyQueries;
 import de.splatgames.aether.xini.script.internal.key.KeyTable;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -335,7 +337,12 @@ public final class OverrideKinds {
         } else {
             message = ((XiniOverrideCodes) code).message(shown);
         }
-        context.diagnostics().emit(Diagnostic.builder(code, message).primary(site, null).build());
+        final Diagnostic.Builder builder = Diagnostic.builder(code, message).primary(site, null);
+        if (code == XiniOverrideCodes.OVERRIDE_REQUIRED) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Add `override`",
+                    TextEdit.insert(site.unit(), site.start(), "override ")));
+        }
+        context.diagnostics().emit(builder.build());
     }
 
     /**

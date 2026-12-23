@@ -547,7 +547,7 @@ final class DataTyping {
     @Nullable
     private String placeholder(@NotNull final CheckType type) {
         if (type.form() == CheckType.Form.OPTIONAL) {
-            return "None";
+            return this.checker.meansLibrary("None") ? "None" : null;
         }
         if (type.form() == CheckType.Form.LIST) {
             return "[]";

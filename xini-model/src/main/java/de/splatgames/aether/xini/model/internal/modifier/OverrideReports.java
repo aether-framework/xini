@@ -133,13 +133,14 @@ public final class OverrideReports {
      * @param diagnostics active collector
      * @param declaration offending declaration
      * @param suggestion bounded sibling suggestion, or {@code null}
+     * @param replaceable whether the file can override that sibling
      * @param graph source graph
      * @param rank rank of the file that holds the declaration
      * @return whether the diagnostic was enabled and emitted
      */
     static boolean overridesNothing(@NotNull final Diagnostics diagnostics,
                                     @NotNull final Declaration declaration,
-                                    @Nullable final String suggestion,
+                                    @Nullable final String suggestion, final boolean replaceable,
                                     @NotNull final XiniSourceGraph graph, final int rank) {
         final Span primary = Objects.requireNonNullElse(
                 declaration.modifiers().site(XiniModifier.OVERRIDE), declaration.keySpan());
@@ -154,7 +155,7 @@ public final class OverrideReports {
             final Diagnostic.Builder _ = builder.help("did you mean `" + ModelReports.bounded(suggestion) + "`?");
         }
         final Span key = declaration.keySpan();
-        if (suggestion != null && key.range().length() == declaration.path().last().length()
+        if (replaceable && suggestion != null && key.range().length() == declaration.path().last().length()
                 && PLAIN_KEY.matcher(suggestion).matches()) {
             final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Change to `" + suggestion + "`",
                     TextEdit.replace(key, suggestion)));

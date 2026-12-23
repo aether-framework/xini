@@ -16,15 +16,11 @@
 
 package de.splatgames.aether.xini.script.check;
 
-import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.script.hir.HirExpr;
-import de.splatgames.aether.xini.script.name.ScriptScopes;
-import de.splatgames.aether.xini.script.name.XiniEdge;
-import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
@@ -60,6 +56,10 @@ final class MatchTyping {
      * Check function that new arms call.
      */
     private static final String TODO = "todo";
+    /**
+     * Cases that a pattern names without a type in front.
+     */
+    @NotNull private static final List<String> LIBRARY_CASES = List.of("Some", "None", "Ok", "Err");
 
     /**
      * Checker that types the expressions.
@@ -118,14 +118,15 @@ final class MatchTyping {
     @Nullable
     Suggestion missingArms(@NotNull final HirExpr.Match match, @NotNull final MatchChecker.Result result) {
         final MatchExprView view = this.views.get(match.span());
-        if (view == null || view.syntax().containsError() || result.moreWitnesses() || !this.isTodoFree()) {
+        if (view == null || view.syntax().containsError() || result.moreWitnesses()
+                || !this.checker.meansLibrary(TODO)) {
             return null;
         }
         final List<String> arms = new ArrayList<>();
         for (final String witness : result.witnesses()) {
             this.checker.step();
             if (witness.equals(Witness.ANY) || witness.length() > CheckReports.MAX_TEXT
-                    || !this.isWritable(witness, result.declared())) {
+                    || !this.isWritable(witness, result.declared()) || !this.namesLibraryCases(witness)) {
                 return null;
             }
             arms.add(witness + " => todo()");
@@ -137,15 +138,13 @@ final class MatchTyping {
     }
 
     /**
-     * Reports whether the name {@code todo} still means the check function of the library.
+     * Reports whether the cases of the library that an example names still have their meaning here.
      *
-     * @return {@code false} if a local or an item has the name
+     * @param witness the example
+     * @return {@code false} if a local or an item of the file has the name of one of them
      */
-    private boolean isTodoFree() {
-        return this.scopes.bindings().stream().noneMatch(binding -> TODO.equals(binding.id().name()))
-                && !(this.environment.scopes().resolve(this.environment.file(), TODO, XiniNamespace.VALUE)
-                instanceof ScriptScopes.Lookup(Resolution.Found<XiniSymbol> _, final XiniEdge edge)
-                && edge != XiniEdge.PRELUDE);
+    private boolean namesLibraryCases(@NotNull final String witness) {
+        return LIBRARY_CASES.stream().allMatch(name -> !witness.contains(name) || this.checker.meansLibrary(name));
     }
 
     /**

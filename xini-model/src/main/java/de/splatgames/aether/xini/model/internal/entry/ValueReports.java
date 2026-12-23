@@ -137,7 +137,7 @@ final class ValueReports {
                 continue;
             }
             final Suggestion raw = secret || text == null || code != XiniValueSyntaxCodes.UNKNOWN_ESCAPE ? null
-                    : TextFixes.rawString(unit, text, 0, finding.start());
+                    : TextFixes.backslash(unit, text, 0, finding.start());
             if (raw != null) {
                 final Diagnostic.Builder _ = builder.suggest(raw);
             }

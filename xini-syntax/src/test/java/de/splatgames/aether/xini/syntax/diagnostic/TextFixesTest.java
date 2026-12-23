@@ -52,10 +52,29 @@ final class TextFixesTest {
             "#!/usr/bin/xini~a = 1~|#!/usr/bin/xini~#xini 1~a = 1~", "''|#xini 1~"})
     void marker(@NotNull final String before, @NotNull final String after) {
         final String text = lines(before);
-        final Suggestion change = TextFixes.marker(UNIT, text);
+        final Suggestion change = Objects.requireNonNull(TextFixes.marker(UNIT, text), "change");
 
         assertThat(change.applicability()).isEqualTo(Applicability.MAYBE_INCORRECT);
         assertThat(applied(text, 0, change)).isEqualTo(lines(after));
+    }
+
+    @ParameterizedTest
+    @DisplayName("no second marker is offered where one stands on another line")
+    @ValueSource(strings = {"~#xini 1~a = 1~", "; note~#xini 1.1~", "a = 1^~  #xini 1^~"})
+    void markerElsewhere(@NotNull final String text) {
+        assertThat(TextFixes.marker(UNIT, lines(text))).isNull();
+    }
+
+    @ParameterizedTest
+    @DisplayName("a wrong backslash is doubled where the string has an escape on purpose")
+    @CsvSource(quoteCharacter = '`', value = {"a = \"x\\ny\\d\",a = \"x\\ny\\\\d\"", "a = \"\\d\\t\",a = \"\\\\d\\t\"",
+            "a = \"C:\\data\",a = 'C:\\data'"})
+    void backslash(@NotNull final String before, @NotNull final String after) {
+        final int at = before.indexOf("\\d");
+        final Suggestion change = Objects.requireNonNull(TextFixes.backslash(UNIT, before, 100, at), "change");
+
+        assertThat(change.applicability()).isEqualTo(Applicability.MAYBE_INCORRECT);
+        assertThat(applied(before, 100, change)).isEqualTo(after);
     }
 
     @ParameterizedTest

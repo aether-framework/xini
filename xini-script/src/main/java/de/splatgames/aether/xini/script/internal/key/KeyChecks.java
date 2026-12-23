@@ -30,6 +30,8 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
@@ -221,7 +223,7 @@ public final class KeyChecks {
                     budget(context)).withConfiguration(facts);
             final CheckEnvironment environment = own.secret() && MessageMasking.masks(context, load)
                     ? open.masked() : open;
-            redundantFinal(context, script);
+            redundantFinal(context, definition, script);
             final CheckedScript checked = script(definition, script.kind(), script.node(), own, environment, facts,
                     context.diagnostics());
             if (checked != null) {
@@ -352,12 +354,16 @@ public final class KeyChecks {
     /**
      * Warns about {@code final} written on a computed value or a section function, which cannot be replaced anyway.
      *
-     * <p>Only the word on the definition itself counts; one that a section header passes on is not reported here.
+     * <p>Only the word on the definition itself counts; one that a section header passes on is not reported here. The
+     * word is offered for removal only where the definition is not {@code open} without it, because a file that
+     * includes this one could replace it then.
      *
      * @param context active query context
+     * @param definition the definition
      * @param script the script of the definition
      */
-    private static void redundantFinal(@NotNull final QueryContext context, @NotNull final KeyScript script) {
+    private static void redundantFinal(@NotNull final QueryContext context, @NotNull final KeyDefinition definition,
+                                       @NotNull final KeyScript script) {
         final SyntaxNode node = Objects.requireNonNull(script.node(), "node");
         final List<ModifierView> modifiers = switch (script.kind()) {
             case FUNCTION, MUT_FUNCTION -> new FunctionItemView(node).modifiers();
@@ -371,14 +377,45 @@ public final class KeyChecks {
                                 XiniScriptCodes.REDUNDANT_FINAL.message())
                         .primary(word == null ? modifier.syntax().span() : word.span(), null)
                         .help("remove `final`");
-                final TextEdit edit = word == null ? null : TextFixes.without(word);
+                final TextEdit edit = word == null || opens(context, definition, script.kind(), modifiers) ? null
+                        : TextFixes.without(word);
                 if (edit != null) {
-                    final Diagnostic.Builder _ = builder.suggest(TextFixes.certain("Remove `final`", edit));
+                    final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Remove `final`", edit));
                 }
                 context.diagnostics().emit(builder.build());
                 return;
             }
         }
+    }
+
+    /**
+     * Reports whether a definition is {@code open} as soon as the word {@code final} is gone.
+     *
+     * @param context active query context
+     * @param definition the definition
+     * @param kind its kind; a function takes no word from its section
+     * @param modifiers the modifiers written on it
+     * @return {@code true} if it or a section around it is {@code open}
+     */
+    private static boolean opens(@NotNull final QueryContext context, @NotNull final KeyDefinition definition,
+                                 @NotNull final KeyTable.Kind kind, @NotNull final List<ModifierView> modifiers) {
+        if (modifiers.stream().anyMatch(modifier -> modifier.keyword() == XiniKind.OPEN)) {
+            return true;
+        }
+        if (kind != KeyTable.Kind.COMPUTED) {
+            return false;
+        }
+        final List<String> path = definition.path().segments();
+        for (final SectionDeclaration section : context.get(XiniModelQueries.FILE_ENTRIES, definition.file())
+                .sections()) {
+            context.checkCancelled();
+            final List<String> around = section.path().segments();
+            if (section.modifiers().contains(XiniModifier.OPEN) && around.size() < path.size()
+                    && path.subList(0, around.size()).equals(around)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

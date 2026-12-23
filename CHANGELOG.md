@@ -30,8 +30,9 @@ change what is marked experimental; each such change is listed here with the ste
   are not saved yet included.
 - Quick fixes at most mistakes: the missing `use`, `==` for `=`, a name that is nearly right, a conversion such as
   `.to<long>()`, the missing fields of a struct, the missing arms of a `match`, `override`, `let mut`, the result type of
-  a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as`, a misspelt directive,
-  a word without effect such as `final` on a script, and more. A fix whose result is certain is preferred, and
+  a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as`, a misspelt `#include`
+  or `#define` in the header, a word without effect, and more. Where a change could break the file or one that includes
+  it, there is no fix. A fix whose result is certain is preferred, and
   *Apply all safe fixes* applies exactly these. A missing arm is added with `todo()`, which stops the script until you
   write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
   never does so on its own, and the host still decides.

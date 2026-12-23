@@ -662,7 +662,7 @@ final class LiteralTyping {
             switch (finding.kind()) {
                 case UNKNOWN_ESCAPE, MALFORMED_ESCAPE, CODE_POINT_OUT_OF_RANGE, SURROGATE_ESCAPE,
                         NUL_BEFORE_DIGIT -> this.reports.unknownEscape(at, finding.kind(), text == null ? null
-                        : TextFixes.rawString(tokenSpan.unit(), text, tokenSpan.start(), finding.start()));
+                        : TextFixes.backslash(tokenSpan.unit(), text, tokenSpan.start(), finding.start()));
                 case SUSPICIOUS_ESCAPE -> this.reports.suspiciousEscape(at,
                         Objects.requireNonNull(finding.first(), "first"));
                 default -> {

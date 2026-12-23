@@ -1,6 +1,6 @@
 {
   "level": "xini",
-  "expect": "ok",
+  "expect": "error",
   "snapshots": [
     "actions"
   ]

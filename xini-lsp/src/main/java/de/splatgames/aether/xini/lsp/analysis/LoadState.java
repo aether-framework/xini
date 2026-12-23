@@ -32,14 +32,18 @@ import de.splatgames.aether.xini.lsp.internal.RecentParses;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.KnownDocuments;
+import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.source.FileRead;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -145,6 +149,17 @@ final class LoadState {
     private final IncrementalQueryEngine engine;
 
     /**
+     * The types that the scripts of each file declare, as the engine knows them.
+     */
+    @NotNull
+    private final Map<FileKey, TypeResolver> types = new HashMap<>();
+
+    /**
+     * Whether a file has changed since the declared types were compared.
+     */
+    private boolean typesOutdated = true;
+
+    /**
      * The view of the current request, which ends with its cancellation, or {@code null} between two requests.
      */
     @Nullable
@@ -193,6 +208,55 @@ final class LoadState {
             inputs.set(XiniModelQueries.KNOWN_DOCUMENTS, this.key, KnownDocuments.create(RecentParses::find));
         });
         this.snapshot = this.engine.snapshot(context.cancellation());
+        this.declareTypes(this.engine, this.key, context.cancellation());
+    }
+
+    /**
+     * Tells the model which types the scripts of the files declare.
+     *
+     * <p>The model reads them from an input, because they come from the script analysis of the same load. The types of
+     * a script do not depend on the annotations of the keys, so one round is enough.
+     *
+     * @param target the engine of the load
+     * @param load the identity of the load
+     * @param cancellation the token of the request
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed; the next request
+     *         compares the types again
+     */
+    private void declareTypes(@NotNull final IncrementalQueryEngine target, @NotNull final LoadKey load,
+                              @NotNull final Cancellation cancellation) {
+        final Snapshot before = this.snapshot;
+        if (before == null || !this.typesOutdated) {
+            return;
+        }
+        final Map<FileKey, TypeResolver> changed = new LinkedHashMap<>();
+        try {
+            final TypeTable table = before.get(XiniScriptQueries.TYPE_TABLE, load);
+            for (final XiniDocument document : before.get(XiniModelQueries.SOURCE_GRAPH, load).documents()) {
+                final XiniFileImage image = document.image();
+                if (image == null) {
+                    continue;
+                }
+                final FileKey file = new FileKey(load, image.resource());
+                final TypeResolver declared = table.resolver(image.resource());
+                if (!declared.equals(this.types.getOrDefault(file, TypeResolver.NONE))) {
+                    changed.put(file, declared);
+                }
+            }
+        } catch (final RuntimeException | Error failure) {
+            this.snapshot = null;
+            before.close();
+            throw failure;
+        }
+        if (!changed.isEmpty()) {
+            this.snapshot = null;
+            before.close();
+            target.update(inputs -> changed.forEach(
+                    (file, declared) -> inputs.set(XiniModelQueries.TYPE_RESOLVER, file, declared)));
+            this.types.putAll(changed);
+            this.snapshot = target.snapshot(cancellation);
+        }
+        this.typesOutdated = false;
     }
 
     /**
@@ -308,9 +372,11 @@ final class LoadState {
         if (!changed.isEmpty()) {
             this.reads.putAll(changed);
             this.kept.clear();
+            this.typesOutdated = true;
         }
         this.context = next;
         this.snapshot = kept.snapshot(cancellation);
+        this.declareTypes(kept, Objects.requireNonNull(this.key, "key"), cancellation);
         return true;
     }
 

@@ -1,0 +1,415 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.conformance;
+
+import de.splatgames.aether.xini.Xini;
+import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.load.XiniMemoryFiles;
+import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.xini.model.entry.ResolvedEntry;
+import de.splatgames.aether.xini.model.header.ScriptMode;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.syntax.profile.XiniProfile;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Applies every quick fix that the editor offers over many small files.
+ *
+ * <p>A fix is applied as the server sends it. The message it is offered for is gone, no error is new, the other values
+ * and every comment stay, and a second file that includes the changed one and replaces values of it loads as before.
+ * The editor also shows no error that a load of the same file does not report.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class EditorFixesSweepTest {
+
+    /**
+     * Number of files.
+     */
+    private static final int FILES = 220;
+
+    /**
+     * Number of files that are open at the same time.
+     */
+    private static final int BATCH = 20;
+
+    /**
+     * Fewest fixes that the files get.
+     */
+    private static final int MINIMUM_FIXES = 180;
+
+    /**
+     * Fewest kinds of fixes, by the title up to the first name in it.
+     */
+    private static final int MINIMUM_KINDS = 17;
+
+    /**
+     * A module.
+     */
+    private static final String LIBRARY = """
+            #xini 1
+            #module app.lib
+            #scripts allow
+            script {
+                pub fn helper(x: int) -> int = x * 2;
+                pub const LIMIT: int = 77;
+                pub enum Mode { Fast, Slow }
+            }
+            """;
+
+    /**
+     * A file with values to replace.
+     */
+    private static final String BASE = """
+            #xini 1.1
+            #scripts allow
+            open hook = ${ 1 }
+            closed = ${ 1 }
+            final fixed = 1
+            open fn rate(x: int) -> int = x
+            size = 4
+            """;
+
+    /**
+     * What stands in front of everything else.
+     */
+    private static final List<String> HEADERS = List.of("", "; keep one\n", "#define DEBUG 1\n",
+            "#if 1 == 1\nearly = 5 ; keep one\n#endif\n");
+
+    /**
+     * Script blocks.
+     */
+    private static final List<String> BLOCKS = List.of("", "", "script { }\n",
+            "script {\n    /// keep two\n    fn own(x: int) -> int = x;\n}\n",
+            "script {\n    const None: int = 5;\n    fn five() -> int = None;\n}\n",
+            "script {\n    /// About it.\n    use app.lib::Mode;\n    // keep two\n    fn own() -> int = 3;\n}\n",
+            "script {\n    use app.lib::helper; // keep two\n    use app.lib::LIMIT;\n}\n",
+            "script { fn q() { 1 } }\n", "script { fn q() -> { 1 } }\n", "script { pub fn q() -> int = 1; }\n",
+            "script {\n#if DEBUG == 1\n    fn q() -> int = 1;\n#endif\n}\n", "script {\n# keep two\n}\n");
+
+    /**
+     * Lines with a mistake.
+     */
+    private static final List<String> LINES = List.of("final a = ${ 1 }", "final open a = ${ 1 }", "final a = 1",
+            "secret final a = ${ 1 }", "a = ${ \"3\" as int }", "a = ${ true as int }", "a = ${ 5s as int }",
+            "a = ${ !true as string }", "n: int = 3\na = ${ self.n as long }",
+            "n: int = 3\na = ${ self.n + 1 as long }",
+            "n: int = 3\na = ${ (self.n + 1) as long }", "n: int = 3\na = ${ self.n as /* keep three */ long }",
+            "n: int = 3\na = ${ -self.n as string }", "n: int = 3\na: string = ${ self.n }",
+            "n: int = 3\na: long = ${ self.n + 1 }", "a = ${ helper(1) }", "a = helper(1)", "a = ${ LIMIT * 2 }",
+            "a: Mode = Fast", "a: app.lib::Mode = Fast", "a: app.lib::Mode = Fats", "override hook = ${ 2 }",
+            "override hook = ${ 2 }\noverride hoook = ${ 3 }", "override hoook = ${ 3 }", "hook = ${ 2 }",
+            "override clozed = ${ 2 }", "override fixd = 2", "fn rate(x: int) -> int = x * 2",
+            "/// keep three\nfn rate(x: int) -> int = x * 2", "override sise = 5", "override a = 1", "#end",
+            "#includes some notes", "#If you want", "#inlcude 'more.xini'", "#include 'gone.xini'", "#defin Q 4",
+            "a = ${ let n = 1; n = 2; n }", "a = ${ let n = 1; n = \"x\"; n }", "a = ${ let n = 1; 2 }",
+            "a = ${ let b = true; if b = true { 1 } else { 2 } }", "a = ${ 1; }", "port 80", "int port 80",
+            "a = \"C:\\data\"", "a = \"a\\nb\\q\"", "a = \"\\q\"", "debug: boolean = yes", "secret secret a = 1",
+            "a: int", "a = ${ null }", "a: int = ${ self.prt }", "a = ${ self.port + 1 }",
+            "a: int = ${ let m: int? = 1; match m { None => 1 } }",
+            "a: int = ${ let m: int? = 1; match m { Some(x) => x } }", "opne a = 1", "a: list<int> = [1]");
+
+    /**
+     * Where the line stands.
+     */
+    private static final List<String> PLACES = List.of("%s\n", "%s\n", "#if 1 == 1\n%s\n#endif\n", "[s]\n%s\n",
+            "open [s]\n%s\n", "open [s]\n[s.t]\n%s\n");
+
+    /**
+     * The file that includes the changed one, behind its first lines.
+     */
+    private static final List<String> OUTER = List.of("override port = 9090\noverride z.z = 2\n",
+            "override a = ${ 3 }\n", "[s]\noverride a = ${ 3 }\n", "[s.t]\noverride a = ${ 3 }\n",
+            "override a = 3\noverride hook = ${ 4 }\n", "b = ${ self.port + 1 }\n");
+
+    /**
+     * A line with a hint, because the server sends nothing for a file without a message.
+     */
+    private static final String HINT = "last = ${ let unused = 1; 2 }\n";
+
+    /**
+     * Applies the fixes of every file.
+     *
+     * @param folder the workspace, which stays empty because the editor holds every file
+     */
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick fix repairs its message, adds no error and changes nothing else, also in another file")
+    void sweep(@NotNull @TempDir final Path folder) {
+        final Random random = new Random(20_261_223L);
+        final Set<String> failures = new TreeSet<>();
+        final Set<String> kinds = new TreeSet<>();
+        int applied = 0;
+        try (EditorServer server = EditorServer.open(folder)) {
+            final Map<String, String> outers = new LinkedHashMap<>();
+            for (int index = 0; index < FILES; index++) {
+                final String text = "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n#include 'base.xini'\n"
+                        + pick(random, HEADERS) + pick(random, BLOCKS) + "port = 8080\nid = " + index + "\n"
+                        + pick(random, PLACES).formatted(LINES.get(index % LINES.size()))
+                        + "[z]\n; keep last\nz = 1\n" + HINT;
+                final String outer = "#xini 1.1\n#scripts allow\n#include 'a.xini'\n" + pick(random, OUTER)
+                        + "[last]\n" + HINT;
+                Shown.open(server, "n" + index, text, outer);
+                outers.put(text, outer);
+                if (outers.size() < BATCH && index + 1 < FILES) {
+                    continue;
+                }
+                applied += batch(server, index + 1 - outers.size(), outers, kinds, failures);
+                outers.clear();
+            }
+        }
+        assertThat(failures.stream().limit(12)).as("%s failures", failures.size()).isEmpty();
+        assertThat(applied).isGreaterThanOrEqualTo(MINIMUM_FIXES);
+        assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS);
+    }
+
+    /**
+     * Applies the fixes of some files that are open already. The files with the changes are opened together, so that
+     * the server works on them while the first ones are read.
+     *
+     * @param server the server
+     * @param first the number of the first file
+     * @param outers the including file by the text of each file
+     * @param kinds receives the kinds of the fixes
+     * @param failures receives the fixes that are wrong
+     * @return the number of fixes
+     */
+    private static int batch(@NotNull final EditorServer server, final int first,
+                             @NotNull final Map<String, String> outers, @NotNull final Set<String> kinds,
+                             @NotNull final Set<String> failures) {
+        final Map<EditorServer.Action, Shown> fixes = new LinkedHashMap<>();
+        int index = first;
+        for (final Map.Entry<String, String> file : outers.entrySet()) {
+            final Shown before = Shown.of(server, "n" + index, file.getKey(), file.getValue());
+            if (!before.foreign().isEmpty()) {
+                failures.add("only in the editor: " + before.foreign() + "\n" + file.getKey());
+            }
+            for (final EditorServer.Action action : before.actions()) {
+                if (!action.title().equals("Change to `_unused`")) {
+                    Shown.open(server, "n" + first + "-" + fixes.size(), action.changed(), file.getValue());
+                    fixes.put(action, before);
+                    kinds.add(action.title().split("`")[0]);
+                }
+            }
+            index++;
+        }
+        int number = 0;
+        for (final Map.Entry<EditorServer.Action, Shown> fix : fixes.entrySet()) {
+            final EditorServer.Action action = fix.getKey();
+            final String text = fix.getValue().text();
+            final Shown after = Shown.of(server, "n" + first + "-" + number++, action.changed(), outers.get(text));
+            try {
+                check(fix.getValue(), action, after);
+            } catch (final AssertionError failure) {
+                failures.add(action.title() + "\n" + failure.getMessage().lines().limit(14)
+                        .collect(Collectors.joining("\n")) + "\n" + text + "-- becomes\n" + action.changed()
+                        + "-- in\n" + outers.get(text));
+            }
+        }
+        return fixes.size();
+    }
+
+    /**
+     * Compares a file before and after a change.
+     *
+     * @param before the file with the mistake
+     * @param action the change
+     * @param after the file behind the change
+     */
+    private static void check(@NotNull final Shown before, @NotNull final EditorServer.Action action,
+                              @NotNull final Shown after) {
+        for (final EditorServer.Message repaired : action.repairs()) {
+            assertThat(count(after.own(), repaired)).as("still there: %s", repaired)
+                    .isLessThan(count(before.own(), repaired));
+        }
+        assertThat(added(before.own(), after.own())).as("new errors").isEmpty();
+        assertThat(after.foreign()).as("only in the editor").isEmpty();
+        // a key that takes effect only now, or has its type only now, is checked in the including file only now
+        final List<String> late = switch (action.title()) {
+            case "Add `override`", "Change to `hook`", "Write it as a raw string" -> List.of("XINI1600");
+            case "Change to `List`", "Change to `app.lib::Mode`" -> List.of("XINI1102", "XINI2301");
+            default -> List.of();
+        };
+        assertThat(added(before.outer(), after.outer()).stream().filter(message -> !late.contains(message.code())))
+                .as("new errors of the including file").isEmpty();
+        if (late.isEmpty() && (action.preferred() || action.title().startsWith("Remove"))) {
+            assertThat(after.outer()).as("messages of the including file").isEqualTo(before.outer());
+        }
+        before.values().forEach((path, value) -> {
+            // a line that changed may give its own key another value
+            if (path.matches("port|z\\.z|early|hook|closed|fixed|size") && action.changed().lines()
+                    .noneMatch(line -> line.contains(path) && !before.text().contains(line + '\n'))) {
+                assertThat(after.values()).as("value of %s", path).containsKey(path);
+                assertThat(after.values().get(path)).as("value of %s", path).isEqualTo(value);
+            }
+        });
+        for (final String note : List.of("keep one", "keep two", "keep three", "keep last")) {
+            assertThat(action.changed().contains(note)).as("the comment `%s`", note).isEqualTo(
+                    before.text().contains(note));
+        }
+    }
+
+    /**
+     * Counts a message.
+     *
+     * @param shown the messages
+     * @param wanted the message
+     * @return how often it is shown
+     */
+    private static long count(@NotNull final List<EditorServer.Message> shown,
+                              @NotNull final EditorServer.Message wanted) {
+        return shown.stream().filter(wanted::equals).count();
+    }
+
+    /**
+     * Finds the errors that a change adds.
+     *
+     * @param before the messages before the change
+     * @param after the messages behind the change
+     * @return the errors that are shown more often than before
+     */
+    @NotNull
+    private static List<EditorServer.Message> added(@NotNull final List<EditorServer.Message> before,
+                                                    @NotNull final List<EditorServer.Message> after) {
+        return after.stream().filter(EditorServer.Message::error)
+                .filter(error -> count(after, error) > count(before, error)).toList();
+    }
+
+    /**
+     * Picks one of several texts.
+     *
+     * @param random the source of the choice
+     * @param choices the texts
+     * @return one of them
+     */
+    @NotNull
+    private static String pick(@NotNull final Random random, @NotNull final List<String> choices) {
+        return choices.get(random.nextInt(choices.size()));
+    }
+
+    /**
+     * What the editor shows for a file and for the file that includes it.
+     *
+     * @param text the file
+     * @param own its messages
+     * @param outer the messages of the including file
+     * @param actions the quick fixes of the file
+     * @param values the values of the file, with those of the files it includes
+     * @param foreign the codes of the errors that only the editor shows
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Shown(@NotNull String text, @NotNull List<EditorServer.Message> own,
+                         @NotNull List<EditorServer.Message> outer, @NotNull List<EditorServer.Action> actions,
+                         @NotNull Map<String, String> values, @NotNull Set<String> foreign) {
+
+        /**
+         * Opens the files in a folder of their own.
+         *
+         * @param server the server
+         * @param folder the folder
+         * @param text the file
+         * @param outer the including file
+         */
+        private static void open(@NotNull final EditorServer server, @NotNull final String folder,
+                                 @NotNull final String text, @NotNull final String outer) {
+            files(text, outer).forEach((name, content) -> server.show(folder + "/" + name, content));
+        }
+
+        /**
+         * Names the files of a folder.
+         *
+         * @param text the file
+         * @param outer the including file
+         * @return the texts by name
+         */
+        @NotNull
+        private static Map<String, String> files(@NotNull final String text, @NotNull final String outer) {
+            final Map<String, String> files = new LinkedHashMap<>();
+            files.put("lib.xini", LIBRARY);
+            files.put("base.xini", BASE);
+            files.put("more.xini", "#xini 1\nmore = 3\n");
+            files.put("a.xini", text);
+            files.put("outer.xini", outer);
+            return files;
+        }
+
+        /**
+         * Reads what the editor shows for the files of a folder, and closes them.
+         *
+         * @param server the server
+         * @param folder the folder
+         * @param text the file
+         * @param outer the including file
+         * @return what the editor shows
+         */
+        @NotNull
+        private static Shown of(@NotNull final EditorServer server, @NotNull final String folder,
+                                @NotNull final String text, @NotNull final String outer) {
+            final Map<String, String> files = files(text, outer);
+            final List<EditorServer.Message> own = server.messages(folder + "/a.xini");
+            final List<EditorServer.Message> above = server.messages(folder + "/outer.xini");
+            final List<EditorServer.Action> actions = server.quickFixes(folder + "/a.xini", text);
+            files.keySet().forEach(name -> server.hide(folder + "/" + name));
+
+            final Set<String> foreign = own.stream().filter(EditorServer.Message::error).map(EditorServer.Message::code)
+                    .collect(Collectors.toCollection(TreeSet::new));
+            for (final XiniDiagnostic known : Xini.loader().scripts(ScriptMode.ALLOW).build()
+                    .tryLoad(XiniSource.memory(XiniMemoryFiles.of(files), "a.xini")).diagnostics()) {
+                foreign.remove(known.code());
+            }
+            return new Shown(text, own, above, actions, values(files), foreign);
+        }
+
+        /**
+         * Reads the values of the file.
+         *
+         * @param files the files by name
+         * @return the values by path
+         */
+        @NotNull
+        private static Map<String, String> values(@NotNull final Map<String, String> files) {
+            final Map<String, byte[]> bytes = new LinkedHashMap<>();
+            files.forEach((name, text) -> bytes.put(name, text.getBytes(StandardCharsets.UTF_8)));
+            final ScriptLoad load = ScriptLoad.of(bytes, "a.xini", XiniProfile.INI_1, ScriptLoad.CORPUS_HOST);
+            final Map<String, String> values = new TreeMap<>();
+            for (final ResolvedEntry entry : load.evaluator().get(XiniModelQueries.SNAPSHOT, load.key()).entries()) {
+                values.put(entry.path().toString(), FormatMeaningTest.value(entry));
+            }
+            return values;
+        }
+    }
+}

@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.lex.TextChecks;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
@@ -178,13 +179,17 @@ final class ScriptRules {
         }
         if (current == '#') {
             cx.eatWhile(LINE_BODY);
-            final Diagnostic diagnostic = Diagnostic.builder(XiniScriptSyntaxCodes.HASH_IN_SCRIPT,
+            final Diagnostic.Builder report = Diagnostic.builder(XiniScriptSyntaxCodes.HASH_IN_SCRIPT,
                             XiniScriptSyntaxCodes.HASH_IN_SCRIPT.message())
-                    .primary(cx.unit().span(cx.tokenStart(), cx.tokenStart() + 1), null)
-                    .suggestReplace(cx.unit().span(cx.tokenStart(), cx.tokenStart() + 1), "//",
-                            "script comments start with two slashes")
-                    .build();
-            cx.report(diagnostic);
+                    .primary(cx.unit().span(cx.tokenStart(), cx.tokenStart() + 1), null);
+            // a directive that stands in a script is no comment that lost its slashes
+            if (DirectiveNames.recognize(cx.text(), cx.tokenStart(), cx.offset()) < 0
+                    && DirectiveNames.nearMiss(cx.text(), cx.tokenStart(), cx.offset()) < 0) {
+                final Diagnostic.Builder _ = report.suggestReplace(
+                        cx.unit().span(cx.tokenStart(), cx.tokenStart() + 1), "//",
+                        "script comments start with two slashes");
+            }
+            cx.report(report.build());
             cx.flag(TokenFlags.MALFORMED);
             return XiniKind.ERROR_TOKEN;
         }

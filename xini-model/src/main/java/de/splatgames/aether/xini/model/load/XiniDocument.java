@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.SourceText;
@@ -402,12 +403,15 @@ public final class XiniDocument {
         }
         final Span insertion = Span.of(unit.id(), 0, 0);
         final XiniSyntaxCodes code = markerRequired ? XiniSyntaxCodes.MARKER_REQUIRED : XiniSyntaxCodes.MISSING_MARKER;
-        final Diagnostic missing = Diagnostic.builder(code, code.message(Arg.code("file", bounded(unit.name()))))
+        final Diagnostic.Builder missing = Diagnostic.builder(code,
+                        code.message(Arg.code("file", bounded(unit.name()))))
                 .label(Label.primary(insertion))
-                .help("add `#xini 1` as the first line")
-                .suggest(TextFixes.marker(unit.id(), unit.text().asString()))
-                .build();
-        return parsed.concat(DiagnosticList.of(List.of(missing)));
+                .help("add `#xini 1` as the first line");
+        final Suggestion marker = TextFixes.marker(unit.id(), unit.text().asString());
+        if (marker != null) {
+            final Diagnostic.Builder _ = missing.suggest(marker);
+        }
+        return parsed.concat(DiagnosticList.of(List.of(missing.build())));
     }
 
     /**

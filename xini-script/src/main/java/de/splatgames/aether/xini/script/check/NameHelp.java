@@ -185,20 +185,17 @@ final class NameHelp {
      * @param span the span of the word
      * @param expected the type that the place expects, or {@code null}
      * @param library whether a name of the library has its own meaning in the file
-     * @return the help; its change is certain where an optional value is expected, and missing in a condition
+     * @return the help; with a change only where an optional value is expected
      */
     @NotNull
     private Repair empty(@NotNull final Span span, @Nullable final CheckType expected,
                          @NotNull final Predicate<String> library) {
         final String help = "the empty value is `None`";
-        if (expected != null && expected.equals(CheckType.BOOLEAN)) {
-            return new Repair(help);
-        }
-        final boolean certain = expected != null && expected.form() == CheckType.Form.OPTIONAL
-                && this.scopes.find("None") == null && library.test("None");
-        final TextEdit edit = TextEdit.replace(span, "None");
-        return new Repair(help, certain ? TextFixes.certain("Change to `None`", edit)
-                : TextFixes.likely("Change to `None`", edit));
+        // without an optional type around it the word would only become another error
+        return expected != null && expected.form() == CheckType.Form.OPTIONAL
+                && this.scopes.find("None") == null && library.test("None")
+                ? new Repair(help, TextFixes.certain("Change to `None`", TextEdit.replace(span, "None")))
+                : new Repair(help);
     }
 
     /**
