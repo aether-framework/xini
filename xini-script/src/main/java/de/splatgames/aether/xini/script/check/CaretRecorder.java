@@ -267,7 +267,7 @@ public final class CaretRecorder {
             return null;
         }
         final CheckType last = this.settled(seen.type());
-        final boolean lost = last.form() == CheckType.Form.ERROR || last.hasError() && !seen.first().hasError();
+        final boolean lost = last.form() == CheckType.Form.ERROR || (last.hasError() && !seen.first().hasError());
         final CheckType result = lost ? seen.first() : last;
         return result.form() == CheckType.Form.ERROR ? null : result;
     }
