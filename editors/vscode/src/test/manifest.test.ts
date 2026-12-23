@@ -159,6 +159,7 @@ test('manifest identities, contributions, and settings agree', () => {
         'xini.inlayHints.units',
         'xini.server.jar',
         'xini.server.javaHome',
+        'xini.symbols',
         'xini.trace.server'
     ]);
     settingEntries.forEach(([key]) => {
@@ -172,6 +173,9 @@ test('manifest identities, contributions, and settings agree', () => {
     equal(properties['xini.inlayHints.parameterNames'].default, 'literals');
     equal(properties['xini.inlayHints.types'].default, true);
     equal(properties['xini.inlayHints.units'].default, false);
+    equal(properties['xini.symbols'].type, 'object');
+    deepStrictEqual(properties['xini.symbols'].default, {});
+    match(properties['xini.symbols'].markdownDescription ?? '', /in the editor only\. A `#define` in the file wins/);
     deepStrictEqual(properties['xini.trace.server'].enum, ['off', 'messages', 'verbose']);
     equal(properties['xini.trace.server'].default, 'off');
     match(properties['xini.trace.server'].description ?? '', /verbose trace contains the text of open files/);

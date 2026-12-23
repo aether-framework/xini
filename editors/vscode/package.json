@@ -101,6 +101,19 @@
           "scope": "window",
           "markdownDescription": "Shows a value with a unit in the base unit of its type, such as `= 6000 t` behind `5minute`."
         },
+        "xini.symbols": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "integer",
+              "string"
+            ]
+          },
+          "default": {},
+          "scope": "window",
+          "markdownDescription": "Symbols that your application defines, such as `\"DEBUG\": true`. They decide which `#if` branches are active in the editor only. A `#define` in the file wins."
+        },
         "xini.trace.server": {
           "type": "string",
           "enum": [
