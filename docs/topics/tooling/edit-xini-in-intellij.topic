@@ -131,7 +131,10 @@
             are not open; a single use opens at once. It does not cover the names of <code>#define</code>.</p>
         <p><control>Go to Super</control> (<shortcut>Ctrl+U</shortcut>) leads from an overriding key to the entry it
             overrides.</p>
-        <p>The plugin offers no rename yet.</p>
+        <p><control>Rename</control> (<shortcut>Shift+F6</shortcut>) changes a name of a script, a quantity type or a unit
+            in every file that uses it, also in files that are not open. One <control>Undo</control> takes all of it
+            back. Where a name cannot be changed safely, nothing changes and a message by the caret gives the reason.
+            Keys and sections cannot be renamed yet.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">
         <p>The types and functions that XINI brings along are declared in library modules. The

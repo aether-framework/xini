@@ -52,8 +52,9 @@ Then test and build the plugin from this directory:
 ./gradlew test ideCheck buildPlugin
 ```
 
-The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
-`build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
+The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens projects below
+`build/ide-check` and looks at the library in them. It takes about two minutes and ends after three in any case. Before
+it runs `ideCheckEditing`, an IDE of its own with the same limit for rename and inlay hints; that task also runs alone.
 On a slow or shared machine, `-Ppatience=5` multiplies its time limits; the value is a whole number from 1 to 20.
 The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
 the file once more and prints how often it had to; more than one time in ten fails the check. Patience allows more of
@@ -134,7 +135,10 @@ project must be trusted before the platform starts the server.
 
 The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlighting, quick documentation on hover, go
 to declaration, find usages, the occurrences of the name under the caret, completion, the parameters of a call, quick
-fixes, and whole-file or selection reformatting. The server does not provide rename.
+fixes, rename, and whole-file or selection reformatting.
+
+The platform renames through a server only in files without a language of their own. `XiniRenameSupport` allows it in
+XINI files as well. The platform shows the reason when the server refuses a new name.
 
 *Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
 `XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
