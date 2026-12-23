@@ -177,7 +177,7 @@ final class ScriptCompletionTest {
                 .isEqualTo("fn clamp<T: ord>(x: T, lo: T, hi: T) -> T");
         assertThat(detail("fn f(p: Point) { let v = p.<|>; }", "len")).isEqualTo("fn len(self) -> int");
         assertThat(detail("fn f(l: List<int>) { let v = l.<|>; }", "contains"))
-                .isEqualTo("fn contains(self, x: int) -> bool");
+                .isEqualTo("fn contains(self, x: int) -> boolean");
         assertThat(detail("fn f() { let v = Point::<|>; }", "zero")).isEqualTo("fn zero() -> Point");
     }
 
