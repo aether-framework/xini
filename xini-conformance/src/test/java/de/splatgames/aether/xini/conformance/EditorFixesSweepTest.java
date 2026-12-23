@@ -63,7 +63,7 @@ final class EditorFixesSweepTest {
     /**
      * Number of files.
      */
-    private static final int FILES = 200;
+    private static final int FILES = 220;
 
     /**
      * Number of files that are open at the same time.
