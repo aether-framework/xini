@@ -137,7 +137,8 @@ public final class SampleFiles {
     }
 
     /**
-     * Reads a file as the IDE does: without a byte order mark and with {@code \n} as the only line end.
+     * Reads a file as the IDE does: without a byte order mark and with {@code \n} as the only line end. The sign
+     * {@code <|>}, with which the cases for tools mark a caret, is no part of the text.
      *
      * @param file file to read
      * @return its text
@@ -145,7 +146,8 @@ public final class SampleFiles {
      */
     @NotNull
     private static String textOf(@NotNull final Path file) throws IOException {
-        final String text = StringUtil.convertLineSeparators(Files.readString(file, StandardCharsets.ISO_8859_1));
+        final String text = StringUtil.convertLineSeparators(Files.readString(file, StandardCharsets.ISO_8859_1))
+                .replace("<|>", "");
         final String decoded = new String(text.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
         return decoded.startsWith("\uFEFF") ? decoded.substring(1) : decoded;
     }

@@ -1335,6 +1335,22 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
+     * Stops the language server of a project.
+     *
+     * <p>The platform starts it again as soon as a XINI file is opened or its editor is selected.
+     *
+     * @param project the project
+     * @throws Exception if the IDE cannot answer
+     */
+    void stopServer(@NotNull final Project project) throws Exception {
+        final Class<? extends LspIntegrationProvider> provider = provider();
+        final LspClientManager manager = LspClientManager.getInstance(project);
+        ApplicationManager.getApplication().invokeAndWait(() -> manager.stopClients(provider));
+        this.expect("the language server is stopped", await(() -> manager.getClients(provider).stream()
+                .noneMatch(client -> "Running".equals(client.getState().toString()))), manager.getClients(provider));
+    }
+
+    /**
      * Returns the class that brings the language server of XINI.
      *
      * @return the class, loaded by the XINI plugin
@@ -1355,7 +1371,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws Exception if the IDE cannot answer
      */
     @NotNull
-    private LspClient client(@NotNull final Project project) throws Exception {
+    LspClient client(@NotNull final Project project) throws Exception {
         final Class<? extends LspIntegrationProvider> provider = provider();
         final LspClientManager manager = LspClientManager.getInstance(project);
         this.expect("the language server runs", await(() -> {

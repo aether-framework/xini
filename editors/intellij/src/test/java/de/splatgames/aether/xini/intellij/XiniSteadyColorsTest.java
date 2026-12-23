@@ -254,6 +254,7 @@ class XiniSteadyColorsTest {
                 final String colour = part.colour() == null ? "none" : part.colour().getExternalName();
                 if (onlyTheServerKnows(token.kind(), part.colour())
                         || plainAmount(name, text, token, part.colour())
+                        || quotedMember(text, token, part.colour())
                         || inOpenList(text, token, part.colour())) {
                     found.merge(token.kind() + " " + colour, 1, Integer::sum);
                 } else {
@@ -285,6 +286,22 @@ class XiniSteadyColorsTest {
         return token.kind() == XiniKind.IDENT && colour == XiniColors.STRING && !name.endsWith(".ini")
                 && UnitLiteralShape.split(value) != null && !value.matches("[+-]?0[xob].*")
                 && !before.matches(".*:\\s*(" + WITHOUT_AMOUNTS + ")\\??\\s*=\\s*");
+    }
+
+    /**
+     * Tells whether a token is a quoted name behind a dot in a script, as in {@code self."max size"}. The lexer keeps it
+     * a string, because typing and deleting quotes needs to see one, and the server knows that it names a key.
+     *
+     * @param text the text of the file
+     * @param token the token
+     * @param colour colour of the server
+     * @return whether the token is such a name
+     */
+    private static boolean quotedMember(@NotNull final String text, @NotNull final Token token,
+                                        @Nullable final TextAttributesKey colour) {
+        final String before = text.substring(0, token.start());
+        return (token.kind() == XiniKind.STRING || token.kind() == XiniKind.RAW_STRING) && colour == XiniColors.KEY
+                && before.endsWith(".") && !before.endsWith("..");
     }
 
     /**

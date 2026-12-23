@@ -29,12 +29,12 @@ change what is marked experimental; each such change is listed here with the ste
 - Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
   are not saved yet included.
 - Quick fixes at most mistakes: the missing `use`, `==` for `=`, a name that is nearly right, a conversion such as
-  `.to<long>()`, the missing fields of a struct, the missing arms of a `match`, `override`, `let mut`, the result type of
-  a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as`, a misspelt directive,
-  a word without effect such as `final` on a script, and more. A fix whose result is certain is preferred, and
-  *Apply all safe fixes* applies exactly these. A missing arm is added with `todo()`, which stops the script until you
-  write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
-  never does so on its own, and the host still decides.
+  `.to<long>()`, the missing fields of a struct, the missing arms of a `match`, `override`, `let mut`, the result type
+  of a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as`, a misspelt
+  directive, a word without effect such as `final` on a script, and more. A fix whose result is certain is preferred,
+  and *Apply all safe fixes*, which IntelliJ IDEA does not offer, applies exactly these. A missing arm is added with
+  `todo()`, which stops the script until you write it. Where a file has scripts and does not say whether they run, the
+  editor offers to write `#scripts allow`; it never does so on its own, and the host still decides.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
@@ -105,7 +105,8 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA opens the completion list by itself while you type, and again after you choose a folder in the path of an
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
 - In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
-  accepts no suggestion, so a new key stays as you type it.
+  accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
+  in `size: int`.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 

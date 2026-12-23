@@ -146,9 +146,12 @@ final class ServerFeatureChecks {
         this.checkScripts();
         this.checkNewNames();
         this.checkInsertions();
+        this.checkEnter();
         this.checkNoList(library);
         this.checkSignatureHelp();
         this.checkWays();
+        this.checkSession();
+        new QuickFixChecks(this.check, this.project, this.folder).check(library);
     }
 
     /**
@@ -157,7 +160,13 @@ final class ServerFeatureChecks {
      * @throws Exception if the IDE cannot answer
      */
     void checkWithoutServer() throws Exception {
-        final Editor editor = this.open("stopped.xini", HEAD + "p|\n");
+        final Editor editor = this.open("stopped.xini", HEAD + "|\n");
+        // Opening the file starts the server again. It must know the file before it is stopped.
+        this.check.client(this.project);
+        this.type(editor, "p");
+        this.expectList(editor, "a server that starts again", List.of("port"));
+        this.hide();
+        this.check.stopServer(this.project);
         this.run(editor, "CodeCompletion");
         this.expectNoList(editor, "there is no list without the server");
     }
@@ -353,6 +362,100 @@ final class ServerFeatureChecks {
     }
 
     /**
+     * Checks what Enter does in an open list when the word before the caret is complete.
+     *
+     * <p>It breaks the line where the item would add nothing. It writes the item where that adds something, and where
+     * the user has chosen it.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkEnter() throws Exception {
+        LibraryIdeCheck.openText(this.project, this.folder.resolve("parts/more.xini"),
+                "#xini 1.1\nports = 1\n[names-old]\n[a1]\nport = 1\nports = 1\n"
+                        + "[a2]\nport = 1\nports = 1\n");
+        final String more = HEAD + "#include 'parts/more.xini'\n";
+        final String data = more + "[main]\n";
+        final String script = HEAD + "script {\n    fn f(count: int) -> int {\n        let counter = count;\n";
+        final List<Line> lines = List.of(
+                new Line(data, "flag: bool = tru|", "e", "flag: bool = true\n|", ""),
+                new Line(data, "wait: duration = 30mi|", "n", "wait: duration = 30min\n|", ""),
+                new Line(data, "size: in|", "t", "size: int\n|", ""),
+                new Line(more, "a@.por|", "t", "a@.port\n|", ""),
+                new Line(more, "[a@]\npor|", "t", "[a@]\nport\n|", ""),
+                new Line(more, "[name|", "s", "[names\n|", ""),
+                new Line(script, "        let x@ = coun|", "t",
+                        "        let x@ = count\n        |", "    }\n}\n"));
+        for (final Line line : lines) {
+            for (final int carets : new int[] {1, 2}) {
+                final String place = line.typed() + line.last() + " at " + carets;
+                final Editor editor = this.open(line.head() + numbered(line.typed(), carets) + line.tail());
+                this.type(editor, line.last());
+                final boolean open = !items(editor).isEmpty();
+                LibraryIdeCheck.say("the list is " + (open ? "open" : "closed") + " behind " + place);
+                this.run(editor, open ? ENTER : "EditorEnter");
+                this.expectText(editor, "Enter breaks the line behind " + place,
+                        line.head() + numbered(line.broken(), carets) + line.tail());
+                this.expectClosed(editor, "Enter closes the list behind " + place);
+            }
+        }
+        for (final int carets : new int[] {1, 2}) {
+            final Editor tabbed = this.open(data + "size: in|\n".repeat(carets));
+            this.type(tabbed, "t");
+            if (this.expectList(tabbed, "a complete type at " + carets, List.of("int", "bigint"))) {
+                this.run(tabbed, TAB);
+                this.expectText(tabbed, "Tab accepts a complete type at " + carets,
+                        data + "size: int|\n".repeat(carets));
+            }
+            final Editor chosen = this.open(data + "size: in|\n".repeat(carets));
+            this.type(chosen, "t");
+            if (this.expectList(chosen, "a type to choose at " + carets, List.of("int", "bigint"))) {
+                this.run(chosen, "EditorDown");
+                this.run(chosen, ENTER);
+                this.expectText(chosen, "Enter writes the item that was chosen at " + carets,
+                        data + "size: bigint|\n".repeat(carets));
+            }
+            final Editor same = this.open(data + "size: in|\n".repeat(carets));
+            this.type(same, "t");
+            if (this.expectList(same, "a complete type to choose at " + carets, List.of("int", "bigint"))) {
+                this.run(same, "EditorDown");
+                this.run(same, "EditorUp");
+                this.run(same, ENTER);
+                this.expectText(same, "Enter accepts the chosen item that is complete at " + carets,
+                        data + "size: int|\n".repeat(carets));
+            }
+        }
+        this.accept("a complete key that needs its modifier", HEAD + "|", "calc", List.of("override calc"), ENTER,
+                HEAD + "override calc|");
+        this.accept("a complete name of a function", HEAD + "a = ${ | }\n", "grow", List.of("grow(${0})"), ENTER,
+                HEAD + "\nscript {\n    use world::grow;\n}\na = ${ grow(|) }\n");
+
+        final Editor undone = this.open(data + "size: in|\n");
+        this.type(undone, "t");
+        if (this.expectList(undone, "a type before a line break", List.of("int", "bigint"))) {
+            this.run(undone, ENTER);
+            ApplicationManager.getApplication().invokeAndWait(() -> UndoManager.getInstance(this.project)
+                    .undo(FileEditorManager.getInstance(this.project).getSelectedEditor()));
+            this.expectText(undone, "the line break is taken back in one step", data + "size: int|\n");
+        }
+    }
+
+    /**
+     * Repeats a line.
+     *
+     * @param line the line, in which {@code @} stands for its number
+     * @param count how often it is written
+     * @return the lines
+     */
+    @NotNull
+    private static String numbered(@NotNull final String line, final int count) {
+        final StringBuilder lines = new StringBuilder();
+        for (int number = 1; number <= count; number++) {
+            lines.append(line.replace('@', (char) ('0' + number))).append('\n');
+        }
+        return lines.toString();
+    }
+
+    /**
      * Checks that a new key can be typed while the list shows a longer one.
      *
      * @throws Exception if the IDE cannot answer
@@ -422,6 +525,42 @@ final class ServerFeatureChecks {
         this.type(editor, "1,");
         this.check.expect("a comma goes on to the next parameter", LibraryIdeCheck.await(() ->
                 seen.contains("1 fn grow(size: int, by: int) -> int")), seen);
+    }
+
+    /**
+     * Types a small file line by line, as a user does, and ends each line with Enter.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSession() throws Exception {
+        final Editor editor = this.open("|");
+        for (final String line : List.of("#xini 1.1", "#include 'parts/world.xini'", "#scripts allow", "", "[server]",
+                "port: int = 8080", "debug = true", "size: int", "hosts = ['a', 'b']",
+                "total = ${ self.port + 1 }", "script {", "fn twice(n: int) -> int {", "let m = n * 2;", "tw")) {
+            this.type(editor, line);
+            Thread.sleep(500);
+            final List<Boolean> open = new ArrayList<>();
+            ApplicationManager.getApplication().invokeAndWait(
+                    () -> open.add(LookupManager.getActiveLookup(editor) != null));
+            this.run(editor, open.getFirst() ? ENTER : "EditorEnter");
+        }
+        this.expectText(editor, "a file that is typed line by line reads as it was typed", """
+                #xini 1.1
+                #include 'parts/world.xini'
+                #scripts allow
+
+                [server]
+                port: int = 8080
+                debug = true
+                size: int
+                hosts = ['a', 'b']
+                total = ${ self.port + 1 }
+                script {
+                    fn twice(n: int) -> int {
+                        let m = n * 2;
+                        twice(|)
+                    }
+                }""");
     }
 
     /**
@@ -518,6 +657,19 @@ final class ServerFeatureChecks {
         final List<String> found = items(editor);
         this.check.expect(expectation, found.isEmpty(), found);
         this.hide();
+    }
+
+    /**
+     * Expects that no list is open at this moment.
+     *
+     * @param editor the editor
+     * @param expectation what is expected
+     */
+    private void expectClosed(@NotNull final Editor editor, @NotNull final String expectation) {
+        final List<Boolean> open = new ArrayList<>();
+        ApplicationManager.getApplication().invokeAndWait(
+                () -> open.add(LookupManager.getActiveLookup(editor) != null));
+        this.check.expect(expectation, !open.getFirst(), "a list is open: " + open.getFirst());
     }
 
     /**
@@ -647,6 +799,21 @@ final class ServerFeatureChecks {
             }
         });
         return shown.toString();
+    }
+
+    /**
+     * A line whose last word is completed by one more letter.
+     *
+     * @param head text before the lines
+     * @param typed the line without that letter, with its caret; {@code @} stands for its number
+     * @param last the letter
+     * @param broken the line after Enter, with its caret
+     * @param tail text behind the lines
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Line(@NotNull String head, @NotNull String typed, @NotNull String last, @NotNull String broken,
+                        @NotNull String tail) {
     }
 
     /**
