@@ -22,9 +22,12 @@ import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.SuggestionStyle;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.internal.MarkerScan;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -57,6 +60,15 @@ public final class TextFixes {
      * Largest limit that {@link EditDistance#distance} takes.
      */
     private static final int MAX_DISTANCE = 256;
+
+    /**
+     * Longest part of a string that is read on each side of a wrong escape, in UTF-16 units.
+     */
+    private static final int MAX_STRING = 1024;
+    /**
+     * Number of hexadecimal digits of a {@code \\uXXXX} escape.
+     */
+    private static final int ESCAPE_DIGITS = 4;
 
     /**
      * Prevents construction of the static helper.
@@ -148,6 +160,118 @@ public final class TextFixes {
      */
     private static int distance(@NotNull final String name, @NotNull final String candidate, final int limit) {
         return candidate.equalsIgnoreCase(name) ? 0 : EditDistance.distance(name, candidate, limit);
+    }
+
+    /**
+     * Builds the change that adds the version marker to a file without one.
+     *
+     * @param unit the unit of the file
+     * @param text its text
+     * @return the change, which writes the first line, or the second one behind a {@code #!} line
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public static Suggestion marker(@NotNull final SourceId unit, @NotNull final String text) {
+        final int start = MarkerScan.position(text, true);
+        final String line = "#xini 1";
+        return likely("Add `" + line + "` as the first line", start < 0
+                ? TextEdit.insert(unit, text.length(), terminatorAt(text, 0) + line)
+                : TextEdit.insert(unit, start, line + terminatorAt(text, start)));
+    }
+
+    /**
+     * Builds the change that writes a string as a raw string, in which a backslash is only a backslash.
+     *
+     * @param unit the unit of the file
+     * @param text the text of the file, or a part that holds the whole string
+     * @param base the offset of {@code text} in the file
+     * @param at the offset of the wrong escape in {@code text}
+     * @return the change, or {@code null} if a raw string cannot hold the text or if another part of the string is an
+     *         escape or an interpolation on purpose
+     * @throws NullPointerException if {@code unit} or {@code text} is {@code null}
+     */
+    @Nullable
+    public static Suggestion rawString(@NotNull final SourceId unit, @NotNull final String text, final int base,
+                                       final int at) {
+        Objects.requireNonNull(unit, "unit");
+        if (at <= 0 || at >= Objects.requireNonNull(text, "text").length() || text.charAt(at) != '\\') {
+            return null;
+        }
+        int open = at - 1;
+        while (open >= 0 && at - open <= MAX_STRING && !isQuote(text, open)) {
+            open--;
+        }
+        int close = at + 2;
+        while (close < text.length() && close - at <= MAX_STRING && !isQuote(text, close)) {
+            close++;
+        }
+        if (open < 0 || !isQuote(text, open) || close >= text.length() || !isQuote(text, close)) {
+            return null;
+        }
+        final char before = open == 0 ? ' ' : text.charAt(open - 1);
+        final char behind = close + 1 == text.length() ? ' ' : text.charAt(close + 1);
+        if (before == '"' || before == '$' || Character.isJavaIdentifierPart(before) || behind == '"'
+                || !isPlain(text.substring(open + 1, close))) {
+            return null;
+        }
+        return likely("Write it as a raw string", TextEdit.replace(Span.of(unit, base + open, base + open + 1), "'"),
+                TextEdit.replace(Span.of(unit, base + close, base + close + 1), "'"));
+    }
+
+    /**
+     * Reports whether a place holds a quotation mark that no backslash escapes.
+     *
+     * @param text the text
+     * @param offset the place
+     * @return {@code true} for the start or the end of a string
+     */
+    private static boolean isQuote(@NotNull final String text, final int offset) {
+        if (text.charAt(offset) != '"') {
+            return false;
+        }
+        int slash = offset;
+        while (slash > 0 && offset - slash < MAX_STRING && text.charAt(slash - 1) == '\\') {
+            slash--;
+        }
+        return (offset - slash) % 2 == 0;
+    }
+
+    /**
+     * Reports whether a raw string can hold the source of a string and means what the author sees.
+     *
+     * @param body the source between the quotation marks
+     * @return {@code true} if every backslash in it can stand for itself
+     */
+    private static boolean isPlain(@NotNull final String body) {
+        // two backslashes at the start are the name of a server
+        for (int index = body.startsWith("\\\\") ? 2 : 0; index < body.length(); index++) {
+            final char unit = body.charAt(index);
+            if (unit == '\'' || unit == '\n' || unit == '\r' || unit == '$' || unit == '{') {
+                return false;
+            }
+            if (unit != '\\') {
+                continue;
+            }
+            index++;
+            final char escaped = index < body.length() ? body.charAt(index) : '"';
+            if (escaped == '"' || escaped == '\\' || escaped == 'u' && isCodePoint(body, index + 1)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reports whether four hexadecimal digits stand at a place.
+     *
+     * @param body the text
+     * @param start the place
+     * @return {@code true} for the digits of an escape
+     */
+    private static boolean isCodePoint(@NotNull final String body, final int start) {
+        final int end = start + ESCAPE_DIGITS;
+        return end <= body.length()
+                && body.substring(start, end).chars().allMatch(unit -> Character.digit(unit, 16) >= 0);
     }
 
     /**

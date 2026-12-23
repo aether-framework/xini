@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
@@ -29,6 +30,7 @@ import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
@@ -559,11 +561,15 @@ final class MemberTyping {
         }
         if (!local.mutable()) {
             this.reports.notMutable(span, name, name.equals(PathTyping.RECEIVER)
-                    ? "a method cannot change its receiver; return the changed value"
-                    : "declare it `let mut " + name + "`");
+                    ? new Repair("a method cannot change its receiver; return the changed value")
+                    : Repair.of("declare it `let mut " + name + "`", !local.changeable() ? null
+                    : TextFixes.likely("Declare it with `let mut`",
+                    TextEdit.insert(local.span().unit(), local.span().start(), "mut "))));
             this.inference.poison(local.type());
             return false;
         }
+        // another name would have to change here as well
+        local.renamedAs(LocalScopes.Renaming.NONE);
         return true;
     }
 

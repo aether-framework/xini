@@ -315,7 +315,8 @@ public final class TypeChecker {
                 this.data, this.flow, postfix);
         this.patterns = new PatternTyping(this, environment.types(), this.reports, this.inference, this.literals,
                 this.paths, this.data, this.scopes, this.deferred);
-        this.matches = new MatchTyping(this, this.inference, this.scopes, this.patterns);
+        this.matches = new MatchTyping(this, this.inference, this.scopes, this.patterns,
+                environment);
         this.effects = new EffectChecker(this.reports, this.flow);
         this.configuration = new ConfigurationTyping(this, environment, this.reports, this.inference, this.flow,
                 this.effects);
@@ -629,6 +630,7 @@ public final class TypeChecker {
                     parameterSpans.getOrDefault(parameter.name(), span), true);
             parameterIds.add(binding.id());
         }
+        this.inference.resultBehind(declaration.parameters() == null ? null : declaration.parameters().syntax().span());
         return new Callable(signature, parameterIds, this.function(declaration.block(), declaration.expression(),
                 signature.result(), declaration.returnType() != null, span));
     }
@@ -846,9 +848,12 @@ public final class TypeChecker {
     @NotNull
     private BodyFinisher finisher() {
         return new BodyFinisher(this.inference, this.reports, this.scopes, this.deferred, this.discarded,
-                this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget),
+                this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget,
+                this.matches::missingArms),
                 this.budget, at -> this.environment.minor() >= PreludeNames.RANKED_SINCE
-                && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at));
+                && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at),
+                name -> this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.VALUE)
+                        .resolution() instanceof Resolution.Found<XiniSymbol>);
     }
 
     /**
@@ -1094,6 +1099,7 @@ public final class TypeChecker {
             final Draft read = this.configuration.read(view, span);
             final Draft draft = read != null ? read : this.dispatch(view, span, expected);
             draft.postfix = postfix(view);
+            draft.written = span;
             return draft;
         } finally {
             this.leave();
@@ -1909,6 +1915,9 @@ public final class TypeChecker {
         if (nameToken != null) {
             final LocalScopes.Binding binding = this.scopes.declare(ScriptIdentifiers.normalize(nameToken.text()),
                     type, view.isMutable(), nameToken.span(), false);
+            if (!view.isMutable()) {
+                binding.changeableByMut();
+            }
             node.local = binding.id();
             node.mutable = view.isMutable();
         }

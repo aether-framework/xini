@@ -107,7 +107,7 @@ class CheckReportsTest {
         final CheckReports reports = new CheckReports(sink);
 
         reports.unused(SPAN, "value");
-        reports.unusedVariable(SPAN, "x");
+        reports.unusedVariable(SPAN, "x", null);
 
         final List<Diagnostic> all = sink.snapshot().all();
         assertThat(all.get(0).tags()).isEmpty();
@@ -122,7 +122,7 @@ class CheckReportsTest {
         final Diagnostics secret = Diagnostics.create();
         final CheckReports secretReports = new CheckReports(secret, true);
         for (final CheckReports reports : List.of(openReports, secretReports)) {
-            reports.unusedVariable(SPAN, "hidden");
+            reports.unusedVariable(SPAN, "hidden", null);
             reports.shadowChangesType(SPAN, "hidden");
             reports.bindingLooksLikeVariant(SPAN, "Hidden", "Color.Hidden");
         }

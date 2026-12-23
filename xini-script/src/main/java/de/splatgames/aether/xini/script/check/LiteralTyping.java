@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
@@ -607,13 +608,13 @@ final class LiteralTyping {
                          @NotNull final Span span, @NotNull final Expectation<CheckType> expected) {
         final DecodedString decoded = StringLiterals.decode(StringValueView.Form.valueOf(form.name()), token.text());
         if (decoded.outcome() == DecodedString.Outcome.INVALID_ESCAPE) {
-            this.escapes(token.span(), decoded);
+            this.escapes(token.span(), decoded, token.text());
             return Draft.error(span);
         }
         if (!decoded.isDecoded()) {
             return Draft.error(span);
         }
-        this.escapes(token.span(), decoded);
+        this.escapes(token.span(), decoded, token.text());
         final XiniValue text = XiniValue.of(decoded.value());
         final CheckType target = expected instanceof final Expectation.Check<CheckType> check
                 ? this.inference.resolve(check.expected()) : null;
@@ -643,12 +644,25 @@ final class LiteralTyping {
      * @param decoded the decoding result
      */
     void escapes(@NotNull final Span tokenSpan, @NotNull final DecodedString decoded) {
+        this.escapes(tokenSpan, decoded, null);
+    }
+
+    /**
+     * Reports the escape findings of a decoded string that a raw string can replace.
+     *
+     * @param tokenSpan the span of the decoded source
+     * @param decoded the decoding result
+     * @param text the source of the whole string, or {@code null} for a part of one
+     */
+    private void escapes(@NotNull final Span tokenSpan, @NotNull final DecodedString decoded,
+                         @Nullable final String text) {
         for (final ValueFinding finding : decoded.findings()) {
             final Span at = Span.of(tokenSpan.unit(), tokenSpan.start() + finding.start(),
                     tokenSpan.start() + finding.end());
             switch (finding.kind()) {
                 case UNKNOWN_ESCAPE, MALFORMED_ESCAPE, CODE_POINT_OUT_OF_RANGE, SURROGATE_ESCAPE,
-                        NUL_BEFORE_DIGIT -> this.reports.unknownEscape(at, finding.kind());
+                        NUL_BEFORE_DIGIT -> this.reports.unknownEscape(at, finding.kind(), text == null ? null
+                        : TextFixes.rawString(tokenSpan.unit(), text, tokenSpan.start(), finding.start()));
                 case SUSPICIOUS_ESCAPE -> this.reports.suspiciousEscape(at,
                         Objects.requireNonNull(finding.first(), "first"));
                 default -> {

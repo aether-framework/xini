@@ -643,6 +643,43 @@ public final class CheckEnvironment {
     }
 
     /**
+     * Finds the name by which the file reaches a type.
+     *
+     * @param item the declaration of the type
+     * @return its own name or the one of an import, or {@code null} when the file cannot name it
+     */
+    @Nullable
+    String typeName(@NotNull final XiniSymbol.Item item) {
+        if (this.isNamed(item, item.name().text())) {
+            return item.name().text();
+        }
+        final Scope<XiniSymbol> fileScope = this.scopes.fileScope(this.file);
+        final Scope<XiniSymbol> importScope = fileScope == null ? null : fileScope.parent();
+        if (importScope != null) {
+            for (final XiniSymbol symbol : importScope.declarations()) {
+                if (symbol instanceof final XiniSymbol.Import binding && binding.target().equals(item)
+                        && this.isNamed(item, binding.name().text())) {
+                    return binding.name().text();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reports whether a name of the file means a type.
+     *
+     * @param item the declaration of the type
+     * @param name the name
+     * @return {@code true} if the name resolves to the declaration, directly or by an import
+     */
+    private boolean isNamed(@NotNull final XiniSymbol.Item item, @NotNull final String name) {
+        return this.scopes.resolve(this.file, name, XiniNamespace.TYPE).resolution()
+                instanceof final Resolution.Found<XiniSymbol> found && item.equals(
+                found.symbol() instanceof final XiniSymbol.Import binding ? binding.target() : found.symbol());
+    }
+
+    /**
      * Returns the quantity types in scope, computing them on the first request.
      *
      * @return the types and their spellings

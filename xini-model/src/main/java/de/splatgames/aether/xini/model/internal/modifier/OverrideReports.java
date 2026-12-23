@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.model.internal.modifier;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.diagnostic.XiniModifierCodes;
@@ -31,6 +33,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -197,7 +200,8 @@ public final class OverrideReports {
         }
         final Diagnostic.Builder builder = Diagnostic.builder(XiniOverrideCodes.OVERRIDE_REQUIRED,
                         XiniOverrideCodes.OVERRIDE_REQUIRED.message())
-                .primary(upper.keySpan(), "write `override` here");
+                .primary(upper.keySpan(), "write `override` here")
+                .suggest(override(upper));
         if (!upper.keySpan().equals(witness.keySpan())) {
             final Diagnostic.Builder _ = builder.secondary(witness.keySpan(), "script definition involved here");
         }
@@ -341,9 +345,32 @@ public final class OverrideReports {
         if (!diagnostics.isEnabled(XiniModifierCodes.IMPLICIT_OVERRIDE, upper.keySpan())) {
             return false;
         }
-        diagnostics.report(XiniModifierCodes.IMPLICIT_OVERRIDE, upper.keySpan(),
-                Arg.code("path", ModelReports.bounded(upper.path().toString())));
+        diagnostics.emit(Diagnostic.builder(XiniModifierCodes.IMPLICIT_OVERRIDE,
+                        XiniModifierCodes.IMPLICIT_OVERRIDE.message(
+                                Arg.code("path", ModelReports.bounded(upper.path().toString()))))
+                .primary(upper.keySpan(), null)
+                .suggest(override(upper)).build());
         return true;
+    }
+
+    /**
+     * Builds the change that writes {@code override} in front of a declaration.
+     *
+     * @param declaration the declaration
+     * @return the change, which puts the word before the first modifier
+     */
+    @NotNull
+    private static Suggestion override(@NotNull final Declaration declaration) {
+        int start = declaration.keySpan().start();
+        for (final XiniModifier modifier : declaration.modifiers().asSet()) {
+            final Span site = declaration.modifiers().site(modifier);
+            // a modifier of the section stands in its header
+            if (site != null && site.start() < start && declaration.span().contains(site)) {
+                start = site.start();
+            }
+        }
+        return TextFixes.likely("Add `override`",
+                TextEdit.insert(declaration.keySpan().unit(), start, "override "));
     }
 
     /**

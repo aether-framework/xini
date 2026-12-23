@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
@@ -323,6 +324,7 @@ public final class XiniDocument {
         final Diagnostic missing = Diagnostic.builder(code, code.message(Arg.code("file", bounded(unit.name()))))
                 .label(Label.primary(insertion))
                 .help("add `#xini 1` as the first line")
+                .suggest(TextFixes.marker(unit.id(), unit.text().asString()))
                 .build();
         return parsed.concat(DiagnosticList.of(List.of(missing)));
     }

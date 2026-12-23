@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.ModeTable;
 import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
+import de.splatgames.aether.xini.lsp.analysis.XiniQuickFixes;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
 import de.splatgames.aether.xini.lsp.completion.XiniSignatureHelp;
 import de.splatgames.aether.xini.lsp.internal.XiniFolding;
@@ -77,6 +78,12 @@ import java.util.Objects;
  * included file is published on that file. The host's parse reports nothing of its own, so a syntax error is
  * published once, and one in an inactive conditional branch only as the model's demoted warning. Scripts are never
  * run.
+ *
+ * <h2>Quick fixes</h2>
+ * A diagnostic that knows how the text should read offers it as a quick fix. A fix is preferred, and part of the
+ * action that applies all safe fixes of a file, only when its result is certain. A similar name is offered
+ * and never preferred, and {@code #scripts allow} is written only when the user picks exactly that fix. A fix whose
+ * place cannot be found in the current text of a file is not offered.
  *
  * <h2>Level selection</h2>
  * An explicit {@code #xini} marker wins first. Otherwise a document URI ending in {@code .xini} selects XINI and one
@@ -178,6 +185,7 @@ public final class XiniLanguageFeatures {
                 .semanticHighlighting(XiniSemanticTokens.INSTANCE)
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
+                .quickFixes(XiniQuickFixes.INSTANCE)
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }

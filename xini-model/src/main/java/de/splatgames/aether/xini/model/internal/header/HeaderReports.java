@@ -78,6 +78,7 @@ public final class HeaderReports {
                         XiniSyntaxCodes.MISSING_MARKER.message(
                                 Arg.code("file", ModelReports.boundedFileName(unit.name()))))
                 .help("add `#xini 1` as the first line")
+                .suggest(TextFixes.marker(unit.id(), unit.text().asString()))
                 .emit();
     }
 
@@ -96,6 +97,7 @@ public final class HeaderReports {
                         XiniSyntaxCodes.MARKER_REQUIRED.message(
                                 Arg.code("file", ModelReports.boundedFileName(unit.name()))))
                 .help("add `#xini 1` as the first line")
+                .suggest(TextFixes.marker(unit.id(), unit.text().asString()))
                 .emit();
     }
 

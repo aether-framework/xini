@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.diagnostic.XiniValueCodes;
@@ -27,6 +28,7 @@ import de.splatgames.aether.xini.model.value.InferredValue;
 import de.splatgames.aether.xini.model.value.LiteralFinding;
 import de.splatgames.aether.xini.model.value.ValueFinding;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
@@ -75,6 +77,27 @@ final class ValueReports {
     static int emit(@NotNull final Diagnostics diagnostics, @NotNull final SourceId unit,
                     @NotNull final InferredValue value, @Nullable final Span secretKey,
                     final int valueStart, final int limit) {
+        return emit(diagnostics, unit, null, value, secretKey, valueStart, limit);
+    }
+
+    /**
+     * Emits retained findings together with the changes that need the text of the file.
+     *
+     * @param diagnostics active diagnostic collector
+     * @param unit source unit containing every finding range
+     * @param text complete text of the unit, or {@code null} to offer no change
+     * @param value inferred value result
+     * @param secretKey key span for a secret value, or {@code null}; a secret value gets no change
+     * @param valueStart start of the value position used for a secret malformed-input offset
+     * @param limit maximum number of diagnostic occurrences to submit
+     * @return number of occurrences submitted to {@code diagnostics}
+     * @throws NullPointerException if {@code diagnostics}, {@code unit}, or {@code value} is {@code null}
+     * @throws IllegalArgumentException if {@code limit} or {@code valueStart} is negative
+     * @throws IllegalStateException if {@code diagnostics} is not open
+     */
+    static int emit(@NotNull final Diagnostics diagnostics, @NotNull final SourceId unit, @Nullable final String text,
+                    @NotNull final InferredValue value, @Nullable final Span secretKey,
+                    final int valueStart, final int limit) {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(unit, "unit");
         Objects.requireNonNull(value, "value");
@@ -112,6 +135,11 @@ final class ValueReports {
             final Diagnostic.Builder builder = diagnostic(finding, primary, unit, secret);
             if (builder == null) {
                 continue;
+            }
+            final Suggestion raw = secret || text == null || code != XiniValueSyntaxCodes.UNKNOWN_ESCAPE ? null
+                    : TextFixes.rawString(unit, text, 0, finding.start());
+            if (raw != null) {
+                final Diagnostic.Builder _ = builder.suggest(raw);
             }
             final Diagnostic.Builder completed;
             if (!secret && value.findingsTruncated() && index == lastEmittingIndex) {

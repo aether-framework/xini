@@ -326,6 +326,13 @@ final class Draft {
      */
     @NotNull Postfix postfix = Postfix.NONE;
     /**
+     * Span of the whole expression in the source with the parentheses around it, or {@code null} for a node that is no
+     * expression of its own.
+     *
+     * @since 0.2.0
+     */
+    @Nullable Span written;
+    /**
      * Source span.
      */
     @NotNull final Span span;

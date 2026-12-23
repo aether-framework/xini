@@ -295,7 +295,7 @@ public final class ConformanceStep {
         if (inferred != null && reports[0] < ModelProviders.MAX_FORWARDED) {
             final int remaining = ModelProviders.MAX_FORWARDED - reports[0];
             final Span valueSpan = Objects.requireNonNull(declaration.valueSpan(), "declaration.valueSpan");
-            reports[0] += ValueReports.emit(diagnostics, document.unit().id(), inferred, null,
+            reports[0] += ValueReports.emit(diagnostics, document.unit().id(), document.text(), inferred, null,
                     valueSpan.start(), remaining);
         }
         final XiniValue value = Objects.requireNonNull(declaration.value(), "declaration.value");

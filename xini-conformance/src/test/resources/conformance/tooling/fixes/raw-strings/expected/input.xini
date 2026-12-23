@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+dir = 'C:\data\quests'
+file: string = ${ 'C:\data\quests' }

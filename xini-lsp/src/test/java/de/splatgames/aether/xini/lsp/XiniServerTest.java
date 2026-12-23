@@ -81,6 +81,8 @@ final class XiniServerTest {
             assertThat(String.valueOf(initialization.capabilities().find("completionProvider")))
                     .contains("\"resolveProvider\":true").contains("\"[\"", "\":\"", "\"/\"")
                     .doesNotContain("\"#\"");
+            assertThat(String.valueOf(initialization.capabilities().find("codeActionProvider")))
+                    .contains("\"quickfix\"", "\"source.fixAll\"");
             assertThat(String.valueOf(initialization.capabilities().find("experimental")))
                     .isEqualTo("{\"xiniKeyOverrides\":true}");
             assertThat(serverInfo.name()).isEqualTo("xini-lsp");

@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.Repair;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 /**
@@ -181,16 +183,19 @@ final class GivenFields {
      * Reports the fields that a struct literal without a base, or a struct pattern without {@code ..}, leaves out.
      *
      * @param span the span of the name of the struct
+     * @param fix writes the missing fields, or {@code null} where no change is offered
      * @return whether no field is missing; {@code true} as well if a report about a field covers it
      */
-    boolean complete(@NotNull final Span span) {
+    boolean complete(@NotNull final Span span, @Nullable final Function<List<TypeTable.Field>, Suggestion> fix) {
         final List<String> missing = this.unclear ? List.of() : this.free();
         if (missing.isEmpty()) {
             return true;
         }
+        final Suggestion change = fix == null || this.declared == null || !this.reports.showsHelp() ? null
+                : fix.apply(this.declared.stream().filter(field -> missing.contains(field.name())).toList());
         this.reports.structField(span, this.owner, "needs", missing.getFirst(),
-                missing.size() == 1 ? null
-                        : new Repair(CheckReports.bounded("missing: `" + String.join("`, `", missing) + "`")));
+                Repair.of(missing.size() == 1 ? null
+                        : CheckReports.bounded("missing: `" + String.join("`, `", missing) + "`"), change));
         return false;
     }
 
