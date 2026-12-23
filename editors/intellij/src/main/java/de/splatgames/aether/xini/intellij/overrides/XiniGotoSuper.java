@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.intellij.overrides;
 import com.intellij.lang.LanguageCodeInsightActionHandler;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
@@ -27,17 +28,25 @@ import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.concurrent.TimeUnit;
+
 /**
  * Leads from a key to the entry it overrides, as <em>Go to Super Method</em> does in Java.
  *
  * <p>The caret may be anywhere in the line of the key. Among several overriding keys in one line the last one that
  * begins at or before the caret counts, else the first. The keys come from {@link XiniOverridesService}, like the
- * icons in the gutter, and with several places the same list appears.
+ * icons in the gutter, and with several places the same list appears. Without the icons, or right after a change, the
+ * answer of the server may still be on its way. The action then opens the entry when the answer arrives.
  *
  * @author Erik Pförtner
  * @since 0.2.0
  */
 public final class XiniGotoSuper implements LanguageCodeInsightActionHandler, DumbAware {
+
+    /**
+     * Time after which a late answer opens nothing any more, in milliseconds.
+     */
+    private static final long PATIENCE_MILLIS = 10_000;
 
     /**
      * Creates the handler.
@@ -46,19 +55,22 @@ public final class XiniGotoSuper implements LanguageCodeInsightActionHandler, Du
     }
 
     /**
-     * Tells whether the caret is in the line of a key that overrides an entry.
+     * Tells whether the caret is in the line of a key that overrides an entry, or may be in one.
      *
      * @param editor editor with the caret
      * @param file file of the editor
-     * @return whether the action leads somewhere
+     * @return whether the action leads somewhere, or the server has not answered yet
      */
     @Override
     public boolean isValidFor(@NotNull final Editor editor, @NotNull final PsiFile file) {
-        return at(editor, file) != null;
+        final VirtualFile shown = file.getOriginalFile().getVirtualFile();
+        return at(editor, file) != null
+                || shown != null && XiniOverridesService.of(file.getProject()).awaits(shown);
     }
 
     /**
-     * Opens the overridden entry, or lets the user choose one of several. Does nothing without one.
+     * Opens the overridden entry, or lets the user choose one of several. Does nothing without one, and nothing when
+     * the user has gone on before the server answers.
      *
      * @param project project of the editor
      * @param editor editor with the caret
@@ -66,12 +78,41 @@ public final class XiniGotoSuper implements LanguageCodeInsightActionHandler, Du
      */
     @Override
     public void invoke(@NotNull final Project project, @NotNull final Editor editor, @NotNull final PsiFile file) {
-        final XiniOverridesService.Marked mark = at(editor, file);
-        if (mark != null) {
-            new OverridePlaces(project, XiniOverridesService.of(project), mark.key().overrides(), mark.complete())
-                    .open(JBPopupFactory.getInstance().guessBestPopupLocation(editor),
-                            XiniOverridesMarkers.overriddenBy(mark.key().name()));
+        final XiniOverridesService service = XiniOverridesService.of(project);
+        final VirtualFile shown = file.getOriginalFile().getVirtualFile();
+        if (open(project, editor, file) || shown == null || !service.awaits(shown)) {
+            return;
         }
+        final long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PATIENCE_MILLIS);
+        final int caret = editor.getCaretModel().getOffset();
+        final long text = editor.getDocument().getModificationStamp();
+        service.whenAnswered(shown, () -> {
+            if (!editor.isDisposed() && System.nanoTime() < end && editor.getCaretModel().getOffset() == caret
+                    && editor.getDocument().getModificationStamp() == text
+                    && FileEditorManager.getInstance(project).getSelectedTextEditor() == editor) {
+                open(project, editor, file);
+            }
+        });
+    }
+
+    /**
+     * Opens what the key in the line of the caret overrides.
+     *
+     * @param project project of the editor
+     * @param editor editor with the caret
+     * @param file file of the editor
+     * @return whether there is such a key
+     */
+    private static boolean open(@NotNull final Project project, @NotNull final Editor editor,
+                                @NotNull final PsiFile file) {
+        final XiniOverridesService.Marked mark = at(editor, file);
+        if (mark == null) {
+            return false;
+        }
+        new OverridePlaces(project, XiniOverridesService.of(project), mark.key().overrides(), mark.complete())
+                .open(JBPopupFactory.getInstance().guessBestPopupLocation(editor),
+                        XiniOverridesMarkers.overriddenBy(mark.key().name()));
+        return true;
     }
 
     /**

@@ -118,9 +118,10 @@ class BannedDependencyTest {
             new DeniedPackage("com.beust.jcommander", "JCommander"));
 
     /**
-     * Java or Kotlin import declaration used by editor-source checks.
+     * Java or Kotlin import declaration used by editor-source checks, also behind another one on its line.
      */
-    private static final Pattern EDITOR_IMPORT = Pattern.compile("^\\s*import\\s+(?:static\\s+)?([\\w.]+)");
+    private static final Pattern EDITOR_IMPORT = Pattern.compile(
+            "(?:^|;|\\*/)\\s*import\\s+(?:static\\s+)?([\\w.]+)");
 
     /**
      * The one source that may import types of a banned library.
@@ -363,9 +364,9 @@ class BannedDependencyTest {
             final List<String> lines = readLines(file);
             for (int index = 0; index < lines.size(); index++) {
                 final Matcher matcher = EDITOR_IMPORT.matcher(lines.get(index));
-                if (matcher.find() && !(serverInterface && SERVER_INTERFACE_TYPES.contains(matcher.group(1)))) {
-                    final String packageName = JavaNames.packageOf(matcher.group(1));
-                    final String message = importViolation(packageName, "editors/intellij");
+                while (matcher.find()) {
+                    final String message = serverInterface && SERVER_INTERFACE_TYPES.contains(matcher.group(1)) ? null
+                            : importViolation(JavaNames.packageOf(matcher.group(1)), "editors/intellij");
                     if (message != null) {
                         findings.add(repository.relative(file), index + 1L, message);
                     }
@@ -815,6 +816,24 @@ class BannedDependencyTest {
                     path + ":2: org.eclipse.lsp4j belongs to the banned library LSP4J",
                     path + ":3: org.eclipse.lsp4j belongs to the banned library LSP4J",
                     path + ":4: com.google.gson belongs to the banned library Gson");
+        }
+
+        @Test
+        @DisplayName("looks at every import of a line")
+        void rejectsASecondImportOnTheLine() {
+            final String path = "editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/overrides/"
+                    + "XiniOverridesServer.java";
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("xini-examples")
+                    .file(path, """
+                            import org.eclipse.lsp4j.services.LanguageServer; import org.eclipse.lsp4j.TextEdit;
+                            import java.util.List;/* and */import static com.google.gson.Gson.create;
+                            """)
+                    .build();
+
+            assertThat(scan(repository).editorBuilds()).containsExactly(
+                    path + ":1: org.eclipse.lsp4j belongs to the banned library LSP4J",
+                    path + ":2: com.google.gson belongs to the banned library Gson");
         }
 
         @Test

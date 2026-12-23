@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
@@ -412,7 +413,63 @@ public final class XiniOverridesService implements Disposable {
                 this.request = null;
             }
         }
-        ReadAction.run(() -> this.store(client, file, state, answer));
+        ReadAction.runBlocking(() -> this.store(client, file, state, answer));
+        this.tell(file);
+    }
+
+    /**
+     * Tells whether the first answer about a file, or the one after the last change, is still to come.
+     *
+     * @param file file that is shown
+     * @return whether the server runs or starts and is to be asked about the file
+     */
+    boolean awaits(@NotNull final VirtualFile file) {
+        final LspClient client = this.clients.get();
+        if (client == null || client.getState() != LspServerState.Running
+                && client.getState() != LspServerState.Initializing) {
+            return false;
+        }
+        synchronized (this) {
+            final Entry entry = this.entries.get(file);
+            return entry != null && entry.round != null;
+        }
+    }
+
+    /**
+     * Has something done once the answer about a file is there.
+     *
+     * <p>It is done on the UI thread, and at once when nothing is awaited. It is forgotten when the file is closed.
+     *
+     * @param file file that is shown
+     * @param step what is done
+     */
+    void whenAnswered(@NotNull final VirtualFile file, @NotNull final Runnable step) {
+        synchronized (this) {
+            final Entry entry = this.entries.get(file);
+            if (entry == null) {
+                return;
+            }
+            entry.steps.add(step);
+        }
+        this.tell(file);
+    }
+
+    /**
+     * Does what has waited for the answer about a file, unless the answer is still to come.
+     *
+     * @param file the file
+     */
+    private void tell(@NotNull final VirtualFile file) {
+        final List<Runnable> steps;
+        synchronized (this) {
+            final Entry entry = this.entries.get(file);
+            if (entry == null || entry.round != null) {
+                return;
+            }
+            steps = List.copyOf(entry.steps);
+            entry.steps.clear();
+        }
+        steps.forEach(step -> ApplicationManager.getApplication().invokeLater(step, this.project.getDisposed()));
     }
 
     /**
@@ -647,6 +704,12 @@ public final class XiniOverridesService implements Disposable {
          */
         @NotNull
         private List<Marked> marks = List.of();
+
+        /**
+         * What is done once the round has ended.
+         */
+        @NotNull
+        private final List<Runnable> steps = new ArrayList<>();
 
         /**
          * Creates the entry of a file nothing is known about.

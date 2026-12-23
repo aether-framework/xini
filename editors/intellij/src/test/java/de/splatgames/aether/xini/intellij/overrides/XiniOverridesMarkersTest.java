@@ -33,6 +33,7 @@ import com.intellij.psi.SyntaxTraverser;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.ui.awt.RelativePoint;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +48,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,6 +73,12 @@ class XiniOverridesMarkersTest extends OverridesTestCase {
     private volatile KeyOverrides answer = new KeyOverrides(true, List.of());
 
     /**
+     * What the server does before it answers.
+     */
+    @NotNull
+    private volatile Runnable server = () -> { };
+
+    /**
      * Service that takes the place of the project's own.
      */
     private XiniOverridesService service;
@@ -82,7 +90,10 @@ class XiniOverridesMarkersTest extends OverridesTestCase {
     void create() {
         this.service = new XiniOverridesService(this.ide.getProject(), () -> this.client,
                 () -> List.of(FileEditorManager.getInstance(this.ide.getProject()).getSelectedFiles()),
-                (client, file) -> this.answer, 10, file -> { });
+                (client, file) -> {
+                    this.server.run();
+                    return this.answer;
+                }, 10, file -> { });
         ServiceContainerUtil.replaceService(this.ide.getProject(), XiniOverridesService.class, this.service,
                 this.ide.getTestRootDisposable());
     }
@@ -260,6 +271,53 @@ class XiniOverridesMarkersTest extends OverridesTestCase {
         this.service.changed();
         this.icons(this.show(this.inside, "app.xini"), 1);
         assertFalse(this.goToSuper(file, 15), "a key that is only overridden leads nowhere");
+    }
+
+    @Test
+    @DisplayName("have an action that waits for the first answer when no icon has asked before")
+    void goesToSuperWithoutIcons() throws Exception {
+        this.answer = new KeyOverrides(true, List.of(key("port", 0, List.of(new KeyOverrides.Target(
+                this.write("base.xini"), 2, 5)), List.of())));
+        final VirtualFile file = this.show(this.inside, "app.xini");
+
+        assertTrue(this.goToSuper(file, 15));
+        assertTrue(until(() -> "base.xini 18".equals(this.caret())), this::caret);
+    }
+
+    @Test
+    @DisplayName("have an action that opens nothing when the caret has moved before the answer")
+    void goesNowhereAfterAMove() throws Exception {
+        this.answer = new KeyOverrides(true, List.of(key("port", 0, List.of(new KeyOverrides.Target(
+                this.write("base.xini"), 2, 5)), List.of())));
+        final CountDownLatch asked = new CountDownLatch(1);
+        final CountDownLatch moved = new CountDownLatch(1);
+        this.server = () -> {
+            asked.countDown();
+            await(moved);
+        };
+        final VirtualFile file = this.show(this.inside, "app.xini");
+
+        assertTrue(this.goToSuper(file, 15));
+        await(asked);
+        EdtTestUtil.runInEdtAndWait(() -> FileEditorManager.getInstance(this.ide.getProject())
+                .getSelectedTextEditor().getCaretModel().moveToOffset(16));
+        moved.countDown();
+        this.icons(file, 1);
+        EdtTestUtil.runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
+        assertEquals("app.xini 16", this.caret());
+    }
+
+    /**
+     * Waits for a step of another thread.
+     *
+     * @param latch latch that the step opens
+     */
+    private static void await(@NotNull final CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(30, TimeUnit.SECONDS), "the step comes in time");
+        } catch (final InterruptedException interrupted) {
+            throw new AssertionError(interrupted);
+        }
     }
 
     /**

@@ -97,6 +97,8 @@ change what is marked experimental; each such change is listed here with the ste
 - *Go to Super* (`Ctrl+U`) in IntelliJ IDEA leads from a key to the entry it overrides.
 - IntelliJ IDEA opens the completion list by itself while you type, and again after you choose a folder in the path of an
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
+- In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
+  accepts no suggestion, so a new key stays as you type it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 
@@ -181,6 +183,8 @@ change what is marked experimental; each such change is listed here with the ste
 ### 🔄 Changed
 
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
+- IntelliJ IDEA no longer underlines the path of an `#include` permanently and shows no tooltip for it. `Ctrl`+click and
+  *Go to definition* still open the file.
 - A report with shortened messages, which you get for a failed load of a file that may contain a `secret`, ends with a
   note that says so and points to the editor. The output of `--diagnostic-format short` has no notes, so it has not
   this one either.
