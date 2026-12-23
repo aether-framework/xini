@@ -87,7 +87,7 @@ public enum XiniSignatureHelp implements SignatureHelpProvider {
         if (LibraryDocuments.isLibraryDocument(context)) {
             return null;
         }
-        try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
+        try (XiniEditorLoad load = XiniEditorLoad.openForHelp(context)) {
             final LoadedCaret at = LoadedCaret.of(context, load, offset);
             final CaretTypes.Call call = at == null ? null
                     : load.evaluator().get(XiniScriptQueries.CARET_TYPES, new CaretKey(at.file(), offset)).call();

@@ -93,7 +93,7 @@ public final class XiniHover implements HoverProvider {
         if (sites != null) {
             return sites.hover(offset);
         }
-        try (NavigationLoad load = NavigationLoad.open(context)) {
+        try (NavigationLoad load = NavigationLoad.openForHelp(context)) {
             if (load == null) {
                 return null;
             }
@@ -164,7 +164,7 @@ public final class XiniHover implements HoverProvider {
             case Site.Wildcard _ -> plain("matches anything and binds nothing");
             case Site.SymbolUse use -> symbol(load, use);
             case Site.DirectiveWord word -> plain(HoverText.directive(word.directive(), load.load().evaluator()
-                    .get(XiniModelQueries.SCRIPT_MODE, new FileKey(load.load().key(), word.file())).effective()
+                    .get(XiniModelQueries.HEADER, new FileKey(load.load().key(), word.file())).scriptRequest()
                     .keyword()));
             case Site.OverrideWord word -> override(load, word);
             case Site.AllowAttribute attribute -> plain(HoverText.allow(attribute.lints()));

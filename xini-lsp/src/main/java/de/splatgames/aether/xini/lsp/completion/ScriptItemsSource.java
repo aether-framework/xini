@@ -20,7 +20,6 @@ import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
-import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -40,8 +39,7 @@ import java.util.stream.Stream;
 /**
  * What may stand at a caret in a script.
  *
- * <p>The grammar says what kind of name the place takes, the checker which names and types are known there. A file that
- * does not ask to run its scripts gets nothing, because nothing in them is checked.
+ * <p>The grammar says what kind of name the place takes, the checker which names and types are known there.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -79,9 +77,6 @@ final class ScriptItemsSource {
     static @Unmodifiable List<CompletionItem> items(@NotNull final LoadedCaret at,
                                                     @NotNull final CaretContext.ScriptName caret) {
         final XiniHeader header = at.own(XiniModelQueries.HEADER);
-        if (header.scriptRequest() != ScriptMode.ALLOW) {
-            return List.of();
-        }
         final ScriptPlace place = ScriptPlace.of(at, caret);
         final TextRange word = caret.word();
         final ItemList items = new ItemList();

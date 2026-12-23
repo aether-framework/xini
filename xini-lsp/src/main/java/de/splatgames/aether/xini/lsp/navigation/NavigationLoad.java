@@ -140,7 +140,35 @@ final class NavigationLoad implements AutoCloseable {
     static NavigationLoad open(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
         context.cancellation().checkCancelled();
-        final XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path());
+        return own(context, XiniEditorLoad.openShared(context, context.path()));
+    }
+
+    /**
+     * Opens the load of the context's own document that answers questions about what is being written inside its
+     * scripts, as {@link XiniEditorLoad#openForHelp(FeatureContext)} does.
+     *
+     * @param context the feature context of the provider call
+     * @return the load, or {@code null} when the document does not resolve or the model did not read it
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @Nullable
+    static NavigationLoad openForHelp(@NotNull final FeatureContext context) {
+        Objects.requireNonNull(context, "context");
+        context.cancellation().checkCancelled();
+        return own(context, XiniEditorLoad.openForHelp(context));
+    }
+
+    /**
+     * Takes a load of the context's own document.
+     *
+     * @param context the feature context of the provider call
+     * @param load the open load, closed when it does not serve
+     * @return the load, or {@code null} when the document does not resolve or the model did not read it
+     */
+    @Nullable
+    private static NavigationLoad own(@NotNull final FeatureContext context, @NotNull final XiniEditorLoad load) {
         final ResourceId document = load.document();
         if (!load.isLoaded() || document == null) {
             load.close();

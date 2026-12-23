@@ -185,6 +185,17 @@ public final class XiniModelQueries {
             QueryDef.of("xini.model.header", ModelProviders::header);
 
     /**
+     * Set to {@code true} by a load that answers an editor's questions while a file is written. Every file of such a
+     * load is read as if it asked to run its scripts and the host granted it, so that what its scripts declare is
+     * known. The load is not used to report what is wrong, and no value of it is computed.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static final InputDef<LoadKey, Boolean> SCRIPTS_ASSUMED = InputDef.of("xini.model.scriptsAssumed");
+
+    /**
      * Effective script mode of one file; reports a request above the host grant.
      */
     @NotNull

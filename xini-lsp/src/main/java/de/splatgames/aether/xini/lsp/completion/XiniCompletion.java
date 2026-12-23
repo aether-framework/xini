@@ -151,7 +151,7 @@ public enum XiniCompletion implements CompletionProvider {
     @NotNull
     private static CompletionList loaded(@NotNull final FeatureContext context, final int offset,
                                          @NotNull final CaretContext caret) {
-        try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
+        try (XiniEditorLoad load = XiniEditorLoad.openForHelp(context)) {
             final LoadedCaret at = LoadedCaret.of(context, load, offset);
             if (at != null) {
                 return list(caret, items(caret, at));

@@ -171,6 +171,11 @@ final class LoadState {
     private int maxAnswers;
 
     /**
+     * Whether every file is read as if it ran its scripts.
+     */
+    private final boolean assumed;
+
+    /**
      * The identity of the load, or {@code null} when the root did not resolve.
      */
     @Nullable
@@ -181,11 +186,13 @@ final class LoadState {
      *
      * @param context the context of the request
      * @param root the path of the root file
+     * @param assumed whether every file is read as if it ran its scripts
      * @throws NullPointerException if an argument is {@code null}
      */
-    LoadState(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
+    LoadState(@NotNull final FeatureContext context, @NotNull final VfsPath root, final boolean assumed) {
         this.context = Objects.requireNonNull(context, "context");
         this.root = Objects.requireNonNull(root, "root");
+        this.assumed = assumed;
         this.symbols = symbols(context.settings());
         this.resources = XiniResolvers.snapshot(new Recorder());
         if (!(this.resources.resolve(root.value(), null) instanceof final ResourceLookup.Found found)) {
@@ -205,6 +212,7 @@ final class LoadState {
         this.engine.update(inputs -> {
             inputs.set(XiniModelQueries.LOAD_OPTIONS, this.key, options);
             inputs.set(MessageMasking.SHOWN_IN_FULL, this.key, Boolean.TRUE);
+            inputs.set(XiniModelQueries.SCRIPTS_ASSUMED, this.key, assumed);
             inputs.set(XiniModelQueries.KNOWN_DOCUMENTS, this.key, KnownDocuments.create(RecentParses::find));
         });
         this.snapshot = this.engine.snapshot(context.cancellation());
@@ -278,6 +286,16 @@ final class LoadState {
     @NotNull
     VfsPath root() {
         return this.root;
+    }
+
+    /**
+     * Returns whether every file is read as if it ran its scripts.
+     *
+     * @return the choice the state was opened with
+     * @since 0.2.0
+     */
+    boolean assumed() {
+        return this.assumed;
     }
 
     /**

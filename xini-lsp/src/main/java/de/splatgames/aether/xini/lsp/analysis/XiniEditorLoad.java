@@ -169,7 +169,7 @@ public final class XiniEditorLoad implements AutoCloseable {
     public static XiniEditorLoad open(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(root, "root");
-        return new XiniEditorLoad(context, new LoadState(context, root), null);
+        return new XiniEditorLoad(context, new LoadState(context, root, false), null);
     }
 
     /**
@@ -189,7 +189,34 @@ public final class XiniEditorLoad implements AutoCloseable {
     @NotNull
     public static XiniEditorLoad openShared(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         final LoadCache cache = LoadCache.of(context);
-        return new XiniEditorLoad(context, cache.take(context, root), cache);
+        return new XiniEditorLoad(context, cache.take(context, root, false), cache);
+    }
+
+    /**
+     * Opens the load of the context's document that answers questions about what is being written inside its scripts.
+     *
+     * <p>Such help does not depend on whether a file asks to run its scripts, because the editor never runs any. For a
+     * document that runs its scripts this is the load of {@link #openShared(FeatureContext, VfsPath)}. For any other,
+     * it is a second load whose files are all read as if they ran theirs. It tells nothing about what is wrong, and it
+     * is closed like any other.
+     *
+     * @param context feature context of the running provider call
+     * @return a load, valid until it is closed; empty when the document does not resolve
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws IllegalStateException if the provider call has already ended
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniEditorLoad openForHelp(@NotNull final FeatureContext context) {
+        final XiniEditorLoad written = openShared(context, Objects.requireNonNull(context, "context").path());
+        final FileKey root = written.isLoaded() ? written.rootFile() : null;
+        if (root == null || written.evaluator().get(XiniModelQueries.SCRIPT_MODE, root).runsScripts()) {
+            return written;
+        }
+        written.close();
+        final LoadCache cache = LoadCache.of(context);
+        return new XiniEditorLoad(context, cache.take(context, context.path(), true), cache);
     }
 
     /**

@@ -61,7 +61,7 @@ final class LoadCache {
      * The states that no request uses, the least recently used first.
      */
     @NotNull
-    private final Map<VfsPath, SoftReference<LoadState>> states = new LinkedHashMap<>();
+    private final Map<View, SoftReference<LoadState>> states = new LinkedHashMap<>();
 
     /**
      * Creates an empty cache.
@@ -87,17 +87,18 @@ final class LoadCache {
      *
      * @param context the context of the request
      * @param root the path of the root file
+     * @param assumed whether every file is read as if it ran its scripts
      * @return a state that serves this request alone
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    LoadState take(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
+    LoadState take(@NotNull final FeatureContext context, @NotNull final VfsPath root, final boolean assumed) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(root, "root");
-        final LoadState state = this.remove(root);
+        final LoadState state = this.remove(new View(root, assumed));
         if (state == null) {
-            return new LoadState(context, root);
+            return new LoadState(context, root, assumed);
         }
         final boolean usable;
         try {
@@ -106,19 +107,19 @@ final class LoadCache {
             this.give(state);
             throw cancelled;
         }
-        return usable ? state : new LoadState(context, root);
+        return usable ? state : new LoadState(context, root, assumed);
     }
 
     /**
      * Takes a state out of the cache.
      *
-     * @param root the path of the root file
+     * @param view the root file and how it is read
      * @return the state, or {@code null} when none is kept
      */
     @Nullable
-    private LoadState remove(@NotNull final VfsPath root) {
+    private LoadState remove(@NotNull final View view) {
         synchronized (this.states) {
-            final SoftReference<LoadState> state = this.states.remove(root);
+            final SoftReference<LoadState> state = this.states.remove(view);
             return state == null ? null : state.get();
         }
     }
@@ -132,11 +133,22 @@ final class LoadCache {
     void give(@NotNull final LoadState state) {
         Objects.requireNonNull(state, "state").detach();
         synchronized (this.states) {
-            this.states.remove(state.root());
-            this.states.put(state.root(), new SoftReference<>(state));
+            final View view = new View(state.root(), state.assumed());
+            this.states.remove(view);
+            this.states.put(view, new SoftReference<>(state));
             if (this.states.size() > MAX_STATES) {
                 this.states.remove(this.states.keySet().iterator().next());
             }
         }
+    }
+
+    /**
+     * What a kept state is a view of.
+     *
+     * @param root the path of the root file
+     * @param assumed whether every file is read as if it ran its scripts
+     * @since 0.2.0
+     */
+    private record View(@NotNull VfsPath root, boolean assumed) {
     }
 }

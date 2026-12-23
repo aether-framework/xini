@@ -294,15 +294,13 @@ final class ScriptCompletionTest {
     }
 
     @Test
-    @DisplayName("new names, comments, text and scripts that never run offer nothing")
+    @DisplayName("new names, comments and text offer nothing")
     void nothing() {
         assertThat(body("fn f() { let na<|> = 1; }")).isEmpty();
         assertThat(body("fn na<|>() { }")).isEmpty();
         assertThat(body("fn f(na<|>: int) { }")).isEmpty();
         assertThat(body("fn f() { // no<|>\n }")).isEmpty();
         assertThat(body("fn f() { let a = \"no<|>\"; }")).isEmpty();
-        assertThat(XiniCompletionTest.labels("#xini 1.1\nscript { fn f() { <|> } }\n")).isEmpty();
-        assertThat(XiniCompletionTest.labels("#xini 1.1\n#scripts deny\nscript { fn f() { <|> } }\n")).isEmpty();
         assertThat(body("fn f(n: int) { let a = \"v \\{n<|>}\"; }")).startsWith("n");
     }
 

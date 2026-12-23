@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ModuleTable;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReader;
 import de.splatgames.aether.xini.model.internal.entry.EntryReader;
@@ -199,6 +200,9 @@ public final class ModelProviders {
     public static EffectiveScriptMode scriptMode(@NotNull final QueryContext context, @NotNull final FileKey key) {
         final XiniLoadOptions options = context.input(XiniModelQueries.LOAD_OPTIONS, key.load());
         final XiniHeader header = context.get(XiniModelQueries.HEADER, key);
+        if (Boolean.TRUE.equals(context.inputOrNull(XiniModelQueries.SCRIPTS_ASSUMED, key.load()))) {
+            return EffectiveScriptMode.of(ScriptMode.ALLOW, true, ScriptMode.ALLOW);
+        }
         final EffectiveScriptMode result = EffectiveScriptMode.of(header.scriptRequest(), header.hasScriptRequest(),
                 ModuleTables.grant(context, key, header, options.scriptCeiling()));
         if (result.isBelowRequest()) {
