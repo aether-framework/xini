@@ -105,7 +105,8 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA opens the completion list by itself while you type, and again after you choose a folder in the path of an
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
 - In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
-  accepts no suggestion, so a new key stays as you type it.
+  accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
+  in `size: int`.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 
