@@ -17,10 +17,12 @@
 package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.kind.KindSet;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.internal.condition.SymbolReferences;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.value.ComputedValueView;
@@ -43,10 +45,16 @@ import java.util.Objects;
 public final class ScriptForms {
 
     /**
+     * Words that name the kind of an item, behind its modifiers.
+     */
+    @NotNull private static final KindSet ITEM_KEYWORDS = XiniKind.KINDS.setOf(XiniKind.KW_FN, XiniKind.KW_CHECK,
+            XiniKind.KW_SCRIPT);
+
+    /**
      * Carries a total and the first form in source order.
      *
      * @param count number of direct script forms
-     * @param first span of the earliest form, or {@code null} when empty
+     * @param first span of the opening token of the earliest form, or {@code null} when empty
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -67,7 +75,8 @@ public final class ScriptForms {
      * @param text complete source text containing the view
      * @param active evaluated active-item index
      * @param cancellation cooperative token
-     * @return immutable count and a non-value label span for the earliest form
+     * @return immutable count and the span of the opening token of the earliest form: the opening mark of a computed
+     *         value or the keyword of an item
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
@@ -87,12 +96,15 @@ public final class ScriptForms {
                     if (entry.value() instanceof final ComputedValueView computed
                             && SymbolReferences.classify(computed, text, active.symbols(), cancellation)
                             .reference() == null) {
-                        final SyntaxToken delimiter = Objects.requireNonNull(entry.delimiter(), "computed delimiter");
-                        counter.add(entry.keyPath() == null ? delimiter.span() : entry.keyPath().syntax().span());
+                        final SyntaxToken open = computed.open();
+                        counter.add(open == null
+                                ? Objects.requireNonNull(entry.delimiter(), "computed delimiter").span()
+                                : open.span());
                     }
                 }
             } else if (step instanceof final ItemWalk.ScriptItem item && item.active()) {
-                counter.add(item.node().span());
+                final SyntaxToken keyword = item.node().token(ITEM_KEYWORDS);
+                counter.add(keyword == null ? item.node().span() : keyword.span());
             }
         }
         return new Count(counter.count, counter.first);
@@ -146,7 +158,7 @@ public final class ScriptForms {
         /**
          * Adds one form while retaining the smallest source offset.
          *
-         * @param span complete item span or computed-key label span
+         * @param span span of the opening token of the form
          */
         private void add(@NotNull final Span span) {
             if (this.first == null || span.range().start() < this.first.range().start()) {

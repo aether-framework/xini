@@ -112,7 +112,7 @@ public final class HeaderReports {
      * Warns once that a file's script forms do not run.
      *
      * @param diagnostics active query collector
-     * @param first non-value label span of the first script form in source order
+     * @param first span of the opening token of the first script form in source order
      * @param count positive number of script forms
      * @param reason reason execution is not allowed
      * @throws NullPointerException if an argument is {@code null}
@@ -129,8 +129,9 @@ public final class HeaderReports {
         }
         final ErrorReported _ = diagnostics.build(XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN, first,
                         XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN.message(
-                                Arg.number("n", count), Arg.text("reason", reasonText(reason))))
-                .primaryLabel("first script form")
+                                Arg.text("scripts", count == 1 ? "1 script" : count + " scripts"),
+                                Arg.text("reason", reasonText(reason))))
+                .primaryLabel("first script")
                 .help(helpText(reason))
                 .emit();
     }

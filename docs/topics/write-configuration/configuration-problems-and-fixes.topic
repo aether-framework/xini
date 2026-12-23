@@ -33,7 +33,7 @@
             <td>A <tooltip term="unit">unit</tooltip> value stays text</td>
         </tr>
         <tr>
-            <td><code>this file contains 1 script forms that will not run: the host grants `deny`</code></td>
+            <td><code>1 script in this file will not run: the host grants `deny`</code></td>
             <td>A computed value is not computed</td>
         </tr>
         <tr>

@@ -12,7 +12,7 @@ read-only-computed
 #xini 1
 read-only k = ${ 1 }
 ---
-warning XINI2015 2:11
+warning XINI2015 2:15
 ===
 read-only-fn
 :ok
@@ -20,7 +20,7 @@ read-only-fn
 #xini 1
 read-only fn f() -> int = 1
 ---
-warning XINI2015 2:1
+warning XINI2015 2:11
 ===
 read-only-mut-fn
 :ok
@@ -28,7 +28,7 @@ read-only-mut-fn
 #xini 1
 read-only mut fn g() { }
 ---
-warning XINI2015 2:1
+warning XINI2015 2:15
 ===
 read-only-check
 :error
@@ -37,7 +37,7 @@ read-only-check
 read-only check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:11
 ===
 read-only-script
 :error
@@ -46,7 +46,7 @@ read-only-script
 read-only script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:11
 ===
 read-only-section
 :ok
@@ -68,7 +68,7 @@ volatile-computed
 #xini 1
 volatile k = ${ 1 }
 ---
-warning XINI2015 2:10
+warning XINI2015 2:14
 ===
 volatile-fn
 :error
@@ -77,7 +77,7 @@ volatile-fn
 volatile fn f() -> int = 1
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 volatile-mut-fn
 :error
@@ -86,7 +86,7 @@ volatile-mut-fn
 volatile mut fn g() { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:14
 ===
 volatile-check
 :error
@@ -95,7 +95,7 @@ volatile-check
 volatile check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 volatile-script
 :error
@@ -104,7 +104,7 @@ volatile-script
 volatile script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 volatile-section
 :ok
@@ -126,7 +126,7 @@ secret-computed
 #xini 1
 secret k = ${ 1 }
 ---
-warning XINI2015 2:8
+warning XINI2015 2:12
 ===
 secret-fn
 :ok
@@ -134,7 +134,7 @@ secret-fn
 #xini 1
 secret fn f() -> int = 1
 ---
-warning XINI2015 2:1
+warning XINI2015 2:8
 ===
 secret-mut-fn
 :ok
@@ -142,7 +142,7 @@ secret-mut-fn
 #xini 1
 secret mut fn g() { }
 ---
-warning XINI2015 2:1
+warning XINI2015 2:12
 ===
 secret-check
 :error
@@ -151,7 +151,7 @@ secret-check
 secret check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:8
 ===
 secret-script
 :error
@@ -160,7 +160,7 @@ secret-script
 secret script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:8
 ===
 secret-section
 :ok
@@ -182,7 +182,7 @@ final-computed
 #xini 1
 final k = ${ 1 }
 ---
-warning XINI2015 2:7
+warning XINI2015 2:11
 ===
 final-fn
 :ok
@@ -190,7 +190,7 @@ final-fn
 #xini 1
 final fn f() -> int = 1
 ---
-warning XINI2015 2:1
+warning XINI2015 2:7
 ===
 final-mut-fn
 :ok
@@ -198,7 +198,7 @@ final-mut-fn
 #xini 1
 final mut fn g() { }
 ---
-warning XINI2015 2:1
+warning XINI2015 2:11
 ===
 final-check
 :error
@@ -207,7 +207,7 @@ final-check
 final check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:7
 ===
 final-script
 :error
@@ -216,7 +216,7 @@ final-script
 final script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:7
 ===
 final-section
 :ok
@@ -238,7 +238,7 @@ open-computed
 #xini 1
 open k = ${ 1 }
 ---
-warning XINI2015 2:6
+warning XINI2015 2:10
 ===
 open-fn
 :ok
@@ -246,7 +246,7 @@ open-fn
 #xini 1
 open fn f() -> int = 1
 ---
-warning XINI2015 2:1
+warning XINI2015 2:6
 ===
 open-mut-fn
 :ok
@@ -254,7 +254,7 @@ open-mut-fn
 #xini 1
 open mut fn g() { }
 ---
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 open-check
 :error
@@ -263,7 +263,7 @@ open-check
 open check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:6
 ===
 open-script
 :error
@@ -272,7 +272,7 @@ open-script
 open script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:6
 ===
 open-section
 :ok
@@ -294,7 +294,7 @@ deprecated-computed
 #xini 1
 deprecated("m") k = ${ 1 }
 ---
-warning XINI2015 2:17
+warning XINI2015 2:21
 ===
 deprecated-fn
 :ok
@@ -302,7 +302,7 @@ deprecated-fn
 #xini 1
 deprecated("m") fn f() -> int = 1
 ---
-warning XINI2015 2:1
+warning XINI2015 2:17
 ===
 deprecated-mut-fn
 :ok
@@ -310,7 +310,7 @@ deprecated-mut-fn
 #xini 1
 deprecated("m") mut fn g() { }
 ---
-warning XINI2015 2:1
+warning XINI2015 2:21
 ===
 deprecated-check
 :error
@@ -319,7 +319,7 @@ deprecated-check
 deprecated("m") check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:17
 ===
 deprecated-script
 :error
@@ -328,7 +328,7 @@ deprecated-script
 deprecated("m") script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:17
 ===
 deprecated-section
 :ok
@@ -350,7 +350,7 @@ local-computed
 #xini 1
 local k = ${ 1 }
 ---
-warning XINI2015 2:7
+warning XINI2015 2:11
 ===
 local-fn
 :ok
@@ -358,7 +358,7 @@ local-fn
 #xini 1
 local fn f() -> int = 1
 ---
-warning XINI2015 2:1
+warning XINI2015 2:7
 ===
 local-mut-fn
 :ok
@@ -366,7 +366,7 @@ local-mut-fn
 #xini 1
 local mut fn g() { }
 ---
-warning XINI2015 2:1
+warning XINI2015 2:11
 ===
 local-check
 :error
@@ -375,7 +375,7 @@ local-check
 local check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:7
 ===
 local-script
 :error
@@ -384,7 +384,7 @@ local-script
 local script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:7
 ===
 local-section
 :ok

@@ -6,11 +6,11 @@ error[XINI2504]: `computed` is a script in low.xini, where scripts do not run; t
   |
   | = note: the header requests `deny`
 
-warning[XINI2015]: this file contains 1 script forms that will not run: the header requests `deny`
- --> mem:/low.xini:4:1
+warning[XINI2015]: 1 script in this file will not run: the header requests `deny`
+ --> mem:/low.xini:4:17
   |
 4 | computed: int = ${ 1 }
-  | ^^^^^^^^ first script form
+  |                 ^^ first script
   |
   | = help: request execution with `#scripts allow` in the header; the host must grant it
   | = note: in file included from mem:/input.xini:2:10

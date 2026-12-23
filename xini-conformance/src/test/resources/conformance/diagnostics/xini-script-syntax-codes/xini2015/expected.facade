@@ -1,2 +1,2 @@
-warning XINI2015 mem:/input.xini:2:6-2:7
+warning XINI2015 mem:/input.xini:2:10-2:12
   help: request execution with `#scripts allow` in the header; the host must grant it

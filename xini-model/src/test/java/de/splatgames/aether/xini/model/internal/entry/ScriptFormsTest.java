@@ -64,7 +64,7 @@ class ScriptFormsTest {
         assertAll(
                 () -> assertThat(forms.count()).isEqualTo(5),
                 () -> assertThat(forms.first()).isNotNull(),
-                () -> assertThat(forms.first().range().start()).isEqualTo(12));
+                () -> assertThat(forms.first().range().start()).isEqualTo(16));
     }
 
     @Test
@@ -165,7 +165,7 @@ class ScriptFormsTest {
         assertAll(
                 () -> assertThat(forms.count()).isEqualTo(2),
                 () -> assertThat(forms.first()).isNotNull(),
-                () -> assertThat(forms.first().start()).isEqualTo(source.indexOf("expression")));
+                () -> assertThat(forms.first().start()).isEqualTo(source.indexOf("${ MAX + 1")));
     }
 
     @Test
@@ -190,7 +190,7 @@ class ScriptFormsTest {
         assertAll(
                 () -> assertThat(forms.count()).isEqualTo(1),
                 () -> assertThat(forms.first()).isNotNull(),
-                () -> assertThat(forms.first().range().start()).isEqualTo(source.indexOf("active")));
+                () -> assertThat(forms.first().range().start()).isEqualTo(source.indexOf("${ 1 }")));
     }
 
     /**

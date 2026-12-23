@@ -86,8 +86,9 @@ final class XiniScriptSyntaxCodesTest {
                 () -> assertThat(XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message().toPlainString())
                         .isEqualTo("`;` in a single-expression body; use a `{ }` body for statements"),
                 () -> assertThat(XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN.message(
-                                Arg.number("n", 2), Arg.text("reason", "execution is denied")).toPlainString())
-                        .isEqualTo("this file contains 2 script forms that will not run: execution is denied"),
+                                Arg.text("scripts", "2 scripts"),
+                                Arg.text("reason", "execution is denied")).toPlainString())
+                        .isEqualTo("2 scripts in this file will not run: execution is denied"),
                 () -> assertThat(XiniScriptSyntaxCodes.UNEXPECTED_CHARACTER.message(
                                 Arg.code("char", "$")).toPlainString())
                         .isEqualTo("unexpected character `$` in a script"),

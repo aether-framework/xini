@@ -8,7 +8,7 @@ a = ${ 1 }
 b = ${ 2 }
 fn f() -> int = 1
 ---
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 deny-symbol-not-counted
 :ok
@@ -36,7 +36,7 @@ deny-symbol-arithmetic-is-a-script
 #define N 2
 v = ${ N * 2 }
 ---
-warning XINI2015 4:1
+warning XINI2015 4:5
 ===
 deny-parse-error-not-reported
 :ok
@@ -45,7 +45,7 @@ deny-parse-error-not-reported
 #scripts deny
 a = ${ 1 + }
 ---
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 text-parse-error-not-reported
 :ok
@@ -54,7 +54,7 @@ text-parse-error-not-reported
 #scripts text
 a = ${ 1 + }
 ---
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 allow-parse-error-reported
 :error
