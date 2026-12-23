@@ -79,6 +79,9 @@
             <control>Render documentation comments</control> under
             <control>Settings | Editor | General | Appearance</control> for all files. The tags <code>@author</code> and
             <code>@since</code> then appear as sections of their own.</p>
+        <p><shortcut>Ctrl+W</shortcut> extends the selection step by step: from a name over the expression, the statement
+            and the block to the whole function, then the function with its comments, the section and the file.
+            <shortcut>Ctrl+Shift+W</shortcut> takes the steps back.</p>
         <p>Version %version% offers no completion, rename or code actions. Completion is planned for version 0.2.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">

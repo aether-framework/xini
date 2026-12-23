@@ -46,6 +46,8 @@
                                        implementationClass="de.splatgames.aether.xini.intellij.XiniHighlighterFactory"/>
         <spellchecker.support language="XINI"
                               implementationClass="com.intellij.spellchecker.tokenizer.SpellcheckingStrategy"/>
+        <extendWordSelectionHandler
+                implementation="de.splatgames.aether.xini.intellij.moving.XiniSelectionHandler"/>
         <platform.lsp.integrationProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider"/>
         <colorSettingsPage implementation="de.splatgames.aether.xini.intellij.XiniColorSettingsPage"/>

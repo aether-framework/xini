@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
- * Verifies that the customization hands the platform the XINI semantic-token support.
+ * Verifies that the customization hands the platform the XINI semantic-token support and turns selection ranges off.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -37,5 +38,11 @@ class XiniLspCustomizationTest {
 
         assertInstanceOf(XiniSemanticTokensSupport.class, customization.getSemanticTokensCustomizer());
         assertSame(customization.getSemanticTokensCustomizer(), customization.getSemanticTokensCustomizer());
+    }
+
+    @Test
+    @DisplayName("turns the selection ranges of the server off, which the tree replaces")
+    void selectionRanges() {
+        assertSame(LspSelectionRangeDisabled.INSTANCE, new XiniLspCustomization().getSelectionRangeCustomizer());
     }
 }

@@ -44,6 +44,8 @@ change what is marked experimental; each such change is listed here with the ste
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Colours, problems and
   navigation still come from the language server.
+- *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole
+  function, key or section, and then takes the comments above it. It works before the language server has started.
 
 📝 **Language**
 
