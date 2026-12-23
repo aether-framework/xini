@@ -145,6 +145,15 @@ final class SecretSummariesTest {
         assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
+    @ParameterizedTest(name = "[{index}] U+{0}")
+    @DisplayName("a word that contains a separator counts whether the separator ends a word or stands inside one")
+    @ValueSource(ints = {0x000B, 0x001F, 0x2028, 0x2029, 0x2065, 0x2800, 0xE000, 0xFFF0, 0xFFFC})
+    void separatorBeforeTheWordDoesNotHideIt(final int codePoint) {
+        final Checked checked = check("#xini 1\nk = \"open\n# ab" + Character.toString(codePoint)
+                + "_s1eccre\u00ADt");
+        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+    }
+
     @ParameterizedTest(name = "[{index}]")
     @DisplayName("a failed load without a word close to the modifier keeps its messages")
     @ValueSource(strings = {

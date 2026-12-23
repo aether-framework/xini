@@ -68,13 +68,13 @@ import java.util.Set;
  * form, so full-width letters count as well. Letters, digits, punctuation, symbols and every space that has a width
  * are seen, so a no-break space parts two words as a plain space does; every other character, such as a control or
  * format character or the replacement character of a broken byte, neither joins nor parts words for certain: the word
- * around it, the pieces between two of them and each run of pieces as long as the modifier count. A UTF-16 file read
- * as UTF-8 is covered by this. The words {@code secure}, {@code secured} and {@code socket} count for nothing: they
- * are ordinary words of configuration files and no plausible misspelling. Other ordinary words that are as close, such
- * as {@code regret} or {@code secrecy}, and a file that mentions {@code secret} only in a comment get summaries too;
- * that is accepted,
- * because a summary too many costs a message and a message too many costs a secret. A close word decides nothing else:
- * it neither adds a diagnostic nor changes one.
+ * around it, the pieces between two of them and each run of pieces as long as the modifier count. Separators and
+ * private or unassigned characters are read as ending a word as well, and a word found by either reading counts. A
+ * UTF-16 file read as UTF-8 is covered by this. The words {@code secure}, {@code secured} and {@code socket} count for
+ * nothing: they are ordinary words of configuration files and no plausible misspelling. Other ordinary words that are
+ * as close, such as {@code regret} or {@code secrecy}, and a file that mentions {@code secret} only in a comment get
+ * summaries too; that is accepted, because a summary too many costs a message and a message too many costs a secret. A
+ * close word decides nothing else: it neither adds a diagnostic nor changes one.
  *
  * <p>A load that does not fail keeps its messages, and {@link #writtenSecret} answers for it by its tokens.
  *
@@ -257,9 +257,11 @@ public final class SecretSummaries {
     /**
      * Returns whether a text contains {@code secret} or a word close to it.
      *
-     * <p>The text is read once. A word is a run of letters and of the characters a name may hold. At a character a
-     * reader does not see, the word is tested cut there and also carried on without it. Each word and each piece is
-     * compared with one short word, so the work grows with the length of the text and with nothing else.
+     * <p>The text is read once, in two ways side by side: one takes only the characters of {@link #isIgnorable} as
+     * unseen, the other all of {@link #isUnseen}. A separator or a private character ends a word in the first way and
+     * may stand inside one in the second, and neither is right for every text, so a word found by either way counts.
+     * Each word and each piece is compared with one short word, so the work grows with the length of the text and with
+     * nothing else.
      *
      * @param text raw text of one file
      * @param cancellation cooperative cancellation token
@@ -268,9 +270,8 @@ public final class SecretSummaries {
      * @since 0.1.1
      */
     private static boolean mentionsSecret(@NotNull final String text, @NotNull final Cancellation cancellation) {
-        final StringBuilder word = new StringBuilder();
-        final BitSet pieces = new BitSet();
-        int piece = 0;
+        final Reading narrow = new Reading();
+        final Reading wide = new Reading();
         int nextPoll = 0;
         int offset = 0;
         while (offset < text.length()) {
@@ -280,60 +281,39 @@ public final class SecretSummaries {
             }
             final int codePoint = text.codePointAt(offset);
             offset += Character.charCount(codePoint);
-            if (isUnseen(codePoint)) {
-                if (isClose(word.substring(piece)) || isCloseRun(word, pieces)) {
-                    return true;
-                }
-                piece = word.length();
-            } else if (codePoint == '-' || Character.isUnicodeIdentifierPart(codePoint)
-                    || Character.isAlphabetic(codePoint)) {
-                if (piece == word.length()) {
-                    pieces.set(piece);
-                }
-                appendFolded(word, codePoint);
-            } else if (!word.isEmpty()) {
-                if (isClose(word.toString()) || isClose(word.substring(piece)) || isCloseRun(word, pieces)) {
-                    return true;
-                }
-                word.setLength(0);
-                pieces.clear();
-                piece = 0;
-            }
-        }
-        return isClose(word.toString()) || isClose(word.substring(piece)) || isCloseRun(word, pieces);
-    }
-
-    /**
-     * Returns whether the end of a word, from the start of one of its pieces, is {@code secret} or close to it.
-     *
-     * <p>This finds the word where unseen characters stand inside it and behind it. Only the pieces that leave a run of
-     * about the length of the modifier are looked at, so the work for one call does not grow with the word.
-     *
-     * @param word folded letters of the word so far
-     * @param pieces places in the word where a piece starts
-     * @return whether such a run counts
-     * @since 0.2.0
-     */
-    private static boolean isCloseRun(@NotNull final StringBuilder word, @NotNull final BitSet pieces) {
-        final int end = word.length();
-        for (int start = Math.max(0, end - SECRET.length() - MAX_EDITS);
-             start <= end - SECRET.length() + MAX_EDITS; start++) {
-            if (pieces.get(start) && isClose(word.substring(start))) {
+            if (narrow.read(codePoint, isIgnorable(codePoint)) || wide.read(codePoint, isUnseen(codePoint))) {
                 return true;
             }
         }
-        return false;
+        return narrow.holdsSecret() || wide.holdsSecret();
+    }
+
+    /**
+     * Returns whether a character shows nothing and belongs to the word around it: an ignorable control or format
+     * character, a combining mark, a Hangul filler or the replacement character of a broken byte.
+     *
+     * @param codePoint the character
+     * @return whether the character is ignorable
+     * @since 0.2.0
+     */
+    private static boolean isIgnorable(final int codePoint) {
+        final int type = Character.getType(codePoint);
+        return Character.isIdentifierIgnorable(codePoint)
+                || type == Character.NON_SPACING_MARK
+                || type == Character.ENCLOSING_MARK
+                || type == Character.COMBINING_SPACING_MARK
+                || codePoint == 0x115F || codePoint == 0x1160 || codePoint == 0x3164 || codePoint == 0xFFA0
+                || codePoint == 0xFFFD;
     }
 
     /**
      * Returns whether a reader does not see a character, so that it may stand inside a word or between two.
      *
      * <p>Seen are the letters, digits and other numbers, punctuation and symbols, every space that has a width, and
-     * tab, line feed and carriage return. Every other character is unseen, whether it is a control or format
-     * character, a combining mark, a line or paragraph separator, or one that no font has to show as it is unassigned
-     * or private. A few letters and symbols are blank by design, which their category does not tell: the Hangul
-     * fillers, the empty Braille pattern, the empty musical note head, the object replacement character and the
-     * replacement character of a broken byte.
+     * tab, line feed and carriage return. Every other character is unseen: the ignorable ones, any other control
+     * character, a line or paragraph separator, or one that no font has to show as it is unassigned or private. A few
+     * symbols are blank by design, which their category does not tell: the empty Braille pattern, the empty musical
+     * note head and the object replacement character.
      *
      * @param codePoint the character
      * @return whether the character is unseen
@@ -343,12 +323,13 @@ public final class SecretSummaries {
         if (codePoint == '\t' || codePoint == '\n' || codePoint == '\r') {
             return false;
         }
+        if (isIgnorable(codePoint)) {
+            return true;
+        }
         return switch (Character.getType(codePoint)) {
-            case Character.CONTROL, Character.FORMAT, Character.UNASSIGNED, Character.PRIVATE_USE,
-                 Character.SURROGATE, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR,
-                 Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK -> true;
-            default -> codePoint == 0x115F || codePoint == 0x1160 || codePoint == 0x2800 || codePoint == 0x3164
-                    || codePoint == 0xFFA0 || codePoint == 0xFFFC || codePoint == 0xFFFD || codePoint == 0x1D159;
+            case Character.CONTROL, Character.UNASSIGNED, Character.PRIVATE_USE, Character.SURROGATE,
+                 Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> true;
+            default -> codePoint == 0x2800 || codePoint == 0xFFFC || codePoint == 0x1D159;
         };
     }
 
@@ -472,5 +453,93 @@ public final class SecretSummaries {
             builder.tag(tag);
         }
         return builder.build().withSeverity(source.severity());
+    }
+
+    /**
+     * One way of cutting a text into words, fed one character at a time.
+     *
+     * <p>A word is a run of letters and of the characters a name may hold. At an unseen character the word is tested
+     * cut there and also carried on without it. A way of reading decides for each character whether it is unseen.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Reading {
+
+        /**
+         * Folded letters of the word so far.
+         */
+        @NotNull
+        private final StringBuilder word = new StringBuilder();
+
+        /**
+         * Places in the word where a piece starts.
+         */
+        @NotNull
+        private final BitSet pieces = new BitSet();
+
+        /**
+         * Start of the piece that follows the last unseen character.
+         */
+        private int piece;
+
+        /**
+         * Takes the next character of the text.
+         *
+         * @param codePoint the character
+         * @param unseen whether this way of reading does not see it
+         * @return whether a word or a piece that ends here counts
+         */
+        private boolean read(final int codePoint, final boolean unseen) {
+            if (unseen) {
+                if (isClose(this.word.substring(this.piece)) || this.endsWithSecret()) {
+                    return true;
+                }
+                this.piece = this.word.length();
+            } else if (codePoint == '-' || Character.isUnicodeIdentifierPart(codePoint)
+                    || Character.isAlphabetic(codePoint)) {
+                if (this.piece == this.word.length()) {
+                    this.pieces.set(this.piece);
+                }
+                appendFolded(this.word, codePoint);
+            } else if (!this.word.isEmpty()) {
+                if (this.holdsSecret()) {
+                    return true;
+                }
+                this.word.setLength(0);
+                this.pieces.clear();
+                this.piece = 0;
+            }
+            return false;
+        }
+
+        /**
+         * Returns whether the word so far, its last piece or a run of its pieces counts.
+         *
+         * @return whether one of them is {@code secret} or close to it
+         */
+        private boolean holdsSecret() {
+            return isClose(this.word.toString()) || isClose(this.word.substring(this.piece))
+                    || this.endsWithSecret();
+        }
+
+        /**
+         * Returns whether the end of the word, from the start of one of its pieces, is {@code secret} or close to it.
+         *
+         * <p>This finds the word where unseen characters stand inside it and behind it. Only the pieces that leave a
+         * run of about the length of the modifier are looked at, so the work for one call does not grow with the word.
+         *
+         * @return whether such a run counts
+         */
+        private boolean endsWithSecret() {
+            final int end = this.word.length();
+            for (int start = Math.max(0, end - SECRET.length() - MAX_EDITS);
+                 start <= end - SECRET.length() + MAX_EDITS; start++) {
+                if (this.pieces.get(start) && isClose(this.word.substring(start))) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 }
