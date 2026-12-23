@@ -56,8 +56,11 @@ change what is marked experimental; each such change is listed here with the ste
 - The structure view, the breadcrumbs and the sticky lines in IntelliJ IDEA show the functions and types in scripts, and
   the condition of an `#if` branch in grey behind what stands in it. They are there before the language server has
   started, and files of the XINI library have them too.
-- Functions and types in scripts fold in IntelliJ IDEA too, and a folded part keeps its first line.
+- Functions, types and the blocks in functions fold in IntelliJ IDEA too, and a folded function or type keeps its first
+  line.
 - IntelliJ IDEA highlights the name at the caret wherever the file uses it.
+- Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
+  name them and where conditions test them.
 
 📝 **Language**
 
