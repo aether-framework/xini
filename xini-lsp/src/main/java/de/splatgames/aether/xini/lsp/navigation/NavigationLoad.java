@@ -16,27 +16,15 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
-import java.util.function.Function;
-import java.util.Set;
-import java.util.LinkedHashSet;
-import de.splatgames.aether.xini.syntax.kind.XiniKind;
-import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
-import de.splatgames.aether.xini.model.entry.FileEntries;
-import de.splatgames.aether.xini.model.condition.ActiveItems;
-import de.splatgames.aether.xini.model.secret.SecretSummaries;
-import de.splatgames.aether.xini.script.XiniScriptQueries;
-import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
-import de.splatgames.aether.xini.model.diagnostic.XiniOverrideCodes;
-import de.splatgames.aether.nodes.syntax.SyntaxNode;
-import de.splatgames.aether.nodes.pipeline.query.Accumulator;
-import de.splatgames.aether.nodes.diagnostic.Severity;
-import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
-import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceLimitException;
 import de.splatgames.aether.nodes.source.SourceUnit;
@@ -44,21 +32,29 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.model.condition.ActiveItems;
+import de.splatgames.aether.xini.model.diagnostic.XiniOverrideCodes;
+import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.DeclarationChain;
+import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.load.XiniDocument;
-import de.splatgames.aether.xini.model.modifier.Declaration;
-import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
-import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.script.ScriptSyntax;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
@@ -68,15 +64,22 @@ import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 
 /**
  * One load of a provider call with the site indexes of the files it read.
@@ -334,6 +337,51 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Locates the last part of the name of a declared key.
+     *
+     * @param declaration a declaration of the load
+     * @return the host range of the last part, with its quotes; {@code null} when the key is no name site of its file
+     *         or cannot be placed
+     */
+    @Nullable
+    FileRange lastName(@NotNull final Declaration declaration) {
+        final Span key = declaration.keySpan();
+        final SiteIndex index = this.index(declaration.resource());
+        final XiniDocument read = index.document();
+        if (read == null || !index.isName(key)) {
+            return null;
+        }
+        final SyntaxToken last = key.isEmpty() ? null
+                : read.syntax().root().tokenAtOffset(key.end() - 1).preferRight();
+        final int start = last == null ? key.start() : Math.max(key.start(), last.range().start());
+        return this.load.locate(new Span(key.unit(), start, key.end()));
+    }
+
+    /**
+     * Reports whether a name of a file can be the rest of a secret value.
+     *
+     * <p>In a file with a syntax error an open quote or bracket can swallow a {@code secret} modifier, and a part of
+     * the value then stands where a key is expected. No token of the file tells, so the rule of
+     * {@link SecretSummaries#mayHoldSecret} decides.
+     *
+     * @param file a file of the load
+     * @return whether no name of the file may be shown; {@code false} when the load did not read the file
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean hidesNames(@NotNull final ResourceId file) {
+        Boolean hidden = this.indexes.hidden.get(file);
+        if (hidden == null) {
+            final XiniDocument read = this.load.graph().find(file);
+            final List<Diagnostic> errors = read == null ? List.of()
+                    : BrokenElements.syntaxErrors(this.load, file, read);
+            hidden = !errors.isEmpty()
+                    && SecretSummaries.mayHoldSecret(read.text(), DiagnosticList.of(errors), this.cancellation());
+            this.indexes.hidden.put(file, hidden);
+        }
+        return hidden;
+    }
+
+    /**
      * Locates the start of a file of the load.
      *
      * @param file a file of the load
@@ -389,11 +437,12 @@ final class NavigationLoad implements AutoCloseable {
      * Returns the occurrences a declaration overrides, nearest first.
      *
      * @param declaration a declaration of the load
-     * @return the lower occurrences of its chain, empty when it is the lowest or not in the chain
+     * @return the lower occurrences of {@link #overriding(XiniPath)}, empty when it is the lowest or not among them
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     List<Declaration> lower(@NotNull final Declaration declaration) {
-        final List<Declaration> occurrences = this.occurrences(declaration.path());
+        final List<Declaration> occurrences = this.overriding(declaration.path());
         for (int index = 0; index < occurrences.size(); index++) {
             final Declaration occurrence = occurrences.get(index);
             if (occurrence.resource().equals(declaration.resource())
@@ -430,10 +479,6 @@ final class NavigationLoad implements AutoCloseable {
      */
     @Nullable
     private Overridden overridden(@NotNull final Declaration declaration) {
-        if (this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN,
-                new KeyRef(this.load.key(), declaration.path())).isRefused(declaration)) {
-            return null;
-        }
         final List<Declaration> lower = this.lower(declaration);
         if (lower.isEmpty()) {
             return null;
@@ -495,10 +540,12 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Reports whether the model or the script layer refuses a definition for how it overrides.
+     * Reports whether the script layer refuses a function for how it overrides.
      *
-     * @param document the file of the definition
-     * @param item the node of the definition
+     * <p>Functions are in no declaration chain, which answers the same for keys in {@link #overriding(XiniPath)}.
+     *
+     * @param document the file of the function
+     * @param item the node of the function
      * @return whether an override error stands in it
      */
     private boolean isRefused(@NotNull final XiniDocument document, @NotNull final SyntaxNode item) {
@@ -604,6 +651,64 @@ final class NavigationLoad implements AutoCloseable {
             this.indexes.possibleSecret = possible;
         }
         return possible;
+    }
+
+    /**
+     * Returns the occurrences of a key that override one another, in ascending rank.
+     *
+     * <p>A file whose definition the override rules refuse takes no part, with none of its occurrences.
+     *
+     * @param path the key path
+     * @return the occurrences of the accepted files; {@code local} definitions are not among them
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    List<Declaration> overriding(@NotNull final XiniPath path) {
+        final DeclarationChain chain = this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN,
+                new KeyRef(this.load.key(), path));
+        if (chain.refused().isEmpty()) {
+            return chain.occurrences();
+        }
+        final Set<ResourceId> refused = new HashSet<>();
+        for (final Declaration declaration : chain.refused()) {
+            refused.add(declaration.resource());
+        }
+        return chain.occurrences().stream()
+                .filter(occurrence -> !refused.contains(occurrence.resource()))
+                .toList();
+    }
+
+    /**
+     * Returns the files that the load read.
+     *
+     * @return the files in ascending rank
+     */
+    @NotNull
+    @Unmodifiable
+    Set<ResourceId> files() {
+        final Set<ResourceId> files = new LinkedHashSet<>();
+        for (final XiniDocument file : this.load.graph().documents()) {
+            final ResourceId resource = file.unit().resource();
+            if (resource != null) {
+                files.add(resource);
+            }
+        }
+        return Collections.unmodifiableSet(files);
+    }
+
+    /**
+     * Returns the paths that the keys of a file have.
+     *
+     * @param file a file of the load
+     * @return the paths, each once
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    List<XiniPath> paths(@NotNull final ResourceId file) {
+        return this.load.evaluator().get(XiniModelQueries.FILE_ENTRIES, new FileKey(this.load.key(), file))
+                .chainPaths();
     }
 
     /**
@@ -1009,6 +1114,11 @@ final class NavigationLoad implements AutoCloseable {
          * The elements with a syntax error by file.
          */
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
+
+        /**
+         * Whether the names of a file may not be shown, by file.
+         */
+        private final Map<ResourceId, Boolean> hidden = new HashMap<>();
 
         /**
          * What the load reports.

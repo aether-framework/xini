@@ -180,14 +180,17 @@ What the answer contains:
   it, directly or through others: open documents first, then the `.xini` and `.ini` files of the workspace folders. A
   file outside of them is not searched. An unsaved buffer wins over the file on disk.
 - **Several roots.** When two files include the same base and each overrides a key, both are listed, although they never
-  meet in one load. An occurrence that several loads contain is listed once.
+  meet in one load. An occurrence that several loads contain is listed once, and never in both directions: the load
+  of the document decides for the files that it reads, and an occurrence in another file that one including file puts
+  below the key and another above it counts as above.
 - **What does not count.** A `local` key has no relation to a public key of the same path. An entry in a branch not
   taken and an override that the load rejects are not part of a chain.
 - **Order.** The keys stand in document order. Occurrences of the same distance are ordered by URI and position.
 - **Bounds.** At most 1,000 keys, 100 occurrences for each direction of a key, 64 including files that are loaded and
   2,000 files that are searched for includes. When a bound is reached, `complete` is false and the rest is correct.
 - **Secrets.** The answer has names and positions, never a value or a type. In a file with a syntax error that
-  contains a word like `secret`, the answer is empty, because a name can be the rest of a password.
+  contains a word like `secret` or a modifier that XINI does not know, the answer is empty, because a name can be the
+  rest of a password.
 - **Errors.** An unknown document gives an empty list, a cancelled request the usual LSP error.
 
 VS Code shows the answer as code lenses above the key ("overrides 1", "overridden by 2"), and IntelliJ IDEA shows it as
