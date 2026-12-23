@@ -509,7 +509,7 @@ public final class ItemTexts {
             if (quantity != null) {
                 final Integer line = load.line(file, quantity.nameSpan());
                 return new DocView(load).declaration(line == null ? null : HoverText.quantity(quantity, line), file,
-                        quantity.nameSpan(), false);
+                        quantity.nameSpan());
             }
             return declared(load, file, name, TYPES);
         }
