@@ -1,2 +1,2 @@
-error XINI2324 mem:/input.xini:5:1-5:1
-error XINI2324 mem:/input.xini:6:1-6:1
+error XINI2324 mem:/input.xini:5:16-5:16
+error XINI2324 mem:/input.xini:6:23-6:23

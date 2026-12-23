@@ -99,21 +99,6 @@ class ShownSourcesTest {
         assertThat(span).containsExactly(new LineColumn(0, 3), new LineColumn(0, 4));
     }
 
-    @Test
-    @DisplayName("a facade line that is as wide as the real one up to the last column is shown")
-    void maskedLineWithAnotherEnd() {
-        for (final String real : List.of("port: Portt = 5", "port: Portt = 5432", "port: Portt = \uD83D\uDE00")) {
-            final Pos position = new Pos(1, 7, 1, 12, "port: Portt = ***");
-            final SourceMap sources = SourceMap.create();
-            final Span span = ShownSources.build(List.of(position), sources, Cancellation.NONE,
-                    XiniDiagnostic::resource, _ -> real).span(position);
-            assertThat(span).isNotNull();
-            assertThat(sources.unit(span.unit()).text().asString()).isEqualTo("port: Portt = ***");
-            assertThat(span.start()).isEqualTo(6);
-            assertThat(span.end()).isEqualTo(11);
-        }
-    }
-
     /**
      * Builds the synthetic span of a diagnostic over a real text.
      *

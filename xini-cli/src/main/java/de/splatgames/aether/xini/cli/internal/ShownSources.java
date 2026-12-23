@@ -57,9 +57,8 @@ import java.util.function.Function;
  *
  * <p>SARIF counts columns in UTF-16 units, and the facade in code points. The real text of a file is therefore read
  * to learn how wide each code point is, and a line without a facade source line is made of spaces as many UTF-16
- * units wide as the real line up to the largest column reported on it. A facade line whose code points up to that
- * column are not as wide as those of the real line, as a masked line can be, is replaced the same way. The real text is
- * never printed.
+ * units wide as the real line up to the largest column reported on it. A facade line whose code points are not as wide
+ * as those of the real line, as a masked line can be, is replaced the same way. The real text is never printed.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -318,8 +317,7 @@ final class ShownSources {
                 final String realLine = real != null && index < real.length ? real[index] : null;
                 final String line;
                 final String base;
-                if (facadeLine != null && (realLine == null
-                        || sameWidths(facadeLine, realLine, Objects.requireNonNull(width, "width")))) {
+                if (facadeLine != null && (realLine == null || sameWidths(facadeLine, realLine))) {
                     line = facadeLine;
                     base = facadeLine;
                 } else if (realLine != null) {
@@ -343,25 +341,24 @@ final class ShownSources {
         }
 
         /**
-         * Tells whether two texts have the same UTF-16 width at every code point up to a column.
+         * Tells whether two texts have the same UTF-16 width at every code point.
          *
          * @param first first text
          * @param second second text
-         * @param points number of code points to compare
-         * @return {@code true} when each of these code points is as many UTF-16 units wide in one as in the other, and
-         *         neither text ends before the other
+         * @return {@code true} when every code point of one is as many UTF-16 units wide as the one of the other
          */
-        private static boolean sameWidths(@NotNull final String first, @NotNull final String second,
-                                          final int points) {
-            int offset = 0;
-            for (int point = 0; point < points && offset < first.length() && offset < second.length(); point++) {
-                final int width = Character.charCount(first.codePointAt(offset));
-                if (width != Character.charCount(second.codePointAt(offset))) {
+        private static boolean sameWidths(@NotNull final String first, @NotNull final String second) {
+            int one = 0;
+            int two = 0;
+            while (one < first.length() && two < second.length()) {
+                final int width = Character.charCount(first.codePointAt(one));
+                if (width != Character.charCount(second.codePointAt(two))) {
                     return false;
                 }
-                offset += width;
+                one += width;
+                two += width;
             }
-            return first.codePointCount(0, offset) == points || offset == first.length() && offset == second.length();
+            return one == first.length() && two == second.length();
         }
 
         /**

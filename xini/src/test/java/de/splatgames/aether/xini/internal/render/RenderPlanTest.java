@@ -78,7 +78,7 @@ class RenderPlanTest {
         final LoadOutcome outcome = load("secret.xini", "#xini 1\nsecret k \"hunter2\"\n");
         assertAll(
                 () -> assertThat(outcome.isLoaded()).isFalse(),
-                () -> assertThat(outcome.failure().plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED),
+                () -> assertThat(outcome.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
                 () -> assertThat(outcome.failure().shown()).allSatisfy(diagnostic ->
                         assertThat(diagnostic.message()).isEqualTo(diagnostic.source().code().summary())));
     }
@@ -149,10 +149,10 @@ class RenderPlanTest {
         final LoadOutcome key = load("key.xini", "#xini 1\nsecret = value\n = invalid\n");
         final LoadOutcome ini = load("legacy.ini", "secret k = value\n = invalid\n");
         assertAll(
-                () -> assertThat(modifier.failure().plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED),
+                () -> assertThat(modifier.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
                 () -> assertThat(client.failure().plan().mode()).isEqualTo(RenderPlan.Mode.HUMAN),
-                () -> assertThat(key.failure().plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED),
-                () -> assertThat(ini.failure().plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED));
+                () -> assertThat(key.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
+                () -> assertThat(ini.failure().plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY));
     }
 
     @Test
@@ -215,8 +215,32 @@ class RenderPlanTest {
 
         assertAll(
                 () -> assertThat(outcome.isLoaded()).isFalse(),
-                () -> assertThat(failure.plan().mode()).isEqualTo(RenderPlan.Mode.JUDGED),
+                () -> assertThat(failure.plan().mode()).isEqualTo(RenderPlan.Mode.SUMMARY),
                 () -> assertThat(failure.plan().render(failure.shown(), false, 10_000)).doesNotContain(marker));
+    }
+
+    @Test
+    @DisplayName("a report with shortened messages ends with one note, after the count of those left out")
+    void shortenedReportEndsWithOneNote() {
+        final Failure failure = load("note.xini", "#xini 1\nsecret k \"value\"\nsecret l \"value\"\n").failure();
+        final String note = "note: some messages are shortened, because this file may contain a secret; "
+                + "the editor shows them in full";
+
+        final String whole = failure.plan().render(failure.shown(), false, 10_000);
+        final String cut = failure.plan().render(failure.shown(), false, 1);
+
+        assertAll(
+                () -> assertThat(failure.shown()).hasSizeGreaterThan(1),
+                () -> assertThat(whole).endsWith("\n" + note).containsOnlyOnce("note: "),
+                () -> assertThat(cut).contains("more diagnostic").endsWith("\n" + note),
+                () -> assertThat(failure.message()).endsWith("\n" + note));
+    }
+
+    @Test
+    @DisplayName("a report that shortens no message has no note")
+    void reportWithFullMessagesHasNoNote() {
+        final Failure failure = load("open.xini", "#xini 1\nk = \"open\n").failure();
+        assertThat(failure.message()).doesNotContain("shortened");
     }
 
     /**

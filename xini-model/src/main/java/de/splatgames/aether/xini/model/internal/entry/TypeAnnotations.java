@@ -49,9 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -87,16 +85,6 @@ public final class TypeAnnotations {
     @NotNull
     private static final List<String> LIBRARY_TYPES =
             Stream.concat(XiniType.builtInNames().stream(), Stream.of("List", "Map")).distinct().toList();
-
-    /**
-     * Every help of an unknown type that names a type of the language or its library, and so nothing that a file wrote.
-     */
-    @NotNull
-    private static final Set<String> LIBRARY_HELP = Stream.of(
-            XiniType.builtInNames().stream().map(TypeAnnotations::didYouMean),
-            LIBRARY_TYPES.stream().map(TypeAnnotations::inLibrary).map(TypeAnnotations::didYouMean),
-            LIBRARY_TYPES.stream().filter(TypeAnnotations::isKeyType).map(TypeAnnotations::writeBuiltIn))
-            .flatMap(Function.identity()).collect(Collectors.toUnmodifiableSet());
 
     /**
      * Prevents construction of the stateless translator.
@@ -475,9 +463,10 @@ public final class TypeAnnotations {
                     .primary(typeSpan, null);
             final String suggestion = suggestion(reference.name());
             final Diagnostic diagnostic = isKeyType(reference.name())
-                    ? builder.help(writeBuiltIn(reference.name())).build()
+                    ? builder.help("write `" + AnnotationNames.PRELUDE + "::" + reference.name()
+                            + "` for the built-in type").build()
                     : suggestion == null ? builder.build()
-                    : builder.help(didYouMean(suggestion)).build();
+                    : builder.help("did you mean `" + suggestion + "`?").build();
             diagnostics.emit(diagnostic);
         }
         return null;
@@ -554,8 +543,8 @@ public final class TypeAnnotations {
             } else if (lookup instanceof final NameableQuantities.Lookup.NoType missing) {
                 final String suggestion = EditDistance.bestMatch(name, missing.module().publicNames());
                 if (suggestion != null) {
-                    builder.help(didYouMean(ModelReports.bounded(moduleText) + "::"
-                            + ModelReports.bounded(suggestion)));
+                    builder.help("did you mean `" + ModelReports.bounded(moduleText) + "::"
+                            + ModelReports.bounded(suggestion) + "`?");
                 }
             } else if (moduleName != null && modules.isDuplicated(moduleName)) {
                 builder.note("`" + ModelReports.bounded(moduleText) + "` names more than one file");
@@ -596,52 +585,8 @@ public final class TypeAnnotations {
         }
         final String suggestion = EditDistance.bestMatch(name, LIBRARY_TYPES);
         if (suggestion != null) {
-            builder.help(didYouMean(inLibrary(suggestion)));
+            builder.help("did you mean `" + AnnotationNames.PRELUDE + "::" + suggestion + "`?");
         }
-    }
-
-    /**
-     * Returns whether a help of an unknown type names nothing but a type of the language or its library.
-     *
-     * @param help text of the help
-     * @return whether it is one of the fixed texts
-     * @since 0.2.0
-     */
-    public static boolean isLibraryHelp(@NotNull final String help) {
-        return LIBRARY_HELP.contains(help);
-    }
-
-    /**
-     * Words the help with a similar name.
-     *
-     * @param name existing type
-     * @return text of the help
-     */
-    @NotNull
-    private static String didYouMean(@NotNull final String name) {
-        return "did you mean `" + name + "`?";
-    }
-
-    /**
-     * Words the help for a built-in type that a type of the file hides.
-     *
-     * @param name name of both types
-     * @return text of the help
-     */
-    @NotNull
-    private static String writeBuiltIn(@NotNull final String name) {
-        return "write `" + inLibrary(name) + "` for the built-in type";
-    }
-
-    /**
-     * Returns the full name of a type of the library.
-     *
-     * @param name name of the type
-     * @return the name behind that of the library
-     */
-    @NotNull
-    private static String inLibrary(@NotNull final String name) {
-        return AnnotationNames.PRELUDE + "::" + name;
     }
 
     /**

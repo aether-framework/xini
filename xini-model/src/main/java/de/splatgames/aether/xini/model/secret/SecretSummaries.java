@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
+import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
@@ -27,7 +28,6 @@ import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
-import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -37,12 +37,13 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
+import java.text.Normalizer;
+import java.util.BitSet;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 
 /**
  * Decides when the diagnostics of a load may only be shown as fixed code summaries, and builds those summaries.
@@ -50,9 +51,9 @@ import java.util.function.UnaryOperator;
  * <p>Masking the source text of a {@code secret} value does not mask the messages about it: a recovered key, a value
  * fragment quoted by a lexer error, the literal of a script or the path a script derives a value from can all carry
  * secret text into a message. So a load that writes a secret and fails shows no message and no source line of its
- * own: every diagnostic is reduced to the summary of its code, its labels lose their messages and it has no notes.
- * {@link SecretJudge} applies this to every view of the diagnostics of a load: the library facade renders a failed
- * load with it, and the language server publishes the diagnostics of an editor check with it.
+ * own: every diagnostic that has a position is reduced to the summary of its code, its labels lose their messages and
+ * it has no notes. The library facade renders a failed load with it, and so does the command line, which uses the
+ * facade. The language server does not: the file is open in the editor, so it publishes every message in full.
  *
  * <p>A load fails when its diagnostics hold an error, or when one of them is the warning copy of a problem in a
  * branch not taken: that copy quotes the original message, and a malformed secret entry can leave its would-be value
@@ -63,18 +64,18 @@ import java.util.function.UnaryOperator;
  * reserved {@code @} annotation, whatever the word is. The tokens of a broken file do not decide: a literal, a comment
  * or a script left open takes the modifiers after it into its own text, and the closing quote of a later secret can
  * end that literal, so that the secret value stands in the open and no {@code secret} token is left. For the same
- * reason the place of a word on its line does not decide. Letters are compared without case and in their
- * compatibility form, so full-width letters count as well. Characters that show nothing or stand for a broken byte,
- * such as control, format and combining characters or the replacement character, neither join nor part words for
- * certain: the word around them and every run between two of them count. A UTF-16 file read as UTF-8 is covered by
+ * reason the place of a word on its line does not decide. Letters are compared without case and in their compatibility
+ * form, so full-width letters count as well. Only letters, digits, punctuation, symbols and the plain white space of a
+ * line are seen; every other character, such as a control or format character, a space of another width or the
+ * replacement character of a broken byte, neither joins nor parts words for certain: the word around it, the pieces
+ * between two of them and each run of pieces as long as the modifier count. A UTF-16 file read as UTF-8 is covered by
  * this. The words {@code secure}, {@code secured} and {@code socket} count for nothing: they are ordinary words of
  * configuration files and no plausible misspelling. Other ordinary words that are as close, such as {@code regret} or
  * {@code secrecy}, and a file that mentions {@code secret} only in a comment get summaries too; that is accepted,
  * because a summary too many costs a message and a message too many costs a secret. A close word decides nothing else:
  * it neither adds a diagnostic nor changes one.
  *
- * <p>A load that does not fail is judged by {@link SecretHits#shortensWarnings()}, and {@link #writtenSecret} answers
- * by its tokens whether its source lines need a mask.
+ * <p>A load that does not fail keeps its messages, and {@link #writtenSecret} answers for it by its tokens.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -91,9 +92,25 @@ public final class SecretSummaries {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
-     * Message of a diagnostic without a code.
+     * Number of characters between cancellation polls while a text is searched.
      */
-    private static final String UNCODED_SUMMARY = "internal error";
+    private static final int TEXT_POLL_INTERVAL = 65_536;
+
+    /**
+     * The modifier whose presence is decided, in the folded form of the search.
+     */
+    private static final String SECRET = "secret";
+
+    /**
+     * Most edits by which a word may differ from {@link #SECRET} and still count.
+     */
+    private static final int MAX_EDITS = 2;
+
+    /**
+     * The words within {@link #MAX_EDITS} of {@link #SECRET} that do not count, because they are ordinary words of
+     * configuration files and no plausible misspelling.
+     */
+    private static final Set<String> ORDINARY = Set.of("secure", "secured", "socket");
 
     /**
      * Prevents construction of the utility class.
@@ -239,6 +256,10 @@ public final class SecretSummaries {
     /**
      * Returns whether a text contains {@code secret} or a word close to it.
      *
+     * <p>The text is read once. A word is a run of letters and of the characters a name may hold. At a character a
+     * reader does not see, the word is tested cut there and also carried on without it. Each word and each piece is
+     * compared with one short word, so the work grows with the length of the text and with nothing else.
+     *
      * @param text raw text of one file
      * @param cancellation cooperative cancellation token
      * @return whether the text holds such a word
@@ -246,12 +267,134 @@ public final class SecretSummaries {
      * @since 0.1.1
      */
     private static boolean mentionsSecret(@NotNull final String text, @NotNull final Cancellation cancellation) {
-        final boolean[] found = new boolean[1];
-        SecretWords.search(text, cancellation, (start, end) -> {
-            found[0] = true;
+        final StringBuilder word = new StringBuilder();
+        final BitSet pieces = new BitSet();
+        int piece = 0;
+        int nextPoll = 0;
+        int offset = 0;
+        while (offset < text.length()) {
+            if (offset >= nextPoll) {
+                cancellation.checkCancelled();
+                nextPoll = offset + TEXT_POLL_INTERVAL;
+            }
+            final int codePoint = text.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (isUnseen(codePoint)) {
+                if (isClose(word.substring(piece)) || isCloseRun(word, pieces)) {
+                    return true;
+                }
+                piece = word.length();
+            } else if (codePoint == '-' || Character.isUnicodeIdentifierPart(codePoint)
+                    || Character.isAlphabetic(codePoint)) {
+                if (piece == word.length()) {
+                    pieces.set(piece);
+                }
+                appendFolded(word, codePoint);
+            } else if (!word.isEmpty()) {
+                if (isClose(word.toString()) || isClose(word.substring(piece)) || isCloseRun(word, pieces)) {
+                    return true;
+                }
+                word.setLength(0);
+                pieces.clear();
+                piece = 0;
+            }
+        }
+        return isClose(word.toString()) || isClose(word.substring(piece)) || isCloseRun(word, pieces);
+    }
+
+    /**
+     * Returns whether the end of a word, from the start of one of its pieces, is {@code secret} or close to it.
+     *
+     * <p>This finds the word where unseen characters stand inside it and behind it. Only the pieces that leave a run of
+     * about the length of the modifier are looked at, so the work for one call does not grow with the word.
+     *
+     * @param word folded letters of the word so far
+     * @param pieces places in the word where a piece starts
+     * @return whether such a run counts
+     * @since 0.2.0
+     */
+    private static boolean isCloseRun(@NotNull final StringBuilder word, @NotNull final BitSet pieces) {
+        final int end = word.length();
+        for (int start = Math.max(0, end - SECRET.length() - MAX_EDITS);
+             start <= end - SECRET.length() + MAX_EDITS; start++) {
+            if (pieces.get(start) && isClose(word.substring(start))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether a reader does not see a character, so that it may stand inside a word or between two.
+     *
+     * <p>Seen are the letters, digits and other numbers, punctuation and symbols, and the plain white space of a line:
+     * space, tab, line feed and carriage return. Every other character is unseen, whether it is a control or format
+     * character, a combining mark, a space of another width, a line separator, or one that no font has to show as it
+     * is unassigned or private. A few letters and symbols are blank by design, which their category does not tell: the
+     * Hangul fillers, the empty Braille pattern, the empty musical note head and the replacement character of a broken
+     * byte.
+     *
+     * @param codePoint the character
+     * @return whether the character is unseen
+     * @since 0.1.1
+     */
+    private static boolean isUnseen(final int codePoint) {
+        if (codePoint == ' ' || codePoint == '\t' || codePoint == '\n' || codePoint == '\r') {
             return false;
-        });
-        return found[0];
+        }
+        return switch (Character.getType(codePoint)) {
+            case Character.CONTROL, Character.FORMAT, Character.UNASSIGNED, Character.PRIVATE_USE,
+                 Character.SURROGATE, Character.SPACE_SEPARATOR, Character.LINE_SEPARATOR,
+                 Character.PARAGRAPH_SEPARATOR,
+                 Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK -> true;
+            default -> codePoint == 0x115F || codePoint == 0x1160 || codePoint == 0x2800 || codePoint == 0x3164
+                    || codePoint == 0xFFA0 || codePoint == 0xFFFD || codePoint == 0x1D159;
+        };
+    }
+
+    /**
+     * Returns whether a folded word is {@code secret} or close to it.
+     *
+     * <p>Digits, hyphens and underscores around the letters are left out, because the lexer may split them from the
+     * word. A longer name such as {@code client_secret} is a word of its own.
+     *
+     * @param word folded word, possibly empty
+     * @return whether the word counts
+     * @since 0.1.1
+     */
+    private static boolean isClose(@NotNull final String word) {
+        if (ORDINARY.contains(word)) {
+            return false;
+        }
+        int start = 0;
+        int end = word.length();
+        while (start < end && !Character.isLetter(word.charAt(start))) {
+            start++;
+        }
+        while (end > start && !Character.isLetter(word.charAt(end - 1))) {
+            end--;
+        }
+        return Math.abs(end - start - SECRET.length()) <= MAX_EDITS
+                && EditDistance.distance(word.substring(start, end), SECRET, MAX_EDITS) <= MAX_EDITS;
+    }
+
+    /**
+     * Appends one character in lower case and in its compatibility form.
+     *
+     * <p>Each character is folded for itself: normalizing the whole text could reorder long runs of combining marks,
+     * which takes more than linear time.
+     *
+     * @param word word being collected
+     * @param codePoint character to append
+     * @since 0.1.1
+     */
+    private static void appendFolded(@NotNull final StringBuilder word, final int codePoint) {
+        if (codePoint < 0x80) {
+            word.append((char) Character.toLowerCase(codePoint));
+        } else {
+            word.append(Normalizer.normalize(Character.toString(codePoint), Normalizer.Form.NFKC)
+                    .toLowerCase(Locale.ROOT));
+        }
     }
 
     /**
@@ -305,9 +448,9 @@ public final class SecretSummaries {
     /**
      * Rebuilds one diagnostic in summary form.
      *
-     * <p>The message is the summary of {@code code}, whether the diagnostic has a position or not. Labels keep their
-     * spans and styles without messages, tags and severity are kept, and notes, suggestions, trace and payload are
-     * dropped.
+     * <p>A diagnostic with a position gets the summary of {@code code} as its message; one without a position keeps
+     * its message, which then speaks of the load as a whole. Labels keep their spans and styles without messages,
+     * tags and severity are kept, and notes, suggestions, trace and payload are dropped.
      *
      * @param source diagnostic to reduce
      * @param code code the summary is shown under
@@ -315,31 +458,15 @@ public final class SecretSummaries {
      * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
+    @SuppressWarnings("CheckReturnValue")
     public static Diagnostic summary(@NotNull final Diagnostic source, @NotNull final DiagnosticCode code) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(code, "code");
-        return summary(source, code, UnaryOperator.identity());
-    }
-
-    /**
-     * Rebuilds one diagnostic in summary form at another place.
-     *
-     * @param source diagnostic to reduce
-     * @param code code the summary is shown under, or {@code null} for a defect report of the framework, which is
-     *             shown with a fixed message
-     * @param place gives the span a label is shown at for the span it has
-     * @return the summary diagnostic
-     * @since 0.2.0
-     */
-    @NotNull
-    @SuppressWarnings("CheckReturnValue")
-    static Diagnostic summary(@NotNull final Diagnostic source, @Nullable final DiagnosticCode code,
-                              @NotNull final UnaryOperator<Span> place) {
-        final Diagnostic.Builder builder = code == null
-                ? Diagnostic.builder(source.severity(), Message.text(UNCODED_SUMMARY))
-                : Diagnostic.builder(code, Message.text(code.summary()));
+        final Message message = source.anchorSpan() == null
+                ? Message.text(source.message().toPlainString()) : Message.text(code.summary());
+        final Diagnostic.Builder builder = Diagnostic.builder(code, message);
         for (final Label label : source.labels()) {
-            builder.label(new Label(place.apply(label.span()), null, label.style()));
+            builder.label(new Label(label.span(), null, label.style()));
         }
         for (final DiagnosticTag tag : source.tags()) {
             builder.tag(tag);

@@ -52,8 +52,6 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.secret.MaskedLine;
-import de.splatgames.aether.xini.model.secret.SecretJudge;
 import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.audit.XiniAuditReport;
@@ -75,12 +73,14 @@ import java.util.Set;
 /**
  * Selects and retains the safe rendering strategy for one completed load.
  *
- * <p>Ordinary loads use annotated human rendering against the real source map. A load that may contain a secret nobody
- * can delimit is judged: {@link SecretJudge} decides for each diagnostic what may be shown of it, the same way it does
- * for the language server, and a report in which a message was shortened ends with a note that says so. Any other
- * secret-bearing load uses a masked map with equivalent coordinates only for a one-file graph when masking can be
- * proven complete. A multi-file graph uses short rendering until every effective secret definition has a common
- * masking proof. Plans are immutable and thread-safe.
+ * <p>Ordinary loads use annotated human rendering against the real source map. A failed load whose files hold the
+ * word {@code secret} or one close to it, or which reports an unknown modifier or a reserved annotation, uses fixed
+ * code summaries and never renders source lines. A successful secret-bearing load uses a masked map with equivalent
+ * coordinates only for a one-file graph when masking can be proven complete. A multi-file graph uses short rendering
+ * until every effective secret definition has a common masking proof. Plans are immutable and thread-safe.
+ *
+ * <p>Whether a load writes a secret, whether it counts as failed and what a summary looks like is decided by
+ * {@link SecretSummaries}. A report with a shortened message ends with a note that says so.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -103,10 +103,16 @@ public final class RenderPlan {
          */
         SHORT,
         /**
-         * Rendering of what the judge of the load lets through.
+         * Compact rendering with fixed summaries for positioned diagnostics.
          */
-        JUDGED
+        SUMMARY
     }
+
+    /**
+     * Note that closes a report with a shortened message.
+     */
+    private static final String SHORTENED_NOTE = "some messages are shortened, because this file may contain a "
+            + "secret; the editor shows them in full";
 
     /**
      * Safe rendering strategy.
@@ -127,18 +133,6 @@ public final class RenderPlan {
     private final SourceMap renderMap;
 
     /**
-     * Judge of a load that may contain a secret nobody can delimit, or {@code null}.
-     */
-    @Nullable
-    private final SecretJudge judge;
-
-    /**
-     * Masked lines of the messages the judge keeps, or {@code null} without a judge.
-     */
-    @Nullable
-    private final MaskedExcerpts excerpts;
-
-    /**
      * Whether a plan that masks a written secret reports the end of a span at its start.
      *
      * <p>The length of a span next to a secret would tell how long the secret is, so such a plan states where a span
@@ -153,19 +147,14 @@ public final class RenderPlan {
      * @param mode selected mode
      * @param real real source lineage
      * @param renderMap masked human-render lineage or {@code null}
-     * @param judge judge of the load, or {@code null}
-     * @param excerpts masked lines of the messages the judge keeps, or {@code null} without a judge
      * @param hidesEnd whether the plan masks because a secret is written, and so reports no span length
      * @throws NullPointerException if {@code mode} or {@code real} is {@code null}
      */
     private RenderPlan(@NotNull final Mode mode, @NotNull final SourceMap real,
-                       @Nullable final SourceMap renderMap, @Nullable final SecretJudge judge,
-                       @Nullable final MaskedExcerpts excerpts, final boolean hidesEnd) {
+                       @Nullable final SourceMap renderMap, final boolean hidesEnd) {
         this.mode = Objects.requireNonNull(mode, "mode");
         this.real = Objects.requireNonNull(real, "real");
         this.renderMap = renderMap;
-        this.judge = judge;
-        this.excerpts = excerpts;
         this.hidesEnd = hidesEnd;
     }
 
@@ -178,7 +167,7 @@ public final class RenderPlan {
      */
     @NotNull
     public static RenderPlan human(@NotNull final SourceMap sources) {
-        return new RenderPlan(Mode.HUMAN, Objects.requireNonNull(sources, "sources"), sources, null, null, false);
+        return new RenderPlan(Mode.HUMAN, Objects.requireNonNull(sources, "sources"), sources, false);
     }
 
     /**
@@ -190,7 +179,7 @@ public final class RenderPlan {
      */
     @NotNull
     public static RenderPlan shortPlan(@NotNull final SourceMap sources) {
-        return new RenderPlan(Mode.SHORT, Objects.requireNonNull(sources, "sources"), null, null, null, false);
+        return new RenderPlan(Mode.SHORT, Objects.requireNonNull(sources, "sources"), null, false);
     }
 
     /**
@@ -218,19 +207,17 @@ public final class RenderPlan {
         Objects.requireNonNull(cancellation, "cancellation");
         final SourceMap real = graph.sources();
         final List<XiniDocument> documents = graph.documents();
-        final SecretJudge judge = SecretJudge.of(graph, evaluator, key, diagnostics, cancellation);
-        if (judge.shortens()) {
-            return new RenderPlan(Mode.JUDGED, real, null, judge,
-                    MaskedExcerpts.of(real, judge, cancellation), false);
+        if (SecretSummaries.summarise(graph, diagnostics, cancellation)) {
+            return new RenderPlan(Mode.SUMMARY, real, null, true);
         }
         if (!SecretSummaries.writtenSecret(graph, diagnostics, cancellation)) {
-            return new RenderPlan(Mode.HUMAN, real, real, null, null, false);
+            return new RenderPlan(Mode.HUMAN, real, real, false);
         }
         if (SecretSummaries.matchesSecretModifier(diagnostics)) {
-            return new RenderPlan(Mode.SHORT, real, null, null, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, true);
         }
         if (documents.size() > 1) {
-            return new RenderPlan(Mode.SHORT, real, null, null, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, true);
         }
         final Map<SourceId, XiniDocument> byUnit = new HashMap<>(documents.size());
         for (final XiniDocument document : documents) {
@@ -242,12 +229,12 @@ public final class RenderPlan {
             cancellation.checkCancelled();
             final XiniDocument document = byUnit.get(unit.id());
             if (document == null || unit.resource() == null) {
-                return new RenderPlan(Mode.SHORT, real, null, null, null, true);
+                return new RenderPlan(Mode.SHORT, real, null, true);
             }
             final FileEntries entries = evaluator.get(XiniModelQueries.FILE_ENTRIES,
                     new FileKey(key, unit.resource()));
             if (!entries.maskedRangesComplete()) {
-                return new RenderPlan(Mode.SHORT, real, null, null, null, true);
+                return new RenderPlan(Mode.SHORT, real, null, true);
             }
             ranges.put(unit.id(), WrittenLiterals.merge(WrittenLiterals.merge(entries.maskedRanges(),
                     writtenLiterals(evaluator, key, document, unit, cancellation)),
@@ -255,7 +242,7 @@ public final class RenderPlan {
             seen.add(unit.id());
         }
         if (seen.size() != documents.size()) {
-            return new RenderPlan(Mode.SHORT, real, null, null, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, true);
         }
         return maskedSecretPlan(real, ranges, cancellation);
     }
@@ -344,8 +331,8 @@ public final class RenderPlan {
         cancellation.checkCancelled();
         final SourceMap masked = RenderMaps.replay(real, ranges, cancellation);
         cancellation.checkCancelled();
-        return masked == null ? new RenderPlan(Mode.SHORT, real, null, null, null, true)
-                : new RenderPlan(Mode.HUMAN, real, masked, null, null, false);
+        return masked == null ? new RenderPlan(Mode.SHORT, real, null, true)
+                : new RenderPlan(Mode.HUMAN, real, masked, false);
     }
 
     /**
@@ -394,13 +381,13 @@ public final class RenderPlan {
     }
 
     /**
-     * Renders a bounded prefix of already projected diagnostics and counts the rest under a name.
+     * Renders a bounded prefix of a report of which some diagnostics were already left out.
      *
      * @param diagnostics projected diagnostics in report order
      * @param terminal whether terminal-sensitive human styling is requested
      * @param maximum maximum diagnostic blocks to render
      * @param noun singular of what the diagnostics are called when some are left out
-     * @param omitted number of diagnostics that were left out before
+     * @param omitted number of diagnostics left out before this call
      * @return complete rendering without a trailing line feed
      * @throws NullPointerException if an argument or an element is {@code null}
      * @throws IllegalArgumentException if {@code maximum} is outside {@code [1, 10000]}
@@ -414,22 +401,60 @@ public final class RenderPlan {
         if (maximum < 1 || maximum > 10_000) {
             throw new IllegalArgumentException("maximum diagnostics must be between 1 and 10000: " + maximum);
         }
-        final int count = Math.min(maximum, diagnostics.size());
-        final List<ReportText.Part> parts = new ArrayList<>(count);
-        final List<Diagnostic> values = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) {
-            final ShownDiagnostic diagnostic =
-                    Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']');
-            parts.add(new ReportText.Part(diagnostic.block(), diagnostic.sourceLine() != null, diagnostic.note()));
-            values.add(diagnostic.shown());
+        if (diagnostics.isEmpty()) {
+            return close("", noun, omitted, null);
         }
-        final int remaining = diagnostics.size() - count + omitted;
-        if (terminal && this.mode == Mode.HUMAN && count > 0) {
-            final String rendered = trimTrailingLineFeeds(humanRenderer(true).renderToString(DiagnosticList.of(values),
+        final int shownCount = Math.min(maximum, diagnostics.size());
+        final List<Diagnostic> values = new ArrayList<>(shownCount);
+        for (int index = 0; index < shownCount; index++) {
+            values.add(Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']').shown());
+        }
+        final String rendered;
+        if (terminal && this.mode == Mode.HUMAN) {
+            rendered = trimTrailingLineFeeds(humanRenderer(true).renderToString(DiagnosticList.of(values),
                     Objects.requireNonNull(this.renderMap, "human render map")));
-            return ReportText.of(List.of(new ReportText.Part(rendered, true, null)), true, noun, remaining);
+        } else {
+            final String separator = this.mode == Mode.HUMAN ? "\n\n" : "\n";
+            final StringBuilder blocks = new StringBuilder();
+            for (int index = 0; index < shownCount; index++) {
+                if (index > 0) {
+                    blocks.append(separator);
+                }
+                blocks.append(diagnostics.get(index).block());
+            }
+            rendered = blocks.toString();
         }
-        return ReportText.of(parts, this.mode == Mode.HUMAN, noun, remaining);
+        String note = null;
+        for (int index = 0; index < shownCount && note == null; index++) {
+            note = diagnostics.get(index).note();
+        }
+        return close(rendered, noun, omitted + diagnostics.size() - shownCount, note);
+    }
+
+    /**
+     * Ends a report with the count of the diagnostics left out and the note about shortened messages.
+     *
+     * @param body rendered blocks without a trailing line feed
+     * @param noun singular of what the diagnostics are called
+     * @param omitted number of diagnostics left out
+     * @param note note of a shortened message of the report, or {@code null}
+     * @return the report without a trailing line feed
+     * @throws NullPointerException if {@code body} or {@code noun} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String close(@NotNull final String body, @NotNull final String noun, final int omitted,
+                               @Nullable final String note) {
+        final StringBuilder report = new StringBuilder(Objects.requireNonNull(body, "body"));
+        Objects.requireNonNull(noun, "noun");
+        if (omitted > 0) {
+            report.append(report.isEmpty() ? "" : "\n").append("... and ").append(omitted).append(" more ")
+                    .append(noun).append(omitted == 1 ? "" : "s");
+        }
+        if (note != null) {
+            report.append(report.isEmpty() ? "" : "\n").append("note: ").append(note);
+        }
+        return report.toString();
     }
 
     /**
@@ -474,8 +499,8 @@ public final class RenderPlan {
         final DiagnosticCode code = publicCode(sourceCode);
         final String frameworkCode = sourceCode != null && sourceCode.space() != XiniCodeSpace.SPACE
                 ? sourceCode.id() : null;
-        final SecretJudge.Shown judged = this.judge == null ? null : this.judge.project(source, code);
-        final Diagnostic shown = judged == null ? flatten(source, code, frameworkCode) : judged.diagnostic();
+        final Diagnostic shown = this.mode == Mode.SUMMARY ? SecretSummaries.summary(source, code)
+                : flatten(source, code, frameworkCode);
         final Span anchor = shown.anchorSpan();
         final String file;
         final String resource;
@@ -514,14 +539,12 @@ public final class RenderPlan {
         final SourceMap sources = this.mode == Mode.HUMAN
                 ? Objects.requireNonNull(this.renderMap, "human render map") : this.real;
         final DiagnosticRenderer renderer = this.mode == Mode.HUMAN ? humanRenderer(false) : shortRenderer();
-        final MaskedLine masked = judged == null ? null : judged.line();
-        final String block = trimTrailingLineFeeds(masked == null
-                ? renderer.renderToString(DiagnosticList.of(List.of(shown)), sources)
-                : Objects.requireNonNull(this.excerpts, "excerpts").render(shown, column, humanRenderer(false)));
+        final String block = trimTrailingLineFeeds(
+                renderer.renderToString(DiagnosticList.of(List.of(shown)), sources));
         return new ShownDiagnostic(source, shown, code.id(), source.severity(), message, file, resource, line, column,
-                endLine, endColumn, help, block, masked == null ? this.sourceLine(anchor) : masked.text(),
+                endLine, endColumn, help, block, this.sourceLine(anchor),
                 this.mode == Mode.HUMAN ? this.renderMap : null,
-                judged == null || judged.kept() ? null : this.judge.note());
+                this.mode == Mode.SUMMARY && anchor != null ? SHORTENED_NOTE : null);
     }
 
     /**
@@ -529,7 +552,7 @@ public final class RenderPlan {
      *
      * <p>The human renderer prints the physical line holding the display location of the primary span in the render
      * map, which is the masked map under a successful secret plan. The anchor is resolved the same way and the same
-     * line is read, so the result never holds text the rendered block could not show. Compact and judged plans
+     * line is read, so the result never holds text the rendered block could not show. Compact and summary plans
      * print no source excerpt and therefore yield {@code null}.
      *
      * @param anchor primary span of the shown diagnostic, or {@code null}

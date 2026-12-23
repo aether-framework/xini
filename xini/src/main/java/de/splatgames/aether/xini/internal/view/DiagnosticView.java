@@ -18,7 +18,6 @@ package de.splatgames.aether.xini.internal.view;
 
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
-import de.splatgames.aether.xini.internal.render.ReportText;
 import de.splatgames.aether.xini.internal.bridge.ShownCarrier;
 import de.splatgames.aether.xini.internal.render.ShownDiagnostic;
 import de.splatgames.aether.xini.read.XiniRender;
@@ -204,14 +203,20 @@ public final class DiagnosticView implements XiniDiagnostic, ShownCarrier, Seria
             return plan.render(shown, options.isTerminal(), options.maxDiagnostics());
         }
         final int count = Math.min(diagnostics.size(), options.maxDiagnostics());
-        final List<ReportText.Part> parts = new ArrayList<>(count);
+        final StringBuilder result = new StringBuilder();
+        String note = null;
         for (int index = 0; index < count; index++) {
+            if (index > 0) {
+                result.append(humanBlocks ? "\n\n" : "\n");
+            }
             final XiniDiagnostic diagnostic =
                     Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']');
-            parts.add(new ReportText.Part(diagnostic.render(), diagnostic.sourceLine() != null,
-                    diagnostic instanceof final DiagnosticView view ? view.note : null));
+            result.append(diagnostic.render());
+            if (note == null && diagnostic instanceof final DiagnosticView view) {
+                note = view.note;
+            }
         }
-        return ReportText.of(parts, humanBlocks, "diagnostic", diagnostics.size() - count);
+        return RenderPlan.close(result.toString(), "diagnostic", diagnostics.size() - count, note);
     }
 
     /**

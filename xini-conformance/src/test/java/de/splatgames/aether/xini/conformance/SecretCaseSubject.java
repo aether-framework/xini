@@ -68,23 +68,19 @@ final class SecretCaseSubject implements CaseSubject {
     }
 
     /**
-     * Produces the stable location-only diagnostic listing, or the whole report as a user reads it.
+     * Produces the stable location-only diagnostic listing.
      *
      * @param subject case and parsed manifest
      * @param kind requested snapshot kind
-     * @return sorted newline-terminated diagnostics or the newline-terminated report, or an empty string
+     * @return sorted newline-terminated diagnostics, or an empty string
      * @throws NullPointerException if an argument is {@code null}
-     * @throws AssertionError if {@code kind} is neither {@code diagnostics} nor {@code rendered}
+     * @throws AssertionError if {@code kind} is not {@code diagnostics}
      */
     @NotNull
     @Override
     public String snapshot(@NotNull final ConformanceCase subject, @NotNull final String kind) {
         Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(kind, "kind");
-        if (kind.equals("rendered")) {
-            final String report = load(subject).render();
-            return report.isEmpty() ? "" : report + '\n';
-        }
         if (!kind.equals("diagnostics")) {
             throw new AssertionError("secret cases do not produce snapshot kind '" + kind + "'");
         }

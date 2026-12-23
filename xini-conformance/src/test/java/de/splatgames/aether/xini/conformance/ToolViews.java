@@ -26,7 +26,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * What the command line and the editor show of one file.
+ * What the command line prints of one file, and the texts of an editor diagnostic.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -54,24 +54,6 @@ final class ToolViews {
         final StringBuilder err = new StringBuilder();
         XiniMain.run(List.of("check", "--diagnostic-format", form, root), out, err, directory);
         return out + "\n" + err;
-    }
-
-    /**
-     * Opens one file in an editor.
-     *
-     * @param root name of the file
-     * @param text its text
-     * @return the texts of every diagnostic, one after the other
-     */
-    @NotNull
-    static String editor(@NotNull final String root, @NotNull final String text) {
-        final StringBuilder shown = new StringBuilder();
-        try (EditorHost host = EditorHost.open("file:///" + root, text)) {
-            for (final FileDiagnostic diagnostic : host.diagnostics()) {
-                shown.append(texts(diagnostic)).append('\n');
-            }
-        }
-        return shown.toString();
     }
 
     /**

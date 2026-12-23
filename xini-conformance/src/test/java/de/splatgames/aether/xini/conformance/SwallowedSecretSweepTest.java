@@ -16,7 +16,6 @@
 
 package de.splatgames.aether.xini.conformance;
 
-import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.load.XiniLoadResult;
@@ -48,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Sweeps broken files in which something left open before a {@code secret} modifier swallows it.
  *
  * <p>Each file is one combination of an opener, a modifier, a value holding the marker and a closer. The marker must
- * not appear in any view of the diagnostics: the library, the command line and the editor analysis.
+ * not appear in any view of the diagnostics of the library and the command line. The editor analysis hides nothing.
  *
  * @author Erik Pförtner
  * @since 0.1.1
@@ -293,26 +292,6 @@ class SwallowedSecretSweepTest {
     }
 
     @Test
-    @DisplayName("the editor analysis publishes no value of a swallowed secret")
-    void editorPublishesNoSwallowedSecret() throws InterruptedException {
-        final ParallelSweep.Findings found = ParallelSweep.run(cases(), (item, _) -> {
-            if (!fails(load(item.text()))) {
-                return ParallelSweep.Findings.NONE;
-            }
-            try (EditorHost host = EditorHost.open("file:///" + ROOT, item.text())) {
-                for (final FileDiagnostic diagnostic : host.diagnostics()) {
-                    if (SecretViews.containsWindow(ToolViews.texts(diagnostic), SecretViews.MARKER)) {
-                        return new ParallelSweep.Findings(0,
-                                Map.of(item.group(), item.name() + " " + diagnostic.diagnostic().code()));
-                    }
-                }
-            }
-            return ParallelSweep.Findings.NONE;
-        });
-        assertThat(found.leaks()).isEmpty();
-    }
-
-    @Test
     @DisplayName("a near miss anywhere in a failed load hides the value in every view")
     void nearMissAnywhereShowsSummaries(@TempDir @NotNull final Path directory) throws IOException {
         final List<String> leaks = new ArrayList<>();
@@ -328,12 +307,6 @@ class SwallowedSecretSweepTest {
                 final String printed = ToolViews.commandLine(directory, ROOT, form);
                 if (SecretViews.containsWindow(printed, SecretViews.MARKER)) {
                     leaks.add(form + " " + escape(shape));
-                }
-            }
-            try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
-                if (host.diagnostics().stream()
-                        .anyMatch(item -> SecretViews.containsWindow(ToolViews.texts(item), SecretViews.MARKER))) {
-                    leaks.add("editor " + escape(shape));
                 }
             }
         }
@@ -360,11 +333,6 @@ class SwallowedSecretSweepTest {
                 final String printed = ToolViews.commandLine(directory, ROOT, form);
                 if (shows(printed)) {
                     leaks.add(form + " " + escape(shape));
-                }
-            }
-            try (EditorHost host = EditorHost.open("file:///" + ROOT, text)) {
-                if (host.diagnostics().stream().anyMatch(item -> shows(ToolViews.texts(item)))) {
-                    leaks.add("editor " + escape(shape));
                 }
             }
         }

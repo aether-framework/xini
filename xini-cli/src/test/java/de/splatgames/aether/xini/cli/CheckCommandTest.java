@@ -133,7 +133,7 @@ class CheckCommandTest {
     @Test
     @DisplayName("SARIF columns are UTF-16 columns of the file in a load that masks, and the span has no length")
     void sarifColumnsOfAMaskingLoad(@TempDir @NotNull final Path directory) throws IOException {
-        final String line = "\uD801\uDC37\uD801\uDC37\uD801\uDC37: bool = maybe";
+        final String line = "\"\uD83D\uDE00\uD83D\uDE00\": bool = maybe";
         Files.writeString(directory.resolve("a.xini"), "#xini 1\nsecret s: int = 4242\n" + line + "\n");
         final List<XiniDiagnostic> facade = Xini.loader().root(directory).scripts(ScriptMode.DENY)
                 .tryLoad(directory.resolve("a.xini")).diagnostics();
