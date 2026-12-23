@@ -26,6 +26,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -82,15 +83,17 @@ public final class ModuleHints {
      * @param span the span of the missing name, in that file
      * @param need the name and what it has to be
      * @param site gives the place for the import; asked only when there is something to import
+     * @param locals gives the locals at the place of the name; asked only when there is something to import
      * @return the import from the one or two modules, sorted, with one change for each; it is certain when only one
-     *         module has the name; {@code null} when there is none, there are more, or the file has something else with
-     *         this name, beside which an import is an error
+     *         module has the name and the file has no similar one that can be meant; {@code null} when there is none,
+     *         there are more, or the file has something else with this name, beside which an import is an error
      * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
     public static Repair importOf(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
                                   @NotNull final Span span, @NotNull final Need need,
-                                  @NotNull final Supplier<Optional<UseSite>> site) {
+                                  @NotNull final Supplier<Optional<UseSite>> site,
+                                  @NotNull final Supplier<List<String>> locals) {
         Objects.requireNonNull(need, "need");
         if (scopes.isRejectedImport(file, need.name())) {
             return null;
@@ -105,10 +108,11 @@ public final class ModuleHints {
             return null;
         }
         final List<String> paths = exporting.stream().map(module -> module + "::" + need.name()).toList();
+        final boolean certain = paths.size() == 1 && !hasSimilar(scopes, file, need, locals.get());
         final String second = paths.size() > 1 ? " or `use " + paths.getLast() + ";`" : "";
         return new Repair("add `use " + paths.getFirst() + ";`" + second + " to a `script { }` block",
                 site.get().map(found -> paths.stream()
-                        .map(path -> found.add(span.unit(), path, paths.size() == 1)).toList()).orElse(List.of()));
+                        .map(path -> found.add(span.unit(), path, certain)).toList()).orElse(List.of()));
     }
 
     /**
@@ -173,8 +177,7 @@ public final class ModuleHints {
         if (file.equals(scopes.module(file, module))) {
             return false;
         }
-        for (final XiniNamespace namespace : need.namespace() == null ? List.of(XiniNamespace.values())
-                : List.of(need.namespace())) {
+        for (final XiniNamespace namespace : need.namespaces()) {
             if (scopes.resolveQualifiedWithoutSuggestions(file, module, need.name(), namespace)
                     .resolution() instanceof final Resolution.Found<XiniSymbol> found
                     && found.symbol() instanceof final XiniSymbol.Item item && need.fits().test(item)) {
@@ -182,6 +185,24 @@ public final class ModuleHints {
             }
         }
         return false;
+    }
+
+    /**
+     * Reports whether a needed name can be a typing mistake for a name that the file has already.
+     *
+     * @param scopes scopes of the load
+     * @param file the file
+     * @param need the name and what it has to be
+     * @param locals the locals at the place of the name
+     * @return {@code true} if a local or a name of the file is spelled much like it
+     */
+    private static boolean hasSimilar(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                                      @NotNull final Need need, @NotNull final List<String> locals) {
+        final Set<String> own = new LinkedHashSet<>(locals);
+        for (final XiniNamespace namespace : need.namespaces()) {
+            scopes.spelledLike(file, namespace, need.name()).forEach(symbol -> own.add(symbol.name().text()));
+        }
+        return !NearNames.nearest(need.name(), own).isEmpty();
     }
 
     /**
@@ -244,6 +265,16 @@ public final class ModuleHints {
         public Need {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(fits, "fits");
+        }
+
+        /**
+         * Lists the namespaces to look in.
+         *
+         * @return the one namespace, or all of them when an item of any namespace will do
+         */
+        @NotNull
+        private List<XiniNamespace> namespaces() {
+            return this.namespace == null ? List.of(XiniNamespace.values()) : List.of(this.namespace);
         }
     }
 }

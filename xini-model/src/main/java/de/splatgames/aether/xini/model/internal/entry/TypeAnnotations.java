@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
@@ -52,6 +53,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -145,7 +147,7 @@ public final class TypeAnnotations {
                 }
                 final String expected = arityExpectation(view, meaning);
                 if (expected != null) {
-                    reportArity(view, meaning, expected, diagnostics);
+                    reportArity(view, meaning, expected, listed -> unqualified(listed, minor, names), diagnostics);
                     return new Reading(typeSpan, null, 1);
                 }
                 stack.addLast(new ReadFrame(view, meaning));
@@ -289,6 +291,20 @@ public final class TypeAnnotations {
             }
             return new AnnotationNames.Meaning(module.toString(), name);
         }
+        return unqualified(name, minor, names);
+    }
+
+    /**
+     * Finds what a name without a module means in a file.
+     *
+     * @param name the written name
+     * @param minor minor version of the language that the file uses
+     * @param names names of the file
+     * @return the meaning; a type without a module is looked up as written
+     */
+    @NotNull
+    private static AnnotationNames.Meaning unqualified(@NotNull final String name, final int minor,
+                                                       @NotNull final Supplier<AnnotationNames> names) {
         if (XiniType.builtIn(name) != null) {
             return new AnnotationNames.Meaning(null, name);
         }
@@ -340,11 +356,13 @@ public final class TypeAnnotations {
      * @param view syntactic reference
      * @param meaning meaning of its name
      * @param expected expected form text
+     * @param meanings finds what a name without a module means in the file
      * @param diagnostics active collector
      */
     @SuppressWarnings("CheckReturnValue")
     private static void reportArity(@NotNull final TypeReferenceView view,
                                     @NotNull final AnnotationNames.Meaning meaning, @NotNull final String expected,
+                                    @NotNull final Function<String, AnnotationNames.Meaning> meanings,
                                     @NotNull final Diagnostics diagnostics) {
         final SyntaxToken token = Objects.requireNonNull(view.nameToken(), "nameToken");
         final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeSyntaxCodes.MALFORMED_TYPE,
@@ -359,7 +377,7 @@ public final class TypeAnnotations {
         } else if (view.qualifier().isEmpty()) {
             final String meant = "list".equalsIgnoreCase(name) && view.arguments().size() == 1 ? "List"
                     : "map".equalsIgnoreCase(name) && view.arguments().size() == 2 ? "Map" : name;
-            if (!meant.equals(name)) {
+            if (!meant.equals(name) && AnnotationNames.PRELUDE.equals(meanings.apply(meant).module())) {
                 builder.suggest(TextFixes.certain("Change to `" + meant + "`",
                         TextEdit.replace(token.span(), meant)));
             }
@@ -484,18 +502,19 @@ public final class TypeAnnotations {
             if (isKeyType(displayed)) {
                 final String path = AnnotationNames.PRELUDE + "::" + displayed;
                 builder.help("write `" + path + "` for the built-in type");
-                change(builder, displayed, List.of(path), typeSpan, text);
+                change(builder, displayed, List.of(path), true, typeSpan, text);
             } else {
                 final List<String> elsewhere = pathsOf(displayed, quantities, exported);
                 if (elsewhere.isEmpty()) {
                     final List<String> near = suggestions(displayed);
                     if (!near.isEmpty()) {
                         builder.help("did you mean `" + near.getFirst() + "`?");
-                        change(builder, displayed, near, typeSpan, text);
+                        change(builder, displayed, near, false, typeSpan, text);
                     }
                 } else {
                     withPaths(builder, elsewhere, whole ? null : displayed);
-                    change(builder, displayed, elsewhere, typeSpan, text);
+                    change(builder, displayed, elsewhere, elsewhere.size() == 1
+                            && !hasSimilar(displayed, quantities.own()), typeSpan, text);
                 }
             }
             diagnostics.emit(builder.build());
@@ -579,7 +598,7 @@ public final class TypeAnnotations {
                     builder.help("did you mean `" + ModelReports.bounded(moduleText) + "::"
                             + ModelReports.bounded(near.getFirst()) + "`?");
                     change(builder, displayed, near.stream().map(found -> moduleText + "::" + found).toList(),
-                            typeSpan, text);
+                            false, typeSpan, text);
                 }
             } else if (moduleName != null && modules.isDuplicated(moduleName)) {
                 builder.note("`" + ModelReports.bounded(moduleText) + "` names more than one file");
@@ -596,14 +615,15 @@ public final class TypeAnnotations {
      *
      * @param builder open report
      * @param written the wrong name, with its module if the annotation writes one
-     * @param names names to offer, equally likely; a path to an existing type is one that has the wrong name at its end
+     * @param names names to offer, equally likely
+     * @param certain whether nothing else can have been meant than the one name to offer
      * @param typeSpan annotation span
      * @param text text of the annotating file
      */
     @SuppressWarnings("CheckReturnValue")
     private static void change(@NotNull final Diagnostic.Builder builder, @NotNull final String written,
-                               @NotNull final List<String> names, @NotNull final Span typeSpan,
-                               @NotNull final String text) {
+                               @NotNull final List<String> names, final boolean certain,
+                               @NotNull final Span typeSpan, @NotNull final String text) {
         if (names.size() > TextFixes.MAX_CHANGES) {
             return;
         }
@@ -615,9 +635,20 @@ public final class TypeAnnotations {
             final TextEdit[] edits = places.stream().map(place -> TextEdit.replace(place, name))
                     .toArray(TextEdit[]::new);
             final String title = "Change to `" + name + "`";
-            builder.suggest(names.size() == 1 && name.endsWith("::" + written) ? TextFixes.certain(title, edits)
-                    : TextFixes.likely(title, edits));
+            builder.suggest(certain ? TextFixes.certain(title, edits) : TextFixes.likely(title, edits));
         }
+    }
+
+    /**
+     * Reports whether the name of another file's type can be a typing mistake for a type that this file has already.
+     *
+     * @param name the written name
+     * @param own quantity types of this file
+     * @return {@code true} if a built-in type or a quantity type of the file is spelled much like it
+     */
+    private static boolean hasSimilar(@NotNull final String name, @NotNull final QuantityTypes own) {
+        return !suggestions(name).isEmpty() || !TextFixes.nearest(name, own.declarations().stream()
+                .map(QuantityDeclaration::name).toList()).isEmpty();
     }
 
     /**
@@ -734,7 +765,8 @@ public final class TypeAnnotations {
         if (!near.isEmpty()) {
             builder.help("did you mean `" + AnnotationNames.PRELUDE + "::" + near.getFirst() + "`?");
             change(builder, AnnotationNames.PRELUDE + "::" + name,
-                    near.stream().map(found -> AnnotationNames.PRELUDE + "::" + found).toList(), typeSpan, text);
+                    near.stream().map(found -> AnnotationNames.PRELUDE + "::" + found).toList(), false, typeSpan,
+                    text);
         }
     }
 

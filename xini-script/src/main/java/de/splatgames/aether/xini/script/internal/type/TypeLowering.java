@@ -429,7 +429,7 @@ final class TypeLowering {
                 ? List.of() : module != null ? missing.suggestions() : NameSuggestions.rank(missing.name(),
                 this.scopes.spelledLike(this.file, XiniNamespace.TYPE, missing.name().text()));
         Repair repair = module == null && !this.masked
-                ? ModuleHints.importOf(this.scopes, this.file, span, need(name), this.useSite) : null;
+                ? ModuleHints.importOf(this.scopes, this.file, span, need(name), this.useSite, List::of) : null;
         if (repair == null && !suggestions.isEmpty()) {
             final List<String> names = suggestions.stream().map(symbol -> symbol.name().text()).toList();
             repair = new Repair(NearNames.question(names.getFirst()), TextFixes.changes(

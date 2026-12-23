@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
@@ -63,10 +64,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -94,7 +98,7 @@ final class FixAppliesTest {
     /**
      * Fewest cases that the directory has to hold.
      */
-    private static final int MINIMUM_CASES = 42;
+    private static final int MINIMUM_CASES = 45;
     /**
      * Most rounds that a case needs until nothing is offered.
      */
@@ -111,6 +115,96 @@ final class FixAppliesTest {
      * Text of a byte order mark.
      */
     private static final String MARK = "\uFEFF";
+    /**
+     * File whose names the sweep and the traps use.
+     */
+    private static final String LIBRARY = """
+            #xini 1
+            #module app.lib
+            #scripts allow
+            script {
+                pub fn helper(x: int) -> int = x * 2;
+                pub const limit: int = 77;
+                pub enum Mode { Fast, Slow }
+            }
+            pub unit Beats: long { b = 1, bar = 4b }
+            """;
+    /**
+     * Number of files that the sweep writes.
+     */
+    private static final int SWEPT = 1_000;
+    /**
+     * Fewest certain changes that the sweep has to apply.
+     */
+    private static final int SWEPT_CHANGES = 350;
+    /**
+     * Header lines behind the include, with everything that a condition may hold beside them.
+     */
+    private static final List<String> HEADERS = List.of("", "#define Z 4\n", "//! About this file.\n",
+            "#if 1 == 1\n#define Z 4\n#endif\n", "#if 1 == 1\n#include 'c.xini'\n#endif\n",
+            "#if 1 == 1\n#include 'c.xini'\nk = 5\n#endif\n", "#if 1 == 1\n#define Z 4\nk = 5\n#endif\n",
+            "#if 1 == 1\n#define Z 4\n[s]\nk = 5\n#endif\n",
+            "#if 1 == 1\n#define Z 4\nscript {\n    fn own() -> int = 3;\n}\n#endif\n",
+            "#if 1 == 2\n#define Z 4\nk = 5\n#else\n#define Z 5\nk = 6\n#endif\n",
+            "#if 1 == 1\n#if 2 == 2\n#define Z 4\nk = 5\n#endif\n#endif\n",
+            "#if 1 == 1\n#define Z 4\n#endif\n\n#if 1 == 1\n#define Y 4\nk = 5\n#endif\n",
+            "#if 1 == 1\nk = 5\n#endif\n", "#if 1 == 1 // #define\n// #include\nk = 5\n#endif\n",
+            "#if 1 == 2\n#include 'c.xini'\nk = 5\n#endif\n");
+    /**
+     * Script blocks, whole and broken.
+     */
+    private static final List<String> BLOCKS = List.of("", "script { }\n", "script {\n}\n",
+            "script {\n    fn other() -> int = 3;\n}\n", "script { fn other() -> int = 3; }\n",
+            "script {\n    use app.lib::Mode;\n\n    fn other() -> int = 3;\n}\n",
+            "script {\n  use app.lib::Mode; use app.lib::Mode as M;\n  fn other() -> int = 3;\n}\n",
+            "script {\n    use app.lib::{Mode, limit};\n    fn other() -> int = 3;\n}\n",
+            "script {\n    use app.lib::*;\n    fn other() -> int = 3;\n}\n",
+            "script {\n    use\n    fn other() -> int = 3;\n}\n",
+            "script {\n    use app.lib::\n    fn other() -> int = 3;\n}\n",
+            "script {\n    use app.lib::Mode\n    fn other() -> int = 3;\n}\n",
+            "script {\n    use app.lib::Mode;\n    use app.lib::\n    fn other() -> int = 3;\n}\n",
+            "script {\n    use app.lib::Mode;\n    use ;\n    use app.lib::{a};\n}\n",
+            "script { use app.lib::{Mode}; fn other() -> int = 3; }\n",
+            "script {\n    use app.lib::Mode as ;\n    /// About it.\n    fn other() -> int = 3;\n}\n",
+            "script {\n    fn other( -> int = 3;\n}\n",
+            "#if 1 == 1\nscript {\n    use app.lib::Mode;\n}\n#endif\n",
+            "script {\n    const None: int = 5;\n}\n", "script {\n    const limits: int = 5;\n}\n",
+            "script {\n    enum helper { A }\n}\n", "unit Ticks: long { t = 1 }\n");
+    /**
+     * Values with a mistake, the text that each of them was meant to give, or {@code ?} when nobody can know, and how
+     * the values that have a text of their own type only then are written without the mistake.
+     */
+    private static final List<List<String>> VALUES = List.of(List.of("a = ${ helper(1) }", "2"),
+            List.of("a: int = ${ helper(2) + 1 }", "5"), List.of("a = ${ let x = helper(3); x }", "6"),
+            List.of("a = ${ limit * 2 }", "154"), List.of("a = ${ let limits = 3; limit * 2 }", "?"),
+            List.of("a = ${ let f = |limlt: int| limit * 2; f(3) }", "?"),
+            List.of("a = ${ let helpers = 3; helper(1) }", "?"),
+            List.of("a = ${ let e: int? = null; e.is_none() }", "true"), List.of("a: int = ${ null }", "?"),
+            List.of("a = ${ let None = 4; null }", "?"), List.of("a = ${ let e: int? = nil; e.unwrap_or(7) }", "7"),
+            List.of("a = ${ if null { 1 } else { 2 } }", "?"), List.of("a = ${ let e: int = null; e }", "?"),
+            List.of("a = ${ let b = 4; if b = 4 { 1 } else { 2 } }", "?"),
+            List.of("a = ${ let b = true; if b = 1 == 1 { 1 } else { 2 } }", "?"),
+            List.of("a = ${ let o: int? = None; if o = 4 { 1 } else { 2 } }", "?"),
+            List.of("a = ${ let o: int? = None; if Some(z) = o { 1 } else { 2 } }", "?"),
+            List.of("a = ${ if helper(1) = 2 { 1 } else { 2 } }", "?"),
+            List.of("secret secret a = x", "x"),
+            List.of("a: Beats = 5b", "5b", "a: app.lib::Beats = 5b"),
+            List.of("a: Beats = 2bar", "2bar", "a: app.lib::Beats = 2bar"),
+            List.of("unit Beat: long { b = 2 }\na: Beats = 5b", "?"),
+            List.of("a: boolean = True", "true", "a: boolean = true"),
+            List.of("a: string = x\nd: list<int> = [1, 2]\ne: List<Beats> = [1b]", "x",
+                    "a: string = x\nd: List<int> = [1, 2]\ne: List<app.lib::Beats> = [1b]"),
+            List.of("a: string = x\nd: app.lib::Mode = Fast\ne: Mode = Slow", "x",
+                    "a: string = x\nd: app.lib::Mode = Fast\ne: app.lib::Mode = Slow"),
+            List.of("a: string = x\nd: int = ${ helper(1) }", "x"),
+            List.of("a = ${ 1; }", "?"), List.of("a = ${ (); }", "?"), List.of("a: string = ${ 1; }", "?"),
+            List.of("a = ${ helper(1); }", "?"), List.of("a = ${ match helper(1) { 2 => 3, _ => 4 } }", "3"),
+            List.of("a = ${ fnord(1) }", "?"), List.of("a = ${ let m: Mode? = None; 3 }", "3"));
+    /**
+     * What follows the value.
+     */
+    private static final List<String> TAILS = List.of("", "z = 1", "\n[t]\nz = 1\n", "// end\n\nz = 1\n",
+            "[t]\nz = ${ 1 + 1 }\n#if 1 == 1\ny = 2\n#endif\n");
 
     @NotNull
     @TestFactory
@@ -181,6 +275,139 @@ final class FixAppliesTest {
 
         assertThat(load.diagnostics()).isNotEmpty();
         assertThat(load.diagnostics()).flatExtracting(Diagnostic::suggestions).isEmpty();
+    }
+
+    @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    @DisplayName("over many small files a certain change removes its mistake, adds none and keeps every value")
+    void sweep() {
+        final Random random = new Random(20_261_223L);
+        final Set<String> failures = new TreeSet<>();
+        int applied = 0;
+        for (int index = 0; index < SWEPT; index++) {
+            final List<String> value = pick(random, VALUES);
+            final String text = "#xini 1\n#scripts allow\n#include 'lib.xini'\n" + pick(random, HEADERS)
+                    + (random.nextBoolean() ? "\n" : "") + pick(random, BLOCKS) + value.getFirst() + "\n"
+                    + pick(random, TAILS);
+            final Variant variant = pick(random, List.of(Variant.values()));
+            final Map<String, String> files = variant.of(Map.of(ScriptLoad.CORPUS_FILE, text, "lib.xini", LIBRARY,
+                    "c.xini", "#xini 1\nc = 3\n"));
+            try {
+                applied += applyCertain(files, variant, value.get(1), value.size() < 3 ? files : variant.of(
+                        Map.of(ScriptLoad.CORPUS_FILE, text.replace(value.getFirst(), value.getLast()),
+                                "lib.xini", LIBRARY, "c.xini", "#xini 1\nc = 3\n")));
+            } catch (final AssertionError failure) {
+                failures.add(value.getFirst() + "\n" + variant + "\n" + text + "\n"
+                        + failure.getMessage().lines().limit(12).collect(Collectors.joining("\n")));
+            }
+        }
+        assertThat(failures.stream().limit(5)).as("%s failures", failures.size()).isEmpty();
+        assertThat(applied).isGreaterThan(SWEPT_CHANGES);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a change that could give the wrong value or another mistake is not certain")
+    @ValueSource(strings = {"a = ${ let None = 4; null }",
+            "script {\n    const None: int = 5;\n}\na: int? = ${ null }",
+            "a: int = ${ null }", "a = ${ if null { 1 } else { 2 } }",
+            "a = ${ let b = true; if b = 1 == 1 { 1 } else { 2 } }",
+            "a = ${ let o: int? = 4; if o = 4 { 1 } else { 2 } }",
+            "a = ${ let o: int? = 4; if Some(z) = o { 1 } else { 2 } }", "a = ${ let limits = 3; limit * 2 }",
+            "a = ${ let f = |limlt: int| limit * 2; f(3) }", "script {\n    const limits: int = 3;\n}\na = ${ limit }",
+            "script {\n    enum helper { A }\n}\na = ${ helper(1) }", "unit Beat: long { b = 2 }\na: Beats = 5b",
+            "script {\n    enum List { A }\n}\na: list<int> = [1]"})
+    void uncertain(@NotNull final String body) {
+        final ScriptLoad load = load(Map.of(ScriptLoad.CORPUS_FILE,
+                "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n" + body + "\n", "lib.xini", LIBRARY),
+                ScriptLoad.CORPUS_FILE);
+
+        assertThat(load.diagnostics()).isNotEmpty();
+        assertThat(load.diagnostics().stream().flatMap(FixAppliesTest::certain)).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("scripts are not requested beside a line that asks for another mode, and a remark is kept")
+    @CsvSource({"#script deny, 0, 0", "#script text, 0, 0", "#script for servers, 1, 0", "#script allow, 1, 1"})
+    void misspeltRequest(@NotNull final String line, final int changes, final int replaced) {
+        final ScriptLoad load = load(Map.of(ScriptLoad.CORPUS_FILE, "#xini 1\n" + line + "\na = ${ 1 }\n"),
+                ScriptLoad.CORPUS_FILE);
+
+        assertThat(load.diagnostics()).flatExtracting(Diagnostic::suggestions).hasSize(changes);
+        assertThat(load.diagnostics().stream().flatMap(diagnostic -> diagnostic.suggestions().stream())
+                .flatMap(change -> change.edits().stream()).filter(edit -> !edit.span().isEmpty())).hasSize(replaced);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a wrong value that a symbol gives gets no change, also when the symbol is as long as its value")
+    @ValueSource(strings = {"#define S \"TRUE\"\na: boolean = ${S}", "#define TRUTH \"FALSE\"\na: boolean = ${ TRUTH }",
+            "#define S \"Fast\"\nscript {\n    enum Mode { Fats }\n}\na: Mode = ${S}",
+            "#define S \"5sc\"\nunit T: long { sec = 1 }\na: T = ${S}", "#define TRUE \"TRUE\"\na: boolean = ${TRUE}"})
+    void valueOfSymbol(@NotNull final String body) {
+        final ScriptLoad load = load(Map.of(ScriptLoad.CORPUS_FILE, "#xini 1\n#scripts allow\n" + body + "\n"),
+                ScriptLoad.CORPUS_FILE);
+
+        assertThat(load.diagnostics()).flatExtracting(Diagnostic::suggestions).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a comparison gets no change where a second one follows or a pattern stands in front")
+    @ValueSource(strings = {"if b = 1 == 1", "if b = 1 = 1", "if b = 1 < 2", "if Some(z) = o", "if None = o"})
+    void noComparison(@NotNull final String condition) {
+        final ScriptLoad load = load(Map.of(ScriptLoad.CORPUS_FILE, "#xini 1\n#scripts allow\n"
+                + "a = ${ let b = true; let o: int? = 4; " + condition + " { 1 } else { 2 } }\n"),
+                ScriptLoad.CORPUS_FILE);
+
+        assertThat(load.diagnostics()).anyMatch(diagnostic -> diagnostic.severity().isError());
+        assertThat(load.diagnostics()).filteredOn(diagnostic -> diagnostic.severity().isError())
+                .flatExtracting(Diagnostic::suggestions).isEmpty();
+    }
+
+    /**
+     * Applies every certain change of a file alone, then all of them.
+     *
+     * @param files the files
+     * @param variant the variant
+     * @param meant the text that the key {@code a} was meant to give, or {@code ?} when nobody can know
+     * @param right the files without their mistakes in types, whose values the changed ones may have
+     * @return the number of certain changes
+     */
+    private static int applyCertain(@NotNull final Map<String, String> files, @NotNull final Variant variant,
+                                    @NotNull final String meant, @NotNull final Map<String, String> right) {
+        final ScriptLoad load = load(files, variant.root());
+        final List<Diagnostic> before = sorted(load);
+        final Map<String, String> meaning = meaning(load(right, variant.root()));
+        int applied = 0;
+        for (final Diagnostic diagnostic : before) {
+            for (final Suggestion change : certain(diagnostic).toList()) {
+                compare(load, load(apply(files, load, before, change), variant.root()), diagnostic, meaning);
+                applied++;
+            }
+        }
+        if (applied == 0) {
+            return 0;
+        }
+        final Map<String, String> repaired = rounds(files, variant, FixAppliesTest::certain);
+        final XiniConfig config = Xini.loader().scripts(ScriptMode.ALLOW).build()
+                .tryLoad(XiniSource.memory(XiniMemoryFiles.of(repaired), variant.root())).configOrNull();
+        if (config != null) {
+            final String key = config.keys().stream().map(Object::toString)
+                    .filter(name -> name.equals("a") || name.equals("s.a")).findFirst().orElseThrow();
+            assertThat(config.getString(key)).as("value of a").isEqualTo(meant);
+        }
+        return applied;
+    }
+
+    /**
+     * Picks one of several choices.
+     *
+     * @param random the source of the choice
+     * @param choices the choices
+     * @param <T> the type of a choice
+     * @return one of them
+     */
+    @NotNull
+    private static <T> T pick(@NotNull final Random random, @NotNull final List<T> choices) {
+        return choices.get(random.nextInt(choices.size()));
     }
 
     /**

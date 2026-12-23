@@ -44,6 +44,9 @@ import java.util.Optional;
  * <p>That is the first active script block that stands in no condition, behind the imports it begins with. A file
  * without such a block gets a new one behind its header, because an {@code #include} may not follow a script block.
  *
+ * <p>The place belongs to the file as it is. Two imports that a file without a block needs both name the same place, so
+ * each brings a block of its own when they are applied together; applied one after the other they share one.
+ *
  * <h2>Thread safety</h2>
  * The class has no state.
  *
@@ -87,7 +90,7 @@ public final class UseSites {
         }
         final SyntaxNode root = syntax.tree().root();
         final SyntaxNode header = root.child(XiniKind.HEADER.kind());
-        if (header == null || isBroken(header, syntax)) {
+        if (header == null || isBroken(header.range().end(), syntax)) {
             return Optional.empty();
         }
         final String text = syntax.document().text();
@@ -98,21 +101,23 @@ public final class UseSites {
                 return Optional.of(inBlock(block, brace, text, context.cancellation()));
             }
         }
-        return Optional.ofNullable(behindHeader(header, text, context.cancellation()));
+        final SyntaxNode last = lastHeaderLine(root, header, context.cancellation());
+        return last == null || isBroken(last.range().end(), syntax) ? Optional.empty()
+                : Optional.of(behind(last, text, context.cancellation()));
     }
 
     /**
-     * Reports whether the header of a file has an error.
+     * Reports whether the start of a file has an error.
      *
-     * @param header the header
+     * @param end the end of the part to look at
      * @param syntax the file
-     * @return {@code true} if an error stands in the header
+     * @return {@code true} if an error stands in front of the end
      */
-    private static boolean isBroken(@NotNull final SyntaxNode header, @NotNull final ScriptSyntax syntax) {
+    private static boolean isBroken(final int end, @NotNull final ScriptSyntax syntax) {
         for (final Diagnostic diagnostic : syntax.document().diagnostics()) {
             final Span place = diagnostic.anchorSpan();
             if (diagnostic.severity().isAtLeast(Severity.ERROR) && place != null
-                    && place.start() < header.range().end()) {
+                    && place.start() < end) {
                 return true;
             }
         }
@@ -141,7 +146,7 @@ public final class UseSites {
      * @param brace its opening brace
      * @param text the text of the file
      * @param cancellation token polled for each import
-     * @return the place behind the imports that the block begins with
+     * @return the place behind the imports that the block begins with, in front of one that is not finished
      */
     @NotNull
     private static UseSite inBlock(@NotNull final SyntaxNode block, @NotNull final SyntaxToken brace,
@@ -151,7 +156,7 @@ public final class UseSites {
         final SyntaxNode body = block.child(XiniKind.SCRIPT_BODY.kind());
         for (final SyntaxNode item : body == null ? List.<SyntaxNode>of() : body.children()) {
             cancellation.checkCancelled();
-            if (XiniKind.of(item.kind()) != XiniKind.USE_DECL) {
+            if (XiniKind.of(item.kind()) != XiniKind.USE_DECL || !isWhole(item, cancellation)) {
                 next = item;
                 break;
             }
@@ -174,25 +179,63 @@ public final class UseSites {
     }
 
     /**
-     * Finds the place for a new script block behind the last line of the header.
+     * Reports whether an import is written to its end.
      *
-     * @param header the header
-     * @param text the text of the file
-     * @param cancellation token polled for each line of the header
-     * @return the place, or {@code null} for a header without a line of its own
+     * @param item the import
+     * @param cancellation token polled for each node
+     * @return {@code false} without its semicolon or with a mistake in it, because it may then go on in the next line
+     */
+    private static boolean isWhole(@NotNull final SyntaxNode item, @NotNull final Cancellation cancellation) {
+        for (final SyntaxNode node : item.descendants()) {
+            cancellation.checkCancelled();
+            if (XiniKind.of(node.kind()) == XiniKind.ERROR) {
+                return false;
+            }
+        }
+        return item.token(XiniKind.SEMI.kind()) != null;
+    }
+
+    /**
+     * Finds the last line that no script block may stand in front of.
+     *
+     * <p>A condition that also holds a key or a section is no part of the header, but its header lines still are lines
+     * of a header.
+     *
+     * @param root the file
+     * @param header its header
+     * @param cancellation token polled for each line of the header and each condition of the file
+     * @return the line or the condition around it, or {@code null} for a header without a line of its own
      */
     @Nullable
-    private static UseSite behindHeader(@NotNull final SyntaxNode header, @NotNull final String text,
-                                        @NotNull final Cancellation cancellation) {
+    private static SyntaxNode lastHeaderLine(@NotNull final SyntaxNode root, @NotNull final SyntaxNode header,
+                                             @NotNull final Cancellation cancellation) {
         SyntaxNode last = null;
         for (final SyntaxNode line : header.children()) {
             if (belongsToHeader(line, cancellation)) {
                 last = line;
             }
         }
-        if (last == null) {
-            return null;
+        final SyntaxNode body = root.child(XiniKind.ROOT_SECTION.kind());
+        for (final SyntaxNode item : body == null ? List.<SyntaxNode>of() : body.children()) {
+            cancellation.checkCancelled();
+            if (XiniKind.of(item.kind()) == XiniKind.CONDITIONAL_GROUP && belongsToHeader(item, cancellation)) {
+                last = item;
+            }
         }
+        return last;
+    }
+
+    /**
+     * Finds the place for a new script block behind the last line of the header.
+     *
+     * @param last the last line that belongs to the header
+     * @param text the text of the file
+     * @param cancellation token polled for each line that documents the file
+     * @return the place
+     */
+    @NotNull
+    private static UseSite behind(@NotNull final SyntaxNode last, @NotNull final String text,
+                                  @NotNull final Cancellation cancellation) {
         int end = TextFixes.lineEnd(text, last.range().end());
         int next = end;
         while (next < text.length()) {

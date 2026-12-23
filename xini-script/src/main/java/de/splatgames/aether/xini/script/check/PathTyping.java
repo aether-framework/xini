@@ -1132,7 +1132,8 @@ final class PathTyping {
         }
         if (module == null) {
             this.reports.nameNotFound(span, name, "this scope", this.help.plain(name, span, position,
-                    this.isFunctionWanted(expected), member -> member.equals(this.preludeName(member))));
+                    expected instanceof final Expectation.Check<CheckType> check ? check.expected() : null,
+                    member -> member.equals(this.preludeName(member))));
         } else {
             this.reports.nameNotFound(span, name, "module `" + module + "`",
                     this.help.exported(name, span, position, Objects.requireNonNull(
@@ -1355,7 +1356,8 @@ final class PathTyping {
                 return null;
             }
             final Repair imported = ModuleHints.importOf(visible, file, span, new ModuleHints.Need(type,
-                    XiniNamespace.TYPE, item -> this.hasMember(item, name, position)), this.environment.useSite());
+                    XiniNamespace.TYPE, item -> this.hasMember(item, name, position)), this.environment.useSite(),
+                    List::of);
             if (imported != null) {
                 return imported;
             }
@@ -1367,7 +1369,7 @@ final class PathTyping {
         if (typed && modules.isEmpty()) {
             // the written name is a type of another file, so the name behind it is the mistake and not a module
             final ModuleHints.Need exported = new ModuleHints.Need(type, XiniNamespace.TYPE, item -> true);
-            if (ModuleHints.importOf(visible, file, span, exported, Optional::empty) != null
+            if (ModuleHints.importOf(visible, file, span, exported, Optional::empty, List::of) != null
                     || this.isPrivateElsewhere(type)) {
                 return null;
             }

@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.CompletedMarker;
@@ -28,6 +29,7 @@ import de.splatgames.aether.nodes.parse.grammar.OperatorTable;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.nodes.parse.grammar.Pratt;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -426,11 +428,18 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.blocks.statements();
             if (!this.blocks.hasTail() && this.blocks.lastStatementToken() >= 0) {
                 final int token = this.blocks.lastStatementToken();
-                final Diagnostic.Builder missing = Diagnostic.builder(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION,
+                Diagnostic.Builder missing = Diagnostic.builder(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION,
                                 XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION.message())
                         .label(Label.primary(this.rawSpan(token)));
-                this.context.report(this.blocks.endsInValue()
-                        ? missing.help("remove the last `;`").build() : missing.build());
+                if (this.blocks.endsInValue()) {
+                    missing = missing.help("remove the last `;`");
+                }
+                if (this.blocks.endsInTypedValue()) {
+                    // whether the value fits the type of the key is not known here
+                    missing = missing.suggest(TextFixes.likely("Remove the last `;`",
+                            TextEdit.delete(this.rawSpan(token))));
+                }
+                this.context.report(missing.build());
             }
             this.trailingScriptTokens();
         } finally {

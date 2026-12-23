@@ -149,7 +149,7 @@ final class QuickFixServerTest {
                         "script { }\na = 1\n"),
                 new Fix("Change to `slots`", false, "slots = 1\na = ${ self.<|>slost }\n",
                         "slots = 1\na = ${ self.slots }\n"),
-                new Fix("Compare with `==`", true, "a = ${ let b = true; if b <|>= true { 1 } else { 2 } }\n",
+                new Fix("Compare with `==`", false, "a = ${ let b = true; if b <|>= true { 1 } else { 2 } }\n",
                         "a = ${ let b = true; if b == true { 1 } else { 2 } }\n"),
                 new Fix("Declare it with `let mut`", false, "secret a = ${ let n = 1; <|>n = 2; n }\n",
                         "secret a = ${ let mut n = 1; n = 2; n }\n"));
