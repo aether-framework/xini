@@ -32,6 +32,8 @@ import java.util.Objects;
 /**
  * Decides which quick fix the suggestion of a diagnostic becomes.
  *
+ * <p>The title is the message of the suggestion, because every suggestion of XINI says what it changes.
+ *
  * <p>Every suggestion is offered. It is preferred, and part of the action that applies all safe fixes of a file, only
  * when its result is certain. Two kinds are never certain, whatever the diagnostic claims:
  * <ul>
@@ -94,12 +96,31 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         Objects.requireNonNull(suggestion, "suggestion");
         final DiagnosticCode code = diagnostic.diagnostic().code();
         final String id = code == null ? "" : code.id();
-        final QuickFix fix = QuickFix.of(suggestion);
+        final QuickFix fix = titled(suggestion);
         if (id.equals(SCRIPTS_NOT_REQUESTED)) {
             return fix.withKind(ALLOW_SCRIPTS).withPreferred(false).withFixAll(false);
         }
         final boolean certain = suggestion.applicability() == Applicability.MACHINE_APPLICABLE
                 && !id.equals(INACTIVE_BRANCH);
         return fix.withPreferred(certain).withFixAll(certain);
+    }
+
+    /**
+     * Gives a suggestion its own message as the title.
+     *
+     * <p>Without this, a fix that replaces one text with another is always called "Change to" the new text, which
+     * drops what the message says about it, such as that a value is converted.
+     *
+     * @param suggestion suggestion on units of the host
+     * @return the fix; a message that is blank or not one line leaves the title that the framework chooses
+     */
+    @NotNull
+    private static QuickFix titled(@NotNull final Suggestion suggestion) {
+        final QuickFix fix = QuickFix.of(suggestion);
+        final String title = suggestion.message().toPlainString().strip();
+        final boolean oneLine = title.codePoints().noneMatch(character -> Character.isISOControl(character)
+                || Character.getType(character) == Character.LINE_SEPARATOR
+                || Character.getType(character) == Character.PARAGRAPH_SEPARATOR);
+        return title.isEmpty() || !oneLine ? fix : fix.withTitle(title);
     }
 }
