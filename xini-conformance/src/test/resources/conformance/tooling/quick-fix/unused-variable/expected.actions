@@ -1,0 +1,4 @@
+Remove the variable `n`	quickfix
+  3:8-3:19 ""
+Change to `_n`	quickfix
+  3:12-3:13 "_n"

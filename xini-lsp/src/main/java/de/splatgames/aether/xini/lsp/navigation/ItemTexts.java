@@ -34,6 +34,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
@@ -42,6 +43,7 @@ import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
@@ -52,6 +54,8 @@ import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,7 +63,9 @@ import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -393,32 +399,116 @@ public final class ItemTexts {
     @Nullable
     public static FunctionItemView sectionFunction(@NotNull final XiniEditorLoad load,
                                                    @NotNull final ResourceId file, @NotNull final XiniPath path) {
+        return sectionFunctions(load, file, path).stream()
+                .max(Comparator.comparingInt(found -> found.syntax().range().start())).orElse(null);
+    }
+
+    /**
+     * Finds every function that the sections of a file declare under one path.
+     *
+     * @param load the load that read the file
+     * @param file the declaring file
+     * @param path the path of the function
+     * @return the functions that are in force, with the parts of their scripts, in no particular order
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private static List<FunctionItemView> sectionFunctions(@NotNull final XiniEditorLoad load,
+                                                           @NotNull final ResourceId file,
+                                                           @NotNull final XiniPath path) {
         Objects.requireNonNull(path, "path");
         final FileKey key = new FileKey(Objects.requireNonNull(load, "load").key(),
                 Objects.requireNonNull(file, "file"));
         final SyntaxTree tree = load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, key).tree();
         if (tree == null) {
-            return null;
+            return List.of();
         }
         final ActiveItems active = load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, key);
         final Map<Integer, XiniPath> headers =
                 XiniPaths.headers(load.evaluator().get(XiniModelQueries.FILE_ENTRIES, key));
         final Deque<SyntaxNode> pending = new ArrayDeque<>();
         pending.push(tree.root());
-        FunctionItemView found = null;
+        final List<FunctionItemView> found = new ArrayList<>();
         while (!pending.isEmpty()) {
             final SyntaxNode node = pending.pop();
             if (node.kind().equals(XiniKind.FN_ITEM.kind())) {
                 final FunctionItemView view = new FunctionItemView(node);
-                if (active.isActive(node.range().start()) && path.equals(XiniPaths.item(node, view.name(), headers))
-                        && (found == null || found.syntax().range().start() < node.range().start())) {
-                    found = view;
+                if (active.isActive(node.range().start()) && path.equals(XiniPaths.item(node, view.name(), headers))) {
+                    found.add(view);
                 }
             } else if (!OPAQUE.contains(XiniKind.of(node.kind()))) {
                 node.children().forEach(pending::push);
             }
         }
         return found;
+    }
+
+    /**
+     * Finds the function in a section that a script names.
+     *
+     * @param load the load that read the script
+     * @param target the name of the function in the script
+     * @return the function that a call of the name runs, with the parts of its script, or {@code null} when the name
+     *         stands for no function in a section
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static FunctionItemView sectionFunction(@NotNull final XiniEditorLoad load,
+                                                   @NotNull final ConfigurationTarget.Key target) {
+        return sectionFunction(load, definingFile(load, target), target.path());
+    }
+
+    /**
+     * Finds the function in a section that a script names, unless its file defines the same path more than once.
+     *
+     * @param load the load that read the script
+     * @param target the name of the function in the script
+     * @return the function, or {@code null} when the name stands for none or another function or key has its path
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    static FunctionItemView onlySectionFunction(@NotNull final XiniEditorLoad load,
+                                                @NotNull final ConfigurationTarget.Key target) {
+        final ResourceId file = definingFile(load, target);
+        final List<FunctionItemView> found = sectionFunctions(load, file, target.path());
+        return found.size() == 1 && load.evaluator().get(XiniModelQueries.FILE_ENTRIES, new FileKey(load.key(), file))
+                .find(target.path()).stream()
+                .allMatch(key -> key.effectiveModifiers().contains(XiniModifier.LOCAL)) ? found.getFirst() : null;
+    }
+
+    /**
+     * Returns the file whose definition of a key a script reads.
+     *
+     * @param load the load that read the script
+     * @param target the name of the key in the script
+     * @return the file that the name states, otherwise the one whose definition wins in the load
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static ResourceId definingFile(@NotNull final XiniEditorLoad load,
+                                          @NotNull final ConfigurationTarget.Key target) {
+        Objects.requireNonNull(load, "load");
+        final ResourceId named = Objects.requireNonNull(target, "target").definingFile();
+        return named != null ? named
+                : load.evaluator().get(XiniScriptQueries.KEY_TYPE, new KeyRef(load.key(), target.path())).file();
+    }
+
+    /**
+     * Returns the parameters that a function in a section declares.
+     *
+     * @param item the function, with the parts of its script
+     * @return the parameters in written order, empty when the declaration is not complete
+     * @throws NullPointerException if {@code item} is {@code null}
+     */
+    @NotNull
+    @Unmodifiable
+    public static List<ParamView> parameters(@NotNull final FunctionItemView item) {
+        final FunctionBodyView body = FunctionBodyView.find(Objects.requireNonNull(item, "item"));
+        return body == null || body.parameters() == null ? List.of() : body.parameters().parameters();
     }
 
     /**

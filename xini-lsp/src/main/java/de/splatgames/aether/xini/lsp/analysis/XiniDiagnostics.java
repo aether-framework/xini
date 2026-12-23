@@ -157,9 +157,8 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                 filtered.add(diagnostic);
             }
         }
-        final List<Diagnostic> shown = filtered;
-        shown.addAll(inactiveHints(load));
-        shown.addAll(UnusedNames.hints(load, filtered));
+        filtered.addAll(inactiveHints(load));
+        final List<Diagnostic> shown = new ArrayList<>(UnusedNames.complete(load, filtered));
         shown.addAll(PreludeHints.hints(load));
         final List<Diagnostic> kept = bound(shown, cancellation);
         count = 0;

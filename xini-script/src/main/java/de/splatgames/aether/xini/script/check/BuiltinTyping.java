@@ -456,22 +456,23 @@ final class BuiltinTyping {
      * @param members typing of places
      * @param local the local
      * @param place the span of the receiver
-     * @param node the node of the call
-     * @param name the name of the method
-     * @param parameters the types of its parameters
+     * @param parameters the types of the method's parameters
      * @param arguments the arguments as written
-     * @param bounded checks what the arguments decide about the type that the method is limited to
+     * @param bounded tells whether the type that the method is limited to may still be one it has
      */
     private void notChangeable(@NotNull final MemberTyping members, @NotNull final LocalScopes.Binding local,
-                               @NotNull final Span place, @NotNull final Draft node, @NotNull final String name,
-                               @NotNull final List<CheckType> parameters, @NotNull final List<ExprView> arguments,
-                               @NotNull final BooleanSupplier bounded) {
+                               @NotNull final Span place, @NotNull final List<CheckType> parameters,
+                               @NotNull final List<ExprView> arguments, @NotNull final BooleanSupplier bounded) {
         this.inference.poison(local.type());
         final List<Diagnostic> outer = this.reports.hold();
-        final int errors = this.reports.errors();
-        final boolean fits = this.checker.arguments(node, name, parameters, arguments) && bounded.getAsBoolean()
-                && errors == this.reports.errors();
-        this.reports.release(outer, () -> members.notMutable(local, place, fits));
+        boolean fits = parameters.size() == arguments.size();
+        for (int index = 0; index < arguments.size(); index++) {
+            final CheckType value = this.checker.infer(arguments.get(index)).type;
+            fits &= index < parameters.size() && this.inference.accepts(parameters.get(index), value);
+            this.inference.poison(value);
+        }
+        final boolean offered = fits && bounded.getAsBoolean();
+        this.reports.release(outer, () -> members.notMutable(local, place, offered));
     }
 
     /**
@@ -535,9 +536,8 @@ final class BuiltinTyping {
         }
         final LocalScopes.Binding constant = signature.isMutating() ? this.withoutMut(members, receiver) : null;
         if (constant != null) {
-            this.notChangeable(members, constant, receiver.span, node, name, parameterTypes(signature, variables),
-                    arguments, () -> constraint == null || early
-                            || this.isBounded(constraint.bound(), limited, token.span()));
+            this.notChangeable(members, constant, receiver.span, parameterTypes(signature, variables), arguments,
+                    () -> constraint == null || early || this.mayBeBounded(constraint.bound(), limited));
             return this.dropped(variables, span);
         }
         if (signature.isMutating() && !this.place(members, node, receiver)) {
@@ -877,6 +877,20 @@ final class BuiltinTyping {
         }
         this.reports.mismatch(span, bound.phrase(), this.inference.show(resolved));
         return false;
+    }
+
+    /**
+     * Tells whether a method that is limited to some types may belong to a type, without a report.
+     *
+     * @param bound the limit
+     * @param type the type
+     * @return {@code true} if the type is within the limit or not decided
+     * @since 0.2.0
+     */
+    private boolean mayBeBounded(@NotNull final BuiltinSignature.Bound bound, @NotNull final CheckType type) {
+        final CheckType resolved = this.inference.resolve(type);
+        return !resolved.isResolved() || resolved.form() == CheckType.Form.NEVER
+                || bound.accepts(resolved, this.types);
     }
 
     /**

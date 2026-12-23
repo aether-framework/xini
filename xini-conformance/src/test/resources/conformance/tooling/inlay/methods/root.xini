@@ -1,0 +1,10 @@
+#xini 1
+#scripts allow
+script {
+    struct Point { x: int, y: int }
+    impl Point {
+        fn at(x: int, y: int) -> Point { Point { x: x, y: y } }
+        fn moved(self, right: int, down: int) -> Point { Point { x: self.x + right, y: self.y + down } }
+    }
+}
+a = ${ Point::at(1, 2).moved(3, 4).x }

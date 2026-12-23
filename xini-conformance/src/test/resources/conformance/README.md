@@ -459,7 +459,9 @@ that overrides another occurrence or is overridden, with one line `  overrides <
 for the file of the same name; every other file is open only while the server is asked about it.
 `tooling/rename/<case>/` runs the language server in the same way with only the root open. The root holds the mark
 `<|name>` at the caret, which gives the new name. Kind `rename` prints `[<file>]` per changed file and
-`  L:C-L:C "<new text>"` per change, or `refused: ` and the message with the place in the way. No snapshot prints the text of a
+`  L:C-L:C "<new text>"` per change, or `refused: ` and the message with the place in the way.
+`tooling/inlay/<case>/` has kind `inlay`: one line `L:C <kind> "<label>"` per hint that the editor shows in the root
+while its settings are unchanged, `parameter` or `type`. An empty expectation means that nothing is shown. No snapshot prints the text of a
 range, and a text expectation may hold neither a `secret` value of the input nor a window of the secret marker. A
 condition never reads a platform built-in (`os.`, `java.`, `file.`): the editor takes those from the machine.
 

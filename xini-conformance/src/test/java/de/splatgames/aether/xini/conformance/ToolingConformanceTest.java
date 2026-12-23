@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Runs the {@code tooling} group: inactive ranges under editor symbol sets, folding ranges and outline, hovers and
- * definitions, overrides between files, renames, and formatter output.
+ * definitions, overrides between files, renames, inlay hints, and formatter output.
  *
  * <p>Directory cases run through {@link ToolingCaseSubject}. The {@code formatted} corpora below {@code tooling/format}
  * map one input to its formatted text under the default options and run the formatting invariants on every input.
@@ -67,7 +67,7 @@ final class ToolingConformanceTest {
      */
     private static final Map<String, Long> MINIMUM_CASES = Map.of("inactive", 4L, "outline", 8L, "format", 19L,
             "hover-sites", 3L, "definition-sites", 3L, "overrides", 7L, "rename", 11L,
-            "completion", 7L, "quick-fix", 6L);
+            "completion", 7L, "quick-fix", 6L, "inlay", 6L);
 
     /**
      * Longest run of one dynamic test.
@@ -142,6 +142,14 @@ final class ToolingConformanceTest {
     @NotNull
     Stream<DynamicNode> rename() {
         return BoundedNodes.bound(cases("rename"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every inlay case shows its expected hints and no other")
+    @NotNull
+    Stream<DynamicNode> inlay() {
+        return BoundedNodes.bound(cases("inlay"), LIMIT);
     }
 
     @TestFactory

@@ -90,13 +90,20 @@
             <code>overridden by</code> at a key to see where.</p>
         <p><shortcut>Ctrl+.</shortcut> at a mistake lists the
             <a href="connect-an-editor-to-the-language-server.topic" anchor="quick-fixes">quick fixes</a>.</p>
+        <p>The setting <code>xini.symbols</code> defines symbols that your application sets, such as
+            <code>"DEBUG": true</code>. It decides which <code>#if</code> branches the editor shows as active and changes
+            nothing outside the editor. A <code>#define</code> in the file wins.</p>
+        <p>In scripts, small gray hints show the names of parameters and the types of variables. Search the settings for
+            <code>xini.inlayHints</code> to
+            <a href="connect-an-editor-to-the-language-server.topic" anchor="inlay-hints">switch each kind</a>.
+            <code>editor.inlayHints.enabled</code> switches the hints of all languages.</p>
         <p>Until the server runs, and wherever it cannot start, a built-in grammar colors comments, directives,
             sections, strings and numbers. The server marks units as <code>unit</code>, which themes color like
             enum members. A rule for <code>unit</code> in <code>editor.semanticTokenColorCustomizations</code> sets
             another color.</p>
-        <note>
-            <p>Version %version% offers no completion or rename. Completion is planned for version 0.2.</p>
-        </note>
+        <p><shortcut>F2</shortcut> renames the name at the cursor in every file that uses it, or in none. The
+            <a href="connect-an-editor-to-the-language-server.topic" anchor="rename">rules</a> are those of the language
+            server.</p>
     </chapter>
     <chapter title="Serve INI files" id="serve-ini-files">
         <p>The extension claims files that end in <path>.xini</path> only, because other programs use

@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Timeout;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -173,7 +174,7 @@ final class XiniFeaturesFuzzTest {
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("the navigation templates exercise every navigation feature")
     void theNavigationTemplatesExerciseEveryNavigationFeature() {
-        final int[] totals = new int[7];
+        final int[] totals = new int[8];
         for (final String template : TEMPLATES) {
             final int[] offsets = new int[template.length() + 1];
             for (int offset = 0; offset <= template.length(); offset++) {
@@ -184,7 +185,8 @@ final class XiniFeaturesFuzzTest {
                 totals[index] += counts[index];
             }
         }
-        assertThat(totals).as("hover, definition, references, links, highlights, marks, renames").doesNotContain(0);
+        assertThat(totals).as("hover, definition, references, links, highlights, marks, renames, hints")
+                .doesNotContain(0);
     }
 
     /**
@@ -303,13 +305,15 @@ final class XiniFeaturesFuzzTest {
      *
      * @param text the root document's text
      * @param offsets caret offsets within the text
-     * @return the numbers of non-empty hover, definition, references, links, semantic-token and highlight results
+     * @return the numbers of non-empty hover, definition, references, links, semantic-token, highlight, rename
+     *         and inlay-hint results
      */
     @NotNull
     private static int[] navigate(@NotNull final String text, @NotNull final int[] offsets) {
-        final int[] counts = new int[7];
+        final int[] counts = new int[8];
         final MapFileLoader disk = new MapFileLoader().put("file:///w/b.xini", INCLUDED);
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
+            fixture.settings(Map.of("xini.inlayHints.parameterNames", "all", "xini.inlayHints.units", "true"));
             final Analysis analysis = fixture.analysis();
             for (final int offset : offsets) {
                 final FilePosition position = new FilePosition(fixture.file(), offset);
@@ -328,6 +332,8 @@ final class XiniFeaturesFuzzTest {
                     analysis.highlights(fixture.file(), TextRange.of(offset, end), Cancellation.NONE);
                 }
             }
+            counts[7] += analysis.inlayHints(fixture.file(), TextRange.of(0, text.length()), Cancellation.NONE)
+                    .isEmpty() ? 0 : 1;
             counts[3] += analysis.links(fixture.file(), Cancellation.NONE).isEmpty() ? 0 : 1;
             final boolean semantic = analysis.highlights(fixture.file(), null, Cancellation.NONE).stream()
                     .anyMatch(token -> "unit".equals(token.kind().name()));

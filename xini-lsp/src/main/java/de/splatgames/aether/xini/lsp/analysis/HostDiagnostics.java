@@ -17,15 +17,18 @@
 package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes;
 import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,7 +47,8 @@ import java.util.Objects;
  *
  * <p>A note that names an include above the file of the anchor is dropped: a check of that file alone does not have it,
  * and the host shows a mistake once only when both checks say the same about it. An include between other files keeps
- * its note, also when the including file is what causes the mistake.
+ * its note, also when the including file is what causes the mistake. A mistake about the includes of the load as a
+ * whole, such as a cycle or includes nested too deeply, keeps every note: the chain is what it is about.
  *
  * <p>A suggestion is kept when {@link XiniEditorLoad#hostSuggestion(Suggestion)} finds the exact place of each of its
  * edits, and dropped as a whole otherwise. {@link XiniQuickFixes} decides which quick fix it becomes. Trace frames and
@@ -54,6 +58,16 @@ import java.util.Objects;
  * @since 0.1.0
  */
 final class HostDiagnostics {
+
+    /**
+     * The mistakes that the chain of includes causes, which therefore name all of it.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final Set<DiagnosticCode> ABOUT_THE_CHAIN = Set.of(XiniIncludeCodes.INCLUDE_CYCLE,
+            XiniIncludeCodes.INCLUDE_TOO_DEEP, XiniIncludeCodes.TOO_MANY_FILES, XiniIncludeCodes.LOAD_TOO_LARGE,
+            XiniIncludeCodes.TOO_MANY_INCLUDE_REQUESTS);
 
     /**
      * Prevents construction of the static helper.
@@ -88,7 +102,8 @@ final class HostDiagnostics {
                 }
             }
         }
-        final List<Span> above = anchor == null ? List.of() : includesAbove(anchor, load);
+        final List<Span> above = anchor == null || ABOUT_THE_CHAIN.contains(diagnostic.code())
+                ? List.of() : includesAbove(anchor, load);
         for (final Note note : diagnostic.notes()) {
             if (note.isLocated() && note.labels().stream().allMatch(label -> above.contains(label.span()))) {
                 continue;

@@ -291,6 +291,29 @@ final class XiniCompletionTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"flag: bool =<|>", "flag: bool =tr<|>", "mode: Mode =<|>", "mode: Mode =Fa<|>", "k:<|>",
+            "k:in<|>", "unit U: long { u = 1 }\nk:<|>"})
+    @DisplayName("what is accepted directly behind an equals sign or a colon begins with a blank")
+    void blankBeforeValue(@NotNull final String line) {
+        final String head = "#xini 1\n#scripts allow\nscript { enum Mode { Fast, Slow } }\n";
+
+        assertThat(complete(head + line + "\n").items()).isNotEmpty().allSatisfy(item -> {
+            assertThat(item.insertText()).startsWith(" ").doesNotStartWith("  ");
+            assertThat(item.filterText()).isEqualTo(item.label());
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"flag: bool = <|>", "flag: bool = tr<|>", "mode: Mode = <|>", "k: <|>", "k: in<|>"})
+    @DisplayName("behind a blank nothing is added")
+    void noSecondBlank(@NotNull final String line) {
+        final String head = "#xini 1\n#scripts allow\nscript { enum Mode { Fast, Slow } }\n";
+
+        assertThat(complete(head + line + "\n").items()).isNotEmpty()
+                .noneSatisfy(item -> assertThat(item.insertText()).startsWith(" "));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"a = <|>", "a: int = <|>", "a =<|>", "<|>", "a = 1 <|>", "[s] <|>", "#if <|>",
             "script { let a = <|> }", "a = ${ 1 == <|> }", "# x = <|>", "flag: bool = true <|>"})
     @DisplayName("a blank and an equals sign open no other list")
@@ -332,7 +355,8 @@ final class XiniCompletionTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"x = [\n<|>", "x = [1,\n<|>", "x = {\n<|>", "x = [1,\n    <|>", "x = [1\n    po<|>",
-            "x = {a: 1,\n<|>\n}", "x = [\n<|>\n]", "  x = [1\n    <|>", "x = [1, # [\n<|>"})
+            "x = {a: 1,\n<|>\n}", "x = [\n<|>\n]", "  x = [1\n    <|>", "x = [1, # [\n<|>",
+            "x = [\n  1,\n  # more\npo<|>", "[server]\nx = [\n  # first\n[<|>", "x = [1,\n# a\n# b\n<|>"})
     @DisplayName("a line that goes on with a list or a map starts no key")
     void insideUnclosed(@NotNull final String text) {
         assertThat(labels("#xini 1\n" + text + "\n")).isEmpty();

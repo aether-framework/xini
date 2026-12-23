@@ -75,24 +75,16 @@ public final class XiniBraceMatcher implements PairedBraceMatcher {
     }
 
     /**
-     * Reports whether an opening bracket is closed at once when something stands behind it.
+     * Reports whether the platform closes an opening bracket at once when something stands behind it.
      *
      * @param bracket type of the opening bracket
      * @param next type of the token behind it, or {@code null} at the end of the text
-     * @return {@code true} before a blank, a comment, a separator and a closing bracket; never in a string, where
-     *         {@link XiniBracketHandler} decides
+     * @return always {@code false}, because {@link XiniBracketHandler} closes the brackets
      */
     @Override
     public boolean isPairedBracesAllowedBeforeType(@NotNull final IElementType bracket,
                                                    @Nullable final IElementType next) {
-        if (XiniTypingContext.kindOf(bracket) == XiniKind.INTERPOLATION_OPEN) {
-            return false;
-        }
-        if (next == null || XiniElementTypes.WHITE_SPACE.contains(next) || XiniElementTypes.COMMENTS.contains(next)) {
-            return true;
-        }
-        final XiniKind kind = XiniTypingContext.kindOf(next);
-        return kind == XiniKind.COMMA || kind == XiniKind.SEMI || XiniTypingContext.isCloser(kind);
+        return false;
     }
 
     /**

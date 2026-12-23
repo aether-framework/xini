@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.hints.InlayHint;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
@@ -73,6 +74,8 @@ import java.util.regex.Pattern;
  *   <li>{@code overrides} - {@code [<file>]} per file of the case, then {@code <key> L:C-L:C} per key that overrides
  *       or is overridden and one indented line per related occurrence, the nearest first; {@code not complete} stands
  *       behind the file when a bound cut the answer;</li>
+ *   <li>{@code inlay} - one line {@code L:C <kind> "<label>"} per hint that the editor shows with its settings
+ *       unchanged, the kind in small letters;</li>
  *   <li>{@code rename} - for the mark {@code <|name>} in the root, which gives the caret and the new name: {@code
  *       [<file>]} per changed file and {@code L:C-L:C "<new text>"} per change, or {@code refused: } and the message
  *       with the place in the way;</li>
@@ -165,8 +168,8 @@ final class ToolingCaseSubject implements CaseSubject {
      *
      * @param subject case and parsed manifest
      * @param kind {@code inactive}, {@code folding}, {@code outline}, {@code hover}, {@code definition},
-     *             {@code completion}, {@code actions}, {@code overrides}, {@code rename} or
-     *             {@code format}
+     *             {@code completion}, {@code actions}, {@code overrides}, {@code rename},
+     *             {@code inlay} or {@code format}
      * @return newline-terminated lines
      * @throws AssertionError if the kind is not produced by tooling cases, or a known defect no longer
      *         deviates as recorded
@@ -184,6 +187,7 @@ final class ToolingCaseSubject implements CaseSubject {
             case "actions" -> actions(subject);
             case "overrides" -> overrides(subject);
             case "rename" -> rename(subject);
+            case "inlay" -> inlay(subject);
             case "format" -> run(subject).report();
             default -> throw new AssertionError(subject.name() + ": tooling cases do not produce kind '" + kind + "'");
         };
@@ -568,6 +572,25 @@ final class ToolingCaseSubject implements CaseSubject {
             server.show(root, text);
             return server.rename(root, text, mark.start(), mark.group(1)).render();
         }
+    }
+
+    /**
+     * Renders the hints that the editor shows between the characters of the root.
+     *
+     * @param subject case and parsed manifest
+     * @return one line per hint
+     */
+    @NotNull
+    private static String inlay(@NotNull final ConformanceCase subject) {
+        final StringBuilder text = new StringBuilder();
+        try (EditorHost host = opened(subject)) {
+            for (final InlayHint hint : host.hints()) {
+                text.append(host.position(hint.offset())).append(' ')
+                        .append(hint.kind().name().toLowerCase(Locale.ROOT)).append(" \"").append(hint.label())
+                        .append("\"\n");
+            }
+        }
+        return text.toString();
     }
 
     /**

@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { fn one() -> int = 1; }
+a = ${ let <|>n = one(); 1 }

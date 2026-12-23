@@ -27,7 +27,6 @@ import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
-import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.CaretTypes;
@@ -42,7 +41,6 @@ import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.SignatureType;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
-import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -254,10 +252,7 @@ final class CalleeSignatures {
             return null;
         }
         final CheckType result = type.arguments().getLast();
-        final ResourceId named = callee.key().definingFile();
-        // a path that names no file reads the definition that wins in the load
-        final ResourceId file = named != null ? named : this.at.load().evaluator().get(XiniScriptQueries.KEY_TYPE,
-                new KeyRef(this.at.load().key(), callee.key().path())).file();
+        final ResourceId file = ItemTexts.definingFile(this.at.load(), callee.key());
         final FunctionItemView item = ItemTexts.sectionFunction(this.at.load(), file, callee.key().path());
         final SyntaxToken name = item == null ? null : item.nameToken();
         if (name != null) {
@@ -399,9 +394,7 @@ final class CalleeSignatures {
     @NotNull
     private static List<Parameter> named(@NotNull final FunctionItemView item, @NotNull final CheckType type) {
         final List<Parameter> types = unnamed(type);
-        final FunctionBodyView body = FunctionBodyView.find(item);
-        final List<ParamView> written = body == null || body.parameters() == null ? List.of()
-                : body.parameters().parameters();
+        final List<ParamView> written = ItemTexts.parameters(item);
         if (written.size() != types.size()) {
             return types;
         }

@@ -404,6 +404,27 @@ final class XiniDiagnosticsTest {
     }
 
     /**
+     * Verifies that includes nested too deeply say how they were entered, also from an included file.
+     */
+    @Test
+    @DisplayName("includes nested too deeply name every include that leads to them")
+    void includeDepthKeepsItsChain() {
+        final MapFileLoader disk = new MapFileLoader();
+        for (int index = 1; index <= 20; index++) {
+            disk.put("file:///w/f" + index + ".xini", "#xini 1.1\n#include 'f" + (index + 1) + ".xini'\n");
+        }
+        try (XiniAnalysis above = XiniAnalysis.open(ROOT, "#xini 1.1\n#include 'f1.xini'\n",
+                XiniLanguageFeatures.create(), disk)) {
+            final List<FileDiagnostic> deep = diagnostics(above).stream()
+                    .filter(item -> "XINI1407".equals(code(item))).toList();
+
+            assertThat(deep).hasSize(1);
+            assertThat(shown(deep.getFirst())).contains("note: file:///w/f1.xini is included from here",
+                    "note: file:///w/f16.xini is included from here");
+        }
+    }
+
+    /**
      * Returns the texts a client shows beside a diagnostic.
      *
      * @param item mapped diagnostic

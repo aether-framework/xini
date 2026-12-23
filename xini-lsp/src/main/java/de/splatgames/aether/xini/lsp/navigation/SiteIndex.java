@@ -163,7 +163,7 @@ final class SiteIndex {
      */
     @Nullable
     static Site at(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file, final int offset) {
-        return of(load, file, new SitePlace(offset)).at(offset);
+        return of(load, file, SitePlace.at(offset)).at(offset);
     }
 
     /**

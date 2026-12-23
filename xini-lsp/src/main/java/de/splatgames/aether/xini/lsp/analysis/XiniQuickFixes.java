@@ -84,7 +84,7 @@ public final class XiniQuickFixes implements QuickFixPolicy {
      * @param context feature context of the request
      * @param diagnostic diagnostic that carries the suggestion
      * @param suggestion suggestion on units of the host
-     * @return the quick fix
+     * @return the quick fix, or {@code null} when {@link UnusedNameActions} decides about it
      * @throws NullPointerException if an argument is {@code null}
      */
     @Override
@@ -96,6 +96,9 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         Objects.requireNonNull(suggestion, "suggestion");
         final DiagnosticCode code = diagnostic.diagnostic().code();
         final String id = code == null ? "" : code.id();
+        if (UnusedNameActions.handles(diagnostic.diagnostic(), suggestion)) {
+            return null;
+        }
         final QuickFix fix = titled(suggestion);
         if (id.equals(SCRIPTS_NOT_REQUESTED)) {
             return fix.withKind(ALLOW_SCRIPTS).withPreferred(false).withFixAll(false);
@@ -115,7 +118,7 @@ public final class XiniQuickFixes implements QuickFixPolicy {
      * @return the fix; a message that is blank or not one line leaves the title that the framework chooses
      */
     @NotNull
-    private static QuickFix titled(@NotNull final Suggestion suggestion) {
+    static QuickFix titled(@NotNull final Suggestion suggestion) {
         final QuickFix fix = QuickFix.of(suggestion);
         final String title = suggestion.message().toPlainString().strip();
         final boolean oneLine = title.codePoints().noneMatch(character -> Character.isISOControl(character)

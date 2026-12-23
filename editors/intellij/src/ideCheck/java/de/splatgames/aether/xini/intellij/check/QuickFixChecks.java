@@ -133,12 +133,33 @@ final class QuickFixChecks {
      */
     void check(@NotNull final VirtualFile library) throws Exception {
         final long start = System.nanoTime();
+        this.checkShownOnce();
         this.checkFixes();
         this.checkPlaces();
         this.checkLists();
         this.checkEditInBetween();
         this.checkFiles(library);
         LibraryIdeCheck.say("the quick fixes took " + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
+    /**
+     * Checks that each mistake of an included file is shown once while the file that includes it is open as well.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkShownOnce() throws Exception {
+        Files.writeString(this.folder.resolve("parts/below.xini"), HEAD + "open x = ${ 1 }\n");
+        // The first mistake is a key that the file below makes a script. The last line has two.
+        final String middle = "#xini 1.1\n#include 'below.xini'\nx = 2\ny 5\n";
+        Files.writeString(this.folder.resolve("parts/middle.xini"), middle);
+        final Editor above = this.open("above.xini", "|#xini 1.1\n#include 'parts/middle.xini'\n");
+        final Editor included = this.open("parts/middle.xini", "|" + middle);
+        final boolean shown = LibraryIdeCheck.await(WAIT, () -> this.messages(included).size() >= 3);
+        Thread.sleep(2_000);
+        final List<String> messages = this.messages(included);
+        this.check.expect("each mistake is shown once while an including file is open",
+                shown && messages.size() == 3 && messages.stream().distinct().count() == 3, messages);
+        LibraryIdeCheck.say("the including file shows " + this.messages(above));
     }
 
     /**
