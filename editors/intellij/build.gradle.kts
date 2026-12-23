@@ -144,6 +144,9 @@ tasks.processResources {
 tasks.test {
     useJUnitPlatform()
     systemProperty("junit.jupiter.testclass.order.default", "org.junit.jupiter.api.ClassOrderer\$ClassName")
+    // Tests compare the plugin with the bundled server, which is on no class path.
+    inputs.files(serverJar).withPropertyName("serverJar").withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("xini.server.jar", serverJar.get().asFile.path)
 }
 
 // A check in a real IDE without a window. A second plugin starts with it, opens projects below the build directory and

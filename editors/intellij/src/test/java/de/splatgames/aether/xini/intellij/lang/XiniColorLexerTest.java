@@ -1,0 +1,97 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.intellij.lang;
+
+import com.intellij.psi.TokenType;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.StringJoiner;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/**
+ * Tests what the lexer of the colours decides from the rest of a line.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@DisplayName("The lexer of the colours")
+class XiniColorLexerTest {
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "secret a = 1             | SECRET KEY_TEXT EQUALS BARE_VALUE",
+            "final read-only a = 1    | FINAL READ_ONLY KEY_TEXT EQUALS BARE_VALUE",
+            "secret \"a b\" = 1         | SECRET STRING EQUALS BARE_VALUE",
+            "deprecated(\"x\") a = 1    | DEPRECATED L_PAREN STRING R_PAREN KEY_TEXT EQUALS BARE_VALUE",
+            "secret = 1               | KEY_TEXT EQUALS BARE_VALUE",
+            "secret: int = 1          | KEY_TEXT COLON IDENT EQUALS BARE_VALUE",
+            "secret.a = 1             | KEY_TEXT DOT KEY_TEXT EQUALS BARE_VALUE",
+            "secret                   | KEY_TEXT",
+            "secrets a = 1            | KEY_TEXT KEY_TEXT EQUALS BARE_VALUE",
+            "mut fn a() = 1           | KW_MUT KW_FN IDENT L_PAREN R_PAREN EQUALS INT_LITERAL",
+            "mut = 1                  | KEY_TEXT EQUALS BARE_VALUE",
+            "a = secret b             | KEY_TEXT EQUALS BARE_VALUE"})
+    @DisplayName("tells a modifier from a key")
+    void modifiers(@NotNull final String line, @NotNull final String kinds) {
+        assertEquals(kinds, kinds("#xini 1\n" + line, 8));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "a = { b = 1, c = d }     | KEY_TEXT EQUALS L_BRACE IDENT EQUALS BARE_VALUE COMMA IDENT EQUALS BARE_VALUE "
+                    + "R_BRACE",
+            "a = 20t                  | KEY_TEXT EQUALS IDENT",
+            "a = -0.5sec              | KEY_TEXT EQUALS IDENT",
+            "a = 20                   | KEY_TEXT EQUALS BARE_VALUE",
+            "a = 1.2.3b               | KEY_TEXT EQUALS BARE_VALUE",
+            "a = 20t b                | KEY_TEXT EQUALS BARE_VALUE",
+            "a = t20                  | KEY_TEXT EQUALS BARE_VALUE"})
+    @DisplayName("leaves names between braces and amounts without a colour")
+    void names(@NotNull final String line, @NotNull final String kinds) {
+        assertEquals(kinds, kinds("#xini 1\n" + line, 8));
+    }
+
+    @Test
+    @DisplayName("looks at one line only")
+    void looksAtOneLine() {
+        assertEquals("KEY_TEXT KEY_TEXT EQUALS BARE_VALUE", kinds("#xini 1\nsecret\na = 1", 8));
+    }
+
+    /**
+     * Splits a text.
+     *
+     * @param text the text
+     * @param from offset of the first token that counts
+     * @return the names of the kinds of its tokens without the blanks
+     */
+    @NotNull
+    private static String kinds(@NotNull final String text, final int from) {
+        final XiniColorLexer lexer = new XiniColorLexer("x.xini", false);
+        final StringJoiner kinds = new StringJoiner(" ");
+        for (lexer.start(text); lexer.getTokenType() != null; lexer.advance()) {
+            if (lexer.getTokenStart() >= from && lexer.getTokenType() != TokenType.WHITE_SPACE) {
+                kinds.add(XiniElementTypes.kindOf(lexer.getTokenType()).name());
+            }
+        }
+        return kinds.toString();
+    }
+}

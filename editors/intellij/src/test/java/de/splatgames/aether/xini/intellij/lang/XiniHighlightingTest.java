@@ -89,19 +89,37 @@ class XiniHighlightingTest {
         return text.append("}\n").toString();
     }
 
+    /**
+     * Returns sections with keys.
+     *
+     * @param lines number of lines
+     * @return the text
+     */
+    @NotNull
+    private static String data(final int lines) {
+        final StringBuilder text = new StringBuilder("#xini 1\n");
+        for (int line = 0; line < lines; line++) {
+            text.append(line % 10 == 0 ? "[section" + line + "]\n" : "key" + line + ": string = \"let a value\" ; c\n");
+        }
+        return text.toString();
+    }
+
     @Test
-    @DisplayName("needs only the lines around a key in the middle of a long script")
-    void relexesLinesOfAScript() {
+    @DisplayName("needs only the lines around a key in the middle of a long file")
+    void relexesLinesOfALongFile() {
         assertTimeoutPreemptively(Duration.ofMinutes(4), () -> {
             for (final int lines : new int[]{5_000, 50_000}) {
-                final Editing editing = new Editing("x.xini", script(lines));
-                final int place = editing.text().indexOf("let a", editing.text().length() / 2) + 5;
-                for (final String key : List.of("b", "c", " ", "1")) {
-                    editing.scanned = 0;
-                    editing.insert(place, key);
-                    assertTrue(editing.scanned < 400, lines + " lines, " + editing.scanned + " characters scanned");
+                for (final String text : List.of(script(lines), data(lines))) {
+                    final Editing editing = new Editing("x.xini", text);
+                    final int place = editing.text().indexOf("let a", editing.text().length() / 2) + 5;
+                    for (final String key : List.of("b", "c", " ", "1")) {
+                        editing.scanned = 0;
+                        editing.insert(place, key);
+                        assertTrue(editing.scanned < 400,
+                                lines + " lines, " + editing.scanned + " characters scanned");
+                    }
+                    editing.assertFresh("after typing");
                 }
-                editing.assertFresh("after typing");
             }
         });
     }
@@ -112,7 +130,8 @@ class XiniHighlightingTest {
         final Random random = new Random(20_261_223L);
         final List<String> pieces = List.of("a", " ", "\n", "{", "}", "(", ")", "[", "]", "\"", "\"\"\"", "\\{", "'",
                 "'''", "/*", "*/", "//", "#", "=", ":", "$", "fn ", "script {\n", "#xini 1\n", "#!x\n", "x = ${ ",
-                "0x", "\"a \\{ 1 + 2 } b\"", ";", "-> ", "#if 1\n", "#endif\n", ".");
+                "0x", "\"a \\{ 1 + 2 } b\"", ";", "-> ", "#if 1\n", "#endif\n", ".", "secret ", "20t",
+                "{ t = 1, sec = 20t }");
         final List<SampleFiles.Sample> samples = new ArrayList<>(SampleFiles.ten());
         SampleFiles.all().stream()
                 .filter((@NotNull final SampleFiles.Sample sample) -> sample.text().contains("script {")
@@ -184,7 +203,7 @@ class XiniHighlightingTest {
         private Editing(@NotNull final String name, @NotNull final String text) {
             this.name = name;
             this.document = new DocumentImpl(text, false, true);
-            this.highlighter = new Highlighter(new Counting(new XiniEditorLexer(name, false)));
+            this.highlighter = new Highlighter(new Counting(new XiniColorLexer(name, false)));
             // It repaints its editor after a change; there is none to repaint.
             this.highlighter.setEditor((HighlighterClient) Proxy.newProxyInstance(
                     HighlighterClient.class.getClassLoader(), new Class<?>[]{HighlighterClient.class},
