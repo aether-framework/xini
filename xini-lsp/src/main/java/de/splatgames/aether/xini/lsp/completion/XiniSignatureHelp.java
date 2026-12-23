@@ -16,7 +16,6 @@
 
 package de.splatgames.aether.xini.lsp.completion;
 
-import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.signature.Signature;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
@@ -76,7 +75,7 @@ public enum XiniSignatureHelp implements SignatureHelpProvider {
      * @param trigger {@inheritDoc}
      * @return {@inheritDoc}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws CancelledException if cancellation is observed
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Override
     @Nullable
