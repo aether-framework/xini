@@ -23,8 +23,9 @@ change what is marked experimental; each such change is listed here with the ste
   locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
   type stands at the top of its group. A function writes its parentheses. A public name of an included file that you have
   not imported stands last and adds its `use` line. A number gets the units of the expected type.
-  Completion, signature help, hover and go to declaration answer in a script also while the file has no
-  `#scripts allow`; the editor runs no script, and the errors inside scripts are reported as before.
+  Every help of the editor answers in a script also while the file has no `#scripts allow` or sets `deny`: completion,
+  signature help, hover, go to declaration, references, rename, highlights, colours, inlay hints, grey unused names and
+  their removal. The editor runs no script, and the errors inside scripts are reported as before.
 - While you write the arguments of a call in a script, the editor shows the signature of the function and marks the
   parameter you are at: for your own functions and methods, those of a section, `extern fn`, closures, enum variants and
   everything built in. The documentation of the function and of its parameters comes with it, and `max(1, ` already
@@ -51,6 +52,21 @@ change what is marked experimental; each such change is listed here with the ste
   in memory first, in files of up to 4,000 lines, and offers it only when the mistake is gone and no new one has come.
   New code contains `todo()` where you decide.
 - *Allow no value with `?`* is no longer offered while an open file that includes this one names the key.
+- *Rename* changes a function, constant, type, field, variant, method, parameter or local of a script, a quantity type or
+  a unit in every file of the workspace that reads it, closed files included. The language server loads the changed files
+  before it answers. If the new name would change what anything means, or a place cannot be judged, such as one in an
+  inactive `#if` branch or behind an `#include` in one, nothing changes and the message names the place. Files are found
+  by their `#include` lines, whatever they are called. Not searched are the folders `target`, `build`, `out` and
+  `node_modules`, another Git checkout inside the workspace, and backups such as `base.xini.bak`: a file there that uses
+  the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either.
+  Keys, sections and the functions of a section cannot be renamed yet. In IntelliJ IDEA it is *Shift+F6*.
+- Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
+  and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
+  show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
+  `xini.inlayHints.parameterNames` (`literals`, `all`, `off`), `xini.inlayHints.types` and `xini.inlayHints.units`
+  switch each kind in VS Code and other clients that send settings. The hints do not depend on `#scripts`.
+- The VS Code extension sends its `xini` settings to the server, at the start and after each change. The new setting
+  `xini.symbols` defines symbols for the `#if` branches in the editor; a `#define` in the file wins.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
@@ -95,6 +111,8 @@ change what is marked experimental; each such change is listed here with the ste
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
   of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
+- *Go to Declaration* in IntelliJ IDEA works in both directions, as in Java: from a use to the declaration, and on the
+  declared name itself to its uses, also in files that are not open. One use opens at once.
 - Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
   and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
@@ -123,7 +141,11 @@ change what is marked experimental; each such change is listed here with the ste
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
 - In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
   accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
-  in `size: int`.
+  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =` or
+  an opening bracket. Choose a suggestion with the arrow keys to accept it with *Enter* there. Behind `.`, `::` and in a
+  path *Enter* accepts the first suggestion.
+- A typed `{`, `(` or `[` in IntelliJ IDEA gets its closing bracket in unfinished files too, also when values with
+  `${ }` follow the script. *Enter* behind a `{` without a closing bracket adds it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 

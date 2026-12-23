@@ -36,13 +36,18 @@ import com.intellij.openapi.editor.CaretState;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.actionSystem.TypedAction;
+import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -75,6 +80,12 @@ final class ServerFeatureChecks {
      * How long a list that must not open is waited for, in milliseconds.
      */
     private static final int ABSENCE = 1_500;
+
+    /**
+     * Mark of the caret in a text that may hold any other character.
+     */
+    @NotNull
+    private static final String CARET = "<caret>";
 
     /**
      * First lines of a file that includes a file with keys and a module.
@@ -147,10 +158,14 @@ final class ServerFeatureChecks {
         this.checkNewNames();
         this.checkInsertions();
         this.checkEnter();
+        this.checkUntyped();
+        this.checkHelpInBrokenFiles();
+        this.checkBracketKeys();
         this.checkNoList(library);
         this.checkSignatureHelp();
         this.checkWays();
         this.checkSession();
+        new UsageChecks(this.check, this.project, this.folder).check();
         new QuickFixChecks(this.check, this.project, this.folder).check(library);
     }
 
@@ -183,8 +198,8 @@ final class ServerFeatureChecks {
         this.accept("a key", HEAD + "|", "p", List.of("port"), ENTER, HEAD + "port|");
         this.accept("a key that needs its modifier", HEAD + "|", "cal", List.of("override calc"), ENTER,
                 HEAD + "override calc|");
-        this.accept("a section", HEAD + "|", "[", List.of("db"), ENTER, HEAD + "[db|]");
-        this.accept("a key after a dot", HEAD + "db|", ".", List.of("host", "house"), ENTER, HEAD + "db.host|");
+        this.accept("a section", HEAD + "|", "[", List.of("db"), TAB, HEAD + "[db|]");
+        this.accept("a key after a dot", HEAD + "db|", ".", List.of("host", "house"), TAB, HEAD + "db.host|");
         this.accept("Enter keeps the text behind the caret", HEAD + "[db]\n|use = 3\n", "ho",
                 List.of("host", "house"), ENTER, HEAD + "[db]\nhost|use = 3\n");
         this.accept("Tab replaces the text behind the caret", HEAD + "[db]\n|use = 3\n", "ho",
@@ -205,7 +220,7 @@ final class ServerFeatureChecks {
         if (!this.expectList(editor, "a path starts with the folders", List.of("parts/"))) {
             return;
         }
-        this.run(editor, ENTER);
+        this.run(editor, TAB);
         if (!this.expectList(editor, "the list opens again after a folder",
                 List.of("deep/", "keys.xini", "world.xini"))) {
             return;
@@ -224,7 +239,7 @@ final class ServerFeatureChecks {
     private void checkScripts() throws Exception {
         this.accept("a function of a module", HEAD + "a = ${ | }\n", "gr", List.of("grow(${0})"), ENTER,
                 HEAD + "\nscript {\n    use world::grow;\n}\na = ${ grow(|) }\n");
-        this.accept("a name after a module", HEAD + "script {\n    use world:|;\n}\n", ":", List.of("grow"), ENTER,
+        this.accept("a name after a module", HEAD + "script {\n    use world:|;\n}\n", ":", List.of("grow"), TAB,
                 HEAD + "script {\n    use world::grow|;\n}\n");
         this.accept("a member after a dot", HEAD + "a = ${ \"x\"| }\n", ".ch", List.of("char_at(${0})"), ENTER,
                 HEAD + "a = ${ \"x\".char_at(|) }\n");
@@ -528,6 +543,203 @@ final class ServerFeatureChecks {
     }
 
     /**
+     * Checks Enter when a list opened by itself and nothing was typed for it: it breaks the line where a value may go
+     * on below, and accepts the first item in the middle of a name. An item is accepted everywhere when it is chosen,
+     * with Tab, or when the list was asked for.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkUntyped() throws Exception {
+        final String values = HEAD + "[main]\n";
+        final String script = HEAD + "script {\n    use world:|;\n}\n";
+        for (final Untyped place : List.of(
+                new Untyped(values, "f@: bool |", "=", "true"),
+                new Untyped(values, "f@: bool =|", " ", "true"),
+                new Untyped(HEAD, "db|", ".", "host"),
+                new Untyped(HEAD, "|", "[", "db"),
+                new Untyped("#xini 1.1\n", "#include |", "'", "parts/"),
+                new Untyped("#xini 1.1\n", "#include 'parts|'", "/", "deep/"))) {
+            for (final int carets : new int[] {1, 2}) {
+                this.checkUntyped(place.typed() + " at " + carets, place.head() + numbered(place.line(), carets),
+                        place.last(), place.first());
+            }
+        }
+        this.checkUntyped(":: at 1", script, ":", "grow");
+        this.checkUntyped(":: at 2", script.replace("    use world:|;\n", "    use world:|;\n".repeat(2)), ":", "grow");
+
+        for (final int carets : new int[] {1, 2}) {
+            final Editor spaced = this.open(values + numbered("f@: bool |", carets));
+            this.type(spaced, "=");
+            this.expectList(spaced, "the values before a number at " + carets, List.of("true", "false"));
+            this.type(spaced, " ");
+            items(spaced);
+            this.type(spaced, "1");
+            this.expectText(spaced, "typing goes on behind an open list at " + carets,
+                    values + numbered("f@: bool = 1|", carets));
+            final Editor key = this.open(HEAD + "po|\n".repeat(carets));
+            this.type(key, "r");
+            items(key);
+            this.type(key, " = 1");
+            this.expectText(key, "a value behind a key inserts no item at " + carets,
+                    HEAD + "por = 1|\n".repeat(carets));
+        }
+    }
+
+    /**
+     * Checks the keys in one list that opened by itself and that nothing was typed for.
+     *
+     * @param what what is checked
+     * @param marked text of the file with the carets
+     * @param last character that opens the list
+     * @param first first item of the list
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkUntyped(@NotNull final String what, @NotNull final String marked, @NotNull final String last,
+                              @NotNull final String first) throws Exception {
+        final Editor plain = this.open(marked);
+        this.type(plain, last);
+        items(plain);
+        this.hide();
+        final String open = shown(plain);
+        this.run(plain, "EditorEnter");
+        final String broken = shown(plain);
+
+        final Editor entered = this.open(marked);
+        this.type(entered, last);
+        if (!this.expectList(entered, "nothing typed behind " + what, List.of(first))) {
+            return;
+        }
+        this.run(entered, ENTER);
+        final boolean breaks = "=[{(,".contains(last.isBlank() ? "=" : last);
+        final String expected = breaks ? broken : open.replace("|", first + "|");
+        this.check.expect((breaks ? "Enter breaks the line behind " : "Enter accepts the first item behind ") + what,
+                LibraryIdeCheck.await(1, () -> expected.equals(shown(entered))), shown(entered));
+
+        final Editor chosen = this.open(marked);
+        this.type(chosen, last);
+        if (this.expectList(chosen, "an item to choose behind " + what, List.of(first))) {
+            this.run(chosen, "EditorDown");
+            this.run(chosen, "EditorUp");
+            this.run(chosen, ENTER);
+            this.expectText(chosen, "Enter writes the chosen item behind " + what, open.replace("|", first + "|"));
+        }
+        final Editor tabbed = this.open(marked);
+        this.type(tabbed, last);
+        if (this.expectList(tabbed, "an item for Tab behind " + what, List.of(first))) {
+            this.run(tabbed, TAB);
+            this.expectText(tabbed, "Tab writes the item behind " + what, open.replace("|", first + "|"));
+        }
+        final Editor called = this.open(open);
+        this.run(called, "CodeCompletion");
+        if (this.expectList(called, "a list that was asked for behind " + what, List.of(first))) {
+            this.run(called, ENTER);
+            this.expectText(called, "Enter writes the item of a list that was asked for behind " + what,
+                    open.replace("|", first + "|"));
+        }
+    }
+
+    /**
+     * Checks completion where a file does not ask to run scripts and below a list that was never closed.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkHelpInBrokenFiles() throws Exception {
+        final String silent = "#xini 1.1\n#include 'parts/world.xini'\nscript {\n    use world::grow;\n"
+                + "    fn f(count: int) -> int {\n        ";
+        this.accept("a parameter without a request to run scripts", silent + "|\n    }\n}\n", "coun",
+                List.of("count"), ENTER, silent + "count|\n    }\n}\n");
+        this.accept("a key below an open bracket", HEAD + "b = [1, 2\n\n|\n", "po", List.of("port"), ENTER,
+                HEAD + "b = [1, 2\n\nport|\n");
+    }
+
+    /**
+     * Presses the key of an opening bracket in an unfinished function and then Enter, in a long and in a short file.
+     *
+     * <p>On many keyboards the bracket is typed with Alt Gr, which arrives as a character with that key held.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkBracketKeys() throws Exception {
+        final String rules;
+        try (InputStream text = ServerFeatureChecks.class.getResourceAsStream("/rules.xini")) {
+            rules = new String(text.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        final String small = "#xini 1\n#scripts allow\n\nscript {\n    fn test(total: int) -> int " + CARET
+                + "\n}\n\n[example]\nsmall_order: int = ${ 1 }\nlarge_order: int = ${ 2 }\n";
+        for (final String text : List.of(rules, small)) {
+            final int caret = text.indexOf(CARET);
+            final int start = text.lastIndexOf('\n', caret) + 1;
+            final String indent = " ".repeat(text.indexOf("fn", start) - start);
+            final String block = "{\n" + indent + "    " + CARET + "\n" + indent + "}";
+            for (final int held : new int[] {0, InputEvent.ALT_GRAPH_DOWN_MASK}) {
+                final String what = " in " + text.lines().count() + " lines with " + held;
+                final Editor editor = this.openAt(text);
+                this.press(editor, '{', held);
+                this.expectAt(editor, "the key of a bracket closes it" + what, text.replace(CARET, "{" + CARET + "}"));
+                this.run(editor, "EditorEnter");
+                this.expectAt(editor, "Enter opens the block" + what, text.replace(CARET, block));
+
+                final Editor lone = this.openAt(text.replace(CARET, "{" + CARET));
+                this.run(lone, "EditorEnter");
+                this.expectAt(lone, "Enter closes a lone bracket" + what, text.replace(CARET, block));
+            }
+        }
+    }
+
+    /**
+     * Opens a text that may hold the character that marks a caret in the other checks.
+     *
+     * @param text the text with {@link #CARET}
+     * @return the editor
+     * @throws IOException if the file cannot be written
+     */
+    @NotNull
+    private Editor openAt(@NotNull final String text) throws IOException {
+        final Editor editor = this.open("|");
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            WriteCommandAction.runWriteCommandAction(this.project,
+                    () -> editor.getDocument().setText(text.replace(CARET, "")));
+            editor.getCaretModel().moveToOffset(text.indexOf(CARET));
+        });
+        return editor;
+    }
+
+    /**
+     * Compares the text and the caret of an editor.
+     *
+     * @param editor the editor
+     * @param expectation what is expected
+     * @param text the text with {@link #CARET}
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectAt(@NotNull final Editor editor, @NotNull final String expectation,
+                          @NotNull final String text) throws Exception {
+        final StringBuilder found = new StringBuilder();
+        final boolean holds = LibraryIdeCheck.await(1, () -> {
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                found.setLength(0);
+                found.append(editor.getDocument().getText()).insert(editor.getCaretModel().getOffset(), CARET);
+            });
+            return text.contentEquals(found);
+        });
+        final int from = Math.max(0, found.indexOf(CARET) - 60);
+        this.check.expect(expectation, holds, found.substring(from, Math.min(found.length(), from + 160)));
+    }
+
+    /**
+     * Sends the event of a typed key to an editor.
+     *
+     * @param editor the editor
+     * @param typed character of the key
+     * @param held modifiers of the event
+     */
+    private void press(@NotNull final Editor editor, final char typed, final int held) {
+        ApplicationManager.getApplication().invokeAndWait(() -> ((EditorImpl) editor).processKeyTyped(
+                new KeyEvent(editor.getContentComponent(), KeyEvent.KEY_TYPED, System.currentTimeMillis(), held,
+                        KeyEvent.VK_UNDEFINED, typed)));
+    }
+
+    /**
      * Types a small file line by line, as a user does, and ends each line with Enter.
      *
      * @throws Exception if the IDE cannot answer
@@ -799,6 +1011,29 @@ final class ServerFeatureChecks {
             }
         });
         return shown.toString();
+    }
+
+    /**
+     * A place where one character opens a list.
+     *
+     * @param head text above the line
+     * @param line the line with the caret, {@code @} stands for its number
+     * @param last character that opens the list
+     * @param first first item of the list
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Untyped(@NotNull String head, @NotNull String line, @NotNull String last, @NotNull String first) {
+
+        /**
+         * Returns the line as it reads when the list opens.
+         *
+         * @return the line without the caret
+         */
+        @NotNull
+        String typed() {
+            return this.line.replace("|", this.last);
+        }
     }
 
     /**

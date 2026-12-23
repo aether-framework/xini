@@ -140,23 +140,6 @@ final class NavigationLoad implements AutoCloseable {
     static NavigationLoad open(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
         context.cancellation().checkCancelled();
-        return own(context, XiniEditorLoad.openShared(context, context.path()));
-    }
-
-    /**
-     * Opens the load of the context's own document that answers questions about what is being written inside its
-     * scripts, as {@link XiniEditorLoad#openForHelp(FeatureContext)} does.
-     *
-     * @param context the feature context of the provider call
-     * @return the load, or {@code null} when the document does not resolve or the model did not read it
-     * @throws NullPointerException if {@code context} is {@code null}
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     * @since 0.2.0
-     */
-    @Nullable
-    static NavigationLoad openForHelp(@NotNull final FeatureContext context) {
-        Objects.requireNonNull(context, "context");
-        context.cancellation().checkCancelled();
         return own(context, XiniEditorLoad.openForHelp(context));
     }
 
@@ -199,7 +182,40 @@ final class NavigationLoad implements AutoCloseable {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(root, "root");
         context.cancellation().checkCancelled();
-        final XiniEditorLoad load = XiniEditorLoad.openShared(context, root);
+        return other(context, XiniEditorLoad.openForHelp(context, root));
+    }
+
+    /**
+     * Opens the load that a root would have if some of its files had another text.
+     *
+     * <p>Sites and diagnostics can be read from it, but no range: its spans count in the other texts.
+     *
+     * @param context the feature context of the provider call
+     * @param root the root of the load
+     * @param texts the texts to read in the place of what the host has, by file
+     * @return the load, or {@code null} when a path does not resolve or the model did not read the root
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @Nullable
+    static NavigationLoad openEdited(@NotNull final FeatureContext context, @NotNull final VfsPath root,
+                                     @NotNull final Map<ResourceId, String> texts) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(root, "root");
+        context.cancellation().checkCancelled();
+        return other(context, XiniEditorLoad.openEdited(context, root, texts));
+    }
+
+    /**
+     * Takes a load whose root need not be the context's own document.
+     *
+     * @param context the feature context of the provider call
+     * @param load the open load, closed when it does not serve
+     * @return the load, or {@code null} when a path does not resolve or the model did not read the root
+     */
+    @Nullable
+    private static NavigationLoad other(@NotNull final FeatureContext context, @NotNull final XiniEditorLoad load) {
         final ResourceId document = load.document();
         if (!load.isLoaded() || document == null) {
             load.close();
@@ -216,6 +232,31 @@ final class NavigationLoad implements AutoCloseable {
     @NotNull
     Cancellation cancellation() {
         return this.context.cancellation();
+    }
+
+    /**
+     * Returns the context of the provider call.
+     *
+     * @return the context
+     * @since 0.2.0
+     */
+    @NotNull
+    FeatureContext context() {
+        return this.context;
+    }
+
+    /**
+     * Returns the text of a place.
+     *
+     * @param file a file of this load
+     * @param span the place, in the text that this load reads
+     * @return the text as written, empty when the load does not hold the file
+     * @since 0.2.0
+     */
+    @NotNull
+    String text(@NotNull final ResourceId file, @NotNull final Span span) {
+        final XiniDocument document = this.load.graph().find(file);
+        return document == null ? "" : document.text().substring(span.start(), span.end());
     }
 
     /**
@@ -385,6 +426,55 @@ final class NavigationLoad implements AutoCloseable {
     List<Declaration> locals(@NotNull final XiniPath path) {
         return this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN, new KeyRef(this.load.key(), path))
                 .locals();
+    }
+
+    /**
+     * Returns the name that the header of a file gives its module.
+     *
+     * @param file a file, or {@code null}
+     * @return the name, or {@code null} when the header gives none or the load does not read the file
+     */
+    @Nullable
+    String moduleName(@Nullable final ResourceId file) {
+        if (file == null || this.load.graph().find(file) == null) {
+            return null;
+        }
+        final ModuleName name = this.load.evaluator().get(XiniModelQueries.HEADER, new FileKey(this.load.key(), file))
+                .moduleName();
+        return name == null ? null : name.toString();
+    }
+
+    /**
+     * Reports whether a file is a module, or none, under every condition.
+     *
+     * <p>Without a module {@code pub} means nothing, but a {@code #module} line in an inactive branch can give the file
+     * one with other symbols.
+     *
+     * @param file the file
+     * @return whether the load reads the file and its header names a module or holds no such line at all
+     */
+    boolean isModuleKnown(@NotNull final ResourceId file) {
+        final XiniDocument document = this.load.graph().find(file);
+        return document != null && (this.moduleName(file) != null || !document.text().contains("#module"));
+    }
+
+    /**
+     * Reports whether only its own file can use an item.
+     *
+     * @param item an item
+     * @return whether its declaration is read and no {@code pub} can count under any condition
+     */
+    boolean isPrivate(@NotNull final XiniSymbol.Item item) {
+        if (!this.isModuleKnown(item.file())) {
+            return false;
+        }
+        for (final ScriptItems.Declaration declaration : this.load.evaluator()
+                .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(this.load.key(), item.file())).declarations()) {
+            if (declaration.symbol().equals(item)) {
+                return !declaration.isPublic();
+            }
+        }
+        return false;
     }
 
     /**
@@ -593,7 +683,7 @@ final class NavigationLoad implements AutoCloseable {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    private DiagnosticList diagnostics() {
+    DiagnosticList diagnostics() {
         DiagnosticList diagnostics = this.indexes.diagnostics;
         if (diagnostics == null) {
             final Set<Diagnostic> collected = new LinkedHashSet<>(this.load.evaluator()
@@ -776,7 +866,7 @@ final class NavigationLoad implements AutoCloseable {
             case Site.LocalName local -> local.file();
             default -> null;
         };
-        final Object target = owner == null ? null : XiniReferences.nominal(site);
+        final Object target = owner == null ? null : NameTarget.nominal(site);
         return target == null ? null : this.index(owner).declared(target);
     }
 

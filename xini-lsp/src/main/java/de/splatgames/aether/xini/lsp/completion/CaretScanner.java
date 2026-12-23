@@ -535,7 +535,6 @@ final class CaretScanner {
         if (this.skipBlank(this.start) - this.start > this.skipBlank(opening) - opening) {
             return true;
         }
-        int before = this.start;
         SyntaxToken token = this.left;
         while (token != null && (token.range().start() >= this.start
                 || this.text.substring(token.range().start(), token.range().end()).isBlank())) {
@@ -544,13 +543,8 @@ final class CaretScanner {
         if (token == null || "[{,".indexOf(this.text.charAt(token.range().end() - 1)) < 0) {
             return false;
         }
-        int lines = 0;
-        while (before > token.range().end()) {
-            if (this.text.charAt(--before) == '\n') {
-                lines++;
-            }
-        }
-        return lines < 2;
+        // the first line is the rest of the one that ends in the bracket or the comma
+        return this.text.substring(token.range().end(), this.start).lines().skip(1).noneMatch(String::isBlank);
     }
 
     /**

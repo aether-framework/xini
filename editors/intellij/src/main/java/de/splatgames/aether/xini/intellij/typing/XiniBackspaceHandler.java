@@ -31,7 +31,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>The platform looks for the closing bracket after the opening one is gone. A lone closing bracket is text in XINI,
  * so it would stay. Which characters belong together is therefore seen before the deletion. A closing bracket that
- * another open bracket of its shape needs stays, as in Java. The closing quotes of an empty text block go with the
+ * another open bracket on the line needs stays. The closing quotes of an empty text block go with the
  * third quote that opened it.
  *
  * @author Erik Pförtner
@@ -112,8 +112,7 @@ public final class XiniBackspaceHandler extends BackspaceHandlerDelegate {
             return -1;
         }
         final int start = XiniTypingContext.tokensAt(editor, offset).getStart();
-        final int outer = XiniTypingContext.outermostOpener(editor, start, XiniTypingContext.shapeOf(opener));
-        return outer >= 0 && !XiniTypingContext.isClosed(editor, outer) ? 0 : 1;
+        return XiniBracketLayout.isPairOnLine(editor, start) ? 1 : 0;
     }
 
     /**

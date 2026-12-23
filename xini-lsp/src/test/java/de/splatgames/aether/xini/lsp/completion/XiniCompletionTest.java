@@ -332,7 +332,8 @@ final class XiniCompletionTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"x = [\n<|>", "x = [1,\n<|>", "x = {\n<|>", "x = [1,\n    <|>", "x = [1\n    po<|>",
-            "x = {a: 1,\n<|>\n}", "x = [\n<|>\n]", "  x = [1\n    <|>", "x = [1, # [\n<|>"})
+            "x = {a: 1,\n<|>\n}", "x = [\n<|>\n]", "  x = [1\n    <|>", "x = [1, # [\n<|>",
+            "x = [\n  1,\n  # more\npo<|>", "[server]\nx = [\n  # first\n[<|>", "x = [1,\n# a\n# b\n<|>"})
     @DisplayName("a line that goes on with a list or a map starts no key")
     void insideUnclosed(@NotNull final String text) {
         assertThat(labels("#xini 1\n" + text + "\n")).isEmpty();

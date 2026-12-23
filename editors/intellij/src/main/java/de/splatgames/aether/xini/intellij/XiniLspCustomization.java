@@ -24,6 +24,7 @@ import com.intellij.platform.lsp.api.customization.LspDocumentSymbolCustomizer;
 import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer;
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
+import com.intellij.platform.lsp.api.customization.LspRenameCustomizer;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeCustomizer;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer;
@@ -63,6 +64,14 @@ final class XiniLspCustomization extends LspCustomization {
      */
     @NotNull
     private final XiniDocumentHighlightsSupport highlights = new XiniDocumentHighlightsSupport();
+
+    /**
+     * Support that lets the server rename the name at the caret.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final XiniRenameSupport rename = new XiniRenameSupport();
 
     /**
      * Creates the customization of the XINI client.
@@ -105,6 +114,18 @@ final class XiniLspCustomization extends LspCustomization {
     @NotNull
     public LspDocumentHighlightsCustomizer getDocumentHighlightsCustomizer() {
         return this.highlights;
+    }
+
+    /**
+     * Returns the support for a rename.
+     *
+     * @return the same {@code XiniRenameSupport} on every call
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspRenameCustomizer getRenameCustomizer() {
+        return this.rename;
     }
 
     /**

@@ -127,12 +127,17 @@ final class XiniTypingContext {
     /**
      * Returns the kind of the token an iterator stands at.
      *
+     * <p>A script without its closing bracket reaches over the values below it, and there a <code>${</code> is no token
+     * of a script. It reads as the beginning of a block here, because its closing bracket counts as one.
+     *
      * @param tokens tokens of the editor
      * @return the kind, or {@code null} for white space and behind the last token
      */
     @Nullable
     static XiniKind kindAt(@NotNull final HighlighterIterator tokens) {
-        return tokens.atEnd() ? null : kindOf(tokens.getTokenType());
+        final XiniKind kind = tokens.atEnd() ? null : kindOf(tokens.getTokenType());
+        return kind == XiniKind.ERROR_TOKEN && CharArrayUtil.regionMatches(tokens.getDocument().getCharsSequence(),
+                tokens.getStart(), tokens.getEnd(), "${") ? XiniKind.L_BRACE : kind;
     }
 
     /**
@@ -260,26 +265,6 @@ final class XiniTypingContext {
             }
         }
         return outermost;
-    }
-
-    /**
-     * Reports whether an opening bracket has a closing one of its shape.
-     *
-     * @param editor editor with XINI
-     * @param opener start of the opening bracket
-     * @return {@code true} when the brackets of that shape are balanced again somewhere behind it
-     */
-    static boolean isClosed(@NotNull final Editor editor, final int opener) {
-        final HighlighterIterator tokens = tokensAt(editor, opener);
-        final XiniKind shape = shapeOf(kindAt(tokens));
-        int open = 0;
-        for (; !tokens.atEnd(); tokens.advance()) {
-            final XiniKind kind = kindAt(tokens);
-            if (shapeOf(kind) == shape && (open += isOpener(kind) ? 1 : -1) == 0) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**

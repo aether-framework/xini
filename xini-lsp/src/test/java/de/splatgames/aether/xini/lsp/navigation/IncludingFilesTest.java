@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -77,7 +78,7 @@ final class IncludingFilesTest {
     private final IncludingFiles files = new IncludingFiles();
 
     @Test
-    @DisplayName("closed files that include the document are found, directly and through a middle file")
+    @DisplayName("closed files of every name that include the document are found, directly and through a middle file")
     void closedFiles() throws IOException {
         this.write("base.xini", HEAD);
         this.write("conf/mid.xini", HEAD + "#include? '../base.xini'\n");
@@ -85,7 +86,7 @@ final class IncludingFilesTest {
         this.write("other.xini", HEAD + "#include 'another.xini'\n");
         this.write("notes.txt", TOP);
 
-        assertThat(this.find("base.xini")).containsExactly("complete", "conf/mid.xini", "top.xini");
+        assertThat(this.find("base.xini")).containsExactly("complete", "conf/mid.xini", "notes.txt", "top.xini");
         assertThat(this.find("conf/mid.xini")).containsExactly("complete", "top.xini");
         assertThat(this.find("top.xini")).containsExactly("complete");
     }
@@ -167,16 +168,44 @@ final class IncludingFilesTest {
     }
 
     @Test
-    @DisplayName("folders of tools and hidden folders are not searched, a workspace folder of that name is")
+    @DisplayName("folders of tools are not searched, other hidden folders and a workspace folder of that name are")
     void skippedFolders() throws IOException {
         for (final String skipped : List.of(".git", "target", "build", "out", "node_modules", "src/target")) {
             this.write(skipped + "/top.xini", topAt(skipped));
         }
         this.write("src/top.xini", topAt("src"));
+        this.write(".config/top.conf", topAt(".config"));
 
-        assertThat(this.find("base.xini")).containsExactly("complete", "src/top.xini");
+        assertThat(this.find("base.xini")).containsExactly("complete", ".config/top.conf", "src/top.xini");
         assertThat(this.lines(this.files.find(this.path("base.xini"), List.of(), List.of(this.folder.resolve("build")),
                 Cancellation.none(), () -> false))).containsExactly("complete", "build/top.xini");
+    }
+
+    @Test
+    @DisplayName("another checkout inside a workspace folder is not searched, the workspace folder itself is")
+    void otherCheckouts() throws IOException {
+        this.write(".git/HEAD", "ref: refs/heads/main\n");
+        this.write("src/top.xini", topAt("src"));
+        this.write("copies/one/.git", "gitdir: /elsewhere/one\n");
+        this.write("copies/one/top.xini", topAt("copies/one"));
+        this.write("copies/two/.git/HEAD", "ref: refs/heads/main\n");
+        this.write("copies/two/deep/top.xini", topAt("copies/two/deep"));
+
+        assertThat(this.find("base.xini")).containsExactly("complete", "src/top.xini");
+        assertThat(this.lines(this.files.find(this.path("base.xini"), List.of(),
+                List.of(this.folder, this.folder.resolve("copies/one")), Cancellation.none(), () -> false)))
+                .containsExactly("complete", "copies/one/top.xini", "src/top.xini");
+    }
+
+    @Test
+    @DisplayName("the checkout that holds the document is searched in a workspace of many")
+    void ownCheckout() throws IOException {
+        this.write("one/.git/HEAD", "ref: refs/heads/main\n");
+        this.write("one/src/top.xini", topAt("src"));
+        this.write("two/.git/HEAD", "ref: refs/heads/main\n");
+        this.write("two/top.xini", HEAD + "#include '../one/base.xini'\n");
+
+        assertThat(this.find("one/base.xini")).containsExactly("complete", "one/src/top.xini");
     }
 
     @Test
@@ -222,7 +251,7 @@ final class IncludingFilesTest {
 
     @Test
     @EnabledOnOs(OS.LINUX)
-    @DisplayName("links to files and folders are not followed, a workspace folder that is a link is searched")
+    @DisplayName("links out of the folders are not followed, a workspace folder that is a link is searched")
     void links(@NotNull @TempDir final Path outside) throws IOException {
         this.write("top.xini", TOP);
         Files.writeString(outside.resolve("far.xini"), TOP);
@@ -233,6 +262,31 @@ final class IncludingFilesTest {
         assertThat(this.lines(this.files.find(this.path("linked/base.xini"), List.of(),
                 List.of(this.folder.resolve("linked")), Cancellation.none(), () -> false)))
                 .containsExactly("complete", "linked/far.xini");
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    @DisplayName("what may lead to the document and cannot be searched is named")
+    void unsearched(@NotNull @TempDir final Path outside) throws IOException {
+        this.write("base.xini", HEAD);
+        this.write("notes.txt", "x".repeat(1_048_577));
+        this.write("sub/plain.xini", HEAD);
+        Files.createSymbolicLink(this.folder.resolve("inside"), this.folder.resolve("sub"));
+        Files.createSymbolicLink(this.folder.resolve("gone.xini"), this.folder.resolve("missing.xini"));
+        assertThat(this.unread()).isNull();
+
+        // the link reads its include lines from its own folder, the file behind it from another one
+        Files.writeString(outside.resolve("far.xini"), TOP);
+        Files.createSymbolicLink(this.folder.resolve("near.xini"), outside.resolve("far.xini"));
+        assertThat(this.unread()).isEqualTo(this.folder.resolve("near.xini"));
+        Files.delete(this.folder.resolve("near.xini"));
+        assertThat(this.unread()).isNull();
+
+        // a folder outside counts only when a file includes something in it
+        Files.createSymbolicLink(this.folder.resolve("elsewhere"), outside);
+        assertThat(this.unread()).isNull();
+        this.write("user.xini", HEAD + "#include 'elsewhere/far.xini'\n");
+        assertThat(this.unread()).isEqualTo(this.folder.resolve("elsewhere"));
     }
 
     @Test
@@ -254,17 +308,17 @@ final class IncludingFilesTest {
     }
 
     @Test
-    @DisplayName("two thousand files are complete, one more is cut, and the memory stays within the bound")
+    @DisplayName("two thousand files with an include line are complete, one more is cut, others do not count")
     void fileBound() throws IOException {
         for (int index = 0; index < 2_000; index++) {
-            this.write("f" + index + ".ini", "");
+            this.write("f" + index + ".ini", HEAD + "#include 'x.xini'\n");
+            this.write("f" + index + ".txt", "");
         }
         assertThat(this.find("base.xini")).containsExactly("complete");
-        assertThat(this.files.remembered()).isEqualTo(2_000);
+        assertThat(this.files.remembered()).isEqualTo(4_000);
 
-        this.write("one-more.ini", "");
+        this.write("one-more.conf", HEAD + "#include 'x.xini'\n");
         assertThat(this.find("base.xini")).containsExactly("cut");
-        assertThat(this.files.remembered()).isEqualTo(2_000);
     }
 
     @Test
@@ -306,6 +360,17 @@ final class IncludingFilesTest {
 
         assertThatThrownBy(() -> this.files.find(this.path("base.xini"), List.of(), List.of(this.folder), () -> true,
                 () -> false)).isInstanceOf(CancelledException.class);
+    }
+
+    /**
+     * Searches for the files that include {@code base.xini}.
+     *
+     * @return what the search could not look at, or {@code null}
+     */
+    @Nullable
+    private Path unread() {
+        return this.files.find(this.path("base.xini"), List.of(), List.of(this.folder), Cancellation.none(),
+                () -> false).unread();
     }
 
     /**

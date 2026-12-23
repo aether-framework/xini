@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -111,9 +112,11 @@ public class AfterEditBenchmark {
 
         /**
          * What is asked: {@code key} and {@code type} for completion in data, {@code script} for completion in a
-         * script, {@code signature} for the parameters of a call, {@code hover} or {@code diagnostics}.
+         * script, {@code signature} for the parameters of a call, {@code hover}, {@code diagnostics}, or
+         * {@code hints} for what an editor shows between the characters of the lines around a changed line of a
+         * script; that one needs scripts.
          */
-        @Param({"key", "type", "script", "signature", "hover", "diagnostics"})
+        @Param({"key", "type", "script", "signature", "hover", "diagnostics", "hints"})
         public String request = "key";
 
         /**
@@ -201,6 +204,18 @@ public class AfterEditBenchmark {
                     this.line = "value = ${ helper(1, ";
                     this.rest = ") }";
                 }
+                case "hints" -> {
+                    // the line of a function in the middle that an edit changes stands in front of its first line
+                    final int middle = this.body.indexOf("    let sum", this.body.length() / 2);
+                    final int first = this.body.lastIndexOf("    let sum", middle < 0 ? this.body.length() : middle);
+                    if (first < 0) {
+                        throw new IllegalStateException("hints need scripts");
+                    }
+                    final int start = this.body.lastIndexOf('\n', first) + 1;
+                    this.line = "";
+                    this.rest = this.body.substring(start);
+                    this.body = this.body.substring(0, start);
+                }
                 case "hover" -> {
                     this.line = "val";
                     this.rest = "ue = 1";
@@ -252,6 +267,7 @@ public class AfterEditBenchmark {
                 case "hover" -> analysis.hover(caret, Cancellation.NONE) == null ? 0 : 1;
                 case "signature" -> analysis.signatureHelp(caret, SignatureHelpTrigger.invoked(),
                         Cancellation.NONE) == null ? 0 : 1;
+                case "hints" -> analysis.inlayHints(file, this.visible(caret.offset()), Cancellation.NONE).size();
                 case "diagnostics" -> analysis.diagnostics(file, Cancellation.NONE).size();
                 default -> analysis.completion(caret, CompletionTrigger.invoked(), Cancellation.NONE).items().size();
             };
@@ -262,13 +278,34 @@ public class AfterEditBenchmark {
         }
 
         /**
-         * Returns the line that every edit changes. Its value does not fit its type, so there is one error to report.
+         * Returns the part of the document that an editor of sixty lines shows around a place.
+         *
+         * @param offset the place
+         * @return the range of the lines
+         */
+        @NotNull
+        private TextRange visible(final int offset) {
+            final String text = this.body + this.changing() + this.line + this.rest;
+            int start = offset;
+            int end = offset;
+            for (int count = 0; count < 30; count++) {
+                start = Math.max(0, text.lastIndexOf('\n', start - 1));
+                final int next = text.indexOf('\n', end + 1);
+                end = next < 0 ? text.length() : next;
+            }
+            return TextRange.of(start, end);
+        }
+
+        /**
+         * Returns the line that every edit changes. In data its value does not fit its type, so there is one error to
+         * report; in a script it is a call.
          *
          * @return the line
          */
         @NotNull
         private String changing() {
-            return "edit: int = no" + this.edits % 2 + "\n";
+            return "hints".equals(this.request) ? "let edited = helper(1, " + this.edits % 2 + ");\n"
+                    : "edit: int = no" + this.edits % 2 + "\n";
         }
 
         /**

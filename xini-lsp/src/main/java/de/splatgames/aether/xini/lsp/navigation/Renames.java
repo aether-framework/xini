@@ -1,0 +1,267 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.navigation;
+
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
+import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
+import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
+import de.splatgames.aether.nodes.ide.rename.RenameTarget;
+import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
+import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
+import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+
+/**
+ * Changes a name in every file that reads it, or in none.
+ *
+ * <p>Every place of the name is collected first, in open and in closed files. A place whose meaning cannot be told, a
+ * file that cannot be read and a new name that would change what something means refuse the rename, with the place that
+ * is in the way. The changed texts are loaded to decide the last question.
+ *
+ * <p>Functions, constants, types, their fields, variants and methods, quantity types and units, names from {@code use}
+ * and the locals of a script can be renamed. What the application or the standard library declares cannot.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@ApiStatus.Internal
+public final class Renames {
+
+    /**
+     * The time that the search for files may take.
+     */
+    private static final long BUDGET = TimeUnit.SECONDS.toNanos(5);
+
+    /**
+     * The form of a unit's name.
+     */
+    @NotNull
+    private static final Pattern UNIT = Pattern.compile("[A-Za-z]+");
+
+    /**
+     * The letters that make a leading zero the start of a number with another base, as in {@code 0x1F}.
+     */
+    @NotNull
+    private static final Set<String> BASES = Set.of("x", "b", "o");
+
+    /**
+     * Prevents construction of the static helper.
+     *
+     * @throws AssertionError always
+     */
+    private Renames() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Finds the name at a caret.
+     *
+     * @param context the context of the request
+     * @param offset the caret in UTF-16 units
+     * @return the name to edit, a refusal for a name that somebody else owns, or {@code null} when nothing at the caret
+     *         can be renamed
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static RenamePreparation prepare(@NotNull final FeatureContext context, final int offset) {
+        Objects.requireNonNull(context, "context");
+        if (LibraryDocuments.isLibraryDocument(context)) {
+            return RenameRefusal.of("This file belongs to the standard library, whose names cannot be changed.");
+        }
+        try (NavigationLoad load = NavigationLoad.open(context)) {
+            final Site site = load == null ? null : load.siteAt(offset);
+            if (site == null) {
+                return null;
+            }
+            final String written = load.text(site.file(), site.nameSpan());
+            final String owner = owner(site);
+            if (owner != null) {
+                return RenameRefusal.of("`" + written + "` " + owner);
+            }
+            final NameTarget target = NameTarget.of(load, site);
+            final TextRange range = load.ownRange(site.nameSpan());
+            final String name = ScriptIdentifiers.normalize(written);
+            if (target == null || range == null || target instanceof NameTarget.PathTarget
+                    || !name.equals(declaredName(load, target, name))) {
+                return null;
+            }
+            return RenameTarget.of(range).withPlaceholder(name);
+        } catch (final QueryFailedException failed) {
+            return null;
+        }
+    }
+
+    /**
+     * Computes every change of a rename.
+     *
+     * @param context the context of the request
+     * @param at the target of {@link #prepare(FeatureContext, int)}
+     * @param newName the name that the user typed
+     * @return the edit of all files, or a refusal
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget at,
+                                      @NotNull final String newName) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(at, "at");
+        final String name = ScriptIdentifiers.normalize(Objects.requireNonNull(newName, "newName"));
+        final long start = System.nanoTime();
+        try (NavigationLoad own = NavigationLoad.open(context)) {
+            final Site site = own == null ? null : own.siteAt(at.range().start());
+            final NameTarget target = site == null ? null : NameTarget.of(own, site);
+            if (target == null) {
+                return RenameRefusal.of("Nothing here has a name that can be changed.");
+            }
+            final String oldName = ScriptIdentifiers.normalize(own.text(site.file(), site.nameSpan()));
+            final String wrong = name.equals(oldName) ? "This is the name already." : wrong(target, name);
+            if (wrong != null) {
+                return RenameRefusal.of(wrong);
+            }
+            final RenameScope scope = RenameScope.of(own, target, site.file(), oldName, name,
+                    () -> System.nanoTime() - start > BUDGET);
+            final RenameRefusal refusal = scope.refusal() == null ? RenameProof.check(context, scope, name)
+                    : scope.refusal();
+            return refusal == null ? edits(target, scope.places()) : refusal;
+        } catch (final QueryFailedException failed) {
+            return RenameRefusal.of("The files could not be checked, so nothing was renamed.");
+        }
+    }
+
+    /**
+     * Builds the result of a rename that changes no meaning.
+     *
+     * @param target the renamed target
+     * @param places the places to write, by file
+     * @return the edit, with a word about the application when it may use the name too
+     */
+    @NotNull
+    private static RenameResult edits(@NotNull final NameTarget target,
+                                      @NotNull final Map<ResourceId, List<NamePlace>> places) {
+        final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
+        for (final List<NamePlace> file : places.values()) {
+            for (final NamePlace place : file) {
+                edit.replace(place.host().file(), place.host().range(), place.replacement());
+            }
+        }
+        final RenameResult.Edits result = RenameResult.of(edit.build());
+        return switch (target) {
+            case NameTarget.UnitTarget _, NameTarget.QuantityTarget _, NameTarget.VariantTarget _,
+                 NameTarget.FieldTarget _ -> result.withNotice("Renamed in " + places.size()
+                    + (places.size() == 1 ? " file" : " files")
+                    + ". Your application may use this name too; change it there as well.");
+            default -> result;
+        };
+    }
+
+    /**
+     * Says why a new name cannot be used, whatever else the files hold.
+     *
+     * @param target the renamed target
+     * @param name the normalized new name
+     * @return the reason, or {@code null} when the name has the right form
+     */
+    @Nullable
+    private static String wrong(@NotNull final NameTarget target, @NotNull final String name) {
+        final boolean unit = target instanceof NameTarget.UnitTarget;
+        if (XiniKindSets.SCRIPT_RESERVED_WORDS.contains(name)) {
+            return "`" + name + "` is a word of the language and cannot be a name.";
+        }
+        if (unit && !UNIT.matcher(name).matches()) {
+            return "`" + name + "` cannot be the name of a unit: only the letters a to z and A to Z can.";
+        }
+        if (unit && BASES.contains(name)) {
+            return "`" + name + "` cannot be the name of a unit: `0" + name + "` starts a number.";
+        }
+        if (!unit && (!ScriptIdentifiers.isIdentifier(name) || name.equals("_"))) {
+            return "`" + name + "` cannot be a name: use letters, digits and `_`, and do not start with a digit.";
+        }
+        return null;
+    }
+
+    /**
+     * Says whose name a site is, when a file cannot change it.
+     *
+     * @param site the site
+     * @return the rest of a sentence that starts with the name, or {@code null} for a name of a file
+     */
+    @Nullable
+    private static String owner(@NotNull final Site site) {
+        return switch (site) {
+            case Site.BuiltInType _, Site.BuiltInName _ -> "belongs to the standard library and cannot be renamed.";
+            case Site.BuiltInUnit _ -> "is a unit of the language and cannot be renamed.";
+            case Site.ModulePart _ -> "is part of a module name, which the application and other files use.";
+            case final Site.HeaderName header when header.module() ->
+                    "is a module name, which the application and other files use.";
+            case final Site.ItemUse use when isExternal(use.item()) ->
+                    "is provided by the application under this name.";
+            case final Site.ItemName item when isExternal(item.item()) ->
+                    "is provided by the application under this name.";
+            default -> null;
+        };
+    }
+
+    /**
+     * Reports whether the application provides an item.
+     *
+     * @param item the item
+     * @return whether it does
+     */
+    private static boolean isExternal(@NotNull final XiniSymbol.Item item) {
+        return item.kind() == ItemKind.EXTERN_FN || item.kind() == ItemKind.EXTERN_CAPABILITY;
+    }
+
+    /**
+     * Returns the name that the declaration of a target has.
+     *
+     * @param load the load of the requesting document
+     * @param target the target
+     * @param written the name at the caret
+     * @return the declared name; the written one for an alias and a local, which are always written the same
+     */
+    @NotNull
+    private static String declaredName(@NotNull final NavigationLoad load, @NotNull final NameTarget target,
+                                       @NotNull final String written) {
+        return switch (target) {
+            case final NameTarget.ItemTarget item -> ScriptSites.nameOf(load.load(), item.item());
+            case final NameTarget.QuantityTarget quantity -> quantity.name();
+            case final NameTarget.UnitTarget unit -> unit.unit();
+            case final NameTarget.FieldTarget field -> field.name();
+            case final NameTarget.MethodTarget method -> method.name();
+            case final NameTarget.VariantTarget variant -> variant.name();
+            case NameTarget.AliasTarget _, NameTarget.LocalTarget _, NameTarget.PathTarget _ -> written;
+        };
+    }
+}

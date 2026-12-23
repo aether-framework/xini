@@ -40,6 +40,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -142,6 +143,51 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         if (!load.isLoaded()) {
             return;
         }
+        final List<Diagnostic> shown = new ArrayList<>();
+        final Set<String> greyed = new HashSet<>();
+        for (final Diagnostic diagnostic : shown(load, cancellation)) {
+            final Diagnostic translated = HostDiagnostics.translate(diagnostic, load);
+            shown.add(translated);
+            greyed.add(place(translated));
+        }
+        // names that nothing reads are help, so they are greyed also where the library checks no script
+        if (load.leavesScriptsUnread()) {
+            try (XiniEditorLoad help = XiniEditorLoad.openAssumed(context, context.path())) {
+                for (final Diagnostic diagnostic : shown(help, cancellation)) {
+                    if (diagnostic.code() != XiniLspCodes.INACTIVE_BRANCH
+                            && (isUnused(diagnostic) || diagnostic.tags().contains(DiagnosticTag.UNNECESSARY))) {
+                        final Diagnostic translated = HostDiagnostics.translate(diagnostic, help);
+                        if (greyed.add(place(translated))) {
+                            shown.add(translated);
+                        }
+                    }
+                }
+            }
+        }
+        final List<Diagnostic> kept = bound(shown, cancellation);
+        int count = 0;
+        for (final Diagnostic diagnostic : kept) {
+            if (count++ % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            diagnostics.emit(diagnostic);
+        }
+        if (kept.size() < shown.size()) {
+            diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
+                    XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", shown.size() - kept.size()))).build());
+        }
+    }
+
+    /**
+     * Collects what a load has to say about its files.
+     *
+     * @param load the load
+     * @param cancellation cancellation of the request
+     * @return the diagnostics, on the load's own source map
+     */
+    @NotNull
+    private static List<Diagnostic> shown(@NotNull final XiniEditorLoad load,
+                                          @NotNull final Cancellation cancellation) {
         final Set<Diagnostic> collected = new LinkedHashSet<>(load.evaluator().accumulated(
                 XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
         collected.addAll(load.evaluator().accumulated(
@@ -160,18 +206,18 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         filtered.addAll(inactiveHints(load));
         final List<Diagnostic> shown = new ArrayList<>(UnusedNames.complete(load, filtered));
         shown.addAll(PreludeHints.hints(load));
-        final List<Diagnostic> kept = bound(shown, cancellation);
-        count = 0;
-        for (final Diagnostic diagnostic : kept) {
-            if (count++ % POLL_INTERVAL == 0) {
-                cancellation.checkCancelled();
-            }
-            diagnostics.emit(HostDiagnostics.translate(diagnostic, load));
-        }
-        if (kept.size() < shown.size()) {
-            diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
-                    XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", shown.size() - kept.size()))).build());
-        }
+        return shown;
+    }
+
+    /**
+     * Names what a diagnostic is about, so that two readings of a file report it once.
+     *
+     * @param diagnostic a diagnostic on the host's source map
+     * @return its code and place
+     */
+    @NotNull
+    private static String place(@NotNull final Diagnostic diagnostic) {
+        return diagnostic.code() + " " + diagnostic.anchorSpan();
     }
 
     /**

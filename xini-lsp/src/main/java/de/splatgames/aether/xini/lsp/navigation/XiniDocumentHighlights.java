@@ -196,7 +196,7 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
             case Site.CallName call -> call.key() == null ? null : new PathTarget(false, call.key(), null);
             case Site.SectionName name -> new PathTarget(true, name.section().path(), null);
             case Site.SectionRead read -> path(true, read.target().path(), read.definingFile(), document);
-            default -> XiniReferences.nominal(site);
+            default -> NameTarget.nominal(site);
         };
     }
 

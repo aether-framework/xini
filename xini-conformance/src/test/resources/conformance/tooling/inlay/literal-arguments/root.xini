@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+script {
+    fn spawn(count: int, loud: bool) -> int { count }
+    fn twice(n: int) -> int { n * 2 }
+}
+max_count = 4
+a = ${ spawn(3, true) }
+b = ${ spawn(-3, max_count > 3) }
+c = ${ spawn(max_count, false) }
+d = ${ twice(2) }
+e = ${ max(1, 2) }

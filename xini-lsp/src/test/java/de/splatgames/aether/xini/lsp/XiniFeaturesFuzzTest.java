@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import org.jetbrains.annotations.NotNull;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.Timeout;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -172,7 +174,7 @@ final class XiniFeaturesFuzzTest {
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("the navigation templates exercise every navigation feature")
     void theNavigationTemplatesExerciseEveryNavigationFeature() {
-        final int[] totals = new int[6];
+        final int[] totals = new int[8];
         for (final String template : TEMPLATES) {
             final int[] offsets = new int[template.length() + 1];
             for (int offset = 0; offset <= template.length(); offset++) {
@@ -183,7 +185,8 @@ final class XiniFeaturesFuzzTest {
                 totals[index] += counts[index];
             }
         }
-        assertThat(totals).as("hover, definition, references, links, highlights, marks").doesNotContain(0);
+        assertThat(totals).as("hover, definition, references, links, highlights, marks, renames, hints")
+                .doesNotContain(0);
     }
 
     /**
@@ -302,13 +305,15 @@ final class XiniFeaturesFuzzTest {
      *
      * @param text the root document's text
      * @param offsets caret offsets within the text
-     * @return the numbers of non-empty hover, definition, references, links, semantic-token and highlight results
+     * @return the numbers of non-empty hover, definition, references, links, semantic-token, highlight, rename
+     *         and inlay-hint results
      */
     @NotNull
     private static int[] navigate(@NotNull final String text, @NotNull final int[] offsets) {
-        final int[] counts = new int[6];
+        final int[] counts = new int[8];
         final MapFileLoader disk = new MapFileLoader().put("file:///w/b.xini", INCLUDED);
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
+            fixture.settings(Map.of("xini.inlayHints.parameterNames", "all", "xini.inlayHints.units", "true"));
             final Analysis analysis = fixture.analysis();
             for (final int offset : offsets) {
                 final FilePosition position = new FilePosition(fixture.file(), offset);
@@ -316,12 +321,19 @@ final class XiniFeaturesFuzzTest {
                 counts[1] += analysis.definition(position, Cancellation.NONE).isEmpty() ? 0 : 1;
                 counts[2] += analysis.references(position, true, Cancellation.NONE).isEmpty() ? 0 : 1;
                 counts[5] += analysis.documentHighlights(position, Cancellation.NONE).isEmpty() ? 0 : 1;
+                counts[6] += analysis.rename(position, "other", Cancellation.NONE) instanceof RenameResult.Edits
+                        ? 1 : 0;
+                // whatever stands behind the caret is a new name too, most often one that is taken or no name at all
+                analysis.rename(position, text.substring(offset, Math.min(text.length(), offset + 3)),
+                        Cancellation.NONE);
                 assertCompletes(fixture, text, offset);
                 final int end = Math.min(text.length(), offset + 16);
                 if (offset < end) {
                     analysis.highlights(fixture.file(), TextRange.of(offset, end), Cancellation.NONE);
                 }
             }
+            counts[7] += analysis.inlayHints(fixture.file(), TextRange.of(0, text.length()), Cancellation.NONE)
+                    .isEmpty() ? 0 : 1;
             counts[3] += analysis.links(fixture.file(), Cancellation.NONE).isEmpty() ? 0 : 1;
             final boolean semantic = analysis.highlights(fixture.file(), null, Cancellation.NONE).stream()
                     .anyMatch(token -> "unit".equals(token.kind().name()));

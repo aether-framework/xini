@@ -173,7 +173,7 @@ final class ChangeProof implements AutoCloseable {
     @NotNull
     XiniEditorLoad load() {
         if (this.load == null) {
-            this.load = XiniEditorLoad.openShared(this.context, this.context.path());
+            this.load = XiniEditorLoad.openForHelp(this.context);
         }
         return this.load;
     }

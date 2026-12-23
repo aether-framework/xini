@@ -73,6 +73,47 @@
           "scope": "machine",
           "markdownDescription": "Absolute path of the language server jar. Empty: the environment variable `XINI_SERVER_JAR`, then the jar inside the extension, then the jar of a development checkout."
         },
+        "xini.inlayHints.parameterNames": {
+          "type": "string",
+          "enum": [
+            "literals",
+            "all",
+            "off"
+          ],
+          "enumDescriptions": [
+            "In front of numbers, texts, truth values and amounts.",
+            "In front of every argument that does not carry the name itself.",
+            "Never."
+          ],
+          "default": "literals",
+          "scope": "window",
+          "description": "Shows the names of parameters in calls of your own functions with two or more parameters."
+        },
+        "xini.inlayHints.types": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "markdownDescription": "Shows the type of a `let` variable where the type is neither written nor plain from the value."
+        },
+        "xini.inlayHints.units": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "markdownDescription": "Shows a value with a unit in the base unit of its type, such as `= 6000 t` behind `5minute`."
+        },
+        "xini.symbols": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "integer",
+              "string"
+            ]
+          },
+          "default": {},
+          "scope": "window",
+          "markdownDescription": "Symbols that your application defines, such as `\"DEBUG\": true`. They decide which `#if` branches are active in the editor only. A `#define` in the file wins."
+        },
         "xini.trace.server": {
           "type": "string",
           "enum": [
