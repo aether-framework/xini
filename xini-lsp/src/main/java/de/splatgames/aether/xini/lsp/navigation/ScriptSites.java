@@ -19,7 +19,7 @@ package de.splatgames.aether.xini.lsp.navigation;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
-import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.pipeline.query.QueryEngine;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
@@ -204,7 +204,7 @@ final class ScriptSites {
      * The query evaluator of the load.
      */
     @NotNull
-    private final QueryEvaluator evaluator;
+    private final QueryEngine evaluator;
 
     /**
      * Name resolution of the load.

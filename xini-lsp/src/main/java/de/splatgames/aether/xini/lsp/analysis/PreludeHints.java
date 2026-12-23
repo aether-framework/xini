@@ -18,7 +18,7 @@ package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
-import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.pipeline.query.QueryEngine;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
@@ -78,7 +78,7 @@ final class PreludeHints {
         if (load.graph().root() == null) {
             return List.of();
         }
-        final QueryEvaluator evaluator = load.evaluator();
+        final QueryEngine evaluator = load.evaluator();
         final FileKey file = load.rootFile();
         final boolean ranked = evaluator.get(XiniModelQueries.HEADER, file).versionMinor()
                 >= PreludeNames.RANKED_SINCE;

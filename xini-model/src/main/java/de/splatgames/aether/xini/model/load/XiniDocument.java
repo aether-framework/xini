@@ -158,6 +158,26 @@ public final class XiniDocument {
     }
 
     /**
+     * Copies a document into another source map.
+     *
+     * @param source document to copy
+     * @param unit unit with the id and text of the document's unit
+     */
+    private XiniDocument(@NotNull final XiniDocument source, @NotNull final SourceUnit unit) {
+        this.image = source.image;
+        this.detection = source.detection;
+        this.unit = unit;
+        this.options = source.options;
+        this.retainedProfile = source.retainedProfile;
+        this.iniSectionSeparator = source.iniSectionSeparator;
+        this.markerRequired = source.markerRequired;
+        this.edited = source.edited;
+        this.syntax = source.syntax;
+        this.diagnostics = source.diagnostics;
+        this.hash = source.hash;
+    }
+
+    /**
      * Parses standalone text without cancellation.
      *
      * @param name source display name used for level detection
@@ -225,6 +245,41 @@ public final class XiniDocument {
         final XiniParse parse = languageFor(detection.level(), parseOptions).parse(unit, cancellation);
         return new XiniDocument(image, detection, unit, parseOptions, options.profile(),
                 options.iniSectionSeparator(), options.isMarkerRequired(), false, parse);
+    }
+
+    /**
+     * Reports whether parsing a loaded image would give this document again.
+     *
+     * @param candidate image to parse
+     * @param target source unit of the image
+     * @param choices options of the load
+     * @return whether content, unit id and every parsing choice are the same
+     */
+    boolean isParseOf(@NotNull final XiniFileImage candidate, @NotNull final SourceUnit target,
+                      @NotNull final XiniLoadOptions choices) {
+        final XiniLevel forced = this.detection.reason() == LevelDetection.Reason.FORCED ? this.level() : null;
+        return !this.edited && candidate.equals(this.image) && target.id().equals(this.unit.id())
+                && target.text().equals(candidate.text()) && forced == choices.forcedLevel()
+                && this.retainedProfile == choices.profile() && this.options.limits().equals(choices.syntaxLimits())
+                && this.iniSectionSeparator == choices.iniSectionSeparator()
+                && this.markerRequired == choices.isMarkerRequired();
+    }
+
+    /**
+     * Returns this document with the same unit of another source map.
+     *
+     * <p>Spans name a unit by its id, so tree and diagnostics stay valid without a copy.
+     *
+     * @param target unit with the id and text of this document's unit
+     * @return the document of that unit
+     * @throws IllegalArgumentException if the id or the text differs
+     */
+    @NotNull
+    XiniDocument rebased(@NotNull final SourceUnit target) {
+        if (!target.id().equals(this.unit.id()) || !target.text().equals(this.unit.text())) {
+            throw new IllegalArgumentException("the unit must have the id and the text of the document");
+        }
+        return new XiniDocument(this, target);
     }
 
     /**

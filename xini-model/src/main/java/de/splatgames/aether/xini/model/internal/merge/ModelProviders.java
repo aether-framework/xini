@@ -465,8 +465,8 @@ public final class ModelProviders {
                         Objects.requireNonNull(forms.first(), "first script form"), forms.count(), scripts.reason());
             }
         }
-        final XiniSourceGraph graph = context.get(XiniModelQueries.SOURCE_GRAPH, key.load());
-        final LoadProtection protection = ProtectionScan.demand(context, key.load(), graph);
+        // the graph changes with every edit, the protection seldom, and entries of unchanged files depend on both
+        final LoadProtection protection = context.get(ModelQueries.PROTECTION, key.load());
         return EntryReader.read(key, document, options, protection, context.diagnostics(), context.cancellation(),
                 scripts.retainsScriptText(), scripts.runsScripts(), active, header.versionMinor(),
                 () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));

@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.internal.header.ModuleTables;
 import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
+import de.splatgames.aether.xini.model.load.KnownDocuments;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
@@ -138,6 +139,18 @@ public final class XiniModelQueries {
     @NotNull
     public static final InputDef<ResourceId, XiniFileImage> FILE_TEXT =
             InputDef.of("xini.model.fileText");
+
+    /**
+     * Optional documents of the previous source graph of a load.
+     *
+     * <p>With a value, the graph parses only the files whose content, position in the graph or parsing choices differ
+     * from the previous graph. Without one it parses every file. The results are equal.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final InputDef<LoadKey, KnownDocuments> KNOWN_DOCUMENTS =
+            InputDef.of("xini.model.knownDocuments");
 
     /**
      * Optional named-type resolver produced for one file by script analysis.

@@ -156,6 +156,8 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- The language server answers faster after an edit. It keeps what it knows about a file and its includes and computes
+  only what the edit changed.
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you

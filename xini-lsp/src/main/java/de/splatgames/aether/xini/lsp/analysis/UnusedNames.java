@@ -23,7 +23,7 @@ import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
-import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.pipeline.query.QueryEngine;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
@@ -137,7 +137,7 @@ final class UnusedNames {
      * The query evaluator of the load.
      */
     @NotNull
-    private final QueryEvaluator evaluator;
+    private final QueryEngine evaluator;
 
     /**
      * The root document.
