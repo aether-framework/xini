@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -486,21 +487,70 @@ final class CaretScanner {
                 && this.isOpen(this.left))) {
             return true;
         }
+        final SyntaxNode unclosed = this.unclosedAbove();
+        if (unclosed != null) {
+            return this.goesOn(unclosed);
+        }
         for (final SyntaxNode node : this.left.ancestors()) {
-            final XiniKind kind = XiniKind.of(node.kind());
-            if (node.range().start() >= this.start) {
-                continue;
-            }
-            if (STATEMENTS.contains(kind) && (onLine || node.range().end() > this.offset)) {
-                return true;
-            }
-            final SyntaxToken last = BRACKETED.contains(kind) ? node.lastToken() : null;
-            if (last != null && XiniKind.of(last.kind()) != XiniKind.R_BRACKET
-                    && XiniKind.of(last.kind()) != XiniKind.R_BRACE) {
+            if (node.range().start() < this.start && STATEMENTS.contains(XiniKind.of(node.kind()))
+                    && (onLine || node.range().end() > this.offset)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Finds the outermost list or map around the text left of the caret that was opened above and never closed.
+     *
+     * @return the list or map, or {@code null} when there is none
+     */
+    @Nullable
+    private SyntaxNode unclosedAbove() {
+        SyntaxNode unclosed = null;
+        for (final SyntaxNode node : Objects.requireNonNull(this.left, "left").ancestors()) {
+            if (node.range().start() >= this.start || !BRACKETED.contains(XiniKind.of(node.kind()))) {
+                continue;
+            }
+            final SyntaxToken last = node.lastToken();
+            if (last != null && XiniKind.of(last.kind()) != XiniKind.R_BRACKET
+                    && XiniKind.of(last.kind()) != XiniKind.R_BRACE) {
+                unclosed = node;
+            }
+        }
+        return unclosed;
+    }
+
+    /**
+     * Reports whether the caret's line still belongs to a list or a map that was never closed. The tree gives such a
+     * bracket every line below it, but somebody who writes there has mostly gone on to something else: a line belongs
+     * to the bracket while it is indented further than the line that opened it, or follows a bracket or a comma without
+     * an empty line between them.
+     *
+     * @param unclosed the list or map
+     * @return whether the line continues it
+     */
+    private boolean goesOn(@NotNull final SyntaxNode unclosed) {
+        final int opening = this.text.lastIndexOf('\n', unclosed.range().start()) + 1;
+        if (this.skipBlank(this.start) - this.start > this.skipBlank(opening) - opening) {
+            return true;
+        }
+        int before = this.start;
+        SyntaxToken token = this.left;
+        while (token != null && (token.range().start() >= this.start
+                || this.text.substring(token.range().start(), token.range().end()).isBlank())) {
+            token = token.previousToken();
+        }
+        if (token == null || "[{,".indexOf(this.text.charAt(token.range().end() - 1)) < 0) {
+            return false;
+        }
+        int lines = 0;
+        while (before > token.range().end()) {
+            if (this.text.charAt(--before) == '\n') {
+                lines++;
+            }
+        }
+        return lines < 2;
     }
 
     /**

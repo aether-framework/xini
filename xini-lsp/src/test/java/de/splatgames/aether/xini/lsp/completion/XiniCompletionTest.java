@@ -318,6 +318,27 @@ final class XiniCompletionTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"x = [1, 2", "x = {a: 1", "x = [", "x = [1,\ny = 2", "x = [[1], [2]", "  x = [1, 2"})
+    @DisplayName("a bracket that was never closed does not take the lists away from the lines below it")
+    void belowUnclosed(@NotNull final String open) {
+        final MapFileLoader disk = new MapFileLoader().put("file:///w/base.xini",
+                "#xini 1\nport: int = 1\n[server]\nhost = a\n");
+        for (final String line : List.of("<|>", "po<|>", "[<|>", "flag: bool = <|>", "k: <|>")) {
+            final String head = "#xini 1\n#include 'base.xini'\n";
+            assertThat(labels(ROOT, head + open + "\n\n" + line + "\n", disk)).as(line).isNotEmpty()
+                    .isEqualTo(labels(ROOT, head + "x = 1\n\n" + line + "\n", disk));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x = [\n<|>", "x = [1,\n<|>", "x = {\n<|>", "x = [1,\n    <|>", "x = [1\n    po<|>",
+            "x = {a: 1,\n<|>\n}", "x = [\n<|>\n]", "  x = [1\n    <|>", "x = [1, # [\n<|>"})
+    @DisplayName("a line that goes on with a list or a map starts no key")
+    void insideUnclosed(@NotNull final String text) {
+        assertThat(labels("#xini 1\n" + text + "\n")).isEmpty();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"#if <|>", "#if FA<|>", "#if !<|>", "#if FAST && <|>", "#if (<|>", "#if defined(<|>",
             "#ifdef <|>", "#ifndef FA<|>ST", "#if FAST\n#elif <|>\n#endif"})
     @DisplayName("a condition offers the symbols in force, those of the file first")
