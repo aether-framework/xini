@@ -537,6 +537,26 @@ final class QuickFixServerTest {
     }
 
     @Test
+    @DisplayName("a variable can go when that leaves another one unused, which can go next")
+    void removalAfterRemoval() {
+        final String text = HEAD + "a = ${ let m = 1; let n = m; 3 }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final LspCodeAction first = actions(client, text, text.indexOf("n = m"), "", shown).stream()
+                    .filter(one -> one.title().equals("Remove the variable `n`")).findFirst().orElseThrow();
+            final String between = apply(text, first);
+            assertThat(between).isEqualTo(HEAD + "a = ${ let m = 1; 3 }\n");
+
+            client.change(URI, List.of(new LspContentChange(null, between)));
+            final List<LspDiagnostic> left = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(left).extracting(LspDiagnostic::message).containsExactly("unused variable `m`");
+            final LspCodeAction second = actions(client, between, between.indexOf("m = 1"), "", left).stream()
+                    .filter(one -> one.title().equals("Remove the variable `m`")).findFirst().orElseThrow();
+            assertThat(apply(between, second)).isEqualTo(HEAD + "a = ${ 3 }\n");
+        }
+    }
+
+    @Test
     @DisplayName("removing a function leaves the methods of a structure with the same name")
     void functionBesideStructure() {
         final String text = HEAD + """

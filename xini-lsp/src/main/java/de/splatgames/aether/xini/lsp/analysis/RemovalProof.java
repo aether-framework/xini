@@ -44,6 +44,9 @@ import java.util.Set;
  * when every expression that is left has the type it had. Messages and expressions of the text before are looked for
  * where they stand after the change; a block that began with the removed text begins with what follows it.
  *
+ * <p>The only new messages that a removal may bring are those about another unused name: what only the removed text
+ * used is the next one to remove.
+ *
  * <p>A load runs no script, so whether the removed text could fail or do something is for the caller to know.
  *
  * <h2>Cost</h2>
@@ -57,6 +60,12 @@ import java.util.Set;
  * @since 0.2.0
  */
 final class RemovalProof implements AutoCloseable {
+
+    /**
+     * Codes of the messages about a name that nothing uses.
+     */
+    @NotNull
+    private static final Set<String> UNUSED = Set.of("XINI2801", "XINI7202");
 
     /**
      * The context of the request.
@@ -213,11 +222,11 @@ final class RemovalProof implements AutoCloseable {
         }
 
         /**
-         * Reports whether the changed text says nothing that the text before does not.
+         * Reports whether the changed text says nothing that the text before does not, but for unused names.
          *
          * @param before what the load says about the text before
          * @param after what it says about the changed text
-         * @return whether there is no new message and no new type
+         * @return whether there is no new type and no new message other than about an unused name
          */
         private boolean holds(@NotNull final Meaning before, @NotNull final Meaning after) {
             final Map<Message, Integer> known = new HashMap<>();
@@ -226,8 +235,9 @@ final class RemovalProof implements AutoCloseable {
                         this.first(this.after(message.start(), false)), true) : message, 1, Integer::sum);
             }
             for (final Message message : after.messages()) {
-                if (known.merge(message.isOwn() ? new Message(message.code(), message.text(),
-                        this.first(message.start()), true) : message, -1, Integer::sum) < 0) {
+                final Message placed = message.isOwn() ? new Message(message.code(), message.text(),
+                        this.first(message.start()), true) : message;
+                if (!UNUSED.contains(message.code()) && known.merge(placed, -1, Integer::sum) < 0) {
                     return false;
                 }
             }

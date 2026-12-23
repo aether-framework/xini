@@ -41,8 +41,9 @@ change what is marked experimental; each such change is listed here with the ste
 - *Remove …* at a grey name takes away the variable, function, method, constant or type that nothing uses, with its
   documentation and its attributes. Where the value of a variable can fail or do something, as a call, a calculation or
   a list element can, only the name goes and the value stays, and the title says so. The editor first checks the file
-  without the name and offers the removal only when that brings no new message and changes no type, in files of up to
-  4,000 lines. A parameter and a `pub` item are never removed, and *Apply all safe fixes* leaves all of these to you.
+  without the name and offers the removal only when that changes no type and brings no new message, except that another
+  name is unused then, in files of up to 4,000 lines. A parameter and a `pub` item are never removed, and *Apply all
+  safe fixes* leaves all of these to you.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE

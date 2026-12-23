@@ -282,8 +282,9 @@ final class EditorFixesSweepTest {
                     .isLessThan(count(before.own(), repaired));
         }
         if (action.title().startsWith("Remove the ") || action.title().startsWith("Remove only ")) {
-            assertThat(after.own().stream().filter(message -> count(after.own(), message)
-                    > count(before.own(), message))).as("new messages").isEmpty();
+            // what only the removed text used is unused now
+            assertThat(after.own().stream().filter(message -> !message.code().equals("XINI2801")
+                    && count(after.own(), message) > count(before.own(), message))).as("new messages").isEmpty();
             if (!before.results().isEmpty()) {
                 // without the error in a removed function the file loads for the first time
                 assertThat(after.results()).as("what the scripts give").isEqualTo(before.results());
