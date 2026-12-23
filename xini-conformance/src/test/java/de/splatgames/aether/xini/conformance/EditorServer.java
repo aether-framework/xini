@@ -38,6 +38,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -415,8 +416,9 @@ final class EditorServer implements AutoCloseable {
     record Message(@NotNull String code, @NotNull String text, boolean error) {
 
         /**
-         * Reads messages, without those that repeat a message as an including file sees it, and without the names that
-         * nothing uses. Either file may be checked first, and only its own check knows them. The folder of a file that
+         * Reads messages, without those that repeat a message as an including file sees it, and without the hints at
+         * names that nothing uses or the library has too. Either file may be checked first, and only its own check
+         * knows them. The folder of a file that
          * a message names is left out, so that the messages of two folders can be compared.
          *
          * @param sent the messages as the server sent them
@@ -428,7 +430,8 @@ final class EditorServer implements AutoCloseable {
             return sent.elements().stream().map(JsonFields::requireObject)
                     .filter(one -> !JsonFields.require(one, "message", JsonCodecs.STRING)
                             .contains(" is included from here")
-                            && !JsonFields.require(one, "code", JsonCodecs.STRING).equals("XINI7202"))
+                            && !Set.of("XINI7202", "XINI7205")
+                            .contains(JsonFields.require(one, "code", JsonCodecs.STRING)))
                     .map(one -> new Message(JsonFields.require(one, "code", JsonCodecs.STRING),
                             JsonFields.require(one, "message", JsonCodecs.STRING).lines().findFirst().orElse("")
                                     .replaceAll("file:\\S*/", ""),

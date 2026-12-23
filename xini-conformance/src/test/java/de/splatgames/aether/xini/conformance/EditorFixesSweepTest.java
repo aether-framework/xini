@@ -17,7 +17,10 @@
 package de.splatgames.aether.xini.conformance;
 
 import de.splatgames.aether.xini.Xini;
+import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.exception.XiniException;
+import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
@@ -25,6 +28,7 @@ import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -150,7 +154,19 @@ final class EditorFixesSweepTest {
             "a = ${ let n: int = min(1, 2); let m = n.to_string(); 3 }", "a = ${ let n = assert(1 < 2, \"x\"); 1 }",
             "a = ${ let mut n = 1; n = 2; 3 }", "fn b(x: int) -> int = { let n = rate(x); if x > 1 { let k = 1; } x }",
             "a = ${ let n = None; let k: int? = n; let f = |x| x + 1; 1 }", "a = ${ let n = { let k = 1; }; 1 }",
-            "a = ${ let (n, k) = (1, 2); if n > 0 { let q = 1; } -n }", "unit Idle { idl = 1 }");
+            "a = ${ let (n, k) = (1, 2); if n > 0 { let q = 1; } -n }", "unit Idle { idl = 1 }",
+            "xs: List<int> = [1]\na: int = ${ let i = 3; let n = self.xs[i]; i }",
+            "m: Map<string, int> = { b = 1 }\na: int = ${ let n = self.m[\"c\"]; 1 }",
+            "min: int = 0\na: int = ${ let n = 10 / self.min; 1 }", "a: int = ${ let m = 100000; let n = m * m; m }",
+            "a: int = ${ let m = -1; let n = 1 << m; m }",
+            "b: int = ${ 1 / self.q }\nq: int = 0\na: int = ${ let n = self.b; 1 }",
+            "a: int = ${ let m = None; let k = m; let n: int? = k; 1 }",
+            "a: int = ${ let (m, k) = (None, 1); let n: int? = m; k }",
+            "a: int = ${ for x in [] { let n: int = x; } 1 }",
+            "a: int = ${ match None { x => { let n: int? = x; 1 } } }",
+            "a: int = ${ let n = match 1 { _ => 2 }.to_string(); 1 }",
+            "a: int = ${ let mut /* keep three */ n = min(1, 2); 1 }",
+            "a: int = ${ let n = { \"b\" = 1, \"b\" = 2 }; 1 }", "a: int = ${ let m = 1; let n = [m, -2]; m }");
 
     /**
      * Where the line stands.
@@ -265,12 +281,20 @@ final class EditorFixesSweepTest {
             assertThat(count(after.own(), repaired)).as("still there: %s", repaired)
                     .isLessThan(count(before.own(), repaired));
         }
-        if (action.title().startsWith("Remove the ")) {
+        if (action.title().startsWith("Remove the ") || action.title().startsWith("Remove only ")) {
+            assertThat(after.own().stream().filter(message -> count(after.own(), message)
+                    > count(before.own(), message))).as("new messages").isEmpty();
+            if (!before.results().isEmpty()) {
+                // without the error in a removed function the file loads for the first time
+                assertThat(after.results()).as("what the scripts give").isEqualTo(before.results());
+            }
             assertThat(after.actions().stream().filter(one -> one.title().equals(action.title())).count())
                     .as("the same fixes behind the change").isLessThan(before.actions().stream()
                             .filter(one -> one.title().equals(action.title())).count());
         }
-        assertThat(added(before.own(), after.own())).as("new errors").isEmpty();
+        // a line without `=` is a key only now, which can be there twice
+        assertThat(added(before.own(), after.own()).stream().filter(message -> !(message.code().equals("XINI1201")
+                && action.title().equals("Write `=` between key and value")))).as("new errors").isEmpty();
         assertThat(after.foreign()).as("only in the editor").isEmpty();
         // a key that takes effect only now, or has its type only now, is checked in the including file only now
         final List<String> late = switch (action.title()) {
@@ -347,12 +371,14 @@ final class EditorFixesSweepTest {
      * @param actions the quick fixes of the file
      * @param values the values of the file, with those of the files it includes
      * @param foreign the codes of the errors that only the editor shows
+     * @param results what the scripts give, or how they fail, by path; empty for a file that does not load
      * @author Erik Pförtner
      * @since 0.2.0
      */
     private record Shown(@NotNull String text, @NotNull List<EditorServer.Message> own,
                          @NotNull List<EditorServer.Message> outer, @NotNull List<EditorServer.Action> actions,
-                         @NotNull Map<String, String> values, @NotNull Set<String> foreign) {
+                         @NotNull Map<String, String> values, @NotNull Set<String> foreign,
+                         @NotNull Map<String, String> results) {
 
         /**
          * Opens the files in a folder of their own.
@@ -405,11 +431,35 @@ final class EditorFixesSweepTest {
 
             final Set<String> foreign = own.stream().filter(EditorServer.Message::error).map(EditorServer.Message::code)
                     .collect(Collectors.toCollection(TreeSet::new));
-            for (final XiniDiagnostic known : Xini.loader().scripts(ScriptMode.ALLOW).build()
-                    .tryLoad(XiniSource.memory(XiniMemoryFiles.of(files), "a.xini")).diagnostics()) {
+            final XiniLoadResult loaded = Xini.loader().scripts(ScriptMode.ALLOW).build()
+                    .tryLoad(XiniSource.memory(XiniMemoryFiles.of(files), "a.xini"));
+            for (final XiniDiagnostic known : loaded.diagnostics()) {
                 foreign.remove(known.code());
             }
-            return new Shown(text, own, above, actions, values(files), foreign);
+            final Map<String, String> values = values(files);
+            return new Shown(text, own, above, actions, values, foreign, results(loaded.configOrNull(),
+                    values.keySet()));
+        }
+
+        /**
+         * Runs the scripts of the file.
+         *
+         * @param config the loaded file, or {@code null}
+         * @param paths the paths of its values
+         * @return the number or the kind of the failure by path
+         */
+        @NotNull
+        private static Map<String, String> results(@Nullable final XiniConfig config,
+                                                   @NotNull final Set<String> paths) {
+            final Map<String, String> results = new TreeMap<>();
+            for (final String path : config == null ? Set.<String>of() : paths) {
+                try {
+                    results.put(path, String.valueOf(config.getInt(path)));
+                } catch (final XiniException failure) {
+                    results.put(path, failure.getClass().getSimpleName() + ' ' + failure.code());
+                }
+            }
+            return results;
         }
 
         /**

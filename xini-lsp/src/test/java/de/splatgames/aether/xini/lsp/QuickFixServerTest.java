@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -61,6 +62,11 @@ final class QuickFixServerTest {
      * Start of a file with scripts.
      */
     private static final String HEAD = "#xini 1.1\n#scripts allow\n";
+
+    /**
+     * A struct with a method that gives nothing back.
+     */
+    private static final String BOX = "script { struct Box { w: int } impl Box { fn go(self) { } } }\n";
 
     /**
      * The address of the document.
@@ -152,7 +158,7 @@ final class QuickFixServerTest {
                         a = ${
                             let m = 1;
 
-                            let mut <|>n: long = 2 + m;
+                            let mut <|>n: int = m;
 
                             m
                         }
@@ -163,7 +169,7 @@ final class QuickFixServerTest {
                             m
                         }
                         """),
-                new Fix("Remove the variable `n`", false, """
+                new Fix("Remove only the name `n`, its value still runs", false, """
                         script {
                             fn one(items: List<int>) -> int {
                                 let <|>n = items.len(); // the size
@@ -174,7 +180,7 @@ final class QuickFixServerTest {
                         """, """
                         script {
                             fn one(items: List<int>) -> int {
-                                // the size
+                                let _ = items.len(); // the size
                                 items.len() + 1
                             }
                         }
@@ -187,6 +193,61 @@ final class QuickFixServerTest {
                         "a = ${ let <|>n = assert(1 < 2, \"x\"); 1 }\n", "a = ${ assert(1 < 2, \"x\"); 1 }\n"),
                 new Fix("Remove only the name `n`, its value still runs", false,
                         "a = ${ let <|>n = debug(\"x\"); 1 }\n", "a = ${ debug(\"x\"); 1 }\n"),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        "xs: List<int> = [1]\na = ${ let i = 3; let <|>n = self.xs[i]; i }\n",
+                        "xs: List<int> = [1]\na = ${ let i = 3; let _ = self.xs[i]; i }\n"),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        BOX + "a = ${ let <|>n = match 1 { _ => Box { w: 1 } }.go(); 1 }\n",
+                        BOX + "a = ${ let _ = match 1 { _ => Box { w: 1 } }.go(); 1 }\n"),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        BOX + "a = ${ let <|>n = if 1 < 2 { Box { w: 1 } } else { Box { w: 2 } }.go(); 1 }\n",
+                        BOX + "a = ${ let _ = if 1 < 2 { Box { w: 1 } } else { Box { w: 2 } }.go(); 1 }\n"),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        BOX + "a = ${ let <|>n = { Box { w: 1 } }.go(); 1 }\n",
+                        BOX + "a = ${ let _ = { Box { w: 1 } }.go(); 1 }\n"),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        BOX + "a = ${ let <|>n = Box { w: 1 }.go(); 1 }\n", BOX + "a = ${ Box { w: 1 }.go(); 1 }\n"),
+                new Fix("Remove only the name `n`, its value still runs", false,
+                        "script { fn one() -> int = 1; }\na = ${ let mut /* c */ <|>n = one(); 1 }\n",
+                        "script { fn one() -> int = 1; }\na = ${ let /* c */ _ = one(); 1 }\n"),
+                new Fix("Remove the constant `A`", false, """
+                        script {
+                            fn one() -> int = 1;
+
+                            /// Doc of A.
+                            // a note
+                            const <|>A: int = 1;
+
+                            /// Doc of B.
+                            const B: int = 2;
+                        }
+                        a = ${ one() + B }
+                        """, """
+                        script {
+                            fn one() -> int = 1;
+
+                            // a note
+
+                            /// Doc of B.
+                            const B: int = 2;
+                        }
+                        a = ${ one() + B }
+                        """),
+                new Fix("Remove the constant `A`", false, """
+                        script {
+                            /// Doc of A.
+
+                            const <|>A: int = 1;
+
+                            const B: int = 2;
+                        }
+                        a = ${ B }
+                        """, """
+                        script {
+                            const B: int = 2;
+                        }
+                        a = ${ B }
+                        """),
                 new Fix("Remove the function `idle`", false, """
                         script {
                             fn one() -> int = 1;
@@ -353,6 +414,22 @@ final class QuickFixServerTest {
                         "Remove the variable"),
                 Arguments.of(HEAD + "a = ${ let <|>n = todo(); 1 }\n", "Remove the variable"),
                 Arguments.of(HEAD + "a = ${ let m = None; let <|>n: int? = m; 1 }\n", "Remove"),
+                Arguments.of(HEAD + "a = ${ let m = None; let k = m; let <|>n: int? = k; 1 }\n", "Remove"),
+                Arguments.of(HEAD + "a = ${ let (m, k) = (None, 1); let <|>n: int? = m; k }\n", "Remove"),
+                Arguments.of(HEAD + "a = ${ for x in [] { let <|>n: int = x; } 1 }\n", "Remove"),
+                Arguments.of(HEAD + "a = ${ match None { x => { let <|>n: int? = x; 1 } } }\n", "Remove"),
+                Arguments.of(HEAD + "m: Map<string, int> = { a = 1 }\na = ${ let <|>n = self.m[\"b\"]; 1 }\n",
+                        "Remove the variable"),
+                Arguments.of(HEAD + "min: int = 0\na = ${ let <|>n = 10 / self.min; 1 }\n", "Remove the variable"),
+                Arguments.of(HEAD + "a = ${ let m = 100000; let <|>n = m * m; m }\n", "Remove the variable"),
+                Arguments.of(HEAD + "a = ${ let m = -1; let <|>n = 1 << m; m }\n", "Remove the variable"),
+                Arguments.of(HEAD + "b: int = ${ 1 / self.z }\nz: int = 0\na = ${ let <|>n = root.b; 1 }\n",
+                        "Remove the variable"),
+                Arguments.of(HEAD + "script { fn <|>zaehlen(x: int) -> int = x; }\na = ${ zaelen(1) }\n",
+                        "Remove the function"),
+                Arguments.of(HEAD + "script { const <|>LIMIT: int = 1; }\na = ${ LIMT }\n", "Remove the constant"),
+                Arguments.of(HEAD + "script { enum <|>Modus { An, Aus } }\na: Modu = An\n", "Remove the enum"),
+                Arguments.of(HEAD + "a = ${ let <|>zaehler = 1; zaeler }\n", "Remove"),
                 Arguments.of(HEAD + "script { fn one(<|>n: int) -> int = 1; }\na = ${ one(1) }\n", "Remove"),
                 Arguments.of(HEAD + "script { fn <|>one() -> int = 1; fn two() -> int = one(); }\na = 1\n",
                         "Remove the function `one`"),
@@ -440,6 +517,48 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             assertThat(client.awaitDiagnostics(URI).diagnostics()).isNotEmpty();
             assertThat(actions(client, text, 0, "source.fixAll", List.of())).isEmpty();
+        }
+    }
+
+    @ParameterizedTest(name = "{0} lines: {1}")
+    @DisplayName("a removal is offered up to 4,000 lines, where checking it is quick enough")
+    @CsvSource({"4000, true", "4001, false"})
+    void removalInLongFile(final int lines, final boolean isOffered) {
+        final String text = HEAD + "a = ${ let n = 2; 1 }\n"
+                + "; more\n".repeat(lines - 1 - (int) HEAD.lines().count());
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final List<String> titles = actions(client, text, text.indexOf("n = 2"), "", shown).stream()
+                    .map(LspCodeAction::title).toList();
+
+            assertThat(titles).contains("Change to `_n`");
+            assertThat(titles.contains("Remove the variable `n`")).isEqualTo(isOffered);
+        }
+    }
+
+    @Test
+    @DisplayName("removing a function leaves the methods of a structure with the same name")
+    void functionBesideStructure() {
+        final String text = HEAD + """
+                script {
+                    struct Box { w: int }
+                    impl Box { fn half(self) -> int = self.w; }
+                    fn Box() -> int = 1;
+                }
+                a = 1
+                """;
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final LspCodeAction action = actions(client, text, text.indexOf("Box()"), "", shown).stream()
+                    .filter(one -> one.title().equals("Remove the function `Box`")).findFirst().orElseThrow();
+
+            assertThat(apply(text, action)).isEqualTo(HEAD + """
+                    script {
+                        struct Box { w: int }
+                        impl Box { fn half(self) -> int = self.w; }
+                    }
+                    a = 1
+                    """);
         }
     }
 

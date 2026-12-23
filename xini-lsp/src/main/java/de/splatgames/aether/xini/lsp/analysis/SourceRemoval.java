@@ -27,8 +27,9 @@ import java.util.List;
 /**
  * Removes whole items and statements from a file so that the text around them looks as if they had never been there.
  *
- * <p>A part goes with the documentation directly above it. The lines it had for itself go with it, and so does an empty
- * line that would then stand next to another one or at the edge of a block. Any other comment stays.
+ * <p>A part goes with its documentation, also when empty lines or other comments stand between them. The lines it had
+ * for itself go with it, and so does an empty line that would then stand next to another one or at the edge of a block.
+ * Any other comment stays.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -70,7 +71,52 @@ final class SourceRemoval {
                 joined.add(part);
             }
         }
-        return joined.stream().map(part -> removal(text, part)).toList();
+        final List<TextEdit> edits = new ArrayList<>();
+        for (final Span part : joined) {
+            detached(text, part, edits);
+            edits.add(removal(text, part));
+        }
+        return edits;
+    }
+
+    /**
+     * Deletes the documentation of a part that is separated from it by another comment, which stays.
+     *
+     * @param text the text of the file
+     * @param part the part
+     * @param edits receives the edits, ascending
+     */
+    private static void detached(@NotNull final String text, @NotNull final Span part,
+                                 @NotNull final List<TextEdit> edits) {
+        final int own = documented(text, part.start());
+        int line = own;
+        if (line > 0 && !isLineEnd(text.charAt(line - 1))) {
+            return;
+        }
+        final int size = edits.size();
+        while (line > 0) {
+            final int documentation = documented(text, line);
+            if (documentation < line) {
+                edits.add(size, TextEdit.replace(Span.of(part.unit(), documentation, line), ""));
+                line = documentation;
+                continue;
+            }
+            final int above = previousLine(text, line);
+            final String content = text.substring(above, line).strip();
+            if (content.isEmpty() || content.startsWith("//")) {
+                line = above;
+            } else if (content.endsWith("*/")) {
+                final int open = text.lastIndexOf("/*", line);
+                final int first = open < 0 ? 0 : lineOf(text, open);
+                final String comment = text.substring(first, line).strip();
+                if (!comment.startsWith("/*") || comment.indexOf("*/") != comment.length() - 2) {
+                    return;
+                }
+                line = first;
+            } else {
+                return;
+            }
+        }
     }
 
     /**
@@ -179,9 +225,46 @@ final class SourceRemoval {
                     continue;
                 }
             }
+            final int beyond = aboveEmptyLines(text, start);
+            if (beyond < start && isDocumentation(text, beyond)) {
+                start = beyond;
+                continue;
+            }
             break;
         }
         return start;
+    }
+
+    /**
+     * Goes up over empty lines.
+     *
+     * @param text the text of the file
+     * @param line the start of a line
+     * @return the start of the highest empty line directly above, or the line itself without one
+     */
+    private static int aboveEmptyLines(@NotNull final String text, final int line) {
+        int start = line;
+        while (start > 0 && isEmptyLine(text, previousLine(text, start))) {
+            start = previousLine(text, start);
+        }
+        return start;
+    }
+
+    /**
+     * Reports whether documentation ends directly above a line.
+     *
+     * @param text the text of the file
+     * @param line the start of the line
+     * @return whether the line above belongs to a documentation comment
+     */
+    private static boolean isDocumentation(@NotNull final String text, final int line) {
+        final String above = text.substring(previousLine(text, line), line).strip();
+        if (above.startsWith("///") && !above.startsWith("////")) {
+            return true;
+        }
+        final int open = above.endsWith("*/") ? text.lastIndexOf("/*", line) : -1;
+        return open >= 0 && text.startsWith("/**", open) && !text.startsWith("/**/", open)
+                && text.substring(lineOf(text, open), open).isBlank();
     }
 
     /**

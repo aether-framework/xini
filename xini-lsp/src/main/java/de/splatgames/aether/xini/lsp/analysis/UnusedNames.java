@@ -121,6 +121,11 @@ final class UnusedNames {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
+     * Characters of a wrong place in which words are looked for.
+     */
+    private static final int MAX_WRONG_TEXT = 200;
+
+    /**
      * A word of source text.
      */
     @NotNull
@@ -260,6 +265,18 @@ final class UnusedNames {
     private UnusedVariables variables;
 
     /**
+     * The offsets of the words at the places of errors, by word.
+     */
+    @NotNull
+    private final Map<String, List<Integer>> wrong = new HashMap<>();
+
+    /**
+     * The checked bodies of the file.
+     */
+    @NotNull
+    private final List<HirExpr> bodies = new ArrayList<>();
+
+    /**
      * The {@code impl} blocks of the file by the name of their type.
      */
     @NotNull
@@ -322,6 +339,9 @@ final class UnusedNames {
         this.scripts = (tree == null ? document.syntax() : tree).root();
         this.broken = hasError(document.unit().id(), reported, false);
         this.unreadable = this.broken && hasError(document.unit().id(), reported, true);
+        if (this.broken) {
+            this.wrongWords(reported);
+        }
     }
 
     /**
@@ -540,7 +560,8 @@ final class UnusedNames {
         }
         final Set<Node> removed = new HashSet<>(Set.of(node));
         final List<Span> spans = new ArrayList<>(List.of(node.span));
-        if (node.isItem) {
+        if (node.isItem && (node.phrase.equals(ItemKind.STRUCT.phrase())
+                || node.phrase.equals(ItemKind.ENUM.phrase()))) {
             for (final ScriptItems.ImplBlock block : this.implsOf.getOrDefault(node.name, List.of())) {
                 spans.add(block.span());
                 for (final ScriptItems.Method method : block.methods()) {
@@ -557,12 +578,53 @@ final class UnusedNames {
                 return null;
             }
         }
-        if (node.owner == null && this.isPlainText(node.name)) {
+        if (node.owner == null && this.isPlainText(node.name) || this.isMeant(node.name, spans)) {
             return null;
         }
         final List<TextEdit> edits = SourceRemoval.of(this.document.unit().text().asString(), spans);
         return edits.isEmpty() ? null : TextFixes.likely("Remove the " + node.phrase + " `" + node.name + "`",
                 edits.toArray(TextEdit[]::new));
+    }
+
+    /**
+     * Reports whether a misspelled name in an error can stand for a declaration, which is then only seemingly unused.
+     *
+     * @param name the name of the declaration
+     * @param own the places that go with it
+     * @return whether an error elsewhere stands at a word like it
+     */
+    private boolean isMeant(@NotNull final String name, @NotNull final List<Span> own) {
+        for (final Map.Entry<String, List<Integer>> word : this.wrong.entrySet()) {
+            this.poll();
+            if (!TextFixes.nearest(word.getKey(), List.of(name)).isEmpty() && word.getValue().stream()
+                    .anyMatch(place -> own.stream().noneMatch(span -> span.start() <= place && place < span.end()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Collects the words at the places of the errors in the file.
+     *
+     * @param reported the diagnostics of the load
+     */
+    private void wrongWords(@NotNull final List<Diagnostic> reported) {
+        final String text = this.document.unit().text().asString();
+        for (final Diagnostic diagnostic : reported) {
+            this.poll();
+            final Span span = diagnostic.anchorSpan();
+            if (diagnostic.severity().compareTo(Severity.ERROR) < 0 || span == null
+                    || !span.unit().equals(this.document.unit().id())) {
+                continue;
+            }
+            final Matcher matcher = WORD.matcher(text).region(span.start(),
+                    Math.min(span.end(), span.start() + MAX_WRONG_TEXT));
+            while (matcher.find()) {
+                this.wrong.computeIfAbsent(ScriptIdentifiers.normalize(matcher.group()), _ -> new ArrayList<>())
+                        .add(matcher.start());
+            }
+        }
     }
 
     /**
@@ -599,7 +661,9 @@ final class UnusedNames {
         final Span span = diagnostic.anchorSpan();
         if (!"XINI2801".equals(String.valueOf(diagnostic.code())) || span == null
                 || !diagnostic.tags().contains(DiagnosticTag.UNNECESSARY)
-                || !span.unit().equals(this.document.unit().id()) || this.unreadable) {
+                || !span.unit().equals(this.document.unit().id()) || this.unreadable
+                || this.isMeant(ScriptIdentifiers.normalize(this.document.unit().text().asString()
+                        .substring(span.start(), span.end())), List.of(span))) {
             return diagnostic;
         }
         if (this.variables == null) {
@@ -613,6 +677,26 @@ final class UnusedNames {
         final List<Suggestion> suggestions = new ArrayList<>(List.of(removal));
         suggestions.addAll(diagnostic.suggestions());
         return diagnostic.withSuggestions(suggestions);
+    }
+
+    /**
+     * Collects the checked bodies of a document.
+     *
+     * @param load a load with a document
+     * @return the bodies of its items, methods, keys and section functions; empty when nothing was read
+     */
+    @NotNull
+    static List<HirExpr> bodies(@NotNull final XiniEditorLoad load) {
+        final XiniDocument document = load.graph().root();
+        if (document == null) {
+            return List.of();
+        }
+        final UnusedNames names = new UnusedNames(load, document, List.of());
+        if (names.evaluator.get(XiniScriptQueries.SCRIPT_SYNTAX, names.file).tree() != null) {
+            names.blockBodies();
+            names.sectionBodies(names.scripts);
+        }
+        return names.bodies;
     }
 
     /**
@@ -841,6 +925,7 @@ final class UnusedNames {
         }
         final BodyUses uses = BodyUses.of(body, this.localNames, this.calls, this::poll);
         this.lets.putAll(uses.lets());
+        this.bodies.add(body);
         this.functions.put(span.start(), new Parameters(uses, parameters));
         for (final HirExpr.Closure closure : uses.closures()) {
             this.closures.put(closure.span(), new Parameters(uses, closure.parameters()));

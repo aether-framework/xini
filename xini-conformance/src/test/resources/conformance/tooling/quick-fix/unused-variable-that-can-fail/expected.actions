@@ -1,0 +1,4 @@
+Remove only the name `n`, its value still runs	quickfix
+  4:23-4:24 "_"
+Change to `_n`	quickfix
+  4:23-4:24 "_n"

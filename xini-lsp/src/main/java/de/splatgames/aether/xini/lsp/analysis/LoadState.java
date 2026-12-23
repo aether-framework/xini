@@ -381,14 +381,30 @@ final class LoadState {
      * @throws NullPointerException if {@code next} is {@code null}
      */
     boolean attach(@NotNull final FeatureContext next) {
+        return this.attach(next, Objects.requireNonNull(next, "next").resolver());
+    }
+
+    /**
+     * Takes the state over for a new request that sees some files with another text than the host.
+     *
+     * <p>The request after it compares the texts again, so it sees the ones of the host.
+     *
+     * @param next the context of the new request
+     * @param resolver answers for the recorded paths and reads instead of the host
+     * @return {@code false} when the state is of no more use, as for {@link #attach(FeatureContext)}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    boolean attach(@NotNull final FeatureContext next, @NotNull final ResourceResolver resolver) {
         Objects.requireNonNull(next, "next");
+        Objects.requireNonNull(resolver, "resolver");
         final Cancellation cancellation = next.cancellation();
         final IncrementalQueryEngine kept = this.engine;
         if (kept == null || this.lookups.size() + this.reads.size() > this.maxAnswers
                 || !this.symbols.equals(symbols(next.settings()))) {
             return false;
         }
-        final ResourceResolver resolver = next.resolver();
         for (final Map.Entry<Request, ResourceLookup> lookup : this.lookups.entrySet()) {
             cancellation.checkCancelled();
             if (!lookup.getValue().equals(resolver.resolve(lookup.getKey().path(), lookup.getKey().base()))) {

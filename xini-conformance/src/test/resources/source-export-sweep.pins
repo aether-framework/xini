@@ -111,6 +111,8 @@ refused tooling/inlay/unclosed-call	XINI4102
 refused tooling/quick-fix/similar-name	XINI4102
 refused tooling/quick-fix/unused-function	XINI4102
 refused tooling/quick-fix/unused-variable	XINI4102
+refused tooling/quick-fix/unused-variable-that-can-fail	XINI4102
+refused tooling/quick-fix/unused-variable-that-decides-a-type	XINI4102
 refused tooling/quick-fix/unused-variable-with-a-call	XINI4102
 refused tooling/rename/capture	XINI4102
 refused tooling/rename/field-shorthand	XINI4102

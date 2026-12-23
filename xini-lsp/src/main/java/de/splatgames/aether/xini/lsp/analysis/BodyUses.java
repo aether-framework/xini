@@ -33,6 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Finds which locals and methods one checked body uses, for {@link UnusedNames}.
@@ -51,17 +52,16 @@ import java.util.Set;
 final class BodyUses {
 
     /**
-     * Built-in functions and methods that always end with a value and do nothing else.
-     */
-    @NotNull
-    private static final Set<String> HARMLESS = Set.of("contains", "ends_with", "is_empty", "is_err", "is_none",
-            "is_ok", "is_some", "len", "max", "min", "starts_with", "to_string", "trim");
-
-    /**
      * Called for every node, so the caller can observe cancellation.
      */
     @NotNull
     private final Runnable poll;
+
+    /**
+     * Receives every expression.
+     */
+    @NotNull
+    private final Consumer<HirExpr> seen;
 
     /**
      * Expressions, statements and patterns still to visit.
@@ -95,11 +95,6 @@ final class BodyUses {
     private final Map<Integer, HirStmt.Let> lets = new HashMap<>();
 
     /**
-     * Whether the body can do more than compute its value.
-     */
-    private boolean acts;
-
-    /**
      * Whether a part of the body has an error.
      */
     private boolean hasError;
@@ -116,9 +111,11 @@ final class BodyUses {
      * @param localNames receives the start offset of every name that is a local
      * @param calls receives the callee of every call
      * @param poll called for every node
+     * @param seen receives every expression
      */
     private BodyUses(@NotNull final Set<Integer> localNames, @NotNull final Map<Span, Callee> calls,
-                     @NotNull final Runnable poll) {
+                     @NotNull final Runnable poll, @NotNull final Consumer<HirExpr> seen) {
+        this.seen = seen;
         this.localNames = localNames;
         this.calls = calls;
         this.poll = poll;
@@ -136,7 +133,25 @@ final class BodyUses {
     @NotNull
     static BodyUses of(@NotNull final HirExpr body, @NotNull final Set<Integer> localNames,
                        @NotNull final Map<Span, Callee> calls, @NotNull final Runnable poll) {
-        final BodyUses walk = new BodyUses(localNames, calls, poll);
+        return of(body, localNames, calls, poll, _ -> {
+        });
+    }
+
+    /**
+     * Walks a body and hands out its expressions.
+     *
+     * @param body the body
+     * @param localNames receives the start offset of every name that is a local
+     * @param calls receives the callee of every call
+     * @param poll called for every node
+     * @param seen receives every expression, in no particular order
+     * @return the locals and closures of the body
+     */
+    @NotNull
+    static BodyUses of(@NotNull final HirExpr body, @NotNull final Set<Integer> localNames,
+                       @NotNull final Map<Span, Callee> calls, @NotNull final Runnable poll,
+                       @NotNull final Consumer<HirExpr> seen) {
+        final BodyUses walk = new BodyUses(localNames, calls, poll, seen);
         walk.open.push(body);
         while (!walk.open.isEmpty()) {
             poll.run();
@@ -178,26 +193,6 @@ final class BodyUses {
     @NotNull
     Map<Integer, HirStmt.Let> lets() {
         return this.lets;
-    }
-
-    /**
-     * Returns the locals that the body reads.
-     *
-     * @return the locals in no particular order
-     */
-    @NotNull
-    Set<LocalId> read() {
-        return this.read;
-    }
-
-    /**
-     * Reports whether the body can do more than compute its value: stop the script, leave the place, change something
-     * or run for long. A call counts unless it is known to be harmless.
-     *
-     * @return whether it can
-     */
-    boolean acts() {
-        return this.acts;
     }
 
     /**
@@ -254,16 +249,8 @@ final class BodyUses {
      * @param node the expression
      */
     private void expression(@NotNull final HirExpr node) {
-        this.acts |= switch (node) {
-            case final HirExpr.CallBuiltin call -> !HARMLESS.contains(call.function().name());
-            case final HirExpr.CallMethod _, final HirExpr.Call _, final HirExpr.CallHost _,
-                    final HirExpr.CallCapability _, final HirExpr.UpdateBuiltin _, final HirExpr.CallValue _,
-                    final HirExpr.Return _, final HirExpr.Try _, final HirExpr.Loop _, final HirExpr.While _,
-                    final HirExpr.ForEach _, final HirExpr.ForRange _, final HirExpr.Break _,
-                    final HirExpr.Continue _ -> true;
-            default -> false;
-        };
         this.hasError |= node instanceof HirExpr.Error;
+        this.seen.accept(node);
         switch (node) {
             case final HirExpr.Local local -> {
                 this.read.add(local.local());
@@ -340,8 +327,6 @@ final class BodyUses {
      * @param node the statement
      */
     private void statement(@NotNull final HirStmt node) {
-        this.acts |= node instanceof HirStmt.Assign || node instanceof HirStmt.Update
-                || node instanceof HirStmt.WriteKey;
         switch (node) {
             case final HirStmt.Let let -> {
                 if (let.local() != null) {

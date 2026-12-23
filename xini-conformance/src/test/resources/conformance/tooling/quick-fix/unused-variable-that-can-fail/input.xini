@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+xs: List<int> = [1]
+a = ${ let i = 0; let <|>n = self.xs[i]; i }
