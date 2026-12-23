@@ -405,6 +405,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final ServerFeatureChecks features = new ServerFeatureChecks(this, project, folder);
         features.prepare();
         CheckClock.step("uses", new UsageChecks(this, project, features.folder())::check);
+        CheckClock.step("moments", new NavigationStateChecks(this, project, features.folder())::check);
         final VirtualFile library = find(this.client(project), LIST);
         CheckClock.step("quick fixes", () -> new QuickFixChecks(this, project, features.folder()).check(library));
         CheckClock.step("the files of the project", () -> this.checkUntouched(folder));
