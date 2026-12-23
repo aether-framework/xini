@@ -11,6 +11,13 @@ plugins {
 group = "de.splatgames.aether.xini"
 version = "0.2.0"
 
+// Multiplies the time limits of this build and of ideCheck. They fit the machine of a developer; a slow or shared
+// machine passes -Ppatience=5.
+val patience = providers.gradleProperty("patience").getOrElse("1").let { text ->
+    text.toLongOrNull()?.takeIf { it in 1..20 }
+        ?: throw GradleException("The property patience must be a whole number from 1 to 20, not \"$text\".")
+}
+
 repositories {
     mavenCentral()
     intellijPlatform {
@@ -128,7 +135,7 @@ val exportLibrary = tasks.register<JavaExec>("exportLibrary") {
     classpath(serverJar)
     mainClass = "de.splatgames.aether.xini.lsp.LibraryExport"
     args(target.get().asFile.path)
-    timeout = Duration.ofMinutes(2)
+    timeout = Duration.ofMinutes(2 * patience)
     doFirst {
         requireServerJar()
         delete(target)
@@ -178,7 +185,7 @@ tasks.register<Exec>("ideCheck") {
     val home = intellijPlatform.platformPath.toFile()
     val work = layout.buildDirectory.dir("ide-check/run").get().asFile
     val log = work.resolve("output.txt")
-    timeout = Duration.ofSeconds(180)
+    timeout = Duration.ofSeconds(180 * patience)
     isIgnoreExitValue = true
     environment("LC_ALL", "C.UTF-8")
     environment.remove("XINI_JAVA_HOME")
@@ -200,6 +207,7 @@ tasks.register<Exec>("ideCheck") {
                     "-Didea.plugins.path=${ideCheckPlugins.get().asFile}", "-Didea.trust.all.projects=true",
                     "-Didea.initially.ask.config=never", "-Dide.no.platform.update=true",
                     "-Didea.disable.third.party.plugin.check=true", "-Dxini.check.directory=$work/projects",
+                    "-Dxini.check.patience=$patience",
                     "-cp", jars.joinToString(File.pathSeparator), launch["mainClass"] as String, "xini-ide-check",
                 ),
         )

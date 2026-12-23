@@ -272,6 +272,11 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             """;
 
     /**
+     * Factor for every time limit of the check, 1 on the machine of a developer and more on a slow or shared one.
+     */
+    private static final int PATIENCE = Integer.getInteger("xini.check.patience", 1);
+
+    /**
      * Number of expectations that did not hold.
      */
     private int failures;
@@ -412,11 +417,12 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Waits for colours of the language server and, if they do not come, closes the file and opens it once more.
+     * Waits for colours of the language server and, if they do not come, closes the file and opens it again.
      *
      * <p>The platform now and then receives the server's colours and does not paint them, and then asks again only
      * after an edit. The check counts how often it had to open a file again, and {@link #checkReopened()} fails when
-     * that happens too often. Only colours of the server are waited for like this.
+     * that happens too often. Only colours of the server are waited for like this. More patience opens the file more
+     * often instead of waiting longer, because colours that were lost never come.
      *
      * @param expectation what is expected
      * @param project project of the editor
@@ -430,28 +436,35 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                               @NotNull final Editor editor, @NotNull final Predicate<List<String>> arrived)
             throws Exception {
         this.waits++;
-        if (await(() -> arrived.test(serverColours(project, editor)))) {
+        if (await(30, () -> arrived.test(serverColours(project, editor)))) {
             return editor;
         }
         this.reopened++;
         final VirtualFile file = read(() -> FileDocumentManager.getInstance().getFile(editor.getDocument()));
-        say("no colours of the server, opening again: " + file.getName() + " " + serverColours(project, editor));
-        ApplicationManager.getApplication().invokeAndWait(() ->
-                FileEditorManager.getInstance(project).closeFile(file));
-        final Editor again = openEditor(project, file);
-        this.expect(expectation, await(() -> arrived.test(serverColours(project, again))),
-                serverColours(project, again));
-        return again;
+        Editor shown = editor;
+        for (int attempt = 0; attempt < PATIENCE; attempt++) {
+            say("no colours of the server, opening again: " + file.getName() + " " + serverColours(project, shown));
+            ApplicationManager.getApplication().invokeAndWait(() ->
+                    FileEditorManager.getInstance(project).closeFile(file));
+            final Editor again = openEditor(project, file);
+            if (await(30, () -> arrived.test(serverColours(project, again)))) {
+                return again;
+            }
+            shown = again;
+        }
+        this.expect(expectation, false, serverColours(project, shown));
+        return shown;
     }
 
     /**
      * Fails when more than one wait in ten needed its file opened again; one is allowed for fewer than ten waits.
+     * Patience multiplies what is allowed, but at least one wait has to do without.
      */
     private void checkReopened() {
         final String count = this.reopened + " of " + this.waits + " waits for the server's colours";
         say("files opened again: " + count);
         this.expect("few files have to be opened again for the server's colours",
-                this.reopened <= Math.max(1, this.waits / 10), count);
+                this.reopened <= Math.max(1, Math.min(this.waits - 1, PATIENCE * Math.max(1, this.waits / 10))), count);
     }
 
     /**
@@ -1143,7 +1156,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             final long median = times.get(times.size() / 2);
             say(action + " in 5,000 lines: first " + first + " us, median " + median + " us, longest "
                     + times.getLast() + " us");
-            this.expect(action + " takes less than a second in a long file", median < 1_000_000, median);
+            this.expectQuick(action + " in a long file", 1_000, median);
         }
     }
 
@@ -1560,14 +1573,26 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Waits for a condition for at most 30 seconds.
+     * Waits for a condition for at most 30 seconds, times the patience.
      *
      * @param condition condition to wait for
      * @return whether it held in time
      * @throws Exception if the condition fails
      */
     static boolean await(@NotNull final Callable<Boolean> condition) throws Exception {
-        final long end = System.nanoTime() + 30_000_000_000L;
+        return await(30 * PATIENCE, condition);
+    }
+
+    /**
+     * Waits for a condition.
+     *
+     * @param seconds longest time to wait
+     * @param condition condition to wait for
+     * @return whether it held in time
+     * @throws Exception if the condition fails
+     */
+    private static boolean await(final int seconds, @NotNull final Callable<Boolean> condition) throws Exception {
+        final long end = System.nanoTime() + seconds * 1_000_000_000L;
         while (System.nanoTime() < end) {
             if (condition.call()) {
                 return true;
@@ -1575,6 +1600,18 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             Thread.sleep(100);
         }
         return false;
+    }
+
+    /**
+     * Expects that something took less than a time, times the patience.
+     *
+     * @param what what was measured
+     * @param limit limit in milliseconds
+     * @param micros measured time in microseconds
+     */
+    void expectQuick(@NotNull final String what, final int limit, final long micros) {
+        final long allowed = (long) limit * PATIENCE;
+        this.expect(what + " takes less than " + allowed + " ms", micros < allowed * 1_000, micros + " us");
     }
 
     /**

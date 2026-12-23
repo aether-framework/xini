@@ -439,8 +439,9 @@ final class StructureChecks {
         final List<Long> opened = openings(project, file);
         LibraryIdeCheck.say("opening the structure view on the UI thread: 1 line " + little + " us, 5,000 lines "
                 + opened + " us");
-        this.check.expect("the structure view opens without reading a long file on the UI thread",
-                opened.stream().sorted().toList().get(2) < 100_000, opened);
+        // A view that read the long file on the UI thread would take longer.
+        this.check.expectQuick("opening the structure view of a long file on the UI thread", 100,
+                opened.stream().sorted().toList().get(2));
     }
 
     /**
@@ -491,7 +492,7 @@ final class StructureChecks {
         }
         LibraryIdeCheck.say(what + ": " + times + " us");
         this.check.expect(what + " gives the whole answer", expected == 0 ? answer > 0 : answer == expected, answer);
-        this.check.expect(what + " takes less than a second", times.getLast() < 1_000_000, times);
+        this.check.expectQuick(what, 1_000, times.getLast());
     }
 
     /**

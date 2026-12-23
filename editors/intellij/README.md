@@ -29,6 +29,7 @@ The first build reaches these hosts over HTTPS; a firewall must let them through
 | `plugins.gradle.org` | plugin portal metadata |
 | `plugins-artifacts.gradle.org` | POMs, module files and jars of the IntelliJ Platform Gradle Plugin |
 | `repo.maven.apache.org` | JUnit, Kotlin and other transitive libraries |
+| `cache-redirector.jetbrains.com` | the test framework of the platform and its libraries |
 | `www.jetbrains.com`, `jb.gg`, `data.services.jetbrains.com` | JetBrains product-release metadata |
 | `download.jetbrains.com`, `download-cdn.jetbrains.com` | the IntelliJ IDEA 2026.2 distribution |
 
@@ -53,8 +54,13 @@ Then test and build the plugin from this directory:
 
 The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
 `build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
+On a slow or shared machine, `-Ppatience=5` multiplies its time limits; the value is a whole number from 1 to 20.
 The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
-the file once more and prints how often it had to; more than one time in ten fails the check.
+the file once more and prints how often it had to; more than one time in ten fails the check. Patience allows more of
+both.
+
+The workflow `.github/workflows/editors.yml` runs the same three tasks for each pull request and keeps the archive for
+seven days.
 
 The installable archive is `build/distributions/xini-intellij-0.2.0.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.

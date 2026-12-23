@@ -219,8 +219,7 @@ final class ColourChecks {
             final long median = times.get(times.size() / 2);
             LibraryIdeCheck.say("a character in " + lines + " lines has its colour: first " + first + " us, median "
                     + median + " us, longest " + times.getLast() + " us");
-            this.check.expect("a character has its colour in less than a second in a long file", median < 1_000_000,
-                    median);
+            this.check.expectQuick("colouring a character in " + lines + " lines", 1_000, median);
         }
     }
 
