@@ -141,6 +141,8 @@ change what is marked experimental; each such change is listed here with the ste
 
 - A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was
   in `#ifdef`. Loading such a file ended in an internal error before.
+- A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the
+  load in an internal error when another key follows it in the branch.
 - A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no
   longer also reports the right field as missing. A field that is given twice says "repeats field", also when another
   field is missing.

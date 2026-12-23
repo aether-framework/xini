@@ -509,6 +509,9 @@ public final class EntryReader {
                 }
                 continue;
             }
+            if (parsedValue.deferredComposite && !read.retainConditional) {
+                continue; // no type is checked in an inactive branch, and its ordinals have no gap
+            }
             final int ordinal = read.nextDeclarationOrdinal++;
             if (parsedValue.deferredComposite) {
                 final Span valueSpan = Objects.requireNonNull(parsedValue.span, "deferred value span");
