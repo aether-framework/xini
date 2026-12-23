@@ -228,6 +228,16 @@ class ScriptModeQueryTest {
     }
 
     @Test
+    @DisplayName("beside an unknown modifier the warning stays at the key")
+    void unknownModifierKeepsTheWarningAtTheKey() {
+        final String source = "#xini 1\nsecrte pw     =     ${ \"hunter2\" }\n";
+
+        final Diagnostic warning = blocked(source, ScriptMode.DENY);
+
+        assertThat(warning.anchorSpan().range().start()).isEqualTo(source.indexOf("pw"));
+    }
+
+    @Test
     @DisplayName("a computed entry rejected for its path still counts as a script form")
     void unusablePathStillCountsAsScriptForm() {
         final ModelLoads.Load load = ModelLoads.load("app.xini",

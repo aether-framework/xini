@@ -143,6 +143,9 @@ final class HelpAppliesTest {
             let b = true; if b && self.slots == 4 { 1 } else { 2 }
             1;                               | remove the last `;` | 1
             let a = 1; a + 1;                | remove the last `;` | let a = 1; a + 1
+            let n = 1; if (n = 1) { 1 } else { 2 } | compare with `==` | let n = 1; if (n == 1) { 1 } else { 2 }
+            let n = 1; while (n = 2) { }; n  | compare with `==` | let n = 1; while (n == 2) { }; n
+            match 2 { x if x = 2 => 1, _ => 0 } | compare with `==` | match 2 { x if x == 2 => 1, _ => 0 }
             """)
     void theOfferedChangeIsAccepted(@NotNull final String script, @NotNull final String help,
                                     @NotNull final String corrected) {
@@ -167,6 +170,10 @@ final class HelpAppliesTest {
             "let a = 1; if a = { 1 } else { 2 }",
             "let a = 1;",
             "1;;",
+            "let mut l = [1]; l.push(2);",
+            "let mut l = [1]; (l.push(2));",
+            "let a = (); a;",
+            "let x: int = \"x\"; x",
             "let mut a = 1; a = 2;",
             "while false { };"
     })
@@ -211,7 +218,8 @@ final class HelpAppliesTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("no result type is offered when one is written or the value has none that can be written")
     @ValueSource(strings = {"fn g(n: int) -> string { n }", "fn g(n: int) { None }", "fn g(n: int) { |x| x }",
-            "fn g(n: int) -> () { n }", "fn g(n: int) { missing(n) }"})
+            "fn g(n: int) -> () { n }", "fn g(n: int) { missing(n) }",
+            "fn g(n: int) { if n 5 }", "fn g(n: int) { if n > 1 { return; } n }"})
     void noResultTypeIsOffered(@NotNull final String function) {
         final XiniLoadResult result = loadFunction(function);
 

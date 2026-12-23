@@ -16,18 +16,19 @@
 
 package de.splatgames.aether.xini.script.name;
 
+import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.analysis.Resolution;
-import de.splatgames.aether.nodes.analysis.scope.Scope;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 
 /**
@@ -58,6 +59,14 @@ public final class ModuleHints {
      * Longest part of a module name that is too short to resemble another one.
      */
     private static final int MAX_SHORT_PART = 2;
+    /**
+     * Most modules that one help names.
+     */
+    private static final int MAX_NAMED = 2;
+    /**
+     * Largest number of changes that is counted between two module names.
+     */
+    private static final int MAX_DISTANCE = 256;
 
     /**
      * Prevents construction of the static helper.
@@ -67,88 +76,125 @@ public final class ModuleHints {
     }
 
     /**
-     * Finds the module whose export an import would bring into the file under its own name.
+     * Finds the modules whose export an import would bring into the file under its own name.
      *
-     * <p>Nothing is offered for a name that a rejected import was to bring: the report of that import already names the
+     * <p>Two modules that export the name are both offered, because neither is more likely; more than two are none.
+     * Nothing is offered for a name that a rejected import was to bring: the report of that import already names the
      * mistake, and a second import of the name would be an error.
      *
      * @param scopes scopes of the load
      * @param file the file that lacks the name
      * @param need the name and what it has to be
-     * @return {@code module::Name} of the first such module by name, or {@code null} when there is none or the file has
-     *         something else with this name, beside which an import is an error
+     * @return {@code module::Name} of the one or two modules, sorted; empty when there is none, there are more, or the
+     *         file has something else with this name, beside which an import is an error
      * @throws NullPointerException if an argument is {@code null}
      */
-    @Nullable
-    public static String importOf(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
-                                  @NotNull final Need need) {
+    @NotNull
+    public static @Unmodifiable List<String> importOf(@NotNull final ScriptScopes scopes,
+                                                      @NotNull final ResourceId file, @NotNull final Need need) {
         Objects.requireNonNull(need, "need");
         if (scopes.isRejectedImport(file, need.name())) {
-            return null;
+            return List.of();
         }
-        String best = null;
+        final Set<String> exporting = new TreeSet<>();
         for (final ModuleName module : scopes.visibleModules(file).keySet()) {
-            final String text = module.toString();
-            if ((best == null || text.compareTo(best) < 0) && exports(scopes, file, module, need)) {
-                best = text;
+            if (exports(scopes, file, module, need)) {
+                exporting.add(module.toString());
             }
         }
-        return best == null || isTaken(scopes, file, need.name()) ? null : best + "::" + need.name();
+        return exporting.isEmpty() || exporting.size() > MAX_NAMED || isTaken(scopes, file, need.name())
+                ? List.of() : exporting.stream().map(module -> module + "::" + need.name()).toList();
     }
 
     /**
-     * Finds the module that a wrong module name was meant to be.
+     * Finds the modules that a wrong module name was meant to be.
      *
-     * <p>A module whose last part is the written name wins; otherwise the closest name does.
+     * <p>A module whose last part is the written name wins; otherwise the closest name does. Two modules that are
+     * equally close are both named, more than two are none.
      *
      * @param scopes scopes of the load
      * @param file the file that wrote the name
      * @param written the module name as written
      * @param need the name that the module has to export, and what it has to be
-     * @return the module name, or {@code null} when no module comes close
+     * @return the one or two module names, sorted; empty when no module comes close or more than two do
      * @throws NullPointerException if an argument is {@code null}
      */
-    @Nullable
-    public static String module(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
-                                @NotNull final String written, @NotNull final Need need) {
+    @NotNull
+    public static @Unmodifiable List<String> module(@NotNull final ScriptScopes scopes,
+                                                    @NotNull final ResourceId file, @NotNull final String written,
+                                                    @NotNull final Need need) {
         Objects.requireNonNull(written, "written");
         Objects.requireNonNull(need, "need");
-        final Map<String, ModuleName> near = new TreeMap<>();
+        final Set<String> near = new TreeSet<>();
         for (final ModuleName module : scopes.visibleModules(file).keySet()) {
             final String text = module.toString();
             if ((text.endsWith("." + written) || resembles(written, text)) && exports(scopes, file, module, need)) {
-                near.put(text, module);
+                near.add(text);
             }
         }
-        for (final String text : near.keySet()) {
-            if (text.endsWith("." + written)) {
-                return text;
-            }
-        }
-        return NearNames.closest(written, near.keySet());
+        final List<String> ending = near.stream().filter(text -> text.endsWith("." + written)).toList();
+        final List<String> meant = ending.isEmpty() ? closest(written, near) : ending;
+        return meant.size() > MAX_NAMED ? List.of() : meant;
     }
 
     /**
      * Writes the help that offers an import.
      *
-     * @param path the path of the name, {@code module::Name}
+     * @param paths the paths of the name, {@code module::Name}, one or two
      * @return the help
-     * @throws NullPointerException if {@code path} is {@code null}
+     * @throws NullPointerException if {@code paths} is {@code null}
+     * @throws java.util.NoSuchElementException if {@code paths} is empty
      */
     @NotNull
-    public static String importHelp(@NotNull final String path) {
-        return "add `use " + Objects.requireNonNull(path, "path") + ";` to a `script { }` block";
+    public static String importHelp(@NotNull final List<String> paths) {
+        final String second = paths.size() > 1 ? " or `use " + paths.getLast() + ";`" : "";
+        return "add `use " + paths.getFirst() + ";`" + second + " to a `script { }` block";
     }
 
     /**
      * Writes the help for a module name that means nothing.
      *
-     * @param module the module that was meant, or {@code null} when it is not known
+     * @param modules the modules that can have been meant, empty when it is not known
      * @return the question, or where module names come from
+     * @throws NullPointerException if {@code modules} is {@code null}
      */
     @NotNull
-    public static String moduleHelp(@Nullable final String module) {
-        return module == null ? ORIGIN : NearNames.question(module);
+    public static String moduleHelp(@NotNull final List<String> modules) {
+        if (modules.isEmpty()) {
+            return ORIGIN;
+        }
+        return modules.size() == 1 ? NearNames.question(modules.getFirst())
+                : "did you mean `" + modules.getFirst() + "` or `" + modules.getLast() + "`?";
+    }
+
+    /**
+     * Finds the names that are closest to a wrong name, all of them when several are equally close.
+     *
+     * @param written the wrong name
+     * @param names the names, sorted
+     * @return the closest names, sorted; empty when none is close
+     */
+    @NotNull
+    private static @Unmodifiable List<String> closest(@NotNull final String written,
+                                                      @NotNull final Set<String> names) {
+        final String first = NearNames.closest(written, names);
+        if (first == null) {
+            return List.of();
+        }
+        final int distance = distance(written, first);
+        return names.stream().filter(name -> name.equals(first)
+                || distance(written, name) == distance && NearNames.closest(written, List.of(name)) != null).toList();
+    }
+
+    /**
+     * Counts the changes between two names; names that only differ in case are not apart.
+     *
+     * @param written the wrong name
+     * @param name a candidate
+     * @return the number of changes
+     */
+    private static int distance(@NotNull final String written, @NotNull final String name) {
+        return written.equalsIgnoreCase(name) ? 0 : EditDistance.distance(written, name, MAX_DISTANCE);
     }
 
     /**
@@ -186,10 +232,9 @@ public final class ModuleHints {
      */
     private static boolean isTaken(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
                                    @NotNull final String name) {
-        final Scope<XiniSymbol> own = scopes.fileScope(file);
         for (final XiniNamespace namespace : XiniNamespace.values()) {
-            if (own == null || own.visible(namespace).stream()
-                    .anyMatch(symbol -> symbol.name().text().equals(name))) {
+            if (scopes.fileScope(file) == null
+                    || !(scopes.resolve(file, name, namespace).resolution() instanceof Resolution.NotFound<?>)) {
                 return true;
             }
         }

@@ -35,6 +35,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * Resolves script declarations through immutable per-file scope chains.
@@ -113,6 +115,14 @@ public final class ScriptScopes {
      * Export candidates by file and namespace for qualified-name suggestions.
      */
     @NotNull private final Map<ResourceId, Map<XiniNamespace, List<XiniSymbol>>> exportCandidates;
+    /**
+     * Names arranged for spelling searches, built when a name first fails; no part of the value.
+     */
+    @NotNull private final Map<WindowKey, NameWindow> windows = new ConcurrentHashMap<>();
+    /**
+     * Enums of a file, listed when a name first fails; no part of the value.
+     */
+    @NotNull private final Map<ResourceId, List<XiniSymbol.Item>> enums = new ConcurrentHashMap<>();
     /**
      * Derived final scope in each file's chain.
      */
@@ -317,6 +327,78 @@ public final class ScriptScopes {
     @ApiStatus.Internal
     public int minor(@NotNull final ResourceId file) {
         return this.minors.getOrDefault(Objects.requireNonNull(file, "file"), 0);
+    }
+
+    /**
+     * Finds the symbols of a file whose names can be what a wrong name stands for.
+     *
+     * <p>Public only for the type checker. The names of the file are arranged once, so a search does not get slower
+     * with the number of declarations.
+     *
+     * @param file file identity
+     * @param namespace the namespace of the wrong name
+     * @param name the wrong name, normalized to NFC
+     * @return at most {@value #MAX_SUGGESTION_CANDIDATES} visible symbols in the order of the scope; empty for a file
+     *         without one
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public @Unmodifiable List<XiniSymbol> spelledLike(@NotNull final ResourceId file,
+                                                      @NotNull final XiniNamespace namespace,
+                                                      @NotNull final String name) {
+        Objects.requireNonNull(name, "name");
+        return this.windows.computeIfAbsent(new WindowKey(file, namespace, false), key -> {
+            final Scope<XiniSymbol> scope = this.scopes.get(key.file());
+            return new NameWindow(scope == null ? List.of() : List.copyOf(scope.visible(key.namespace())));
+        }).near(name);
+    }
+
+    /**
+     * Finds the exports of a file whose names can be what a wrong name stands for.
+     *
+     * <p>Public only for the type checker.
+     *
+     * @param target the exporting file
+     * @param namespace the namespace of the wrong name
+     * @param name the wrong name, normalized to NFC
+     * @return at most {@value #MAX_SUGGESTION_CANDIDATES} exports in source order
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public @Unmodifiable List<XiniSymbol> exportsSpelledLike(@NotNull final ResourceId target,
+                                                             @NotNull final XiniNamespace namespace,
+                                                             @NotNull final String name) {
+        Objects.requireNonNull(name, "name");
+        return this.windows.computeIfAbsent(new WindowKey(target, namespace, true),
+                key -> new NameWindow(this.exports.getOrDefault(key.file(), List.of()).stream()
+                        .filter(symbol -> symbol.namespace().equals(key.namespace())).toList())).near(name);
+    }
+
+    /**
+     * Lists the enums that a file declares or imports.
+     *
+     * <p>Public only for the type checker, which looks for the enum of an unqualified variant.
+     *
+     * @param file file identity
+     * @return the enums in the order of the declarations, at most {@value #MAX_SUGGESTION_CANDIDATES}
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public @Unmodifiable List<XiniSymbol.Item> enums(@NotNull final ResourceId file) {
+        return this.enums.computeIfAbsent(Objects.requireNonNull(file, "file"), key -> {
+            final Scope<XiniSymbol> scope = this.scopes.get(key);
+            return scope == null ? List.of() : scope.declarations().stream()
+                    .map(symbol -> symbol instanceof final XiniSymbol.Import binding ? binding.target() : symbol)
+                    .flatMap(symbol -> symbol instanceof final XiniSymbol.Item item && item.kind() == ItemKind.ENUM
+                            ? Stream.of(item) : Stream.empty())
+                    .limit(MAX_SUGGESTION_CANDIDATES).toList();
+        });
     }
 
     /**
@@ -626,6 +708,18 @@ public final class ScriptScopes {
      * @since 0.1.0
      */
     private record QualifiedName(@NotNull Name name, @NotNull XiniNamespace namespace) {
+    }
+
+    /**
+     * Identifies one arrangement of names.
+     *
+     * @param file the file whose names are arranged
+     * @param namespace their namespace
+     * @param exported whether they are the exports of the file, not what it sees
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record WindowKey(@NotNull ResourceId file, @NotNull XiniNamespace namespace, boolean exported) {
     }
 
     /**

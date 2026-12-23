@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -63,6 +64,10 @@ import java.util.stream.Stream;
  */
 public final class TypeAnnotations {
 
+    /**
+     * Most paths that one help offers for a type that another file has.
+     */
+    private static final int MAX_OFFERED_PATHS = 2;
     /**
      * Maximum distinct unknown names reported for one annotation.
      */
@@ -238,7 +243,8 @@ public final class TypeAnnotations {
                 continue;
             }
             XiniType type = switch (current.form()) {
-                case NAME -> resolveName(current, quantities, modules, types, exported, typeSpan, diagnostics,
+                case NAME -> resolveName(current, current == reference && current.optionalMarks() == 0, quantities,
+                        modules, types, exported, typeSpan, diagnostics,
                         unknown, reports, maximumReports, named);
                 case LIST -> {
                     final XiniType element = resolved.get(current.arguments().getFirst());
@@ -415,6 +421,7 @@ public final class TypeAnnotations {
      * Resolves one name and reports an unknown spelling at most once.
      *
      * @param reference written name
+     * @param whole whether the annotation is this name and nothing else
      * @param quantities quantity types the annotating file can name
      * @param modules module table of the load
      * @param types named-type resolver
@@ -428,7 +435,7 @@ public final class TypeAnnotations {
      * @return resolved valid named or built-in type, or {@code null}
      */
     @Nullable
-    private static XiniType resolveName(@NotNull final TypeRef reference,
+    private static XiniType resolveName(@NotNull final TypeRef reference, final boolean whole,
                                         @NotNull final NameableQuantities quantities,
                                         @NotNull final ModuleTable modules,
                                         @NotNull final TypeResolver types,
@@ -461,13 +468,13 @@ public final class TypeAnnotations {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.UNKNOWN_TYPE,
                             XiniTypeCodes.UNKNOWN_TYPE.message(Arg.type("name", ModelReports.bounded(displayed))))
                     .primary(typeSpan, null);
-            final String elsewhere = isKeyType(reference.name()) ? null
-                    : pathOf(reference.name(), quantities, exported);
-            final String suggestion = elsewhere == null ? suggestion(reference.name()) : null;
+            final List<String> elsewhere = isKeyType(reference.name()) ? List.of()
+                    : pathsOf(reference.name(), quantities, exported);
+            final String suggestion = elsewhere.isEmpty() ? suggestion(reference.name()) : null;
             final Diagnostic diagnostic = isKeyType(reference.name())
                     ? builder.help("write `" + AnnotationNames.PRELUDE + "::" + reference.name()
                             + "` for the built-in type").build()
-                    : elsewhere != null ? builder.help("write `" + ModelReports.bounded(elsewhere) + "`").build()
+                    : !elsewhere.isEmpty() ? withPaths(builder, elsewhere, whole ? null : reference.name()).build()
                     : suggestion == null ? builder.build()
                     : builder.help("did you mean `" + suggestion + "`?").build();
             diagnostics.emit(diagnostic);
@@ -560,30 +567,48 @@ public final class TypeAnnotations {
     }
 
     /**
-     * Finds a type of an included file by its plain name.
+     * Finds the types of included files that have a plain name.
      *
      * @param written the name as written
      * @param quantities quantity types the annotating file can name
      * @param exported lookup of the types that the scripts of other files export
-     * @return {@code module::Name} for the first such file by module name, or {@code null} when no file has the type
+     * @return {@code module::Name} for every file that has the type, sorted
      */
-    @Nullable
-    private static String pathOf(@NotNull final String written, @NotNull final NameableQuantities quantities,
-                                 @NotNull final ExportedTypes exported) {
+    @NotNull
+    private static List<String> pathsOf(@NotNull final String written, @NotNull final NameableQuantities quantities,
+                                        @NotNull final ExportedTypes exported) {
         final String name = Normalizer.normalize(written, Normalizer.Form.NFC);
-        String best = null;
+        final Set<String> paths = new TreeSet<>();
         for (final NameableQuantities.Module module : quantities.modules()) {
-            final String text = module.name().text();
-            if (module.resource().equals(quantities.own().resource()) || best != null && text.compareTo(best) >= 0) {
+            if (module.resource().equals(quantities.own().resource())) {
                 continue;
             }
             final XiniType type = exported.find(module.resource(), name);
             if (module.publicNames().contains(name)
                     || type != null && type.kind() == XiniValueKind.TYPED && !type.isOptional()) {
-                best = text;
+                paths.add(module.name().text() + "::" + name);
             }
         }
-        return best == null ? null : best + "::" + name;
+        return List.copyOf(paths);
+    }
+
+    /**
+     * Offers the paths of a type, unless there are so many that none is more likely than the others.
+     *
+     * @param builder open report
+     * @param paths one or more paths of the type
+     * @param part the written name when it is only a part of the underlined annotation, else {@code null}
+     * @return the report, with a help for one or two paths
+     */
+    @NotNull
+    private static Diagnostic.Builder withPaths(@NotNull final Diagnostic.Builder builder,
+                                                @NotNull final List<String> paths, @Nullable final String part) {
+        if (paths.size() > MAX_OFFERED_PATHS) {
+            return builder;
+        }
+        final String second = paths.size() > 1 ? " or `" + ModelReports.bounded(paths.getLast()) + "`" : "";
+        return builder.help("write `" + ModelReports.bounded(paths.getFirst()) + "`" + second
+                + (part == null ? "" : " for `" + ModelReports.bounded(part) + "`"));
     }
 
     /**

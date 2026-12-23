@@ -284,6 +284,10 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     @NotNull
     private final BlockRules blocks;
+    /**
+     * Raw index of the first token of the last condition that started, or {@code -1} before the first one.
+     */
+    private int conditionStart = -1;
 
     /**
      * Statement and declaration rules mutually recursive with expressions.
@@ -535,6 +539,16 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     @NotNull
     CompletedMarker expression() {
         return this.scriptExpression(0, false, SCRIPT_OPERATORS);
+    }
+
+    /**
+     * Remembers where the condition of a control-flow form starts.
+     *
+     * @param index raw index of its first token
+     * @since 0.2.0
+     */
+    void conditionStartsAt(final int index) {
+        this.conditionStart = index;
     }
 
     /**
@@ -872,10 +886,12 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.bump();
             return this.complete(group, XiniKind.TUPLE_EXPR);
         }
+        final int inner = this.parser().currentIndex();
         this.expression();
         if (this.context.kind() != XiniKind.COMMA) {
             if (!this.context.atBound()) {
-                this.context.expected("`)`", null);
+                this.context.expected("`)`", opener == this.conditionStart
+                        && this.blocks.assignsInCondition(inner) ? "compare with `==`" : null);
                 this.context.skipTo(closer);
             }
             this.context.widen(previousBound);

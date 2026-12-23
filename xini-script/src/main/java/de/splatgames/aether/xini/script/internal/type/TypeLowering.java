@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.internal.type;
 
+import de.splatgames.aether.nodes.analysis.NameSuggestions;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
@@ -295,7 +296,7 @@ final class TypeLowering {
                 if (CheckType.isBuiltInName(name)) {
                     return this.lowerBuiltIn(view.syntax().span(), name, arguments);
                 }
-                this.unknownType(view.syntax().span(), name, null, List.of());
+                this.unknownType(view.syntax().span(), name, List.of(), List.of());
                 return CheckType.ERROR;
             }
             if (!arguments.isEmpty()) {
@@ -404,10 +405,12 @@ final class TypeLowering {
             this.wrongKind(span, "type", phraseOf(wrongKind), name);
             return CheckType.ERROR;
         }
-        final List<XiniSymbol> suggestions = resolution instanceof final Resolution.NotFound<XiniSymbol> missing
-                ? missing.suggestions() : List.of();
+        // a lookup in a module ranks a bounded list; the file is searched through the names spelled like this one
+        final List<XiniSymbol> suggestions = !(resolution instanceof final Resolution.NotFound<XiniSymbol> missing)
+                ? List.of() : module != null ? missing.suggestions() : NameSuggestions.rank(missing.name(),
+                this.scopes.spelledLike(this.file, XiniNamespace.TYPE, missing.name().text()));
         this.unknownType(span, name, module == null && !this.masked ? ModuleHints.importOf(this.scopes, this.file,
-                need(name)) : null, suggestions);
+                need(name)) : List.of(), suggestions);
         return CheckType.ERROR;
     }
 
@@ -556,11 +559,11 @@ final class TypeLowering {
      *
      * @param span reference span
      * @param name normalized name
-     * @param imported path of the export of another file with this name, or {@code null}
+     * @param imported paths of the exports of one or two other files with this name, empty when there is none
      * @param suggestions ranked script declarations
      */
     @SuppressWarnings("CheckReturnValue")
-    private void unknownType(@NotNull final Span span, @NotNull final String name, @Nullable final String imported,
+    private void unknownType(@NotNull final Span span, @NotNull final String name, @NotNull final List<String> imported,
                              @NotNull final List<XiniSymbol> suggestions) {
         if (!this.reserve()) {
             return;
@@ -576,7 +579,7 @@ final class TypeLowering {
         };
         if (builtInHint != null) {
             builder.help(builtInHint);
-        } else if (imported != null) {
+        } else if (!imported.isEmpty()) {
             builder.help(ModuleHints.importHelp(imported));
         } else if (!suggestions.isEmpty()) {
             builder.help("did you mean `" + suggestions.getFirst().name().text() + "`?");
@@ -675,7 +678,7 @@ final class TypeLowering {
                                 Arg.code("module", module)))
                 .primary(span, null);
         if (!this.masked) {
-            builder.help(ModuleHints.moduleHelp(name == null ? null
+            builder.help(ModuleHints.moduleHelp(name == null ? List.of()
                     : ModuleHints.module(this.scopes, this.file, module, need(name))));
         }
         this.diagnostics.emit(builder.build());
