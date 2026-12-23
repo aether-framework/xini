@@ -72,8 +72,8 @@ final class RenameScriptTest {
                     + "~ life ~ script { enum E { A { life: int }, B } fn f(e: E) -> int { match e { E::A {"
                     + " life: hearts }"
                     + " => hearts, _ => 0 } } }",
-            "script { struct ^P { x: int } impl P { fn of() -> Self { Self { x: 1 } } } fn f() -> P = P::of(); }"
-                    + "~ Q ~ script { struct Q { x: int } impl Q { fn of() -> Self { Self { x: 1 } } } fn f()"
+            "script { struct ^P { x: int } impl P { fn of() -> P { P { x: 1 } } } fn f() -> P = P::of(); }"
+                    + "~ Q ~ script { struct Q { x: int } impl Q { fn of() -> Q { Q { x: 1 } } } fn f()"
                     + " -> Q = Q::of(); }",
             "script { struct P { x: int } impl P { fn ^of() -> P { P { x: 1 } } } fn f() -> P = P::of(); }"
                     + "~ one ~ script { struct P { x: int } impl P { fn one() -> P { P { x: 1 } } } fn f() -> P"

@@ -23,11 +23,13 @@ import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.json.codec.JsonFields;
+import de.splatgames.aether.nodes.json.rpc.RpcException;
 import de.splatgames.aether.nodes.json.rpc.endpoint.JsonRpcEndpoint;
 import de.splatgames.aether.nodes.json.rpc.endpoint.RpcWork;
 import de.splatgames.aether.nodes.json.rpc.transport.InMemoryTransport;
 import de.splatgames.aether.xini.lsp.XiniServer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.nio.file.Path;
@@ -36,6 +38,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -169,6 +172,55 @@ final class EditorServer implements AutoCloseable {
             this.places(text, "  overridden by ", objects(key, "overriddenBy"));
         }
         return text.toString();
+    }
+
+    /**
+     * Renames the name at an offset of an open document.
+     *
+     * @param file the file, relative to the folder with slashes
+     * @param text the text of the file
+     * @param offset the offset of the caret
+     * @param newName the new name
+     * @return the answer
+     * @throws AssertionError if the server does not answer
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    Renaming rename(@NotNull final String file, @NotNull final String text, final int offset,
+                    @NotNull final String newName) {
+        final String before = text.substring(0, offset);
+        final int line = (int) before.chars().filter(character -> character == '\n').count();
+        final JsonObject parameters = JsonObject.builder()
+                .put("textDocument", JsonObject.builder().put("uri", this.folder + file).build())
+                .put("position", Json.parse("{\"line\": " + line + ", \"character\": "
+                        + (offset - before.lastIndexOf('\n') - 1) + "}"))
+                .put("newName", newName)
+                .build();
+        final JsonValue answer;
+        try {
+            answer = this.client.request("textDocument/rename", parameters).result()
+                    .get(ANSWER_SECONDS, TimeUnit.SECONDS);
+        } catch (final InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("the rename was interrupted", interrupted);
+        } catch (final ExecutionException failure) {
+            if (failure.getCause() instanceof final RpcException refused) {
+                return new Renaming(refused.error().message().replace(this.folder, ""), Map.of());
+            }
+            throw new AssertionError("the rename failed", failure);
+        } catch (final TimeoutException late) {
+            throw new AssertionError("the rename took too long", late);
+        }
+        final Map<String, List<JsonObject>> edits = new TreeMap<>();
+        if (answer instanceof final JsonObject changes) {
+            for (final JsonObject document : objects(changes, "documentChanges")) {
+                final JsonObject named = JsonFields.requireObject(
+                        JsonFields.require(document, "textDocument", JsonCodecs.RAW));
+                edits.put(JsonFields.require(named, "uri", JsonCodecs.STRING).replace(this.folder, ""),
+                        objects(document, "edits"));
+            }
+        }
+        return new Renaming(null, edits);
     }
 
     /**
@@ -406,17 +458,29 @@ final class EditorServer implements AutoCloseable {
             final List<JsonObject> documents = objects(JsonFields.requireObject(
                     JsonFields.require(sent, "edit", JsonCodecs.RAW)), "documentChanges");
             assertThat(documents).hasSize(1);
-            final List<JsonObject> edits = new ArrayList<>(objects(documents.getFirst(), "edits"));
+            return new Action(JsonFields.require(sent, "title", JsonCodecs.STRING),
+                    Boolean.TRUE.equals(JsonFields.find(sent, "isPreferred", JsonCodecs.BOOLEAN)),
+                    Message.list((JsonArray) JsonFields.require(sent, "diagnostics", JsonCodecs.RAW)),
+                    apply(text, objects(documents.getFirst(), "edits")));
+        }
+
+        /**
+         * Applies edits, character by character as they are sent.
+         *
+         * @param text the text of the file
+         * @param sent the edits
+         * @return the changed text
+         */
+        @NotNull
+        private static String apply(@NotNull final String text, @NotNull final List<JsonObject> sent) {
+            final List<JsonObject> edits = new ArrayList<>(sent);
             edits.sort(Comparator.comparingInt((JsonObject edit) -> offset(text, edit, "start")).reversed());
             final StringBuilder changed = new StringBuilder(text);
             for (final JsonObject edit : edits) {
                 changed.replace(offset(text, edit, "start"), offset(text, edit, "end"),
                         JsonFields.require(edit, "newText", JsonCodecs.STRING));
             }
-            return new Action(JsonFields.require(sent, "title", JsonCodecs.STRING),
-                    Boolean.TRUE.equals(JsonFields.find(sent, "isPreferred", JsonCodecs.BOOLEAN)),
-                    Message.list((JsonArray) JsonFields.require(sent, "diagnostics", JsonCodecs.RAW)),
-                    changed.toString());
+            return changed.toString();
         }
 
         /**
@@ -436,6 +500,66 @@ final class EditorServer implements AutoCloseable {
                 start = text.indexOf('\n', start) + 1;
             }
             return start + JsonFields.require(position, "character", JsonCodecs.INT);
+        }
+    }
+
+    /**
+     * The answer to a rename.
+     *
+     * @param refusal the message of a refusal, or {@code null} when the server sent changes
+     * @param edits the changes by file, relative to the folder with slashes
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Renaming(@Nullable String refusal, @NotNull Map<String, List<JsonObject>> edits) {
+
+        /**
+         * Applies the changes.
+         *
+         * @param texts the texts by file
+         * @return every text by file, the changed ones changed
+         * @throws NullPointerException if {@code texts} is {@code null} or lacks a changed file
+         */
+        @NotNull
+        Map<String, String> applied(@NotNull final Map<String, String> texts) {
+            final Map<String, String> changed = new TreeMap<>(texts);
+            this.edits.forEach((file, sent) -> changed.put(file, Action.apply(
+                    Objects.requireNonNull(texts.get(file), file), sent)));
+            return changed;
+        }
+
+        /**
+         * Renders the answer.
+         *
+         * @return {@code refused: } and the message, or a line per file and one per change below it, one-based
+         */
+        @NotNull
+        String render() {
+            if (this.refusal != null) {
+                return "refused: " + this.refusal + '\n';
+            }
+            final StringBuilder text = new StringBuilder();
+            this.edits.forEach((file, sent) -> {
+                text.append('[').append(file).append("]\n");
+                sent.stream().sorted(Comparator.comparingInt((JsonObject edit) -> start(edit, "line"))
+                        .thenComparingInt(edit -> start(edit, "character"))).forEach(edit ->
+                        text.append("  ").append(range(edit)).append(" \"")
+                                .append(JsonFields.require(edit, "newText", JsonCodecs.STRING)).append("\"\n"));
+            });
+            return text.toString();
+        }
+
+        /**
+         * Reads a number of the start of a change.
+         *
+         * @param edit the change
+         * @param member {@code line} or {@code character}
+         * @return the number
+         */
+        private static int start(@NotNull final JsonObject edit, @NotNull final String member) {
+            return JsonFields.require(JsonFields.requireObject(JsonFields.require(JsonFields.requireObject(
+                    JsonFields.require(edit, "range", JsonCodecs.RAW)), "start", JsonCodecs.RAW)), member,
+                    JsonCodecs.INT);
         }
     }
 }
