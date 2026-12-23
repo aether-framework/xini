@@ -17,13 +17,25 @@
 package de.splatgames.aether.xini.lsp.completion;
 
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
+import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Names of sections.
+ *
+ * <p>A section that no header names, because only a deeper one is written, is offered too. A section that a file
+ * declares and one that an included file declares stand in one list, sorted by name.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -38,15 +50,74 @@ final class SectionItems {
     }
 
     /**
-     * Lists what may stand at the caret.
+     * Lists the sections below the part of the path that stands before the caret.
      *
      * @param at the caret
-     * @param caret what stands around the caret
-     * @return the items in their order, none so far
+     * @param caret the part of a section's path
+     * @return the items by name; only the next part of each path when more of a path follows the caret
      */
     @NotNull
     static @Unmodifiable List<CompletionItem> items(@NotNull final LoadedCaret at,
                                                     @NotNull final CaretContext.SectionName caret) {
-        return List.of();
+        final int depth = caret.parent().length() + (isFollowed(at, caret) ? 1 : XiniPath.MAX_LENGTH);
+        final Map<String, String> names = new TreeMap<>(ItemData.BY_NAME);
+        for (final SectionDeclaration section : at.own(XiniModelQueries.FILE_ENTRIES).sections()) {
+            if (caret.header() < section.span().start() || caret.header() >= section.span().end()) {
+                add(section.path(), caret.parent(), depth, "", names);
+            }
+        }
+        final IncludedFiles included = IncludedFiles.of(at);
+        for (final FileEntries file : included.files()) {
+            at.context().cancellation().checkCancelled();
+            final String place = ItemTexts.in(file.file().resource()).strip();
+            for (final SectionDeclaration section : file.sections()) {
+                if (!included.isSealed(section.path())) {
+                    add(section.path(), caret.parent(), depth, place, names);
+                }
+            }
+        }
+        final List<CompletionItem> items = new ArrayList<>(names.size());
+        for (final Map.Entry<String, String> name : names.entrySet()) {
+            final CompletionItem item = CompletionItem.of(name.getKey(), CompletionKind.MODULE);
+            items.add(name.getValue().isEmpty() ? item : item.withDetail(name.getValue()));
+        }
+        return List.copyOf(items);
+    }
+
+    /**
+     * Adds a section and the sections above it that lie below a path.
+     *
+     * @param section the path of the section
+     * @param parent the path that the sections lie below
+     * @param depth the greatest length of a path to add
+     * @param place the file that declares the section, empty for the file of the caret
+     * @param names receives the relative paths with their files; a path that is there keeps a file that it has
+     */
+    private static void add(@NotNull final XiniPath section, @NotNull final XiniPath parent, final int depth,
+                            @NotNull final String place, @NotNull final Map<String, String> names) {
+        if (section.length() <= parent.length() || !section.startsWith(parent)) {
+            return;
+        }
+        for (XiniPath path = section; path.length() > parent.length(); path = path.parent()) {
+            if (path.length() <= depth) {
+                names.putIfAbsent(path.relativeTo(parent).toString(), path.length() == section.length() ? place : "");
+            }
+        }
+    }
+
+    /**
+     * Reports whether a dot follows the part of the path at the caret.
+     *
+     * @param at the caret
+     * @param caret the part of the path
+     * @return whether more of the path is written
+     */
+    private static boolean isFollowed(@NotNull final LoadedCaret at, @NotNull final CaretContext.SectionName caret) {
+        final String text = at.document().text();
+        int next = caret.word().end();
+        while (next < text.length() && (text.charAt(next) == ' ' || text.charAt(next) == '\t')) {
+            next++;
+        }
+        return next < text.length() && text.charAt(next) == '.';
     }
 }

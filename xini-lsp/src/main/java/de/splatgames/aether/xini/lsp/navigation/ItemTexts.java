@@ -21,11 +21,20 @@ import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
+import de.splatgames.aether.xini.model.entry.DeclaredType;
+import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.header.ScriptMode;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.model.type.XiniType;
+import de.splatgames.aether.xini.model.type.XiniValueKind;
+import de.splatgames.aether.xini.model.value.UnitLiterals;
+import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
@@ -36,8 +45,14 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.StringJoiner;
+import java.util.regex.Pattern;
 
 /**
  * Texts of the items that completion offers, in the words of the hover.
@@ -50,6 +65,12 @@ import java.util.Objects;
  */
 @ApiStatus.Internal
 public final class ItemTexts {
+
+    /**
+     * Blanks and line breaks inside a type that is written over several lines.
+     */
+    @NotNull
+    private static final Pattern BREAKS = Pattern.compile("\\s+");
 
     /**
      * Prevents construction of the namespace.
@@ -164,6 +185,69 @@ public final class ItemTexts {
     }
 
     /**
+     * Says what a key holds.
+     *
+     * @param load the load that read the files
+     * @param key the declaration of the key
+     * @param typed the declaration that writes the type of the key, or {@code key} when none does
+     * @return the text, such as {@code secret string}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public static String key(@NotNull final XiniEditorLoad load, @NotNull final Declaration key,
+                             @NotNull final Declaration typed) {
+        Objects.requireNonNull(key, "key");
+        final XiniDocument document = Objects.requireNonNull(load, "load").graph().find(
+                Objects.requireNonNull(typed, "typed").resource());
+        final StringJoiner result = new StringJoiner(" ");
+        if (key.isSecret()) {
+            result.add(XiniModifier.SECRET.keyword());
+        }
+        if (key.value() == null && key.modifiers().contains(XiniModifier.REQUIRED)) {
+            result.add(XiniModifier.REQUIRED.keyword());
+        }
+        final String type = document == null ? null : HoverText.type(typed, document.text(), document.level());
+        if (type != null) {
+            result.add(BREAKS.matcher(type).replaceAll(" "));
+        } else if (key.value() instanceof XiniValue.Script) {
+            result.add("script");
+        }
+        return result.toString();
+    }
+
+    /**
+     * Lists the units that the value of a key accepts.
+     *
+     * @param load the load that read the file
+     * @param key the declaration of the key
+     * @return what each unit is worth by the name of the unit, such as {@code 60 s} for {@code min}, or an empty text
+     *         when that is not known; the units of a quantity type in the order of their declaration, those of a
+     *         built-in type from the largest to the smallest, and nothing for a type without units
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public static @Unmodifiable Map<String, String> units(@NotNull final XiniEditorLoad load,
+                                                          @NotNull final Declaration key) {
+        final DeclaredType declared = QuantitySites.declaredType(load, key);
+        final Map<String, String> units = new LinkedHashMap<>();
+        final QuantityDeclaration quantity = declared.quantity();
+        final XiniType builtIn = QuantitySites.builtIn(declared.type());
+        if (quantity != null && declared.type() != null
+                && declared.type().nonOptional().kind() == XiniValueKind.QUANTITY) {
+            final String base = HoverText.baseUnit(quantity);
+            for (final QuantityDeclaration.UnitSite unit : quantity.units()) {
+                units.putIfAbsent(unit.name(), Objects.requireNonNullElse(HoverText.worth(unit, base), ""));
+            }
+        } else if (builtIn != null) {
+            final UnitLiterals literals = UnitLiterals.of(builtIn);
+            for (final String unit : literals.units()) {
+                units.put(unit, Objects.requireNonNullElse(HoverText.worth(literals, unit), "1 " + unit));
+            }
+        }
+        return Collections.unmodifiableMap(units);
+    }
+
+    /**
      * Says where a file defines a symbol.
      *
      * @param file the file
@@ -219,6 +303,36 @@ public final class ItemTexts {
                 Objects.requireNonNull(name, "name"));
         final String hover = declaration == null ? null : NavigationLoad.libraryHover(declaration, 0);
         return hover == null ? null : Markup.markdown(hover);
+    }
+
+    /**
+     * Builds the documentation of a key that a file declares, as its hover shows it.
+     *
+     * @param context the context of the request
+     * @param file the declaring file
+     * @param path the path of the key
+     * @return the documentation, or {@code null} when the load no longer has the key
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static Markup keyDocumentation(@NotNull final FeatureContext context, @NotNull final ResourceId file,
+                                          @NotNull final XiniPath path) {
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(path, "path");
+        try (NavigationLoad load = NavigationLoad.open(context)) {
+            if (load == null || load.load().graph().find(file) == null) {
+                return null;
+            }
+            final FileEntries entries = load.load().evaluator().get(XiniModelQueries.FILE_ENTRIES,
+                    new FileKey(load.load().key(), file));
+            for (final Declaration declaration : entries.writtenKeys()) {
+                if (declaration.path().equals(path)) {
+                    return XiniHover.key(load, declaration);
+                }
+            }
+            return null;
+        }
     }
 
     /**

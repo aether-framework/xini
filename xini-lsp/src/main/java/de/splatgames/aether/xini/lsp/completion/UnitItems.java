@@ -17,10 +17,16 @@
 package de.splatgames.aether.xini.lsp.completion;
 
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
+import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Units of the type of a value.
@@ -38,15 +44,25 @@ final class UnitItems {
     }
 
     /**
-     * Lists what may stand at the caret.
+     * Lists the units that the type of the caret's key has.
      *
      * @param at the caret
-     * @param caret what stands around the caret
-     * @return the items in their order, none so far
+     * @param caret the unit behind a number
+     * @return the items in the order of the type, empty for a key whose declared type has no units
      */
     @NotNull
     static @Unmodifiable List<CompletionItem> items(@NotNull final LoadedCaret at,
                                                     @NotNull final CaretContext.UnitName caret) {
+        for (final Declaration key : at.own(XiniModelQueries.FILE_ENTRIES).writtenKeys()) {
+            if (caret.entry().range().contains(key.keySpan().start())) {
+                final List<CompletionItem> items = new ArrayList<>();
+                for (final Map.Entry<String, String> unit : ItemTexts.units(at.load(), key).entrySet()) {
+                    final CompletionItem item = CompletionItem.of(unit.getKey(), CompletionKind.UNIT);
+                    items.add(unit.getValue().isEmpty() ? item : item.withDetail(unit.getValue()));
+                }
+                return List.copyOf(items);
+            }
+        }
         return List.of();
     }
 }

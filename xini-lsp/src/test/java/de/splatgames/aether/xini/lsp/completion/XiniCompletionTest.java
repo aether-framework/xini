@@ -55,7 +55,7 @@ final class XiniCompletionTest {
     /**
      * Open document of the fixtures.
      */
-    private static final String ROOT = "file:///w/a.xini";
+    static final String ROOT = "file:///w/a.xini";
 
     /**
      * The mark of the caret.
@@ -399,7 +399,7 @@ final class XiniCompletionTest {
      * @return the text of its documentation, empty without one
      */
     @NotNull
-    private static String documentation(@NotNull final XiniAnalysis fixture, @NotNull final String data) {
+    static String documentation(@NotNull final XiniAnalysis fixture, @NotNull final String data) {
         final CompletionDetails details = fixture.analysis().resolveCompletion(fixture.file(), data,
                 Cancellation.none());
         return details == null || details.documentation() == null ? "" : details.documentation().value();
@@ -413,7 +413,7 @@ final class XiniCompletionTest {
      * @return the item
      */
     @NotNull
-    private static CompletionItem item(@NotNull final CompletionList list, @NotNull final String label) {
+    static CompletionItem item(@NotNull final CompletionList list, @NotNull final String label) {
         return list.items().stream().filter(item -> item.label().equals(label)).findFirst()
                 .orElseThrow(() -> new AssertionError("no item " + label));
     }
@@ -425,7 +425,7 @@ final class XiniCompletionTest {
      * @return the labels in the order of the answer
      */
     @NotNull
-    private static List<String> labels(@NotNull final String marked) {
+    static List<String> labels(@NotNull final String marked) {
         return labels(ROOT, marked, new MapFileLoader());
     }
 
@@ -438,8 +438,8 @@ final class XiniCompletionTest {
      * @return the labels in the order of the answer
      */
     @NotNull
-    private static List<String> labels(@NotNull final String uri, @NotNull final String marked,
-                                       @NotNull final FileLoader disk) {
+    static List<String> labels(@NotNull final String uri, @NotNull final String marked,
+                               @NotNull final FileLoader disk) {
         return complete(uri, marked, disk).items().stream().map(CompletionItem::label).toList();
     }
 
@@ -450,7 +450,7 @@ final class XiniCompletionTest {
      * @return the answer
      */
     @NotNull
-    private static CompletionList complete(@NotNull final String marked) {
+    static CompletionList complete(@NotNull final String marked) {
         return complete(ROOT, marked, new MapFileLoader());
     }
 
@@ -463,8 +463,8 @@ final class XiniCompletionTest {
      * @return the answer
      */
     @NotNull
-    private static CompletionList complete(@NotNull final String uri, @NotNull final String marked,
-                                           @NotNull final FileLoader disk) {
+    static CompletionList complete(@NotNull final String uri, @NotNull final String marked,
+                                   @NotNull final FileLoader disk) {
         final int offset = marked.indexOf(CARET);
         final String text = marked.substring(0, offset) + marked.substring(offset + CARET.length());
         try (XiniAnalysis fixture = XiniAnalysis.open(uri, text, XiniLanguageFeatures.create(), disk)) {
@@ -480,7 +480,7 @@ final class XiniCompletionTest {
      * @return the answer
      */
     @NotNull
-    private static CompletionList complete(@NotNull final XiniAnalysis fixture, final int offset) {
+    static CompletionList complete(@NotNull final XiniAnalysis fixture, final int offset) {
         return fixture.analysis().completion(new FilePosition(fixture.file(), offset), CompletionTrigger.invoked(),
                 Cancellation.none());
     }

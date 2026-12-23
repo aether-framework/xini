@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.Objects;
 
 /**
@@ -34,6 +35,13 @@ import java.util.Objects;
  * @since 0.2.0
  */
 record ItemData(@NotNull Kind kind, @Nullable ResourceId file, @NotNull String name) {
+
+    /**
+     * Order of names in a list: ignoring case, then exactly.
+     */
+    @NotNull
+    static final Comparator<String> BY_NAME =
+            String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder());
 
     /**
      * Rejects a missing component.
