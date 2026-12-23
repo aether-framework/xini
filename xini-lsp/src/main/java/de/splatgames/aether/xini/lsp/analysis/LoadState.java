@@ -28,12 +28,13 @@ import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceSnapshot;
-import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.lsp.internal.RecentParses;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.KnownDocuments;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.source.FileRead;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
@@ -187,7 +188,7 @@ final class LoadState {
                 .build();
         this.engine.update(inputs -> {
             inputs.set(XiniModelQueries.LOAD_OPTIONS, this.key, options);
-            inputs.set(XiniModelQueries.KNOWN_DOCUMENTS, this.key, KnownDocuments.create());
+            inputs.set(XiniModelQueries.KNOWN_DOCUMENTS, this.key, KnownDocuments.create(RecentParses::find));
         });
         this.snapshot = this.engine.snapshot(context.cancellation());
     }

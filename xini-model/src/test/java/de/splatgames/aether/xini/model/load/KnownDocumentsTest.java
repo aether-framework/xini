@@ -25,7 +25,9 @@ import de.splatgames.aether.nodes.source.resource.ResourceResolvers;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -116,6 +118,35 @@ final class KnownDocumentsTest {
         assertThat(known).hasToString("KnownDocuments[0]");
         assertThat(known.find(image(FILE, "k = 1\n"), unit("k = 1\n", SourceMap.create()), OPTIONS))
                 .isNull();
+    }
+
+    @Test
+    @DisplayName("a parse of the host stands in for a parse of the same text, level and grammar only")
+    void parseOfTheHost() {
+        final String text = "k = \"a\n";
+        final SourceMap host = SourceMap.create();
+        host.addRoot(SourceText.of("first", "x"));
+        final SourceUnit opened = host.addRoot(SourceText.of("other name", text));
+        final SourceUnit unit = unit(text, SourceMap.create());
+        final XiniFileImage image = image(FILE, text);
+        final XiniParse parse = XiniLanguage.xini().parse(opened);
+        final KnownDocuments known = KnownDocuments.create(ignored -> parse);
+
+        final XiniDocument found = known.find(image, unit, OPTIONS);
+        final XiniDocument parsed = XiniDocument.parse(image, unit, OPTIONS, Cancellation.NONE);
+        assertThat(found).isNotNull().isEqualTo(parsed);
+        assertThat(found.syntax().green()).isSameAs(parse.tree().green());
+        assertThat(found.syntax().unit()).isEqualTo(unit.id());
+        assertThat(found.diagnostics()).isNotEmpty().isEqualTo(parsed.diagnostics());
+        assertAll(
+                () -> assertThat(known.find(image(FILE, "k = 2\n"), unit("k = 2\n", SourceMap.create()),
+                        OPTIONS)).isNull(),
+                () -> assertThat(known.find(image, unit, OPTIONS.withForcedLevel(XiniLevel.INI))).isNull(),
+                () -> assertThat(known.find(image, unit, OPTIONS.withSyntaxLimits(
+                        OPTIONS.syntaxLimits().withMaxTokens(9)))).isNull(),
+                () -> assertThat(KnownDocuments.create(ignored -> XiniLanguage.library().parse(opened))
+                        .find(image, unit, OPTIONS)).isNull(),
+                () -> assertThat(KnownDocuments.create(ignored -> null).find(image, unit, OPTIONS)).isNull());
     }
 
     /**

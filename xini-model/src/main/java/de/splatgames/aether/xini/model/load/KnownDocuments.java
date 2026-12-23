@@ -18,7 +18,9 @@ package de.splatgames.aether.xini.model.load;
 
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.syntax.XiniParse;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Keeps the parsed documents of the last source graph of a load, so that the next graph parses only what changed.
@@ -52,10 +55,18 @@ public final class KnownDocuments {
     private volatile Map<ResourceId, XiniDocument> documents = Map.of();
 
     /**
-     * Creates an empty collection.
+     * Gives the parse of a text that the host has at hand.
      */
-    private KnownDocuments() {
-        // the documents come with the first graph
+    @NotNull
+    private final Function<? super SourceText, @Nullable XiniParse> parses;
+
+    /**
+     * Creates an empty collection.
+     *
+     * @param parses gives the parse of a text that the host has at hand
+     */
+    private KnownDocuments(@NotNull final Function<? super SourceText, @Nullable XiniParse> parses) {
+        this.parses = parses;
     }
 
     /**
@@ -65,7 +76,21 @@ public final class KnownDocuments {
      */
     @NotNull
     public static KnownDocuments create() {
-        return new KnownDocuments();
+        return create(ignored -> null);
+    }
+
+    /**
+     * Creates a collection without documents for a host that also parses files itself.
+     *
+     * <p>A parse that the host gives is used only when it has the text, the level and the grammar of the file.
+     *
+     * @param parses gives the parse of a text, or {@code null} when the host has none; it may be called by any thread
+     * @return a new collection for one load
+     * @throws NullPointerException if {@code parses} is {@code null}
+     */
+    @NotNull
+    public static KnownDocuments create(@NotNull final Function<? super SourceText, @Nullable XiniParse> parses) {
+        return new KnownDocuments(Objects.requireNonNull(parses, "parses"));
     }
 
     /**
@@ -85,7 +110,11 @@ public final class KnownDocuments {
         Objects.requireNonNull(unit, "unit");
         Objects.requireNonNull(options, "options");
         final XiniDocument known = this.documents.get(image.resource());
-        return known != null && known.isParseOf(image, unit, options) ? known.rebased(unit) : null;
+        if (known != null && known.isParseOf(image, unit, options)) {
+            return known.rebased(unit);
+        }
+        final XiniParse parse = this.parses.apply(image.text());
+        return parse == null ? null : XiniDocument.ofParse(image, unit, options, parse);
     }
 
     /**

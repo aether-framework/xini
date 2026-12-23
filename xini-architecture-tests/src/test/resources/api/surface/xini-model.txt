@@ -726,6 +726,7 @@ experimental public enum de.splatgames.aether.xini.model.load.IncludePathCheck$R
 
 experimental public final class de.splatgames.aether.xini.model.load.KnownDocuments @ApiStatus.Experimental
     public static method create(): KnownDocuments
+    public static method create(java.util.function.Function<? super de.splatgames.aether.nodes.source.text.SourceText, de.splatgames.aether.xini.syntax.XiniParse>): KnownDocuments
     public method find(de.splatgames.aether.xini.model.source.XiniFileImage, de.splatgames.aether.nodes.source.SourceUnit, XiniLoadOptions): @Nullable XiniDocument @ApiStatus.Internal
     public method replace(java.util.List<XiniDocument>): void @ApiStatus.Internal
     public method toString(): java.lang.String

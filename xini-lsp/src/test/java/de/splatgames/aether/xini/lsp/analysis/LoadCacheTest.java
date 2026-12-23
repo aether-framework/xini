@@ -25,13 +25,14 @@ import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.green.GreenNode;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.diagnostic.XiniOverrideCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
@@ -127,6 +128,27 @@ final class LoadCacheTest {
             request(open);
         }
         assertThat(kept).containsExactly(true, true, false, false, true);
+    }
+
+    /**
+     * Verifies that a load takes the tree of the open document instead of parsing the text again.
+     */
+    @Test
+    @DisplayName("the document of a load shares its nodes with the tree of the editor, before and after an edit")
+    void oneParse() {
+        final List<Boolean> shared = new ArrayList<>();
+        final LanguageFeatures probing = probing(context -> {
+            final GreenNode opened = context.syntax().tree().green();
+            try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
+                shared.add(load.graph().documents().getFirst().syntax().green() == opened);
+            }
+        });
+        try (XiniAnalysis open = XiniAnalysis.open("file:///w/parse.xini", TEXT, probing)) {
+            request(open);
+            open.update(TEXT + "b = \"open\n", List.of());
+            request(open);
+        }
+        assertThat(shared).containsExactly(true, true);
     }
 
     /**

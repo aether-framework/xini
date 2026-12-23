@@ -248,6 +248,32 @@ public final class XiniDocument {
     }
 
     /**
+     * Builds the document of a loaded image from a parse of its text.
+     *
+     * @param image image to load
+     * @param unit source unit whose text equals the image text
+     * @param options options of the load
+     * @param parse parse of the same text, of any unit
+     * @return the document that {@link #parse(XiniFileImage, SourceUnit, XiniLoadOptions, Cancellation)} gives, or
+     *         {@code null} when the parse is one of another text, level or grammar
+     */
+    @Nullable
+    static XiniDocument ofParse(@NotNull final XiniFileImage image, @NotNull final SourceUnit unit,
+                                @NotNull final XiniLoadOptions options, @NotNull final XiniParse parse) {
+        if (!unit.text().equals(image.text()) || !parse.isParseOf(image.text())) {
+            return null;
+        }
+        final LevelDetection detection = XiniLanguage.detectLevel(
+                image.text(), options.forcedLevel(), image.text().name());
+        final XiniParseOptions parseOptions = languageOptions(
+                detection, options.profile(), options.syntaxLimits());
+        // one language object stands for one grammar, which the options of a library file do not tell
+        return parse.language() != languageFor(detection.level(), parseOptions) ? null
+                : new XiniDocument(image, detection, unit, parseOptions, options.profile(),
+                        options.iniSectionSeparator(), options.isMarkerRequired(), false, parse.withUnit(unit));
+    }
+
+    /**
      * Reports whether parsing a loaded image would give this document again.
      *
      * @param candidate image to parse

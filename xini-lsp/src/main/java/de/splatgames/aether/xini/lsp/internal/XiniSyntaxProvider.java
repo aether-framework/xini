@@ -140,6 +140,7 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
                 : detection.level() == XiniLevel.INI ? this.ini
                 : this.xini.options().forVersion(detection).docComments() ? this.xiniDocs : this.xini;
         final XiniParse result = language.parse(unit, cancellation);
+        RecentParses.add(result);
         if (!this.reportDiagnostics) {
             return new ParsedFile(text, result.tree());
         }
