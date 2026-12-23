@@ -210,7 +210,8 @@ public final class XiniScriptQueries {
      *
      * <p>The one body around the caret is completed where the expression is unfinished and checked again. The query
      * runs no script and reports nothing. It answers {@link CaretTypes#NONE} outside a body, for a file whose script is
-     * not analysed and for a declaration that is not the accepted one of its name.
+     * not analysed and for a declaration that is not the accepted one of its name. Like every query, it keeps the
+     * answer for each asked offset as long as its evaluator lives.
      *
      * @since 0.2.0
      */

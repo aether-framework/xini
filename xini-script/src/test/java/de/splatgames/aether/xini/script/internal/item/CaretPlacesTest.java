@@ -39,6 +39,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -219,5 +220,34 @@ class CaretPlacesTest {
 
         assertThatThrownBy(() -> load.evaluator().get(XiniScriptQueries.CARET_TYPES, key))
                 .isInstanceOf(CancelledException.class);
+    }
+
+    @Test
+    @DisplayName("a question cancelled at any point is answered in full when it is asked again")
+    void cancelledHalfway() {
+        final String text = "#xini 1\n#scripts allow\nk = 1\nscript { fn g(n: int) -> int = n }\n"
+                + "v = ${ let a = root.k; g(a) + g(a. }\n";
+        final int caret = text.indexOf("a. }") + 2;
+        final KeyLoads clean = KeyLoads.files("root.xini", text);
+        final List<String> diagnostics = clean.checked();
+        final CaretTypes expected = ask(clean, caret);
+        assertThat(expected).isNotEqualTo(CaretTypes.NONE);
+
+        boolean cancelled = true;
+        for (int checks = 0; cancelled && checks < 10_000; checks++) {
+            final AtomicInteger left = new AtomicInteger(Integer.MAX_VALUE);
+            final KeyLoads loads = KeyLoads.of(ScriptLoads.files(Map.of("root.xini", text), "root.xini",
+                    XiniSymbols.platform(), () -> left.getAndDecrement() <= 0));
+            left.set(checks);
+            try {
+                assertThat(ask(loads, caret)).as("after %d checks", checks).isEqualTo(expected);
+                cancelled = false;
+            } catch (final CancelledException exception) {
+                left.set(Integer.MAX_VALUE);
+                assertThat(ask(loads, caret)).as("asked again after %d checks", checks).isEqualTo(expected);
+                assertThat(loads.checked()).isEqualTo(diagnostics);
+            }
+        }
+        assertThat(cancelled).isFalse();
     }
 }
