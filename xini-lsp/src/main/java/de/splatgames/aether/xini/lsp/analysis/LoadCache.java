@@ -147,6 +147,7 @@ final class LoadCache {
      *
      * @param root the path of the root file
      * @param assumed whether every file is read as if it ran its scripts
+     * @author Erik Pförtner
      * @since 0.2.0
      */
     private record View(@NotNull VfsPath root, boolean assumed) {

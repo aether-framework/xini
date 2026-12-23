@@ -118,6 +118,8 @@ final class ScriptHelpWithoutRequestTest {
      * @param signatures the signature help as text
      * @param hover the hover as text
      * @param targets how many places the definition has
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
     private record Answers(@NotNull List<String> items, @NotNull String signatures, @NotNull String hover,
                            @NotNull String targets) {

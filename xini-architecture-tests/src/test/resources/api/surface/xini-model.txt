@@ -1098,6 +1098,7 @@ experimental public final class de.splatgames.aether.xini.model.query.XiniModelQ
     public static final field OPEN_PERMITS: de.splatgames.aether.nodes.pipeline.query.QueryDef<OpenPermit, java.lang.Boolean>
     public static final field OVERRIDE_OUTLOOK: de.splatgames.aether.nodes.pipeline.query.QueryDef<OverrideProbe, OverrideOutlook>
     public static final field QUANTITY_TYPES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.type.QuantityTypes>
+    public static final field SCRIPTS_ASSUMED: de.splatgames.aether.nodes.pipeline.query.InputDef<LoadKey, java.lang.Boolean> @ApiStatus.Internal
     public static final field SCRIPT_MODE: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.header.EffectiveScriptMode>
     public static final field SNAPSHOT: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.XiniResolvedSnapshot>
     public static final field SOURCE_GRAPH: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.load.XiniSourceGraph>
