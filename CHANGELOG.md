@@ -39,9 +39,8 @@ change what is marked experimental; each such change is listed here with the ste
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
 - In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
   `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
-  rendered view for both. A documentation that repeats the value of a `secret` key, in whatever spelling, is hidden and
-  the hover says so; the editor knows the secrets of the files of the loaded files only. Only web and mail addresses
-  become links, and an image is shown as a link.
+  rendered view for both. Only web and mail addresses become links, and an image is shown
+  as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
@@ -49,8 +48,8 @@ change what is marked experimental; each such change is listed here with the ste
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
   `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
 - Symbols answer wherever conditions and values read them, such as `FAST` in `#ifdef FAST` or `${FAST}`: hovering shows
-  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. The value of a
-  symbol that the host sets is never shown, and no value is shown where it may be a secret.
+  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. For a
+  symbol that the host sets, hovering shows its value and says so.
 - More places explain themselves on hover: the words `#xini`, `#scripts` with the effective mode, `#define` and
   `override` with the definition it overrides, also before a function or a section, the other directive words, `@allow` with what it silences, the wildcard `_`, and built-in units with
   their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
@@ -143,7 +142,8 @@ change what is marked experimental; each such change is listed here with the ste
   the extra warning about an unused variable is gone.
   - A key written without its section, such as `slots * 4`, gets the help to write `self.slots` or `root.slots`.
   - `null` and `nil` get the help that the empty value is `None`.
-  - A script that is `secret` or reads a `secret` key gets none of these helps.
+  - In the library and on the command line, a script that is `secret` or reads a `secret` key gets none of these helps.
+    The editor shows them.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.
@@ -176,6 +176,12 @@ change what is marked experimental; each such change is listed here with the ste
 ### 🔄 Changed
 
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
+- A report with shortened messages, which you get for a failed load of a file that may contain a `secret`, ends with a
+  note that says so and points to the editor. The output of `--diagnostic-format short` has no notes, so it has not
+  this one either.
+- The language server shows every diagnostic in full, also in a file that may contain a `secret`. Its log holds no value
+  of the file.
+- More spellings of the word `secret` count for shortened messages, so a report can be shorter than before.
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you
   install the new one.

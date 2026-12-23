@@ -116,12 +116,6 @@ final class DirectiveSites {
     private final XiniSymbols host;
 
     /**
-     * Masked ranges of the file.
-     */
-    @NotNull
-    private final SecretView secrets;
-
-    /**
      * Request cancellation.
      */
     @NotNull
@@ -163,17 +157,15 @@ final class DirectiveSites {
      * @param unit the model unit of the file
      * @param active the branches that are taken and the symbols after all directives
      * @param host the symbols in front of the first directive
-     * @param secrets masked ranges of the file
      * @param cancellation request cancellation
      */
     private DirectiveSites(@NotNull final ResourceId file, @NotNull final SourceId unit,
                            @NotNull final ActiveItems active, @NotNull final XiniSymbols host,
-                           @NotNull final SecretView secrets, @NotNull final Cancellation cancellation) {
+                           @NotNull final Cancellation cancellation) {
         this.file = file;
         this.unit = unit;
         this.active = active;
         this.host = host;
-        this.secrets = secrets;
         this.cancellation = cancellation;
     }
 
@@ -184,7 +176,6 @@ final class DirectiveSites {
      * @param file a file the load read
      * @param document the parsed file
      * @param entries the entries of the file
-     * @param secrets masked ranges of the file
      * @param scripts the sites the checked script bodies of the file give; a value they claim is not a symbol
      * @param symbolReads the spans where a checked script body reads a symbol
      * @param cancellation request cancellation
@@ -196,13 +187,12 @@ final class DirectiveSites {
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                          @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final SecretView secrets, @NotNull final List<Site> scripts,
+                         @NotNull final List<Site> scripts,
                          @NotNull final List<Span> symbolReads, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
-        Objects.requireNonNull(secrets, "secrets");
         Objects.requireNonNull(scripts, "scripts");
         Objects.requireNonNull(symbolReads, "symbolReads");
         Objects.requireNonNull(cancellation, "cancellation");
@@ -213,8 +203,7 @@ final class DirectiveSites {
         final XiniSymbols host = Objects.requireNonNull(
                 load.evaluator().inputOrNull(XiniModelQueries.LOAD_OPTIONS, load.key()), "options").symbols()
                 .withMinor(Math.max(0, document.detection().markerMinor()));
-        final DirectiveSites sites = new DirectiveSites(file, document.unit().id(), active, host, secrets,
-                cancellation);
+        final DirectiveSites sites = new DirectiveSites(file, document.unit().id(), active, host, cancellation);
         for (final Diagnostic diagnostic : load.evaluator().accumulated(XiniModelQueries.ACTIVE_ITEMS,
                 new FileKey(load.key(), file), Accumulator.DIAGNOSTICS)) {
             final Span anchor = diagnostic.anchorSpan();
@@ -568,10 +557,8 @@ final class DirectiveSites {
             if (value == null) {
                 return this.site(use, Site.SymbolState.UNDEFINED, null, null);
             }
-            // What the host set is shown nowhere, as in the diagnostics and the audit.
-            return this.host.originOf(use.name()) == XiniSymbols.Origin.BUILT_IN
-                    ? this.site(use, Site.SymbolState.BUILT_IN, value, null)
-                    : this.site(use, Site.SymbolState.HOST, null, null);
+            return this.site(use, this.host.originOf(use.name()) == XiniSymbols.Origin.BUILT_IN
+                    ? Site.SymbolState.BUILT_IN : Site.SymbolState.HOST, value, null);
         }
         final Step step = before.getValue();
         if (step.written() == null) {
@@ -623,13 +610,12 @@ final class DirectiveSites {
     }
 
     /**
-     * Adds a site unless it touches a masked range.
+     * Adds a site unless it is empty.
      *
      * @param site the site
      */
     private void add(@NotNull final Site site) {
-        final Span span = site.span();
-        if (span.length() > 0 && !this.secrets.opaque(span.start(), span.end())) {
+        if (site.span().length() > 0) {
             this.found.add(site);
         }
     }

@@ -206,7 +206,7 @@ final class KeyOverridesRequestTest {
     }
 
     @Test
-    @DisplayName("a secret key gives its name and places and nothing of its value, open or closed")
+    @DisplayName("a secret key answers like any other key, open or closed, in a broken file too")
     void secrets() throws IOException {
         final String base = HEAD + "secret pw = \"" + MARKER + "\"\nx = 1\n";
         this.write("base.xini", base);
@@ -215,13 +215,15 @@ final class KeyOverridesRequestTest {
         try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
             client.open(this.uri("base.xini"), "xini", base);
             final String closed = Json.write(client.request(METHOD, this.params("base.xini")));
-            assertThat(this.ask(client, "base.xini")).containsExactly("complete", "pw 1:7-9 |  | top.xini 2:16-18");
+            assertThat(this.ask(client, "base.xini")).containsExactly("complete",
+                    "pw 1:7-9 |  | top.xini 2:16-18", "x 2:0-1 |  | broken.xini 2:0-1");
 
             client.open(this.uri("top.xini"), "xini", Files.readString(this.folder.resolve("top.xini")));
             client.open(this.uri("broken.xini"), "xini", Files.readString(this.folder.resolve("broken.xini")));
             final String open = Json.write(client.request(METHOD, this.params("base.xini")));
-            assertThat(open).isEqualTo(closed).doesNotContain(MARKER).doesNotContain("string");
-            assertThat(this.ask(client, "broken.xini")).containsExactly("complete");
+            assertThat(open).isEqualTo(closed);
+            assertThat(this.ask(client, "broken.xini")).containsExactly("complete",
+                    "x 2:0-1 | base.xini 2:0-1 | ");
         }
     }
 

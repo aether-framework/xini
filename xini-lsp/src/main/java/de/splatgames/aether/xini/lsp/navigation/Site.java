@@ -38,11 +38,10 @@ import java.util.Objects;
 /**
  * One named place in one file that a navigation request can start from.
  *
- * <p>A site's span is the model span of the name or value token, in the source unit of the file the model read. Sites
- * never start inside a masked secret range; the index that builds them drops those. The model's entries give the key,
- * value, section and include sites; the checked script bodies of the file give the reads and the item sites; quantity
- * declarations, type annotations and unit literals give the quantity and unit sites; directives, conditions and
- * attributes give the rest.
+ * <p>A site's span is the model span of the name or value token, in the source unit of the file the model read. The
+ * model's entries give the key, value, section and include sites; the checked script bodies of the file give the reads
+ * and the item sites; quantity declarations, type annotations and unit literals give the quantity and unit sites;
+ * directives, conditions and attributes give the rest.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -760,7 +759,7 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
      * @param name the name of the symbol, its parts joined by dots
      * @param state where the symbol comes from
      * @param type the keyword of the symbol's type, or {@code null} when it is not known
-     * @param value the value of the symbol, which a secret may use, or {@code null} when there is none
+     * @param value the value of the symbol, or {@code null} when there is none
      * @param define the span of the name in the {@code #define} in force, or {@code null} when no directive defines it
      * @param span the span of the name
      * @param file the file that reads the symbol
@@ -784,7 +783,7 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
         }
 
         /**
-         * Describes the site without the value, which a secret may use.
+         * Describes the site without the value, so that no log and no exception message holds it.
          *
          * @return the name, the state and the span
          */

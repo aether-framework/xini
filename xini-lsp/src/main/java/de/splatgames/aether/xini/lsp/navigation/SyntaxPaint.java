@@ -33,7 +33,6 @@ import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
-import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import de.splatgames.aether.xini.syntax.view.entry.TypeReferenceView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,15 +41,13 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Paints the syntactic highlight of a file and leaves every secret value out.
+ * Paints the syntactic highlight of a file.
  *
  * <p>The language server paints syntax itself instead of handing a classifier to the host, because a classifier sees
- * token kinds and not secrets: a recovered or valid value of a {@code secret} entry has the kinds of any other value.
- * A piece that overlaps a masked range gets no token, and no value piece gets one when every value of the file is
- * opaque. The kinds are those of the shared classifier; pieces are emitted before the semantic tokens so that a
- * semantic token wins an equal range. An attribute such as {@code @deprecated} is one {@code decorator}, its
- * {@code @} and its name alike, except in an inactive branch, where it has no token; any other {@code @}, as in a
- * binding pattern, is an operator.
+ * token kinds and not what stands around them, such as the annotation a name is part of. The kinds are those of the
+ * shared classifier; pieces are emitted before the semantic tokens so that a semantic token wins an equal range. An
+ * attribute such as {@code @deprecated} is one {@code decorator}, its {@code @} and its name alike, except in an
+ * inactive branch, where it has no token; any other {@code @}, as in a binding pattern, is an operator.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -72,12 +69,11 @@ final class SyntaxPaint {
     }
 
     /**
-     * Emits the classified pieces of a tree that touch a range and show no secret.
+     * Emits the classified pieces of a tree that touch a range.
      *
      * @param root the parsed syntax root
      * @param range the requested range, or {@code null} for the whole document
      * @param classifier the syntax classifier
-     * @param secrets the masked ranges of the file
      * @param names the meanings that the file gives to the type names of its keys
      * @param inactive the inactive branches of the document, ascending, in the coordinates of its text
      * @param docs whether the version of the file reads documentation comments; otherwise one in a script is painted
@@ -88,13 +84,11 @@ final class SyntaxPaint {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     static void paint(@NotNull final SyntaxNode root, @Nullable final TextRange range,
-                      @NotNull final TokenClassifier classifier, @NotNull final SecretView secrets,
-                      @NotNull final AnnotationNames names, @NotNull final List<TextRange> inactive,
-                      final boolean docs,
-                      @NotNull final HighlightSink sink, @NotNull final Cancellation cancellation) {
+                      @NotNull final TokenClassifier classifier, @NotNull final AnnotationNames names,
+                      @NotNull final List<TextRange> inactive, final boolean docs, @NotNull final HighlightSink sink,
+                      @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(classifier, "classifier");
-        Objects.requireNonNull(secrets, "secrets");
         Objects.requireNonNull(names, "names");
         Objects.requireNonNull(inactive, "inactive");
         Objects.requireNonNull(sink, "sink");
@@ -109,7 +103,7 @@ final class SyntaxPaint {
                     cancellation.checkCancelled();
                 }
                 final int end = position + trivia.text().length();
-                piece(position, end, trivia.kind(), range, classifier, secrets, docs, sink);
+                piece(position, end, trivia.kind(), range, classifier, docs, sink);
                 position = end;
             }
             final int tokenEnd = position + green.tokenText().length();
@@ -117,17 +111,17 @@ final class SyntaxPaint {
                 cancellation.checkCancelled();
             }
             if (builtInType(token, names) != null) {
-                builtIn(position, tokenEnd, range, secrets, sink);
+                builtIn(position, tokenEnd, range, sink);
             } else if (modulePart(token)) {
-                semantic(position, tokenEnd, XiniSemanticTokens.MODULE, 0, range, secrets, sink);
+                semantic(position, tokenEnd, XiniSemanticTokens.MODULE, 0, range, sink);
             } else if (attributePart(token)) {
                 if (!inside(inactive, position, tokenEnd)) {
-                    semantic(position, tokenEnd, HighlightKind.DECORATOR, 0, range, secrets, sink);
+                    semantic(position, tokenEnd, HighlightKind.DECORATOR, 0, range, sink);
                 }
             } else if (token.kind().equals(XiniKind.AT.kind())) {
-                semantic(position, tokenEnd, HighlightKind.OPERATOR, 0, range, secrets, sink);
+                semantic(position, tokenEnd, HighlightKind.OPERATOR, 0, range, sink);
             } else {
-                piece(position, tokenEnd, token.kind(), range, classifier, secrets, docs, sink);
+                piece(position, tokenEnd, token.kind(), range, classifier, docs, sink);
             }
             position = tokenEnd;
             for (final GreenTrivia trivia : green.trailingTrivia()) {
@@ -135,7 +129,7 @@ final class SyntaxPaint {
                     cancellation.checkCancelled();
                 }
                 final int end = position + trivia.text().length();
-                piece(position, end, trivia.kind(), range, classifier, secrets, docs, sink);
+                piece(position, end, trivia.kind(), range, classifier, docs, sink);
                 position = end;
             }
             token = token.nextToken();
@@ -203,17 +197,16 @@ final class SyntaxPaint {
     }
 
     /**
-     * Emits a built-in type name as a {@code type} of the default library when it is requested and shows no secret.
+     * Emits a built-in type name as a {@code type} of the default library when it is requested.
      *
      * @param start the piece start
      * @param end the piece end
      * @param range the request range, or {@code null}
-     * @param secrets the masked ranges of the file
      * @param sink the emission sink
      */
     private static void builtIn(final int start, final int end, @Nullable final TextRange range,
-                                @NotNull final SecretView secrets, @NotNull final HighlightSink sink) {
-        semantic(start, end, HighlightKind.TYPE, HighlightModifier.DEFAULT_LIBRARY.mask(), range, secrets, sink);
+                                @NotNull final HighlightSink sink) {
+        semantic(start, end, HighlightKind.TYPE, HighlightModifier.DEFAULT_LIBRARY.mask(), range, sink);
     }
 
     /**
@@ -286,60 +279,48 @@ final class SyntaxPaint {
     }
 
     /**
-     * Emits one token of a fixed kind unless it lies outside the range or in a masked range.
+     * Emits one token of a fixed kind unless it lies outside the range.
      *
      * @param start the start offset
      * @param end the end offset
      * @param kind the token kind
      * @param modifiers the modifier mask
      * @param range the requested range, or {@code null}
-     * @param secrets masked ranges of the document
      * @param sink the emission sink
      */
     private static void semantic(final int start, final int end, @NotNull final HighlightKind kind, final int modifiers,
-                                 @Nullable final TextRange range, @NotNull final SecretView secrets,
-                                 @NotNull final HighlightSink sink) {
-        if (start == end || range != null && (start >= range.end() || end <= range.start())
-                || secrets.opaque(start, end)) {
+                                 @Nullable final TextRange range, @NotNull final HighlightSink sink) {
+        if (start == end || range != null && (start >= range.end() || end <= range.start())) {
             return;
         }
         sink.token(start, end, kind, modifiers);
     }
 
     /**
-     * Emits one piece when it is classified, requested and shows no secret.
+     * Emits one piece when it is classified and requested.
      *
      * @param start the piece start
      * @param end the piece end
      * @param kind the token or trivia kind
      * @param range the request range, or {@code null}
      * @param classifier the syntax classifier
-     * @param secrets the masked ranges of the file
      * @param docs whether a documentation comment of a script is painted as one
      * @param sink the emission sink
      */
     private static void piece(final int start, final int end, @NotNull final SyntaxKind kind,
                               @Nullable final TextRange range, @NotNull final TokenClassifier classifier,
-                              @NotNull final SecretView secrets, final boolean docs,
-                              @NotNull final HighlightSink sink) {
+                              final boolean docs, @NotNull final HighlightSink sink) {
         if (start == end || range != null && (start >= range.end() || end <= range.start())) {
             return;
         }
         if (kind.equals(XiniKind.DOC_LINE.kind()) || kind.equals(XiniKind.INNER_DOC_LINE.kind())
                 || docs && kind.equals(XiniKind.DOC_COMMENT.kind())) {
-            semantic(start, end, HighlightKind.COMMENT, HighlightModifier.DOCUMENTATION.mask(), range, secrets, sink);
+            semantic(start, end, HighlightKind.COMMENT, HighlightModifier.DOCUMENTATION.mask(), range, sink);
             return;
         }
         final HighlightKind highlight = classifier.classify(kind);
-        if (highlight == null) {
-            return;
+        if (highlight != null) {
+            sink.token(start, end, highlight, 0);
         }
-        final boolean value = XiniKindSets.STRINGS.contains(kind) || XiniKindSets.NUMBER_LITERALS.contains(kind)
-                || kind.equals(XiniKind.BARE_VALUE.kind()) || kind.equals(XiniKind.TEMPLATE_START.kind())
-                || kind.equals(XiniKind.TEMPLATE_TEXT.kind()) || kind.equals(XiniKind.TEMPLATE_END.kind());
-        if (value ? secrets.valueOpaque(start, end) : secrets.opaque(start, end)) {
-            return;
-        }
-        sink.token(start, end, highlight, 0);
     }
 }

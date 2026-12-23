@@ -27,7 +27,6 @@ import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.text.TextRange;
-import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
@@ -291,7 +290,6 @@ final class ScriptNameSweepTest {
                 }
                 return;
             }
-            final List<TextRange> secrets = secretRanges(analysis, file);
             final Map<Integer, HighlightToken> tokens = new HashMap<>();
             for (final HighlightToken token : analysis.highlights(file, null, Cancellation.none())) {
                 tokens.put(token.start(), token);
@@ -320,16 +318,13 @@ final class ScriptNameSweepTest {
                 if (!declaration && targets.isEmpty()) {
                     lacks.add("definition");
                 }
-                final boolean secret = secrets.stream().anyMatch(range -> range.start() <= start
-                        && start < range.end());
-                if (lacks.isEmpty() && !secret) {
+                if (lacks.isEmpty()) {
                     final String wrong = check(analysis, file, text, token.text(), position, declaration, targets);
                     if (wrong != null) {
                         lacks.add(wrong);
                     }
                 }
-                if (!lacks.isEmpty() && (secret && lacks.size() >= 3 ? "secret" : reason(lacks, token.text(), text,
-                        start)) == null) {
+                if (!lacks.isEmpty() && reason(lacks, token.text(), text, start) == null) {
                     final int line = text.lastIndexOf('\n', start) + 1;
                     missing.computeIfAbsent(lacks + " " + token.parent().kind().name(),
                             _ -> Collections.synchronizedList(new ArrayList<>()))
@@ -377,10 +372,6 @@ final class ScriptNameSweepTest {
         if (lacks.size() < 3) {
             return null;
         }
-        final Matcher write = Pattern.compile("self\\.(\\w+) = ").matcher(line);
-        if (write.find() && text.contains("secret " + write.group(1) + " ")) {
-            return "nothing in a secret script or in a value for a secret key answers";
-        }
         if (before.lastIndexOf("#if false") > before.lastIndexOf("#endif")) {
             return "the diagnostics grey an inactive branch";
         }
@@ -389,31 +380,6 @@ final class ScriptNameSweepTest {
         }
         return symbol
                 ? "a symbol of the conditional directives, which a script only reads" : null;
-    }
-
-    /**
-     * Finds the ranges of the elements that carry the modifier {@code secret}, by the syntax.
-     *
-     * @param analysis the analysis
-     * @param file the document
-     * @return the ranges
-     */
-    @NotNull
-    private static List<TextRange> secretRanges(@NotNull final Analysis analysis, @NotNull final FileId file) {
-        final List<TextRange> ranges = new ArrayList<>();
-        for (final SyntaxNode node : analysis.parse(file, Cancellation.none()).tree().root().descendants()) {
-            for (final SyntaxToken token : node.tokens()) {
-                if (token.text().equals("secret")) {
-                    SyntaxNode owner = node;
-                    while (owner.parent() != null && owner.kind().name().contains("MODIFIER")) {
-                        owner = owner.parent();
-                    }
-                    ranges.add(owner.range());
-                    break;
-                }
-            }
-        }
-        return ranges;
     }
 
     /**

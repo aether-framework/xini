@@ -92,23 +92,27 @@ final class WrittenNameTest {
     }
 
     @ParameterizedTest
-    @DisplayName("nothing in a value that is written to a secret key answers, refused writes included")
+    @DisplayName("a value that is written to a secret key answers like any other")
     @ValueSource(strings = {
             "mut fn f() { self.l = [int::MAX]; }",
             "mut fn f() { self.l[0] = int::MAX; }",
             "fn g() { self.t = u16::MAX; }"})
-    void secretWriteIsSilent(@NotNull final String function) {
+    void secretWrite(@NotNull final String function) {
         final String text = HEAD + "[s]\nsecret t: int = 1\nsecret l: List<int> = [1]\n" + function + "\n";
-        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
-            final int caret = text.lastIndexOf("::") - 1;
-            assertThat(fixture.analysis().hover(new FilePosition(fixture.file(), caret), Cancellation.none()))
-                    .isNull();
-            assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), caret), Cancellation.none()))
-                    .isEmpty();
+        // the plain text has every place at the same offset
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text);
+             XiniAnalysis plain = XiniAnalysis.open(ROOT, text.replace("secret ", "       "))) {
             final int constant = text.lastIndexOf("MAX");
+            for (final int offset : new int[] {text.lastIndexOf("::") - 1, constant}) {
+                assertThat(fixture.analysis().hover(new FilePosition(fixture.file(), offset), Cancellation.none()))
+                        .isNotNull()
+                        .isEqualTo(plain.analysis().hover(new FilePosition(plain.file(), offset), Cancellation.none()));
+                assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), offset),
+                        Cancellation.none())).isEqualTo(plain.analysis()
+                        .definition(new FilePosition(plain.file(), offset), Cancellation.none()));
+            }
             assertThat(fixture.analysis().highlights(fixture.file(), null, Cancellation.none()))
-                    .noneMatch(token -> token.start() == constant || token.start() == caret
-                            && token.has(HighlightModifier.DEFAULT_LIBRARY));
+                    .anyMatch(token -> token.start() == constant && token.has(HighlightModifier.DEFAULT_LIBRARY));
         }
     }
 

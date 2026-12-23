@@ -51,9 +51,8 @@ import java.util.Objects;
  * not analysed.
  *
  * <p>Values, keywords, literals and comments mark nothing. Neither does a name inside an element with a syntax error,
- * because a recovered name may be wrong; the names around it are marked as far as they resolve. Only names become
- * sites, so no text of a secret value is ever marked. The result holds at most {@link XiniReferences#MAX_REFERENCES}
- * ranges. A text of the standard library has none.
+ * because a recovered name may be wrong; the names around it are marked as far as they resolve. The result holds at
+ * most {@link XiniReferences#MAX_REFERENCES} ranges. A text of the standard library has none.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -223,14 +222,11 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
      * @param context active feature context
      * @param load the load of the provider call
      * @param index the sites of the document
-     * @return the range, or {@code null} when the site has none or lies in a masked range
+     * @return the range, or {@code null} when the site has none
      */
     @Nullable
     private static TextRange name(@NotNull final Site site, @NotNull final FeatureContext context,
                                   @NotNull final NavigationLoad load, @NotNull final SiteIndex index) {
-        if (index.secrets().opaque(site.span().start(), site.span().end())) {
-            return null;
-        }
         final TextRange name = load.ownRange(site.nameSpan());
         return name == null || name.isEmpty() || name.end() > context.text().length() ? null : name;
     }

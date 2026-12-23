@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.BodyKind;
@@ -134,7 +135,8 @@ public final class KeyChecks {
         final LoadKey load = definition.file().load();
         return new ReadCollector(definition.file().resource(), script.section(), false, false,
                 context.get(KeyQueries.KEY_TABLE, load), context.get(XiniScriptQueries.SCOPES, load), diagnostics,
-                budget, CheckEnvironments.minor(context, definition.file()))
+                budget, CheckEnvironments.minor(context, definition.file()),
+                MessageMasking.masks(context, load))
                 .collect(syntax, script.kind() == KeyTable.Kind.MUT_FUNCTION, definition.path());
     }
 
@@ -215,7 +217,8 @@ public final class KeyChecks {
         if (script.node() != null && context.get(XiniScriptQueries.SCOPES, load).fileScope(file) != null) {
             final CheckEnvironment open = CheckEnvironments.forFile(context, load, file, context.diagnostics(),
                     budget(context)).withConfiguration(facts);
-            final CheckEnvironment environment = own.secret() ? open.masked() : open;
+            final CheckEnvironment environment = own.secret() && MessageMasking.masks(context, load)
+                    ? open.masked() : open;
             redundantFinal(context, script);
             final CheckedScript checked = script(definition, script.kind(), script.node(), own, environment, facts,
                     context.diagnostics());

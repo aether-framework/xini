@@ -152,7 +152,7 @@ final class DirectiveSitesTest {
     void symbolWithoutDirective() {
         try (Fixture fixture = Fixture.of("#xini 1\n#ifdef |DEBUG\n#endif\n")) {
             fixture.analysis().settings(Map.of("xini.symbols.DEBUG", "true"));
-            assertThat(fixture.hover()).isEqualTo("symbol DEBUG\nset by the host");
+            assertThat(fixture.hover()).isEqualTo("symbol DEBUG: bool = true\nset by the host");
             assertThat(fixture.targets()).isEmpty();
         }
         try (Fixture fixture = Fixture.of("#xini 1\n#if |xini.version >= 1\n#endif\n")) {
@@ -170,7 +170,7 @@ final class DirectiveSitesTest {
                 fixture.analysis().settings(Map.of("xini.symbols.DEBUG", "true"));
                 assertThat(fixture.hover()).isEqualTo(text.startsWith("#define", 8)
                         ? "symbol DEBUG: long = 3\ndefined in a.xini, line 2"
-                        : "symbol DEBUG\nset by the host");
+                        : "symbol DEBUG: bool = true\nset by the host");
             }
         }
     }
@@ -237,14 +237,12 @@ final class DirectiveSitesTest {
     }
 
     @Test
-    @DisplayName("a value that only the host sets is never shown")
-    void hostValueIsNotShown() {
+    @DisplayName("a value that only the host sets is shown")
+    void hostValueIsShown() {
         final String text = "#xini 1\n#ifdef |API_TOKEN\n#endif\nk = ${API_TOKEN}\n";
         try (Fixture fixture = Fixture.of(text)) {
             fixture.analysis().settings(Map.of("xini.symbols.API_TOKEN", "hunter2abc"));
-            assertThat(fixture.hover()).isEqualTo("symbol API_TOKEN\nset by the host");
-            assertThat(fixture.hover(text.indexOf("${API") + 2 - 1))
-                    .doesNotContain("hunter2abc");
+            assertThat(fixture.hover()).isEqualTo("symbol API_TOKEN: string = \"hunter2abc\"\nset by the host");
         }
     }
 
@@ -554,7 +552,7 @@ final class DirectiveSitesTest {
                         final List<Site> sites = DirectiveSites.of(load.load(), load.document(), index.document(),
                                 load.load().evaluator().get(XiniModelQueries.FILE_ENTRIES,
                                         new FileKey(load.load().key(), load.document())),
-                                index.secrets(), List.of(), List.of(), () -> {
+                                List.of(), List.of(), () -> {
                                     polls.incrementAndGet();
                                     return false;
                                 });

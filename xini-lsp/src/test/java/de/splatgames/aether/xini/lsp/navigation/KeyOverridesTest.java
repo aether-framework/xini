@@ -65,7 +65,7 @@ final class KeyOverridesTest {
     private static final String HEAD = "#xini 1\n";
 
     /**
-     * A word that no answer may hold.
+     * The value of the secret keys.
      */
     private static final String MARKER = "MARKERq7";
 
@@ -166,19 +166,12 @@ final class KeyOverridesTest {
     }
 
     @Test
-    @DisplayName("a broken document with a modifier that does not exist gives no names")
+    @DisplayName("a file with a modifier that does not exist answers for the keys that were read")
     void brokenFilesWithUnknownModifiers() {
-        final String text = HEAD + "geheim pw HUNTER2 = 1\nHUNTER2 = 1\nHUNTER2=2\n";
-        try (Fixture fixture = new Fixture("bad.xini", text, new MapFileLoader())) {
-            assertThat(fixture.compute(true, Cancellation.none())).isEqualTo(KeyOverrides.EMPTY);
-        }
         final MapFileLoader disk = new MapFileLoader()
                 .put(FOLDER + "top.xini", HEAD + "#include 'base.xini'\ngeheim pw HUNTER2 = 1\nx = 2\n");
-        assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "top.xini")).containsExactly("complete");
-        // a word close to a modifier that exists is unknown all the same
-        try (Fixture fixture = new Fixture("bad.xini", HEAD + "x = 1\nsecure socket\n", new MapFileLoader())) {
-            assertThat(fixture.compute(true, Cancellation.none())).isEqualTo(KeyOverrides.EMPTY);
-        }
+        assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "top.xini"))
+                .containsExactly("complete", "x 8..9 |  | top.xini:51..52");
     }
 
     @Test
@@ -283,7 +276,7 @@ final class KeyOverridesTest {
     }
 
     @Test
-    @DisplayName("a secret key gives its name and places, never a value or a type")
+    @DisplayName("a secret key answers like any other key")
     void secretKeys() {
         final String base = HEAD + "secret pw = \"" + MARKER + "\"\n";
         final MapFileLoader disk = new MapFileLoader().put(FOLDER + "base.xini", base).put(FOLDER + "top.xini",
@@ -291,35 +284,30 @@ final class KeyOverridesTest {
         try (Fixture fixture = new Fixture("base.xini", base, disk)) {
             assertThat(fixture.answer(true, "top.xini")).containsExactly(
                     "complete", "pw 15..17 |  | top.xini:45..47");
-            assertThat(fixture.compute(true, Cancellation.none(), "top.xini").toString()).doesNotContain(MARKER)
-                    .doesNotContain("string");
         }
     }
 
     @Test
-    @DisplayName("a broken document that mentions a secret gives nothing, a broken including file is left out")
+    @DisplayName("a broken file with a secret or a misspelled one keeps its relations")
     void brokenFilesWithSecrets() {
         final String[] broken = {
                 HEAD + "x = 1\nsecret password " + MARKER + "\n",
-                HEAD + "x = 1\nnames = [\"a\nsecret pw = \"\n" + MARKER + " = 1\n",
-                HEAD + "x = 1\nsecrte pw = \"\n" + MARKER + " = 1\n"};
+                HEAD + "x = 1\nsecret pw = \"\n",
+                HEAD + "x = 1\nsecrte pw = \"" + MARKER + "\"\n"};
         for (final String text : broken) {
             final MapFileLoader disk = new MapFileLoader()
                     .put(FOLDER + "bad.xini", text)
-                    .put(FOLDER + "over.xini", HEAD + "#include 'bad.xini'\nx = 2\n" + MARKER + " = 2\n")
-                    .put(FOLDER + "badtop.xini", text.replace(HEAD, HEAD + "#include 'base.xini'\n"))
-                    .put(FOLDER + "top.xini", HEAD + "#include 'badtop.xini'\nx = 3\n");
-            assertThat(answer("bad.xini", text, disk, "over.xini")).as(text).containsExactly("complete");
+                    .put(FOLDER + "over.xini", HEAD + "#include 'bad.xini'\nx = 2\n");
+            assertThat(answer("bad.xini", text, disk, "over.xini")).as(text)
+                    .containsExactly("complete", "x 8..9 |  | over.xini:28..29");
             assertThat(answer("over.xini", HEAD + "#include 'bad.xini'\nx = 2\n", disk)).as(text)
-                    .containsExactly("complete");
-            assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "top.xini")).as(text)
-                    .containsExactly("complete", "x 8..9 |  | top.xini:31..32");
+                    .containsExactly("complete", "x 28..29 | bad.xini:8..9 | ");
         }
     }
 
     @Test
-    @DisplayName("a broken document without a word like secret keeps its relations")
-    void brokenWithoutSecrets() {
+    @DisplayName("a broken document keeps its relations")
+    void brokenDocument() {
         final MapFileLoader disk = new MapFileLoader()
                 .put(FOLDER + "top.xini", HEAD + "#include 'base.xini'\nx = 2\n");
         assertThat(answer("base.xini", HEAD + "x = 1\nnames = [\"a\n", disk, "top.xini"))

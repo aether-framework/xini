@@ -63,7 +63,7 @@
                 <td>Hover</td>
                 <td>Type, value, modifiers, origin and
                     <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a> of a
-                    declaration, with <code>***</code> for a secret.</td>
+                    declaration, also for a <code>secret</code> key.</td>
             </tr>
             <tr>
                 <td>Go to definition</td>
@@ -89,14 +89,13 @@
                 <td>The whole file or a selection, with the editor's indentation settings.</td>
             </tr>
         </table>
-        <p>The hover hides a documentation comment that repeats a secret value. The editor knows the secrets of the
-            loaded files only. A file opened alone, an include in an inactive branch and a value that a script computes
-            are not known to it.</p>
+        <p>These features show the value of a <code>secret</code> key, because the open file shows it too.</p>
         <p>The diagnostics differ from a library load in five ways:</p>
         <list>
             <li>Undefined symbols (<code>XINI1721</code>) and host-grant findings (<code>XINI2610</code> to
                 <code>XINI2613</code>) are not shown.</li>
-            <li>A file with an error that mentions <code>secret</code> shows summaries only.</li>
+            <li>Every message is shown in full, also in a file that may contain a
+                <a href="mark-a-value-as-secret.topic">secret</a>.</li>
             <li>A branch not taken is greyed with <code>XINI7200</code>.</li>
             <li>A function, constant, type, import or parameter that nothing uses is greyed with <code>XINI7202</code>.</li>
             <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
