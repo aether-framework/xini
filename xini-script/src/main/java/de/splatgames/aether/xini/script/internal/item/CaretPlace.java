@@ -79,7 +79,9 @@ record CaretPlace(@NotNull Span caret, @Nullable Span value, @Nullable Span memb
         Span call = null;
         int argument = 0;
         for (final SyntaxNode node : anchor.ancestors()) {
-            if (XiniKind.of(node.kind()) == XiniKind.ARG_LIST && node.parent() != null) {
+            // behind the closing parenthesis of a call, only the calls around it are open
+            final boolean left = behind && XiniKind.of(anchor.kind()) == XiniKind.R_PAREN && node.equals(parent);
+            if (!left && XiniKind.of(node.kind()) == XiniKind.ARG_LIST && node.parent() != null) {
                 call = node.parent().span();
                 argument = commasBefore(node, anchor.range().start());
                 break;

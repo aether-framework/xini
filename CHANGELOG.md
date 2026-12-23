@@ -17,6 +17,10 @@ change what is marked experimental; each such change is listed here with the ste
   those of the file and its modules included. A header offers the sections, and a key line the keys that the included
   files have in this section and your file does not set yet, with `override` where the language asks for it. Behind a
   number stand the units of the key's type. The documentation of a type or key is shown beside the list.
+- While you write the arguments of a call in a script, the editor shows the signature of the function and marks the
+  parameter you are at: for your own functions and methods, those of a section, `extern fn`, closures, enum variants and
+  everything built in. The documentation of the function and of its parameters comes with it, and `max(1, ` already
+  shows `int` instead of `T`.
 - Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
   are not saved yet included.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares

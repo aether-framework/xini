@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.CaretTypes;
@@ -181,9 +182,11 @@ final class CalleeSignatures {
             return null;
         }
         final CheckType result = type.arguments().getLast();
-        final ResourceId file = callee.key().definingFile();
-        final FunctionItemView item = file == null ? null
-                : ItemTexts.sectionFunction(this.at.load(), file, callee.key().path());
+        final ResourceId named = callee.key().definingFile();
+        // a path that names no file reads the definition that wins in the load
+        final ResourceId file = named != null ? named : this.at.load().evaluator().get(XiniScriptQueries.KEY_TYPE,
+                new KeyRef(this.at.load().key(), callee.key().path())).file();
+        final FunctionItemView item = ItemTexts.sectionFunction(this.at.load(), file, callee.key().path());
         final SyntaxToken name = item == null ? null : item.nameToken();
         if (name != null) {
             return signature((item.isWriting() ? "mut fn " : "fn ") + name.text() + "(", named(item, type), result,

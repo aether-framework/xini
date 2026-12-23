@@ -135,8 +135,8 @@ final class XiniSignatureHelpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"add(1, 2)<|>", "ad<|>d(1, 2)", "<|>add(1, 2)", "if (<|>", "(1 + <|>", "nothing(<|>)",
-            "limit<|>", "add(1, 2 // a, <|>\n)", "[1, <|>]", "limit(<|>)"})
+    @ValueSource(strings = {"add(1, 2)<|>", "add(1, 2) <|>", "ad<|>d(1, 2)", "<|>add(1, 2)", "if (<|>", "(1 + <|>",
+            "nothing(<|>)", "limit<|>", "add(1, 2 // a, <|>\n)", "[1, <|>]", "limit(<|>)"})
     @DisplayName("outside the parentheses of a known function nothing is shown")
     void nothing(@NotNull final String body) {
         assertThat(help(body)).isNull();
