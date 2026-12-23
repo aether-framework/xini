@@ -109,7 +109,10 @@ change what is marked experimental; each such change is listed here with the ste
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
 - In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
   accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
-  in `size: int`.
+  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =`. Choose
+  a suggestion with the arrow keys to accept it with *Enter* there.
+- A typed `{`, `(` or `[` in IntelliJ IDEA gets its closing bracket in unfinished files too, also when values with
+  `${ }` follow the script. *Enter* behind a `{` without a closing bracket adds it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 

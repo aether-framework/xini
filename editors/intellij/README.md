@@ -143,9 +143,14 @@ The plugin adds little to completion and the parameters of a call: the platform 
 The platform ignores where the server's edit ends, and it writes the further edits, such as a `use` line, once for each
 caret. `XiniItemInsertion` corrects both when a suggestion is accepted, and opens the list again after a folder in an
 include path. `XiniAcceptingCharacters` keeps a space and `=` from accepting a suggestion. `XiniEnterInList` breaks the
-line when Enter accepts a word that is complete already, unless the suggestion adds something or was chosen by hand. `XiniGotoSuper` leads from an overriding key to the overridden one, like *Go to super* in
-Java. The plugin turns the server's document links off: *Go to definition* opens the same files, and the platform can
+line when Enter accepts a word that is complete already, unless the suggestion adds something or was chosen by hand, and
+when a list opened by itself and nothing was typed for it. `XiniGotoSuper` leads from an overriding key to the
+overridden one, like *Go to super* in Java. The plugin turns the server's document links off: *Go to definition* opens the same files, and the platform can
 lose the colours of a file when it draws links as well.
+
+The plugin closes typed brackets itself. The platform counts the brackets of the whole file, and in an unfinished file the
+count is wrong. `XiniBracketLayout` decides by the layout instead: a closing bracket below belongs to the typed one only
+if it stands at the indentation of its line, with nothing but deeper lines between.
 
 The structure view, the breadcrumbs, the sticky lines and the folds come from the plugin's own reading of the file, so
 they also cover the functions in scripts and work before the server has started. The plugin turns the server's document

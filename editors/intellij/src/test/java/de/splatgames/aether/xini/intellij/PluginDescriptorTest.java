@@ -153,7 +153,6 @@ class PluginDescriptorTest {
             "lang.quoteHandler, implementationClass, typing.XiniQuoteHandler",
             "lineIndentProvider, implementation, typing.XiniLineIndentProvider",
             "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
-            "enterHandlerDelegate, implementation, typing.XiniEnterInComment",
             "typingActionsExtension, implementation, typing.XiniTypingActions",
             "typedHandler, implementation, typing.XiniBracketHandler",
             "backspaceHandlerDelegate, implementation, typing.XiniBackspaceHandler",
@@ -167,6 +166,19 @@ class PluginDescriptorTest {
 
         assertEquals(name, only(tag).getAttribute(attribute));
         assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+    }
+
+    @Test
+    @DisplayName("Enter has a handler for comments and one for open brackets")
+    void enterHandlers() throws Exception {
+        final NodeList nodes = plugin.getElementsByTagName("enterHandlerDelegate");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final String name = ((Element) nodes.item(index)).getAttribute("implementation");
+            names.add(Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getSimpleName());
+        }
+
+        assertEquals(List.of("XiniEnterInComment", "XiniEnterAfterBrace"), names);
     }
 
     @Test

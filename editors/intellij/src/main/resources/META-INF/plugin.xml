@@ -90,6 +90,8 @@
                 implementationClass="de.splatgames.aether.xini.intellij.typing.XiniEnterBetweenBraces"/>
         <enterHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniEnterInComment"
                               order="first"/>
+        <enterHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniEnterAfterBrace"
+                              order="first"/>
         <editorActionHandler action="EditorChooseLookupItem"
                 implementationClass="de.splatgames.aether.xini.intellij.typing.XiniEnterInList"/>
         <typingActionsExtension implementation="de.splatgames.aether.xini.intellij.typing.XiniTypingActions"/>
