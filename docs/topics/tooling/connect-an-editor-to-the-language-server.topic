@@ -150,10 +150,16 @@
             <li>The caret decides which part of a path changes. In <code>[server.tls]</code>, a rename at
                 <code>server</code> changes that section and everything in it.</li>
             <li>When one place cannot be changed, nothing is, and the message names the place. Such a place is the same
-                key in an INI file or in an inactive <code>#if</code> branch, or a text such as
-                <code>root.server.has("port")</code>.</li>
-            <li>A name that a script computes, as in <code>root.server.has(name)</code>, is not found. The keys of a
-                <code>Map</code> are data and stay as they are.</li>
+                key in an INI file or in an inactive <code>#if</code> branch.</li>
+            <li>A text that a script gives to <code>has</code> or <code>get</code> of a section, as in
+                <code>root.server.has("port")</code>, stops the rename too. So does a <code>const</code> with that
+                text.</li>
+            <li>Other texts of a script stay as they are. The message names the first one that spells either name
+                and says how many there are.</li>
+            <li>A section <code>[server.http]</code> of an INI file counts as <code>server</code> with <code>http</code>
+                in it, because your application can split the name.</li>
+            <li>The keys of a <code>Map</code> are data and stay as they are. A name that a script puts together from
+                parts is not found.</li>
             <li>A name of more than one word needs quotes, as in <code>"max conn"</code>.</li>
         </list>
     </chapter>

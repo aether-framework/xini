@@ -64,7 +64,7 @@ final class InactiveIncludes {
     /**
      * Largest number of files that are opened behind such lines.
      */
-    private static final int MAX_FILES = 256;
+    static final int MAX_FILES = 256;
 
     /**
      * The context of the request.
@@ -118,6 +118,15 @@ final class InactiveIncludes {
         this.name = name;
         this.module = module;
         this.spent = spent;
+    }
+
+    /**
+     * Reports whether the search opened as many files as it may.
+     *
+     * @return whether it did
+     */
+    boolean isFull() {
+        return this.known.size() == MAX_FILES;
     }
 
     /**

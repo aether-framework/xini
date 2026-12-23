@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,6 +65,11 @@ final class RenameKeyMeaningTest {
      * Number of generated file sets with conditions.
      */
     private static final int CONDITIONAL = 30;
+
+    /**
+     * Number of generated file sets whose scripts hold sections and that include an INI file.
+     */
+    private static final int HOLDING = 30;
 
     /**
      * Most sets to generate for one of these numbers.
@@ -149,9 +155,52 @@ final class RenameKeyMeaningTest {
             """;
 
     /**
-     * The symbols that an application may define, as every combination of them.
+     * The applications that define symbols, one for every combination of them.
      */
-    private static final List<Set<String>> SYMBOLS = List.of(Set.of(), Set.of("P"), Set.of("Q"), Set.of("P", "Q"));
+    private static final List<Application> DEFINING = List.of(new Application(Set.of(), false),
+            new Application(Set.of("P"), false), new Application(Set.of("Q"), false),
+            new Application(Set.of("P", "Q"), false));
+
+    /**
+     * An application that reads the section of an INI file as one name and one that splits it at dots.
+     */
+    private static final List<Application> SPLITTING = List.of(new Application(Set.of(), false),
+            new Application(Set.of(), true));
+
+    /**
+     * The included file whose sections scripts hold.
+     */
+    private static final String HELD = """
+            #xini 1
+            [<a>]
+            <b>: int = 1
+            [<a>.<c>]
+            <b>: int = 2
+            [<d>]
+            <e>: int = 3
+            """;
+
+    /**
+     * Sections of the INI file beside it.
+     */
+    private static final List<String> PLAIN_SECTIONS = List.of("[%a%.%c%]\n%b% = 9\n", "[%d%.%c%]\n%b% = 8\n",
+            "[%d%]\n%e% = 7\n", "[%c%.%a%.%d%]\n%e% = 6\n", "[%a%]\n%b% = 5\n");
+
+    /**
+     * Ways in which a script holds a section or a text for it.
+     */
+    private static final List<String> HOLDERS = List.of(
+            "[o]\nz = ${ let q = root.{a}; q.has(\"%b%\") }\n",
+            "[p]\nscript { fn asks(x: Section) -> bool { x.has(\"%e%\") } }\nz = ${ asks(root.{d}) }\n",
+            "[q]\nz = ${ (if true { root.{a} } else { root.{d} }).has(\"%b%\") }\n",
+            "[r]\nz = ${ let r = root; r.has(\"%a%.%c%\") }\n",
+            "[s]\nscript { const K: string = \"%b%\"; }\nz = ${ root.{a}.{c}.has(K) }\n",
+            "[t]\nz = ${ [root.{d}, root.{a}][1].has(\"%c%\") }\n",
+            "[u]\nz = ${ match root.{d} { q => q.has(\"%e%\") } }\n",
+            "[v]\nz = ${ let f = |x: Section| x.has(\"%b%\"); f(root.{a}) }\n",
+            "[w]\nz = ${ let q = root.{a}; let p = q; p.has(\"%c%.%b%\") }\n",
+            "[y]\nfn pick() -> Section = root.{a}\nz = ${ self.pick().has(\"%b%\") }\n",
+            "[x]\nz = ${ root.{a}.{b} * 10 + root.{a}.{c}.{b} }\n");
 
     /**
      * Openings of a condition; the empty one stands for none.
@@ -198,12 +247,12 @@ final class RenameKeyMeaningTest {
             final Map<String, List<Integer>> places = new TreeMap<>();
             final Map<String, String> texts = Map.of("base.xini", fill(BASE, names, "base.xini", places),
                     "root.xini", fill(ROOT, names, "root.xini", places));
-            final XiniLoadResult result = load(texts, Set.of());
+            final XiniLoadResult result = load(texts, DEFINING.getFirst());
             if (result.configOrNull() == null || !result.codes().isEmpty()) {
                 outcome.unusable = "seed " + seed + ' ' + result.diagnostics() + '\n' + texts;
                 continue;
             }
-            this.renameAll("plain" + seed, texts, places, NAMES, random, outcome);
+            this.renameAll("plain" + seed, texts, places, NAMES, DEFINING, random, outcome);
         }
         assertThat(outcome.wrong).as("renames that change a value").isEmpty();
         assertThat(outcome.refusals).as("refused new names that nothing else has").isEmpty();
@@ -229,14 +278,52 @@ final class RenameKeyMeaningTest {
                         + conditional(INCLUDING, random) : conditional(INCLUDED, random)), names, file, places));
             }
             // the editor defines no symbol, and a set that loads in one way only shows nothing
-            if (values(texts, Set.of()).isEmpty()
-                    || SYMBOLS.stream().map(symbols -> values(texts, symbols)).distinct().count() < 2) {
+            if (values(texts, DEFINING.getFirst()).isEmpty()
+                    || DEFINING.stream().map(application -> values(texts, application)).distinct().count() < 2) {
                 continue;
             }
-            this.renameAll("conditional" + seed, texts, places, FEW, random, outcome);
+            this.renameAll("conditional" + seed, texts, places, FEW, DEFINING, random, outcome);
         }
         assertThat(outcome.wrong).as("renames that change a value").isEmpty();
         assertThat(outcome.sets).as("generated sets").isEqualTo(CONDITIONAL);
+        assertThat(outcome.renamed).as("renames").isGreaterThan(100);
+        assertThat(outcome.inTheWay).as("refused renames").isGreaterThan(100);
+    }
+
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("a script that holds a section and an INI file with dotted sections keep every value, or refuse")
+    void keepsEveryValueOfHeldSections() throws IOException {
+        final Outcome outcome = new Outcome();
+        final Set<String> holders = new TreeSet<>();
+        int split = 0;
+        for (int seed = 0; seed < ATTEMPTS && outcome.sets < HOLDING; seed++) {
+            final Random random = new Random(seed);
+            final Map<String, String> names = names(random, FEW, FEW);
+            final Map<String, List<Integer>> places = new TreeMap<>();
+            final Map<String, String> texts = new TreeMap<>();
+            texts.put("base.xini", fill(HELD, names, "base.xini", places));
+            final String holder = HOLDERS.get(random.nextInt(HOLDERS.size()));
+            final boolean ini = random.nextInt(3) == 0;
+            if (ini) {
+                texts.put("local.ini", fill(PLAIN_SECTIONS.get(random.nextInt(PLAIN_SECTIONS.size())), names,
+                        "local.ini", places));
+            }
+            texts.put("root.xini", fill("#xini 1\n#scripts allow\n#include 'base.xini'\n"
+                    + (ini ? "#include 'local.ini'\n" : "") + holder, names, "root.xini", places));
+            if (SPLITTING.stream().anyMatch(application -> values(texts, application).isEmpty())) {
+                outcome.unusable = "seed " + seed + ' ' + load(texts, SPLITTING.getFirst()).diagnostics() + texts;
+                continue;
+            }
+            holders.add(holder);
+            split += values(texts, SPLITTING.getFirst()).equals(values(texts, SPLITTING.getLast())) ? 0 : 1;
+            this.renameAll("holding" + seed, texts, places, FEW, SPLITTING, random, outcome);
+        }
+        assertThat(outcome.wrong).as("renames that change a value").isEmpty();
+        assertThat(outcome.sets).as("generated sets, the last one that does not load is %s", outcome.unusable)
+                .isEqualTo(HOLDING);
+        assertThat(holders).as("ways to hold a section").hasSameSizeAs(HOLDERS);
+        assertThat(split).as("sets that a separator changes").isGreaterThan(2);
         assertThat(outcome.renamed).as("renames").isGreaterThan(100);
         assertThat(outcome.inTheWay).as("refused renames").isGreaterThan(100);
     }
@@ -248,15 +335,18 @@ final class RenameKeyMeaningTest {
      * @param texts the texts by file
      * @param places the offsets of the names by file
      * @param stock the names of the set
+     * @param applications the applications that load the files
      * @param random the source of the choice
      * @param outcome receives what happened
      * @throws IOException if the workspace cannot be written
      */
     private void renameAll(@NotNull final String label, @NotNull final Map<String, String> texts,
                            @NotNull final Map<String, List<Integer>> places, @NotNull final List<String> stock,
-                           @NotNull final Random random, @NotNull final Outcome outcome) throws IOException {
+                           @NotNull final List<Application> applications, @NotNull final Random random,
+                           @NotNull final Outcome outcome) throws IOException {
         outcome.sets++;
-        final List<List<Entry>> values = SYMBOLS.stream().map(symbols -> values(texts, symbols)).toList();
+        final List<List<Entry>> values = applications.stream()
+                .map(application -> values(texts, application)).toList();
         final Path workspace = Files.createDirectory(this.folder.resolve(label));
         for (final Map.Entry<String, String> text : texts.entrySet()) {
             Files.writeString(workspace.resolve(text.getKey()), text.getValue());
@@ -279,11 +369,11 @@ final class RenameKeyMeaningTest {
                         }
                         outcome.renamed++;
                         final Map<String, String> after = answer.applied(texts);
-                        for (int symbols = 0; symbols < SYMBOLS.size(); symbols++) {
-                            final List<Entry> loaded = values(after, SYMBOLS.get(symbols));
-                            if (!values.get(symbols).isEmpty() && !same(values.get(symbols), loaded, name)) {
-                                outcome.wrong.add(rename + " with " + SYMBOLS.get(symbols) + ": "
-                                        + values.get(symbols) + " became " + loaded + '\n' + texts);
+                        for (int index = 0; index < applications.size(); index++) {
+                            final List<Entry> loaded = values(after, applications.get(index));
+                            if (!values.get(index).isEmpty() && !same(values.get(index), loaded, name)) {
+                                outcome.wrong.add(rename + " with " + applications.get(index) + ": "
+                                        + values.get(index) + " became " + loaded + '\n' + texts);
                             }
                         }
                     }
@@ -331,12 +421,13 @@ final class RenameKeyMeaningTest {
      * Loads the files and runs their scripts.
      *
      * @param texts the texts by file
-     * @param symbols the symbols that the application defines
+     * @param application the application that loads them
      * @return the keys with their values, none when the files do not load
      */
     @NotNull
-    private static List<Entry> values(@NotNull final Map<String, String> texts, @NotNull final Set<String> symbols) {
-        final XiniConfig config = load(texts, symbols).configOrNull();
+    private static List<Entry> values(@NotNull final Map<String, String> texts,
+                                      @NotNull final Application application) {
+        final XiniConfig config = load(texts, application).configOrNull();
         final List<Entry> entries = new ArrayList<>();
         if (config != null) {
             for (final String key : config.keys()) {
@@ -352,11 +443,12 @@ final class RenameKeyMeaningTest {
      * Loads the files.
      *
      * @param texts the texts by file
-     * @param symbols the symbols that the application defines
+     * @param application the application that loads them
      * @return the result
      */
     @NotNull
-    private static XiniLoadResult load(@NotNull final Map<String, String> texts, @NotNull final Set<String> symbols) {
+    private static XiniLoadResult load(@NotNull final Map<String, String> texts,
+                                       @NotNull final Application application) {
         XiniMemoryFiles files = XiniMemoryFiles.create();
         for (final Map.Entry<String, String> text : texts.entrySet()) {
             if (!text.getKey().equals("root.xini")) {
@@ -364,10 +456,24 @@ final class RenameKeyMeaningTest {
             }
         }
         XiniLoader.Builder loader = Xini.loader().files(files).scripts(ScriptMode.ALLOW);
-        for (final String symbol : symbols) {
+        for (final String symbol : application.symbols()) {
             loader = loader.define(symbol);
         }
+        if (application.split()) {
+            loader = loader.iniSectionSeparator('.');
+        }
         return loader.build().tryLoad(XiniSource.text("root.xini", texts.get("root.xini")));
+    }
+
+    /**
+     * What an application chooses for a load.
+     *
+     * @param symbols the symbols that it defines
+     * @param split whether it splits the sections of INI files at dots
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Application(@NotNull Set<String> symbols, boolean split) {
     }
 
     /**

@@ -52,8 +52,10 @@ change what is marked experimental; each such change is listed here with the ste
   the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either.
 - *Rename* also changes a key, a section or a function of a section, in every file of the workspace that writes or reads
   it: overriding entries, headers, dotted keys and the paths in scripts. `self.has("port")` and a key in an INI file are
-  named and stop the rename. The new name may need quotes, as in `"max conn"`. Java code that reads the key by its name
-  is not found, and neither is a name that a script computes; the editor reminds you to change the application too.
+  named and stop the rename, also when the script holds the section in a variable or the INI file writes the path as
+  `[server.http]`. Other texts that spell the name stay as they are, and the message names the first one. The new name
+  may need quotes, as in `"max conn"`. Java code that reads the key by its name is not found; the editor reminds you to
+  change the application too.
   `#define` symbols cannot be renamed yet.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language

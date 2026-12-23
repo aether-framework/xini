@@ -37,6 +37,9 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
+import de.splatgames.aether.xini.script.type.BuiltinSignature;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
@@ -44,7 +47,10 @@ import de.splatgames.aether.xini.syntax.view.SectionPathView;
 import de.splatgames.aether.xini.syntax.view.entry.KeyPathView;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
+import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.MethodCallExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
@@ -59,6 +65,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Finds the places of one segment of a path in the files of a load, and the places that are in the way of a new name.
@@ -66,7 +74,9 @@ import java.util.Set;
  * <p>Every key, header and function of a file is read from its syntax, also in a branch that is not active, and its
  * path is compared with the one that the load knows. A place whose path the load does not know is in the way as soon as
  * its written path can mean the renamed one or the new one. The same holds for a path in a script without a known
- * meaning, and for a text that a script gives to {@code get} or {@code has} of a section.
+ * meaning, and for a text that a script gives to {@code get} or {@code has} of a section. A receiver of these functions
+ * counts as a section until the load knows that it is something else. Every other text that spells the name is counted
+ * for the user, because only the script knows whether it means the key.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -83,6 +93,15 @@ final class RenamePaths {
      */
     @NotNull
     private static final Set<String> LOOKUPS = Set.of("get", "has");
+
+    /**
+     * The declarations of these functions.
+     */
+    @NotNull
+    private static final Set<BuiltinDeclaration> SECTION_LOOKUPS = BuiltinSignatures.standard().all().stream()
+            .filter(function -> function.receiver() == BuiltinSignature.Receiver.SECTION
+                    && LOOKUPS.contains(function.name()))
+            .map(BuiltinSignature::declaration).collect(Collectors.toUnmodifiableSet());
 
     /**
      * Kinds of tokens that hold the text of a script.
@@ -142,20 +161,35 @@ final class RenamePaths {
     private final List<NameObstacle> rivals = new ArrayList<>();
 
     /**
+     * Receives the texts of scripts that spell the old or the new name.
+     */
+    @NotNull
+    private final Set<NameText> texts;
+
+    /**
+     * The constants of the load by the names that scripts give them, or {@code null} until one is asked for.
+     */
+    @Nullable
+    private Map<String, List<Constant>> constants;
+
+    /**
      * Creates a search.
      *
      * @param load the load to search
      * @param target the renamed segment
      * @param newName the name that it gets
      * @param obstacles receives what is in the way
+     * @param texts receives the texts of scripts that spell the old or the new name
      */
     private RenamePaths(@NotNull final NavigationLoad load, @NotNull final NameTarget.SegmentTarget target,
-                        @NotNull final String newName, @NotNull final List<NameObstacle> obstacles) {
+                        @NotNull final String newName, @NotNull final List<NameObstacle> obstacles,
+                        @NotNull final Set<NameText> texts) {
         this.load = load;
         this.target = target;
         this.path = target.path();
         this.fresh = this.path.parent().child(newName);
         this.obstacles = obstacles;
+        this.texts = texts;
     }
 
     /**
@@ -250,14 +284,16 @@ final class RenamePaths {
      * @param target the renamed segment
      * @param newName the name that it gets
      * @param obstacles receives what is in the way
+     * @param texts receives the texts of scripts that spell the old or the new name
      * @return the places to write
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     @Unmodifiable
     static List<NamePlace> collect(@NotNull final NavigationLoad load, @NotNull final NameTarget.SegmentTarget target,
-                                   @NotNull final String newName, @NotNull final List<NameObstacle> obstacles) {
-        final RenamePaths paths = new RenamePaths(load, target, newName, obstacles);
+                                   @NotNull final String newName, @NotNull final List<NameObstacle> obstacles,
+                                   @NotNull final Set<NameText> texts) {
+        final RenamePaths paths = new RenamePaths(load, target, newName, obstacles, texts);
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();
             if (resource != null) {
@@ -316,7 +352,46 @@ final class RenamePaths {
                     + "renamed.");
         } else if (written.startsWith(this.fresh)) {
             this.exists(file, name);
+        } else if (!written.isRoot()) {
+            for (final XiniPath wanted : List.of(this.path, this.fresh)) {
+                final XiniPath split = split(written, wanted.segments().getFirst());
+                if (split != null && split.startsWith(wanted)) {
+                    this.obstacle(file, name, "`" + wanted.last() + "` also stands in the section `"
+                            + written.segments().getFirst() + "` of this INI file, if your application splits its "
+                            + "name, and nothing is renamed in INI files.");
+                    return;
+                }
+            }
         }
+    }
+
+    /**
+     * Splits the name of an INI section as an application can ask for.
+     *
+     * @param written the path of a section or key of an INI file, with the section as its first segment
+     * @param first the first part that the section must have
+     * @return the path with the parts, or {@code null} when no separator behind the first part gives a path
+     */
+    @Nullable
+    private static XiniPath split(@NotNull final XiniPath written, @NotNull final String first) {
+        final String section = written.segments().getFirst();
+        if (!section.startsWith(first) || section.length() == first.length()) {
+            return null;
+        }
+        final int separator = section.codePointAt(first.length());
+        // the application chooses one visible character; one that names are made of would tear them apart
+        if (Character.isLetterOrDigit(separator)) {
+            return null;
+        }
+        final String[] parts = section.split(Pattern.quote(Character.toString(separator)), -1);
+        if (parts.length + written.length() - 1 > XiniPath.MAX_LENGTH || List.of(parts).contains("")) {
+            return null;
+        }
+        XiniPath path = XiniPath.of(parts);
+        for (final String key : written.segments().subList(1, written.length())) {
+            path = path.child(key);
+        }
+        return path;
     }
 
     /**
@@ -445,6 +520,172 @@ final class RenamePaths {
     }
 
     /**
+     * Reports whether an expression reads something from the result of a function.
+     *
+     * @param expression the expression
+     * @return whether it is a call or a field behind one
+     */
+    private static boolean isCall(@NotNull final SyntaxNode expression) {
+        SyntaxNode node = expression;
+        while (node.kind().equals(XiniKind.FIELD_EXPR.kind())) {
+            final ExprView receiver = new FieldExprView(node).receiver();
+            if (receiver == null) {
+                return false;
+            }
+            node = receiver.syntax();
+        }
+        return node.kind().equals(XiniKind.METHOD_CALL_EXPR.kind());
+    }
+
+    /**
+     * Reports whether a text that a script gives to a section can name a path.
+     *
+     * @param text the text
+     * @param section the section, or {@code null} when it can be every one
+     * @param wanted the path
+     * @return whether it names the path or something below it
+     */
+    private static boolean names(@NotNull final SyntaxToken text, @Nullable final XiniPath section,
+                                 @NotNull final XiniPath wanted) {
+        final XiniPath relative = relative(text);
+        if (relative == null) {
+            return holds(text.text(), wanted.last());
+        }
+        if (section != null) {
+            return section.length() < wanted.length()
+                    && section.length() + relative.length() <= XiniPath.MAX_LENGTH
+                    && section.resolve(relative).startsWith(wanted);
+        }
+        return spells(relative, wanted);
+    }
+
+    /**
+     * Reports whether a path that starts at some section can be a wanted one.
+     *
+     * @param relative the path behind the section
+     * @param wanted the wanted path
+     * @return whether a section exists from which it names the wanted path or something below it
+     */
+    private static boolean spells(@NotNull final XiniPath relative, @NotNull final XiniPath wanted) {
+        final List<String> given = relative.segments();
+        final List<String> asked = wanted.segments();
+        for (int from = 0; from < asked.size(); from++) {
+            final int length = asked.size() - from;
+            if (given.size() >= length && given.subList(0, length).equals(asked.subList(from, asked.size()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reads a text of a script as a path.
+     *
+     * @param text the text
+     * @return the path, or {@code null} when it is none or only a part of a text
+     */
+    @Nullable
+    private static XiniPath relative(@NotNull final SyntaxToken text) {
+        final String written = text.kind().equals(XiniKind.TEMPLATE_TEXT.kind()) ? null : decoded(text);
+        return written == null ? null : XiniPath.tryParse(written);
+    }
+
+    /**
+     * Returns the constants that a name can mean, in whatever file of the load they stand.
+     *
+     * @param name the name without the module before it
+     * @return the constants, none for another name
+     */
+    @NotNull
+    @Unmodifiable
+    private List<Constant> constants(@NotNull final String name) {
+        if (this.constants == null) {
+            this.constants = this.constants();
+        }
+        return this.constants.getOrDefault(name, List.of());
+    }
+
+    /**
+     * Collects the constants of all files, active or not.
+     *
+     * @return the constants by name and by every other name that an import gives them
+     */
+    @NotNull
+    private Map<String, List<Constant>> constants() {
+        final Map<String, List<Constant>> found = new HashMap<>();
+        final Map<String, Set<String>> aliases = new HashMap<>();
+        int visited = 0;
+        for (final XiniDocument document : this.load.load().graph().documents()) {
+            final ResourceId file = document.unit().resource();
+            final SyntaxTree tree = file == null || document.level() == XiniLevel.INI ? null
+                    : this.load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
+                    new FileKey(this.load.load().key(), file)).tree();
+            if (tree == null) {
+                continue;
+            }
+            for (final SyntaxNode node : tree.root().descendants()) {
+                if (++visited % POLL_INTERVAL == 0) {
+                    this.load.cancellation().checkCancelled();
+                }
+                if (node.kind().equals(XiniKind.CONST_DECL.kind())) {
+                    final ConstDeclView view = new ConstDeclView(node);
+                    final SyntaxToken name = view.nameToken();
+                    final ExprView value = view.value();
+                    if (name != null && value != null) {
+                        found.computeIfAbsent(ScriptIdentifiers.normalize(name.text()), _ -> new ArrayList<>())
+                                .add(new Constant(file, value.syntax()));
+                    }
+                } else if (node.kind().equals(XiniKind.USE_DECL.kind())) {
+                    final UseDeclView view = new UseDeclView(node);
+                    final SyntaxToken name = view.nameToken();
+                    final SyntaxToken alias = view.aliasToken();
+                    if (name != null && alias != null) {
+                        aliases.computeIfAbsent(ScriptIdentifiers.normalize(name.text()), _ -> new HashSet<>())
+                                .add(ScriptIdentifiers.normalize(alias.text()));
+                    }
+                }
+            }
+        }
+        final Map<String, List<Constant>> named = new HashMap<>(found);
+        aliases.forEach((name, others) -> {
+            for (final String other : others) {
+                final List<Constant> both = new ArrayList<>(found.getOrDefault(other, List.of()));
+                both.addAll(found.getOrDefault(name, List.of()));
+                named.merge(other, both, (before, more) -> {
+                    final List<Constant> all = new ArrayList<>(before);
+                    all.addAll(more);
+                    return all;
+                });
+            }
+        });
+        return named;
+    }
+
+    /**
+     * A constant of a script.
+     *
+     * @param file the file that declares it
+     * @param value the expression behind its name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Constant(@NotNull ResourceId file, @NotNull SyntaxNode value) {
+    }
+
+    /**
+     * A part of a script whose texts a function of a section gets.
+     *
+     * @param file the file that holds it
+     * @param node the expression
+     * @param section the section of the function, or {@code null} when it can be every one or the expression is a part
+     *         of the text only
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Given(@NotNull ResourceId file, @NotNull SyntaxNode node, @Nullable XiniPath section) {
+    }
+
+    /**
      * A segment under a caret.
      *
      * @param target the segment as a target
@@ -569,7 +810,7 @@ final class RenamePaths {
             final SiteIndex index = RenamePaths.this.load.index(this.file);
             if (index.all().size() >= ScriptSites.MAX_USES || this.entries.isTruncated()) {
                 RenamePaths.this.obstacles.add(new NameObstacle(this.file, TextRange.empty(0), null, "`"
-                        + this.document.unit().name() + "` has too many names to change one of them safely.", true));
+                        + HoverText.shown(this.file) + "` has too many names to change one of them safely.", true));
                 return;
             }
             this.declarations();
@@ -872,6 +1113,7 @@ final class RenamePaths {
                 this.denied();
                 return;
             }
+            this.texts();
             for (final SyntaxNode node : this.tree.root().descendants()) {
                 this.poll();
                 final XiniKind kind = XiniKind.of(node.kind());
@@ -881,7 +1123,7 @@ final class RenamePaths {
                 } else if (kind == XiniKind.METHOD_CALL_EXPR) {
                     name = new MethodCallExprView(node).nameToken();
                     if (name != null && LOOKUPS.contains(name.text())) {
-                        this.lookup(node, name, known, sections);
+                        this.lookup(node, name, sections);
                     }
                 } else if (kind == XiniKind.NAME_EXPR && new NameExprView(node).isQualified()
                         && !new NameExprView(node).names().isEmpty()) {
@@ -895,6 +1137,7 @@ final class RenamePaths {
                 final Chain chain = this.chain(node);
                 final RenamePaths outer = RenamePaths.this;
                 if (!chain.possible()) {
+                    // a section in a value has functions but no fields, so what follows here names a field of a struct
                     continue;
                 }
                 final String text = decoded(name);
@@ -998,41 +1241,128 @@ final class RenamePaths {
          *
          * @param call the call
          * @param name the name of the function
-         * @param known the ranges of the names whose meaning is known
          * @param sections the sections that script paths name, by the range of the path
          */
         private void lookup(@NotNull final SyntaxNode call, @NotNull final SyntaxToken name,
-                            @NotNull final Set<Long> known, @NotNull final Map<Long, XiniPath> sections) {
+                            @NotNull final Map<Long, XiniPath> sections) {
             final var receiver = new MethodCallExprView(call).receiver();
             final SyntaxNode arguments = call.child(XiniKind.ARG_LIST.kind());
-            if (receiver == null || arguments == null) {
+            if (receiver == null || arguments == null || this.isOther(name)) {
+                // without a receiver or arguments the call is a broken element, which is searched as a whole
                 return;
             }
-            XiniPath section = sections.get(receiver.syntax().range().packed());
-            if (section == null) {
-                final Chain chain = this.chain(receiver.syntax());
-                if (known.contains(name.range().packed()) || !chain.possible()) {
-                    // a function of a map or another value, whose keys are data
-                    return;
-                }
-                section = chain.path();
+            final XiniPath named = sections.get(receiver.syntax().range().packed());
+            // a function can return every section, so its name is no part of a path
+            final XiniPath section = named != null || isCall(receiver.syntax()) ? named
+                    : this.chain(receiver.syntax()).path();
+            final ArrayDeque<Given> open = new ArrayDeque<>();
+            for (final SyntaxNode argument : arguments.children()) {
+                open.add(new Given(this.file, argument, section));
             }
+            final Set<Given> seen = new HashSet<>();
+            while (!open.isEmpty()) {
+                this.poll();
+                final Given given = open.remove();
+                if (seen.add(given)) {
+                    this.given(given, open);
+                }
+            }
+        }
+
+        /**
+         * Reports whether the load knows that a function belongs to a value that is no section.
+         *
+         * @param name the name of the function in a call
+         * @return whether it does; {@code false} as well where the load does not check the script
+         */
+        private boolean isOther(@NotNull final SyntaxToken name) {
+            for (final Site site : RenamePaths.this.load.index(this.file).within(name.range())) {
+                if (site instanceof final Site.BuiltInName function && !SECTION_LOOKUPS.contains(function.declaration())
+                        || site instanceof Site.MethodName || site instanceof final Site.CallName own && !own.weak()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Searches one expression that a function of a section gets.
+         *
+         * @param given the expression
+         * @param open receives the expressions behind the constants that it names
+         */
+        private void given(@NotNull final Given given, @NotNull final ArrayDeque<Given> open) {
+            final XiniKind kind = XiniKind.of(given.node().kind());
+            // the parts of a longer expression can stand at every end of the path
+            final XiniPath section = kind == XiniKind.LITERAL_EXPR || kind == XiniKind.NAME_EXPR ? given.section()
+                    : null;
             final RenamePaths outer = RenamePaths.this;
-            for (final SyntaxToken text : arguments.descendantTokens()) {
+            for (final SyntaxToken text : given.node().descendantTokens()) {
                 this.poll();
                 if (!TEXTS.contains(text.kind())) {
                     continue;
                 }
-                final String written = text.kind().equals(XiniKind.TEMPLATE_TEXT.kind()) ? null : decoded(text);
-                final XiniPath relative = written == null ? null : XiniPath.tryParse(written);
                 for (final XiniPath wanted : List.of(outer.path, outer.fresh)) {
-                    final boolean named = section == null || relative == null ? holds(text.text(), wanted.last())
-                            : section.length() < wanted.length() && section.length() + relative.length()
-                            <= XiniPath.MAX_LENGTH && section.resolve(relative).startsWith(wanted);
-                    if (named) {
-                        outer.obstacle(this.file, text.span(), "This text names `" + wanted.last()
+                    if (names(text, section, wanted)) {
+                        outer.obstacle(given.file(), text.span(), "This text names `" + wanted.last()
                                 + "`, so nothing was renamed.");
                     }
+                }
+            }
+            this.constants(given, given.node(), section, open);
+            for (final SyntaxNode inner : given.node().descendants()) {
+                this.poll();
+                this.constants(given, inner, section, open);
+            }
+        }
+
+        /**
+         * Follows a name to the constants that it can mean.
+         *
+         * @param given the expression that holds it
+         * @param node the node, which need not be a name
+         * @param section the section of the function, or {@code null}
+         * @param open receives the values of the constants
+         */
+        private void constants(@NotNull final Given given, @NotNull final SyntaxNode node,
+                               @Nullable final XiniPath section, @NotNull final ArrayDeque<Given> open) {
+            if (!node.kind().equals(XiniKind.NAME_EXPR.kind())) {
+                return;
+            }
+            final List<SyntaxToken> names = new NameExprView(node).names();
+            if (names.isEmpty()) {
+                return;
+            }
+            for (final Site site : RenamePaths.this.load.index(given.file()).within(names.getLast().range())) {
+                if (site instanceof Site.LocalName) {
+                    return;
+                }
+            }
+            for (final Constant constant : RenamePaths.this.constants(ScriptIdentifiers.normalize(
+                    names.getLast().text()))) {
+                open.add(new Given(constant.file(), constant.value(), section));
+            }
+        }
+
+        /**
+         * Notes the texts of the scripts that spell the old or the new name and are given to no section.
+         */
+        private void texts() {
+            final RenamePaths outer = RenamePaths.this;
+            if (outer.target.local() != null && !this.file.equals(outer.target.local())) {
+                return;
+            }
+            for (final SyntaxToken token : this.tree.root().descendantTokens()) {
+                this.poll();
+                final SyntaxNode parent = token.parent();
+                if (!TEXTS.contains(token.kind()) || !parent.kind().equals(XiniKind.LITERAL_EXPR.kind())
+                        && !parent.kind().equals(XiniKind.LITERAL_PATTERN.kind()) || !ScriptSites.inScript(parent)) {
+                    continue;
+                }
+                final XiniPath relative = relative(token);
+                if (relative != null && (spells(relative, outer.path) || spells(relative, outer.fresh))) {
+                    outer.texts.add(new NameText(this.file, token.range().start(), token.text(),
+                            this.document.unit().text().lines().lineOf(token.range().start()) + 1));
                 }
             }
         }

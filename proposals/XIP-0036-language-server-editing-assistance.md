@@ -118,8 +118,10 @@ fields, units and quantity types, across the files of the workspace that read th
 Keys, sections and the functions of a section are renamed too. The segment under the caret changes in every header,
 entry and script path that names it, in every layer. The host application reads keys by their names, which the editor
 does not see, so the answer reminds of it and the documentation says it. A place that cannot be changed refuses the
-rename and is named: the same path in an INI-level file or in an inactive branch, or a text that a script gives to `get`
-or `has` of a section. A name that a script computes is not found.
+rename and is named: the same path in an INI-level file or in an inactive branch, or a text or a `const` that a script
+gives to `get` or `has` of a section. A receiver counts as a section unless its type is known to be another one. The
+section `[a.b]` of an INI-level file counts as the path `a.b`, because an application can split it. Every other text of
+a script that spells the old or the new name stays as it is, and the answer names the first one and their number.
 
 A rename that would collide with a name in scope is refused with the colliding site. A name of the prelude is free for a
 rename (XIP-0001), unless the file uses the built-in one by its bare name: that use would change its meaning, so the

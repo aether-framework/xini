@@ -80,6 +80,23 @@ final class RenameScopeTest {
     private Path folder;
 
     @Test
+    @DisplayName("more including files than one rename reads refuse with their number and the limit")
+    void refusesTooManyFiles() throws IOException {
+        final String base = "#xini 1\nport = 1\n";
+        this.write("base.xini", base);
+        for (int file = 0; file < 300; file++) {
+            this.write("f" + file + ".xini", "#xini 1\n#include 'base.xini'\n");
+        }
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", base);
+
+            assertThat(this.refused(client, "base.xini", base, "port", "gate")).startsWith("At least 301 files can "
+                    + "use this name, and one rename reads at most 256, so nothing was renamed.");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("a closed file that includes the open one changes with it")
     void changesClosedFiles() throws IOException {
         this.write("base.xini", BASE);

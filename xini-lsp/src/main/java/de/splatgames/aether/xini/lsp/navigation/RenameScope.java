@@ -62,9 +62,9 @@ final class RenameScope {
     static final int MAX_ROOTS = 256;
 
     /**
-     * Says that the search did not reach every file.
+     * The time in seconds that the search for files may take.
      */
-    static final String INCOMPLETE = "Not every file that may use this name could be searched, so nothing was renamed.";
+    static final int SECONDS = 5;
 
     /**
      * The word that stands for the type inside its own methods.
@@ -144,6 +144,12 @@ final class RenameScope {
      */
     @NotNull
     private final ArrayDeque<VfsPath> further = new ArrayDeque<>();
+
+    /**
+     * Texts of scripts that spell the name and stay as they are.
+     */
+    @NotNull
+    private final Set<NameText> texts = new LinkedHashSet<>();
 
     /**
      * Files that were given to the search.
@@ -243,6 +249,40 @@ final class RenameScope {
     }
 
     /**
+     * Returns the texts of scripts that spell the name and may mean it.
+     *
+     * @return the texts in the order in which they were found
+     */
+    @NotNull
+    @Unmodifiable
+    List<NameText> texts() {
+        return List.copyOf(this.texts);
+    }
+
+    /**
+     * Says that the time for the search is over.
+     *
+     * @return the refusal, with the time and what it was enough for
+     */
+    @NotNull
+    private RenameRefusal late() {
+        return RenameRefusal.of("The search for this name took longer than " + SECONDS + " seconds. By then it had "
+                + "read " + this.roots.size() + (this.roots.size() == 1 ? " file" : " files")
+                + " and what they include, so nothing was renamed.");
+    }
+
+    /**
+     * Says that a file that the search needs cannot be read.
+     *
+     * @param file the file
+     * @return the refusal
+     */
+    @NotNull
+    static RenameRefusal unread(@NotNull final String file) {
+        return RenameRefusal.of("`" + file + "` may use this name and cannot be read, so nothing was renamed.");
+    }
+
+    /**
      * Opens the loads of all including files until no file is changed whose including files are unknown.
      *
      * @param spent tells whether the time is over
@@ -260,7 +300,7 @@ final class RenameScope {
             this.context.cancellation().checkCancelled();
             if (!this.further.isEmpty()) {
                 if (spent.getAsBoolean()) {
-                    this.refusal = RenameRefusal.of(INCOMPLETE);
+                    this.refusal = this.late();
                     return;
                 }
                 this.open(this.further.remove(), true);
@@ -268,11 +308,14 @@ final class RenameScope {
             }
             final IncludingFiles.Found found = FILES.find(VfsPath.of(this.waiting.remove()), open, folders,
                     this.context.cancellation(), spent);
+            final long more = found.roots().stream().filter(root -> !this.roots.contains(root)).count();
             if (!found.complete()) {
-                this.refusal = RenameRefusal.of(INCOMPLETE);
+                this.refusal = spent.getAsBoolean() ? this.late() : RenameRefusal.of(IncludingFiles.TOO_MANY
+                        + ", so nothing was renamed.");
             } else if (found.unread() != null) {
-                this.refusal = RenameRefusal.of("`" + found.unread() + "` may use this name and cannot be read, so "
-                        + "nothing was renamed.");
+                this.refusal = unread(found.unread().toString());
+            } else if (this.roots.size() + more > MAX_ROOTS) {
+                this.refusal = tooMany(this.roots.size() + more);
             }
             // whoever includes one of these files includes the asked one too, so the search has them already
             for (final VfsPath root : found.roots()) {
@@ -283,12 +326,24 @@ final class RenameScope {
                     return;
                 }
                 if (spent.getAsBoolean()) {
-                    this.refusal = RenameRefusal.of(INCOMPLETE);
+                    this.refusal = this.late();
                     return;
                 }
                 this.open(root);
             }
         }
+    }
+
+    /**
+     * Says that more files can use the name than one rename reads.
+     *
+     * @param files how many were found
+     * @return the refusal
+     */
+    @NotNull
+    private static RenameRefusal tooMany(final long files) {
+        return RenameRefusal.of("At least " + files + " files can use this name, and one rename reads at most "
+                + MAX_ROOTS + ", so nothing was renamed.");
     }
 
     /**
@@ -305,7 +360,7 @@ final class RenameScope {
             this.context.cancellation().checkCancelled();
             final ParsedFile parsed = this.context.syntax(file);
             if (parsed == null) {
-                this.refusal = RenameRefusal.of(INCOMPLETE);
+                this.refusal = unread(analysis.path(file).value());
                 return List.of();
             }
             open.add(new IncludingFiles.Open(analysis.path(file), parsed.text()));
@@ -333,7 +388,7 @@ final class RenameScope {
             return;
         }
         if (this.roots.size() > MAX_ROOTS) {
-            this.refusal = RenameRefusal.of(INCOMPLETE);
+            this.refusal = tooMany(this.roots.size());
             return;
         }
         this.context.cancellation().checkCancelled();
@@ -344,8 +399,7 @@ final class RenameScope {
                     this.roots.remove(root);
                     return;
                 }
-                this.refusal = RenameRefusal.of("`" + root.value() + "` may use this name and cannot be read, so "
-                        + "nothing was renamed.");
+                this.refusal = unread(root.value());
                 return;
             }
             this.visit(load);
@@ -362,7 +416,8 @@ final class RenameScope {
      * @param segment the renamed segment
      */
     private void visit(@NotNull final NavigationLoad load, @NotNull final NameTarget.SegmentTarget segment) {
-        for (final NamePlace place : RenamePaths.collect(load, segment, this.newName, this.obstacles)) {
+        for (final NamePlace place : RenamePaths.collect(load, segment, this.newName, this.obstacles,
+                this.texts)) {
             this.places.computeIfAbsent(place.file(), _ -> new LinkedHashMap<>())
                     .putIfAbsent(place.range().packed(), place);
             this.ask(place.file());
@@ -413,7 +468,9 @@ final class RenameScope {
         this.obstacles.addAll(NameScan.in(load, this.target, this.oldName, this.newName, this.only));
         // a name that cannot leave its file means nothing in another one
         if (this.only == null && !this.behind.collect(load, this.obstacles)) {
-            this.refusal = RenameRefusal.of(INCOMPLETE);
+            this.refusal = this.behind.isFull() ? RenameRefusal.of("More than " + InactiveIncludes.MAX_FILES
+                    + " files stand behind include lines that are not active, which is more than one rename reads, so "
+                    + "nothing was renamed.") : this.late();
         }
     }
 

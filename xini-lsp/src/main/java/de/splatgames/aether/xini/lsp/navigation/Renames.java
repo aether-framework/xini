@@ -62,7 +62,7 @@ public final class Renames {
     /**
      * The time that the search for files may take.
      */
-    private static final long BUDGET = TimeUnit.SECONDS.toNanos(5);
+    private static final long BUDGET = TimeUnit.SECONDS.toNanos(RenameScope.SECONDS);
 
     /**
      * The form of a unit's name.
@@ -193,7 +193,7 @@ public final class Renames {
                     () -> System.nanoTime() - start > BUDGET);
             final RenameRefusal refusal = scope.refusal() == null ? RenameProof.check(context, scope, name)
                     : scope.refusal();
-            return refusal == null ? edits(target, scope.places()) : refusal;
+            return refusal == null ? edits(target, scope.places(), NameText.notice(scope.texts())) : refusal;
         } catch (final QueryFailedException failed) {
             return RenameRefusal.of("The files could not be checked, so nothing was renamed.");
         }
@@ -204,11 +204,13 @@ public final class Renames {
      *
      * @param target the renamed target
      * @param places the places to write, by file
+     * @param texts what to say about texts that spell the name, or {@code null}
      * @return the edit, with a word about the application when it may use the name too
      */
     @NotNull
     private static RenameResult edits(@NotNull final NameTarget target,
-                                      @NotNull final Map<ResourceId, List<NamePlace>> places) {
+                                      @NotNull final Map<ResourceId, List<NamePlace>> places,
+                                      @Nullable final String texts) {
         final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
         for (final List<NamePlace> file : places.values()) {
             for (final NamePlace place : file) {
@@ -219,7 +221,8 @@ public final class Renames {
         return switch (target) {
             case NameTarget.SegmentTarget _ -> result.withNotice("Renamed in " + places.size()
                     + (places.size() == 1 ? " file" : " files")
-                    + ". Your application may read this key by its name; change it there too.");
+                    + ". Your application may read this key by its name; change it there too."
+                    + (texts == null ? "" : ' ' + texts));
             case NameTarget.UnitTarget _, NameTarget.QuantityTarget _, NameTarget.VariantTarget _,
                  NameTarget.FieldTarget _ -> result.withNotice("Renamed in " + places.size()
                     + (places.size() == 1 ? " file" : " files")

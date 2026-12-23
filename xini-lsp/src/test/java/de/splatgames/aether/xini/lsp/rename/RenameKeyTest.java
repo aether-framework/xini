@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.ide.rename.RenameTarget;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -171,6 +172,117 @@ final class RenameKeyTest {
     void refuses(@NotNull final String before, @NotNull final String name, @NotNull final String reason) {
         try (RenameFixture files = RenameFixture.script(before.replace("\\n", "\n") + "\n")) {
             assertThat(files.refused(name)).isEqualTo(reason);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a text for `has` or `get` refuses unless the receiver is proved to be no section")
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
+            "z = ${ let q = root.s; q.has(@\"port\"@) }",
+            "z = ${ (if true { root.s } else { root.r }).has(@\"port\"@) }",
+            "z = ${ [root.s, root.r].map(|x| x.has(@\"port\"@)).len() }",
+            "z = ${ match root.s { q => q.get(@\"port\"@).is_some() } }",
+            "z = ${ let q = root; q.has(@\"s.port\"@) }",
+            "z = ${ let q = root.s; q.has(@\"p\\u{6f}rt\"@) }",
+            "z = ${ let q = root.s; q.has(@'port'@) }",
+            "z = ${ let q = root.s; q.has(if true { @\"port\"@ } else { \"x\" }) }",
+            "fn pick() -> Section = root.s\\nz = ${ self.pick().has(@\"port\"@) }",
+            "fn pick() -> Section = root.s\\n#ifdef P\\nz = ${ self.pick().has(@\"port\"@) }\\n#endif",
+            "z = ${ root.has(\"s.\" + @\"port\"@) }",
+            "z = ${ let q = root.s; q.has(@\"gate\"@) }",
+            "script { fn h(x: Section) -> bool { x.has(@\"port\"@) } }",
+            "script { struct B { q: Section } fn h(b: B) -> bool { b.q.has(@\"port\"@) } }",
+            "script { const K: string = @\"port\"@; }\\nz = ${ root.s.has(K) }",
+            "script { const K: string = @\"port\"@; const L: string = K; }\\nz = ${ let q = root.s; q.has(L) }",
+            "script { const K: string = \"s.\" + @\"port\"@; }\\nz = ${ root.has(K) }",
+            "#ifdef P\\nz = ${ let q = root.s; q.has(@\"port\"@) }\\n#endif",
+            "#ifdef P\\nz = ${ let q = root; q.has(@\"s.port\"@) }\\n#endif",
+            "#ifdef P\\nscript { const K: string = @\"port\"@; }\\nz = ${ root.s.has(K) }\\n#endif"})
+    void refusesTextsForASection(@NotNull final String written) {
+        final String[] parts = written.replace("\\n", "\n").split("@", -1);
+        final String head = "[s]\nport = 1\n[r]\nx = 2\n[y]\n" + parts[0];
+        try (RenameFixture files = RenameFixture.script(head.replace("[s]\nport", "[s]\n^port") + parts[1] + parts[2]
+                + "\n")) {
+            assertThat(files.refused("gate")).isEqualTo("This text names `" + (parts[1].contains("gate") ? "gate"
+                    : "port") + "`, so nothing was renamed. @ a.xini:" + (HEAD.length() + head.length()) + ' '
+                    + parts[1]);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a text that cannot name the key does not refuse")
+    @ValueSource(strings = {"script { fn h(m: Map<string, int>) -> int { m.get(\"port\") ?? 0 } }",
+            "z = ${ let q = root.s; q.has(\"x.port\") }", "z = ${ let q = root.s; q.has(\"ports\") }",
+            "z = ${ root.r.has(\"port\") }", "script { const K: string = \"port\"; }\nz = ${ root.r.has(K) }",
+            "script { struct B { a: int } impl B { fn has(self, k: string) -> bool { k == \"x\" } }"
+                    + " fn h(b: B) -> bool { b.has(\"port\") } }"})
+    void renamesBesideOtherTexts(@NotNull final String body) {
+        try (RenameFixture files = RenameFixture.script("[s]\n^port = 1\n[r]\nx = 2\n[y]\n" + body + "\n")) {
+            assertThat(files.body("gate")).isEqualTo("[s]\ngate = 1\n[r]\nx = 2\n[y]\n" + body + "\n");
+        }
+    }
+
+    @Test
+    @DisplayName("a section in a variable refuses in a closed file as well")
+    void refusesASectionInAVariableOfAnotherFile() {
+        try (RenameFixture files = RenameFixture.open("b.xini", HEAD + "[^s]\na = 1\n",
+                "a.xini", HEAD + "#include 'b.xini'\n[y]\nz = ${ let r = root; r.has(\"s.a\") }\n")) {
+            assertThat(files.refused("t")).isEqualTo("This text names `s`, so nothing was renamed. @ a.xini:"
+                    + (HEAD.length() + 49) + " \"s.a\"");
+        }
+    }
+
+    @ParameterizedTest(name = "{0} at {1}")
+    @DisplayName("a section of an INI file refuses when a separator makes it the renamed path or the new one")
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
+            "[server.http]\\nport = 9 ~ port ~ gate ~ port",
+            "[server.http]\\nport = 9 ~ http ~ web ~ server.http",
+            "[server.http]\\nport = 9 ~ server ~ web ~ server.http",
+            "[server/http]\\nport = 9 ~ port ~ gate ~ port",
+            "[server.http]\\ngate = 9 ~ port ~ gate ~ gate",
+            "[server.web]\\nx = 9 ~ http ~ web ~ server.web"})
+    void refusesIniSectionsWithASeparator(@NotNull final String ini, @NotNull final String at,
+                                          @NotNull final String name, @NotNull final String place) {
+        final String base = "[server.http]\nport = 8080\n";
+        final String local = ini.replace("\\n", "\n") + "\n";
+        try (RenameFixture files = RenameFixture.open("base.xini", HEAD + base.replace(at, '^' + at),
+                "local.ini", local, "root.xini", HEAD + "#include 'base.xini'\n#include 'local.ini'\n")) {
+            assertThat(files.refused(name)).startsWith('`' + (place.contains(name) ? name : at) + '`')
+                    .endsWith(" @ local.ini:" + local.indexOf(place) + ' ' + place);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a section of an INI file that no separator makes the renamed path does not refuse")
+    @ValueSource(strings = {"[server.tls]\nport = 9", "[server.http]\nhost = h", "[serverxhttp]\nport = 9",
+            "[server.http.]\nport = 9", "[server..http]\nport = 9"})
+    void renamesBesideOtherIniSections(@NotNull final String ini) {
+        try (RenameFixture files = RenameFixture.open("base.xini", HEAD + "[server.http]\n^port = 8080\n",
+                "local.ini", ini + "\n", "root.xini", HEAD + "#include 'base.xini'\n#include 'local.ini'\n")) {
+            assertThat(files.renamed("gate").get("base.xini")).isEqualTo(HEAD + "[server.http]\ngate = 8080\n");
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("other texts with the name stay, and the notice names the first one and their number")
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
+            "z = ${ root.s.keys().contains(\"port\") }"
+                    + " ~ The text \"port\" in line 8 of `a.xini` stays as it is;"
+                    + " check whether it means this name.",
+            "z = ${ root.sections().contains(\"s\") } ~ ",
+            "z = ${ let k = \"port\"; root.s.has(k) }\\nw = ${ \"port\" } ~ "
+                    + "The text \"port\" in line 8 of `a.xini` and 1 more like it stay as they are;"
+                    + " check whether they mean this name.",
+            "z = ${ \"gate\" } ~ The text \"gate\" in line 8 of `a.xini` stays as it is;"
+                    + " check whether it means this name.",
+            "z = ${ root.s.\"port\" } ~ ",
+            "z = port ~ "})
+    void namesOtherTexts(@NotNull final String body, @Nullable final String texts) {
+        try (RenameFixture files = RenameFixture.script("[s]\n^port = 1\n[r]\nx = 2\n[y]\n"
+                + body.replace("\\n", "\n") + "\n")) {
+            assertThat(files.rename("gate")).isInstanceOfSatisfying(RenameResult.Edits.class, edits ->
+                    assertThat(edits.notice()).isEqualTo("Renamed in 1 file. Your application may read this key by "
+                            + "its name; change it there too." + (texts == null ? "" : ' ' + texts)));
         }
     }
 

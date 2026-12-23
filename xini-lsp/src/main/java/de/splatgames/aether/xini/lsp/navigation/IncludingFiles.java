@@ -114,6 +114,12 @@ public final class IncludingFiles {
     private static final int MAX_VISITED = 100_000;
 
     /**
+     * Says which bound a search reached that is not complete although it had time.
+     */
+    static final String TOO_MANY = "The workspace has more than " + MAX_FILES + " files with include lines or more "
+            + "than " + MAX_VISITED + " files in all, which is more than one search reads";
+
+    /**
      * Largest number of include paths kept for one file, the number of include lines that a load follows.
      */
     private static final int MAX_INCLUDES = LoadLimits.defaults().maxIncludeRequests();
