@@ -1,0 +1,14 @@
+#xini 1
+#scripts allow
+script {
+    const LIMIT: int = 5;
+    fn half(x: int) -> int = x / 2;
+}
+a = ${ let count = 1; cuont }
+b = ${ let mut count = 1; cuont = 2; count }
+c = ${ LIMTI }
+d = ${ hafl(8) }
+e = ${ mxa(1, 2) }
+f = ${ let mut counts = [1]; cuonts[0] = 3; counts[0] }
+g = ${ [1].map(haf).len() }
+h = ${ let count = 6; "ü😀 \{cuont}" }

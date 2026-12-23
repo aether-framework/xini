@@ -326,8 +326,8 @@
     </chapter>
     <chapter title="XINI2513: module not visible from a script" id="XINI2513">
         <secondary-label ref="error"/>
-        <p>A <code>use</code> item or qualified script type names no uniquely visible module from the current file. The module may be absent, outside the include visibility graph, or claimed by more than one visible file.</p>
-        <p>Check the target file's <code>#module</code> directive and whether an include path makes that file visible. Give duplicate module claimants distinct names; script name resolution intentionally refuses to choose one claimant by traversal order.</p>
+        <p>The part before <code>::</code> names no module that the current file can see, and in a script no type either. The name may be mistyped, the file may not be included, or more than one included file may claim the module name.</p>
+        <p>Correct the name, or include the file whose <code>#module</code> line has it. Give two files with the same module name distinct names. Where the message offers a <code>use</code>, the name is a type of an included file that the script has not imported yet.</p>
         <p>For example: <code>script { use app.missing::Value; }</code>.</p>
     </chapter>
     <chapter title="XINI2601: write outside a mut fn" id="XINI2601">

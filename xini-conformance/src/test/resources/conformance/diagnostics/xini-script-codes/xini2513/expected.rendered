@@ -1,5 +1,7 @@
-error[XINI2513]: no file named `app.base` is visible from this file
+error[XINI2513]: cannot find a module named `app.base`
  --> mem:/input.xini:4:9
   |
 4 |     use app.base::helper;
   |         ^^^^^^^^
+  |
+  | = help: a module name comes from the `#module` line of an included file

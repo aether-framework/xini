@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -46,11 +47,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Bundles everything a type checker needs to know about the file and the load around one body.
@@ -130,6 +133,10 @@ public final class CheckEnvironment {
      * Collector of what is known at a caret, or {@code null} for an ordinary check.
      */
     @Nullable private final CaretRecorder caret;
+    /**
+     * Gives the place of the file for another import.
+     */
+    @NotNull private final Supplier<Optional<UseSite>> useSite;
 
     /**
      * Stores the components.
@@ -149,6 +156,7 @@ public final class CheckEnvironment {
      * @param modules the name of the module of a file, or {@code null} for a file without one
      * @param allowances tells whether an item around a place of the file silences a lint
      * @param caret collector of what is known at a caret, or {@code null} for an ordinary check
+     * @param useSite gives the place of the file for another import
      */
     private CheckEnvironment(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
@@ -158,7 +166,8 @@ public final class CheckEnvironment {
                              @NotNull final AtomicReference<Scoped> quantities, final int minor,
                              @NotNull final Function<ResourceId, String> modules,
                              @NotNull final BiPredicate<String, Span> allowances,
-                             @Nullable final CaretRecorder caret) {
+                             @Nullable final CaretRecorder caret,
+                             @NotNull final Supplier<Optional<UseSite>> useSite) {
         this.file = file;
         this.scopes = scopes;
         this.types = types;
@@ -174,6 +183,7 @@ public final class CheckEnvironment {
         this.modules = modules;
         this.allowances = allowances;
         this.caret = caret;
+        this.useSite = useSite;
     }
 
     /**
@@ -199,7 +209,7 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
                 ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null,
-                (lint, at) -> false, null);
+                (lint, at) -> false, null, Optional::empty);
     }
 
     /**
@@ -215,7 +225,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances, this.caret);
+                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -244,7 +255,7 @@ public final class CheckEnvironment {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked,
                 Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules, this.allowances,
-                this.caret);
+                this.caret, this.useSite);
     }
 
     /**
@@ -257,9 +268,10 @@ public final class CheckEnvironment {
      */
     @NotNull
     public CheckEnvironment masked() {
-        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations.masked(),
                 this.diagnostics, this.budget, this.configuration, true, this.externs,
-                this.quantities, this.minor, this.modules, this.allowances, this.caret);
+                this.quantities, this.minor, this.modules, this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -281,7 +293,8 @@ public final class CheckEnvironment {
         }
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor,
-                this.modules, this.allowances, this.caret);
+                this.modules, this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -299,7 +312,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withModules(@NotNull final Function<ResourceId, String> modules) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances, this.caret);
+                this.minor, Objects.requireNonNull(modules, "modules"), this.allowances, this.caret,
+                this.useSite);
     }
 
     /**
@@ -317,7 +331,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withAllowances(@NotNull final BiPredicate<String, Span> allowances) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"), this.caret);
+                this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"), this.caret,
+                this.useSite);
     }
 
     /**
@@ -333,7 +348,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withCaret(@NotNull final CaretRecorder recorder) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
-                this.minor, this.modules, this.allowances, Objects.requireNonNull(recorder, "recorder"));
+                this.minor, this.modules, this.allowances, Objects.requireNonNull(recorder, "recorder"),
+                this.useSite);
     }
 
     /**
@@ -345,6 +361,36 @@ public final class CheckEnvironment {
     @Nullable
     CaretRecorder caret() {
         return this.caret;
+    }
+
+    /**
+     * Returns an environment that can tell where the file takes another import.
+     *
+     * <p>An environment made by {@link #of} knows no such place. The checker asks only when it reports a name that an
+     * import would bring.
+     *
+     * @param useSite gives the place, or an empty value for a file that takes no import
+     * @return a new environment that shares the sink and the budget with this one
+     * @throws NullPointerException if {@code useSite} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public CheckEnvironment withUseSite(@NotNull final Supplier<Optional<UseSite>> useSite) {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.minor, this.modules, this.allowances, this.caret,
+                Objects.requireNonNull(useSite, "useSite"));
+    }
+
+    /**
+     * Returns what gives the place of the file for another import.
+     *
+     * @return the source of the place, which computes it when asked
+     * @since 0.2.0
+     */
+    @NotNull
+    Supplier<Optional<UseSite>> useSite() {
+        return this.useSite;
     }
 
     /**

@@ -22,7 +22,7 @@ override-computed
 override k = ${ 1 }
 ---
 error XINI1601 2:1
-warning XINI2015 2:10
+warning XINI2015 2:14
 ===
 override-fn
 :ok
@@ -30,7 +30,7 @@ override-fn
 #xini 1
 override fn f() -> int = 1
 ---
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 override-mut-fn
 :ok
@@ -38,7 +38,7 @@ override-mut-fn
 #xini 1
 override mut fn g() { }
 ---
-warning XINI2015 2:1
+warning XINI2015 2:14
 ===
 override-check
 :error
@@ -47,7 +47,7 @@ override-check
 override check c = true
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 override-script
 :error
@@ -56,7 +56,7 @@ override-script
 override script { }
 ---
 error XINI1304 2:1
-warning XINI2015 2:1
+warning XINI2015 2:10
 ===
 read-only-override
 :error

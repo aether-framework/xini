@@ -175,7 +175,7 @@ class ScriptModeQueryTest {
 
         assertAll(
                 () -> assertThat(diagnostics).extracting(diagnostic -> diagnostic.code().id())
-                        .containsExactly("XINI0241", "XINI2015", "XINI1727"),
+                        .containsExactly("XINI0241", "XINI1727", "XINI2015"),
                 () -> assertThat(reduced.message().toPlainString())
                         .isEqualTo("scripts of `mem:/app.xini` requested `allow` and run as `deny`"),
                 () -> assertThat(reduced.anchorSpan().range().start()).isEqualTo(17),
@@ -184,9 +184,9 @@ class ScriptModeQueryTest {
                 () -> assertThat(reduced.notes()).extracting(note -> note.message().toPlainString())
                         .containsExactly("the host grants `deny` for this file"),
                 () -> assertThat(forms.message().toPlainString())
-                        .isEqualTo("this file contains 1 script forms that will not run: the host grants `deny`"),
+                        .isEqualTo("1 script in this file will not run: the host grants `deny`"),
                 () -> assertThat(forms.labels().getFirst().message().toPlainString())
-                        .isEqualTo("first script form"),
+                        .isEqualTo("first script"),
                 () -> assertThat(forms.notes()).extracting(note -> note.message().toPlainString())
                         .containsExactly("the host application decides whether the scripts of a file run"),
                 () -> assertThat(script(text).source()).contains(marker),
@@ -228,6 +228,16 @@ class ScriptModeQueryTest {
     }
 
     @Test
+    @DisplayName("beside an unknown modifier the warning stays at the key")
+    void unknownModifierKeepsTheWarningAtTheKey() {
+        final String source = "#xini 1\nsecrte pw     =     ${ \"hunter2\" }\n";
+
+        final Diagnostic warning = blocked(source, ScriptMode.DENY);
+
+        assertThat(warning.anchorSpan().range().start()).isEqualTo(source.indexOf("pw"));
+    }
+
+    @Test
     @DisplayName("a computed entry rejected for its path still counts as a script form")
     void unusablePathStillCountsAsScriptForm() {
         final ModelLoads.Load load = ModelLoads.load("app.xini",
@@ -239,9 +249,9 @@ class ScriptModeQueryTest {
         assertAll(
                 () -> assertThat(load.evaluator().get(XiniModelQueries.FILE_ENTRIES, file(load)).paths()).isEmpty(),
                 () -> assertThat(diagnostics).extracting(diagnostic -> diagnostic.code().id())
-                        .containsExactly("XINI2015", "XINI0040"),
-                () -> assertThat(diagnostics.getFirst().message().toPlainString())
-                        .isEqualTo("this file contains 1 script forms that will not run: the header requests `deny`"));
+                        .containsExactly("XINI0040", "XINI2015"),
+                () -> assertThat(diagnostics.getLast().message().toPlainString())
+                        .isEqualTo("1 script in this file will not run: the header requests `deny`"));
     }
 
     @Test
@@ -256,7 +266,7 @@ class ScriptModeQueryTest {
                 () -> assertThat(diagnostics).extracting(diagnostic -> diagnostic.code().id())
                         .containsExactly("XINI2015"),
                 () -> assertThat(diagnostics.getFirst().message().toPlainString())
-                        .isEqualTo("this file contains 4 script forms that will not run: the header requests `deny`"));
+                        .isEqualTo("4 scripts in this file will not run: the header requests `deny`"));
     }
 
     @Test
@@ -270,16 +280,16 @@ class ScriptModeQueryTest {
 
         assertAll(
                 () -> assertThat(silent.message().toPlainString()).isEqualTo(
-                        "this file contains 1 script forms that will not run: "
+                        "1 script in this file will not run: "
                                 + "the header has no valid `#scripts` directive"),
                 () -> assertThat(headerDeny.message().toPlainString()).isEqualTo(
-                        "this file contains 1 script forms that will not run: the header requests `deny`"),
+                        "1 script in this file will not run: the header requests `deny`"),
                 () -> assertThat(headerText.message().toPlainString()).isEqualTo(
-                        "this file contains 1 script forms that will not run: the header requests `text`"),
+                        "1 script in this file will not run: the header requests `text`"),
                 () -> assertThat(hostDeny.message().toPlainString()).isEqualTo(
-                        "this file contains 1 script forms that will not run: the host grants `deny`"),
+                        "1 script in this file will not run: the host grants `deny`"),
                 () -> assertThat(hostText.message().toPlainString()).isEqualTo(
-                        "this file contains 1 script forms that will not run: the host grants `text`"),
+                        "1 script in this file will not run: the host grants `text`"),
                 () -> assertThat(silent.notes()).extracting(note -> note.message().toPlainString())
                         .containsExactly("request execution with `#scripts allow` in the header; "
                                 + "the host must grant it"),

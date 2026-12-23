@@ -48,7 +48,7 @@ if-without-else-value
 c: boolean = true
 a = ${ if self.c { 1 }; 2 }
 ---
-error XINI2301 5:20
+error XINI2301 5:18
 ===
 never-branch-ignored
 :ok

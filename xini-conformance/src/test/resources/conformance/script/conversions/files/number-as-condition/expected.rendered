@@ -1,0 +1,9 @@
+error[XINI2313]: expected boolean, found int
+ --> mem:/input.xini:4:11
+  |
+4 | a = ${ if self.slots { 1 } else { 2 } }
+  |           ^^^^^^^^^^
+  |
+  | = help: write a comparison, for example `a != 0`
+
+error: aborting due to 1 previous error

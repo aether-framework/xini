@@ -1,0 +1,10 @@
+error[XINI2301]: mismatched types: expected string, found int
+ --> mem:/input.xini:4:24
+  |
+4 | a = ${ let x: string = self.slots; x }
+  |                        ^^^^^^^^^^
+  |
+  | = help: convert it with `.to_string()`
+  | = note: `input.xini` defines `slots` as `int`
+
+error: aborting due to 1 previous error

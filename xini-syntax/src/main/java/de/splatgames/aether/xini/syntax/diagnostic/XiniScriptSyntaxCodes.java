@@ -101,7 +101,7 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Warns that a file's script forms cannot execute.
      */
     SCRIPTS_WILL_NOT_RUN(CodeSpec.of("XINI2015", Severity.WARNING, "script forms will not run",
-            "this file contains {n} script forms that will not run: {reason}")),
+            "{scripts} in this file will not run: {reason}")),
     /**
      * Reports a computed-value opener in a composite value.
      */

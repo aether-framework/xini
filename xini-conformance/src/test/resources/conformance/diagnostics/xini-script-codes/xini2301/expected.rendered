@@ -3,3 +3,5 @@ error[XINI2301]: mismatched types: expected `()`, found `int`
   |
 3 | fn one() = 1
   |            ^
+  |
+  | = help: add the result type: `-> int`

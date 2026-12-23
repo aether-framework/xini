@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.ModelLoads;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -45,6 +47,20 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @since 0.1.0
  */
 class ScriptFormsTest {
+
+    @Test
+    @DisplayName("a form in a masked position is shown by its key, any other by its opening mark")
+    void maskedFormIsShownByItsKey() {
+        final ScriptForms.Count forms = count(view("#xini 1\nkey = ${ 1 }\n"), Cancellation.NONE);
+        final Span open = forms.first();
+        assertThat(open).isNotNull();
+
+        assertAll(
+                () -> assertThat(forms.shown(List.of()).start()).isEqualTo(14),
+                () -> assertThat(forms.shown(List.of(Span.of(open.unit(), 8, 14))).start()).isEqualTo(14),
+                () -> assertThat(forms.shown(List.of(Span.of(open.unit(), 13, 20))).start()).isEqualTo(8),
+                () -> assertThat(forms.shown(List.of(Span.of(open.unit(), 13, 20))).end()).isEqualTo(11));
+    }
 
     @Test
     @DisplayName("computed values, functions, checks and blocks count independently of paths")
@@ -64,7 +80,7 @@ class ScriptFormsTest {
         assertAll(
                 () -> assertThat(forms.count()).isEqualTo(5),
                 () -> assertThat(forms.first()).isNotNull(),
-                () -> assertThat(forms.first().range().start()).isEqualTo(12));
+                () -> assertThat(forms.first().range().start()).isEqualTo(16));
     }
 
     @Test
@@ -165,7 +181,7 @@ class ScriptFormsTest {
         assertAll(
                 () -> assertThat(forms.count()).isEqualTo(2),
                 () -> assertThat(forms.first()).isNotNull(),
-                () -> assertThat(forms.first().start()).isEqualTo(source.indexOf("expression")));
+                () -> assertThat(forms.first().start()).isEqualTo(source.indexOf("${ MAX + 1")));
     }
 
     @Test
@@ -190,7 +206,7 @@ class ScriptFormsTest {
         assertAll(
                 () -> assertThat(forms.count()).isEqualTo(1),
                 () -> assertThat(forms.first()).isNotNull(),
-                () -> assertThat(forms.first().range().start()).isEqualTo(source.indexOf("active")));
+                () -> assertThat(forms.first().range().start()).isEqualTo(source.indexOf("${ 1 }")));
     }
 
     /**

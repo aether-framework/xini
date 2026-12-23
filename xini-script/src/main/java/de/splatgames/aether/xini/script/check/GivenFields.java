@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -164,7 +165,7 @@ final class GivenFields {
             this.unclear = true;
             if (this.declared != null) {
                 this.reports.structField(span, this.owner, "has no", name,
-                        this.reports.showsHelp() ? this.help(name, repair) : null);
+                        this.reports.showsHelp() ? this.help(span, name, repair) : null);
             }
             return false;
         }
@@ -188,20 +189,24 @@ final class GivenFields {
             return true;
         }
         this.reports.structField(span, this.owner, "needs", missing.getFirst(),
-                missing.size() == 1 ? null : CheckReports.bounded("missing: `" + String.join("`, `", missing) + "`"));
+                missing.size() == 1 ? null
+                        : new Repair(CheckReports.bounded("missing: `" + String.join("`, `", missing) + "`")));
         return false;
     }
 
     /**
      * Writes the help of a report about an unknown field.
      *
+     * @param span the span of the name
      * @param name the normalised name
      * @param repair writes the field with the right name, or {@code null} if no other name would be correct
-     * @return the field that was meant and the fields that are missing besides, or {@code null} for neither
+     * @return the field that was meant with its change and the fields that are missing besides, or {@code null} for
+     *         neither
      */
     @Nullable
-    private String help(@NotNull final String name, @Nullable final UnaryOperator<String> repair) {
-        final String near = repair == null ? null : this.near(name, repair);
+    private Repair help(@NotNull final Span span, @NotNull final String name,
+                        @Nullable final UnaryOperator<String> repair) {
+        final Repair near = repair == null ? null : this.near(span, name, repair);
         // with several unknown names a later one can still mean one of the fields that are missing now
         final List<String> missing = !this.required || this.strangers > 1 ? List.of()
                 : this.free().stream().filter(field -> !this.taken.contains(field)).toList();
@@ -209,7 +214,8 @@ final class GivenFields {
             return near;
         }
         final String list = "missing: `" + String.join("`, `", missing) + "`";
-        return CheckReports.bounded(near == null ? list : near + " " + list);
+        return near == null ? new Repair(CheckReports.bounded(list))
+                : new Repair(CheckReports.bounded(near.help() + " " + list), near.fixes());
     }
 
     /**
@@ -227,19 +233,20 @@ final class GivenFields {
     /**
      * Finds the declared field that an unknown name most likely means.
      *
+     * @param span the span of the name
      * @param name the normalised name
      * @param repair writes the field with the right name
-     * @return the help, or {@code null}
+     * @return the help and the change, or {@code null}
      */
     @Nullable
-    private String near(@NotNull final String name, @NotNull final UnaryOperator<String> repair) {
-        final String found = NearNames.closest(name, this.free().stream()
+    private Repair near(@NotNull final Span span, @NotNull final String name,
+                        @NotNull final UnaryOperator<String> repair) {
+        final List<String> found = NearNames.nearest(name, this.free().stream()
                 .filter(field -> !this.taken.contains(field)).toList());
-        if (found == null) {
-            return null;
+        if (!found.isEmpty()) {
+            this.taken.add(found.getFirst());
         }
-        this.taken.add(found);
-        return NearNames.question(repair.apply(found));
+        return NearNames.repair(span, found.stream().map(repair).toList());
     }
 
     /**

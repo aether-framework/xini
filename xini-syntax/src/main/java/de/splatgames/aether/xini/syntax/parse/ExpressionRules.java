@@ -284,6 +284,10 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     @NotNull
     private final BlockRules blocks;
+    /**
+     * Raw index of the first token of the last condition that started, or {@code -1} before the first one.
+     */
+    private int conditionStart = -1;
 
     /**
      * Statement and declaration rules mutually recursive with expressions.
@@ -422,10 +426,11 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.blocks.statements();
             if (!this.blocks.hasTail() && this.blocks.lastStatementToken() >= 0) {
                 final int token = this.blocks.lastStatementToken();
-                this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION,
+                final Diagnostic.Builder missing = Diagnostic.builder(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION,
                                 XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION.message())
-                        .label(Label.primary(this.rawSpan(token)))
-                        .build());
+                        .label(Label.primary(this.rawSpan(token)));
+                this.context.report(this.blocks.endsInValue()
+                        ? missing.help("remove the last `;`").build() : missing.build());
             }
             this.trailingScriptTokens();
         } finally {
@@ -534,6 +539,16 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     @NotNull
     CompletedMarker expression() {
         return this.scriptExpression(0, false, SCRIPT_OPERATORS);
+    }
+
+    /**
+     * Remembers where the condition of a control-flow form starts.
+     *
+     * @param index raw index of its first token
+     * @since 0.2.0
+     */
+    void conditionStartsAt(final int index) {
+        this.conditionStart = index;
     }
 
     /**
@@ -871,10 +886,11 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.bump();
             return this.complete(group, XiniKind.TUPLE_EXPR);
         }
+        final int inner = this.parser().currentIndex();
         this.expression();
         if (this.context.kind() != XiniKind.COMMA) {
             if (!this.context.atBound()) {
-                this.context.expected("`)`", null);
+                this.blocks.expectedBehind(opener == this.conditionStart ? inner : -1, "`)`");
                 this.context.skipTo(closer);
             }
             this.context.widen(previousBound);

@@ -17,17 +17,21 @@
 package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.kind.KindSet;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.internal.condition.SymbolReferences;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
+import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
 import de.splatgames.aether.xini.syntax.view.value.ComputedValueView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -43,14 +47,43 @@ import java.util.Objects;
 public final class ScriptForms {
 
     /**
+     * Words that name the kind of an item, behind its modifiers.
+     */
+    @NotNull private static final KindSet ITEM_KEYWORDS = XiniKind.KINDS.setOf(XiniKind.KW_FN, XiniKind.KW_CHECK,
+            XiniKind.KW_SCRIPT);
+
+    /**
      * Carries a total and the first form in source order.
      *
      * @param count number of direct script forms
-     * @param first span of the earliest form, or {@code null} when empty
+     * @param first span of the opening token of the earliest form, or {@code null} when empty; the key of a computed
+     *              value that has an unknown modifier
+     * @param outside span that names the earliest form without touching its value: the key of a computed value, or the
+     *                same as {@code first} for an item; {@code null} when empty
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    public record Count(@Range(from = 0, to = Integer.MAX_VALUE) int count, @Nullable Span first) {
+    public record Count(@Range(from = 0, to = Integer.MAX_VALUE) int count, @Nullable Span first,
+                        @Nullable Span outside) {
+        /**
+         * Finds where a message may point.
+         *
+         * @param masked positions of the file that no message may show
+         * @return {@link #first()}, or {@link #outside()} when the first form lies in a masked position
+         * @throws NullPointerException if {@code masked} is {@code null} or the file has no form
+         * @since 0.2.0
+         */
+        @NotNull
+        public Span shown(@NotNull final List<Span> masked) {
+            Objects.requireNonNull(masked, "masked");
+            final Span open = Objects.requireNonNull(this.first, "first");
+            for (final Span range : masked) {
+                if (range.start() < open.end() && open.start() < range.end()) {
+                    return Objects.requireNonNull(this.outside, "outside");
+                }
+            }
+            return open;
+        }
     }
 
     /**
@@ -67,7 +100,8 @@ public final class ScriptForms {
      * @param text complete source text containing the view
      * @param active evaluated active-item index
      * @param cancellation cooperative token
-     * @return immutable count and a non-value label span for the earliest form
+     * @return immutable count and the span of the opening token of the earliest form: the opening mark of a computed
+     *         value or the keyword of an item
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
@@ -87,15 +121,36 @@ public final class ScriptForms {
                     if (entry.value() instanceof final ComputedValueView computed
                             && SymbolReferences.classify(computed, text, active.symbols(), cancellation)
                             .reference() == null) {
-                        final SyntaxToken delimiter = Objects.requireNonNull(entry.delimiter(), "computed delimiter");
-                        counter.add(entry.keyPath() == null ? delimiter.span() : entry.keyPath().syntax().span());
+                        final SyntaxToken open = computed.open();
+                        final Span delimiter = Objects.requireNonNull(entry.delimiter(), "computed delimiter").span();
+                        final Span key = entry.keyPath() == null ? delimiter : entry.keyPath().syntax().span();
+                        // an unknown modifier can be a mistyped `secret`, so nothing behind the key is shown then
+                        counter.add(open == null ? delimiter : hasUnknownModifier(entry) ? key : open.span(), key);
                     }
                 }
             } else if (step instanceof final ItemWalk.ScriptItem item && item.active()) {
-                counter.add(item.node().span());
+                final SyntaxToken keyword = item.node().token(ITEM_KEYWORDS);
+                final Span span = keyword == null ? item.node().span() : keyword.span();
+                counter.add(span, span);
             }
         }
-        return new Count(counter.count, counter.first);
+        return new Count(counter.count, counter.first, counter.outside);
+    }
+
+    /**
+     * Reports whether a modifier before the key of an entry is a word that is no modifier.
+     *
+     * @param entry the entry
+     * @return {@code true} if it has such a word
+     * @since 0.2.0
+     */
+    private static boolean hasUnknownModifier(@NotNull final EntryView entry) {
+        for (final ModifierView modifier : entry.modifiers()) {
+            if (modifier.keyword() == null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -123,6 +178,13 @@ public final class ScriptForms {
          */
         @Nullable
         private Span first;
+        /**
+         * Span that names the earliest form without touching its value.
+         *
+         * @since 0.2.0
+         */
+        @Nullable
+        private Span outside;
 
         /**
          * Creates one confined counter.
@@ -146,11 +208,13 @@ public final class ScriptForms {
         /**
          * Adds one form while retaining the smallest source offset.
          *
-         * @param span complete item span or computed-key label span
+         * @param span span of the opening token of the form
+         * @param beside span that names the form without touching its value
          */
-        private void add(@NotNull final Span span) {
+        private void add(@NotNull final Span span, @NotNull final Span beside) {
             if (this.first == null || span.range().start() < this.first.range().start()) {
                 this.first = span;
+                this.outside = beside;
             }
             if (this.count < Integer.MAX_VALUE) {
                 this.count++;

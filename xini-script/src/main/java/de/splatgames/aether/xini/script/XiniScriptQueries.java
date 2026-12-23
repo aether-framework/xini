@@ -36,10 +36,12 @@ import de.splatgames.aether.xini.script.internal.key.KeyFactsBuilder;
 import de.splatgames.aether.xini.script.internal.key.ScriptFormsBuilder;
 import de.splatgames.aether.xini.script.internal.ScriptProviders;
 import de.splatgames.aether.xini.script.internal.effect.SecretChecker;
+import de.splatgames.aether.xini.script.internal.item.UseSites;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.type.ExternBindings;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
 import de.splatgames.aether.xini.script.type.HostGrants;
@@ -50,6 +52,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
+
+import java.util.Optional;
 
 /**
  * Defines the incremental queries that discover script declarations, names, and types, and that check the
@@ -108,6 +112,17 @@ public final class XiniScriptQueries {
     @NotNull
     public static final QueryDef<LoadKey, TypeTable> TYPE_TABLE =
             QueryDef.of("xini.script.typeTable", ScriptProviders::typeTable);
+
+    /**
+     * Where a file takes another {@code use} line, empty for a file that runs no script or has a mistake in its header.
+     *
+     * <p>Only a report about a name that an import would bring asks for it, so a file without one never computes it.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final QueryDef<FileKey, Optional<UseSite>> USE_SITE =
+            QueryDef.of("xini.script.useSite", UseSites::find);
 
     /**
      * Immutable file, import, and module name-resolution data for one load.

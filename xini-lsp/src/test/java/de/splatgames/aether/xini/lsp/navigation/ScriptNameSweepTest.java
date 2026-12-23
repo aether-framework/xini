@@ -46,6 +46,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -107,15 +108,21 @@ final class ScriptNameSweepTest {
             "ENV");
 
     /**
+     * The name of the file in the place of an expected diagnostic.
+     */
+    private static final Pattern ERROR_FILE = Pattern.compile("([^/: ]+):[0-9]+:[0-9]+$");
+
+    /**
      * Documents with an error that the walk left out although no case expects an error there, in the run under test.
      */
-    private static final AtomicInteger SKIPPED = new AtomicInteger();
+    private static final List<String> SKIPPED = Collections.synchronizedList(new ArrayList<>());
 
     /**
      * Number of documents with an error that nothing marks as faulty, such as scripts that need a host; a rise means
-     * that a document the walk used to ask has dropped out. Cases marked {@code :error} do not count.
+     * that a document the walk used to ask has dropped out. Cases marked {@code :error} and cases whose expected
+     * diagnostics have an error in them or in a file they name do not count.
      */
-    private static final int MAX_SKIPPED = 104;
+    private static final int MAX_SKIPPED = 4;
 
     /**
      * Every form in which a script writes the name of a field, a method or an associated function.
@@ -162,7 +169,7 @@ final class ScriptNameSweepTest {
     void everyNameAnswers() throws IOException {
         final Map<String, List<String>> missing = Collections.synchronizedMap(new TreeMap<>());
         final AtomicInteger asked = new AtomicInteger();
-        SKIPPED.set(0);
+        SKIPPED.clear();
         final Path root = root();
         walk("forms", "forms.xini", Map.of("forms.xini", FORMS), false, missing, asked);
         assertThat(asked.get()).as("names of the fixture").isGreaterThan(100);
@@ -192,8 +199,10 @@ final class ScriptNameSweepTest {
                         .put(file.getFileName().toString(), read(file));
             }
             for (final Map.Entry<Path, Map<String, String>> files : siblings.entrySet()) {
+                final Set<String> wrong = filesWithErrors(files.getKey());
                 for (final String name : files.getValue().keySet()) {
-                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), false,
+                    final boolean faulty = loadsOneOf(name, files.getValue(), wrong);
+                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), faulty,
                             missing, asked));
                 }
             }
@@ -205,7 +214,7 @@ final class ScriptNameSweepTest {
         missing.forEach((lacks, places) -> report.add("\n" + lacks + " " + places.size() + " times, such as "
                 + String.join("\n    ", places.subList(0, Math.min(places.size(), 40)))));
         assertThat(report).isEmpty();
-        assertThat(SKIPPED.get()).as("documents with an unexpected error, left out").isLessThanOrEqualTo(MAX_SKIPPED);
+        assertThat(SKIPPED).as("documents with an unexpected error, left out").hasSizeLessThanOrEqualTo(MAX_SKIPPED);
 
     }
 
@@ -257,6 +266,53 @@ final class ScriptNameSweepTest {
     }
 
     /**
+     * Reports whether loading a file of a case loads one of the faulty files, because it is one or names one.
+     *
+     * @param name the file that is loaded
+     * @param texts texts of the files of the case by name
+     * @param wrong the faulty files
+     * @return {@code true} if a faulty file is part of the load
+     */
+    private static boolean loadsOneOf(@NotNull final String name, @NotNull final Map<String, String> texts,
+                                      @NotNull final Set<String> wrong) {
+        final Set<String> loaded = new HashSet<>();
+        final List<String> open = new ArrayList<>(List.of(name));
+        while (!open.isEmpty()) {
+            final String file = open.removeLast();
+            if (wrong.contains(file)) {
+                return true;
+            }
+            final String text = texts.get(file);
+            if (text != null && loaded.add(file)) {
+                texts.keySet().stream().filter(other -> text.contains("'" + other + "'")
+                        || text.contains("\"" + other + "\"")).forEach(open::add);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Lists the files of a case in which its expected diagnostics have an error.
+     *
+     * @param folder folder of the case
+     * @return the names of the files; a line that names no file means the input of the case
+     * @throws IOException if the expectation cannot be read
+     */
+    @NotNull
+    private static Set<String> filesWithErrors(@NotNull final Path folder) throws IOException {
+        final Path expected = folder.resolve("expected.diagnostics");
+        if (!Files.exists(expected)) {
+            return Set.of();
+        }
+        final Set<String> wrong = new HashSet<>();
+        read(expected).lines().filter(line -> line.startsWith("error ")).forEach(line -> {
+            final Matcher place = ERROR_FILE.matcher(line);
+            wrong.add(place.find() ? place.group(1) : "input.xini");
+        });
+        return wrong;
+    }
+
+    /**
      * Asks for every identifier that a script of one document writes.
      *
      * @param label name of the document in the report
@@ -286,7 +342,7 @@ final class ScriptNameSweepTest {
             if (!errors.isEmpty()) {
                 assertThat(label.equals("forms") ? errors : List.of()).as("errors of the fixture").isEmpty();
                 if (!faulty) {
-                    SKIPPED.incrementAndGet();
+                    SKIPPED.add(label);
                 }
                 return;
             }

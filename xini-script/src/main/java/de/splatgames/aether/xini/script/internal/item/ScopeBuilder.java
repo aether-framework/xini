@@ -40,6 +40,7 @@ import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
+import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
@@ -183,6 +184,9 @@ public final class ScopeBuilder {
         final Map<ResourceId, Map<String, String>> preludeImports = new LinkedHashMap<>();
         final Map<ResourceId, Integer> minors = new LinkedHashMap<>();
         headers.forEach((file, header) -> minors.put(file, header.versionMinor()));
+        // what the files export, for the help of an import that names no module
+        ScriptScopes exported = null;
+        final Map<ResourceId, Set<String>> rejected = new LinkedHashMap<>();
         final Counter reports = new Counter();
         for (final ResourceId viewer : analysed) {
             context.checkCancelled();
@@ -196,7 +200,10 @@ public final class ScopeBuilder {
                 }
                 final ResourceId target = modules.getOrDefault(viewer, Map.of()).get(use.module());
                 if (target == null) {
-                    moduleNotVisible(context, use.moduleSpan(), use.module(), reports);
+                    if (exported == null) {
+                        exported = ScriptScopes.create(analysed, declarations, Map.of(), spans, exports, modules);
+                    }
+                    moduleNotVisible(context, exported, viewer, use, reports);
                     continue;
                 }
                 final ScriptItems targetItems = itemsByFile.get(target);
@@ -244,6 +251,12 @@ public final class ScopeBuilder {
                 }
             }
             imports.put(viewer, acceptedImports);
+            final Set<String> missing = new HashSet<>();
+            items.uses().forEach(use -> missing.add(use.localName().text()));
+            acceptedImports.forEach(binding -> missing.remove(binding.name().text()));
+            if (!missing.isEmpty()) {
+                rejected.put(viewer, missing);
+            }
             final Map<String, String> members = new LinkedHashMap<>();
             for (final ScriptItems.PreludeUse use : items.preludeUses()) {
                 context.checkCancelled();
@@ -260,7 +273,8 @@ public final class ScopeBuilder {
                 preludeImports.put(viewer, members);
             }
         }
-        return ScriptScopes.create(analysed, declarations, imports, spans, exports, modules, preludeImports, minors);
+        return ScriptScopes.create(analysed, declarations, imports, spans, exports, modules, preludeImports, minors,
+                rejected);
     }
 
     /**
@@ -339,18 +353,24 @@ public final class ScopeBuilder {
      * Reports an invisible module.
      *
      * @param context query context
-     * @param span module span
-     * @param module module name
+     * @param scopes scopes that know the exports of the load
+     * @param viewer file of the import
+     * @param use the import
      * @param reports diagnostic counter
      */
     @SuppressWarnings("CheckReturnValue")
-    private static void moduleNotVisible(@NotNull final QueryContext context, @NotNull final Span span,
-                                         @NotNull final ModuleName module, @NotNull final Counter reports) {
+    private static void moduleNotVisible(@NotNull final QueryContext context, @NotNull final ScriptScopes scopes,
+                                         @NotNull final ResourceId viewer, @NotNull final ScriptItems.UseItem use,
+                                         @NotNull final Counter reports) {
         if (reports.reserve()) {
-            context.diagnostics().emit(Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
-                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.code("module", module.toString())))
-                    .primary(span, null)
-                    .build());
+            final String written = use.module().toString();
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
+                            XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.text("what", ModuleHints.MODULE),
+                                    Arg.code("module", written)))
+                    .primary(use.moduleSpan(), null);
+            ModuleHints.moduleRepair(use.moduleSpan(), ModuleHints.modules(scopes, viewer, written,
+                    new ModuleHints.Need(use.name().text(), null, item -> true))).addTo(builder);
+            context.diagnostics().emit(builder.build());
         }
     }
 

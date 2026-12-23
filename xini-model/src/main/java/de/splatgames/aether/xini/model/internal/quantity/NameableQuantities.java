@@ -153,6 +153,18 @@ public final class NameableQuantities {
     }
 
     /**
+     * Lists the entries of the uniquely named files of the visible set.
+     *
+     * @return entries in visible-set order, the file itself included when it has a name
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public @Unmodifiable List<Module> modules() {
+        return List.copyOf(this.modules.values());
+    }
+
+    /**
      * Looks up the qualified form {@code module::name}.
      *
      * <p>Only the {@code pub} declarations of the named file answer; a declaration without {@code pub} is reported as

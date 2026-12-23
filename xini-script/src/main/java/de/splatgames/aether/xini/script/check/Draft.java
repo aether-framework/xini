@@ -295,9 +295,36 @@ final class Draft {
     }
 
     /**
+     * Tells how a method call can be written behind the source of a node.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    enum Postfix {
+        /**
+         * Nothing can be written there, because the node is no expression of its own in the source.
+         */
+        NONE,
+        /**
+         * The call follows directly.
+         */
+        DIRECT,
+        /**
+         * The call would belong to the last part of the expression only, unless parentheses are put around it.
+         */
+        PARENTHESES
+    }
+
+    /**
      * Node shape.
      */
     @NotNull Kind kind;
+    /**
+     * How a method call can be written behind the source of the node.
+     *
+     * @since 0.2.0
+     */
+    @NotNull Postfix postfix = Postfix.NONE;
     /**
      * Source span.
      */

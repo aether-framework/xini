@@ -1107,7 +1107,7 @@ final class PatternTyping {
         final ValueVariant variant = ValueVariant.find(ScriptIdentifiers.normalize(token.text()));
         if (variant == null) {
             this.reports.noMember(token.span(), token.text(), "Value", this.reports.showsHelp()
-                    ? NearNames.help(ScriptIdentifiers.normalize(token.text()),
+                    ? NearNames.closest(token.span(), ScriptIdentifiers.normalize(token.text()),
                     Arrays.stream(ValueVariant.values()).map(ValueVariant::text).toList()) : null);
             return this.dropped(elements, span, names);
         }

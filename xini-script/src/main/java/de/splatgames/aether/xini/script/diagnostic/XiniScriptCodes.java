@@ -125,7 +125,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports the wrong number of arguments applied to a built-in or nominal type, or passed to a function.
      */
     WRONG_ARGUMENT_COUNT(CodeSpec.of("XINI2305", Severity.ERROR, "wrong argument count",
-            "{name} takes {expected} arguments, found {found}")),
+            "{name} takes {expected}, found {found}")),
     /**
      * Reports a call of something that is not a function.
      */
@@ -316,7 +316,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a module name that does not select one visible file.
      */
     MODULE_NOT_VISIBLE(CodeSpec.of("XINI2513", Severity.ERROR, "module not visible from a script",
-            "no file named {module} is visible from this file")),
+            "cannot find {what} named {module}")),
     /**
      * Reports an assignment to a key in a body that is not a {@code mut fn}.
      */

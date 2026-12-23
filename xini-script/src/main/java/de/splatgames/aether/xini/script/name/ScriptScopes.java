@@ -34,6 +34,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * Resolves script declarations through immutable per-file scope chains.
@@ -63,7 +66,7 @@ public final class ScriptScopes {
      * Shared empty result.
      */
     @NotNull private static final ScriptScopes EMPTY = new ScriptScopes(List.of(), Map.of(), Map.of(), Map.of(),
-            Map.of(), Map.of(), Map.of(), Map.of());
+            Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     /**
      * Analysed files in source-graph post-order.
      */
@@ -97,6 +100,10 @@ public final class ScriptScopes {
      */
     @NotNull private final Map<ResourceId, Integer> minors;
     /**
+     * Local names by file that an import was to give and that no import gives, because it was rejected.
+     */
+    @NotNull private final Map<ResourceId, Set<String>> rejectedImports;
+    /**
      * Own item declarations by file, name, and namespace for qualified lookup.
      */
     @NotNull private final Map<ResourceId, Map<QualifiedName, XiniSymbol.Item>> declarationIndex;
@@ -108,6 +115,14 @@ public final class ScriptScopes {
      * Export candidates by file and namespace for qualified-name suggestions.
      */
     @NotNull private final Map<ResourceId, Map<XiniNamespace, List<XiniSymbol>>> exportCandidates;
+    /**
+     * Names arranged for spelling searches, built when a name first fails; no part of the value.
+     */
+    @NotNull private final Map<WindowKey, NameWindow> windows = new ConcurrentHashMap<>();
+    /**
+     * Enums of a file, listed when a name first fails; no part of the value.
+     */
+    @NotNull private final Map<ResourceId, List<XiniSymbol.Item>> enums = new ConcurrentHashMap<>();
     /**
      * Derived final scope in each file's chain.
      */
@@ -124,6 +139,7 @@ public final class ScriptScopes {
      * @param modules unique visible module targets by viewer
      * @param preludeImports members of {@code xini.prelude} by file and local name
      * @param minors minor version of the language by file
+     * @param rejectedImports local names by file that a rejected import was to give
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
      */
     private ScriptScopes(@NotNull final List<ResourceId> analysedFiles,
@@ -133,7 +149,8 @@ public final class ScriptScopes {
                          @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
                          @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
                          @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
-                         @NotNull final Map<ResourceId, Integer> minors) {
+                         @NotNull final Map<ResourceId, Integer> minors,
+                         @NotNull final Map<ResourceId, Set<String>> rejectedImports) {
         this.analysedFiles = List.copyOf(Objects.requireNonNull(analysedFiles, "analysedFiles"));
         this.declarations = copyListMap(declarations, "declarations");
         this.imports = copyListMap(imports, "imports");
@@ -142,6 +159,9 @@ public final class ScriptScopes {
         this.modules = copyNestedMap(modules, "modules");
         this.preludeImports = copyNestedMap(preludeImports, "preludeImports");
         this.minors = copyMap(minors, "minors");
+        final Map<ResourceId, Set<String>> rejected = new LinkedHashMap<>();
+        copyMap(rejectedImports, "rejectedImports").forEach((file, names) -> rejected.put(file, Set.copyOf(names)));
+        this.rejectedImports = Collections.unmodifiableMap(rejected);
         this.declarationIndex = itemIndex(this.declarations);
         this.exportIndex = itemIndex(this.exports);
         this.exportCandidates = exportCandidates(this.exports);
@@ -195,13 +215,13 @@ public final class ScriptScopes {
                                       @NotNull final Map<XiniSymbol, Span> spans,
                                       @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
                                       @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules) {
-        return create(analysedFiles, declarations, imports, spans, exports, modules, Map.of(), Map.of());
+        return create(analysedFiles, declarations, imports, spans, exports, modules, Map.of(), Map.of(), Map.of());
     }
 
     /**
      * Creates scope data that also knows the imports from the library and the versions of the files.
      *
-     * <p>This factory is public only for the query implementation, like the one without the last two maps.
+     * <p>This factory is public only for the query implementation, like the one without the last three maps.
      *
      * @param analysedFiles analysed files in graph post-order
      * @param declarations own symbols and accepted items by file, and the quantity items of files without scripts
@@ -211,6 +231,7 @@ public final class ScriptScopes {
      * @param modules unique visible module targets by viewer
      * @param preludeImports members of {@code xini.prelude} by file and the local name that an import gives them
      * @param minors minor version of the language by file
+     * @param rejectedImports local names by file that a rejected import was to give
      * @return immutable scope result
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
      * @since 0.2.0
@@ -224,8 +245,10 @@ public final class ScriptScopes {
                                       @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
                                       @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
                                       @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
-                                      @NotNull final Map<ResourceId, Integer> minors) {
-        return new ScriptScopes(analysedFiles, declarations, imports, spans, exports, modules, preludeImports, minors);
+                                      @NotNull final Map<ResourceId, Integer> minors,
+                                      @NotNull final Map<ResourceId, Set<String>> rejectedImports) {
+        return new ScriptScopes(analysedFiles, declarations, imports, spans, exports, modules, preludeImports, minors,
+                rejectedImports);
     }
 
     /**
@@ -304,6 +327,93 @@ public final class ScriptScopes {
     @ApiStatus.Internal
     public int minor(@NotNull final ResourceId file) {
         return this.minors.getOrDefault(Objects.requireNonNull(file, "file"), 0);
+    }
+
+    /**
+     * Finds the symbols of a file whose names can be what a wrong name stands for.
+     *
+     * <p>Public only for the type checker. The names of the file are arranged once, so a search does not get slower
+     * with the number of declarations.
+     *
+     * @param file file identity
+     * @param namespace the namespace of the wrong name
+     * @param name the wrong name, normalized to NFC
+     * @return at most {@value #MAX_SUGGESTION_CANDIDATES} visible symbols in the order of the scope; empty for a file
+     *         without one
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public @Unmodifiable List<XiniSymbol> spelledLike(@NotNull final ResourceId file,
+                                                      @NotNull final XiniNamespace namespace,
+                                                      @NotNull final String name) {
+        Objects.requireNonNull(name, "name");
+        return this.windows.computeIfAbsent(new WindowKey(file, namespace, false), key -> {
+            final Scope<XiniSymbol> scope = this.scopes.get(key.file());
+            return new NameWindow(scope == null ? List.of() : List.copyOf(scope.visible(key.namespace())));
+        }).near(name);
+    }
+
+    /**
+     * Finds the exports of a file whose names can be what a wrong name stands for.
+     *
+     * <p>Public only for the type checker.
+     *
+     * @param target the exporting file
+     * @param namespace the namespace of the wrong name
+     * @param name the wrong name, normalized to NFC
+     * @return at most {@value #MAX_SUGGESTION_CANDIDATES} exports in source order
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public @Unmodifiable List<XiniSymbol> exportsSpelledLike(@NotNull final ResourceId target,
+                                                             @NotNull final XiniNamespace namespace,
+                                                             @NotNull final String name) {
+        Objects.requireNonNull(name, "name");
+        return this.windows.computeIfAbsent(new WindowKey(target, namespace, true),
+                key -> new NameWindow(this.exports.getOrDefault(key.file(), List.of()).stream()
+                        .filter(symbol -> symbol.namespace().equals(key.namespace())).toList())).near(name);
+    }
+
+    /**
+     * Lists the enums that a file declares or imports.
+     *
+     * <p>Public only for the type checker, which looks for the enum of an unqualified variant.
+     *
+     * @param file file identity
+     * @return the enums in the order of the declarations, at most {@value #MAX_SUGGESTION_CANDIDATES}
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public @Unmodifiable List<XiniSymbol.Item> enums(@NotNull final ResourceId file) {
+        return this.enums.computeIfAbsent(Objects.requireNonNull(file, "file"), key -> {
+            final Scope<XiniSymbol> scope = this.scopes.get(key);
+            return scope == null ? List.of() : scope.declarations().stream()
+                    .map(symbol -> symbol instanceof final XiniSymbol.Import binding ? binding.target() : symbol)
+                    .flatMap(symbol -> symbol instanceof final XiniSymbol.Item item && item.kind() == ItemKind.ENUM
+                            ? Stream.of(item) : Stream.empty())
+                    .limit(MAX_SUGGESTION_CANDIDATES).toList();
+        });
+    }
+
+    /**
+     * Reports whether an import of a file was to give a local name and was rejected.
+     *
+     * @param file file identity
+     * @param local source spelling of the local name, normalized to NFC
+     * @return whether the name is missing because of an import with an error of its own
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public boolean isRejectedImport(@NotNull final ResourceId file, @NotNull final String local) {
+        return this.rejectedImports.getOrDefault(Objects.requireNonNull(file, "file"), Set.of())
+                .contains(ScriptIdentifiers.normalize(Objects.requireNonNull(local, "local")));
     }
 
     /**
@@ -471,7 +581,8 @@ public final class ScriptScopes {
                 && this.analysedFiles.equals(that.analysedFiles) && this.declarations.equals(that.declarations)
                 && this.imports.equals(that.imports) && this.spans.equals(that.spans)
                 && this.exports.equals(that.exports) && this.modules.equals(that.modules)
-                && this.preludeImports.equals(that.preludeImports) && this.minors.equals(that.minors));
+                && this.preludeImports.equals(that.preludeImports) && this.minors.equals(that.minors)
+                && this.rejectedImports.equals(that.rejectedImports));
     }
 
     /**
@@ -486,7 +597,8 @@ public final class ScriptScopes {
         result = 31 * result + this.imports.hashCode();
         result = 31 * result + this.spans.hashCode();
         result = 31 * result + this.exports.hashCode();
-        // the imports from the library and the versions are rarely all that differs, so only equals compares them
+        // the imports from the library, the versions and the rejected imports are rarely all that differs, so only
+        // equals compares them
         return 31 * result + this.modules.hashCode();
     }
 
@@ -596,6 +708,18 @@ public final class ScriptScopes {
      * @since 0.1.0
      */
     private record QualifiedName(@NotNull Name name, @NotNull XiniNamespace namespace) {
+    }
+
+    /**
+     * Identifies one arrangement of names.
+     *
+     * @param file the file whose names are arranged
+     * @param namespace their namespace
+     * @param exported whether they are the exports of the file, not what it sees
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record WindowKey(@NotNull ResourceId file, @NotNull XiniNamespace namespace, boolean exported) {
     }
 
     /**

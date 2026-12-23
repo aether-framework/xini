@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+v = ${ Mode::Fast.to_string() }

@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ReadSite;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
@@ -45,6 +46,7 @@ import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
@@ -832,22 +834,25 @@ public final class ReadCollector {
         final int base = segments.size() - namedLinks(links);
         final int unknown = hit.length() - base;
         final XiniPath inactive = this.inactive(only, links, segments.subList(0, base), unknown);
-        String help = null;
+        Repair repair = null;
         if (inactive != null) {
-            help = "`" + shown(inactive.segments()) + "` stands in a branch that is not active";
+            repair = new Repair("`" + shown(inactive.segments()) + "` stands in a branch that is not active");
         } else {
             final boolean last = hit.length() == segments.size() - 1;
-            final String near = this.suggestion(segments.subList(0, hit.length()), segments.get(hit.length()),
+            final List<String> near = this.suggestions(segments.subList(0, hit.length()), segments.get(hit.length()),
                     hit.next(), last, last && links.getLast().form() == Form.METHOD);
-            if (near != null) {
-                help = NearNames.question(shown(List.of(near)));
+            if (!near.isEmpty()) {
+                repair = new Repair(NearNames.question(shown(List.of(near.getFirst()))),
+                        TextFixes.changes(links.get(unknown).label(), near.stream().map(ReadCollector::quoted)
+                                .toList()));
             } else if (hit.length() == segments.size() - 1 && links.getLast().form() == Form.METHOD) {
                 final BuiltinSignature newer = BuiltinSignatures.standard().member(CheckType.SECTION,
                         segments.getLast(), Integer.MAX_VALUE);
-                help = newer == null ? null : "raise the header to `#xini 1." + newer.minor() + "`";
+                repair = newer == null ? null
+                        : new Repair("raise the header to `#xini 1." + newer.minor() + "`");
             }
         }
-        this.report(links.get(unknown).span(), null, help, XiniScriptCodes.KEY_NOT_FOUND,
+        this.report(links.get(unknown).span(), null, repair, XiniScriptCodes.KEY_NOT_FOUND,
                 Arg.code("path", shown(segments.subList(0, hit.length() + 1))));
     }
 
@@ -914,7 +919,7 @@ public final class ReadCollector {
     }
 
     /**
-     * Finds a name that the author may have meant.
+     * Finds the names that the author may have meant.
      *
      * <p>Only a name that would work at the place is compared: at the end of a path a key has to fit the use, and a
      * check, which has no value, never does.
@@ -924,26 +929,30 @@ public final class ReadCollector {
      * @param candidates names that exist there
      * @param last whether the unknown name ends the path
      * @param called whether the path is called
-     * @return the best one, or {@code null}
+     * @return the closest ones, equally likely; empty when none is close
      */
-    @Nullable
-    private String suggestion(@NotNull final List<String> base, @NotNull final String name,
+    @NotNull
+    private List<String> suggestions(@NotNull final List<String> base, @NotNull final String name,
                               @NotNull final KeyTable.Names candidates, final boolean last, final boolean called) {
         final String same = candidates.ignoringCase(name, this.budget);
         if (same != null && this.offers(base, same, last, called)) {
-            return same;
+            return List.of(same);
         }
         if (name.isEmpty() || name.length() > MAX_TEXT) {
-            return null;
+            return List.of();
         }
-        // only the closest name is examined, and the next one when it does not fit
+        // only the closest names are examined, and the next ones when none of them fits
         final List<String> names = new ArrayList<>(candidates.first(NearNames.MAX_CANDIDATES, MAX_TEXT, this.budget));
-        String near = NearNames.closest(name, names);
-        while (near != null && !this.offers(base, near, last, called)) {
-            names.remove(near);
-            near = NearNames.closest(name, names);
+        List<String> near = NearNames.nearest(name, names);
+        while (!near.isEmpty()) {
+            final List<String> fitting = near.stream().filter(one -> this.offers(base, one, last, called)).toList();
+            if (!fitting.isEmpty()) {
+                return fitting;
+            }
+            names.removeAll(near);
+            near = NearNames.nearest(name, names);
         }
-        return near;
+        return List.of();
     }
 
     /**
@@ -1036,12 +1045,13 @@ public final class ReadCollector {
      *
      * @param span primary span
      * @param label text at the span, or {@code null}
-     * @param help help text, or {@code null}
+     * @param repair help and change, or {@code null}
      * @param code the code
      * @param arguments arguments of the message
      */
-    private void report(@NotNull final Span span, @Nullable final String label, @Nullable final String help,
-                        @NotNull final XiniScriptCodes code, @NotNull final Arg... arguments) {
+    private void report(@NotNull final Span span, @Nullable final String label,
+                        @Nullable final Repair repair, @NotNull final XiniScriptCodes code,
+                        @NotNull final Arg... arguments) {
         if (this.quiet || this.reports > MAX_REPORTS) {
             return;
         }
@@ -1051,7 +1061,7 @@ public final class ReadCollector {
                     Arg.number("max", MAX_REPORTS), Arg.text("unit", "configuration path errors"));
             return;
         }
-        this.emit(code, span, label, help, arguments);
+        this.emit(code, span, label, repair, arguments);
     }
 
     /**
@@ -1060,13 +1070,16 @@ public final class ReadCollector {
      * @param code the code
      * @param span primary span
      * @param label text at the span, or {@code null}
-     * @param help help text, or {@code null}
+     * @param repair help and change, or {@code null}
      * @param arguments arguments of the message
      */
     private void emit(@NotNull final CodeDeclaration code, @NotNull final Span span, @Nullable final String label,
-                      @Nullable final String help, @NotNull final Arg... arguments) {
+                      @Nullable final Repair repair, @NotNull final Arg... arguments) {
         final Diagnostic.Builder builder = Diagnostic.builder(code, code.message(arguments)).primary(span, label);
-        this.diagnostics.emit((help == null ? builder : builder.help(help)).build());
+        if (repair != null) {
+            repair.addTo(builder);
+        }
+        this.diagnostics.emit(builder.build());
     }
 
     /**

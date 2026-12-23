@@ -101,7 +101,7 @@ class ConfigurationReadTest {
                 """, "base.xini", base);
 
         assertThat(loads.verdict("base.xini", "v")).isEqualTo("XINI2301 mismatched types: expected `int`, found"
-                + " `long` | `root.xini` defines `port` as `long`");
+                + " `long` | convert it with `.to<int>()` | `root.xini` defines `port` as `long`");
         assertThat(loads.verdict("base.xini", "w")).isEqualTo("int");
     }
 
@@ -247,8 +247,10 @@ class ConfigurationReadTest {
                 """);
 
         assertThat(loads.verdict("a")).isEqualTo("long");
-        assertThat(loads.verdict("b")).isEqualTo("XINI2301 mismatched types: expected `long`, found `int`");
-        assertThat(loads.verdict("c")).isEqualTo("XINI2301 mismatched types: expected `long`, found `int`");
+        assertThat(loads.verdict("b")).isEqualTo("XINI2301 mismatched types: expected `long`, found `int`"
+                + " | convert it with `.to<long>()`");
+        assertThat(loads.verdict("c")).isEqualTo("XINI2301 mismatched types: expected `long`, found `int`"
+                + " | convert it with `.to<long>()`");
     }
 
     @Test
@@ -288,6 +290,8 @@ class ConfigurationReadTest {
             self.f(1)                         | int
             let g = self.f; g(1)              | int
             self.f("x")                       | XINI2301 mismatched types: expected `int`, found `string`
+            let s = "1"; self.f(s)            | XINI2301 mismatched types: expected `int`, found `string` ~ read \
+            the text with `.parse<int>()`, which gives a `Result`
             self.m                            | XINI2618 a `mut fn` cannot be used as a value ~ call it where the \
             change belongs
             """)

@@ -1,0 +1,9 @@
+error[XINI2513]: cannot find a module named app.lbi
+ --> mem:/input.xini:5:9
+  |
+5 |     use app.lbi::helper;
+  |         ^^^^^^^
+  |
+  | = help: did you mean `app.lib`?
+
+error: aborting due to 1 previous error

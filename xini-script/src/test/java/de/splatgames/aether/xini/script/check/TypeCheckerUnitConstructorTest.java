@@ -271,9 +271,9 @@ class TypeCheckerUnitConstructorTest {
     void arity() {
         assertAll(
                 () -> assertThat(described("Ticks::sec()")).containsExactly(
-                        "XINI2305 `Ticks::sec` takes 1 arguments, found 0 @ Ticks::sec()"),
+                        "XINI2305 `Ticks::sec` takes 1 argument, found 0 @ Ticks::sec()"),
                 () -> assertThat(described("Ticks::sec(1, [])")).containsExactly(
-                        "XINI2305 `Ticks::sec` takes 1 arguments, found 2 @ Ticks::sec(1, [])"));
+                        "XINI2305 `Ticks::sec` takes 1 argument, found 2 @ Ticks::sec(1, [])"));
     }
 
     @Test
