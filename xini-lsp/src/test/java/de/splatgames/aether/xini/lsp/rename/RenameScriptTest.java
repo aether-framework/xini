@@ -144,8 +144,8 @@ final class RenameScriptTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @DisplayName("nothing is offered where no name of a script stands")
-    @ValueSource(strings = {"^", "^k = 1\n", "k = 1\n; a ^comment\n", "k = 1\n^", "k = \"te^xt\"\n",
+    @DisplayName("nothing is offered where no name stands")
+    @ValueSource(strings = {"^", "k ^= 1\n", "k = 1\n; a ^comment\n", "k = 1\n^", "k = \"te^xt\"\n",
             "script { fn f() -> int = 1^2; }\n"})
     void offersNothing(@NotNull final String body) {
         try (RenameFixture files = RenameFixture.script(body)) {

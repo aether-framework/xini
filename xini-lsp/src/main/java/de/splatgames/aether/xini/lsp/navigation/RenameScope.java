@@ -31,6 +31,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -135,6 +137,13 @@ final class RenameScope {
      */
     @NotNull
     private final ArrayDeque<ResourceId> waiting = new ArrayDeque<>();
+
+    /**
+     * Files that are searched as roots of their own after the present load: those with a place of a path, and those
+     * behind include lines that are not active.
+     */
+    @NotNull
+    private final ArrayDeque<VfsPath> further = new ArrayDeque<>();
 
     /**
      * Files that were given to the search.
@@ -247,8 +256,16 @@ final class RenameScope {
                 folders.add(path);
             }
         }
-        while (this.refusal == null && !this.waiting.isEmpty()) {
+        while (this.refusal == null && !(this.waiting.isEmpty() && this.further.isEmpty())) {
             this.context.cancellation().checkCancelled();
+            if (!this.further.isEmpty()) {
+                if (spent.getAsBoolean()) {
+                    this.refusal = RenameRefusal.of(INCOMPLETE);
+                    return;
+                }
+                this.open(this.further.remove(), true);
+                continue;
+            }
             final IncludingFiles.Found found = FILES.find(VfsPath.of(this.waiting.remove()), open, folders,
                     this.context.cancellation(), spent);
             if (!found.complete()) {
@@ -302,6 +319,16 @@ final class RenameScope {
      * @param root the root, which may be known already
      */
     private void open(@NotNull final VfsPath root) {
+        this.open(root, false);
+    }
+
+    /**
+     * Searches the load of one more root.
+     *
+     * @param root the root, which may be known already
+     * @param optional whether a root that does not exist is passed over
+     */
+    private void open(@NotNull final VfsPath root, final boolean optional) {
         if (this.refusal != null || !this.roots.add(root)) {
             return;
         }
@@ -312,6 +339,11 @@ final class RenameScope {
         this.context.cancellation().checkCancelled();
         try (NavigationLoad load = NavigationLoad.openOther(this.context, root)) {
             if (load == null) {
+                final Path path = root.resource().toPath();
+                if (optional && (path == null || !Files.exists(path, LinkOption.NOFOLLOW_LINKS))) {
+                    this.roots.remove(root);
+                    return;
+                }
                 this.refusal = RenameRefusal.of("`" + root.value() + "` may use this name and cannot be read, so "
                         + "nothing was renamed.");
                 return;
@@ -321,11 +353,34 @@ final class RenameScope {
     }
 
     /**
+     * Collects what one load holds of a segment of a path.
+     *
+     * <p>Paths of the same text are the same key in every load that reads both files. A file that stands behind an
+     * include line that is not active is therefore searched and changed like every other one.
+     *
+     * @param load the load
+     * @param segment the renamed segment
+     */
+    private void visit(@NotNull final NavigationLoad load, @NotNull final NameTarget.SegmentTarget segment) {
+        for (final NamePlace place : RenamePaths.collect(load, segment, this.newName, this.obstacles)) {
+            this.places.computeIfAbsent(place.file(), _ -> new LinkedHashMap<>())
+                    .putIfAbsent(place.range().packed(), place);
+            this.ask(place.file());
+            this.further.add(VfsPath.of(place.file()));
+        }
+        this.further.addAll(InactiveIncludes.targets(load));
+    }
+
+    /**
      * Collects what one load holds.
      *
      * @param load the load
      */
     private void visit(@NotNull final NavigationLoad load) {
+        if (this.target instanceof final NameTarget.SegmentTarget segment) {
+            this.visit(load, segment);
+            return;
+        }
         final Map<ResourceId, XiniLevel> levels = new HashMap<>();
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();

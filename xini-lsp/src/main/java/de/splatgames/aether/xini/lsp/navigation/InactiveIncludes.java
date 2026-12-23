@@ -38,6 +38,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -178,12 +179,24 @@ final class InactiveIncludes {
                         || !Files.exists(path, LinkOption.NOFOLLOW_LINKS) ? Set.of() : Set.of(file.resource())),
                         Set.of());
             }
-            final Set<VfsPath> further = new LinkedHashSet<>();
-            for (final Line line : lines(load)) {
-                further.add(line.target());
-            }
-            return new Behind(NameScan.uses(load, this.target, this.name, this.module), further);
+            return new Behind(NameScan.uses(load, this.target, this.name, this.module), targets(load));
         }
+    }
+
+    /**
+     * Lists the files that a load would read with other symbols.
+     *
+     * @param load the load
+     * @return the files that its include lines in branches that are not active name
+     */
+    @NotNull
+    @Unmodifiable
+    static Set<VfsPath> targets(@NotNull final NavigationLoad load) {
+        final Set<VfsPath> targets = new LinkedHashSet<>();
+        for (final Line line : lines(load)) {
+            targets.add(line.target());
+        }
+        return Collections.unmodifiableSet(targets);
     }
 
     /**
