@@ -154,8 +154,6 @@ comments as Java's.
 | annotation | `decorator` | - | **the name after `@` joins the `@` token** |
 | keyword, modifier, directive, string, number, comment, operator | `keyword`, `modifier`, `macro`, `string`, `number`, `comment`, `operator` | - | none |
 
-A token never starts or ends inside a masked `secret` value, as today.
-
 ### IntelliJ entries
 
 The plugin keeps one entry per role, each with a Java fallback, and maps tokens as the table above says. New in 0.2.0
@@ -236,9 +234,7 @@ token), shorthand pattern names (before: no token), annotation names (before: no
 ## Security
 
 - **Authority.** None.
-- **Secrets.** Tokens carry ranges and categories, never text. The rule that no token starts or ends inside a masked
-  value holds for the new tokens; the secret token sweep test gains a fixture with a `secret` key next to each new
-  role.
+- **Secrets.** Tokens carry ranges and categories, never text. The value of a `secret` key is coloured like any other.
 - **Limits.** The number of tokens grows by at most one per field, binding and annotation name; the provider's
   existing cancellation polling applies.
 - **Supply chain.** None. No dependency is added to either plugin; the VS Code change is manifest data.
@@ -255,7 +251,6 @@ type, modifiers).
 - `module-path`: `skyharbor.units::Ticks` is `module`, `operator`, `type`.
 - `wildcard`: `_` in a `match` arm.
 - `builtin-type`: `int` is `type` with `defaultLibrary`; `List` is `class` with `defaultLibrary` once XIP-0001 is built.
-- `secret-neighbours`: no new token inside a masked value.
 
 In `editors/intellij`, a colour contract test reads `XiniGitHubDarkMaterial.xml` and the entry fallbacks and asserts
 each row of the rules table, so a change to the scheme that breaks a rule fails the plugin build. `XiniColorsTest`

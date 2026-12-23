@@ -74,8 +74,8 @@ We follow coordinated disclosure and will not publish before a fix is available,
   For a file outside that directory it uses the directory operand the file was found in, or the working directory for a
   file named directly.
 - **Secret values are masked** in diagnostics and their source lines, exception messages, string representations,
-  change events, audit records, the output of the command-line tool, the hover text and outline of the language
-  server, and exports unless the program asks for the values. The places where a secret is readable are listed next.
+  change events, audit records, the output of the command-line tool, and exports unless the program
+  asks for the values. The places where a secret is readable are listed next.
 
 ### 🙈 Where a secret value is readable
 
@@ -89,9 +89,9 @@ We follow coordinated disclosure and will not publish before a fix is available,
   arguments to its worker process through a pipe, and the results back.
 - The experimental types of the layer modules whose JavaDoc says that they hold a revealed value, such as
   `ScriptOutcome`, `KeyWrite` and `PendingChange`.
+- The answers of the language server, such as hover text and formatting edits, because the editor shows the open file
+  anyway. The log of the server holds no secret value.
 - A verbose trace of the language server, which contains the text of open files.
-- A formatting edit of the language server, which contains the lines it replaces, also the line of a `secret` key. The
-  editor already holds that text.
 
 What a program does with a value it has read is its own responsibility. A record bound to a secret key, for example,
 shows the value in its generated `toString`.

@@ -21,9 +21,8 @@ change what is marked experimental; each such change is listed here with the ste
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
 - In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
   `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
-  rendered view for both. A documentation that repeats the value of a `secret` key, in whatever spelling, is hidden and
-  the hover says so; the editor knows the secrets of the files of the loaded files only. Only web and mail addresses
-  become links, and an image is shown as a link.
+  rendered view for both. Only web and mail addresses become links, and an image is shown
+  as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
@@ -31,8 +30,8 @@ change what is marked experimental; each such change is listed here with the ste
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
   `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
 - Symbols answer wherever conditions and values read them, such as `FAST` in `#ifdef FAST` or `${FAST}`: hovering shows
-  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. The value of a
-  symbol that the host sets is never shown, and no value is shown where it may be a secret.
+  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. For a
+  symbol that the host sets, hovering shows its value and says so.
 - More places explain themselves on hover: the words `#xini`, `#scripts` with the effective mode, `#define` and
   `override` with the definition it overrides, also before a function or a section, the other directive words, `@allow` with what it silences, the wildcard `_`, and built-in units with
   their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
