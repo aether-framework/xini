@@ -328,6 +328,10 @@ final class PatternTyping {
         if (!this.checker.enter(span)) {
             return this.abandoned(view, names);
         }
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.expected(span, Expectation.check(scrutinee));
+        }
         try {
             final Draft draft = switch (view) {
                 case final WildcardPatternView _ -> Draft.of(Draft.Kind.WILDCARD, span, scrutinee);

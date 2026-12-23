@@ -379,6 +379,10 @@ final class FlowTyping {
         final Draft node = Draft.with(Draft.Kind.CALL_VALUE, span, CheckType.ERROR, callee);
         if (type.form() == CheckType.Form.FUNCTION) {
             node.type = this.inference.yielded(type.arguments().getLast());
+            final CaretRecorder caret = this.checker.caret();
+            if (caret != null) {
+                caret.callee(span, new CaretTypes.Callee.Value(name, type));
+            }
             return this.checker.arguments(node, name, type.arguments().subList(0, type.arguments().size() - 1),
                     arguments) ? node : Draft.error(span);
         }

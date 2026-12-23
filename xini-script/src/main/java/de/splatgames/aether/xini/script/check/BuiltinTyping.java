@@ -181,6 +181,10 @@ final class BuiltinTyping {
         this.open(signature, variables);
         final Draft node = Draft.of(Draft.Kind.CALL_BUILTIN, span, CheckType.ERROR);
         node.builtin = signature;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature));
+        }
         final boolean counted;
         if (!signature.typeParameters().isEmpty() && arguments.size() == signature.parameters().size()) {
             this.join(node, parameterTypes(signature, variables), arguments, expected);
@@ -450,6 +454,10 @@ final class BuiltinTyping {
         final Draft node = Draft.of(signature.isMutating() ? Draft.Kind.UPDATE_BUILTIN : Draft.Kind.CALL_BUILTIN, span,
                 CheckType.ERROR);
         node.builtin = signature;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature));
+        }
         for (final BuiltinSignature.TypeParameter parameter : signature.typeParameters()) {
             if (parameter.explicit()) {
                 node.typeArgument = argument;
