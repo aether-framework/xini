@@ -92,7 +92,7 @@ public enum XiniCompletion implements CompletionProvider {
                 || caret instanceof CaretContext.Variant)) {
             return CompletionList.empty(offset);
         }
-        return switch (caret) {
+        final CompletionList answer = switch (caret) {
             case final CaretContext.None none -> CompletionList.empty(none.word().start());
             case final CaretContext.DirectiveName name -> list(caret, FixedItems.directives(name));
             case final CaretContext.DirectiveArgument argument -> list(caret, FixedItems.argument(argument));
@@ -108,6 +108,44 @@ public enum XiniCompletion implements CompletionProvider {
                     : loaded(context, offset, caret);
             case final CaretContext.UnitName unit -> loaded(context, offset, caret);
         };
+        return standsAgainstSign(context, caret) ? spaced(answer) : answer;
+    }
+
+    /**
+     * Reports whether what is accepted for a value would stand directly against the equals sign in front of it, or a
+     * type directly against the colon of its key.
+     *
+     * @param context the context of the request
+     * @param caret what may stand at the caret
+     * @return whether a blank is missing in front of the insertion
+     */
+    private static boolean standsAgainstSign(@NotNull final FeatureContext context,
+                                             @NotNull final CaretContext caret) {
+        final boolean type = caret instanceof CaretContext.TypeName;
+        final int start = caret.word().start();
+        if (start == 0 || !(type || caret instanceof CaretContext.Constant || caret instanceof CaretContext.Variant)) {
+            return false;
+        }
+        final char before = context.text().charAt(start - 1);
+        // two colons qualify a name
+        return before == '=' || type && before == ':' && !(start > 1 && context.text().charAt(start - 2) == ':');
+    }
+
+    /**
+     * Puts a blank in front of what each item inserts. What the typed text is compared with stays as it was.
+     *
+     * @param list the answer
+     * @return the answer with the blanks
+     */
+    @NotNull
+    private static CompletionList spaced(@NotNull final CompletionList list) {
+        return CompletionList.of(list.range(), list.items().stream().map(item -> {
+            final String written = Objects.requireNonNullElse(item.insertText(), item.label());
+            final CompletionItem blank = item.withInsertText(' ' + written)
+                    .withFilterText(Objects.requireNonNullElse(item.filterText(), item.label()));
+            final Integer caret = item.caret();
+            return caret == null ? blank : blank.withCaret(caret + 1);
+        }).toList());
     }
 
     /**
