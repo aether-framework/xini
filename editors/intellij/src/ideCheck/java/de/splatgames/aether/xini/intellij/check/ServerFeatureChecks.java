@@ -617,26 +617,28 @@ final class ServerFeatureChecks {
         this.check.expect((breaks ? "Enter breaks the line behind " : "Enter accepts the first item behind ") + what,
                 LibraryIdeCheck.await(1, () -> expected.equals(shown(entered))), shown(entered));
 
+        // a value that stands directly behind the sign brings the blank
+        final String written = open.replace("=|", "= |").replace("|", first + "|");
         final Editor chosen = this.open(marked);
         this.type(chosen, last);
         if (this.expectList(chosen, "an item to choose behind " + what, List.of(first))) {
             this.run(chosen, "EditorDown");
             this.run(chosen, "EditorUp");
             this.run(chosen, ENTER);
-            this.expectText(chosen, "Enter writes the chosen item behind " + what, open.replace("|", first + "|"));
+            this.expectText(chosen, "Enter writes the chosen item behind " + what, written);
         }
         final Editor tabbed = this.open(marked);
         this.type(tabbed, last);
         if (this.expectList(tabbed, "an item for Tab behind " + what, List.of(first))) {
             this.run(tabbed, TAB);
-            this.expectText(tabbed, "Tab writes the item behind " + what, open.replace("|", first + "|"));
+            this.expectText(tabbed, "Tab writes the item behind " + what, written);
         }
         final Editor called = this.open(open);
         this.run(called, "CodeCompletion");
         if (this.expectList(called, "a list that was asked for behind " + what, List.of(first))) {
             this.run(called, ENTER);
             this.expectText(called, "Enter writes the item of a list that was asked for behind " + what,
-                    open.replace("|", first + "|"));
+                    written);
         }
     }
 
