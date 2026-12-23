@@ -451,19 +451,21 @@ public final class ModelProviders {
             ModifierChecks.items(context.diagnostics(), view, active, context.cancellation(), MAX_FORWARDED);
         }
         final EffectiveScriptMode scripts = context.get(XiniModelQueries.SCRIPT_MODE, key);
+        final XiniSourceGraph graph = context.get(XiniModelQueries.SOURCE_GRAPH, key.load());
+        final LoadProtection protection = ProtectionScan.demand(context, key.load(), graph);
+        final FileEntries entries = EntryReader.read(key, document, options, protection, context.diagnostics(),
+                context.cancellation(), scripts.retainsScriptText(), scripts.runsScripts(), active,
+                header.versionMinor(), () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));
         if (document.level() == XiniLevel.XINI && !scripts.runsScripts()) {
+            // the entries say which values are secret, and the warning does not point into one
             final ScriptForms.Count forms = ScriptForms.count(
                     view, document.text(), active, context.cancellation());
             if (forms.count() > 0) {
-                HeaderReports.scriptsWillNotRun(context.diagnostics(),
-                        Objects.requireNonNull(forms.first(), "first script form"), forms.count(), scripts.reason());
+                HeaderReports.scriptsWillNotRun(context.diagnostics(), forms.shown(entries.maskedRanges()),
+                        forms.count(), scripts.reason());
             }
         }
-        final XiniSourceGraph graph = context.get(XiniModelQueries.SOURCE_GRAPH, key.load());
-        final LoadProtection protection = ProtectionScan.demand(context, key.load(), graph);
-        return EntryReader.read(key, document, options, protection, context.diagnostics(), context.cancellation(),
-                scripts.retainsScriptText(), scripts.runsScripts(), active, header.versionMinor(),
-                () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));
+        return entries;
     }
 
     /**

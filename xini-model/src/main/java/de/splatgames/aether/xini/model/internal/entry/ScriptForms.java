@@ -30,6 +30,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -55,10 +56,32 @@ public final class ScriptForms {
      *
      * @param count number of direct script forms
      * @param first span of the opening token of the earliest form, or {@code null} when empty
+     * @param outside span that names the earliest form without touching its value: the key of a computed value, or the
+     *                same as {@code first} for an item; {@code null} when empty
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    public record Count(@Range(from = 0, to = Integer.MAX_VALUE) int count, @Nullable Span first) {
+    public record Count(@Range(from = 0, to = Integer.MAX_VALUE) int count, @Nullable Span first,
+                        @Nullable Span outside) {
+        /**
+         * Finds where a message may point.
+         *
+         * @param masked positions of the file that no message may show
+         * @return {@link #first()}, or {@link #outside()} when the first form lies in a masked position
+         * @throws NullPointerException if {@code masked} is {@code null} or the file has no form
+         * @since 0.2.0
+         */
+        @NotNull
+        public Span shown(@NotNull final List<Span> masked) {
+            Objects.requireNonNull(masked, "masked");
+            final Span open = Objects.requireNonNull(this.first, "first");
+            for (final Span range : masked) {
+                if (range.start() < open.end() && open.start() < range.end()) {
+                    return Objects.requireNonNull(this.outside, "outside");
+                }
+            }
+            return open;
+        }
     }
 
     /**
@@ -97,17 +120,18 @@ public final class ScriptForms {
                             && SymbolReferences.classify(computed, text, active.symbols(), cancellation)
                             .reference() == null) {
                         final SyntaxToken open = computed.open();
-                        counter.add(open == null
-                                ? Objects.requireNonNull(entry.delimiter(), "computed delimiter").span()
-                                : open.span());
+                        final Span delimiter = Objects.requireNonNull(entry.delimiter(), "computed delimiter").span();
+                        counter.add(open == null ? delimiter : open.span(),
+                                entry.keyPath() == null ? delimiter : entry.keyPath().syntax().span());
                     }
                 }
             } else if (step instanceof final ItemWalk.ScriptItem item && item.active()) {
                 final SyntaxToken keyword = item.node().token(ITEM_KEYWORDS);
-                counter.add(keyword == null ? item.node().span() : keyword.span());
+                final Span span = keyword == null ? item.node().span() : keyword.span();
+                counter.add(span, span);
             }
         }
-        return new Count(counter.count, counter.first);
+        return new Count(counter.count, counter.first, counter.outside);
     }
 
     /**
@@ -135,6 +159,13 @@ public final class ScriptForms {
          */
         @Nullable
         private Span first;
+        /**
+         * Span that names the earliest form without touching its value.
+         *
+         * @since 0.2.0
+         */
+        @Nullable
+        private Span outside;
 
         /**
          * Creates one confined counter.
@@ -159,10 +190,12 @@ public final class ScriptForms {
          * Adds one form while retaining the smallest source offset.
          *
          * @param span span of the opening token of the form
+         * @param beside span that names the form without touching its value
          */
-        private void add(@NotNull final Span span) {
+        private void add(@NotNull final Span span, @NotNull final Span beside) {
             if (this.first == null || span.range().start() < this.first.range().start()) {
                 this.first = span;
+                this.outside = beside;
             }
             if (this.count < Integer.MAX_VALUE) {
                 this.count++;

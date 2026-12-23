@@ -126,7 +126,7 @@ secret-computed
 #xini 1
 secret k = ${ 1 }
 ---
-warning XINI2015 2:12
+warning XINI2015 2:8
 ===
 secret-fn
 :ok

@@ -99,8 +99,8 @@ change what is marked experimental; each such change is listed here with the ste
   - A comparison for a condition that is a number or a text, and `==` for an assignment inside a condition.
   - The help to remove the last `;` when it hides the value of a block.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
-- The warning `XINI2015` says how many scripts of the file will not run and points at the first one. Before, it pointed at
-  the start of its line.
+- The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
+  value is secret. Before, it pointed at the start of the entry.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.

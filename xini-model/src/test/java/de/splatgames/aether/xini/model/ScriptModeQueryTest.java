@@ -175,7 +175,7 @@ class ScriptModeQueryTest {
 
         assertAll(
                 () -> assertThat(diagnostics).extracting(diagnostic -> diagnostic.code().id())
-                        .containsExactly("XINI0241", "XINI2015", "XINI1727"),
+                        .containsExactly("XINI0241", "XINI1727", "XINI2015"),
                 () -> assertThat(reduced.message().toPlainString())
                         .isEqualTo("scripts of `mem:/app.xini` requested `allow` and run as `deny`"),
                 () -> assertThat(reduced.anchorSpan().range().start()).isEqualTo(17),
@@ -239,8 +239,8 @@ class ScriptModeQueryTest {
         assertAll(
                 () -> assertThat(load.evaluator().get(XiniModelQueries.FILE_ENTRIES, file(load)).paths()).isEmpty(),
                 () -> assertThat(diagnostics).extracting(diagnostic -> diagnostic.code().id())
-                        .containsExactly("XINI2015", "XINI0040"),
-                () -> assertThat(diagnostics.getFirst().message().toPlainString())
+                        .containsExactly("XINI0040", "XINI2015"),
+                () -> assertThat(diagnostics.getLast().message().toPlainString())
                         .isEqualTo("1 script in this file will not run: the header requests `deny`"));
     }
 

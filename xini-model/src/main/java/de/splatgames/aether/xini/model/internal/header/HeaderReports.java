@@ -112,7 +112,7 @@ public final class HeaderReports {
      * Warns once that a file's script forms do not run.
      *
      * @param diagnostics active query collector
-     * @param first span of the opening token of the first script form in source order
+     * @param first span that shows the first script form in source order
      * @param count positive number of script forms
      * @param reason reason execution is not allowed
      * @throws NullPointerException if an argument is {@code null}
