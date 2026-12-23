@@ -52,6 +52,7 @@ import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.LocalKeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.TypeResolver;
@@ -450,7 +451,8 @@ final class LayerMerge {
                     occurrence, symbolReferences.get(index), expected,
                     typeResolver(context, reference.load(), expected, occurrence, resolvers.get(index)),
                     context.cancellation(), deferredUnits.get(index), deferredFindingsTruncated.get(index),
-                    deferredElementMismatches.get(index), quantities.get(index),
+                    deferredElementMismatches.get(index),
+                    MessageMasking.masks(context, reference.load()), quantities.get(index),
                     conformanceOccurrences.get(index).names(), reportCounter);
             if (!(deferredUnits.get(index) && conformedOccurrence.value() == null)) {
                 final ConformedSite site = new ConformedSite(conformedOccurrence, documents.get(index),

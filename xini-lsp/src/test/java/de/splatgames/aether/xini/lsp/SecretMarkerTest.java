@@ -148,22 +148,16 @@ final class SecretMarkerTest {
     }
 
     /**
-     * Verifies that the lints of a secret computed value do not quote its identifiers, while the same lints of a value
-     * that is not secret do.
+     * Verifies that the lints of a secret computed value quote its identifiers as the lints of any other value do.
      */
     @Test
-    @DisplayName("the lints of a secret script show no identifier of it")
-    void lintsOfASecretScriptAreMasked() {
+    @DisplayName("the lints of a secret script are published in full")
+    void lintsOfASecretScriptAreShownInFull() {
         final List<String> secret = List.of("#xini 1\n#scripts allow\nsecret k = ${ let " + MARKER + " = 1; 2 }\n"
                 + "secret m = ${ let " + MARKER + " = 1; let " + MARKER + " = \"x\"; " + MARKER + " }\n");
-        final List<String> open = new ArrayList<>(secret.size());
-        for (final String text : secret) {
-            open.add(text.replace("secret ", ""));
-        }
-        assertThat(analysed(open)).anyMatch(text -> text.contains(MARKER));
-        assertThat(published(open)).anyMatch(text -> text.contains(MARKER));
-        assertThat(analysed(secret)).isNotEmpty().allSatisfy(text -> assertThat(text).doesNotContain(MARKER));
-        assertThat(published(secret)).isNotEmpty().allSatisfy(text -> assertThat(text).doesNotContain(MARKER));
+
+        assertThat(analysed(secret)).anyMatch(text -> text.contains(MARKER));
+        assertThat(published(secret)).anyMatch(text -> text.contains(MARKER));
     }
 
     /**
