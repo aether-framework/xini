@@ -68,11 +68,11 @@ final class DirectiveWordSweepTest {
             "RESERVED_DIRECTIVE keyword", "the diagnostic of the line says that the name is reserved");
 
     /**
-     * Cases whose file is refused as a whole, so that no word of it is answered: a language version this build does
-     * not read, and a value nested past the limit.
+     * Cases without an answer: a file refused as a whole, for a language version this build does not read or a value
+     * nested past the limit, and a symbol whose name is not allowed, which the diagnostic of the line says.
      */
-    private static final List<String> REFUSED = List.of("xini0001/", "xini0040/", "version-1-4/", "version-1-9/",
-            "version-2-cr/", "version-2-crlf/", "version-2/", "version-9999/");
+    private static final List<String> REFUSED = List.of("invalid-symbol-name/", "xini0001/", "xini0040/",
+            "version-1-4/", "version-1-9/", "version-2-cr/", "version-2-crlf/", "version-2/", "version-9999/");
 
     @Test
     @DisplayName("every directive word, symbol and override word of the corpus has a hover or a reason")

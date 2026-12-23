@@ -346,6 +346,14 @@ final class ScriptSites {
     private final Set<Site> found = new LinkedHashSet<>();
 
     /**
+     * The part of the file whose sites are asked for.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final SitePlace place;
+
+    /**
      * Steps taken, for the cancellation poll.
      */
     private int steps;
@@ -364,11 +372,13 @@ final class ScriptSites {
      * @param document the parsed file
      * @param scopes name resolution of the load
      * @param tree the script syntax of the file, or {@code null}
+     * @param place the part of the file whose sites are asked for
      */
     private ScriptSites(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                         @NotNull final XiniDocument document, @NotNull final ScriptScopes scopes,
-                        @Nullable final SyntaxTree tree) {
+                        @Nullable final SyntaxTree tree, @NotNull final SitePlace place) {
         this.load = load;
+        this.place = place;
         this.file = file;
         this.key = new FileKey(load.key(), file);
         this.document = document;
@@ -393,6 +403,7 @@ final class ScriptSites {
      * @param document the parsed file
      * @param entries the model's entries of the file
      * @param symbolReads receives the spans where a body reads a symbol
+     * @param place the part of the file; sites beside it may be missing
      * @return the sites in discovery order, empty when the file's scripts are not analysed
      * @throws NullPointerException if an argument is {@code null}
      * @throws CancelledException if cancellation is observed
@@ -401,19 +412,23 @@ final class ScriptSites {
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                          @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final List<Span> symbolReads) {
+                         @NotNull final List<Span> symbolReads, @NotNull final SitePlace place) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
         Objects.requireNonNull(symbolReads, "symbolReads");
+        Objects.requireNonNull(place, "place");
+        if (!place.isEverywhere() && !hasScript(document, place)) {
+            return List.of();
+        }
         final ScriptScopes scopes = load.evaluator().get(XiniScriptQueries.SCOPES, load.key());
         if (!scopes.analysedFiles().contains(file)) {
             return List.of();
         }
         final ScriptSyntax syntax = load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
                 new FileKey(load.key(), file));
-        final ScriptSites sites = new ScriptSites(load, file, document, scopes, syntax.tree());
+        final ScriptSites sites = new ScriptSites(load, file, document, scopes, syntax.tree(), place);
         if (syntax.tree() != null) {
             sites.closureParameters(syntax.tree().root());
             sites.bindingNames(syntax.tree().root());
@@ -427,6 +442,28 @@ final class ScriptSites {
         }
         symbolReads.addAll(sites.symbolReads);
         return sites.result();
+    }
+
+    /**
+     * Reports whether a place of a file touches a script or an attribute, the only parts with sites of this walk.
+     *
+     * @param document the parsed file
+     * @param place the place
+     * @return whether the walk can find a site there
+     * @since 0.2.0
+     */
+    private static boolean hasScript(@NotNull final XiniDocument document, @NotNull final SitePlace place) {
+        for (final SyntaxNode node : place.nodes(document.syntax().root())) {
+            switch (XiniKind.of(node.kind())) {
+                case FN_ITEM, CHECK_ITEM, SCRIPT_BLOCK, COMPUTED_VALUE, ATTRIBUTE -> {
+                    return true;
+                }
+                default -> {
+                    // a script may stand further in
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -468,7 +505,7 @@ final class ScriptSites {
             if (!declaration.resource().equals(this.file) || !(declaration.value() instanceof XiniValue.Script)) {
                 continue;
             }
-            if (seen.add(declaration.path())) {
+            if (this.place.covers(declaration.span()) && seen.add(declaration.path())) {
                 this.checkedKey(new KeyDefinition(this.key, declaration.path()));
             }
         }
@@ -485,7 +522,7 @@ final class ScriptSites {
         for (final SectionDeclaration section : entries.sections()) {
             headers.put(section.span().start(), section.path());
         }
-        for (final SyntaxNode node : root.descendants()) {
+        for (final SyntaxNode node : this.place.nodes(root)) {
             this.poll();
             final boolean check = node.kind().equals(XiniKind.CHECK_ITEM.kind());
             if (!check && !node.kind().equals(XiniKind.FN_ITEM.kind())) {
@@ -520,7 +557,7 @@ final class ScriptSites {
         }
         for (final ScriptItems.Declaration declaration : this.items.declarations()) {
             this.poll();
-            if (!declaration.isAccepted()) {
+            if (!declaration.isAccepted() || !this.place.covers(declaration.span())) {
                 continue;
             }
             final XiniSymbol.Item item = declaration.symbol();
@@ -548,7 +585,9 @@ final class ScriptSites {
         }
         for (final ScriptItems.ImplBlock block : this.items.impls()) {
             this.poll();
-            this.methods(block);
+            if (this.place.covers(block.span())) {
+                this.methods(block);
+            }
         }
         for (final ScriptItems.UseItem use : this.items.uses()) {
             this.poll();
@@ -606,7 +645,7 @@ final class ScriptSites {
         this.add(new Site.ItemUse(type.symbol(), null, block.typeNameSpan(), this.file));
         for (final ScriptItems.Method method : block.methods()) {
             this.poll();
-            final String name = textOf(this.document, method.nameSpan());
+            final String name = this.place.covers(method.span()) ? textOf(this.document, method.nameSpan()) : null;
             if (name == null || this.items.findMethod(owner, ScriptIdentifiers.normalize(name)) == null) {
                 continue;
             }
@@ -628,7 +667,7 @@ final class ScriptSites {
      * @param root the root of the file's script syntax
      */
     private void typeNames(@NotNull final SyntaxNode root) {
-        for (final SyntaxNode node : root.descendants()) {
+        for (final SyntaxNode node : this.place.nodes(root)) {
             this.poll();
             if (!node.kind().equals(XiniKind.TYPE_REFERENCE.kind())) {
                 this.declaredName(node);

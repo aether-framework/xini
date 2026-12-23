@@ -147,6 +147,38 @@ final class SiteIndex {
      */
     @NotNull
     static SiteIndex of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file) {
+        return of(load, file, SitePlace.EVERYWHERE);
+    }
+
+    /**
+     * Finds the site at one caret without the sites of the rest of the file.
+     *
+     * @param load the load of the provider call
+     * @param file a file the load read
+     * @param offset the caret, not negative
+     * @return what {@link #at(int)} of the whole index gives
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @Nullable
+    static Site at(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file, final int offset) {
+        return of(load, file, new SitePlace(offset)).at(offset);
+    }
+
+    /**
+     * Builds the index of a part of a file.
+     *
+     * @param load the load of the provider call
+     * @param file a file the load read
+     * @param place the part of the file
+     * @return an index with every site of the place
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SiteIndex of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                @NotNull final SitePlace place) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         if (!load.isLoaded()) {
@@ -162,14 +194,15 @@ final class SiteIndex {
                 entries.sections(), load.graph().edgesFrom(file), cancellation);
         final List<Site> merged = new ArrayList<>(built.sites);
         final List<Span> symbolReads = new ArrayList<>();
-        final List<Site> scripts = ScriptSites.of(load, file, document, entries, symbolReads);
+        final List<Site> scripts = ScriptSites.of(load, file, document, entries, symbolReads, place);
         merged.addAll(scripts);
-        merged.addAll(QuantitySites.of(load, file, document, entries));
+        merged.addAll(QuantitySites.of(load, file, document, entries, place));
         merged.addAll(annotations(load, file, document));
         merged.addAll(DirectiveSites.of(load, file, document, entries, scripts, symbolReads, cancellation));
         if (document.options().docComments()) {
             merged.addAll(header(file, document, cancellation));
         }
+        merged.removeIf(site -> !place.covers(site.span()));
         merged.sort(ORDER);
         return new SiteIndex(List.copyOf(merged), document);
     }
