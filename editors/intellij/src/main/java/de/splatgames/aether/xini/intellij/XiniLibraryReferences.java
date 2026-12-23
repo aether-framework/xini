@@ -22,7 +22,6 @@ import com.intellij.patterns.PlatformPatterns;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
-import com.intellij.psi.PsiPlainTextFile;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.PsiReferenceBase;
 import com.intellij.psi.PsiReferenceContributor;
@@ -30,6 +29,7 @@ import com.intellij.psi.PsiReferenceProvider;
 import com.intellij.psi.PsiReferenceRegistrar;
 import com.intellij.psi.impl.FakePsiElement;
 import com.intellij.util.ProcessingContext;
+import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,8 +40,8 @@ import java.util.Objects;
 /**
  * Makes the names in a library text lead to their declarations, with the links of its index.
  *
- * <p>A library text is one plain-text element, so each reference covers the range of its name within the whole file.
- * Every other plain-text file gets no reference here.
+ * <p>The references belong to the file, and each one covers the range of its name within the whole text. A file that is
+ * no library text gets no reference here: the language server resolves its names.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -58,11 +58,11 @@ public final class XiniLibraryReferences extends PsiReferenceContributor {
     /**
      * Registers the references of library texts.
      *
-     * @param registrar registry of the plain-text language
+     * @param registrar registry of the XINI language
      */
     @Override
     public void registerReferenceProviders(@NotNull final PsiReferenceRegistrar registrar) {
-        registrar.registerReferenceProvider(PlatformPatterns.psiElement(PsiPlainTextFile.class), new Provider());
+        registrar.registerReferenceProvider(PlatformPatterns.psiFile(XiniPsiFile.class), new Provider());
     }
 
     /**
@@ -74,7 +74,7 @@ public final class XiniLibraryReferences extends PsiReferenceContributor {
     private static final class Provider extends PsiReferenceProvider {
 
         /**
-         * Returns the references of a plain-text file.
+         * Returns the references of a XINI file.
          *
          * @param element file the platform asks about
          * @param context context of the match, not used

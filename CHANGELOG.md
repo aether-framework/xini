@@ -52,6 +52,8 @@ change what is marked experimental; each such change is listed here with the ste
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
   of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
+- IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Colours, problems and
+  navigation still come from the language server.
 
 📝 **Language**
 
@@ -132,6 +134,7 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you
   install the new one.

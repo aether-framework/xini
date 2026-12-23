@@ -18,7 +18,9 @@ package de.splatgames.aether.xini.intellij;
 
 import com.intellij.lexer.Lexer;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.openapi.fileTypes.SyntaxHighlighter;
 import com.intellij.psi.tree.IElementType;
+import de.splatgames.aether.xini.intellij.lang.XiniEditorLexer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,8 +30,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,8 +47,8 @@ class XiniLibraryHighlighterTest {
     /**
      * Highlighter of the text {@code box} of the fixture.
      */
-    private final XiniLibraryHighlighterProvider.Highlighter highlighter =
-            new XiniLibraryHighlighterProvider.Highlighter(XiniLibraryIndexTest.fixture("box"));
+    private final XiniLibraryHighlighter highlighter =
+            new XiniLibraryHighlighter(XiniLibraryIndexTest.fixture("box"));
 
     @Test
     @DisplayName("gives each token its colour and leaves the text between them plain")
@@ -91,18 +94,21 @@ class XiniLibraryHighlighterTest {
     @DisplayName("has one element type for each colour and creates none later")
     void elementTypesAreShared() {
         final XiniLibraryIndex.Token token = new XiniLibraryIndex.Token(0, 1, "keyword", List.of());
-        final IElementType type = XiniLibraryHighlighterProvider.Highlighter.typeOf(token);
+        final IElementType type = XiniLibraryHighlighter.typeOf(token);
 
-        assertSame(type, XiniLibraryHighlighterProvider.Highlighter.typeOf(
+        assertSame(type, XiniLibraryHighlighter.typeOf(
                 new XiniLibraryIndex.Token(4, 9, "keyword", List.of("static"))));
-        assertNotEquals(type, XiniLibraryHighlighterProvider.Highlighter.PLAIN);
+        assertNotEquals(type, XiniLibraryHighlighter.PLAIN);
         assertArrayEquals(new TextAttributesKey[] {XiniColors.KEYWORD}, this.highlighter.getTokenHighlights(type));
     }
 
     @Test
-    @DisplayName("has no highlighter without a file")
+    @DisplayName("is not used without a file")
     void needsFile() {
-        assertNull(new XiniLibraryHighlighterProvider().create(XiniFileType.INSTANCE, null, null));
+        final SyntaxHighlighter plain = new XiniHighlighterFactory().getSyntaxHighlighter(null, null);
+
+        assertFalse(plain instanceof XiniLibraryHighlighter);
+        assertInstanceOf(XiniEditorLexer.class, plain.getHighlightingLexer());
     }
 
     /**
