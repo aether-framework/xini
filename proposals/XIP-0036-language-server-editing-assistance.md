@@ -122,11 +122,18 @@ rename is refused with its site.
 
 ### Inlay hints
 
-- the inferred type after a `let` without an annotation (`let n = 3` shows `: int`);
-- a unit literal in the base unit of its type (`5minute` in `Ticks` shows `= 6000 t`);
-- parameter names at call sites of user `fn` items with two or more parameters.
+A hint stands only where it tells something new:
 
-No inlay hint shows a value read from a key.
+- parameter names at call sites of user functions and methods with two or more parameters beside `self`, by default in
+  front of literals only. The setting `xini.inlayHints.parameterNames` takes `literals`, `all` and `off`; with `all`, an
+  argument whose name contains the name of the parameter (`max_count` for `count`) still shows none;
+- the inferred type after a `let` without an annotation, unless the value shows it: `let n = 3`, `let p = Point { .. }`
+  and `let m = Mode::Fast` show none, `let n = twice(3)` shows `: int`. The setting `xini.inlayHints.types` switches it;
+- a unit literal in the base unit of its type (`5minute` in `Ticks` shows `= 6000 t`), off unless
+  `xini.inlayHints.units` is `true`.
+
+A call or a `let` with a syntax error shows none, and a file whose scripts do not run shows none in its scripts. No inlay
+hint shows a value read from a key.
 
 ### Hover and definition for the missing sites
 

@@ -42,6 +42,13 @@ change what is marked experimental; each such change is listed here with the ste
   a unit in every file of the workspace that reads it, closed files included. The language server loads the changed files
   before it answers. If the new name would change what anything means, or a place cannot be judged, such as one in an
   inactive `#if` branch, nothing changes and the message names the place. Keys and sections cannot be renamed yet.
+- Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
+  and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
+  show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
+  `xini.inlayHints.parameterNames` (`literals`, `all`, `off`), `xini.inlayHints.types` and `xini.inlayHints.units`
+  switch each kind in VS Code and other clients that send settings.
+- The VS Code extension sends its `xini` settings to the server, at the start and after each change. Values below
+  `xini.symbols` therefore count as defined symbols there too.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
