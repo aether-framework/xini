@@ -422,10 +422,11 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.blocks.statements();
             if (!this.blocks.hasTail() && this.blocks.lastStatementToken() >= 0) {
                 final int token = this.blocks.lastStatementToken();
-                this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION,
+                final Diagnostic.Builder missing = Diagnostic.builder(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION,
                                 XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION.message())
-                        .label(Label.primary(this.rawSpan(token)))
-                        .build());
+                        .label(Label.primary(this.rawSpan(token)));
+                this.context.report(this.blocks.endsInValue()
+                        ? missing.help("remove the last `;`").build() : missing.build());
             }
             this.trailingScriptTokens();
         } finally {

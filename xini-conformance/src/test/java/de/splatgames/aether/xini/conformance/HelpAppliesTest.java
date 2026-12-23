@@ -109,6 +109,117 @@ final class HelpAppliesTest {
     }
 
     @ParameterizedTest(name = "{0}")
+    @DisplayName("the help names the conversion, the comparison or the change that the file loads with")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            let x: long = self.slots; x      | convert it with `.to<long>()` | let x: long = self.slots.to<long>(); x
+            let x: double = self.slots; x    | convert it with `.to<double>()` | \
+            let x: double = self.slots.to<double>(); x
+            let x: string = self.slots; x    | convert it with `.to_string()` | \
+            let x: string = self.slots.to_string(); x
+            let x: string = 5; x             | convert it with `.to_string()` | let x: string = 5.to_string(); x
+            let x: string = 5s; x            | convert it with `.to_string()` | let x: string = 5s.to_string(); x
+            let x: string = { 5 }; x         | convert it with `.to_string()` | let x: string = { 5.to_string() }; x
+            let x: long = self.slots + 1; x  | put parentheses around it and convert it with `.to<long>()` | \
+            let x: long = (self.slots + 1).to<long>(); x
+            let x: string = -1; x            | put parentheses around it and convert it with `.to_string()` | \
+            let x: string = (-1).to_string(); x
+            let x: long = (self.slots + 1); x | convert it with `.to<long>()` | \
+            let x: long = (self.slots + 1).to<long>(); x
+            let d = 2.5; let x: int = d; x   | convert it with `.round().to<int>()` | \
+            let d = 2.5; let x: int = d.round().to<int>(); x
+            let d = 2.5; let x: float = d; x | convert it with `.to<float>()` | \
+            let d = 2.5; let x: float = d.to<float>(); x
+            let t = "7"; let x: int = t; x   | read the text with `.parse<int>()`, which gives a `Result` | \
+            let t = "7"; let x: int = t.parse<int>().unwrap_or(0); x
+            if self.slots { 1 } else { 2 }   | write a comparison, for example `a != 0` | \
+            if self.slots != 0 { 1 } else { 2 }
+            if 1 { 1 } else { 2 }            | write a comparison, for example `a != 0` | if 1 != 0 { 1 } else { 2 }
+            let d = 2.5; if d { 1 } else { 2 } | write a comparison, for example `a > 0` | \
+            let d = 2.5; if d > 0 { 1 } else { 2 }
+            let b = true; if b = true { 1 } else { 2 } | compare with `==` | \
+            let b = true; if b == true { 1 } else { 2 }
+            let mut n = 1; while n = 1 { n += 1; } n | compare with `==` | let mut n = 1; while n == 1 { n += 1; } n
+            let b = true; if b && self.slots = 4 { 1 } else { 2 } | compare with `==` | \
+            let b = true; if b && self.slots == 4 { 1 } else { 2 }
+            1;                               | remove the last `;` | 1
+            let a = 1; a + 1;                | remove the last `;` | let a = 1; a + 1
+            """)
+    void theOfferedChangeIsAccepted(@NotNull final String script, @NotNull final String help,
+                                    @NotNull final String corrected) {
+        final XiniLoadResult broken = load(script);
+
+        assertThat(broken.codes()).hasSize(1);
+        assertThat(broken.render()).containsOnlyOnce("= help: ").endsWith("= help: " + help);
+        assertThat(load(corrected).codes()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("no conversion or change is offered where it would not be accepted")
+    @ValueSource(strings = {
+            "let width = 1.5; Pt { width, height: 1 }.width",
+            "let x: int = 2.5; x",
+            "let x: char = self.slots; x",
+            "let x: string = [1]; x",
+            "let x: Pt = self.slots; x.width",
+            "let x: int = true; x",
+            "if \"a\" { 1 } else { 2 }",
+            "let a = 1; if a == 1 = true { 1 } else { 2 }",
+            "let a = 1; if a = { 1 } else { 2 }",
+            "let a = 1;",
+            "1;;",
+            "let mut a = 1; a = 2;",
+            "while false { };"
+    })
+    void nothingIsOfferedThatWouldFail(@NotNull final String script) {
+        final XiniLoadResult result = load(script);
+
+        assertThat(result.hasErrors()).isTrue();
+        assertThat(result.render()).doesNotContain("convert it").doesNotContain("comparison")
+                .doesNotContain("compare with").doesNotContain("remove the last").doesNotContain("read the text");
+    }
+
+    /**
+     * Loads a file whose function gives a value but names no result type.
+     *
+     * @param function the function, in a script block
+     * @return the result
+     */
+    @NotNull
+    private static XiniLoadResult loadFunction(@NotNull final String function) {
+        return Xini.loader().scripts(ScriptMode.ALLOW).build().tryLoad(XiniSource.text("input.xini",
+                "#xini 1\n#scripts allow\nscript {\n    struct Pt { width: int }\n    " + function + "\n}\n"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a function without a result type is offered the type of its value")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            fn g(n: int) { n }             | int              | fn g(n: int) -> int { n }
+            fn g(n: int) = n;              | int              | fn g(n: int) -> int = n;
+            fn g() { 5 }                   | int              | fn g() -> int { 5 }
+            fn g(n: int) { [n] }           | List<int>        | fn g(n: int) -> List<int> { [n] }
+            fn g(n: string) { Some(n) }    | string?          | fn g(n: string) -> string? { Some(n) }
+            """)
+    void theResultTypeIsAccepted(@NotNull final String function, @NotNull final String type,
+                                 @NotNull final String corrected) {
+        final XiniLoadResult broken = loadFunction(function);
+
+        assertThat(broken.codes()).hasSize(1);
+        assertThat(broken.render()).endsWith("= help: add the result type: `-> " + type + "`");
+        assertThat(loadFunction(corrected).codes()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("no result type is offered when one is written or the value has none that can be written")
+    @ValueSource(strings = {"fn g(n: int) -> string { n }", "fn g(n: int) { None }", "fn g(n: int) { |x| x }",
+            "fn g(n: int) -> () { n }", "fn g(n: int) { missing(n) }"})
+    void noResultTypeIsOffered(@NotNull final String function) {
+        final XiniLoadResult result = loadFunction(function);
+
+        assertThat(result.hasErrors()).isTrue();
+        assertThat(result.render()).doesNotContain("add the result type");
+    }
+
+    @ParameterizedTest(name = "{0}")
     @DisplayName("a broken path ends in an error and offers no name")
     @ValueSource(strings = {"::slots", "self.", "slots.", "Mode::", "Pt { : 1 }"})
     void brokenPathsOfferNothing(@NotNull final String script) {

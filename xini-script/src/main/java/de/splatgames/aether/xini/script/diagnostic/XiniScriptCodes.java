@@ -125,7 +125,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports the wrong number of arguments applied to a built-in or nominal type, or passed to a function.
      */
     WRONG_ARGUMENT_COUNT(CodeSpec.of("XINI2305", Severity.ERROR, "wrong argument count",
-            "{name} takes {expected} arguments, found {found}")),
+            "{name} takes {expected}, found {found}")),
     /**
      * Reports a call of something that is not a function.
      */

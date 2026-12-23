@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.TypeMembers;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class InferenceTest {
     private static final Span SPAN = Span.of(0, 0, 1);
     private final Diagnostics diagnostics = Diagnostics.create();
-    private final Inference inference = new Inference(new CheckReports(this.diagnostics), _ -> false);
+    private final Inference inference = new Inference(new CheckReports(this.diagnostics),
+            new Conversions(TypeMembers.NONE, 0), _ -> false);
 
     @NotNull
     private List<String> codes() {

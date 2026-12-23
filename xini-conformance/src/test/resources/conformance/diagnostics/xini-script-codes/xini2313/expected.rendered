@@ -3,3 +3,5 @@ error[XINI2313]: expected boolean, found `int`
   |
 3 | v = ${ if 1 { 2 } else { 3 } }
   |           ^
+  |
+  | = help: write a comparison, for example `a != 0`

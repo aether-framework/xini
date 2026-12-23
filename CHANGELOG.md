@@ -90,7 +90,17 @@ change what is marked experimental; each such change is listed here with the ste
   the extra warning about an unused variable is gone.
   - A key written without its section, such as `slots * 4`, gets the help to write `self.slots` or `root.slots`.
   - `null` and `nil` get the help that the empty value is `None`.
+  - A missing import comes with the line to add, such as `use xini.time::parse_date;`, for functions, types and units of
+    the library. An unknown module comes with the right one.
   - A script that is `secret` or reads a `secret` key gets none of these helps.
+- An error about a type says what to write instead, if XINI knows a way that works:
+  - `.to<long>()`, `.to_string()` or `.parse<int>()` for a value of the wrong type, and the result type for a function
+    that returns a value but declares none.
+  - A comparison for a condition that is a number or a text, and `==` for an assignment inside a condition.
+  - The help to remove the last `;` when it hides the value of a block.
+- The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
+- The warning `XINI2015` says how many scripts of the file will not run and points at the first one. Before, it pointed at
+  the start of its line.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.

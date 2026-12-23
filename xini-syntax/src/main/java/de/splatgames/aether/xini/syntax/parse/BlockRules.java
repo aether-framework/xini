@@ -112,6 +112,13 @@ final class BlockRules extends ParserBase<XiniKind> {
     private int lastStatementToken = -1;
 
     /**
+     * Raw index of the latest terminator behind an expression that would be a value without it.
+     *
+     * @since 0.2.0
+     */
+    private int valueSemicolon = -1;
+
+    /**
      * Creates block rules over one parser and the mutually recursive rule families.
      *
      * @param parser parser to drive
@@ -182,12 +189,13 @@ final class BlockRules extends ParserBase<XiniKind> {
             }
 
             final boolean blockLike = isBlockLikeStart(this.context.kind());
+            final boolean value = !blockLike && !isJump(this.context.kind());
             final CompletedMarker expression = blockLike ? this.scopedBlockLike() : this.expressions.expression();
             if (this.context.atBound()) {
                 this.tail = true;
                 return;
             }
-            this.finishExpressionStatement(expression, blockLike, before);
+            this.finishExpressionStatement(expression, blockLike, value, before);
         }
     }
 
@@ -260,13 +268,17 @@ final class BlockRules extends ParserBase<XiniKind> {
      *
      * @param expression completed expression
      * @param blockLike whether the expression is block-like
+     * @param value whether the expression gives a value where it stands, so it is neither block-like nor a jump
      * @param before parser position before the statement
      */
     private void finishExpressionStatement(@NotNull final CompletedMarker expression, final boolean blockLike,
-                                           final int before) {
+                                           final boolean value, final int before) {
         final Marker statement = expression.precede();
         if (this.context.kind() == XiniKind.SEMI) {
             this.lastStatementToken = this.parser().currentIndex();
+            if (value) {
+                this.valueSemicolon = this.lastStatementToken;
+            }
             this.bump();
             this.complete(statement, XiniKind.EXPR_STMT);
             return;
@@ -433,6 +445,27 @@ final class BlockRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Reports whether the last statement is an expression that would be the value of the body without its terminator.
+     *
+     * @return {@code true} if removing {@link #lastStatementToken()} gives the body a value
+     * @since 0.2.0
+     */
+    boolean endsInValue() {
+        return this.lastStatementToken >= 0 && this.lastStatementToken == this.valueSemicolon;
+    }
+
+    /**
+     * Reports whether an expression leaves the place where it stands instead of giving a value there.
+     *
+     * @param kind the kind of its first token
+     * @return {@code true} for {@code return}, {@code break} and {@code continue}
+     * @since 0.2.0
+     */
+    private static boolean isJump(@NotNull final XiniKind kind) {
+        return kind == XiniKind.RETURN || kind == XiniKind.BREAK || kind == XiniKind.CONTINUE;
+    }
+
+    /**
      * Sets the function and loop context at a script-body entry.
      *
      * @param function whether returns are accepted
@@ -534,8 +567,7 @@ final class BlockRules extends ParserBase<XiniKind> {
             }
             first = false;
             this.bump();
-            this.condition();
-            this.requiredBlock();
+            this.requiredBlock(this.condition());
             this.complete(arm, XiniKind.IF_ARM);
         }
         if (this.context.kind() == XiniKind.ELSE) {
@@ -555,11 +587,14 @@ final class BlockRules extends ParserBase<XiniKind> {
 
     /**
      * Parses an ordinary or pattern-binding control-flow condition.
+     *
+     * @return raw index of the first token of an ordinary condition, or {@code -1} for one that binds a pattern
      */
-    private void condition() {
+    private int condition() {
         if (this.context.kind() != XiniKind.LET) {
+            final int start = this.parser().currentIndex();
             this.expressions.expressionNoStruct();
-            return;
+            return start;
         }
         final Marker condition = this.open();
         this.bump();
@@ -571,6 +606,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         }
         this.expressions.letScrutinee();
         this.complete(condition, XiniKind.LET_CONDITION);
+        return -1;
     }
 
     /**
@@ -656,7 +692,7 @@ final class BlockRules extends ParserBase<XiniKind> {
     private CompletedMarker loopExpression() {
         final Marker loop = this.open();
         this.bump();
-        this.loopBlock(LOOP_VALUE);
+        this.loopBlock(LOOP_VALUE, -1);
         return this.complete(loop, XiniKind.LOOP_EXPR);
     }
 
@@ -669,8 +705,7 @@ final class BlockRules extends ParserBase<XiniKind> {
     private CompletedMarker whileExpression() {
         final Marker loop = this.open();
         this.bump();
-        this.condition();
-        this.loopBlock(LOOP_OTHER);
+        this.loopBlock(LOOP_OTHER, this.condition());
         return this.complete(loop, XiniKind.WHILE_EXPR);
     }
 
@@ -696,7 +731,7 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.expressions.expressionNoStruct();
             this.complete(range, XiniKind.RANGE_EXPR);
         }
-        this.loopBlock(LOOP_OTHER);
+        this.loopBlock(LOOP_OTHER, -1);
         return this.complete(loop, XiniKind.FOR_EXPR);
     }
 
@@ -704,12 +739,13 @@ final class BlockRules extends ParserBase<XiniKind> {
      * Parses a required loop block under a temporary jump context.
      *
      * @param loopKind loop-context constant
+     * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
      */
-    private void loopBlock(final int loopKind) {
+    private void loopBlock(final int loopKind, final int condition) {
         final int saved = this.loopContext;
         this.loopContext = loopKind;
         try {
-            this.requiredBlock();
+            this.requiredBlock(condition);
         } finally {
             this.loopContext = saved;
         }
@@ -717,15 +753,48 @@ final class BlockRules extends ParserBase<XiniKind> {
 
     /**
      * Parses a matched required block or inserts a zero-width error node.
+     *
+     * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
      */
-    private void requiredBlock() {
+    private void requiredBlock(final int condition) {
         if (this.context.kind() == XiniKind.L_BRACE
                 && this.context.closer(this.parser().currentIndex()) >= 0) {
             this.block();
             return;
         }
-        this.context.expected("a block", null);
+        this.context.expected("a block", this.assignsInCondition(condition) ? "compare with `==`" : null);
         this.complete(this.open(), XiniKind.ERROR);
+    }
+
+    /**
+     * Reports whether the parser stopped at an equals sign that was meant to compare.
+     *
+     * <p>A condition that compares already is left out, because a second comparison behind it is an error.
+     *
+     * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
+     * @return {@code true} if {@code ==} in this place continues the condition
+     * @since 0.2.0
+     */
+    private boolean assignsInCondition(final int condition) {
+        if (condition < 0 || this.context.kind() != XiniKind.EQUALS) {
+            return false;
+        }
+        final int end = this.parser().currentIndex();
+        final XiniKind next = this.context.kindAt(this.context.next(end));
+        if (next == XiniKind.L_BRACE || !startsExpression(next)) {
+            return false;
+        }
+        for (int cursor = condition; cursor < end; cursor = this.context.next(cursor)) {
+            this.context.poll(cursor - condition);
+            switch (this.context.kindAt(cursor)) {
+                case EQ_EQ, BANG_EQ, LT, LT_EQ, GT, GT_EQ -> {
+                    return false;
+                }
+                default -> {
+                }
+            }
+        }
+        return true;
     }
 
     /**

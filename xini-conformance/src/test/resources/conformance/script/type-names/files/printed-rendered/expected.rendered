@@ -3,6 +3,8 @@ error[XINI2301]: mismatched types: expected int, found string
   |
 4 | a: i32 = ${ "x" }
   |             ^^^
+  |
+  | = help: read the text with `.parse<int>()`, which gives a `Result`
 
 error[XINI2301]: mismatched types: expected boolean, found int
  --> mem:/input.xini:5:14

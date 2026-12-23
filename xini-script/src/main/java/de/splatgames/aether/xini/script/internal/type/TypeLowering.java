@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
+import de.splatgames.aether.xini.script.diagnostic.ArgumentReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ModuleHints;
@@ -615,11 +616,7 @@ final class TypeLowering {
     private void wrongArguments(@NotNull final Span span, @NotNull final String name, final int expected,
                                 final int found) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.WRONG_ARGUMENT_COUNT,
-                            XiniScriptCodes.WRONG_ARGUMENT_COUNT.message(Arg.code("name", name),
-                                    Arg.number("expected", expected), Arg.number("found", found)))
-                    .primary(span, null)
-                    .build());
+            this.diagnostics.emit(ArgumentReports.wrongCount(span, name, expected, found));
         }
     }
 

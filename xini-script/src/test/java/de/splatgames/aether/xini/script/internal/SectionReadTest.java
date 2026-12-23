@@ -131,7 +131,7 @@ class SectionReadTest {
             Value::Bool(true) => 1, Value::Bool(false) => 2, _ => 3 ~ int
             Value::Gone(_) => 1, _ => 2 ~ XINI2209
             Value::Int => 1, _ => 2 ~ XINI2208
-            Value::Int(_, _) => 1, _ => 2 ~ XINI2305 `Value::Int` takes 1 arguments, found 2
+            Value::Int(_, _) => 1, _ => 2 ~ XINI2305 `Value::Int` takes 1 argument, found 2
             Value::Int("x") => 1, _ => 2 ~ XINI2405
             1 => 1, _ => 2 ~ XINI2405
             """)

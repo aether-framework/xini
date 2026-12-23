@@ -455,6 +455,7 @@ experimental public interface de.splatgames.aether.xini.script.check.Configurati
 
 experimental public interface de.splatgames.aether.xini.script.check.TypeAnnotations @ApiStatus.Experimental
     public method lower(de.splatgames.aether.xini.syntax.view.script.type.TypeView): de.splatgames.aether.xini.script.type.CheckType
+    public default method masked(): TypeAnnotations
 
 experimental public final class de.splatgames.aether.xini.script.check.TypeChecker @ApiStatus.Experimental
     public static final field MAX_DEPTH: int = 256
@@ -1779,12 +1780,13 @@ experimental public final class de.splatgames.aether.xini.script.name.ScriptScop
     public static final field MAX_SUGGESTION_CANDIDATES: int = 256 @ApiStatus.Internal
     public method analysedFiles(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
     public static method create(java.util.List<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol$Import>>, java.util.Map<XiniSymbol, de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId>>): ScriptScopes @ApiStatus.Internal
-    public static method create(java.util.List<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol$Import>>, java.util.Map<XiniSymbol, de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<java.lang.String, java.lang.String>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.lang.Integer>): ScriptScopes @ApiStatus.Internal
+    public static method create(java.util.List<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol$Import>>, java.util.Map<XiniSymbol, de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<java.lang.String, java.lang.String>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.lang.Integer>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Set<java.lang.String>>): ScriptScopes @ApiStatus.Internal
     public static method empty(): ScriptScopes
     public method equals(@Nullable java.lang.Object): boolean
     public method exports(de.splatgames.aether.nodes.source.ResourceId): java.util.List<XiniSymbol>
     public method fileScope(de.splatgames.aether.nodes.source.ResourceId): @Nullable de.splatgames.aether.nodes.analysis.scope.Scope<XiniSymbol>
     public method hashCode(): int
+    public method isRejectedImport(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): boolean @ApiStatus.Internal
     public method minor(de.splatgames.aether.nodes.source.ResourceId): int @ApiStatus.Internal
     public method module(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName): @Nullable de.splatgames.aether.nodes.source.ResourceId
     public method moduleAnalysed(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName): boolean

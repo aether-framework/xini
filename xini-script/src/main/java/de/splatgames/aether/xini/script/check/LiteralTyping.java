@@ -664,6 +664,7 @@ final class LiteralTyping {
      * out of range or inexact is {@code XINI2303}, anything else is {@code XINI2301} with the literal's default type
      * as the found type. With an expectation of another shape, except an unsolved variable, it is {@code XINI2301}.
      * Without an expectation, or with a variable, the node gets a fresh literal variable that carries the obligation.
+     * So does a number where text or the empty value is expected; whoever expects it reports the value as a whole.
      *
      * @param value the classified, adaptable value
      * @param text the text shown in a diagnostic: the literal, or the name of a symbol
@@ -682,7 +683,9 @@ final class LiteralTyping {
             if (target.hasError()) {
                 return Draft.error(span);
             }
-            if (target.form() == CheckType.Form.ATOM) {
+            // no number is a text or the empty value; the whole value is reported, with the way to convert it
+            final boolean open = target.equals(CheckType.STRING) || target.form() == CheckType.Form.UNIT;
+            if (!open && target.form() == CheckType.Form.ATOM) {
                 final Conformance conformed = conformNumber(value, target);
                 final Conformance.Outcome outcome = conformed == null ? Conformance.Outcome.MISMATCH
                         : conformed.outcome();
@@ -698,7 +701,7 @@ final class LiteralTyping {
                 }
                 return Draft.error(span);
             }
-            if (target.form() != CheckType.Form.VARIABLE) {
+            if (!open && target.form() != CheckType.Form.VARIABLE) {
                 final CheckType inner = target.form() == CheckType.Form.OPTIONAL ? target.arguments().getFirst() : null;
                 final Conformance wrapped = inner == null ? null : conformNumber(value, inner);
                 this.reports.mismatch(span, this.inference.show(target), defaultName(value),

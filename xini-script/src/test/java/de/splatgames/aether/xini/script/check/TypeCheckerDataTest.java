@@ -100,9 +100,9 @@ class TypeCheckerDataTest {
             m: Map<string, int> ~ m[1] ~ 4 ~ XINI2301 ~ mismatched types: expected `string`, found `int`
             n: int ~ n ?? 1 ~ 2 ~ XINI2307 ~ operator `??` is not defined for `int`
             a: int? ~ a ?? "x" ~ 7 ~ XINI2301 ~ mismatched types: expected `int`, found `string`
-            @@ ~ let v = Some(); 0 ~ 10 ~ XINI2305 ~ `Some` takes 1 arguments, found 0
-            @@ ~ let v = Ok; 0 ~ 10 ~ XINI2305 ~ `Ok` takes 1 arguments, found 0
-            @@ ~ let v = Err(1, 2); 0 ~ 10 ~ XINI2305 ~ `Err` takes 1 arguments, found 2
+            @@ ~ let v = Some(); 0 ~ 10 ~ XINI2305 ~ `Some` takes 1 argument, found 0
+            @@ ~ let v = Ok; 0 ~ 10 ~ XINI2305 ~ `Ok` takes 1 argument, found 0
+            @@ ~ let v = Err(1, 2); 0 ~ 10 ~ XINI2305 ~ `Err` takes 1 argument, found 2
             @@ ~ let v = [[], [1], "a"]; 0 ~ 20 ~ XINI2301 ~ mismatched types: expected `List<int>`, found `string`
             @@ ~ let xs = []; let y = xs[0].a; 0 ~ 23 ~ XINI2304 ~ \
             cannot infer the type of `expression`; add an annotation

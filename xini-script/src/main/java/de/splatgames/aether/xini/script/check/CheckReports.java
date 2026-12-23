@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.ValueFinding;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
+import de.splatgames.aether.xini.script.diagnostic.ArgumentReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -254,12 +255,16 @@ final class CheckReports {
      *
      * @param span span of the condition
      * @param found display name of the found type
+     * @param help how to write a condition, or {@code null}; a secret script shows none
      */
-    void expectedBoolean(@NotNull final Span span, @NotNull final String found) {
+    void expectedBoolean(@NotNull final Span span, @NotNull final String found, @Nullable final String help) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.EXPECTED_BOOLEAN,
-                            XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", found)))
-                    .primary(span, null).build());
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.EXPECTED_BOOLEAN,
+                    XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", found))).primary(span, null);
+            if (help != null && !this.masked) {
+                builder.help(help);
+            }
+            this.diagnostics.emit(builder.build());
         }
     }
 
@@ -358,10 +363,7 @@ final class CheckReports {
     void wrongArgumentCount(@NotNull final Span span, @NotNull final String name, final int expected,
                             final int found) {
         if (this.reserve()) {
-            this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.WRONG_ARGUMENT_COUNT,
-                            XiniScriptCodes.WRONG_ARGUMENT_COUNT.message(Arg.code("name", name),
-                                    Arg.number("expected", expected), Arg.number("found", found)))
-                    .primary(span, null).build());
+            this.diagnostics.emit(ArgumentReports.wrongCount(span, name, expected, found));
         }
     }
 

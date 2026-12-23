@@ -77,7 +77,7 @@ class CheckReportsTest {
         reports.doNotMix(SPAN, "int", "long", "+");
         reports.cannotInfer(SPAN, "x");
         reports.notCallable(SPAN, "int");
-        reports.expectedBoolean(SPAN, "int");
+        reports.expectedBoolean(SPAN, "int", "help");
         reports.unused(SPAN, "value");
         reports.charLength(SPAN, 2);
         reports.tooDeep(SPAN, 256);
@@ -144,11 +144,12 @@ class CheckReportsTest {
             reports.noMember(SPAN, "x", "int", "help");
             reports.structField(SPAN, "P", "has no", "x", "help");
             reports.hostFunctionNotDeclared(SPAN, "x", "help");
+            reports.expectedBoolean(SPAN, "int", "help");
         }
 
         assertThat(openReports.showsHelp()).isTrue();
         assertThat(secretReports.showsHelp()).isFalse();
-        assertThat(open.snapshot().all()).hasSize(4).allSatisfy(item -> assertThat(item.notes()).hasSize(1));
-        assertThat(secret.snapshot().all()).hasSize(4).allSatisfy(item -> assertThat(item.notes()).isEmpty());
+        assertThat(open.snapshot().all()).hasSize(5).allSatisfy(item -> assertThat(item.notes()).hasSize(1));
+        assertThat(secret.snapshot().all()).hasSize(5).allSatisfy(item -> assertThat(item.notes()).isEmpty());
     }
 }

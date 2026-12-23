@@ -293,13 +293,14 @@ public final class TypeChecker {
         this.references = new References(environment);
         this.budget = environment.budget();
         this.reports = new CheckReports(environment.diagnostics(), environment.isMasked());
-        this.inference = new Inference(this.reports,
+        final Conversions conversions = new Conversions(environment.types(), environment.minor());
+        this.inference = new Inference(this.reports, conversions,
                 name -> PreludeNames.isHidden(environment.scopes(), environment.file(), name));
         this.literals = new LiteralTyping(this.reports, this.inference, this.budget, environment::quantitiesInScope,
                 environment::quantityRanks, environment::spelling, environment::poisonedDeclares,
                 this.references::unit);
-        this.builtins = new BuiltinTyping(this, environment.types(), this.reports, this.inference, this.scopes,
-                this.deferred, environment.minor());
+        this.builtins = new BuiltinTyping(this, environment.types(), conversions, this.reports, this.inference,
+                this.scopes, this.deferred, environment.minor());
         this.units = new UnitOperators(this.reports, this.inference);
         this.data = new DataTyping(this, environment, this.reports, this.inference, this.literals, this.deferred);
         this.flow = new FlowTyping(this, environment, this.reports, this.inference, this.scopes, this.deferred);
@@ -571,7 +572,7 @@ public final class TypeChecker {
             parameterIds.add(binding.id());
         }
         return new Callable(signature, parameterIds, this.function(declaration.block(), declaration.expression(),
-                signature.result(), span));
+                signature.result(), declaration.returnType() != null, span));
     }
 
     /**
@@ -580,18 +581,20 @@ public final class TypeChecker {
      * @param block the block, or {@code null}
      * @param line the expression of a line body, or {@code null}
      * @param result the result type
+     * @param written whether the declaration names the result type
      * @param span the span of the declaration
      * @return the typed body; an error node when the parser found neither form
      */
     @NotNull
     private HirExpr function(@Nullable final BlockExprView block, @Nullable final ExprView line,
-                             @NotNull final CheckType result, @NotNull final Span span) {
+                             @NotNull final CheckType result, final boolean written, @NotNull final Span span) {
         this.flow.begin(FlowTyping.Owner.FUNCTION, result);
+        final Inference.Style style = written ? Inference.Style.MISMATCH : Inference.Style.RESULT;
         final Draft body;
         if (block != null) {
-            body = this.check(block, result, Inference.Style.MISMATCH);
+            body = this.check(block, result, style);
         } else if (line != null) {
-            body = this.check(line, result, Inference.Style.MISMATCH);
+            body = this.check(line, result, style);
         } else {
             body = Draft.error(span);
         }
@@ -651,7 +654,7 @@ public final class TypeChecker {
             }
         }
         final HirExpr body = this.function(function.block(), function.expression(), type.arguments().getLast(),
-                function.syntax().span());
+                function.returnType() != null, function.syntax().span());
         return new CheckedBody(body instanceof final HirExpr.Block block ? block
                 : new HirExpr.Block(List.of(), body, body.type(), body.span()), this.localIds(),
                 this.references.list());
@@ -914,16 +917,57 @@ public final class TypeChecker {
      *
      * @param pattern the condition with a pattern, or {@code null}
      * @param plain the condition without one, or {@code null}
+     * @param block the block behind the condition, or {@code null} when the condition stopped before one; then the
+     *              syntax error is the only report, because the type of half a condition says nothing
      * @param span the span to use for poison when the syntax has neither
      * @return the draft node
      */
     @NotNull
     Draft condition(@Nullable final LetConditionView pattern, @Nullable final ExprView plain,
-                    @NotNull final Span span) {
+                    @Nullable final BlockExprView block, @NotNull final Span span) {
         if (pattern != null) {
             return this.matches.condition(pattern);
         }
+        if (plain != null && block == null) {
+            this.halfCondition(plain);
+            return Draft.error(span);
+        }
         return plain == null ? Draft.error(span) : this.condition(plain);
+    }
+
+    /**
+     * Reads the names of a condition whose rest is missing.
+     *
+     * <p>The operands before the last {@code &&} or {@code ||} are complete and stay conditions; what follows it may
+     * have any type.
+     *
+     * @param view the part of the condition that was read
+     */
+    private void halfCondition(@NotNull final ExprView view) {
+        ExprView rest = view;
+        while (rest instanceof final BinaryExprView binary && isShortCircuit(binary)) {
+            final ExprView left = binary.left();
+            final ExprView right = binary.right();
+            if (left == null || right == null) {
+                break;
+            }
+            final Draft _ = this.condition(left);
+            rest = right;
+        }
+        final Draft _ = this.infer(rest);
+    }
+
+    /**
+     * Reports whether an operator combines two conditions.
+     *
+     * @param view the operation
+     * @return {@code true} for {@code &&} and {@code ||}
+     */
+    private static boolean isShortCircuit(@NotNull final BinaryExprView view) {
+        final SyntaxToken token = view.operator();
+        final XiniKind kind = token == null ? null : XiniKind.of(token.kind());
+        final BinaryOperator operator = kind == null ? null : binaryOperator(kind);
+        return operator != null && operator.isShortCircuit();
     }
 
     /**
@@ -942,43 +986,82 @@ public final class TypeChecker {
         }
         try {
             final Draft read = this.configuration.read(view, span);
-            if (read != null) {
-                return read;
-            }
-            return switch (view) {
-                case final LiteralExprView literal -> this.literals.literal(literal, span, expected);
-                case final PrefixExprView prefix -> this.prefix(prefix, span, expected);
-                case final BinaryExprView binary -> this.binary(binary, span, expected);
-                case final NameExprView name -> this.paths.value(name, span, expected);
-                case final ParenExprView paren -> paren.inner() == null
-                        ? Draft.error(span) : this.expression(paren.inner(), expected);
-                case final TupleExprView tuple -> this.data.tuple(tuple, span, expected);
-                case final ListExprView list -> this.data.list(list, span, expected);
-                case final MapExprView map -> this.data.map(map, span, expected);
-                case final StructExprView struct -> this.data.struct(struct, span, expected);
-                case final TemplateExprView template -> this.data.template(template, span);
-                case final FieldExprView field -> this.members.field(field, span, expected, this.takePartner(span));
-                case final IndexExprView index -> this.members.index(index, span);
-                case final BlockExprView block ->
-                        this.block(block.statements(), block.tail(), span, expected, false);
-                case final IfExprView conditional -> this.conditional(conditional, span, expected);
-                case final MatchExprView match -> this.matches.match(match, span, expected);
-                case final CallExprView call -> this.paths.call(call, span, expected);
-                case final ReturnExprView returned -> this.flow.returned(returned, span);
-                case final MethodCallExprView call -> this.members.method(call, span);
-                case final AnchorExprView anchor -> this.paths.anchor(anchor, span);
-                case final ClosureExprView closure -> this.flow.closure(closure, span, expected);
-                case final LoopExprView loop -> this.flow.loop(loop, span, expected);
-                case final WhileExprView loop -> this.flow.whileLoop(loop, span);
-                case final ForExprView loop -> this.flow.forLoop(loop, span);
-                case final BreakExprView jump -> this.flow.broken(jump, span);
-                case final ContinueExprView _ -> this.flow.continued(span);
-                case final TryExprView attempt -> this.flow.attempt(attempt, span);
-                default -> this.unsupported(view, span);
-            };
+            final Draft draft = read != null ? read : this.dispatch(view, span, expected);
+            draft.postfix = postfix(view);
+            return draft;
         } finally {
             this.leave();
         }
+    }
+
+    /**
+     * Types one expression by its syntax.
+     *
+     * @param view the expression, which reads no key
+     * @param span its span
+     * @param expected the expectation that flows in
+     * @return the draft node; poison for a syntax error or an unsupported form
+     */
+    @NotNull
+    private Draft dispatch(@NotNull final ExprView view, @NotNull final Span span,
+                           @NotNull final Expectation<CheckType> expected) {
+        return switch (view) {
+            case final LiteralExprView literal -> this.literals.literal(literal, span, expected);
+            case final PrefixExprView prefix -> this.prefix(prefix, span, expected);
+            case final BinaryExprView binary -> this.binary(binary, span, expected);
+            case final NameExprView name -> this.paths.value(name, span, expected);
+            case final ParenExprView paren -> paren.inner() == null
+                    ? Draft.error(span) : this.expression(paren.inner(), expected);
+            case final TupleExprView tuple -> this.data.tuple(tuple, span, expected);
+            case final ListExprView list -> this.data.list(list, span, expected);
+            case final MapExprView map -> this.data.map(map, span, expected);
+            case final StructExprView struct -> this.data.struct(struct, span, expected);
+            case final TemplateExprView template -> this.data.template(template, span);
+            case final FieldExprView field -> this.members.field(field, span, expected, this.takePartner(span));
+            case final IndexExprView index -> this.members.index(index, span);
+            case final BlockExprView block ->
+                    this.block(block.statements(), block.tail(), span, expected, false);
+            case final IfExprView conditional -> this.conditional(conditional, span, expected);
+            case final MatchExprView match -> this.matches.match(match, span, expected);
+            case final CallExprView call -> this.paths.call(call, span, expected);
+            case final ReturnExprView returned -> this.flow.returned(returned, span);
+            case final MethodCallExprView call -> this.members.method(call, span);
+            case final AnchorExprView anchor -> this.paths.anchor(anchor, span);
+            case final ClosureExprView closure -> this.flow.closure(closure, span, expected);
+            case final LoopExprView loop -> this.flow.loop(loop, span, expected);
+            case final WhileExprView loop -> this.flow.whileLoop(loop, span);
+            case final ForExprView loop -> this.flow.forLoop(loop, span);
+            case final BreakExprView jump -> this.flow.broken(jump, span);
+            case final ContinueExprView _ -> this.flow.continued(span);
+            case final TryExprView attempt -> this.flow.attempt(attempt, span);
+            default -> this.unsupported(view, span);
+        };
+    }
+
+    /**
+     * Tells how a method call can be written behind an expression.
+     *
+     * @param view the expression
+     * @return {@link Draft.Postfix#DIRECT} for the forms that end in a name, a literal or a bracket
+     */
+    @NotNull
+    private static Draft.Postfix postfix(@NotNull final ExprView view) {
+        return switch (view) {
+            case final LiteralExprView _ -> Draft.Postfix.DIRECT;
+            case final NameExprView _ -> Draft.Postfix.DIRECT;
+            case final ParenExprView _ -> Draft.Postfix.DIRECT;
+            case final TupleExprView _ -> Draft.Postfix.DIRECT;
+            case final ListExprView _ -> Draft.Postfix.DIRECT;
+            case final MapExprView _ -> Draft.Postfix.DIRECT;
+            case final StructExprView _ -> Draft.Postfix.DIRECT;
+            case final TemplateExprView _ -> Draft.Postfix.DIRECT;
+            case final FieldExprView _ -> Draft.Postfix.DIRECT;
+            case final IndexExprView _ -> Draft.Postfix.DIRECT;
+            case final CallExprView _ -> Draft.Postfix.DIRECT;
+            case final MethodCallExprView _ -> Draft.Postfix.DIRECT;
+            case final TryExprView _ -> Draft.Postfix.DIRECT;
+            default -> Draft.Postfix.PARENTHESES;
+        };
     }
 
     /**
@@ -1590,6 +1673,11 @@ public final class TypeChecker {
             node.flag = true;
             node.type = value.type;
         } else if (requireTail) {
+            // the parser has reported the last `;`, so its value is not reported as unused as well
+            if (!node.children.isEmpty() && !this.discarded.isEmpty()
+                    && this.discarded.getLast() == node.children.getLast()) {
+                this.discarded.removeLast();
+            }
             node.children.add(Draft.error(span));
             node.flag = true;
             node.type = CheckType.ERROR;
@@ -1828,7 +1916,7 @@ public final class TypeChecker {
                 this.scopes.open();
                 try {
                     // the branch record is one level of the tree
-                    node.children.add(this.condition(arm.letCondition(), arm.condition(), armSpan));
+                    node.children.add(this.condition(arm.letCondition(), arm.condition(), block, armSpan));
                     body = block == null ? Draft.error(armSpan) : this.check(block, target,
                             Inference.Style.MISMATCH);
                 } finally {
