@@ -19,21 +19,27 @@ package de.splatgames.aether.xini.lsp.completion;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ModuleTable;
+import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
+import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -86,6 +92,15 @@ final class TypeItems {
     static @Unmodifiable List<CompletionItem> items(@Nullable final LoadedCaret at,
                                                     @NotNull final CaretContext.TypeName caret) {
         final List<CompletionItem> items = new ArrayList<>();
+        if (caret.base()) {
+            for (final String name : XiniType.builtInNames()) {
+                final XiniType type = XiniType.builtIn(name);
+                if (type != null && type.kind() == XiniValueKind.INTEGER && type != XiniType.BIGINT) {
+                    items.add(builtIn(name, name, name));
+                }
+            }
+            return List.copyOf(items);
+        }
         final boolean ranked = at == null || at.own(XiniModelQueries.HEADER).versionMinor() >= RANKED_SINCE;
         if (caret.module() != null) {
             if (caret.module().equals(AnnotationNames.PRELUDE)) {
@@ -180,8 +195,9 @@ final class TypeItems {
     @NotNull
     private static Map<String, Type> types(@NotNull final LoadedCaret at, @NotNull final ResourceId file) {
         final Map<String, Type> types = new TreeMap<>();
-        for (final ScriptItems.Declaration declaration
-                : at.of(XiniScriptQueries.SCRIPT_ITEMS, file).declarations()) {
+        final List<ScriptItems.Declaration> scripted = hasScript(at, file)
+                ? at.of(XiniScriptQueries.SCRIPT_ITEMS, file).declarations() : List.of();
+        for (final ScriptItems.Declaration declaration : scripted) {
             final ItemKind kind = declaration.symbol().kind();
             if (declaration.isAccepted()
                     && (kind == ItemKind.STRUCT || kind == ItemKind.ENUM || kind == ItemKind.TYPE_ALIAS)) {
@@ -200,6 +216,38 @@ final class TypeItems {
                     ItemTexts.quantity(declaration)));
         }
         return types;
+    }
+
+    /**
+     * Reports whether a file can declare a type in a script, which spares the items of a file without one.
+     *
+     * @param at the caret
+     * @param file the file
+     * @return whether its tree holds a script block, or the load has no tree of it
+     */
+    private static boolean hasScript(@NotNull final LoadedCaret at, @NotNull final ResourceId file) {
+        final XiniDocument document = at.load().graph().find(file);
+        if (document == null) {
+            return true;
+        }
+        final Deque<SyntaxNode> open = new ArrayDeque<>();
+        open.push(document.syntax().root());
+        while (!open.isEmpty()) {
+            at.context().cancellation().checkCancelled();
+            final SyntaxNode node = open.pop();
+            for (int index = 0; index < node.elementCount(); index++) {
+                if (node.element(index) instanceof final SyntaxNode child) {
+                    final XiniKind kind = XiniKind.of(child.kind());
+                    if (kind == XiniKind.SCRIPT_BLOCK) {
+                        return true;
+                    }
+                    if (kind != XiniKind.ENTRY) {
+                        open.push(child);
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**

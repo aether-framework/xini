@@ -60,9 +60,12 @@ public enum XiniCompletion implements CompletionProvider {
 
     /**
      * Characters after which an editor asks without being told to.
+     *
+     * <p>{@code #} is none of them: it starts a comment as often as a directive, and an editor that opens a list
+     * behind it takes Enter as the choice of the first item.
      */
     @NotNull
-    public static final Set<Character> TRIGGERS = Set.of('#', '[', '.', ':', '<', '/', '\'', '"', '@');
+    public static final Set<Character> TRIGGERS = Set.of('[', '.', ':', '<', '/', '\'', '"', '@');
 
     /**
      * {@inheritDoc}
@@ -90,11 +93,13 @@ public enum XiniCompletion implements CompletionProvider {
             case final CaretContext.DirectiveArgument argument -> list(caret, FixedItems.argument(argument));
             case final CaretContext.Constant constant -> list(caret, FixedItems.constants());
             case final CaretContext.IncludePath path -> IncludePathItems.complete(context, path);
-            case final CaretContext.Script script -> ScriptItemsSource.complete(context, offset, script);
+            case final CaretContext.ScriptName name -> ScriptItemsSource.complete(context, offset, name);
+            case final CaretContext.ItemModifier item -> list(caret, FixedItems.modifiers(item.written()));
             case final CaretContext.Symbol symbol -> loaded(context, offset, caret);
             case final CaretContext.SectionName section -> loaded(context, offset, caret);
             case final CaretContext.KeyStart key -> loaded(context, offset, caret);
-            case final CaretContext.TypeName type -> loaded(context, offset, caret);
+            case final CaretContext.TypeName type -> type.base() ? list(caret, TypeItems.items(null, type))
+                    : loaded(context, offset, caret);
             case final CaretContext.UnitName unit -> loaded(context, offset, caret);
         };
     }
