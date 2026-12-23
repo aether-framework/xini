@@ -1920,6 +1920,7 @@ experimental public enum de.splatgames.aether.xini.script.type.BuiltinSignature$
     constant U32
     constant STRING
     public method accepts(CheckType, TypeMembers): boolean
+    public method key(): java.lang.String
     public method phrase(): java.lang.String
     public static method valueOf(java.lang.String): BuiltinSignature$Bound
     public static method values(): BuiltinSignature$Bound[]
