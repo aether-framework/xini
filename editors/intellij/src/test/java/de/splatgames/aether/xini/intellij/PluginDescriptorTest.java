@@ -144,6 +144,7 @@ class PluginDescriptorTest {
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
             "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
             "breadcrumbsInfoProvider, implementation, structure.XiniBreadcrumbs",
+            "codeInsight.gotoSuper, implementationClass, overrides.XiniGotoSuper",
             "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
             "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
             "statementUpDownMover, implementation, moving.XiniMover",
@@ -183,14 +184,21 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("the project listens for XINI files that arrive")
-    void arrivalListener() throws Exception {
-        final Element listener = only("listener");
-        final String name = "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival";
+    @DisplayName("the project listens for XINI files that arrive and for accepted folders")
+    void listeners() throws Exception {
+        final NodeList listeners = plugin.getElementsByTagName("listener");
+        final List<String> found = new ArrayList<>();
+        for (int index = 0; index < listeners.getLength(); index++) {
+            final Element listener = (Element) listeners.item(index);
+            final String name = listener.getAttribute("class");
+            assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+            found.add(listener.getAttribute("topic") + " " + name);
+        }
 
-        assertEquals(name, listener.getAttribute("class"));
-        assertEquals("com.intellij.openapi.vfs.newvfs.BulkFileListener", listener.getAttribute("topic"));
-        assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+        assertEquals(List.of("com.intellij.openapi.vfs.newvfs.BulkFileListener "
+                        + "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival",
+                "com.intellij.codeInsight.lookup.LookupManagerListener "
+                        + "de.splatgames.aether.xini.intellij.typing.XiniFolderCompletion"), found);
     }
 
     @Test

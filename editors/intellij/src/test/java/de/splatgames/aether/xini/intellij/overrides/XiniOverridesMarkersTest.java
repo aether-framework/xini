@@ -22,14 +22,17 @@ import com.intellij.icons.AllIcons;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspServerState;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.SyntaxTraverser;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.ServiceContainerUtil;
+import com.intellij.ui.awt.RelativePoint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +50,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -236,14 +240,57 @@ class XiniOverridesMarkersTest extends OverridesTestCase {
         assertTrue(until(() -> "tabs.xini 23".equals(this.caret())), this::caret);
     }
 
+    @Test
+    @DisplayName("have an action that leads from the line of a key to the entry it overrides")
+    void goesToSuper() throws Exception {
+        final String base = this.write("base.xini");
+        final String other = this.write("other.xini");
+        this.answer = new KeyOverrides(true, List.of(key("port", 0, List.of(new KeyOverrides.Target(base, 2, 5)),
+                List.of()), key("late", 7, List.of(target(other, 3)), List.of())));
+        final VirtualFile file = this.show(this.inside, "app.xini");
+        this.icons(file, 2);
+
+        assertFalse(this.goToSuper(file, 9), "another line leads nowhere");
+        assertTrue(this.goToSuper(file, 15));
+        assertTrue(until(() -> "base.xini 18".equals(this.caret())), this::caret);
+        assertTrue(this.goToSuper(this.show(this.inside, "app.xini"), 21));
+        assertTrue(until(() -> "other.xini 22".equals(this.caret())), this::caret);
+
+        this.answer = new KeyOverrides(true, List.of(key("port", 0, List.of(), List.of(target(base, 2)))));
+        this.service.changed();
+        this.icons(this.show(this.inside, "app.xini"), 1);
+        assertFalse(this.goToSuper(file, 15), "a key that is only overridden leads nowhere");
+    }
+
+    /**
+     * Runs the action <em>Go to Super Method</em> where it is offered.
+     *
+     * @param file file that is shown
+     * @param offset place of the caret
+     * @return whether it is offered
+     */
+    private boolean goToSuper(@NotNull final VirtualFile file, final int offset) {
+        final boolean[] offered = new boolean[1];
+        EdtTestUtil.runInEdtAndWait(() -> {
+            final Project project = this.ide.getProject();
+            final Editor editor = FileEditorManager.getInstance(project).getSelectedTextEditor();
+            editor.getCaretModel().moveToOffset(offset);
+            final PsiFile shown = PsiManager.getInstance(project).findFile(file);
+            final XiniGotoSuper action = new XiniGotoSuper();
+            offered[0] = action.isValidFor(editor, shown);
+            action.invoke(project, editor, shown);
+        });
+        return offered[0];
+    }
+
     /**
      * Clicks on an icon that leads to some places.
      *
      * @param places the places
      */
     private void click(@NotNull final OverridePlaces places) {
-        EdtTestUtil.runInEdtAndWait(() -> places.open(
-                new MouseEvent(new JLabel(), MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false), "Places"));
+        EdtTestUtil.runInEdtAndWait(() -> places.open(new RelativePoint(
+                new MouseEvent(new JLabel(), MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false)), "Places"));
     }
 
     /**

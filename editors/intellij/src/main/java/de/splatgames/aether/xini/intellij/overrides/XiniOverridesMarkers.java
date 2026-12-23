@@ -25,6 +25,7 @@ import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.ui.awt.RelativePoint;
 import com.intellij.xml.util.XmlStringUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -136,7 +137,7 @@ public final class XiniOverridesMarkers extends LineMarkerProviderDescriptor imp
             final OverridePlaces places = new OverridePlaces(element.getProject(), service, mark.key().overrides(),
                     mark.complete());
             final String text = "Overrides " + name + " " + places.describe();
-            result.add(new Mark(element, Kind.OVERRIDING, places, text, text, "Entries Overridden by " + name));
+            result.add(new Mark(element, Kind.OVERRIDING, places, text, text, overriddenBy(name)));
         }
         if (!mark.key().overriddenBy().isEmpty()) {
             final OverridePlaces places = new OverridePlaces(element.getProject(), service, mark.key().overriddenBy(),
@@ -145,6 +146,17 @@ public final class XiniOverridesMarkers extends LineMarkerProviderDescriptor imp
             result.add(new Mark(element, Kind.OVERRIDDEN, places, "Overridden " + where,
                     name + " is overridden " + where, "Entries Overriding " + name));
         }
+    }
+
+    /**
+     * Returns the title of the list of entries that a key overrides.
+     *
+     * @param name full name of the key
+     * @return the title
+     */
+    @NotNull
+    static String overriddenBy(@NotNull final String name) {
+        return "Entries Overridden by " + name;
     }
 
     /**
@@ -209,7 +221,8 @@ public final class XiniOverridesMarkers extends LineMarkerProviderDescriptor imp
                      @NotNull final String text, @NotNull final String entry, @NotNull final String title) {
             super(element, element.getTextRange(), kind.icon,
                     leaf -> XmlStringUtil.wrapInHtml(XmlStringUtil.escapeString(text)), leaf -> entry,
-                    (event, leaf) -> places.open(event, title), GutterIconRenderer.Alignment.LEFT, () -> text);
+                    (event, leaf) -> places.open(new RelativePoint(event), title),
+                    GutterIconRenderer.Alignment.LEFT, () -> text);
             this.kind = kind;
         }
 
