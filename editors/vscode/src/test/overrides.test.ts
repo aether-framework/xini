@@ -17,7 +17,7 @@
 import { deepStrictEqual, equal } from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { OVERRIDES_REQUEST, announcesOverrides, overrideLenses } from '../overrides';
+import { OVERRIDES_REQUEST, OverrideLens, announcesOverrides, bundled, overrideLenses } from '../overrides';
 
 const RANGE = { start: { line: 1, character: 0 }, end: { line: 1, character: 7 } };
 const BASE = { uri: 'file:///w/base.xini', range: RANGE };
@@ -102,4 +102,67 @@ test('a failed request is repeated after a pause, three times at most', async ()
     events.length = 0;
     equal(await run(9), undefined);
     deepStrictEqual(events, ['pause', 'ask', 'pause', 'ask', 'pause', 'ask']);
+});
+
+/** An answer that lists so many places that override a key. */
+function answerWith(places: number, complete: boolean): unknown {
+    return { complete, keys: [{ name: 'a', range: RANGE, overrides: [], overriddenBy: Array(places).fill(TOP) }] };
+}
+
+/** Asks for entries while the server gives one answer after the other and repeats the last one. */
+async function asking(answers: readonly unknown[], last?: readonly OverrideLens[]):
+    Promise<{ titles: string[] | undefined; asked: number }> {
+    let asked = 0;
+    const lenses = await overrideLenses(() => Promise.resolve(), () => false, () => {
+        const answer = answers[Math.min(asked, answers.length - 1)];
+        asked++;
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    }, last);
+    return { titles: lenses?.map((lens) => lens.title), asked };
+}
+
+test('an answer that is not complete is asked for again until it is', async () => {
+    deepStrictEqual(await asking([answerWith(1, false), answerWith(2, false), answerWith(3, true)]),
+        { titles: ['overridden by 3'], asked: 3 });
+});
+
+test('asking stops when two answers in a row are no fuller, and after six answers that are', async () => {
+    deepStrictEqual(await asking([answerWith(2, false)]), { titles: ['overridden by at least 2'], asked: 3 });
+    deepStrictEqual(await asking([1, 2, 3, 4, 5, 6, 7, 8].map((places) => answerWith(places, false))),
+        { titles: ['overridden by at least 6'], asked: 6 });
+});
+
+test('the fullest of the answers that are not complete is kept', async () => {
+    deepStrictEqual(await asking([answerWith(5, false), answerWith(3, false), answerWith(4, false)]),
+        { titles: ['overridden by at least 5'], asked: 3 });
+});
+
+test('the last entries stay when a request fails', async () => {
+    const last = [{ title: 'overridden by 9', range: RANGE, targets: [TOP] }];
+    const failed = new Error('content modified');
+    deepStrictEqual(await asking([failed], last), { titles: ['overridden by 9'], asked: 3 });
+    deepStrictEqual(await asking([answerWith(1, false), failed], last),
+        { titles: ['overridden by at least 1'], asked: 4 });
+});
+
+test('many changes in a row lead to one refresh after the last one', () => {
+    const timers = new Map<number, () => void>();
+    let next = 0;
+    let fired = 0;
+    const refresh = bundled(() => fired++, (run) => {
+        timers.set(++next, run);
+        return next;
+    }, (timer) => timers.delete(timer));
+
+    for (let change = 0; change < 100; change++) {
+        refresh.touch();
+    }
+    equal(timers.size, 1);
+    equal(fired, 0);
+    timers.get(next)?.();
+    equal(fired, 1);
+
+    refresh.touch();
+    refresh.dispose();
+    equal(timers.size, 0);
 });
