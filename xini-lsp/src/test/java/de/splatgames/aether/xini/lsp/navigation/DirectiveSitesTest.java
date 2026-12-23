@@ -152,7 +152,7 @@ final class DirectiveSitesTest {
     void symbolWithoutDirective() {
         try (Fixture fixture = Fixture.of("#xini 1\n#ifdef |DEBUG\n#endif\n")) {
             fixture.analysis().settings(Map.of("xini.symbols.DEBUG", "true"));
-            assertThat(fixture.hover()).isEqualTo("symbol DEBUG: bool = true\nset by the host");
+            assertThat(fixture.hover()).isEqualTo("symbol DEBUG\nset by the host");
             assertThat(fixture.targets()).isEmpty();
         }
         try (Fixture fixture = Fixture.of("#xini 1\n#if |xini.version >= 1\n#endif\n")) {
@@ -170,7 +170,7 @@ final class DirectiveSitesTest {
                 fixture.analysis().settings(Map.of("xini.symbols.DEBUG", "true"));
                 assertThat(fixture.hover()).isEqualTo(text.startsWith("#define", 8)
                         ? "symbol DEBUG: long = 3\ndefined in a.xini, line 2"
-                        : "symbol DEBUG: bool = true\nset by the host");
+                        : "symbol DEBUG\nset by the host");
             }
         }
     }
@@ -202,7 +202,7 @@ final class DirectiveSitesTest {
     void redefinedSymbol() {
         final String text = "#xini 1\n#define N 1\n#if N == 1\n#endif\n#undef N\n#define N 2\n#if N == 2\n#endif\n";
         try (Fixture fixture = Fixture.of(text.replace("#if N == 1", "#if |N == 1"))) {
-            assertThat(fixture.hover()).isEqualTo("symbol N = 1\ndefined in a.xini, line 2");
+            assertThat(fixture.hover()).isEqualTo("symbol N: long = 1\ndefined in a.xini, line 2");
             assertThat(fixture.targets()).containsExactly("a.xini 16-17");
         }
         try (Fixture fixture = Fixture.of(text.replace("#if N == 2", "#if |N == 2"))) {
@@ -234,6 +234,144 @@ final class DirectiveSitesTest {
             assertThat(fixture.hover())
                     .isEqualTo("#define: gives a name a value that conditions and values of this file read");
         }
+    }
+
+    @Test
+    @DisplayName("a value that only the host sets is never shown")
+    void hostValueIsNotShown() {
+        final String text = "#xini 1\n#ifdef |API_TOKEN\n#endif\nk = ${API_TOKEN}\n";
+        try (Fixture fixture = Fixture.of(text)) {
+            fixture.analysis().settings(Map.of("xini.symbols.API_TOKEN", "hunter2abc"));
+            assertThat(fixture.hover()).isEqualTo("symbol API_TOKEN\nset by the host");
+            assertThat(fixture.hover(text.indexOf("${API") + 2 - 1))
+                    .doesNotContain("hunter2abc");
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a #define whose value is refused defines nothing")
+    @ValueSource(strings = {"99999999999999999999999", "foo", "\"\\q\"", "1 2"})
+    void refusedDefine(@NotNull final String value) {
+        try (Fixture fixture = Fixture.of("#xini 1\n#define N " + value + "\n#define N 2\n#ifdef |N\n#endif\n")) {
+            assertThat(fixture.hover()).isEqualTo("symbol N: long = 2\ndefined in a.xini, line 3");
+        }
+        try (Fixture fixture = Fixture.of(
+                "#xini 1\n#define N " + value + "\n#ifdef |N\n#endif\n#undef N\n#define N 1\n")) {
+            assertThat(fixture.hover()).isEqualTo("symbol N\nnot defined here");
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a value that is a symbol nothing defines says so")
+    @ValueSource(strings = {"k = ${|A}\n", "#define A\n#undef A\nk = ${|A}\n", "[s]\nk = ${ |A }\n"})
+    void undefinedValue(@NotNull final String lines) {
+        try (Fixture fixture = Fixture.of("#xini 1\n" + lines)) {
+            assertThat(fixture.hover()).isEqualTo("symbol A\nnot defined here");
+            assertThat(fixture.targets()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a value that is a symbol in a branch not taken says so")
+    void inactiveValue() {
+        try (Fixture fixture = Fixture.of("#xini 1\n#define A 7\n[s]\n#if false\nk = ${|A}\n#endif\n")) {
+            assertThat(fixture.hover()).isEqualTo("symbol A\nin a branch not taken");
+            assertThat(fixture.targets()).isEmpty();
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a number that is written like a name is no symbol")
+    @ValueSource(strings = {"NaN", "Infinity"})
+    void numberIsNoSymbol(@NotNull final String word) {
+        try (Fixture fixture = Fixture.of("#xini 1.1\n#scripts allow\nk: float = ${ |" + word + " }\n")) {
+            assertThat(fixture.hover()).isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("a symbol inside a larger script expression shows its value")
+    void symbolInExpression() {
+        try (Fixture fixture = Fixture.of(
+                "#xini 1.1\n#scripts allow\n#define A 7\nk = ${ |A + 1 }\n")) {
+            assertThat(fixture.hover()).isEqualTo("symbol A: long = 7\ndefined in a.xini, line 3");
+            assertThat(fixture.targets()).containsExactly("a.xini 33-34");
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("override before a function shows and finds the function below")
+    @ValueSource(strings = {"fn f() -> int = |", "mut fn f() { }"})
+    void overrideFunction(@NotNull final String shape) {
+        final String own = shape.startsWith("fn") ? "fn f() -> int = 2" : "mut fn f() { }";
+        final String below = shape.startsWith("fn") ? "open fn f() -> int = 1" : "open mut fn f() { }";
+        for (final String section : new String[] {"", "[db]\n"}) {
+            final String head = "#xini 1.1\n#scripts allow\n";
+            try (Fixture fixture = Fixture.of(head + "#include 'b.xini'\n" + section + "|override " + own + "\n",
+                    head + section + below + "\n")) {
+                final String path = section.isEmpty() ? "f" : "db.f";
+                final int line = section.isEmpty() ? 3 : 4;
+                assertThat(fixture.hover()).isEqualTo("overrides " + path + " in b.xini, line " + line);
+                assertThat(fixture.targets()).hasSize(1).first().asString().startsWith("b.xini ");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("override before a section header shows and finds the header below")
+    void overrideSection() {
+        try (Fixture fixture = Fixture.of("#xini 1\n#include 'b.xini'\n|override [db]\nx = 1\n",
+                "#xini 1\n[db]\ny = 1\n")) {
+            assertThat(fixture.hover()).isEqualTo("overrides db in b.xini, line 2");
+            assertThat(fixture.targets()).containsExactly("b.xini 9-11");
+        }
+    }
+
+    @Test
+    @DisplayName("override that nothing accepts overrides nothing, and a check cannot be overridden")
+    void overrideFunctionOfNothing() {
+        final String head = "#xini 1.1\n#scripts allow\n";
+        for (final String below : new String[] {"fn f() -> int = 1\n", "x = 1\n"}) {
+            try (Fixture fixture = Fixture.of(head + "#include 'b.xini'\n|override fn f() -> int = 2\n",
+                    head + below)) {
+                assertThat(fixture.hover()).as(below).isEqualTo("overrides nothing");
+                assertThat(fixture.targets()).as(below).isEmpty();
+            }
+        }
+        try (Fixture fixture = Fixture.of(head + "#include 'b.xini'\n|override [db]\n", head + "[x]\n")) {
+            assertThat(fixture.hover()).isEqualTo("overrides nothing");
+        }
+        try (Fixture fixture = Fixture.of(head + "#include 'b.xini'\n|override check c = true\n",
+                head + "check c = true\n")) {
+            assertThat(fixture.hover()).isEqualTo("a check cannot be overridden");
+            assertThat(fixture.targets()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("@allow on its name shows every check it silences")
+    void allowOfSeveral() {
+        try (Fixture fixture = Fixture.of(
+                "#xini 1.1\n#scripts allow\nscript {\n@|allow(\"zzz\", \"unused\")\nfn f() -> int = 1\n}\n")) {
+            assertThat(fixture.hover())
+                    .isEqualTo("@allow(\"unused\"): silences XINI2801, which reports an unused value or variable");
+        }
+    }
+
+    @Test
+    @DisplayName("the words of conditions, #include and #module explain them")
+    void moreDirectiveWords() {
+        final Map<String, String> words = Map.of(
+                "#xini 1\n|#if true\n#endif\n", "#if", "#xini 1\n|#ifdef A\n#endif\n", "#if",
+                "#xini 1\n#if true\n|#elif A\n#endif\n", "#if", "#xini 1\n#if true\n|#else\n#endif\n", "#if",
+                "#xini 1\n#if true\n|#endif\n", "#if", "#xini 1\n|#undef A\n", "#undef",
+                "#xini 1\n|#include 'b.xini'\n", "#include", "#xini 1\n|#module a.b\n", "#module");
+        words.forEach((text, word) -> {
+            try (Fixture fixture = Fixture.of(text)) {
+                assertThat(fixture.hover()).as(text).startsWith(word);
+                assertThat(fixture.targets()).as(text).isEmpty();
+            }
+        });
     }
 
     @Test
@@ -416,7 +554,7 @@ final class DirectiveSitesTest {
                         final List<Site> sites = DirectiveSites.of(load.load(), load.document(), index.document(),
                                 load.load().evaluator().get(XiniModelQueries.FILE_ENTRIES,
                                         new FileKey(load.load().key(), load.document())),
-                                index.secrets(), () -> {
+                                index.secrets(), List.of(), List.of(), () -> {
                                     polls.incrementAndGet();
                                     return false;
                                 });

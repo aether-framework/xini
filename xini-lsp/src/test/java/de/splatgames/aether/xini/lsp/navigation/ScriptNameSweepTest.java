@@ -371,6 +371,9 @@ final class ScriptNameSweepTest {
             return ROOT_PATH.matcher(before).find() && !text.contains("[" + name + "]")
                     ? "a section that is only written as part of a longer path from root has no header" : null;
         }
+        if (symbol && lacks.equals(List.of("token"))) {
+            return "a symbol that a script reads inside a larger expression has no colour";
+        }
         if (lacks.size() < 3) {
             return null;
         }

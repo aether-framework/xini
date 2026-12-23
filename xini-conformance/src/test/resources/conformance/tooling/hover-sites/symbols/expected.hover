@@ -2,10 +2,17 @@
 1:7-1:8 #xini: the version of the language this file is written in
 2:1-2:8 #define: gives a name a value that conditions and values of this file read
 3:1-3:8 #define: gives a name a value that conditions and values of this file read
-4:8-4:11 symbol OLD = 1 | defined in input.xini, line 3
-5:8-5:13 symbol DEBUG: bool = true | set by the host
+4:1-4:7 #undef: removes a symbol, so that the lines below no longer see it
+4:8-4:11 symbol OLD: long = 1 | defined in input.xini, line 3
+5:1-5:7 #if and its branches: the lines of a branch are read only when its condition holds
+5:8-5:13 symbol DEBUG | set by the host
 6:1-6:7 key region: string | value: ${REGION} | defined in input.xini, line 6
 6:10-6:19 key region: string | value: ${REGION} | defined in input.xini, line 6
 6:12-6:18 symbol REGION: string = "eu" | defined in input.xini, line 2
+7:1-7:7 #if and its branches: the lines of a branch are read only when its condition holds
+8:1-8:4 #if and its branches: the lines of a branch are read only when its condition holds
 8:13-8:16 symbol OLD | not defined here
+9:1-9:7 #if and its branches: the lines of a branch are read only when its condition holds
 9:8-9:13 symbol DEBUG | in a branch not taken
+10:1-10:7 #if and its branches: the lines of a branch are read only when its condition holds
+11:1-11:7 #if and its branches: the lines of a branch are read only when its condition holds

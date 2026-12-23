@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
@@ -38,6 +39,7 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.StringJoiner;
 
 /**
  * Builds the plaintext of a hover.
@@ -284,15 +286,14 @@ final class HoverText {
      * @throws NullPointerException if {@code use} is {@code null}
      */
     @NotNull
-    static String symbol(@NotNull final Site.SymbolUse use, final boolean hidden, @Nullable final Integer line) {
+    static String symbol(@NotNull final Site.SymbolUse use, @Nullable final String hidden,
+                         @Nullable final Integer line) {
         Objects.requireNonNull(use, "use");
         final StringBuilder result = new StringBuilder("symbol ").append(use.name());
-        if (use.value() != null) {
-            if (hidden) {
-                line(result, "value: hidden, a secret key uses it");
-            } else {
-                result.append(use.type() == null ? "" : ": " + use.type()).append(" = ").append(use.value());
-            }
+        if (hidden != null) {
+            line(result, "value: hidden, " + hidden);
+        } else if (use.value() != null) {
+            result.append(use.type() == null ? "" : ": " + use.type()).append(" = ").append(use.value());
         }
         line(result, switch (use.state()) {
             case FILE -> "defined in " + shown(use.file()) + (line == null ? "" : ", line " + line);
@@ -319,38 +320,48 @@ final class HoverText {
             case XINI -> "#xini: the version of the language this file is written in";
             case SCRIPTS -> "#scripts: what the scripts of this file ask to do\neffective mode: " + mode;
             case DEFINE -> "#define: gives a name a value that conditions and values of this file read";
+            case IF -> "#if and its branches: the lines of a branch are read only when its condition holds";
+            case UNDEF -> "#undef: removes a symbol, so that the lines below no longer see it";
+            case INCLUDE -> "#include: reads another file at this place";
+            case MODULE -> "#module: names this file, so that scripts can use what it makes public";
         };
     }
 
     /**
      * Builds the hover of the word {@code override}.
      *
-     * @param overridden the definition that the key overrides, or {@code null} when it overrides none
+     * @param path the path of the definition that is overridden
+     * @param file the file of that definition
      * @param line the one-based line of that definition, or {@code null} when it is not known
      * @return the hover text
+     * @throws NullPointerException if a required argument is {@code null}
      */
     @NotNull
-    static String override(@Nullable final Declaration overridden, @Nullable final Integer line) {
-        return overridden == null ? "overrides nothing" : cap("overrides " + overridden.path() + " in "
-                + shown(overridden.resource()) + (line == null ? "" : ", line " + line));
+    static String override(@NotNull final XiniPath path, @NotNull final ResourceId file,
+                           @Nullable final Integer line) {
+        return cap("overrides " + Objects.requireNonNull(path, "path") + " in " + shown(file)
+                + (line == null ? "" : ", line " + line));
     }
 
     /**
      * Builds the hover of an {@code @allow} attribute.
      *
-     * @param lint the name of the check that it silences, or {@code null} when none is written
-     * @return the hover text
+     * @param lints the names of the checks that it silences, as written
+     * @return the hover text, one line for each check that exists
+     * @throws NullPointerException if {@code lints} is {@code null}
      */
     @NotNull
-    static String allow(@Nullable final String lint) {
-        if ("unused".equals(lint)) {
-            return "@allow(\"unused\"): silences XINI2801, which reports an unused value or variable";
+    static String allow(@NotNull final List<String> lints) {
+        final StringJoiner result = new StringJoiner("\n");
+        if (lints.contains("unused")) {
+            result.add("@allow(\"unused\"): silences XINI2801, which reports an unused value or variable");
         }
-        if (PreludeNames.SHADOWED_CHECK.equals(lint)) {
-            return "@allow(\"" + lint + "\"): silences XINI2814, which reports a name that hides a check function";
+        if (lints.contains(PreludeNames.SHADOWED_CHECK)) {
+            result.add("@allow(\"" + PreludeNames.SHADOWED_CHECK
+                    + "\"): silences XINI2814, which reports a name that hides a check function");
         }
         // An unknown name can be any text, so the answer does not repeat it.
-        return "@allow: silences nothing";
+        return result.length() == 0 ? "@allow: silences nothing" : result.toString();
     }
 
     /**

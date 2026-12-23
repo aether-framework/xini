@@ -23,12 +23,12 @@ import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.entry.DeclaredType;
-import de.splatgames.aether.xini.model.query.FileKey;
-import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -168,17 +168,16 @@ public final class XiniHover implements HoverProvider {
             case Site.DirectiveWord word -> plain(HoverText.directive(word.directive(), load.load().evaluator()
                     .get(XiniModelQueries.SCRIPT_MODE, new FileKey(load.load().key(), word.file())).effective()
                     .keyword()));
-            case Site.OverrideWord word -> {
-                final Declaration overridden = load.overridden(word.declaration());
-                yield plain(HoverText.override(overridden, overridden == null ? null
-                        : load.line(overridden.resource(), overridden.keySpan())));
-            }
-            case Site.AllowAttribute attribute -> plain(HoverText.allow(attribute.lint()));
+            case Site.OverrideWord word -> override(load, word);
+            case Site.AllowAttribute attribute -> plain(HoverText.allow(attribute.lints()));
         };
     }
 
     /**
      * Describes a symbol where it is read, with the documentation of the directive that defines it.
+     *
+     * <p>While the load may hold a secret that nothing marks, such as below a misspelled {@code secret}, neither a
+     * value nor the documentation, which may repeat one, is shown.
      *
      * @param load the load of the request
      * @param use the site of the symbol
@@ -186,14 +185,39 @@ public final class XiniHover implements HoverProvider {
      */
     @Nullable
     private static Markup symbol(@NotNull final NavigationLoad load, @NotNull final Site.SymbolUse use) {
-        final boolean hidden = use.value() != null
-                && load.secretTexts().hidesSymbol(use.name(), use.value(), load.cancellation());
+        final boolean possible = load.mayHoldSecret();
+        String hidden = null;
+        final String value = use.value();
+        if ((value != null || use.state() == Site.SymbolState.HOST) && load.secretTexts()
+                .hidesSymbol(use.name(), value == null ? "" : value, load.cancellation())) {
+            hidden = "a secret key uses it";
+        } else if (value != null && possible) {
+            hidden = "it may be a secret";
+        }
         final Span define = use.define();
         if (define == null) {
             return plain(HoverText.symbol(use, hidden, null));
         }
-        return new DocView(load).declaration(HoverText.symbol(use, hidden, load.line(use.file(), define)), use.file(),
-                define, hidden);
+        final String text = HoverText.symbol(use, hidden, load.line(use.file(), define));
+        return possible ? plain(text)
+                : new DocView(load).declaration(text, use.file(), define, hidden != null);
+    }
+
+    /**
+     * Describes what a word {@code override} overrides.
+     *
+     * @param load the load of the request
+     * @param word the site of the word
+     * @return the contents
+     */
+    @Nullable
+    private static Markup override(@NotNull final NavigationLoad load, @NotNull final Site.OverrideWord word) {
+        if (word.what() == Site.Overriding.CHECK) {
+            return plain("a check cannot be overridden");
+        }
+        final NavigationLoad.Overridden found = load.overridden(word);
+        return plain(found == null ? "overrides nothing"
+                : HoverText.override(found.path(), found.file(), load.line(found.file(), found.name())));
     }
 
     /**

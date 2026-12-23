@@ -132,16 +132,22 @@ No inlay hint shows a value read from a key. A hint never stands inside a masked
 
 | Site | Hover | Definition |
 |---|---|---|
-| the symbol in `#if`, `#elif`, `#ifdef`, `#ifndef`, `#undef` and `${FAST}` | the value the load sees, and where it comes from | the `#define` in force there; none for a symbol of the host |
-| `#xini`, `#scripts`, `#define` and their values | what the directive does, and the effective script mode | none; the `#define` name is its own definition |
-| the word `override` before a key | the key it overrides, with its file | the next lower occurrence of the key |
+| the symbol in `#if`, `#elif`, `#ifdef`, `#ifndef`, `#undef`, `${FAST}` and a script expression | the value the load sees, and where it comes from; "not defined here" or "in a branch not taken" without one | the `#define` in force there; none for a symbol of the host |
+| `#xini`, `#scripts`, `#define`, `#if`, `#elif`, `#else`, `#endif`, `#ifdef`, `#ifndef`, `#undef`, `#include`, `#module` | what the directive does, and the effective script mode | none; the `#define` name is its own definition |
+| the word `override` before a key or a section header | what it overrides, with its file | the next lower occurrence of the key; the header of the section below, or its first key |
+| the word `override` before `fn` and `mut fn` | the function it overrides, with its file | the function below |
+| the word `override` before `check` | a check cannot be overridden | none |
 | the module in a key annotation (`app.base::Ticks`) | the module name and its file | the `#module` line of that file |
 | a unit of a built-in type (`5min`) | the unit and its factor | the type in the XINI library |
-| `@allow` and its argument | what the attribute silences | its entry in the XINI library, when it has one |
+| `@allow` and its arguments | what the attribute silences | its entry in the XINI library, when it has one |
 | `_` | "matches anything and binds nothing" | none |
 
-A value shown for a symbol is masked when a `secret` key uses the symbol. "None" is an answer by design: the site is
-known, and a test lists each such site with its reason, so that a new form of the language cannot be forgotten.
+The value of a symbol that the host sets is never shown; the hover says "set by the host". The value of any other
+symbol is hidden when a `secret` key uses the symbol, or when the load holds text that may be a secret.
+
+`#region`, `#endregion`, `#error`, `#warning` and the reserved directives have no hover of their own. "None" is an
+answer by design: the site is known, and a test walks the words of the conformance files and lists each silent one with
+its reason, so that a new form of the language cannot be forgotten.
 
 ### Overrides of a key
 

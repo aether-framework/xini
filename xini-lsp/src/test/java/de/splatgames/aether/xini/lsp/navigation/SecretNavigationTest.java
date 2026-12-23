@@ -458,12 +458,24 @@ final class SecretNavigationTest {
     @ValueSource(strings = {
             "#xini 1\nsecret p = \"" + MARKER + "\"\noverride secret p = \"" + MARKER + "\"\n",
             "#xini 1\n#scripts allow\nsecret p = ${ let _ = 5.min; \"" + MARKER + "\" }\n",
-            "#xini 1.1\n#module 'a.b'\nunit T { t = 1 }\nsecret p: a.b::T = " + MARKER + "\n",
+            "#xini 1.1\n#module a.b\nunit T { t = 1 }\nsecret p: a.b::T = " + MARKER + "\n",
             "#xini 1.1\n#scripts allow\nsecret p = \"" + MARKER + "\"\nscript {\n@allow(\"" + MARKER
                     + "\")\nfn f() -> int = 1\n}\n"})
     void newSitesDoNotLeak(@NotNull final String text) {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             sweepText(fixture.analysis(), fixture.file(), text);
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a symbol beside a secret that a misspelled load may hold shows no value")
+    @ValueSource(strings = {"secrte k = ${A}\n", "secrte k = \"" + MARKER + "\"\n"})
+    void symbolBesideMisspelledSecretIsMasked(@NotNull final String entry) {
+        final String text = "#xini 1\n#define A \"" + MARKER + "\"\n#ifdef A\n#endif\n" + entry;
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final Hover hover = hover(fixture.analysis(), fixture.file(), text.indexOf("#ifdef A") + 7);
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().value()).startsWith("symbol A").doesNotContain(MARKER);
         }
     }
 

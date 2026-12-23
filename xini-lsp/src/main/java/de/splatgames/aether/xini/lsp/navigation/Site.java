@@ -29,8 +29,10 @@ import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.math.BigInteger;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -865,20 +867,63 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
         /**
          * The directive {@code #define}, without the name it gives.
          */
-        DEFINE
+        DEFINE,
+        /**
+         * The directives of a conditional group, {@code #if} to {@code #endif}.
+         */
+        IF,
+        /**
+         * The directive {@code #undef}, without the name it removes.
+         */
+        UNDEF,
+        /**
+         * The directive {@code #include}, without its path.
+         */
+        INCLUDE,
+        /**
+         * The directive {@code #module}, without the name it gives.
+         */
+        MODULE
     }
 
     /**
-     * The word {@code override} in front of a key.
+     * What a word {@code override} stands in front of.
      *
-     * @param declaration the declaration of the key
-     * @param span the span of the word
-     * @param file the file of the key
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    record OverrideWord(@NotNull Declaration declaration, @NotNull Span span, @NotNull ResourceId file)
-            implements Site {
+    enum Overriding {
+        /**
+         * A key with its value.
+         */
+        KEY,
+        /**
+         * A section function, {@code fn} or {@code mut fn}.
+         */
+        FUNCTION,
+        /**
+         * A check, which cannot be overridden.
+         */
+        CHECK,
+        /**
+         * A section header.
+         */
+        SECTION
+    }
+
+    /**
+     * The word {@code override} in front of a definition.
+     *
+     * @param what what the word stands in front of
+     * @param path the path of the definition
+     * @param declaration the declaration of a key, {@code null} for anything else
+     * @param span the span of the word
+     * @param file the file of the word
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record OverrideWord(@NotNull Overriding what, @NotNull XiniPath path, @Nullable Declaration declaration,
+                        @NotNull Span span, @NotNull ResourceId file) implements Site {
 
         /**
          * Checks the components.
@@ -887,7 +932,8 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
          */
         @SuppressWarnings("RequireJavadocComplete")
         public OverrideWord {
-            Objects.requireNonNull(declaration, "declaration");
+            Objects.requireNonNull(what, "what");
+            Objects.requireNonNull(path, "path");
             Objects.requireNonNull(span, "span");
             Objects.requireNonNull(file, "file");
         }
@@ -896,14 +942,14 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
     /**
      * The attribute {@code @allow} of a script, or one of its arguments.
      *
-     * @param lint the name of the check that it silences, without quotes, or {@code null} when none is written; the
-     *             word {@code allow} has the name of the first argument
+     * @param lints the names of the checks it silences: all of them on the word, one on an argument
      * @param span the span of the word or of the argument
      * @param file the file whose script holds the attribute
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    record AllowAttribute(@Nullable String lint, @NotNull Span span, @NotNull ResourceId file) implements Site {
+    record AllowAttribute(@NotNull @Unmodifiable List<String> lints, @NotNull Span span, @NotNull ResourceId file)
+            implements Site {
 
         /**
          * Checks the components.
@@ -912,6 +958,7 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
          */
         @SuppressWarnings("RequireJavadocComplete")
         public AllowAttribute {
+            lints = List.copyOf(lints);
             Objects.requireNonNull(span, "span");
             Objects.requireNonNull(file, "file");
         }
