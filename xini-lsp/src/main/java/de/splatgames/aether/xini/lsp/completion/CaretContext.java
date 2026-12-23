@@ -228,10 +228,12 @@ sealed interface CaretContext {
      * @param word range of the name, with its module when the caret stands in the module
      * @param module module written before the caret, or {@code null}
      * @param arguments whether type arguments follow the word
+     * @param base whether the type is the base of a unit declaration, which takes a sized integer only
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    record TypeName(@NotNull TextRange word, @Nullable String module, boolean arguments) implements CaretContext {
+    record TypeName(@NotNull TextRange word, @Nullable String module, boolean arguments, boolean base)
+            implements CaretContext {
 
         /**
          * Rejects a missing component.
@@ -287,14 +289,15 @@ sealed interface CaretContext {
     }
 
     /**
-     * The caret stands in a script.
+     * The caret stands in script code where a name can stand: not in a comment, in a string, in a number or in the
+     * head of an item.
      *
      * @param word range of the word under the caret, empty between words
      * @param body innermost part of the tree that holds the script
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    record Script(@NotNull TextRange word, @NotNull SyntaxNode body) implements CaretContext {
+    record ScriptName(@NotNull TextRange word, @NotNull SyntaxNode body) implements CaretContext {
 
         /**
          * Rejects a missing component.
@@ -302,9 +305,32 @@ sealed interface CaretContext {
          * @throws NullPointerException if a required component is {@code null}
          */
         @SuppressWarnings("RequireJavadocComplete")
-        public Script {
+        public ScriptName {
             Objects.requireNonNull(word, "word");
             Objects.requireNonNull(body, "body");
+        }
+    }
+
+    /**
+     * The caret stands at a modifier in the head of a script item.
+     *
+     * @param word range of the word under the caret, empty between words
+     * @param written the other modifiers of the item
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record ItemModifier(@NotNull TextRange word, @NotNull @Unmodifiable Set<XiniModifier> written)
+            implements CaretContext {
+
+        /**
+         * Rejects a missing component.
+         *
+         * @throws NullPointerException if a required component is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public ItemModifier {
+            Objects.requireNonNull(word, "word");
+            written = Set.copyOf(written);
         }
     }
 

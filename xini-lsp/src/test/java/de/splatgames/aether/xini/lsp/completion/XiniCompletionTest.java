@@ -22,21 +22,25 @@ import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -164,7 +168,11 @@ final class XiniCompletionTest {
             "k: string = tr<|>", "k: string = 'x: <|>'", "k: bool = true <|>", "k: bool = 'tr<|>'", "k <|>= 1",
             "k <|>", "k 1<|>", "k = \"\"\"\nse<|>\n\"\"\"", "k = [1,\n  se<|>\n]", "[s] <|>", "[s]<|>", "['a<|>",
             "'a<|>", "deprecated('se<|>') k = 1", "k: int <|>= 1", "k: int <|>", "#ifdef A <|>", "#if A <|>",
-            "#if 'a<|>'", "secret k = se<|>", "unit T { t = 1, se<|> }", "k = 1.<|>", "k = a/<|>", "/<|>", "=<|>"})
+            "#if 'a<|>'", "secret k = se<|>", "unit T { t = 1, se<|> }", "k = 1.<|>", "k = a/<|>", "/<|>", "=<|>",
+            "k = [\n  1,\n  <|>",
+            "k = [\n  1,\n  #<|>", "k = [\n  1,\n  se<|>", "k = {\n<|>", "unit T {\n  t = 1,\n  <|>",
+            "k = \"\"\"\nabc\n<|>", "k = \'\'\'\nabc\n<|>", ".<|>", "  .<|>", "secret .<|>", "[.<|>", "a..<|>",
+            "k: int, <|>", "k: int<<|>", "k: xini.prelude::int<<|>", "k: List<int>, <|>", "unit T {<|>"})
     @DisplayName("nothing is offered in comments, strings, plain values and finished words")
     void nothing(@NotNull final String line) {
         assertThat(labels("#xini 1\n" + line)).as("end of file").isEmpty();
@@ -251,7 +259,8 @@ final class XiniCompletionTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"flag: bool = <|>", "flag: bool =<|>", "flag: bool = tr<|>", "flag: bool = tr<|>ue",
-            "flag:bool? = f<|>", "secret flag: bool = <|>", "[s]\nopen a.b: bool = <|>"})
+            "flag:bool? = f<|>", "flag: xini.prelude::bool = <|>", "flag: xini.prelude::boolean? = <|>",
+            "secret flag: bool = <|>", "[s]\nopen a.b: bool = <|>"})
     @DisplayName("a key of the type bool offers its two values")
     void constants(@NotNull final String line) {
         assertThat(labels("#xini 1\n" + line)).as("end of file").containsExactly("true", "false");
@@ -403,6 +412,115 @@ final class XiniCompletionTest {
         final CompletionDetails details = fixture.analysis().resolveCompletion(fixture.file(), data,
                 Cancellation.none());
         return details == null || details.documentation() == null ? "" : details.documentation().value();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"unit T: <|>", "unit T:<|>", "pub unit T: lo<|>ng { t = 1 }", "unit T: u<|> {"})
+    @DisplayName("the base of a unit offers the sized integer types")
+    void unitBase(@NotNull final String line) {
+        assertThat(labels("#xini 1\n" + line)).containsExactly("i8", "i16", "i32", "int", "i64", "long", "u8", "u16",
+                "u32", "u64");
+    }
+
+    @Test
+    @DisplayName("a word before a comment is replaced without the comment")
+    void beforeComment() {
+        assertThat(complete("#xini 1\n[wor<|>  ; note").range()).isEqualTo(TextRange.of(9, 12));
+        assertThat(complete("#xini 1\n[a.wor<|> # note").range()).isEqualTo(TextRange.of(11, 14));
+        assertThat(complete("#xini 1\n#include 'a<|> ; note").range()).isEqualTo(TextRange.of(18, 19));
+        assertThat(complete("#xini 1\n#include 'd/a<|>  # note").range()).isEqualTo(TextRange.of(20, 21));
+    }
+
+    @Test
+    @DisplayName("the hash opens no list on its own")
+    void noTriggerForHash() {
+        assertThat(XiniCompletion.TRIGGERS).doesNotContain('#');
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"over<|>ride fn f() = 1;", "se<|>cret script { }",
+            "se<|>cret override fn f() = 1;", "secret <|>fn f() = 1;", "override <|>script { }"})
+    @DisplayName("the modifiers of a script item are offered as modifiers")
+    void scriptItemModifiers(@NotNull final String line) {
+        final List<String> labels = labels("#xini 1.1\n#scripts allow\n" + line + "\n");
+        if (line.startsWith("over<|>")) {
+            assertThat(labels).isEqualTo(MODIFIERS);
+        } else if (line.startsWith("secret <|>")) {
+            assertThat(labels).doesNotContain("secret").contains("override");
+        } else if (line.startsWith("override <|>")) {
+            assertThat(labels).doesNotContain("override").contains("secret");
+        } else {
+            assertThat(labels).contains("secret");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            script { let a = <!>; }                  | ScriptName
+            script { <!> }                           | ScriptName
+            script { f(<!>) }                        | ScriptName
+            script {<!>}                             | ScriptName
+            fn f() = <!>;                            | ScriptName
+            fn f(a: <!>) = 1;                        | ScriptName
+            fn f() = a.<!>;                          | ScriptName
+            k = ${ <!> }                             | ScriptName
+            k = ${<!>                                | ScriptName
+            script { let a = "x \\{<!>}"; }          | ScriptName
+            script { let a = "x \\{ f(<!>              | ScriptName
+            script { // no<!>te\\n }                  | None
+            script { /* no<!> */ }                   | None
+            script { /* no<!>                        | None
+            script { /// no<!>\\n fn f() = 1; }       | None
+            script { let a = "no<!>te"; }            | None
+            script { let a = "no<!>                  | None
+            script { let a = 'no<!>te'; }            | None
+            script { let a = "x<!> \\{a}"; }         | None
+            script { let a = "x \\{a} no<!>"; }      | None
+            script { let a = "x"<!>; }               | None
+            script { let a = 12<!>; }                | None
+            script { let na<!>me = 1; }              | None
+            script { let mut <!> }                   | None
+            script { struct S<!> }                   | None
+            script<!> { }                            | None
+            script <!>{ }                            | None
+            scr<!>ipt { }                            | None
+            fn na<!>me() = 1;                        | None
+            fn <!>                                   | None
+            fn name<!>() = 1;                        | None
+            """)
+    @DisplayName("script code offers names only where a name can stand")
+    void scriptPlaces(@NotNull final String line, @NotNull final String expected) {
+        final String text = "#xini 1.1\n#scripts allow\n" + line.replace("\\n", "\n").replace("<!>", CARET) + "\n";
+        assertThat(contextAt(text)).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("types of a script in a section and in a group are offered")
+    void nestedScripts() {
+        assertThat(labels("#xini 1.1\n#scripts allow\nk: <|>\n#if true\n[s]\nscript { struct Deep { x: int } }\n"
+                + "#endif\n")).startsWith("Deep");
+    }
+
+    /**
+     * Names the kind of the context at a caret.
+     *
+     * @param marked the text with the mark of the caret
+     * @return the simple name of the context
+     */
+    @NotNull
+    private static String contextAt(@NotNull final String marked) {
+        final int offset = marked.indexOf(CARET);
+        final String[] kind = new String[1];
+        final CompletionProvider probe = (context, at, trigger) -> {
+            kind[0] = CaretContext.at(context, at).getClass().getSimpleName();
+            return CompletionList.empty(at);
+        };
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, marked.substring(0, offset)
+                + marked.substring(offset + CARET.length()), XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .completion(probe, Set.of()).build(), new MapFileLoader())) {
+            complete(fixture, offset);
+        }
+        return kind[0];
     }
 
     /**

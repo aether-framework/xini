@@ -47,7 +47,7 @@ final class ScriptItemsSource {
      */
     @NotNull
     static CompletionList complete(@NotNull final FeatureContext context, final int offset,
-                                   @NotNull final CaretContext.Script caret) {
+                                   @NotNull final CaretContext.ScriptName caret) {
         return CompletionList.of(caret.word(), List.of());
     }
 }

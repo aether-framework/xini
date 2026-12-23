@@ -21,11 +21,14 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.source.text.LineMap;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.nodes.syntax.TokenAtOffset;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.type.AnnotationNames;
+import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
@@ -59,6 +62,40 @@ final class CaretScanner {
     @NotNull
     private static final Set<XiniKind> SCRIPTS = EnumSet.of(XiniKind.SCRIPT_BLOCK, XiniKind.SCRIPT_BODY,
             XiniKind.FN_ITEM, XiniKind.CHECK_ITEM, XiniKind.COMPUTED_VALUE);
+
+    /**
+     * Parts of a script that have a head of their own before their code.
+     */
+    @NotNull
+    private static final Set<XiniKind> ITEMS = EnumSet.of(XiniKind.SCRIPT_BLOCK, XiniKind.FN_ITEM,
+            XiniKind.CHECK_ITEM, XiniKind.COMPUTED_VALUE);
+
+    /**
+     * Lists and maps, which stay open over several lines.
+     */
+    @NotNull
+    private static final Set<XiniKind> BRACKETED = EnumSet.of(XiniKind.LIST_VALUE, XiniKind.MAP_VALUE,
+            XiniKind.UNIT_LIST);
+
+    /**
+     * Strings, which hold no code.
+     */
+    @NotNull
+    private static final Set<XiniKind> STRINGS = EnumSet.of(XiniKind.STRING, XiniKind.TEXT_BLOCK,
+            XiniKind.RAW_STRING, XiniKind.RAW_TEXT_BLOCK);
+
+    /**
+     * Parts of a string with interpolations behind which no code stands: all but the opening of an interpolation.
+     */
+    @NotNull
+    private static final Set<XiniKind> TEMPLATE_PARTS = EnumSet.of(XiniKind.TEMPLATE_START, XiniKind.TEMPLATE_TEXT,
+            XiniKind.TEMPLATE_END, XiniKind.INTERPOLATION_CLOSE);
+
+    /**
+     * Words behind which a new name is declared.
+     */
+    @NotNull
+    private static final Set<String> DECLARING = Set.of("let", "mut", "fn", "struct", "enum", "const", "type", "for");
 
     /**
      * Parts of the tree that may span lines and hold no lines of their own kind.
@@ -159,7 +196,7 @@ final class CaretScanner {
         }
         final SyntaxNode script = this.script();
         if (script != null) {
-            return new CaretContext.Script(this.identifier(), script);
+            return this.scriptPlace(script);
         }
         final int first = this.skipBlank(this.start);
         final boolean directive = first < this.offset && this.text.charAt(first) == '#';
@@ -177,6 +214,10 @@ final class CaretScanner {
         }
         if (this.inComment()) {
             return this.none();
+        }
+        final CaretContext base = this.unitBase(first);
+        if (base != null) {
+            return base;
         }
         if (first >= this.offset) {
             return this.keyStart(this.offset, this.offset, EnumSet.noneOf(XiniModifier.class), XiniPath.root());
@@ -238,6 +279,155 @@ final class CaretScanner {
     }
 
     /**
+     * Classifies a caret in a script.
+     *
+     * @param script the innermost part of the tree that holds the script and the caret
+     * @return a modifier in the head of an item, a name in code, or nothing
+     */
+    @NotNull
+    private CaretContext scriptPlace(@NotNull final SyntaxNode script) {
+        for (SyntaxNode node = script; node != null; node = node.parent()) {
+            if (ITEMS.contains(XiniKind.of(node.kind()))) {
+                final CaretContext head = this.itemHead(node);
+                if (head != null) {
+                    return head;
+                }
+                break;
+            }
+        }
+        return this.scriptName(script);
+    }
+
+    /**
+     * Classifies a caret in the head of a script item: the modifiers, the keyword and the declared name.
+     *
+     * @param item a script block, a function, a check or a computed value
+     * @return a modifier or nothing in the head, {@code null} in the code behind it
+     */
+    @Nullable
+    private CaretContext itemHead(@NotNull final SyntaxNode item) {
+        SyntaxNode modifiers = null;
+        SyntaxToken keyword = null;
+        SyntaxToken opening = null;
+        SyntaxToken name = null;
+        for (int index = 0; index < item.elementCount(); index++) {
+            final SyntaxElement element = item.element(index);
+            if (element instanceof final SyntaxNode node) {
+                if (XiniKind.of(node.kind()) == XiniKind.MODIFIER_LIST) {
+                    modifiers = node;
+                }
+            } else if (element instanceof final SyntaxToken token) {
+                final XiniKind kind = XiniKind.of(token.kind());
+                if (keyword == null) {
+                    keyword = token;
+                } else if (kind == XiniKind.IDENT && name == null) {
+                    name = token;
+                }
+                if (kind == XiniKind.L_BRACE && opening == null) {
+                    opening = token;
+                }
+            }
+        }
+        if (keyword == null) {
+            return this.modifierPlace(modifiers);
+        }
+        final XiniKind kind = XiniKind.of(item.kind());
+        final boolean head;
+        if (kind == XiniKind.COMPUTED_VALUE) {
+            head = this.offset < keyword.range().end();
+        } else if (kind == XiniKind.SCRIPT_BLOCK) {
+            head = this.offset < (opening == null ? item.range().end() + 1 : opening.range().end());
+        } else {
+            head = this.offset <= (name == null ? keyword : name).range().end();
+        }
+        if (!head) {
+            return null;
+        }
+        return this.offset <= keyword.range().start() || modifiers != null && this.offset <= modifiers.range().end()
+                ? this.modifierPlace(modifiers) : this.none();
+    }
+
+    /**
+     * Creates the context of a modifier of a script item.
+     *
+     * @param list the modifiers of the item, or {@code null}
+     * @return the context with the modifiers that are written beside the one at the caret
+     */
+    @NotNull
+    private CaretContext modifierPlace(@Nullable final SyntaxNode list) {
+        int first = this.offset;
+        while (first > this.start && isModifierPart(this.text.charAt(first - 1))) {
+            first--;
+        }
+        int last = this.offset;
+        while (last < this.end && isModifierPart(this.text.charAt(last))) {
+            last++;
+        }
+        final Set<XiniModifier> written = EnumSet.noneOf(XiniModifier.class);
+        for (int index = 0; list != null && index < list.elementCount(); index++) {
+            if (list.element(index) instanceof final SyntaxNode node && node.firstToken() != null) {
+                final TextRange range = node.firstToken().range();
+                final XiniModifier modifier = modifier(this.text.substring(range.start(), range.end()));
+                if (modifier != null && (range.end() < first || range.start() > last)) {
+                    written.add(modifier);
+                }
+            }
+        }
+        return new CaretContext.ItemModifier(TextRange.of(first, last), written);
+    }
+
+    /**
+     * Classifies a caret in the code of a script.
+     *
+     * <p>No name can stand in a comment, a string outside its interpolations, a number or a conditional directive, and
+     * the name that a declaration introduces is new.
+     *
+     * @param script the innermost part of the tree that holds the script
+     * @return a name in code, or nothing
+     */
+    @NotNull
+    private CaretContext scriptName(@NotNull final SyntaxNode script) {
+        if (this.inComment()) {
+            return this.none();
+        }
+        if (this.left != null) {
+            final XiniKind kind = XiniKind.of(this.left.kind());
+            final TextRange range = this.left.range();
+            if ((STRINGS.contains(kind) || TEMPLATE_PARTS.contains(kind)) && this.offset <= range.end()) {
+                return this.none();
+            }
+            if (kind == XiniKind.ERROR_TOKEN && this.offset <= range.end()
+                    && this.text.charAt(range.start()) == '#') {
+                return this.none();
+            }
+        }
+        final TextRange word = this.identifier();
+        if (word.start() < word.end() && isDigit(this.text.charAt(word.start()))) {
+            return this.none();
+        }
+        SyntaxToken before = this.left;
+        while (before != null && before.range().end() > word.start()) {
+            before = before.previousToken();
+        }
+        return before != null
+                && DECLARING.contains(this.text.substring(before.range().start(), before.range().end()))
+                ? this.none() : new CaretContext.ScriptName(word, script);
+    }
+
+    /**
+     * Reports whether a string has no closing quotes.
+     *
+     * @param token a string
+     * @return whether it runs on behind its last character
+     */
+    private boolean isOpen(@NotNull final SyntaxToken token) {
+        final TextRange range = token.range();
+        final String written = this.text.substring(range.start(), range.end());
+        final int quotes = written.startsWith("\"\"\"") || written.startsWith("'''") ? 3 : 1;
+        return written.length() < 2 * quotes || !written.endsWith(written.substring(0, quotes));
+    }
+
+    /**
      * Reports whether the caret's line continues a statement of a line above it.
      *
      * @return whether the line starts no statement
@@ -247,12 +437,22 @@ final class CaretScanner {
             return false;
         }
         final boolean onLine = this.left.range().end() > this.start;
-        if (onLine && this.left.range().start() < this.start) {
+        if (this.left.range().start() < this.start && (onLine
+                || STRINGS.contains(XiniKind.of(this.left.kind())) && this.left.range().end() >= this.offset
+                && this.isOpen(this.left))) {
             return true;
         }
         for (final SyntaxNode node : this.left.ancestors()) {
-            if (STATEMENTS.contains(XiniKind.of(node.kind()))
-                    && node.range().start() < this.start && (onLine || node.range().end() > this.offset)) {
+            final XiniKind kind = XiniKind.of(node.kind());
+            if (node.range().start() >= this.start) {
+                continue;
+            }
+            if (STATEMENTS.contains(kind) && (onLine || node.range().end() > this.offset)) {
+                return true;
+            }
+            final SyntaxToken last = BRACKETED.contains(kind) ? node.lastToken() : null;
+            if (last != null && XiniKind.of(last.kind()) != XiniKind.R_BRACKET
+                    && XiniKind.of(last.kind()) != XiniKind.R_BRACE) {
                 return true;
             }
         }
@@ -504,7 +704,13 @@ final class CaretScanner {
             return this.none();
         }
         final int close = this.text.indexOf(this.text.charAt(open), open + 1);
-        final int stop = close < 0 || close > this.end ? this.end : close;
+        int stop = close;
+        if (close < 0 || close > this.end) {
+            stop = this.commentStart(this.offset, this.end);
+            while (stop > this.offset && isBlank(this.text.charAt(stop - 1))) {
+                stop--;
+            }
+        }
         if (this.offset > stop) {
             return this.none();
         }
@@ -531,15 +737,16 @@ final class CaretScanner {
                 quote = current == quote ? 0 : quote;
             } else if (current == '\'' || current == '"') {
                 quote = current;
-            } else if (current == ']') {
+            } else if (current == ']' || this.commentStart(index, index + 1) == index) {
                 return this.none();
             } else if (current == '.') {
                 dot = index;
             }
         }
         final int first = Math.min(this.skipBlank(dot + 1), this.offset);
+        final int limit = this.commentStart(this.offset, this.end);
         int last = this.offset;
-        while (last < this.end && ".]'\"".indexOf(this.text.charAt(last)) < 0) {
+        while (last < limit && ".]'\"".indexOf(this.text.charAt(last)) < 0) {
             last++;
         }
         while (last > this.offset && isBlank(this.text.charAt(last - 1))) {
@@ -552,15 +759,35 @@ final class CaretScanner {
     }
 
     /**
+     * Finds the comment that ends a line: a {@code ;} or a {@code #} behind a blank.
+     *
+     * @param from the first offset to look at
+     * @param to the offset behind the last one
+     * @return the offset of the comment sign, or {@code to} without one
+     */
+    private int commentStart(final int from, final int to) {
+        for (int index = from; index < to; index++) {
+            final char current = this.text.charAt(index);
+            if ((current == ';' || current == '#') && index > this.start && isBlank(this.text.charAt(index - 1))) {
+                return index;
+            }
+        }
+        return to;
+    }
+
+    /**
      * Reads the path before a word.
      *
      * @param from the start of the path
      * @param dot the offset of the last dot, below {@code from} without one
-     * @return the path, the root without a dot, or {@code null} when it is malformed
+     * @return the path, the root without a dot, or {@code null} when it is malformed or empty before the dot
      */
     @Nullable
     private XiniPath path(final int from, final int dot) {
-        return dot < from ? XiniPath.root() : XiniPath.tryParse(this.text.substring(from, dot));
+        if (dot < from) {
+            return XiniPath.root();
+        }
+        return dot == from ? null : XiniPath.tryParse(this.text.substring(from, dot));
     }
 
     /**
@@ -701,7 +928,7 @@ final class CaretScanner {
             last = this.wordEnd(last + 2);
         }
         return new CaretContext.TypeName(TextRange.of(first, last), module,
-                last < this.end && this.text.charAt(last) == '<');
+                last < this.end && this.text.charAt(last) == '<', false);
     }
 
     /**
@@ -709,14 +936,69 @@ final class CaretScanner {
      *
      * @param from the offset behind the colon of the key
      * @param at the offset
-     * @return whether the colon, an opening angle bracket or a comma stands before it
+     * @return whether the colon, the angle bracket of a generic type or a comma between its arguments stands before it
      */
     private boolean expectsType(final int from, final int at) {
         int before = at - 1;
         while (before >= from && isBlank(this.text.charAt(before))) {
             before--;
         }
-        return before < from || this.text.charAt(before) == '<' || this.text.charAt(before) == ',';
+        if (before < from) {
+            return true;
+        }
+        if (this.text.charAt(before) == ',') {
+            int depth = 0;
+            for (int index = from; index < before; index++) {
+                final char current = this.text.charAt(index);
+                depth += current == '<' ? 1 : current == '>' ? -1 : 0;
+            }
+            return depth > 0;
+        }
+        if (this.text.charAt(before) != '<') {
+            return false;
+        }
+        int last = before;
+        while (last > from && isBlank(this.text.charAt(last - 1))) {
+            last--;
+        }
+        int first = last;
+        while (first > from && isWord(this.text.codePointBefore(first))) {
+            first -= Character.charCount(this.text.codePointBefore(first));
+        }
+        return first < last && XiniType.builtIn(this.text.substring(first, last)) == null;
+    }
+
+    /**
+     * Reads the line of a unit declaration up to the caret, when the caret stands at the base of the unit.
+     *
+     * @param from the offset of the first character of the line that is no blank
+     * @return the name of a base type, or {@code null} elsewhere
+     */
+    @Nullable
+    private CaretContext unitBase(final int from) {
+        int index = from;
+        if (this.text.startsWith("pub ", index) || this.text.startsWith("pub\t", index)) {
+            index = this.skipBlank(index + 3);
+        }
+        if (!this.text.startsWith("unit ", index) && !this.text.startsWith("unit\t", index)) {
+            return null;
+        }
+        index = this.skipBlank(index + 4);
+        final int name = index;
+        while (index < this.offset && !isBlank(this.text.charAt(index)) && this.text.charAt(index) != ':') {
+            index++;
+        }
+        final int colon = this.skipBlank(index);
+        if (index == name || colon >= this.offset || this.text.charAt(colon) != ':') {
+            return null;
+        }
+        final int first = Math.min(this.skipBlank(colon + 1), this.offset);
+        for (int letter = first; letter < this.offset; letter++) {
+            if (!Character.isUnicodeIdentifierPart(this.text.charAt(letter))) {
+                return null;
+            }
+        }
+        return new CaretContext.TypeName(TextRange.of(first, this.wordEnd(first)), null, false, true);
     }
 
     /**
@@ -743,8 +1025,12 @@ final class CaretScanner {
         final TextRange word = TextRange.of(first, last);
         if (before == from) {
             final String written = type.strip();
-            final String required = written.endsWith("?")
+            String required = written.endsWith("?")
                     ? written.substring(0, written.length() - 1).strip() : written;
+            final String prelude = AnnotationNames.PRELUDE + "::";
+            if (required.startsWith(prelude)) {
+                required = required.substring(prelude.length());
+            }
             return required.equals("bool") || required.equals("boolean")
                     ? new CaretContext.Constant(word) : this.none();
         }
@@ -919,6 +1205,16 @@ final class CaretScanner {
      */
     private static boolean isLetter(final char character) {
         return character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z';
+    }
+
+    /**
+     * Reports whether a character belongs to the word of a modifier.
+     *
+     * @param character a character
+     * @return whether it is an ASCII letter or a hyphen
+     */
+    private static boolean isModifierPart(final char character) {
+        return isLetter(character) || character == '-';
     }
 
     /**
