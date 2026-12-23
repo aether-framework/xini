@@ -439,6 +439,27 @@ test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exi
             { line: 10, start: 19, length: 6, type: 'unit' }
         ]);
 
+        const hints = async (id: string): Promise<unknown[]> => {
+            session.send({
+                jsonrpc: '2.0',
+                id,
+                method: 'textDocument/inlayHint',
+                params: {
+                    textDocument: { uri: appUri },
+                    range: { start: { line: 0, character: 0 }, end: { line: 12, character: 0 } }
+                }
+            });
+            const reply = await session.receive((message) => message.id === id && message.method === undefined);
+            return ((reply.result ?? []) as JsonObject[]).map((hint) => [hint.position, hint.label]);
+        };
+        deepStrictEqual(await hints('hints'), []);
+        session.send({
+            jsonrpc: '2.0',
+            method: 'workspace/didChangeConfiguration',
+            params: { settings: { xini: { inlayHints: { units: true } } } }
+        });
+        deepStrictEqual(await hints('hints with units'), [[{ line: 10, character: 25 }, '= 6000 t']]);
+
         const connect = (): Promise<SendRequest> => Promise.resolve(async (method, params) => {
             const id = `${method} ${params.uri}`;
             session.send({ jsonrpc: '2.0', id, method, params });

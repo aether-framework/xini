@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.analysis.XiniQuickFixes;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
 import de.splatgames.aether.xini.lsp.completion.XiniSignatureHelp;
+import de.splatgames.aether.xini.lsp.hint.XiniInlayHints;
 import de.splatgames.aether.xini.lsp.internal.XiniFolding;
 import de.splatgames.aether.xini.lsp.internal.XiniSyntaxProvider;
 import de.splatgames.aether.xini.lsp.navigation.XiniDefinition;
@@ -77,6 +78,14 @@ import java.util.Objects;
  * Between the parentheses of a call in a script, the signature of the called function is shown with the parameter at
  * the caret marked. It has the parameter types of this call where the checker knows them, and the documentation of the
  * function and its parameters.
+ *
+ * <h2>Inlay hints</h2>
+ * A literal argument shows the name of its parameter when the called function is one of the user and has two or more. A
+ * {@code let} shows its type unless the type is written or plain from the value. A literal of a declared quantity type
+ * can show its amount in base units, which is off by default. The settings {@code xini.inlayHints.parameterNames}
+ * ({@code literals}, {@code all} or {@code off}), {@code xini.inlayHints.types} and {@code xini.inlayHints.units}
+ * switch the kinds. A call or a {@code let} with a syntax error shows none, and neither does a file whose scripts do
+ * not run, except for the amounts of its keys.
  *
  * <h2>Diagnostics</h2>
  * Diagnostics come from the XINI model, the same checks a library load runs, over the editor's view of the files: an
@@ -188,6 +197,7 @@ public final class XiniLanguageFeatures {
                 .definition(XiniDefinition.INSTANCE)
                 .references(XiniReferences.INSTANCE)
                 .rename(XiniRename.INSTANCE)
+                .inlayHints(XiniInlayHints.INSTANCE)
                 .documentHighlights(XiniDocumentHighlights.INSTANCE)
                 .semanticHighlighting(XiniSemanticTokens.INSTANCE)
                 .customHighlightKinds(XiniSemanticTokens.KINDS)

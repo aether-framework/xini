@@ -27,33 +27,45 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The part of a file whose sites are asked for: all of it, or what touches one caret.
+ * The part of a file whose sites are asked for: all of it, or what touches a range or a caret.
  *
- * <p>A caret touches a range also at its start and at its end. The readers of the sites skip what the place does not
- * cover, so an answer for one caret needs no checked body of the rest of the file.
+ * <p>Two ranges touch also where one ends and the other starts, and a caret is an empty range. The readers of the sites
+ * skip what the place does not cover, so an answer for a part needs no checked body of the rest of the file.
  *
  * <h2>Thread safety</h2>
  * Immutable.
  *
- * @param offset the caret, or a negative number for the whole file
+ * @param start start of the part, or a negative number for the whole file
+ * @param end end of the part
  * @author Erik Pförtner
  * @since 0.2.0
  */
-record SitePlace(int offset) {
+record SitePlace(int start, int end) {
 
     /**
      * The whole file.
      */
     @NotNull
-    static final SitePlace EVERYWHERE = new SitePlace(-1);
+    static final SitePlace EVERYWHERE = new SitePlace(-1, -1);
+
+    /**
+     * Returns the place of a caret.
+     *
+     * @param offset the caret, not negative
+     * @return the place
+     */
+    @NotNull
+    static SitePlace at(final int offset) {
+        return new SitePlace(offset, offset);
+    }
 
     /**
      * Reports whether the place is the whole file.
      *
-     * @return whether no caret narrows the place
+     * @return whether no range narrows the place
      */
     boolean isEverywhere() {
-        return this.offset < 0;
+        return this.start < 0;
     }
 
     /**
@@ -61,17 +73,17 @@ record SitePlace(int offset) {
      *
      * @param start start of the range
      * @param end end of the range
-     * @return whether the caret touches the range
+     * @return whether the place touches the range
      */
     boolean covers(final int start, final int end) {
-        return this.isEverywhere() || start <= this.offset && this.offset <= end;
+        return this.isEverywhere() || start <= this.end && this.start <= end;
     }
 
     /**
      * Reports whether a span of the file belongs to the place.
      *
      * @param span span in the file
-     * @return whether the caret touches the span
+     * @return whether the place touches the span
      * @throws NullPointerException if {@code span} is {@code null}
      */
     boolean covers(@NotNull final Span span) {

@@ -228,7 +228,9 @@ async function startServer(context: ExtensionContext): Promise<void> {
         args: ['-jar', jar.path, '--stdio']
     };
     const clientOptions: LanguageClientOptions = {
-        documentSelector: DOCUMENT_SELECTOR
+        documentSelector: DOCUMENT_SELECTOR,
+        // The server reads its settings, such as those of the inlay hints, from this section alone.
+        synchronize: { configurationSection: LANGUAGE_ID }
     };
     const startedClient = new LanguageClient(
         LANGUAGE_ID,

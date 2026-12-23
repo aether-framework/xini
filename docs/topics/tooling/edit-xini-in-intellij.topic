@@ -122,6 +122,8 @@
             all of it back.</p>
         <p>Inside the parentheses of a call, the IDE shows the parameters and marks the current one. Press
             <shortcut>Ctrl+P</shortcut> to show them again.</p>
+        <p>In scripts, small hints show the names of parameters in front of numbers, texts and truth values, and the
+            types of variables whose value does not say them. The plugin has no setting for single kinds of hints.</p>
         <p><control>Go to Super</control> (<shortcut>Ctrl+U</shortcut>) leads from an overriding key to the entry it
             overrides.</p>
         <p>The plugin offers no rename yet.</p>

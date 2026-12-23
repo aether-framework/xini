@@ -104,6 +104,10 @@ refused security/secrets/computed-secret	XINI4102
 refused security/secrets/computed-secret-text-mode	XINI4102
 refused security/secrets/dynamic-read-fails	XINI4102
 refused security/secrets/script-behind-a-secret	XINI4102
+refused tooling/inlay/literal-arguments	XINI4102
+refused tooling/inlay/methods	XINI4102
+refused tooling/inlay/section-functions	XINI4102
+refused tooling/inlay/unclosed-call	XINI4102
 refused tooling/quick-fix/similar-name	XINI4102
 refused tooling/quick-fix/unused-function	XINI4102
 refused tooling/quick-fix/unused-variable	XINI4102
@@ -119,4 +123,4 @@ skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 558
+written 561

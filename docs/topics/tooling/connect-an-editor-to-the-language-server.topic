@@ -64,6 +64,10 @@
                 <td>The parameters of the function that a script calls, with the current one marked.</td>
             </tr>
             <tr>
+                <td>Inlay hints</td>
+                <td>Names of parameters and types of variables in scripts; see <a anchor="inlay-hints">below</a>.</td>
+            </tr>
+            <tr>
                 <td>Outline and folding</td>
                 <td>Sections, keys and unit declarations as a tree; sections and blocks fold.</td>
             </tr>
@@ -132,6 +136,30 @@
             <li>A file at the INI level has no quick fixes.</li>
         </list>
     </chapter>
+    <chapter title="Choose the inlay hints" id="inlay-hints">
+        <p>An inlay hint is text that the editor shows between the characters of the file. It is not part of the file.
+            Three settings choose the hints. A client sends them with <code>workspace/didChangeConfiguration</code>.</p>
+        <deflist>
+            <def title="xini.inlayHints.parameterNames">
+                <p>The name of the parameter in front of an argument, as in <code>spawn(count: 3, loud: true)</code>. It
+                    is shown for your own functions with two or more parameters. The default <code>literals</code> names
+                    numbers, texts and truth values, <code>all</code> names every argument that does not carry the name
+                    itself, and <code>off</code> names none.</p>
+            </def>
+            <def title="xini.inlayHints.types">
+                <p>The type behind the name of a <code>let</code>, unless it is written or the value shows it. A
+                    calculation with literals of two types, such as <code>1 + 2L</code>, and one like
+                    <code>5sec / 1t</code>, whose result is a number, do not show it. The default is
+                    <code>true</code>.</p>
+            </def>
+            <def title="xini.inlayHints.units">
+                <p>The amount in the base unit behind a value with a unit, as in <code>5minute = 6000 t</code>. The
+                    default is <code>false</code>.</p>
+            </def>
+        </deflist>
+        <p>A call shows no names while it is not closed, when it has too few or too many arguments, or when its function
+            is declared twice. The hints do not depend on <code>#scripts</code>, because the editor runs no script.</p>
+    </chapter>
     <chapter title="Show the overrides of a key" id="overrides">
         <p>The Language Server Protocol has no request for this, so the server adds <code>xini/keyOverrides</code>.
             It is there when the answer to <code>initialize</code> holds
@@ -164,7 +192,6 @@
         <list>
             <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
             <li>Rename of keys, sections and <code>#define</code> symbols</li>
-            <li>Inlay hints</li>
             <li>Semantic color deltas; the server sends every color again</li>
         </list>
     </chapter>
