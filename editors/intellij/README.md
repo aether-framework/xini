@@ -52,8 +52,9 @@ Then test and build the plugin from this directory:
 ./gradlew test ideCheck buildPlugin
 ```
 
-The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
-`build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
+The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens projects below
+`build/ide-check` and looks at the library in them. It takes about two minutes and ends after three in any case. Before
+it runs `ideCheckEditing`, an IDE of its own with the same limit for rename and inlay hints; that task also runs alone.
 On a slow or shared machine, `-Ppatience=5` multiplies its time limits; the value is a whole number from 1 to 20.
 The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
 the file once more and prints how often it had to; more than one time in ten fails the check. Patience allows more of
@@ -136,9 +137,12 @@ The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlig
 to declaration, find usages, the occurrences of the name under the caret, completion, the parameters of a call, quick
 fixes, rename, and whole-file or selection reformatting.
 
+The platform renames through a server only in files without a language of their own. `XiniRenameSupport` allows it in
+XINI files as well. The platform shows the reason when the server refuses a new name.
+
 *Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
 `XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
-hands its search to the one that the platform runs for *Find usages*. Where the server knows a place, that place wins: a
+hands its search to the one that the platform runs for *Find usages*. Without a running server it says so. Where the server knows a place, that place wins: a
 key that overrides another one leads to that key. Declared names in library texts lead nowhere, and neither do the names of
 `#define`, whose uses the server does not list.
 
@@ -150,9 +154,10 @@ The platform ignores where the server's edit ends, and it writes the further edi
 caret. `XiniItemInsertion` corrects both when a suggestion is accepted, and opens the list again after a folder in an
 include path. `XiniAcceptingCharacters` keeps a space and `=` from accepting a suggestion. `XiniEnterInList` breaks the
 line when Enter accepts a word that is complete already, unless the suggestion adds something or was chosen by hand, and
-when a list opened by itself and nothing was typed for it. `XiniGotoSuper` leads from an overriding key to the
-overridden one, like *Go to super* in Java. The plugin turns the server's document links off: *Go to definition* opens the same files, and the platform can
-lose the colours of a file when it draws links as well.
+when a list opened by itself behind `=`, `,` or an opening bracket and nothing was typed for it. `XiniGotoSuper` leads
+from an overriding key to the overridden one, like *Go to super* in Java. The plugin turns the server's document links
+off: *Go to definition* opens the same files, and the platform can lose the colours of a file when it draws links as
+well.
 
 The plugin closes typed brackets itself. The platform counts the brackets of the whole file, and in an unfinished file the
 count is wrong. `XiniBracketLayout` decides by the layout instead: a closing bracket below belongs to the typed one only

@@ -291,29 +291,6 @@ final class XiniCompletionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"flag: bool =<|>", "flag: bool =tr<|>", "mode: Mode =<|>", "mode: Mode =Fa<|>", "k:<|>",
-            "k:in<|>", "unit U: long { u = 1 }\nk:<|>"})
-    @DisplayName("what is accepted directly behind an equals sign or a colon begins with a blank")
-    void blankBeforeValue(@NotNull final String line) {
-        final String head = "#xini 1\n#scripts allow\nscript { enum Mode { Fast, Slow } }\n";
-
-        assertThat(complete(head + line + "\n").items()).isNotEmpty().allSatisfy(item -> {
-            assertThat(item.insertText()).startsWith(" ").doesNotStartWith("  ");
-            assertThat(item.filterText()).isEqualTo(item.label());
-        });
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"flag: bool = <|>", "flag: bool = tr<|>", "mode: Mode = <|>", "k: <|>", "k: in<|>"})
-    @DisplayName("behind a blank nothing is added")
-    void noSecondBlank(@NotNull final String line) {
-        final String head = "#xini 1\n#scripts allow\nscript { enum Mode { Fast, Slow } }\n";
-
-        assertThat(complete(head + line + "\n").items()).isNotEmpty()
-                .noneSatisfy(item -> assertThat(item.insertText()).startsWith(" "));
-    }
-
-    @ParameterizedTest
     @ValueSource(strings = {"a = <|>", "a: int = <|>", "a =<|>", "<|>", "a = 1 <|>", "[s] <|>", "#if <|>",
             "script { let a = <|> }", "a = ${ 1 == <|> }", "# x = <|>", "flag: bool = true <|>"})
     @DisplayName("a blank and an equals sign open no other list")

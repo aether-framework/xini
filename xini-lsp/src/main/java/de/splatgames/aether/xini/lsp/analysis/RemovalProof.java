@@ -97,7 +97,7 @@ final class RemovalProof implements AutoCloseable {
     boolean holds(@NotNull final List<TextEdit> edits) {
         final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
         if (this.before == null) {
-            this.load = XiniEditorLoad.openShared(this.context, this.context.path());
+            this.load = XiniEditorLoad.openForHelp(this.context);
             this.before = this.meaning(this.load);
         }
         final XiniEditorLoad current = this.load;

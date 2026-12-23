@@ -15,6 +15,7 @@
  */
 package de.splatgames.aether.xini.intellij.check;
 
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.Inlay;
 import com.intellij.openapi.project.Project;
@@ -71,6 +72,14 @@ final class InlayHintChecks {
         final List<String> expected = List.of("let n<>", "spawn(<>", "3, <>");
         this.check.expect("a script shows the names of parameters and the type of a variable",
                 LibraryIdeCheck.await(() -> hints(editor).equals(expected)), hints(editor));
+
+        // A line above moves the hints, and a type of its own makes one of them needless.
+        WriteCommandAction.runWriteCommandAction(project, () -> {
+            editor.getDocument().insertString(TEXT.indexOf("let n") + 5, ": int");
+            editor.getDocument().insertString(TEXT.indexOf("script"), "// A comment.\n");
+        });
+        this.check.expect("the hints follow an edit",
+                LibraryIdeCheck.await(() -> hints(editor).equals(List.of("spawn(<>", "3, <>"))), hints(editor));
     }
 
     /**

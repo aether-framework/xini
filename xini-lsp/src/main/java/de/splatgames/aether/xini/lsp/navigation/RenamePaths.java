@@ -26,7 +26,6 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.entry.FileEntries;
-import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
@@ -898,7 +897,7 @@ final class RenamePaths {
         private final SyntaxTree tree;
 
         /**
-         * Whether the scripts are taken apart, which a file that does not permit them prevents.
+         * Whether the scripts are taken apart, which a version that XINI does not know prevents.
          */
         private final boolean structured;
 
@@ -1236,13 +1235,6 @@ final class RenamePaths {
          * @param sections the sections that script paths name, by the range of the path
          */
         private void scripts(@NotNull final Set<Long> known, @NotNull final Map<Long, XiniPath> sections) {
-            final NavigationLoad read = RenamePaths.this.load;
-            final EffectiveScriptMode mode = read.load().evaluator().get(XiniModelQueries.SCRIPT_MODE,
-                    new FileKey(read.load().key(), this.file));
-            if (mode.retainsScriptText() && !mode.runsScripts() && !mode.isBelowRequest()) {
-                // the file asks for its scripts as text only, so no application runs them
-                return;
-            }
             if (!this.structured) {
                 this.denied();
                 return;
@@ -1283,7 +1275,7 @@ final class RenamePaths {
         }
 
         /**
-         * Notes the names in scripts that the file does not permit: with the permission they can be paths.
+         * Notes the names in scripts that are not taken apart, because each of them can be a path.
          */
         private void denied() {
             for (final SyntaxToken token : this.tree.root().descendantTokens()) {

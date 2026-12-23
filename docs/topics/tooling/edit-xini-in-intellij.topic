@@ -117,8 +117,8 @@
             <code>::</code>, in the path of an <code>#include</code> and in scripts. Enter inserts a suggestion and keeps
             the text behind the caret, and Tab replaces the rest of the name, also behind a hyphen. When the word is
             already complete, as in <code>size: int</code>, Enter starts a new line. It does the same when the list opened by itself and you have
-            typed nothing for it, as behind <code>flag: bool =</code>; choose a suggestion with the arrow keys first, or
-            press Tab. A space or
+            typed nothing for it, as behind <code>flag: bool =</code> or an opening bracket; choose a suggestion with the arrow keys first, or
+            press Tab. Behind <code>.</code>, <code>::</code> and in a path, Enter inserts the first suggestion. A space or
             <code>=</code> accepts nothing, so a new key stays as you type it. A suggestion can write more than its name, such as
             <code>override</code>, the parentheses of a function or a missing <code>use</code> line, and one Undo takes
             all of it back.</p>
@@ -132,8 +132,10 @@
         <p><control>Go to Super</control> (<shortcut>Ctrl+U</shortcut>) leads from an overriding key to the entry it
             overrides.</p>
         <p><control>Rename</control> (<shortcut>Shift+F6</shortcut>) changes the name at the caret in every file that uses
-            it, or in none. The <a href="connect-an-editor-to-the-language-server.topic" anchor="rename">rules</a> are
-            those of the language server.</p>
+            it, also in files that are not open. One <control>Undo</control> takes all of it back. Where a name cannot be
+            changed safely, nothing changes and a message by the caret gives the reason. The
+            <a href="connect-an-editor-to-the-language-server.topic" anchor="rename">rules</a> are those of the language
+            server.</p>
     </chapter>
     <chapter title="Browse the XINI library" id="library">
         <p>The types and functions that XINI brings along are declared in library modules. The

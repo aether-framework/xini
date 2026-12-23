@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * Adds the closing bracket of a block when Enter is pressed behind a <code>{</code> that has none.
  *
  * <p>The platform would count the brackets of the whole file, which says nothing about this one as long as another
- * bracket is missing; {@link XiniBracketLayout} looks at the lines around it.
+ * bracket is missing; {@link XiniBracketLayout} looks at the lines around it. A file with all brackets gets no other.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -78,7 +78,8 @@ public final class XiniEnterAfterBrace extends EnterHandlerDelegateAdapter {
         if (XiniBracketLayout.isClosedBlock(editor, offset - 1)) {
             return Result.Default;
         }
-        document.insertString(end, "\n" + XiniTypingContext.indentOfLine(document, offset) + "}");
+        document.insertString(end, "\n" + XiniTypingContext.indentOfLine(document,
+                XiniBracketLayout.statement(editor, offset - 1)) + "}");
         return Result.DefaultForceIndent;
     }
 }

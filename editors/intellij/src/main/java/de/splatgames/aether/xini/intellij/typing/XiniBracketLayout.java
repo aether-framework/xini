@@ -24,18 +24,31 @@ import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.EnumSet;
+import java.util.Set;
+
 /**
  * Finds out by the layout of the lines around a bracket which closing bracket belongs to it.
  *
  * <p>A file is rarely complete while it is written. One missing bracket shifts all pairs behind it, so counting the
  * brackets of the whole file gives a new bracket the closing one of another block. The indentation still tells what
  * belongs together: a closing bracket belongs to the line above it with the same indentation when all lines in between
- * are indented further.
+ * are indented further. The line of a bracket is the one where its statement begins, which may stand above it.
  *
  * @author Erik Pförtner
  * @since 0.2.0
  */
 final class XiniBracketLayout {
+
+    /**
+     * Operators that continue the line above when they begin a line; {@code -} can begin a value as well.
+     */
+    @NotNull
+    private static final Set<XiniKind> CONTINUING = EnumSet.of(XiniKind.AMP_AMP, XiniKind.PIPE_PIPE, XiniKind.PIPE,
+            XiniKind.PLUS, XiniKind.STAR, XiniKind.SLASH, XiniKind.PERCENT, XiniKind.DOT, XiniKind.ARROW,
+            XiniKind.EQ_EQ, XiniKind.BANG_EQ, XiniKind.QUESTION_QUESTION);
 
     /**
      * Prevents instances of a class with static members only.
@@ -62,6 +75,11 @@ final class XiniBracketLayout {
             return openersBefore(editor, opener, shape, spare) < spare;
         }
         final int closer = closerBelow(editor, opener, shape);
+        final int counted = closerInCompleteText(editor, opener);
+        if (counted >= 0 && (counted == closer
+                || indentAt(document, counted) > indentAt(document, statement(editor, opener)))) {
+            return true;
+        }
         if (closer < 0) {
             return false;
         }
@@ -73,7 +91,7 @@ final class XiniBracketLayout {
         if (document.getLineNumber(outer) == line) {
             return false;
         }
-        return indent(document, document.getLineNumber(outer)) != indent(document, line)
+        return indentAt(document, statement(editor, outer)) != indentAt(document, statement(editor, opener))
                 || !isBlank(document, line + 1, document.getLineNumber(closer));
     }
 
@@ -104,11 +122,11 @@ final class XiniBracketLayout {
      *
      * @param editor editor with XINI
      * @param opener start of the opening bracket
-     * @return {@code true} when {@link #hasOwnCloser} finds one, or when counting leads to one that begins a line with
-     *         the same indentation
+     * @return {@code true} when {@link #hasOwnCloser} finds one, when every bracket of the text has its pair, or when
+     *         counting leads to one that begins a line with the same indentation
      */
     static boolean isClosedBlock(@NotNull final Editor editor, final int opener) {
-        if (hasOwnCloser(editor, opener)) {
+        if (closerInCompleteText(editor, opener) >= 0 || hasOwnCloser(editor, opener)) {
             return true;
         }
         final Document document = editor.getDocument();
@@ -119,8 +137,7 @@ final class XiniBracketLayout {
             final XiniKind kind = XiniTypingContext.kindAt(tokens);
             if (XiniTypingContext.shapeOf(kind) == shape && (open += XiniTypingContext.isOpener(kind) ? 1 : -1) == 0) {
                 return XiniTypingContext.isFirstOnLine(document, tokens.getStart())
-                        && indent(document, document.getLineNumber(tokens.getStart()))
-                        == indent(document, document.getLineNumber(opener));
+                        && indentAt(document, tokens.getStart()) == indentAt(document, statement(editor, opener));
             }
         }
         return false;
@@ -140,6 +157,86 @@ final class XiniBracketLayout {
                 : openerBefore(editor, closer, shape);
         return opener >= 0 && (editor.getDocument().getLineNumber(opener) == editor.getDocument().getLineNumber(closer)
                 || closerBelow(editor, opener, shape) == closer);
+    }
+
+    /**
+     * Finds the beginning of the statement that opens a block.
+     *
+     * <p>The line of the bracket can continue others: below the first of several parameters, or with an operator like
+     * {@code &&}.
+     *
+     * @param editor editor with XINI
+     * @param opener start of the opening bracket
+     * @return an offset in the first line of the statement
+     */
+    static int statement(@NotNull final Editor editor, final int opener) {
+        final Document document = editor.getDocument();
+        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, opener);
+        int place = opener;
+        int closed = 0;
+        boolean continued = false;
+        if (XiniTypingContext.isFirstOnLine(document, opener)) {
+            return opener;
+        }
+        tokens.retreat();
+        for (int count = 0; count < XiniTypingContext.MAX_TOKENS && !tokens.atEnd(); count++, tokens.retreat()) {
+            final XiniKind kind = XiniTypingContext.kindAt(tokens);
+            if (XiniElementTypes.WHITE_SPACE.contains(tokens.getTokenType())
+                    || XiniElementTypes.COMMENTS.contains(tokens.getTokenType())) {
+                continue;
+            }
+            if (XiniTypingContext.isCloser(kind)) {
+                closed++;
+            } else if (XiniTypingContext.isOpener(kind) && closed-- == 0) {
+                return place;
+            }
+            if (closed > 0) {
+                continue;
+            }
+            if (continued || XiniTypingContext.isOpener(kind)) {
+                place = tokens.getStart();
+                continued = false;
+            }
+            if (document.getLineNumber(tokens.getStart()) == document.getLineNumber(place)
+                    && XiniTypingContext.isFirstOnLine(document, tokens.getStart())) {
+                if (kind == null || !CONTINUING.contains(kind)) {
+                    return place;
+                }
+                continued = true;
+            }
+        }
+        return place;
+    }
+
+    /**
+     * Finds the closing bracket of an opening one by counting, if the text has all its brackets.
+     *
+     * @param editor editor with XINI
+     * @param opener start of the opening bracket
+     * @return the start of the closing bracket, or -1 when any bracket of the text has no pair
+     */
+    private static int closerInCompleteText(@NotNull final Editor editor, final int opener) {
+        final Deque<XiniKind> open = new ArrayDeque<>();
+        int depth = -1;
+        int closer = -1;
+        for (final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, 0); !tokens.atEnd();
+             tokens.advance()) {
+            final XiniKind kind = XiniTypingContext.kindAt(tokens);
+            if (XiniTypingContext.isOpener(kind)) {
+                if (tokens.getStart() == opener) {
+                    depth = open.size();
+                }
+                open.push(XiniTypingContext.shapeOf(kind));
+            } else if (XiniTypingContext.isCloser(kind)) {
+                if (open.isEmpty() || open.pop() != XiniTypingContext.shapeOf(kind)) {
+                    return -1;
+                }
+                if (open.size() == depth && closer < 0) {
+                    closer = tokens.getStart();
+                }
+            }
+        }
+        return open.isEmpty() ? closer : -1;
     }
 
     /**
@@ -226,7 +323,7 @@ final class XiniBracketLayout {
     /**
      * Finds the closing bracket below the block of an opening one.
      *
-     * <p>Empty lines, comments and the inner lines of a text block may have any indentation.
+     * <p>Empty lines, comments, directives and the inner lines of a text block may have any indentation.
      *
      * @param editor editor with XINI
      * @param opener start of the opening bracket
@@ -237,7 +334,7 @@ final class XiniBracketLayout {
     private static int closerBelow(@NotNull final Editor editor, final int opener, @NotNull final XiniKind shape) {
         final Document document = editor.getDocument();
         final int first = document.getLineNumber(opener);
-        final int indent = indent(document, first);
+        final int indent = indentAt(document, statement(editor, opener));
         for (int line = first + 1; line < document.getLineCount(); line++) {
             final int start = document.getLineStartOffset(line) + indent(document, line);
             if (start == document.getLineEndOffset(line) || indent(document, line) > indent) {
@@ -245,7 +342,8 @@ final class XiniBracketLayout {
             }
             final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, start);
             if (tokens.getStart() < start && !XiniElementTypes.WHITE_SPACE.contains(tokens.getTokenType())
-                    || XiniElementTypes.COMMENTS.contains(tokens.getTokenType())) {
+                    || XiniElementTypes.COMMENTS.contains(tokens.getTokenType())
+                    || document.getImmutableCharSequence().charAt(tokens.getStart()) == '#') {
                 continue;
             }
             final XiniKind kind = XiniTypingContext.kindAt(tokens);
@@ -267,6 +365,17 @@ final class XiniBracketLayout {
         final int start = document.getLineStartOffset(from);
         final int end = document.getLineStartOffset(to);
         return CharArrayUtil.shiftForward(document.getCharsSequence(), start, end, " \t\n") == end;
+    }
+
+    /**
+     * Returns the indentation of the line with an offset.
+     *
+     * @param document text
+     * @param offset offset in the line
+     * @return the number of blanks in front of its first other character
+     */
+    private static int indentAt(@NotNull final Document document, final int offset) {
+        return indent(document, document.getLineNumber(offset));
     }
 
     /**

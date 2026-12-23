@@ -332,14 +332,27 @@ final class RenameKeyTest {
         }
     }
 
-    @Test
-    @DisplayName("a script that the file does not permit is named when it holds the old name")
-    void namesADeniedScript() {
-        for (final String head : List.of("#xini 1\n", "#xini 1\n#scripts deny\n")) {
-            try (RenameFixture files = RenameFixture.open("a.xini",
-                    head + "[server]\n^port = 1\nurl = ${ self.port }\n")) {
-                assertThat(files.refused("gate")).startsWith("`port` also stands here, and it is not known what it "
-                        + "names. @ a.xini:");
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a file that does not run its scripts is renamed in as any other")
+    @ValueSource(strings = {"", "#scripts deny\n", "#scripts text\n", "#scripts allow\n"})
+    void renamesWithoutScripts(@NotNull final String mode) {
+        final String own = "#xini 1\n" + mode + "#module base\n[server]\n^port = 1\nurl = ${ self.port }\n"
+                + "check high = self.port > 0\n";
+        final String other = "#xini 1\n#include 'a.xini'\nz = ${ base::server.port }\n[server]\noverride port = 2\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", own, "b.xini", other)) {
+            assertThat(files.renamed("gate")).containsExactlyInAnyOrderEntriesOf(Map.of(
+                    "a.xini", own.replace("^", "").replace("port", "gate"), "b.xini", other.replace("port", "gate")));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a place that cannot be told is named also where the file does not run its scripts")
+    @ValueSource(strings = {"", "#scripts deny\n", "#scripts text\n"})
+    void namesAnUnknownPlaceWithoutScripts(@NotNull final String mode) {
+        for (final String body : List.of("url = ${ self.has(\"port\") }", "#ifdef P\nurl = ${ self.port }\n#endif")) {
+            final String text = "#xini 1\n" + mode + "[server]\nport = 1\n" + body + "\n";
+            try (RenameFixture files = RenameFixture.open("a.xini", text.replace("\nport", "\n^port"))) {
+                assertThat(files.refused("gate")).as(body).contains(" @ a.xini:");
             }
         }
     }

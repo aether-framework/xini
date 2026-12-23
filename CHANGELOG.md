@@ -23,8 +23,9 @@ change what is marked experimental; each such change is listed here with the ste
   locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
   type stands at the top of its group. A function writes its parentheses. A public name of an included file that you have
   not imported stands last and adds its `use` line. A number gets the units of the expected type.
-  Completion, signature help, hover and go to declaration answer in a script also while the file has no
-  `#scripts allow`; the editor runs no script, and the errors inside scripts are reported as before.
+  Every help of the editor answers in a script also while the file has no `#scripts allow` or sets `deny`: completion,
+  signature help, hover, go to declaration, references, rename, highlights, colours, inlay hints, grey unused names and
+  their removal. The editor runs no script, and the errors inside scripts are reported as before.
 - While you write the arguments of a call in a script, the editor shows the signature of the function and marks the
   parameter you are at: for your own functions and methods, those of a section, `extern fn`, closures, enum variants and
   everything built in. The documentation of the function and of its parameters comes with it, and `max(1, ` already
@@ -56,7 +57,7 @@ change what is marked experimental; each such change is listed here with the ste
   `[server.http]`. Other texts that spell the name stay as they are, and the message names the first one. The new name
   may need quotes, as in `"max conn"`. Java code that reads the key by its name is not found; the editor reminds you to
   change the application too.
-  `#define` symbols cannot be renamed yet.
+  `#define` symbols cannot be renamed yet. In IntelliJ IDEA rename is *Shift+F6*.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
   show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
@@ -138,8 +139,9 @@ change what is marked experimental; each such change is listed here with the ste
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
 - In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
   accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
-  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =`. Choose
-  a suggestion with the arrow keys to accept it with *Enter* there.
+  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =` or
+  an opening bracket. Choose a suggestion with the arrow keys to accept it with *Enter* there. Behind `.`, `::` and in a
+  path *Enter* accepts the first suggestion.
 - A typed `{`, `(` or `[` in IntelliJ IDEA gets its closing bracket in unfinished files too, also when values with
   `${ }` follow the script. *Enter* behind a `{` without a closing bracket adds it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`

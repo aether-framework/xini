@@ -83,6 +83,22 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
     }
 
     /**
+     * Keeps the platform from closing a bracket, which it does at the end of a file whatever stands before it.
+     *
+     * @param typed typed character
+     * @param project project of the editor
+     * @param editor editor with any language
+     * @param file file in the editor
+     * @return {@link Result#STOP} in a file that this handler takes care of, otherwise {@link Result#CONTINUE}
+     */
+    @Override
+    @NotNull
+    public Result beforeClosingParenInserted(final char typed, @NotNull final Project project,
+                                             @NotNull final Editor editor, @NotNull final PsiFile file) {
+        return file instanceof XiniPsiFile ? Result.STOP : Result.CONTINUE;
+    }
+
+    /**
      * Closes the bracket or indents the line after a bracket was typed.
      *
      * @param typed typed character
