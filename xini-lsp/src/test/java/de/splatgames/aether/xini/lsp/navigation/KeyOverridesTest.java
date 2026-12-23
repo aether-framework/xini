@@ -98,15 +98,29 @@ final class KeyOverridesTest {
     }
 
     @Test
-    @DisplayName("the smallest distance of an occurrence counts, whichever load is read first")
-    void smallestDistance() {
+    @DisplayName("an including file that sees both orders them, not the document's own load")
+    void diamond() {
+        final String right = HEAD + "#include 'd.xini'\nx = 3\n";
+        final MapFileLoader disk = new MapFileLoader()
+                .put(FOLDER + "d.xini", HEAD + "x = 1\n")
+                .put(FOLDER + "l.xini", HEAD + "#include 'd.xini'\nx = 2\n")
+                .put(FOLDER + "r.xini", right)
+                .put(FOLDER + "t.xini", HEAD + "#include 'l.xini'\n#include 'r.xini'\n");
+
+        assertThat(answer("r.xini", right, disk, "t.xini"))
+                .containsExactly("complete", "x 26..27 | l.xini:26..27 d.xini:8..9 | ");
+    }
+
+    @Test
+    @DisplayName("across including files the order is by their address, then by distance within one")
+    void stableOrderAcrossRoots() {
         final MapFileLoader disk = new MapFileLoader()
                 .put(FOLDER + "a.xini", HEAD + "#include 'base.xini'\nx = 2\n")
                 .put(FOLDER + "b.xini", HEAD + "#include 'base.xini'\n#include 'a.xini'\nx = 3\n")
                 .put(FOLDER + "c.xini", HEAD + "#include 'base.xini'\n#include 'z.xini'\n#include 'a.xini'\n")
                 .put(FOLDER + "z.xini", HEAD + "x = 5\n");
         final String[] expected = {"complete",
-                "x 8..9 |  | a.xini:29..30 z.xini:8..9 b.xini:47..48"};
+                "x 8..9 |  | a.xini:29..30 b.xini:47..48 z.xini:8..9"};
 
         assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "a.xini", "b.xini", "c.xini"))
                 .containsExactly(expected);
@@ -229,6 +243,18 @@ final class KeyOverridesTest {
                 "s.x 4..5 |  | a.ini:10..11 a.ini:16..17",
                 "s.x 10..11 | a.ini:4..5 | a.ini:16..17",
                 "s.x 16..17 | a.ini:10..11 a.ini:4..5 | ");
+    }
+
+    @Test
+    @DisplayName("a key that is written twice in one XINI file is an error and overrides nothing")
+    void repeatedInOneXiniFile() {
+        final String text = HEAD + "x = 1\nx = 2\n";
+        final MapFileLoader disk = new MapFileLoader()
+                .put(FOLDER + "top.xini", HEAD + "#include 'base.xini'\nx = 3\n");
+
+        assertThat(answer("base.xini", text, new MapFileLoader())).containsExactly("complete");
+        assertThat(answer("base.xini", text, disk, "top.xini")).containsExactly("complete",
+                "x 8..9 |  | top.xini:29..30", "x 14..15 |  | top.xini:29..30");
     }
 
     @Test
@@ -542,9 +568,10 @@ final class KeyOverridesTest {
         @NotNull
         private List<String> answer(final boolean complete, @NotNull final String... candidates) {
             final KeyOverrides found = this.compute(complete, Cancellation.none(), candidates);
-            for (final String name : List.of("low.xini", "mid.xini", "top.xini", "shared.xini", "base.xini", "a.xini",
-                    "b.xini", "z.xini", "a.ini", "open.xini", "cycle.xini", "bad.xini", "badtop.xini", "over.xini",
-                    "fixed.xini", "refused.xini", "local.xini", "branch.xini", "c.xini")) {
+            for (final String name : List.of("low.xini", "mid.xini", "top.xini", "shared.xini", "base.xini",
+                    "a.xini", "b.xini", "z.xini", "a.ini", "open.xini", "cycle.xini", "bad.xini", "badtop.xini",
+                    "over.xini", "d.xini", "l.xini", "r.xini", "t.xini", "fixed.xini", "refused.xini",
+                    "local.xini", "branch.xini", "c.xini")) {
                 this.names.put(this.analysis.file(FOLDER + name), name);
             }
             final List<String> lines = new ArrayList<>();
