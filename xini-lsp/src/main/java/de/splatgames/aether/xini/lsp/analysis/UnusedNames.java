@@ -517,14 +517,13 @@ final class UnusedNames {
                 final HirFunction function = this.guarded(
                         () -> this.evaluator.get(XiniScriptQueries.FUNCTION_BODY, ref));
                 if (function != null) {
-                    this.body(function.body(), function.parameters(), declaration.span(),
-                            function.signature().isSecret());
+                    this.body(function.body(), function.parameters(), declaration.span());
                 }
             } else if (declaration.symbol().kind() == ItemKind.CONST) {
                 final CheckedBody constant = this.guarded(
                         () -> this.evaluator.get(XiniScriptQueries.CONSTANT_BODY, ref));
                 if (constant != null) {
-                    this.body(constant.body(), List.of(), declaration.span(), false);
+                    this.body(constant.body(), List.of(), declaration.span());
                 }
             }
         }
@@ -541,7 +540,7 @@ final class UnusedNames {
                 if (checked != null) {
                     final int receiver = method.hasSelf() && !checked.parameters().isEmpty() ? 1 : 0;
                     this.body(checked.body(), checked.parameters().subList(receiver, checked.parameters().size()),
-                            method.span(), checked.signature().isSecret());
+                            method.span());
                 }
             }
         }
@@ -592,8 +591,7 @@ final class UnusedNames {
         final KeyDefinition definition = new KeyDefinition(this.file, path);
         final CheckedScript checked = this.guarded(() -> this.evaluator.get(XiniScriptQueries.CHECKED_KEY, definition));
         if (checked != null) {
-            this.body(checked.body().body(), checked.body().locals(), span, !Boolean.FALSE.equals(this.guarded(
-                    () -> this.evaluator.get(XiniScriptQueries.KEY_FACTS, definition).secret())));
+            this.body(checked.body().body(), checked.body().locals(), span);
         }
     }
 
@@ -603,18 +601,16 @@ final class UnusedNames {
      * @param body the body
      * @param parameters the locals that begin with the parameters of the body
      * @param span the text of the declaration
-     * @param secret whether the names of the body are secret; a body whose facts are not known counts as secret
      */
-    private void body(@NotNull final HirExpr body, @NotNull final List<LocalId> parameters, @NotNull final Span span,
-                      final boolean secret) {
+    private void body(@NotNull final HirExpr body, @NotNull final List<LocalId> parameters, @NotNull final Span span) {
         if (!span.contains(body.span())) {
             // a later definition of the same key has the checked body
             return;
         }
         final BodyUses uses = BodyUses.of(body, this.localNames, this.calls, this::poll);
-        this.functions.put(span.start(), new Parameters(uses, parameters, secret));
+        this.functions.put(span.start(), new Parameters(uses, parameters));
         for (final HirExpr.Closure closure : uses.closures()) {
-            this.closures.put(closure.span(), new Parameters(uses, closure.parameters(), secret));
+            this.closures.put(closure.span(), new Parameters(uses, closure.parameters()));
         }
     }
 
@@ -985,7 +981,7 @@ final class UnusedNames {
         final TreeSet<Integer> written = this.unresolved.get(name);
         final Integer next = written == null ? null : written.ceiling(span.start());
         if (next == null || next >= span.end()) {
-            this.hint("parameter", function.secret ? XiniValue.MASK : name, token.span());
+            this.hint("parameter", name, token.span());
         }
     }
 
@@ -1145,10 +1141,9 @@ final class UnusedNames {
      *
      * @param uses what the body uses
      * @param locals locals that begin with the parameters in the order they are written
-     * @param secret whether the names are secret
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Parameters(@NotNull BodyUses uses, @NotNull List<LocalId> locals, boolean secret) {
+    private record Parameters(@NotNull BodyUses uses, @NotNull List<LocalId> locals) {
     }
 }
