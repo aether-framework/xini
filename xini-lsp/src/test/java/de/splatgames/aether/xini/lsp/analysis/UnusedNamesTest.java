@@ -409,11 +409,11 @@ final class UnusedNamesTest {
     }
 
     @Test
-    @DisplayName("a parameter of a secret function is greyed without its name")
-    void secretNamesAreMasked() {
+    @DisplayName("a parameter of a secret function is greyed like any other")
+    void secretFunction() {
         assertThat(unused(HEADER
                 + "secret fn f(password: int) -> int = 1\n"))
-                .containsExactly("unused parameter `***`");
+                .containsExactly("unused parameter `password`");
     }
 
     @Test
@@ -533,9 +533,7 @@ final class UnusedNamesTest {
             final String message = item.diagnostic().message().toPlainString();
             assertThat(item.diagnostic().severity()).isEqualTo(Severity.HINT);
             assertThat(item.diagnostic().tags()).containsExactly(DiagnosticTag.UNNECESSARY);
-            if (!message.endsWith("`***`")) {
-                assertThat(message).endsWith("`" + text.substring(item.range().start(), item.range().end()) + "`");
-            }
+            assertThat(message).endsWith("`" + text.substring(item.range().start(), item.range().end()) + "`");
             messages.add(message);
         }
         return messages;

@@ -32,9 +32,8 @@ import java.util.Objects;
  *
  * <p>Identifiers, severities, summaries and message templates are stable API. The first three messages are editor
  * presentation, not findings about the file: a library load of the same file never reports them. The only source text
- * one quotes is the name that {@link #UNUSED_NAME} greys, and the name of a parameter of a secret script is masked.
- * The last two are reported for the source files of the standard library only, which hold no {@code secret}; their
- * messages name a declaration or a link of such a file.
+ * one quotes is the name that {@link #UNUSED_NAME} greys. The last two are reported for the source files of the
+ * standard library only; their messages name a declaration or a link of such a file.
  *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.

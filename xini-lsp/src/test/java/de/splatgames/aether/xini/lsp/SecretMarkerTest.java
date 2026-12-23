@@ -23,7 +23,6 @@ import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
-import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspRelatedInformation;
@@ -40,7 +39,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.time.Duration;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -130,29 +128,6 @@ final class SecretMarkerTest {
                         .noneMatch(message -> message.contains(MARKER));
             }
             assertThat(client.shutdownAndExit()).isZero();
-        }
-    }
-
-    /**
-     * Verifies direct analysis symbols and folding summaries remain value-free for every secret form.
-     */
-    @Test
-    @DisplayName("secret markers remain absent from analysis structure")
-    void secretMarkersRemainAbsentFromAnalysisStructure() {
-        for (int index = 0; index < TEXTS.size(); index++) {
-            try (XiniAnalysis fixture = XiniAnalysis.open(
-                    "file:///analysis-secret-" + index + ".xini", TEXTS.get(index))) {
-                final List<DocumentSymbol> roots = fixture.analysis().symbols(fixture.file(), Cancellation.NONE);
-                final ArrayDeque<DocumentSymbol> pending = new ArrayDeque<>(roots);
-                while (!pending.isEmpty()) {
-                    final DocumentSymbol symbol = pending.removeFirst();
-                    assertThat(symbol.name()).doesNotContain(MARKER);
-                    assertThat(symbol.detail()).isNull();
-                    pending.addAll(symbol.children());
-                }
-                assertThat(fixture.analysis().folding(fixture.file(), Cancellation.NONE))
-                        .allMatch(range -> range.collapsedText() == null);
-            }
         }
     }
 

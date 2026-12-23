@@ -5,7 +5,7 @@
 4:1-4:7 #undef: removes a symbol, so that the lines below no longer see it
 4:8-4:11 symbol OLD: long = 1 | defined in input.xini, line 3
 5:1-5:7 #if and its branches: the lines of a branch are read only when its condition holds
-5:8-5:13 symbol DEBUG | set by the host
+5:8-5:13 symbol DEBUG = true | set by the host
 6:1-6:7 key region: string | value: ${REGION} | defined in input.xini, line 6
 6:10-6:19 key region: string | value: ${REGION} | defined in input.xini, line 6
 6:12-6:18 symbol REGION: string = "eu" | defined in input.xini, line 2

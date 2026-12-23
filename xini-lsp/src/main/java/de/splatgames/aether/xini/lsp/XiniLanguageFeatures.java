@@ -57,8 +57,7 @@ import java.util.Objects;
  * Quantity types and their units are navigable in their declaration, in factors, in key annotations and literals and
  * in scripts. Every include the model entered is a link to its file, and whole-document formatting runs the XINI
  * formatter. Semantic tokens mark units with the custom kind {@code unit}, which clients without it show as an enum
- * member, and quantity types, key reads and script items by what they are. A secret key shows {@code ***} as its
- * value, and no response starts or points inside a masked secret value.
+ * member, and quantity types, key reads and script items by what they are.
  *
  * <h2>Diagnostics</h2>
  * Diagnostics come from the XINI model, the same checks a library load runs, over the editor's view of the files: an
@@ -79,10 +78,9 @@ import java.util.Objects;
  * }
  * <!-- @formatter:on -->
  *
- * <h2>Confidentiality</h2>
- * Highlighting and folding expose only source ranges and fixed categories. Outline entries contain names only and never
- * include value text or display detail, so a secret value cannot leave through a registered syntax feature. No script
- * is evaluated while providing syntax features.
+ * <h2>Secrets</h2>
+ * The file is open in the editor, so the features answer beside {@code secret} as everywhere else: nothing is hidden or
+ * shortened. No script is evaluated while providing features.
  *
  * <h2>Thread safety</h2>
  * Created feature sets and their providers are immutable and thread-safe. {@link #builder(XiniParseOptions)} returns a

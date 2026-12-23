@@ -44,9 +44,8 @@ import java.util.StringJoiner;
 /**
  * Builds the plaintext of a hover.
  *
- * <p>Lines are separated by a line feed and omitted when empty. A secret declaration, and a value in an opaque range,
- * shows {@link XiniValue#MASK} in place of its value and never its classified type, so no response text holds any part
- * of a secret value. The whole text is capped at {@link #MAX_HOVER} characters.
+ * <p>Lines are separated by a line feed and omitted when empty. The whole text is capped at {@link #MAX_HOVER}
+ * characters.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -88,31 +87,25 @@ final class HoverText {
      * @param declaration the declaration under the caret
      * @param text the text of the declaration's file
      * @param level the language level of the file
-     * @param secrets masked ranges of the file
      * @param lower the occurrences the declaration overrides, nearest first
      * @param quantity the quantity type the key is declared with, or {@code null}
-     * @param secretFacts whether the key's checked facts say it is secret, whatever this declaration says
      * @return the capped hover text
      * @throws NullPointerException if a required argument is {@code null}
      */
     @NotNull
     static String key(@NotNull final Declaration declaration, @NotNull final String text,
-                      @NotNull final XiniLevel level, @NotNull final SecretView secrets,
-                      @NotNull final List<Declaration> lower, @Nullable final XiniType quantity,
-                      final boolean secretFacts) {
+                      @NotNull final XiniLevel level, @NotNull final List<Declaration> lower,
+                      @Nullable final XiniType quantity) {
         Objects.requireNonNull(declaration, "declaration");
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(level, "level");
-        Objects.requireNonNull(secrets, "secrets");
         Objects.requireNonNull(lower, "lower");
         final StringBuilder result = new StringBuilder("key ").append(declaration.path());
-        final Span written = declaration.typeSpan();
-        final String type = written != null && secrets.opaque(written.start(), written.end()) ? null
-                : type(declaration, text, level);
+        final String type = type(declaration, text, level);
         if (type != null) {
             result.append(": ").append(type);
         }
-        line(result, valueLine(declaration, text, secrets, quantity, secretFacts));
+        line(result, valueLine(declaration, text, quantity));
         line(result, modifiers(declaration.effectiveModifiers()));
         line(result, "defined in " + shown(declaration.resource()) + ", line " + declaration.line());
         int listed = 0;
@@ -130,7 +123,6 @@ final class HoverText {
      *
      * @param declaration the declaration
      * @param text the text of the declaration's file
-     * @param secrets masked ranges of the file
      * @param quantity the quantity type the key is declared with, or {@code null}; a value that is a literal of it
      *                 shows its count in base units after the spelling
      * @return the value line, or the empty string when the declaration has no written value
@@ -138,41 +130,14 @@ final class HoverText {
      */
     @NotNull
     static String valueLine(@NotNull final Declaration declaration, @NotNull final String text,
-                            @NotNull final SecretView secrets, @Nullable final XiniType quantity) {
-        return valueLine(declaration, text, secrets, quantity, false);
-    }
-
-    /**
-     * Builds the value line of a key declaration.
-     *
-     * @param declaration the declaration
-     * @param text the text of the declaration's file
-     * @param secrets masked ranges of the file
-     * @param quantity the quantity type the key is declared with, or {@code null}; a value that is a literal of it
-     *                 shows its count in base units after the spelling
-     * @param secretFacts whether the key's checked facts say it is secret, whatever the declaration says
-     * @return the value line, or the empty string when the declaration has no written value
-     * @throws NullPointerException if a required argument is {@code null}
-     */
-    @NotNull
-    static String valueLine(@NotNull final Declaration declaration, @NotNull final String text,
-                            @NotNull final SecretView secrets, @Nullable final XiniType quantity,
-                            final boolean secretFacts) {
+                            @Nullable final XiniType quantity) {
         Objects.requireNonNull(declaration, "declaration");
         Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(secrets, "secrets");
-        final XiniValue value = declaration.value();
-        if (secretFacts || declaration.isSecret() || value instanceof XiniValue.Secret) {
-            return "value: " + XiniValue.MASK;
-        }
         final Span span = declaration.valueSpan();
         if (span == null || span.end() > text.length()) {
             return "";
         }
-        if (secrets.valueOpaque(span.start(), span.end())) {
-            return "value: " + XiniValue.MASK;
-        }
-        if (value instanceof XiniValue.Script) {
+        if (declaration.value() instanceof XiniValue.Script) {
             return SCRIPT_VALUE;
         }
         final String written = text.substring(span.start(), span.end());
@@ -280,19 +245,15 @@ final class HoverText {
      * Builds the hover of a symbol where it is read.
      *
      * @param use the site
-     * @param hidden whether a secret uses the value, which then does not appear
      * @param line the one-based line of the {@code #define} in force, or {@code null} without one
      * @return the hover text
      * @throws NullPointerException if {@code use} is {@code null}
      */
     @NotNull
-    static String symbol(@NotNull final Site.SymbolUse use, @Nullable final String hidden,
-                         @Nullable final Integer line) {
+    static String symbol(@NotNull final Site.SymbolUse use, @Nullable final Integer line) {
         Objects.requireNonNull(use, "use");
         final StringBuilder result = new StringBuilder("symbol ").append(use.name());
-        if (hidden != null) {
-            line(result, "value: hidden, " + hidden);
-        } else if (use.value() != null) {
+        if (use.value() != null) {
             result.append(use.type() == null ? "" : ": " + use.type()).append(" = ").append(use.value());
         }
         line(result, switch (use.state()) {
@@ -582,7 +543,7 @@ final class HoverText {
      * @param declaration the declaration
      * @param text the text of the declaration's file
      * @param level the language level of the file
-     * @return the written annotation, else the classified kind; {@code null} for a secret, a script or a missing value
+     * @return the written annotation, else the classified kind; {@code null} for a script or a missing value
      */
     @Nullable
     private static String type(@NotNull final Declaration declaration, @NotNull final String text,
@@ -593,8 +554,7 @@ final class HoverText {
             return text.substring(annotation.start(), annotation.end());
         }
         final XiniValue value = declaration.value();
-        if (declaration.isSecret() || value == null || value instanceof XiniValue.Secret
-                || value instanceof XiniValue.Script) {
+        if (value == null || value instanceof XiniValue.Script) {
             return null;
         }
         return level == XiniLevel.INI ? "text" : value.type().name();

@@ -56,9 +56,8 @@ import java.util.Objects;
  * that owns its opener, while an unmatched opener uses its own directive range.
  *
  * <p>Recovered elements without a usable name are skipped, and every selection and child range is clamped before a
- * symbol is built. No symbol has display detail. The provider exposes keys and declaration names, including a secret
- * entry key when recovery establishes it unambiguously, but never a configuration value. Traversal and symbol
- * construction are iterative, linear and thread-safe.
+ * symbol is built. No symbol has display detail. The provider exposes keys and declaration names, but no configuration
+ * value. Traversal and symbol construction are iterative, linear and thread-safe.
  *
  * <p>A text of the standard library has an outline of its declarations instead.
  *
@@ -125,7 +124,6 @@ public final class XiniOutline implements SymbolProvider {
         final int textLength = checked.text().length();
         final Poller poller = new Poller(checked.cancellation());
         final Map<Integer, Integer> regionEnds = pairRegions(syntax, poller);
-        final List<TextRange> secrets = SecretSyntax.valueRanges(syntax, checked.cancellation());
         final TextRange fileRange = TextRange.of(0, textLength);
         final SymbolDraft root = new SymbolDraft("<root>", SymbolKind.FILE, fileRange, fileRange);
         final ArrayDeque<SyntaxNode> nodes = new ArrayDeque<>();
@@ -144,7 +142,7 @@ public final class XiniOutline implements SymbolProvider {
                 root.add(section);
                 childOwner = section;
             } else if (kind != null) {
-                final SymbolDraft symbol = symbol(node, kind, owner.range(), regionEnds, textLength, poller, secrets);
+                final SymbolDraft symbol = symbol(node, kind, owner.range(), regionEnds, textLength, poller);
                 if (symbol != null) {
                     owner.add(symbol);
                 }
@@ -254,7 +252,6 @@ public final class XiniOutline implements SymbolProvider {
      * @param regionEnds paired region endpoints by opener start
      * @param textLength complete document length
      * @param poller bounded cancellation poller
-     * @param secrets ranges of secret value text, which no name may lie in
      * @return symbol draft, or {@code null} when the node is transparent or nameless
      */
     @Nullable
@@ -263,10 +260,9 @@ public final class XiniOutline implements SymbolProvider {
                                       @NotNull final TextRange ownerRange,
                                       @NotNull final Map<Integer, Integer> regionEnds,
                                       final int textLength,
-                                      @NotNull final Poller poller,
-                                      @NotNull final List<TextRange> secrets) {
+                                      @NotNull final Poller poller) {
         return switch (kind) {
-            case ENTRY -> entry(node, ownerRange, secrets);
+            case ENTRY -> entry(node, ownerRange);
             case FN_ITEM -> function(node, ownerRange);
             case CHECK_ITEM -> check(node, ownerRange);
             case UNIT_DECLARATION -> unit(node, ownerRange, poller);
@@ -280,16 +276,11 @@ public final class XiniOutline implements SymbolProvider {
      *
      * @param node entry node
      * @param ownerRange containing range
-     * @param secrets ranges of secret value text, which no name may lie in
-     * @return property draft, or {@code null} for a nameless or secret-ambiguous entry
+     * @return property draft, or {@code null} for a nameless entry
      */
     @Nullable
-    private static SymbolDraft entry(@NotNull final SyntaxNode node, @NotNull final TextRange ownerRange,
-                                     @NotNull final List<TextRange> secrets) {
+    private static SymbolDraft entry(@NotNull final SyntaxNode node, @NotNull final TextRange ownerRange) {
         final EntryView view = new EntryView(node);
-        if (XiniSecretRecovery.hasAmbiguousKey(view)) {
-            return null;
-        }
         final SyntaxToken iniKey = view.keyToken();
         final KeyPathView path = view.keyPath();
         final String name;
@@ -301,9 +292,6 @@ public final class XiniOutline implements SymbolProvider {
             name = path.syntax().text();
             selection = path.syntax().range();
         } else {
-            return null;
-        }
-        if (SecretSyntax.overlaps(secrets, selection.start(), selection.end())) {
             return null;
         }
         final TextRange range = contained(node.range(), ownerRange);

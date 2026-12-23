@@ -63,7 +63,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -102,8 +101,6 @@ final class QuantitySites {
      * @param file the file
      * @param document the parsed file
      * @param entries the model's entries of the file
-     * @param secrets masked ranges of the file
-     * @param ambiguous start offsets of key paths recovered from malformed secret entries
      * @return the sites, in no particular order
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -111,14 +108,11 @@ final class QuantitySites {
     @NotNull
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
-                         @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final SecretView secrets, @NotNull final Set<Integer> ambiguous) {
+                         @NotNull final XiniDocument document, @NotNull final FileEntries entries) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
-        Objects.requireNonNull(secrets, "secrets");
-        Objects.requireNonNull(ambiguous, "ambiguous");
         final Cancellation cancellation = load.cancellation();
         final SourceId unit = document.unit().id();
         final String text = document.text();
@@ -160,17 +154,14 @@ final class QuantitySites {
             if (++steps % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            if (!declaration.resource().equals(file) || ambiguous.contains(declaration.keySpan().start())) {
+            if (!declaration.resource().equals(file)) {
                 continue;
             }
             final Span annotation = declaration.typeSpan();
             if (annotation != null && annotation.unit().equals(unit)) {
                 annotations.merge(annotation.start(), annotation.end(), Math::max);
             }
-            final Span value = declaration.valueSpan();
-            if (value != null && !secrets.valueOpaque(value.start(), value.end())) {
-                found.addAll(value(load, file, declaration, document, containers));
-            }
+            found.addAll(value(load, file, declaration, document, containers));
         }
         if (!annotations.isEmpty()) {
             final AnnotationNames names = names(load, file);
@@ -200,7 +191,7 @@ final class QuantitySites {
         final List<Site> result = new ArrayList<>(found.size());
         for (final Site site : found) {
             final Span span = site.span();
-            if (span.unit().equals(unit) && span.end() <= text.length() && !secrets.opaque(span.start(), span.end())) {
+            if (span.unit().equals(unit) && span.end() <= text.length()) {
                 result.add(site);
             }
         }
@@ -467,8 +458,7 @@ final class QuantitySites {
                                     @NotNull final Map<Integer, SyntaxNode> containers) {
         final Span span = declaration.valueSpan();
         final XiniValue value = declaration.value();
-        if (span == null || value instanceof XiniValue.Script || value instanceof XiniValue.Secret
-                || declaration.isSecret() || !span.unit().equals(document.unit().id())) {
+        if (span == null || value instanceof XiniValue.Script || !span.unit().equals(document.unit().id())) {
             return List.of();
         }
         final SyntaxNode container = containers.get(span.start());

@@ -98,12 +98,10 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
     /**
      * Computes the override relations of the context's document.
      *
-     * <p>The load of the document answers what the document and its includes override in one another. The load of
-     * each root adds the occurrences in the files that only it reads; a root that cannot be loaded or does not include
-     * the document adds nothing. Each load is closed before the next one is opened, and what a root costs here grows
-     * with the files that only it reads. A document with a syntax error whose text holds a word like {@code secret}
-     * or an unknown modifier gets {@link #EMPTY}, because a name in it can be the rest of a secret value; an
-     * occurrence in another file of that kind is left out. A text of the standard library has no relations.
+     * <p>The load of the document answers what the document and its includes override in one another. The load of each
+     * root adds the occurrences in the files that only it reads; a root that cannot be loaded or does not include the
+     * document adds nothing. Each load is closed before the next one is opened, and what a root costs here grows with
+     * the files that only it reads. A text of the standard library has no relations.
      *
      * @param context active feature context
      * @param roots files that may include the document, in search order; repeated files and the document itself are
@@ -128,7 +126,7 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         final Collector collector;
         final ResourceId document;
         try (NavigationLoad own = NavigationLoad.open(context)) {
-            if (own == null || own.hidesNames(own.document())) {
+            if (own == null) {
                 return EMPTY;
             }
             document = own.document();
@@ -338,7 +336,7 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
                 if (file.equals(this.document)) {
                     ranks.put(occurrence.keySpan().start(), rank);
                 }
-                if (!decided.contains(file) && !load.hidesNames(file)) {
+                if (!decided.contains(file)) {
                     final FileRange name = load.lastName(occurrence);
                     if (name != null) {
                         places.add(new Place(name, file.canonical(), rank));

@@ -78,9 +78,6 @@ import java.util.regex.Pattern;
  * the tree that is neither is not known, so a name that only it declares is reported as unknown; the same holds for a
  * duplicate that it would complete. The shipped text of a part stands in for a part whose file the host cannot read.
  *
- * <p>The messages name declarations of the library, which holds no secret by the rule of
- * {@link LibraryDocument#isSource(String)}.
- *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
  *
