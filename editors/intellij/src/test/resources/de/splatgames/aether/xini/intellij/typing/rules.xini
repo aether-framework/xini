@@ -1,0 +1,261 @@
+#xini 1.1
+#module skyharbor.rules
+; Game rules computed from other settings. The operator changes the inputs - the
+; difficulty, the respawn time, the zone capacities - and never these values.
+;
+; The file asks for script execution; the server grants it to the files of its own
+; config/ directory and to nothing else (a mod never gets it).
+#scripts allow
+
+; A script reads the keys of its own file and of the files it includes, so this
+; file includes the ones that declare what it computes from. Each file is loaded
+; once, however many files include it.
+#include 'units.xini'
+#include 'defaults.xini'
+#include 'zones/harbor.xini'
+#include 'zones/skyreach.xini'
+#include 'zones/depths.xini'
+
+script {
+    use skyharbor.units::Ticks;
+    use skyharbor.units::Health;
+
+    // Nobody waits less than a second or longer than two minutes, whatever the
+    // difficulty and the zone say.
+    const MIN_RESPAWN: Ticks = 1sec;
+    const MAX_RESPAWN: Ticks = 2minute;
+    // Every fifth kill in a row pays a bonus.
+    const STREAK_STEP: int = 5;
+
+    type ZoneName = string;
+
+    enum Difficulty { Peaceful, Normal, Hard, Nightmare }
+
+    impl Difficulty {
+        // How much longer a player waits to respawn, in percent of the base time.
+        fn respawn_percent(self) -> long {
+            match self {
+                Difficulty::Peaceful => 50L,
+                Difficulty::Normal => 100L,
+                Difficulty::Hard => 150L,
+                Difficulty::Nightmare => 200L,
+            }
+        }
+
+        fn respawn_full(test : time) <caret>
+
+        // Harder games pay more coins.
+        fn reward_percent(self) -> int {
+            match self {
+                Difficulty::Peaceful => 50,
+                Difficulty::Normal => 100,
+                Difficulty::Hard | Difficulty::Nightmare => 175,
+            }
+        }
+    }
+
+    // How a zone is marked on the map.
+    enum Danger { Safe, Contested { hearts: int }, Deadly(string) }
+
+    // One zone as the rules see it: what its file says, with the defaults filled in.
+    struct Zone {
+        name: ZoneName,
+        title: string,
+        capacity: int,
+        pvp: boolean,
+        respawn: Ticks,
+        max_health: Health,
+        loot_tier: int,
+    }
+
+    impl Zone {
+        fn danger(self) -> Danger {
+            let hearts = self.max_health / 1heart;
+            if !self.pvp {
+                Danger::Safe
+            } else if hearts < 8 {
+                Danger::Deadly("only \{hearts} hearts")
+            } else {
+                Danger::Contested { hearts }
+            }
+        }
+
+        // The respawn time in this zone after the difficulty, within the limits.
+        fn respawn_after(self, difficulty: Difficulty) -> Ticks {
+            let scaled = self.respawn * difficulty.respawn_percent() / 100L;
+            clamp(scaled, MIN_RESPAWN, MAX_RESPAWN)
+        }
+    }
+
+    // Kept for the admin scripts written before the difficulty had methods.
+    @deprecated("call difficulty.respawn_percent()")
+    fn respawn_percent(difficulty: Difficulty) -> long = difficulty.respawn_percent();
+
+    fn parse_difficulty(name: string) -> Difficulty {
+        match name.trim().to_lower() {
+            "peaceful" => Difficulty::Peaceful,
+            "hard" => Difficulty::Hard,
+            "nightmare" => Difficulty::Nightmare,
+            _ => Difficulty::Normal,
+        }
+    }
+
+    // The difficulty the server runs with; an unknown name plays as normal.
+    fn difficulty() -> Difficulty = parse_difficulty(root.gameplay.difficulty);
+
+    // Every zone of the server. A zone that does not set its own health uses the
+    // one of the whole game.
+    fn zones() -> List<Zone> {
+        let fallback: Health = root.gameplay.max_health;
+        [
+            Zone {
+                name: "harbor",
+                title: root.zones.harbor.title,
+                capacity: root.zones.harbor.capacity,
+                pvp: root.zones.harbor.pvp,
+                respawn: root.zones.harbor.respawn,
+                max_health: fallback,
+                loot_tier: skyharbor.zones.harbor::LOOT_TIER,
+            },
+            Zone {
+                name: "skyreach",
+                title: root.zones.skyreach.title,
+                capacity: root.zones.skyreach.capacity,
+                pvp: root.zones.skyreach.pvp,
+                respawn: root.zones.skyreach.respawn,
+                max_health: fallback,
+                loot_tier: skyharbor.zones.skyreach::LOOT_TIER,
+            },
+            Zone {
+                name: "depths",
+                title: root.zones.depths.title,
+                capacity: root.zones.depths.capacity,
+                pvp: root.zones.depths.pvp,
+                respawn: root.zones.depths.respawn,
+                max_health: root.zones.depths.max_health,
+                loot_tier: skyharbor.zones.depths::LOOT_TIER,
+            },
+        ]
+    }
+
+    fn describe(danger: Danger) -> string {
+        match danger {
+            Danger::Safe => "safe",
+            Danger::Contested { hearts } => "contested, \{hearts} hearts",
+            Danger::Deadly(why) => "deadly, \{why}",
+        }
+    }
+
+    // Bonus coins for a kill streak: one coin per kill, and 25 for every fifth kill.
+    fn streak_bonus(streak: int) -> int {
+        let mut bonus = 0;
+        for kill in 1 ..= streak {
+            if kill % STREAK_STEP == 0 {
+                bonus += 25;
+            } else {
+                bonus += 1;
+            }
+        }
+        bonus
+    }
+
+    // The title a player carries after a season, by the coins they earned.
+    fn rank(coins: int) -> string {
+        match coins {
+            c if c < 0 => fail("coins cannot be negative: \{c}"),
+            0 ..= 99 => "Deckhand",
+            100 ..= 999 => "Navigator",
+            1000 ..= 4999 => "Captain",
+            _ => "Admiral",
+        }
+    }
+}
+
+[rules]
+; The base respawn time, scaled by the difficulty.
+respawn: skyharbor.units::Ticks = ${
+    let base: Ticks = root.gameplay.respawn;
+    clamp(base * difficulty().respawn_percent() / 100L, MIN_RESPAWN, MAX_RESPAWN)
+}
+
+; All zones together; the server cannot admit more players than fit into them.
+zone_capacity: int = ${ zones().map(|z| z.capacity).sum() }
+check players_fit_into_zones = root.server.max_players <= self.zone_capacity
+
+; Players who can be attacked at any moment, for the anti-cheat sampling rate.
+pvp_capacity: int = ${ zones().filter(|z| z.pvp).map(|z| z.capacity).sum() }
+
+; The zones from the largest to the smallest, numbered as the server browser lists them.
+browser_order: List<string> = ${
+    let largest_first = zones().sorted_by_key(|z| -z.capacity);
+    largest_first.enumerate().map(|(index, zone)| "\{index + 1}. \{zone.title}")
+}
+
+; What the map shows next to each zone.
+danger: Map<string, string> = ${
+    let mut marks: Map<string, string> = [:];
+    for zone in zones() {
+        marks.insert(zone.name, describe(zone.danger()));
+    }
+    marks
+}
+
+; Respawn time per zone after the difficulty.
+zone_respawn: Map<string, skyharbor.units::Ticks> = ${
+    let d = difficulty();
+    let mut times: Map<string, Ticks> = [:];
+    for zone in zones() {
+        times[zone.name] = zone.respawn_after(d);
+    }
+    times
+}
+
+; The longest wait anywhere; it has to be shorter than a match.
+longest_respawn: skyharbor.units::Ticks = ${
+    let d = difficulty();
+    zones().map(|z| z.respawn_after(d)).max() ?? MAX_RESPAWN
+}
+check respawn_fits_into_a_match = self.longest_respawn < root.gameplay.match_length
+
+; Spawn protection never lasts as long as the longest allowed respawn wait.
+check protection_shorter_than_max_respawn = root.gameplay.spawn_protection < MAX_RESPAWN
+
+; Per mille of a match a player spends protected after one respawn.
+protection_per_mille: long = ${ root.gameplay.spawn_protection * 1000L / root.gameplay.match_length }
+
+; Pause between two matches: three seconds per minute of match, at least ten seconds.
+intermission: skyharbor.units::Ticks = ${
+    let minutes = root.gameplay.match_length / 1minute;
+    max((minutes * 3L).sec, 10.sec)
+}
+
+; The loot tier of the most dangerous zone; the best loot is where players die.
+best_loot_zone: string = ${
+    let deadliest = zones().find(|z| match z.danger() { Danger::Deadly(_) => true, _ => false });
+    if let Some(zone) = deadliest {
+        "\{zone.title} (tier \{zone.loot_tier})"
+    } else {
+        "none"
+    }
+}
+
+; What the rules worked with, for a bug report: the zone with everything the
+; defaults filled in, and its danger. Since XINI 1.1 every value has a text.
+deadliest_zone: string = ${
+    zones().sorted_by_key(|z| z.max_health).first().to_string()
+}
+zone_dangers: string = ${ zones().map(|z| z.danger()).to_string() }
+zone_list_type: string = ${ zones().type_name() }
+
+; One line for the server log at start.
+banner: string = ${
+    let (pvp, safe) = (self.pvp_capacity, self.zone_capacity - self.pvp_capacity);
+    "\{root.server.name} \{root.server.region}: \{zones().len()} zones, \{safe} safe and \{pvp} pvp slots, "
+        + "difficulty \{root.gameplay.difficulty}, respawn \{self.respawn}"
+}
+
+; Coins for a match: ten per kill and the streak bonus, scaled by the difficulty.
+fn reward(kills: int, streak: int) -> int = (kills * 10 + streak_bonus(streak)) * difficulty().reward_percent() / 100
+
+; The rank a season's coins earn.
+fn season_rank(coins: int) -> string = rank(coins)

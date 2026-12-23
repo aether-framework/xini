@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.query.IncrementalQueryEngine;
 import de.splatgames.aether.nodes.query.Snapshot;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.load.LoadResult;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceSnapshot;
@@ -124,6 +125,14 @@ final class LoadState {
     private final Map<ResourceId, LoadResult> reads = new ConcurrentHashMap<>();
 
     /**
+     * Texts that stand for what the host has, by file; empty unless the load answers what an edit would do.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final Map<ResourceId, String> texts;
+
+    /**
      * The snapshot that the engine reads through. It answers with what it saw first, so a text that changed later
      * reaches the engine as an input.
      */
@@ -190,7 +199,23 @@ final class LoadState {
      * @throws NullPointerException if an argument is {@code null}
      */
     LoadState(@NotNull final FeatureContext context, @NotNull final VfsPath root, final boolean assumed) {
+        this(context, root, assumed, Map.of());
+    }
+
+    /**
+     * Opens the load of a root file for a request, with other texts for some of its files.
+     *
+     * @param context the context of the request
+     * @param root the path of the root file
+     * @param assumed whether every file is read as if it ran its scripts
+     * @param texts the texts that stand for what the host has, by file
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    LoadState(@NotNull final FeatureContext context, @NotNull final VfsPath root, final boolean assumed,
+              @NotNull final Map<ResourceId, String> texts) {
         this.context = Objects.requireNonNull(context, "context");
+        this.texts = Map.copyOf(Objects.requireNonNull(texts, "texts"));
         this.root = Objects.requireNonNull(root, "root");
         this.assumed = assumed;
         this.symbols = symbols(context.settings());
@@ -356,14 +381,30 @@ final class LoadState {
      * @throws NullPointerException if {@code next} is {@code null}
      */
     boolean attach(@NotNull final FeatureContext next) {
+        return this.attach(next, Objects.requireNonNull(next, "next").resolver());
+    }
+
+    /**
+     * Takes the state over for a new request that sees some files with another text than the host.
+     *
+     * <p>The request after it compares the texts again, so it sees the ones of the host.
+     *
+     * @param next the context of the new request
+     * @param resolver answers for the recorded paths and reads instead of the host
+     * @return {@code false} when the state is of no more use, as for {@link #attach(FeatureContext)}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    boolean attach(@NotNull final FeatureContext next, @NotNull final ResourceResolver resolver) {
         Objects.requireNonNull(next, "next");
+        Objects.requireNonNull(resolver, "resolver");
         final Cancellation cancellation = next.cancellation();
         final IncrementalQueryEngine kept = this.engine;
         if (kept == null || this.lookups.size() + this.reads.size() > this.maxAnswers
                 || !this.symbols.equals(symbols(next.settings()))) {
             return false;
         }
-        final ResourceResolver resolver = next.resolver();
         for (final Map.Entry<Request, ResourceLookup> lookup : this.lookups.entrySet()) {
             cancellation.checkCancelled();
             if (!lookup.getValue().equals(resolver.resolve(lookup.getKey().path(), lookup.getKey().base()))) {
@@ -482,9 +523,26 @@ final class LoadState {
         @NotNull
         @Override
         public LoadResult load(@NotNull final ResourceId resource, @NotNull final Cancellation cancellation) {
-            final LoadResult read = LoadState.this.current().resolver().load(resource, cancellation);
+            final LoadResult read = this.edited(resource,
+                    LoadState.this.current().resolver().load(resource, cancellation));
             LoadState.this.reads.put(resource, read);
             return read;
+        }
+
+        /**
+         * Puts the other text of a file in the place of the one that the host has.
+         *
+         * @param resource the file
+         * @param read the answer of the host
+         * @return the answer with the other text, or the same one when the file has none or cannot be read
+         * @since 0.2.0
+         */
+        @NotNull
+        private LoadResult edited(@NotNull final ResourceId resource, @NotNull final LoadResult read) {
+            final String text = LoadState.this.texts.get(resource);
+            return text == null || !(read instanceof final LoadResult.Loaded loaded) ? read
+                    : new LoadResult.Loaded(SourceText.of(loaded.text().name(), text), loaded.charset(),
+                            loaded.replacedMalformedInput());
         }
     }
 }

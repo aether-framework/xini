@@ -93,8 +93,9 @@ final class XiniQuickFixesTest {
     @ValueSource(strings = {
             "a = ${ let mut n = 1; n = 2; 1 }\n",
             "dir = \"it's C:\\data\"\n",
-            "script {\n fn todo() -> int = 1;\n enum M { A, B }\n fn f(m: M) -> int = match m { M::A => 1 };\n}\n",
-            "script { fn f(s: string) -> int = match s { \"a\" => 1 }; }\n"})
+            "script {\n fn todo() -> int = 1;\n enum M { A, B }\n fn f(m: M) -> int = match m { M::A => 1 };\n}\n"
+                    + "a = ${ f(M::A) + todo() }\n",
+            "script { fn f(s: string) -> int = match s { \"a\" => 1 }; }\na = ${ f(\"a\") }\n"})
     void nothing(@NotNull final String body) {
         final String text = "#xini 1.1\n#scripts allow\n" + body;
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {

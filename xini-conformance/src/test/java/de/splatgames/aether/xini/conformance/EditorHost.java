@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.hints.InlayHint;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
@@ -208,6 +209,18 @@ final class EditorHost implements AutoCloseable {
         return this.host.snapshot()
                 .completion(new FilePosition(this.file(), offset), CompletionTrigger.invoked(), Cancellation.NONE)
                 .items();
+    }
+
+    /**
+     * Returns the hints that the editor shows in the document while no setting is changed.
+     *
+     * @return the hints in text order
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<InlayHint> hints() {
+        return this.host.snapshot().inlayHints(this.file(), TextRange.of(0, this.length()), Cancellation.NONE);
     }
 
     /**

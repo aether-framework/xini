@@ -38,6 +38,26 @@ change what is marked experimental; each such change is listed here with the ste
   it, there is no fix. A fix whose result is certain is preferred, and *Apply all safe fixes*, which IntelliJ IDEA does
   not offer, applies exactly these. A missing arm is added with `todo()`, which stops the script until you write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
   never does so on its own, and the host still decides.
+- *Remove …* at a grey name takes away the variable, function, method, constant or type that nothing uses, with its
+  documentation and its attributes. Where the value of a variable can fail or do something, as a call, a calculation or
+  a list element can, only the name goes and the value stays, and the title says so. The editor first checks the file
+  without the name and offers the removal only when that brings no new message and changes no type, in files of up to
+  4,000 lines. A parameter and a `pub` item are never removed, and *Apply all safe fixes* leaves all of these to you.
+- *Rename* changes a function, constant, type, field, variant, method, parameter or local of a script, a quantity type or
+  a unit in every file of the workspace that reads it, closed files included. The language server loads the changed files
+  before it answers. If the new name would change what anything means, or a place cannot be judged, such as one in an
+  inactive `#if` branch or behind an `#include` in one, nothing changes and the message names the place. Files are found
+  by their `#include` lines, whatever they are called. Not searched are the folders `target`, `build`, `out` and
+  `node_modules`, another Git checkout inside the workspace, and backups such as `base.xini.bak`: a file there that uses
+  the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either.
+  Keys, sections and the functions of a section cannot be renamed yet. In IntelliJ IDEA it is *Shift+F6*.
+- Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
+  and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
+  show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
+  `xini.inlayHints.parameterNames` (`literals`, `all`, `off`), `xini.inlayHints.types` and `xini.inlayHints.units`
+  switch each kind in VS Code and other clients that send settings. The hints do not depend on `#scripts`.
+- The VS Code extension sends its `xini` settings to the server, at the start and after each change. The new setting
+  `xini.symbols` defines symbols for the `#if` branches in the editor; a `#define` in the file wins.
 - The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
   and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
@@ -73,6 +93,7 @@ change what is marked experimental; each such change is listed here with the ste
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
   The parameters of `open` and `override` functions keep their colour.
+  In a file with an error, a constant, function or type is grey when its name stands nowhere else in the file.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
@@ -81,6 +102,8 @@ change what is marked experimental; each such change is listed here with the ste
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
   of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
+- *Go to Declaration* in IntelliJ IDEA works in both directions, as in Java: from a use to the declaration, and on the
+  declared name itself to its uses, also in files that are not open. One use opens at once.
 - Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
   and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
@@ -109,7 +132,11 @@ change what is marked experimental; each such change is listed here with the ste
   `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
 - In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
   accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
-  in `size: int`.
+  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =` or
+  an opening bracket. Choose a suggestion with the arrow keys to accept it with *Enter* there. Behind `.`, `::` and in a
+  path *Enter* accepts the first suggestion.
+- A typed `{`, `(` or `[` in IntelliJ IDEA gets its closing bracket in unfinished files too, also when values with
+  `${ }` follow the script. *Enter* behind a `{` without a closing bracket adds it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 

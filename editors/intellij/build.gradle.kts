@@ -166,6 +166,7 @@ val ideCheckJar = tasks.register<Jar>("ideCheckJar") {
     from(ideCheckSources.output.classesDirs)
     // Not a resource of the source set: the IntelliJ plugin would replace it by the descriptor of XINI.
     from("src/ideCheck/plugin.xml") { into("META-INF") }
+    from("src/test/resources/de/splatgames/aether/xini/intellij/typing/rules.xini")
     archiveClassifier = "ide-check"
 }
 
@@ -178,12 +179,13 @@ val prepareIdeCheck = tasks.register<Sync>("prepareIdeCheck") {
     into(ideCheckPlugins)
 }
 
-tasks.register<Exec>("ideCheck") {
+// Each part starts an IDE of its own, so that each stays within the time limit.
+fun registerIdeCheck(name: String, part: String, folder: String, about: String) = tasks.register<Exec>(name) {
     group = "verification"
-    description = "Looks at the XINI library in an IDE without a window."
+    description = about
     dependsOn(prepareIdeCheck)
     val home = intellijPlatform.platformPath.toFile()
-    val work = layout.buildDirectory.dir("ide-check/run").get().asFile
+    val work = layout.buildDirectory.dir("ide-check/$folder").get().asFile
     val log = work.resolve("output.txt")
     timeout = Duration.ofSeconds(180 * patience)
     isIgnoreExitValue = true
@@ -208,6 +210,7 @@ tasks.register<Exec>("ideCheck") {
                     "-Didea.initially.ask.config=never", "-Dide.no.platform.update=true",
                     "-Didea.disable.third.party.plugin.check=true", "-Dxini.check.directory=$work/projects",
                     "-Dxini.check.patience=$patience",
+                    "-Dxini.check.part=$part",
                     "-cp", jars.joinToString(File.pathSeparator), launch["mainClass"] as String, "xini-ide-check",
                 ),
         )
@@ -223,4 +226,14 @@ tasks.register<Exec>("ideCheck") {
             throw GradleException("The check in the IDE failed; see $log")
         }
     }
+}
+
+val ideCheckEditing = registerIdeCheck("ideCheckEditing", "editing", "run-editing",
+    "Renames names and looks at the hints in a line in an IDE without a window.")
+
+val ideCheck = registerIdeCheck("ideCheck", "main", "run",
+    "Looks at everything else that the plugin shows in an IDE without a window, after ideCheckEditing.")
+
+ideCheck {
+    dependsOn(ideCheckEditing)
 }

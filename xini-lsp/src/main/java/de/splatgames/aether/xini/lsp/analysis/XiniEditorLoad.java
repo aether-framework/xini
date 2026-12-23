@@ -30,7 +30,10 @@ import de.splatgames.aether.nodes.source.SourceLimitException;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
+import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
@@ -193,12 +196,34 @@ public final class XiniEditorLoad implements AutoCloseable {
     }
 
     /**
+     * Opens the load that a root file would have if some of its files had another text.
+     *
+     * <p>Nothing of it is kept for a later request. Its spans count in the other texts, so {@link #hostSpan(Span)} and
+     * {@link #locate(Span)} have no meaning for a file that has one.
+     *
+     * @param context feature context of the running provider call
+     * @param root path of the load's root file
+     * @param texts the texts to read in the place of what the host has, by file
+     * @return a new load, valid until the provider call returns; empty when {@code root} does not resolve
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalStateException if the provider call has already ended
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniEditorLoad openEdited(@NotNull final FeatureContext context, @NotNull final VfsPath root,
+                                            @NotNull final Map<ResourceId, String> texts) {
+        return new XiniEditorLoad(context, new LoadState(context, root, false, texts), null);
+    }
+
+    /**
      * Opens the load of the context's document that answers questions about what is being written inside its scripts.
      *
      * <p>Such help does not depend on whether a file asks to run its scripts, because the editor never runs any. For a
      * document that runs its scripts this is the load of {@link #openShared(FeatureContext, VfsPath)}. For any other,
-     * it is a second load whose files are all read as if they ran theirs. It tells nothing about what is wrong, and it
-     * is closed like any other.
+     * it is another load whose files are all read as if they ran theirs. It tells nothing about what is wrong, and it
+     * is closed like any other. A document without the word {@code #scripts} asks for none, so the load as written is
+     * not opened for it.
      *
      * @param context feature context of the running provider call
      * @return a load, valid until it is closed; empty when the document does not resolve
@@ -209,12 +234,16 @@ public final class XiniEditorLoad implements AutoCloseable {
      */
     @NotNull
     public static XiniEditorLoad openForHelp(@NotNull final FeatureContext context) {
-        final XiniEditorLoad written = openShared(context, Objects.requireNonNull(context, "context").path());
-        final FileKey root = written.isLoaded() ? written.rootFile() : null;
-        if (root == null || written.evaluator().get(XiniModelQueries.SCRIPT_MODE, root).runsScripts()) {
-            return written;
+        Objects.requireNonNull(context, "context");
+        // only the directive can make a file run its scripts, and asking a load costs as much as using it
+        if (context.text().asString().contains("#scripts")) {
+            final XiniEditorLoad written = openShared(context, context.path());
+            final FileKey root = written.isLoaded() ? written.rootFile() : null;
+            if (root == null || written.evaluator().get(XiniModelQueries.SCRIPT_MODE, root).runsScripts()) {
+                return written;
+            }
+            written.close();
         }
-        written.close();
         final LoadCache cache = LoadCache.of(context);
         return new XiniEditorLoad(context, cache.take(context, context.path(), true), cache);
     }
@@ -371,6 +400,57 @@ public final class XiniEditorLoad implements AutoCloseable {
             return null;
         }
         return new Span(host.id(), file.start(), file.end());
+    }
+
+    /**
+     * Continues with another text of the document, without a change in the editor.
+     *
+     * <p>Only what depends on the text is computed again. Spans and trees taken from the load before belong to the text
+     * before. The next load of the document has the text of the editor again.
+     *
+     * @param text the text
+     * @return {@code false} when the load cannot go on and is empty from now on
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws IllegalStateException if the load is empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean replaceText(@NotNull final String text) {
+        final ResourceId changed = this.rootFile().resource();
+        final ResourceResolver host = this.context.resolver();
+        final SourceText replacement = SourceText.of(this.context.text().name(), Objects.requireNonNull(text, "text"));
+        this.state.detach();
+        this.graph = null;
+        this.hostUnits.clear();
+        return this.state.attach(this.context, new ResourceResolver() {
+
+            /**
+             * Resolves a path like the host.
+             *
+             * @param request the requested path
+             * @param base the including file, or {@code null} for a root
+             * @return the answer of the host
+             */
+            @NotNull
+            @Override
+            public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
+                return host.resolve(request, base);
+            }
+
+            /**
+             * Reads a file like the host, but for the changed one.
+             *
+             * @param resource the file
+             * @param cancellation the token of the read
+             * @return the text
+             */
+            @NotNull
+            @Override
+            public LoadResult load(@NotNull final ResourceId resource, @NotNull final Cancellation cancellation) {
+                final LoadResult read = host.load(resource, cancellation);
+                return resource.equals(changed) && read instanceof final LoadResult.Loaded loaded
+                        ? new LoadResult.Loaded(replacement, loaded.charset(), loaded.replacedMalformedInput()) : read;
+            }
+        });
     }
 
     /**

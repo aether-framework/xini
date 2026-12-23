@@ -17,12 +17,15 @@
 package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.ModeTable;
+import de.splatgames.aether.xini.lsp.analysis.UnusedNameActions;
 import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.analysis.XiniQuickFixes;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
 import de.splatgames.aether.xini.lsp.completion.XiniSignatureHelp;
+import de.splatgames.aether.xini.lsp.hint.XiniInlayHints;
 import de.splatgames.aether.xini.lsp.internal.XiniFolding;
 import de.splatgames.aether.xini.lsp.internal.XiniSyntaxProvider;
 import de.splatgames.aether.xini.lsp.navigation.XiniDefinition;
@@ -33,6 +36,7 @@ import de.splatgames.aether.xini.lsp.navigation.XiniInactiveOutline;
 import de.splatgames.aether.xini.lsp.navigation.XiniLinks;
 import de.splatgames.aether.xini.lsp.navigation.XiniReferences;
 import de.splatgames.aether.xini.lsp.navigation.XiniSemanticTokens;
+import de.splatgames.aether.xini.lsp.rename.XiniRename;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -41,6 +45,7 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Registers the editor features shared by XINI and INI editor documents.
@@ -62,6 +67,11 @@ import java.util.Objects;
  * formatter. Semantic tokens mark units with the custom kind {@code unit}, which clients without it show as an enum
  * member, and quantity types, key reads and script items by what they are.
  *
+ * <h2>Rename</h2>
+ * The names that a script declares or imports, its locals, quantity types and units are renamed in every open and
+ * closed file that reads them. The changed files are loaded and compared before anything is written: a rename that
+ * would change what a file means is refused, and the refusal names the place that is in the way.
+ *
  * <h2>Completion</h2>
  * Completion suggests what may stand at the caret, also while the line does not parse: directives and their fixed
  * arguments, the symbols of conditions, modifiers, types and the constants of {@code bool}. A comment and a string get
@@ -71,6 +81,14 @@ import java.util.Objects;
  * Between the parentheses of a call in a script, the signature of the called function is shown with the parameter at
  * the caret marked. It has the parameter types of this call where the checker knows them, and the documentation of the
  * function and its parameters.
+ *
+ * <h2>Inlay hints</h2>
+ * A literal argument shows the name of its parameter when the called function is one of the user and has two or more. A
+ * {@code let} shows its type unless the type is written or plain from the value. A literal of a declared quantity type
+ * can show its amount in base units, which is off by default. The settings {@code xini.inlayHints.parameterNames}
+ * ({@code literals}, {@code all} or {@code off}), {@code xini.inlayHints.types} and {@code xini.inlayHints.units}
+ * switch the kinds. A call or a {@code let} with a syntax error shows none, and neither does a file whose scripts do
+ * not run, except for the amounts of its keys.
  *
  * <h2>Diagnostics</h2>
  * Diagnostics come from the XINI model, the same checks a library load runs, over the editor's view of the files: an
@@ -181,11 +199,14 @@ public final class XiniLanguageFeatures {
                 .hover(XiniHover.INSTANCE)
                 .definition(XiniDefinition.INSTANCE)
                 .references(XiniReferences.INSTANCE)
+                .rename(XiniRename.INSTANCE)
+                .inlayHints(XiniInlayHints.INSTANCE)
                 .documentHighlights(XiniDocumentHighlights.INSTANCE)
                 .semanticHighlighting(XiniSemanticTokens.INSTANCE)
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
                 .quickFixes(XiniQuickFixes.INSTANCE)
+                .codeActions(UnusedNameActions.INSTANCE, Set.of(CodeActionKind.QUICK_FIX))
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }

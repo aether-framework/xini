@@ -28,10 +28,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Finds which locals and methods one checked body uses, for {@link UnusedNames}.
@@ -54,6 +56,12 @@ final class BodyUses {
      */
     @NotNull
     private final Runnable poll;
+
+    /**
+     * Receives every expression.
+     */
+    @NotNull
+    private final Consumer<HirExpr> seen;
 
     /**
      * Expressions, statements and patterns still to visit.
@@ -81,6 +89,17 @@ final class BodyUses {
     private final Set<LocalId> read = new HashSet<>();
 
     /**
+     * The {@code let} statements that bind one name, by their start.
+     */
+    @NotNull
+    private final Map<Integer, HirStmt.Let> lets = new HashMap<>();
+
+    /**
+     * Whether a part of the body has an error.
+     */
+    private boolean hasError;
+
+    /**
      * The closures of the body.
      */
     @NotNull
@@ -92,9 +111,11 @@ final class BodyUses {
      * @param localNames receives the start offset of every name that is a local
      * @param calls receives the callee of every call
      * @param poll called for every node
+     * @param seen receives every expression
      */
     private BodyUses(@NotNull final Set<Integer> localNames, @NotNull final Map<Span, Callee> calls,
-                     @NotNull final Runnable poll) {
+                     @NotNull final Runnable poll, @NotNull final Consumer<HirExpr> seen) {
+        this.seen = seen;
         this.localNames = localNames;
         this.calls = calls;
         this.poll = poll;
@@ -112,7 +133,25 @@ final class BodyUses {
     @NotNull
     static BodyUses of(@NotNull final HirExpr body, @NotNull final Set<Integer> localNames,
                        @NotNull final Map<Span, Callee> calls, @NotNull final Runnable poll) {
-        final BodyUses walk = new BodyUses(localNames, calls, poll);
+        return of(body, localNames, calls, poll, _ -> {
+        });
+    }
+
+    /**
+     * Walks a body and hands out its expressions.
+     *
+     * @param body the body
+     * @param localNames receives the start offset of every name that is a local
+     * @param calls receives the callee of every call
+     * @param poll called for every node
+     * @param seen receives every expression, in no particular order
+     * @return the locals and closures of the body
+     */
+    @NotNull
+    static BodyUses of(@NotNull final HirExpr body, @NotNull final Set<Integer> localNames,
+                       @NotNull final Map<Span, Callee> calls, @NotNull final Runnable poll,
+                       @NotNull final Consumer<HirExpr> seen) {
+        final BodyUses walk = new BodyUses(localNames, calls, poll, seen);
         walk.open.push(body);
         while (!walk.open.isEmpty()) {
             poll.run();
@@ -144,6 +183,25 @@ final class BodyUses {
     @NotNull
     List<HirExpr.Closure> closures() {
         return this.closures;
+    }
+
+    /**
+     * Returns the {@code let} statements that bind one name.
+     *
+     * @return the statements by their start
+     */
+    @NotNull
+    Map<Integer, HirStmt.Let> lets() {
+        return this.lets;
+    }
+
+    /**
+     * Reports whether a part of the body has an error.
+     *
+     * @return whether one has
+     */
+    boolean hasError() {
+        return this.hasError;
     }
 
     /**
@@ -191,6 +249,8 @@ final class BodyUses {
      * @param node the expression
      */
     private void expression(@NotNull final HirExpr node) {
+        this.hasError |= node instanceof HirExpr.Error;
+        this.seen.accept(node);
         switch (node) {
             case final HirExpr.Local local -> {
                 this.read.add(local.local());
@@ -268,7 +328,12 @@ final class BodyUses {
      */
     private void statement(@NotNull final HirStmt node) {
         switch (node) {
-            case final HirStmt.Let let -> this.later(let.value());
+            case final HirStmt.Let let -> {
+                if (let.local() != null) {
+                    this.lets.put(let.span().start(), let);
+                }
+                this.later(let.value());
+            }
             case final HirStmt.Destructure let -> this.later(let.pattern(), let.value());
             case final HirStmt.Assign assignment -> this.later(assignment.value());
             case final HirStmt.Update update -> {
