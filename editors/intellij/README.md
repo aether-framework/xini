@@ -5,8 +5,8 @@ This directory builds the XINI plugin for IntelliJ-based IDEs. It connects `.xin
 The plugin itself carries XINI's parser, cut out of the same server jar, and gives the IDE the tree of a file. Version
 0.1.1 is experimental.
 
-The [XINI releases](https://github.com/aether-framework/xini/releases) carry the plugin as `xini-intellij-0.1.1.zip`; it
-has no marketplace listing. The
+The plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini). The
+[XINI releases](https://github.com/aether-framework/xini/releases) carry it as `xini-intellij-0.1.1.zip` as well. The
 [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) describes the installation. The
 rest of this page is about building the plugin and how it works.
 
@@ -36,7 +36,7 @@ The first build reaches these hosts over HTTPS; a firewall must let them through
 The wrapper pins the Gradle distribution checksum. Plugin, platform and test versions are exact. The build disables the
 IntelliJ Platform Gradle Plugin update check (`selfUpdateCheck=false`) and source downloads (`downloadSources=false`),
 and disables automatic Gradle toolchain downloads (`org.gradle.java.installations.auto-download=false`).
-Gradle telemetry and build scans are not enabled; publication, signing and Marketplace integration are not configured.
+Gradle telemetry and build scans are not enabled; publication and signing are not configured; the maintainer uploads each version.
 
 ## Build and install
 
