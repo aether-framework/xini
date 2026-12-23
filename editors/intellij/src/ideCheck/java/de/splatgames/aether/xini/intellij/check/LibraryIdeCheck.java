@@ -20,7 +20,6 @@ import java.io.UncheckedIOException;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.ExactFileNameMatcher;
 import com.intellij.openapi.editor.ex.EditorEx;
-import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.documentation.render.DocRenderItem;
 import com.intellij.codeInsight.documentation.render.DocRenderItemManager;
 import com.intellij.codeInsight.documentation.render.DocRenderManager;
@@ -66,8 +65,6 @@ import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
-import com.intellij.openapi.editor.impl.DocumentMarkupModel;
-import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.extensions.PluginId;
@@ -374,6 +371,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkMoving(project, xini);
         this.checkLongFile(project, xini);
         new StructureChecks(this).check(project, xini);
+        new ColourChecks(this).check(project, xini);
         this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
@@ -824,8 +822,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("the language server serves the file of the project",
                 read(() -> (Boolean) serves.invoke(client, app)), app);
         final List<String> colours = colours(project, app);
-        this.expect("the file of the project gets no colour from the index",
-                colours.stream().noneMatch(colour -> colour.contains("XINI_")), colours);
+        this.expect("the file of the project has the colours of the lexer and none from the index",
+                ColourChecks.onlyLexerColours(colours), colours);
         final PsiFile file = read(() -> PsiManager.getInstance(project).findFile(app));
         this.expect("the file of the project gets no reference", read(() -> file.getReferences().length) == 0, app);
         this.expect("the file of the project gets no documentation", documentation(file, 12).isEmpty(), app);
@@ -907,18 +905,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     @NotNull
     static List<String> serverColours(@NotNull final Project project, @NotNull final Editor editor)
             throws Exception {
-        return read(() -> {
-            final List<String> colours = new ArrayList<>();
-            for (final RangeHighlighter part : DocumentMarkupModel.forDocument(editor.getDocument(), project, true)
-                    .getAllHighlighters()) {
-                final HighlightInfo info = HighlightInfo.fromRangeHighlighter(part);
-                if (info != null && info.forcedTextAttributesKey != null) {
-                    colours.add(editor.getDocument().getText(part.getTextRange()) + " "
-                            + info.forcedTextAttributesKey.getExternalName());
-                }
-            }
-            return colours;
-        });
+        return read(() -> ColourChecks.texts(editor, ColourChecks.serverParts(project, editor)));
     }
 
     /**
