@@ -111,7 +111,10 @@ final class OverrideChecks {
         final Path appFile = directory.resolve("config/over.xini");
         final Editor base = LibraryIdeCheck.openText(project, baseFile, BASE);
         final Editor app = LibraryIdeCheck.openText(project, appFile, APP);
-        this.expectIcons(project, app, "an overriding key has its icon", List.of(OVERRIDING));
+        if (!this.expectIcons(project, app, "an overriding key has its icon", List.of(OVERRIDING))) {
+            // Each further expectation would wait in vain until the build ends the IDE without a report.
+            return;
+        }
         this.expectJump(project, app, "base.xini 2");
         LibraryIdeCheck.openEditor(project, base.getVirtualFile());
         this.expectIcons(project, base, "an overridden key has its icon", List.of(OVERRIDDEN));
@@ -170,12 +173,15 @@ final class OverrideChecks {
      * @param editor the editor
      * @param expectation what is expected
      * @param icons for each icon its zero-based line and its tooltip
+     * @return whether the editor has them
      * @throws Exception if the IDE cannot answer
      */
-    private void expectIcons(@NotNull final Project project, @NotNull final Editor editor,
-                             @NotNull final String expectation, @NotNull final List<String> icons) throws Exception {
-        this.check.expect(expectation, LibraryIdeCheck.await(() -> icons(project, editor).equals(icons)),
-                icons(project, editor));
+    private boolean expectIcons(@NotNull final Project project, @NotNull final Editor editor,
+                                @NotNull final String expectation, @NotNull final List<String> icons)
+            throws Exception {
+        final boolean holds = LibraryIdeCheck.await(() -> icons(project, editor).equals(icons));
+        this.check.expect(expectation, holds, icons(project, editor));
+        return holds;
     }
 
     /**
@@ -272,10 +278,12 @@ final class OverrideChecks {
      */
     private static void edit(@NotNull final Project project, @NotNull final Document document,
                              @NotNull final String from, @NotNull final String to) {
-        ApplicationManager.getApplication().invokeAndWait(() -> WriteCommandAction.runWriteCommandAction(project, () -> {
+        final Runnable change = () -> {
             final int start = document.getText().indexOf(from);
             document.replaceString(start, start + from.length(), to);
-        }));
+        };
+        ApplicationManager.getApplication().invokeAndWait(
+                () -> WriteCommandAction.runWriteCommandAction(project, change));
     }
 
     /**
