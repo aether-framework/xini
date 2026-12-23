@@ -31,22 +31,27 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /**
  * Verifies through the protocol that a rename reaches open and closed files, and what an editor is told.
@@ -231,6 +236,191 @@ final class RenameScopeTest {
     }
 
     @Test
+    @DisplayName("a new name that a condition makes a symbol is refused in every file that would share it")
+    void refusesASymbolOfAnInactiveBranch() throws IOException {
+        final String start = "#xini 1\n#scripts allow\n#ifdef PROD\n#define life 3\n#endif\n";
+        final String own = start + "script { const x: int = 1; }\nk = ${ x }\n";
+        final String unit = start + "unit Span { s = 1 }\nk: Span = 2s\n";
+        final String apart = start + "#include 'base.xini'\nk = ${ base::spawn() }\n";
+        this.write("own.xini", own);
+        this.write("unit.xini", unit);
+        this.write("base.xini", BASE);
+        this.write("apart.xini", apart);
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("own.xini"), "xini", own);
+            client.open(this.uri("unit.xini"), "xini", unit);
+            client.open(this.uri("base.xini"), "xini", BASE);
+            final String reason = "`life` is a symbol in this branch, and nothing else in the file can have its name, "
+                    + "so nothing was renamed.";
+
+            assertThat(this.refused(client, "own.xini", own, "x: int", "life")).startsWith(reason);
+            assertThat(this.refused(client, "unit.xini", unit, "Span", "life")).startsWith(reason);
+            // behind its module the name stands apart from the symbol
+            assertThat(this.renamed(client, "base.xini", BASE, "spawn", "life")).containsOnlyKeys("apart.xini",
+                    "base.xini");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+
+        this.write("apart.xini", start + "#include 'base.xini'\nscript { use base::spawn; }\nk = ${ spawn() }\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", BASE);
+            assertThat(this.refused(client, "base.xini", BASE, "spawn", "life")).startsWith("`life` is a symbol")
+                    .endsWith("(apart.xini:4:9)");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    @DisplayName("a closed data file, a closed folder, a link outside and backups are in nobody's way")
+    void ignoresWhatNobodyIncludes(@NotNull @TempDir final Path outside) throws IOException {
+        this.write("base.xini", BASE);
+        this.write("top.xini", HEAD + "a = ${ base::spawn() }\n");
+        this.write("players.dat", "spawn");
+        this.write("data/world.dat", "spawn");
+        Files.writeString(outside.resolve("far.xini"), HEAD);
+        Files.createSymbolicLink(this.folder.resolve("shared"), outside);
+        for (final String end : List.of(".bak", ".orig", ".rej", ".tmp", ".swp", "~", ".BAK")) {
+            this.write("top.xini" + end, HEAD + "a = ${ base::spawn() }\n");
+        }
+        final Set<PosixFilePermission> before = Files.getPosixFilePermissions(this.folder.resolve("data"));
+        Files.setPosixFilePermissions(this.folder.resolve("players.dat"), Set.of());
+        Files.setPosixFilePermissions(this.folder.resolve("data"), Set.of());
+        try (LspTestClient client = this.start()) {
+            assumeFalse(Files.isReadable(this.folder.resolve("players.dat")), "this user may read every file");
+            client.open(this.uri("base.xini"), "xini", BASE);
+            assertThat(this.renamed(client, "base.xini", BASE, "spawn", "born")).isEqualTo(Map.of(
+                    "base.xini", BASE.replace("spawn", "born"), "top.xini", HEAD + "a = ${ base::born() }\n"));
+
+            this.write("user.xini", "#xini 1\n#include 'players.dat'\n");
+            assertThat(this.refused(client, "base.xini", BASE, "spawn", "born")).startsWith("`"
+                    + this.folder.resolve("players.dat") + "` may use this name and cannot be read");
+
+            this.write("user.xini", "#xini 1\n#include 'data/world.dat'\n");
+            assertThat(this.refused(client, "base.xini", BASE, "spawn", "born")).startsWith("`"
+                    + this.folder.resolve("data") + "` may use this name and cannot be read");
+
+            this.write("user.xini", "#xini 1\n#include 'top.xini.bak'\n");
+            assertThat(this.refused(client, "base.xini", BASE, "spawn", "born")).startsWith("`"
+                    + this.folder.resolve("top.xini.bak") + "` may use this name and cannot be read");
+
+            this.write("user.xini", "#xini 1\n");
+            this.write("closed.xini", HEAD);
+            Files.setPosixFilePermissions(this.folder.resolve("closed.xini"), Set.of());
+            assertThat(this.refused(client, "base.xini", BASE, "spawn", "born")).startsWith("`"
+                    + this.folder.resolve("closed.xini") + "` may use this name and cannot be read");
+            assertThat(client.shutdownAndExit()).isZero();
+        } finally {
+            Files.setPosixFilePermissions(this.folder.resolve("data"), before);
+        }
+    }
+
+    @Test
+    @DisplayName("a file that a condition includes can be renamed when the name means nothing else on the other side")
+    void changesBehindAnInactiveInclude() throws IOException {
+        final String prod = "#xini 1\n#scripts allow\n#module prod\nscript {\n    pub fn limit(total: int) -> int "
+                + "= total;\n    fn twice() -> int = limit(2);\n}\n[prod]\nmost = ${ limit(3) }\n";
+        final String own = "#xini 1\n#scripts allow\n#include 'prod.xini'\nk = ${ prod::limit(4) }\n";
+        final String server = "#xini 1\n#scripts allow\n#define ENV \"test\"\n#include 'a.xini'\n"
+                + "#if ENV == \"prod\"\n#include 'prod.xini'\n#endif\nport = 1\n";
+        final String first = "#xini 1\n#scripts allow\n#module a\nscript { fn total() -> int = 1; "
+                + "pub fn sum() -> int = total(); }\n";
+        this.write("prod.xini", prod);
+        this.write("own.xini", own);
+        this.write("server.xini", server);
+        this.write("a.xini", first);
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("prod.xini"), "xini", prod);
+            client.open(this.uri("a.xini"), "xini", first);
+
+            assertThat(this.renamed(client, "prod.xini", prod, "limit", "most")).isEqualTo(Map.of(
+                    "prod.xini", prod.replace("limit", "most"), "own.xini", own.replace("limit", "most")));
+            assertThat(this.renamed(client, "prod.xini", prod, "twice", "double")).isEqualTo(Map.of(
+                    "prod.xini", prod.replace("twice", "double")));
+            assertThat(this.renamed(client, "a.xini", first, "total", "all")).isEqualTo(Map.of(
+                    "a.xini", first.replace("total", "all")));
+            assertThat(this.renamed(client, "a.xini", first, "sum", "all")).isEqualTo(Map.of(
+                    "a.xini", first.replace("sum", "all")));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a use without a known meaning behind an inactive include refuses, as a value and as an import too")
+    void refusesUnknownUsesBehindAnInactiveInclude() throws IOException {
+        final String base = "#xini 1\n#scripts allow\n#module base\nscript { enum Mode { Slow, Fast } "
+                + "pub fn spawn() -> int = 1; }\nmode: Mode = Slow\n";
+        this.write("base.xini", base);
+        this.write("top.xini", HEAD + "#ifdef PROD\n#include 'prod.xini'\n#endif\n");
+        this.write("prod.xini", "#xini 1\nmode = Fast\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", base);
+            assertThat(this.refused(client, "base.xini", base, "Fast", "Quick")).endsWith("(top.xini:5:10)");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+
+        this.write("prod.xini", "#xini 1\n#scripts allow\nscript { use base::spawn; }\na = ${ spawn() }\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", base);
+            assertThat(this.refused(client, "base.xini", base, "spawn", "born")).endsWith("(top.xini:5:10)");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a public item of a file that is a module only under a condition is searched in every file")
+    void searchesForAConditionalModule() throws IOException {
+        final String base = "#xini 1\n#scripts allow\n#ifdef PROD\n#module base\n#endif\n"
+                + "script { pub fn spawn() -> int = 1; }\npub unit Ticks { t = 1 }\n";
+        this.write("base.xini", base);
+        this.write("top.xini", HEAD + "a = ${ base::spawn() }\nb: base::Ticks = 1t\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", base);
+            assertThat(this.refused(client, "base.xini", base, "spawn", "born")).endsWith("(top.xini:4:14)");
+            assertThat(this.refused(client, "base.xini", base, "Ticks", "Span")).endsWith("(top.xini:5:10)");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    @DisplayName("a private helper of an ordinary project changes, whatever else lies in the project")
+    void changesAPrivateHelperOfAProject(@NotNull @TempDir final Path outside) throws IOException {
+        final String shop = "#xini 1\n#scripts allow\n#module shop\n#ifdef PROD\n#define SALE 1\n#endif\n"
+                + "script {\n    fn half(total: int) -> int = total / 2;\n"
+                + "    pub fn price(total: int) -> int = half(total) + 1;\n}\n"
+                + "#ifdef PROD\nleast = 5\n#endif\nmost = ${ half(80) }\n";
+        final String tax = "#xini 1\n#scripts allow\n#module tax\nscript { fn half() -> int = 5; "
+                + "pub fn rate() -> int = half(); }\n";
+        this.write("shop.xini", shop);
+        this.write("tax.xini", tax);
+        this.write("server.xini", "#xini 1\n#scripts allow\n#include 'shop.xini'\n#include 'tax.xini'\n"
+                + "#ifdef PROD\n#include 'prod.xini'\n#endif\nk = ${ shop::price(4) + tax::rate() }\n");
+        this.write("prod.xini", "#xini 1\n#scripts allow\nscript { fn cut(half: int) -> int = half; }\n"
+                + "[prod]\nhalf = ${ cut(1) }\n");
+        this.write("players.ini", "[players]\nhalf=1\n");
+        this.write("shop.xini.bak", shop);
+        this.write("notes/half.md", "half");
+        this.write("huge.xini", "; " + "x".repeat(1_048_576));
+        this.write("data/world.xini", shop);
+        this.write("data/world.dat", "half");
+        Files.writeString(outside.resolve("far.xini"), shop);
+        Files.createSymbolicLink(this.folder.resolve("shared"), outside);
+        Files.createSymbolicLink(this.folder.resolve("far.xini"), outside.resolve("far.xini"));
+        final Set<PosixFilePermission> before = Files.getPosixFilePermissions(this.folder.resolve("data"));
+        Files.setPosixFilePermissions(this.folder.resolve("data"), Set.of());
+        try (LspTestClient client = this.start()) {
+            assumeFalse(Files.isReadable(this.folder.resolve("data")), "this user may read every file");
+            client.open(this.uri("shop.xini"), "xini", shop);
+            assertThat(this.renamed(client, "shop.xini", shop, "half", "part")).isEqualTo(Map.of(
+                    "shop.xini", shop.replace("half", "part")));
+            assertThat(client.shutdownAndExit()).isZero();
+        } finally {
+            Files.setPosixFilePermissions(this.folder.resolve("data"), before);
+        }
+    }
+
+    @Test
     @DisplayName("a file of any extension that includes the name's file changes, also in a hidden folder")
     void changesFilesOfEveryName() throws IOException {
         final String reader = "k = ${ base::spawn() }\n";
@@ -302,6 +492,25 @@ final class RenameScopeTest {
             result.put(name, mark + apply(whole.substring(mark.length()), objects(change, "edits")));
         }
         return result;
+    }
+
+    /**
+     * Asks for a rename that is refused.
+     *
+     * @param client the client
+     * @param file the file with the caret
+     * @param text its text
+     * @param oldName the text at the caret
+     * @param newName the new name
+     * @return the message
+     */
+    @NotNull
+    private String refused(@NotNull final LspTestClient client, @NotNull final String file,
+                           @NotNull final String text, @NotNull final String oldName,
+                           @NotNull final String newName) {
+        final RpcResponse answer = this.rename(client, file, text, oldName, newName);
+        assertThat(answer.error()).as("renaming %s in %s", oldName, file).isNotNull();
+        return Objects.requireNonNull(answer.error()).message();
     }
 
     /**

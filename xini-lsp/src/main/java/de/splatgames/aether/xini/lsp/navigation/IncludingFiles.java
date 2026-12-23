@@ -48,6 +48,7 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.FileVisitor;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
@@ -79,8 +80,9 @@ import java.util.function.BooleanSupplier;
  * <p>What a file holds decides and not its name: every file of the given folders is read, up to the size that a load
  * accepts, and one with an include line of XINI counts. The search skips the output folders of common tools, which hold
  * copies, and the folders in which tools keep their own data, such as {@code .git}; other hidden folders are searched.
- * It enters no symbolic link. A file that is no text or larger than a load accepts is skipped, because no load can read
- * it either.
+ * A folder with an entry {@code .git} is another checkout of a project and is not searched either, unless it holds the
+ * document or is a workspace folder itself. The search enters no symbolic link. A file that is no text or larger than a
+ * load accepts is skipped, because no load can read it either, and so is a backup such as {@code base.xini.bak}.
  *
  * <h2>Memory</h2>
  * The paths in the {@code #include} lines are kept together with the time and size of each file, so the next search
@@ -138,6 +140,18 @@ public final class IncludingFiles {
             ".turbo", ".parcel-cache", ".kotlin", ".bloop", ".metals", ".bsp");
 
     /**
+     * The ends of the names of files that editors and tools keep beside the one they change.
+     */
+    @NotNull
+    private static final List<String> BACKUPS = List.of(".bak", ".orig", ".rej", ".tmp", ".swp", "~");
+
+    /**
+     * The entry of a checkout, a folder or in further working trees a file.
+     */
+    @NotNull
+    private static final String CHECKOUT = ".git";
+
+    /**
      * The keyword of an include line.
      */
     @NotNull
@@ -186,8 +200,10 @@ public final class IncludingFiles {
             files.put(file.path(), includes(file.text(), cancellation));
         }
         final Set<VfsPath> opened = Set.copyOf(files.keySet());
-        final Walk walk = new Walk(this.known.get(), files, cancellation, Objects.requireNonNull(spent, "spent"));
         final RealFiles real = new RealFiles();
+        final Path own = document.resource().toPath();
+        final Walk walk = new Walk(this.known.get(), files, own == null ? null : real.of(own), cancellation,
+                Objects.requireNonNull(spent, "spent"));
         final Set<Path> searched = new LinkedHashSet<>(List.copyOf(Objects.requireNonNull(folders, "folders")));
         searched.forEach(folder -> walk.folders.add(real.of(folder)));
         try {
@@ -207,7 +223,7 @@ public final class IncludingFiles {
         addresses.stream().filter(file -> !walk.links.contains(file)).forEach(file -> direct.add(identity(file, real)));
         for (final VfsPath file : addresses) {
             if (walk.links.contains(file) && !direct.contains(identity(file, real))) {
-                walk.pass(Objects.requireNonNull(file.resource().toPath(), "path"));
+                walk.stop(Objects.requireNonNull(file.resource().toPath(), "path"));
             }
         }
         addresses.removeIf(walk.links::contains);
@@ -217,7 +233,40 @@ public final class IncludingFiles {
         addresses.removeIf(file -> !listed.add(identity(file, real)));
         final boolean whole = files.entrySet().stream()
                 .allMatch(file -> !file.getValue().cut() || listed.contains(identity(file.getKey(), real)));
-        return new Found(addresses, !walk.cut && whole, walk.unread);
+        return new Found(addresses, !walk.cut && whole, walk.unread != null ? walk.unread : asked(walk, real));
+    }
+
+    /**
+     * Finds a file or folder that was passed over although a load reads it.
+     *
+     * @param walk the search, which passed over files and folders that nobody has to read
+     * @param real tells which files are the same
+     * @return the first one that an include line of a searched file names or leads through, or {@code null}
+     */
+    @Nullable
+    private static Path asked(@NotNull final Walk walk, @NotNull final RealFiles real) {
+        if (walk.passed.isEmpty()) {
+            return null;
+        }
+        final Set<Path> named = new HashSet<>();
+        walk.files.forEach((file, includes) -> {
+            walk.cancellation.checkCancelled();
+            for (final Path target : targets(file, includes)) {
+                for (final Path written : List.of(target, real.of(target))) {
+                    Path part = written;
+                    while (part != null && named.add(part)) {
+                        part = part.getParent();
+                    }
+                }
+            }
+        });
+        for (final Path path : walk.passed) {
+            walk.cancellation.checkCancelled();
+            if (named.contains(path) || named.contains(real.of(path))) {
+                return path;
+            }
+        }
+        return null;
     }
 
     /**
@@ -484,8 +533,9 @@ public final class IncludingFiles {
      * @param roots files that can include the document: the open ones first, then the nearest first
      * @param complete whether every file was searched; {@code false} when a bound was reached or the time was spent
      * @param unread a file, folder or link that was passed over though it can lead to the document, because it is too
-     *               large, may not be read or leaves the searched folders, or {@code null} when there is none; a file
-     *               whose bytes are no text does not count, because nothing can load it
+     *               large, may not be read or leaves the searched folders, or {@code null} when there is none; it
+     *               counts when it is named like a configuration or a searched file includes it, and a file whose bytes
+     *               are no text never does, because nothing can load it
      * @author Erik Pförtner
      * @since 0.2.0
      */
@@ -573,6 +623,12 @@ public final class IncludingFiles {
         private final Map<VfsPath, Includes> files;
 
         /**
+         * The document without links, or {@code null} when it is no local file.
+         */
+        @Nullable
+        private final Path document;
+
+        /**
          * Token of the request.
          */
         @NotNull
@@ -629,6 +685,12 @@ public final class IncludingFiles {
         private Path unread;
 
         /**
+         * Files and folders that were passed over and count only when a searched file includes them.
+         */
+        @NotNull
+        private final Set<Path> passed = new LinkedHashSet<>();
+
+        /**
          * Whether every folder was passed to its end.
          */
         private boolean whole = true;
@@ -638,13 +700,16 @@ public final class IncludingFiles {
          *
          * @param before what earlier searches read
          * @param files the include lines of the open documents, to which the pass adds
+         * @param document the document without links, or {@code null} when it is no local file
          * @param cancellation token of the request
          * @param spent tells whether the time is over
          */
         private Walk(@NotNull final Map<Path, Known> before, @NotNull final Map<VfsPath, Includes> files,
-                     @NotNull final Cancellation cancellation, @NotNull final BooleanSupplier spent) {
+                     @Nullable final Path document, @NotNull final Cancellation cancellation,
+                     @NotNull final BooleanSupplier spent) {
             this.before = before;
             this.files = files;
+            this.document = document;
             this.cancellation = cancellation;
             this.spent = spent;
         }
@@ -670,7 +735,7 @@ public final class IncludingFiles {
             } catch (final NoSuchFileException | NotDirectoryException missing) {
                 // a workspace may name a folder that is gone
             } catch (final IOException | DirectoryIteratorException unreadable) {
-                this.pass(folder);
+                this.stop(folder);
             }
             this.whole = !this.cut;
         }
@@ -726,7 +791,26 @@ public final class IncludingFiles {
                 return FileVisitResult.TERMINATE;
             }
             final String name = String.valueOf(folder.getFileName());
-            return SKIPPED.contains(name) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+            return SKIPPED.contains(name) || this.isOtherCheckout(folder) ? FileVisitResult.SKIP_SUBTREE
+                    : FileVisitResult.CONTINUE;
+        }
+
+        /**
+         * Reports whether a folder is a checkout of its own that does not hold the document.
+         *
+         * @param folder a folder inside a workspace folder
+         * @return whether it has an entry {@code .git} and the document lies elsewhere
+         */
+        private boolean isOtherCheckout(@NotNull final Path folder) {
+            if (!Files.exists(folder.resolve(CHECKOUT), LinkOption.NOFOLLOW_LINKS)) {
+                return false;
+            }
+            try {
+                return this.document == null || !this.document.startsWith(folder.toRealPath());
+            } catch (final IOException unreadable) {
+                // the walk notes a folder that it cannot enter
+                return false;
+            }
         }
 
         /**
@@ -741,6 +825,11 @@ public final class IncludingFiles {
         public FileVisitResult visitFile(@NotNull final Path file, @NotNull final BasicFileAttributes attributes) {
             if (!this.goesOn()) {
                 return FileVisitResult.TERMINATE;
+            }
+            final String name = folded(String.valueOf(file.getFileName()));
+            if (BACKUPS.stream().anyMatch(name::endsWith)) {
+                this.pass(file);
+                return FileVisitResult.CONTINUE;
             }
             if (attributes.isSymbolicLink()) {
                 this.link(file);
@@ -762,7 +851,7 @@ public final class IncludingFiles {
             if (!read.includes().requests().isEmpty()) {
                 if (path == null) {
                     // a load can read the file, but the editor has no name for it
-                    this.pass(file);
+                    this.stop(file);
                     return FileVisitResult.CONTINUE;
                 }
                 if (this.searched == MAX_FILES) {
@@ -787,9 +876,7 @@ public final class IncludingFiles {
         private Known read(@NotNull final Path file, @NotNull final BasicFileAttributes attributes) {
             if (attributes.size() > LOADER.maxBytes()) {
                 // no load accepts it; one with the name of a configuration may have been meant for one all the same
-                if (isConfigurationName(String.valueOf(file.getFileName()))) {
-                    this.pass(file);
-                }
+                this.pass(file);
                 return null;
             }
             final byte[] bytes;
@@ -844,11 +931,24 @@ public final class IncludingFiles {
         }
 
         /**
-         * Notes a file or folder that cannot be searched.
+         * Notes a file or folder that cannot be searched and need not hold a configuration.
          *
          * @param path the file or folder
          */
         private void pass(@NotNull final Path path) {
+            if (isConfigurationName(String.valueOf(path.getFileName()))) {
+                this.stop(path);
+            } else {
+                this.passed.add(path);
+            }
+        }
+
+        /**
+         * Notes a file or folder that can lead to the document and cannot be searched.
+         *
+         * @param path the file or folder
+         */
+        private void stop(@NotNull final Path path) {
             if (this.unread == null) {
                 this.unread = path;
             }

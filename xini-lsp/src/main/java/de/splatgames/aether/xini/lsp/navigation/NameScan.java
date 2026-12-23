@@ -45,6 +45,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -85,6 +86,11 @@ final class NameScan {
      */
     private static final Set<SyntaxKind> TYPES = kinds(XiniKind.TYPE_ANNOTATION, XiniKind.UNIT_DECLARATION,
             XiniKind.ERROR);
+
+    /**
+     * Kinds of lines that define a symbol or take it away.
+     */
+    private static final Set<SyntaxKind> SYMBOLS = kinds(XiniKind.DEFINE_DIRECTIVE, XiniKind.UNDEF_DIRECTIVE);
 
     /**
      * Kinds of literals that end in the name of a unit.
@@ -167,18 +173,19 @@ final class NameScan {
      * @param target the target whose name is searched
      * @param name the normalized name
      * @param newName the name that the target gets
+     * @param only the file that the target cannot leave, or {@code null} when other files can use the name
      * @return the places in graph order
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     @Unmodifiable
     static List<NameObstacle> in(@NotNull final NavigationLoad load, @NotNull final NameTarget target,
-                                 @NotNull final String name, @NotNull final String newName) {
+                                 @NotNull final String name, @NotNull final String newName,
+                                 @Nullable final ResourceId only) {
         final NameScan scan = new NameScan(load, target, name, newName);
         if (scan.canBeText()) {
             scan.collectValues();
         }
-        final ResourceId only = target.onlyFile();
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();
             // an INI file has neither scripts nor types nor branches
@@ -194,24 +201,39 @@ final class NameScan {
     }
 
     /**
-     * Finds the files of a load that may use a name, whatever it means there.
+     * Finds the files of a load that use a name as the target or as something that can take its place.
+     *
+     * <p>Beside a load that names the target, such a use has no known meaning, or it means what another module of the
+     * same name declares. A local, a key or a declaration of another module with this name is no such use.
      *
      * @param load the load to search
      * @param target the target whose name is searched
      * @param name the normalized name
-     * @return the files that hold the name in a script, a type, a unit or a value that can name the target
+     * @param module the name of the module that declares the target, or {@code null} when it has none
+     * @return the files
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    @Unmodifiable
-    static Set<ResourceId> filesWith(@NotNull final NavigationLoad load, @NotNull final NameTarget target,
-                                     @NotNull final String name) {
-        final Set<ResourceId> files = new HashSet<>();
+    static Uses uses(@NotNull final NavigationLoad load, @NotNull final NameTarget target, @NotNull final String name,
+                     @Nullable final String module) {
+        final Set<ResourceId> own = new HashSet<>();
+        final Set<ResourceId> others = new HashSet<>();
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();
             if (resource == null || document.level() != XiniLevel.XINI
                     || !ScriptIdentifiers.normalize(document.text()).contains(name)) {
                 continue;
+            }
+            final SiteIndex index = load.index(resource);
+            final Set<Long> known = known(index);
+            for (final Site site : index.all()) {
+                final NameTarget named = NameTarget.nominal(site);
+                if (target.equals(named)) {
+                    own.add(resource);
+                } else if (named != null && named.getClass() == target.getClass()
+                        && Objects.equals(module, load.moduleName(NameTarget.home(named)))) {
+                    known.remove(site.nameSpan().range().packed());
+                }
             }
             final NameScan scan = new NameScan(load, target, name, null);
             int count = 0;
@@ -220,14 +242,14 @@ final class NameScan {
                     load.cancellation().checkCancelled();
                 }
                 if (!COMMENTS.contains(token.kind()) && scan.isCode(token, ScriptSites.inScript(token.parent()))) {
-                    scan.token(resource, token, name, Set.of(), "", true);
+                    scan.token(resource, token, name, known, "", true);
                 }
             }
             if (!scan.found.isEmpty()) {
-                files.add(resource);
+                others.add(resource);
             }
         }
-        return Set.copyOf(files);
+        return new Uses(own, others);
     }
 
     /**
@@ -385,6 +407,66 @@ final class NameScan {
             this.token(file, token, this.name, known, reason, firm);
         }
         this.conditions(file, tree, index, items);
+        this.symbols(file, tree, index, items);
+    }
+
+    /**
+     * Notes a preprocessor symbol with the new name that a condition gives or takes away.
+     *
+     * <p>A declaration or an import cannot share its name with a symbol of its file. The loads before and after the
+     * rename know only the symbols of the present conditions.
+     *
+     * @param file the file
+     * @param tree its syntax
+     * @param index its sites
+     * @param items its branches
+     */
+    private void symbols(@NotNull final ResourceId file, @NotNull final SyntaxTree tree,
+                         @NotNull final SiteIndex index, @NotNull final ActiveItems items) {
+        if (this.newName == null || items.conditions().isEmpty() || !this.isDeclaredByName()) {
+            return;
+        }
+        final Set<Long> own = new HashSet<>();
+        for (final Site site : index.all()) {
+            if (this.target.equals(NameTarget.nominal(site))) {
+                own.add(site.nameSpan().range().packed());
+            }
+        }
+        SyntaxToken symbol = null;
+        boolean used = false;
+        for (final SyntaxToken token : tree.root().descendantTokens()) {
+            if (own.contains(token.range().packed())) {
+                used |= !isQualified(token) || isImport(token);
+            } else if (symbol == null && token.text().equals(this.newName) && items.branchAt(token.range().start()) >= 0
+                    && SYMBOLS.contains(token.parent().kind())) {
+                symbol = token;
+            }
+        }
+        if (used && symbol != null) {
+            this.add(file, symbol.span(), "`" + this.newName + "` is a symbol in this branch, and nothing else in the "
+                    + "file can have its name, so nothing was renamed.", true);
+        }
+    }
+
+    /**
+     * Reports whether the target has a name of its own in a file and not only within a type.
+     *
+     * @return whether it is an item, a quantity type or an alias
+     */
+    private boolean isDeclaredByName() {
+        return this.target instanceof NameTarget.ItemTarget || this.target instanceof NameTarget.QuantityTarget
+                || this.target instanceof NameTarget.AliasTarget;
+    }
+
+    /**
+     * Reports whether a name stands behind a double colon.
+     *
+     * @param token the name
+     * @return whether a module or a type names it
+     */
+    private static boolean isQualified(@NotNull final SyntaxToken token) {
+        final SyntaxToken before = token.previousToken();
+        return before != null && before.kind().equals(XiniKind.COLON_COLON.kind());
     }
 
     /**
@@ -402,8 +484,7 @@ final class NameScan {
      */
     private void conditions(@NotNull final ResourceId file, @NotNull final SyntaxTree tree,
                             @NotNull final SiteIndex index, @NotNull final ActiveItems items) {
-        if (items.conditions().isEmpty() || !(this.target instanceof NameTarget.ItemTarget
-                || this.target instanceof NameTarget.QuantityTarget || this.target instanceof NameTarget.AliasTarget)) {
+        if (items.conditions().isEmpty() || !this.isDeclaredByName()) {
             return;
         }
         final Set<Long> own = new HashSet<>();
@@ -444,11 +525,8 @@ final class NameScan {
                 if (branch >= 0) {
                     branches.add(items.conditions().get(branch).body());
                 }
-            } else {
-                final SyntaxToken before = token.previousToken();
-                if (before == null || !before.kind().equals(XiniKind.COLON_COLON.kind())) {
-                    reads.add(token);
-                }
+            } else if (!isQualified(token)) {
+                reads.add(token);
             }
         }
         if (declared && rivalling != null
@@ -702,5 +780,25 @@ final class NameScan {
             }
         }
         return null;
+    }
+
+    /**
+     * The files of a load that use a name.
+     *
+     * @param own the files that name the target
+     * @param others the files with a use that may mean the target or takes its place
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Uses(@NotNull @Unmodifiable Set<ResourceId> own, @NotNull @Unmodifiable Set<ResourceId> others) {
+
+        /**
+         * Copies the files.
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        Uses {
+            own = Set.copyOf(own);
+            others = Set.copyOf(others);
+        }
     }
 }

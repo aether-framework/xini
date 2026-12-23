@@ -46,9 +46,10 @@ change what is marked experimental; each such change is listed here with the ste
   a unit in every file of the workspace that reads it, closed files included. The language server loads the changed files
   before it answers. If the new name would change what anything means, or a place cannot be judged, such as one in an
   inactive `#if` branch or behind an `#include` in one, nothing changes and the message names the place. Files are found
-  by their `#include` lines, whatever they are called, but not in the folders `target`, `build`, `out` and
-  `node_modules`: a file there that uses the name keeps the old one. A name written as text, such as the variant in
-  `s == "Fast"`, is not changed either. Keys and sections cannot be renamed yet.
+  by their `#include` lines, whatever they are called. Not searched are the folders `target`, `build`, `out` and
+  `node_modules`, another Git checkout inside the workspace, and backups such as `base.xini.bak`: a file there that uses
+  the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either. Keys
+  and sections cannot be renamed yet.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
   show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings

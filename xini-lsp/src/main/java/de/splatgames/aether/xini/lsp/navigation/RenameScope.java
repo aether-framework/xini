@@ -101,6 +101,12 @@ final class RenameScope {
     private final String newName;
 
     /**
+     * The file that the target cannot leave, or {@code null} when other files can use it.
+     */
+    @Nullable
+    private final ResourceId only;
+
+    /**
      * The roots of the searched loads, the requesting document first.
      */
     @NotNull
@@ -145,20 +151,22 @@ final class RenameScope {
     /**
      * Creates an empty scope.
      *
-     * @param context the context of the request
+     * @param own the load of the requesting document
      * @param target the renamed target
      * @param oldName the normalized name that the target has
      * @param newName the name that it gets
      * @param spent tells whether the time for the search is over
      */
-    private RenameScope(@NotNull final FeatureContext context, @NotNull final NameTarget target,
+    private RenameScope(@NotNull final NavigationLoad own, @NotNull final NameTarget target,
                         @NotNull final String oldName, @NotNull final String newName,
                         @NotNull final BooleanSupplier spent) {
-        this.context = context;
+        this.context = own.context();
         this.target = target;
         this.oldName = oldName;
         this.newName = newName;
-        this.behind = new InactiveIncludes(context, target, oldName, spent);
+        this.behind = new InactiveIncludes(this.context, target, oldName, own.moduleName(NameTarget.home(target)),
+                spent);
+        this.only = NameTarget.onlyFile(own, target);
     }
 
     /**
@@ -177,11 +185,10 @@ final class RenameScope {
     static RenameScope of(@NotNull final NavigationLoad own, @NotNull final NameTarget target,
                           @NotNull final ResourceId file, @NotNull final String oldName, @NotNull final String newName,
                           @NotNull final BooleanSupplier spent) {
-        final FeatureContext context = own.context();
-        final RenameScope scope = new RenameScope(context, target, oldName, newName, spent);
-        scope.roots.add(context.path());
+        final RenameScope scope = new RenameScope(own, target, oldName, newName, spent);
+        scope.roots.add(scope.context.path());
         scope.visit(own);
-        if (target.onlyFile() == null) {
+        if (scope.only == null) {
             for (final ResourceId home : NameTarget.declaringFiles(own, target, file)) {
                 scope.open(VfsPath.of(home));
                 scope.ask(home);
@@ -348,9 +355,9 @@ final class RenameScope {
                     .putIfAbsent(place.range().packed(), place);
             this.ask(place.file());
         }
-        this.obstacles.addAll(NameScan.in(load, this.target, this.oldName, this.newName));
+        this.obstacles.addAll(NameScan.in(load, this.target, this.oldName, this.newName, this.only));
         // a name that cannot leave its file means nothing in another one
-        if (this.target.onlyFile() == null && !this.behind.collect(load, this.obstacles)) {
+        if (this.only == null && !this.behind.collect(load, this.obstacles)) {
             this.refusal = RenameRefusal.of(INCOMPLETE);
         }
     }
