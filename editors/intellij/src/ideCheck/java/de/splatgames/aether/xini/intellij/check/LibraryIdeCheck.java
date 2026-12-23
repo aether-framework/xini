@@ -274,7 +274,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     /**
      * Factor for every time limit of the check, 1 on the machine of a developer and more on a slow or shared one.
      */
-    private static final int PATIENCE = Integer.getInteger("xini.check.patience", 1);
+    static final int PATIENCE = Integer.getInteger("xini.check.patience", 1);
 
     /**
      * Number of expectations that did not hold.
@@ -1594,7 +1594,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return whether it held in time
      * @throws Exception if the condition fails
      */
-    private static boolean await(final int seconds, @NotNull final Callable<Boolean> condition) throws Exception {
+    static boolean await(final int seconds, @NotNull final Callable<Boolean> condition) throws Exception {
         final long end = System.nanoTime() + seconds * 1_000_000_000L;
         while (System.nanoTime() < end) {
             if (condition.call()) {

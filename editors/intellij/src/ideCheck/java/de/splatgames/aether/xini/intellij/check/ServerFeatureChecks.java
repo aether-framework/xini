@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.intellij.check;
 
+import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.hint.ParameterInfoControllerBase;
 import com.intellij.codeInsight.hint.ParameterInfoListener;
 import com.intellij.codeInsight.lookup.LookupElement;
@@ -30,7 +31,10 @@ import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
+import com.intellij.openapi.editor.Caret;
+import com.intellij.openapi.editor.CaretState;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.actionSystem.TypedAction;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
@@ -48,7 +52,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * Checks completion, signature help and the ways to another file while a user types.
  *
- * <p>In all texts of the checks, {@code |} is the caret.
+ * <p>In all texts of the checks, {@code |} is a caret.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -84,7 +88,8 @@ final class ServerFeatureChecks {
      */
     @NotNull
     private static final String KEYS = "#xini 1.1\n#scripts allow\nport = 1\nopen calc = ${ 1 }\n"
-            + "[db]\nhost = 'a'\nhouse = 2\n";
+            + "[db]\nhost = 'a'\nhouse = 2\n[names]\nmax-size = 1\nmax-speed = 2\ngröße = 3\n'a.b' = 4\n"
+            + "[names.log-file]\n[über-uns]\n";
 
     /**
      * Text of the module.
@@ -139,6 +144,8 @@ final class ServerFeatureChecks {
         this.checkData();
         this.checkPaths();
         this.checkScripts();
+        this.checkNewNames();
+        this.checkInsertions();
         this.checkNoList(library);
         this.checkSignatureHelp();
         this.checkWays();
@@ -230,6 +237,135 @@ final class ServerFeatureChecks {
         this.type(broken, "gr");
         this.run(broken, "CodeCompletion");
         this.expectText(broken, "typing goes on below an open bracket", HEAD + "b = [1, 2\na = ${ gr| }\n");
+    }
+
+    /**
+     * Accepts items at the start, in the middle and at the end of names, with both keys and with one and two carets.
+     *
+     * <p>The server has no list directly in front of a name in a script, so nothing can be accepted there.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkInsertions() throws Exception {
+        final String names = HEAD + "[names]\n";
+        final String paths = "#xini 1.1\n";
+        final String own = HEAD + "script {\n    fn größer() -> int { 1 }\n}\n";
+        final String used = HEAD + "\nscript {\n    use world::grow;\n}\n";
+        final List<Insertion> insertions = List.of(
+                new Insertion(paths, "#include 'pa|/keys.xini'", "parts/", paths, "#include 'parts/|keys.xini'",
+                        "#include 'parts/|keys.xini'"),
+                new Insertion(paths, "#include 'pa|rts/keys.xini'", "parts/", paths,
+                        "#include 'parts/|rts/keys.xini'", "#include 'parts/|keys.xini'"),
+                new Insertion(HEAD + "[db]\n", "hos|t-na = 3", "host", HEAD + "[db]\n", "host|t-na = 3",
+                        "host| = 3"),
+                new Insertion(HEAD, "a = ${ gr| }", "grow(${0})", used, "a = ${ grow(|) }", "a = ${ grow(|) }"),
+                new Insertion(names, "|size = 3", "max-size", names, "max-size|size = 3", "max-size| = 3"),
+                new Insertion(names, "max-s|iz-x = 3", "max-size", names, "max-size|iz-x = 3", "max-size| = 3"),
+                new Insertion(names, "max-s| = 3", "max-size", names, "max-size| = 3", "max-size| = 3"),
+                new Insertion(names, "grö|ße-alt = 3", "größe", names, "größe|ße-alt = 3", "größe| = 3"),
+                new Insertion(names, "|ab-c = 3", "\"a.b\"", names, "\"a.b\"|ab-c = 3", "\"a.b\"| = 3"),
+                new Insertion(HEAD, "names.ma|x-old = 3", "max-size", HEAD, "names.max-size|x-old = 3",
+                        "names.max-size| = 3"),
+                new Insertion(HEAD, "po|x-old.max = 3", "port", HEAD, "port|x-old.max = 3", "port|.max = 3"),
+                new Insertion(HEAD, "[|db-x]", "names", HEAD, "[names|db-x]", "[names|]"),
+                new Insertion(HEAD, "[na|m-old.x]", "names", HEAD, "[names|m-old.x]", "[names|.x]"),
+                new Insertion(HEAD, "[names.l|og old]", "log-file", HEAD, "[names.log-file|og old]",
+                        "[names.log-file|]"),
+                new Insertion(HEAD, "[über-u|n]", "über-uns", HEAD, "[über-uns|n]", "[über-uns|]"),
+                new Insertion(HEAD, "[names|] ; note", "names", HEAD, "[names|] ; note", "[names|] ; note"),
+                new Insertion(HEAD, "a: in|teger = 1", "int", HEAD, "a: int|teger = 1", "a: int| = 1"),
+                new Insertion(HEAD, "a: |int = 1", "string", HEAD, "a: string|int = 1", "a: string| = 1"),
+                new Insertion(HEAD, "a: bool = tr|ue", "true", HEAD, "a: bool = true|ue", "a: bool = true|"),
+                new Insertion("", "#inc|lude 'a'", "#include?", "", "#include?|lude 'a'", "#include?| 'a'"),
+                new Insertion(paths, "#include '|/keys.xini'", "parts/", paths, "#include 'parts/|keys.xini'",
+                        "#include 'parts/|keys.xini'"),
+                new Insertion(paths, "#include 'pa|x-y.z/keys.xini'", "parts/", paths,
+                        "#include 'parts/|x-y.z/keys.xini'", "#include 'parts/|keys.xini'"),
+                new Insertion(paths, "#include 'parts/de|/keys.xini'", "deep/", paths,
+                        "#include 'parts/deep/|keys.xini'", "#include 'parts/deep/|keys.xini'"),
+                new Insertion(paths, "#include 'parts/k|ey-old.xini'", "keys.xini", paths,
+                        "#include 'parts/keys.xini|ey-old.xini'", "#include 'parts/keys.xini|'"),
+                new Insertion(own, "a = ${ grö|ß + 1 }", "größer()", own, "a = ${ größer()|ß + 1 }",
+                        "a = ${ größer()| + 1 }"),
+                new Insertion(HEAD, "a = ${ gr|ow-1 }", "grow(${0})", used, "a = ${ grow(|)ow-1 }",
+                        "a = ${ grow(|)-1 }"),
+                new Insertion(HEAD, "a = ${ gro| }", "grow(${0})", used, "a = ${ grow(|) }",
+                        "a = ${ grow(|) }"),
+                new Insertion(HEAD, "a = ${ \"x\".ch|ar }", "char_at(${0})", HEAD, "a = ${ \"x\".char_at(|)ar }",
+                        "a = ${ \"x\".char_at(|) }"));
+        final CodeInsightSettings settings = CodeInsightSettings.getInstance();
+        final boolean single = settings.AUTOCOMPLETE_ON_CODE_COMPLETION;
+        settings.AUTOCOMPLETE_ON_CODE_COMPLETION = false;
+        final long start = System.nanoTime();
+        try {
+            for (final Insertion insertion : insertions) {
+                for (final int carets : new int[] {1, 2}) {
+                    this.insert(insertion, ENTER, carets, insertion.entered());
+                    this.insert(insertion, TAB, carets, insertion.tabbed());
+                }
+            }
+        } finally {
+            settings.AUTOCOMPLETE_ON_CODE_COMPLETION = single;
+        }
+        final long seconds = (System.nanoTime() - start) / 1_000_000_000L;
+        LibraryIdeCheck.say(insertions.size() * 4 + " insertions took " + seconds + " s");
+    }
+
+    /**
+     * Calls the list, accepts one item and compares the whole text.
+     *
+     * @param insertion the item and its place
+     * @param key action that accepts
+     * @param carets how often the line stands in the file, each time with a caret
+     * @param line line with the item
+     * @throws Exception if the IDE cannot answer
+     */
+    private void insert(@NotNull final Insertion insertion, @NotNull final String key, final int carets,
+                        @NotNull final String line) throws Exception {
+        final String place = insertion.line() + " with " + key + " at " + carets;
+        final Editor editor = this.open(insertion.head() + (insertion.line() + "\n").repeat(carets));
+        final boolean[] chosen = {false};
+        final List<String> found = new ArrayList<>();
+        // The server may still read the file, so the list is called until it has the item.
+        LibraryIdeCheck.await(5 * LibraryIdeCheck.PATIENCE, () -> {
+            this.run(editor, "CodeCompletion");
+            found.clear();
+            found.addAll(items(editor));
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                final LookupImpl list = (LookupImpl) LookupManager.getActiveLookup(editor);
+                if (list != null) {
+                    list.getItems().stream().filter(item -> insertion.item().equals(item.getLookupString()))
+                            .findFirst().ifPresent(item -> {
+                                list.setCurrentItem(item);
+                                chosen[0] = true;
+                            });
+                }
+            });
+            return chosen[0];
+        });
+        this.check.expect("the list has " + insertion.item() + " in " + place, chosen[0], found);
+        if (chosen[0]) {
+            this.run(editor, key);
+            final String shown = shown(editor);
+            this.check.expect("the item is written in " + place,
+                    shown.equals(insertion.accepted() + (line + "\n").repeat(carets)), shown);
+        }
+    }
+
+    /**
+     * Checks that a new key can be typed while the list shows a longer one.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkNewNames() throws Exception {
+        for (final String typed : List.of("ho = 1", "ho=1", "ho: int = 1", "ho.st = 1")) {
+            final Editor editor = this.open(HEAD + "[db]\n|\n");
+            this.run(editor, "CodeCompletion");
+            if (this.expectList(editor, "a key before " + typed, List.of("host", "house"))) {
+                this.type(editor, typed);
+                this.expectText(editor, "the typed key stays in " + typed, HEAD + "[db]\n" + typed + "|\n");
+            }
+        }
     }
 
     /**
@@ -426,7 +562,12 @@ final class ServerFeatureChecks {
         final Editor editor = LibraryIdeCheck.openText(this.project, this.folder.resolve(name), text);
         ApplicationManager.getApplication().invokeAndWait(() -> {
             WriteCommandAction.runWriteCommandAction(this.project, () -> editor.getDocument().setText(text));
-            editor.getCaretModel().moveToOffset(marked.indexOf('|'));
+            final List<CaretState> carets = new ArrayList<>();
+            for (int at = marked.indexOf('|'); at >= 0; at = marked.indexOf('|', at + 1)) {
+                final LogicalPosition caret = editor.offsetToLogicalPosition(at - carets.size());
+                carets.add(new CaretState(caret, caret, caret));
+            }
+            editor.getCaretModel().setCaretsAndSelections(carets);
             UIUtil.markAsShowing(editor.getContentComponent(), true);
         });
         return editor;
@@ -491,16 +632,36 @@ final class ServerFeatureChecks {
     }
 
     /**
-     * Returns the text of an editor with its caret.
+     * Returns the text of an editor with its carets.
      *
      * @param editor the editor
      * @return the text
      */
     @NotNull
     private static String shown(@NotNull final Editor editor) {
-        final String[] shown = new String[1];
-        ApplicationManager.getApplication().invokeAndWait(() -> shown[0] = new StringBuilder(
-                editor.getDocument().getText()).insert(editor.getCaretModel().getOffset(), '|').toString());
-        return shown[0];
+        final StringBuilder shown = new StringBuilder();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            shown.append(editor.getDocument().getText());
+            for (final Caret caret : editor.getCaretModel().getAllCarets().reversed()) {
+                shown.insert(caret.getOffset(), '|');
+            }
+        });
+        return shown.toString();
+    }
+
+    /**
+     * An item to accept in a line, and the text after it.
+     *
+     * @param head text above the line
+     * @param line the line with its caret
+     * @param item text the item inserts
+     * @param accepted text above the line after the item was accepted
+     * @param entered the line after Enter
+     * @param tabbed the line after Tab
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Insertion(@NotNull String head, @NotNull String line, @NotNull String item,
+                             @NotNull String accepted, @NotNull String entered, @NotNull String tabbed) {
     }
 }

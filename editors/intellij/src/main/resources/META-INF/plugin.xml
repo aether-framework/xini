@@ -34,8 +34,6 @@
     <projectListeners>
         <listener class="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"
                   topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
-        <listener class="de.splatgames.aether.xini.intellij.typing.XiniFolderCompletion"
-                  topic="com.intellij.codeInsight.lookup.LookupManagerListener"/>
     </projectListeners>
     <extensions defaultExtensionNs="com.intellij">
         <fileType name="XINI"
@@ -96,5 +94,9 @@
         <typedHandler implementation="de.splatgames.aether.xini.intellij.typing.XiniBracketHandler"/>
         <backspaceHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
         <copyPastePreProcessor implementation="de.splatgames.aether.xini.intellij.typing.XiniPasteHandler"/>
+        <completion.contributor language="XINI" order="first"
+                implementationClass="de.splatgames.aether.xini.intellij.typing.XiniItemInsertion"/>
+        <lookup.charFilter implementation="de.splatgames.aether.xini.intellij.typing.XiniAcceptingCharacters"
+                           order="first"/>
     </extensions>
 </idea-plugin>

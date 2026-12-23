@@ -111,7 +111,8 @@
             line, and Enter in a <code>///</code> comment continues it.</p>
         <p>The completion list opens by itself while you type: at a key or section, behind <code>.</code> and
             <code>::</code>, in the path of an <code>#include</code> and in scripts. Enter inserts a suggestion and keeps
-            the text behind the caret, and Tab replaces that text. A suggestion can write more than its name, such as
+            the text behind the caret, and Tab replaces the rest of the name, also behind a hyphen. A space or
+            <code>=</code> accepts nothing, so a new key stays as you type it. A suggestion can write more than its name, such as
             <code>override</code>, the parentheses of a function or a missing <code>use</code> line, and one Undo takes
             all of it back.</p>
         <p>Inside the parentheses of a call, the IDE shows the parameters and marks the current one. Press

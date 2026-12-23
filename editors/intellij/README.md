@@ -137,8 +137,9 @@ to declaration, find usages, the occurrences of the name under the caret, comple
 whole-file or selection reformatting. The server does not provide rename or code actions.
 
 The plugin adds little to completion and the parameters of a call: the platform asks the server and shows its answer.
-`XiniFolderCompletion` opens the list again after a folder was accepted in an include path, because the platform does so
-only after a typed slash. `XiniGotoSuper` leads from an overriding key to the overridden one, like *Go to super* in
+The platform ignores where the server's edit ends, and it writes the further edits, such as a `use` line, once for each
+caret. `XiniItemInsertion` corrects both when a suggestion is accepted, and opens the list again after a folder in an
+include path. `XiniAcceptingCharacters` keeps a space and `=` from accepting a suggestion. `XiniGotoSuper` leads from an overriding key to the overridden one, like *Go to super* in
 Java. The plugin turns the server's document links off: *Go to definition* opens the same files, and the platform can
 lose the colours of a file when it draws links as well.
 

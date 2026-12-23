@@ -158,6 +158,8 @@ class PluginDescriptorTest {
             "typedHandler, implementation, typing.XiniBracketHandler",
             "backspaceHandlerDelegate, implementation, typing.XiniBackspaceHandler",
             "copyPastePreProcessor, implementation, typing.XiniPasteHandler",
+            "completion.contributor, implementationClass, typing.XiniItemInsertion",
+            "lookup.charFilter, implementation, typing.XiniAcceptingCharacters",
             "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
     @DisplayName("the extensions name their classes")
     void extensions(final String tag, final String attribute, final String type) throws Exception {
@@ -184,7 +186,7 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("the project listens for XINI files that arrive and for accepted folders")
+    @DisplayName("the project listens for XINI files that arrive")
     void listeners() throws Exception {
         final NodeList listeners = plugin.getElementsByTagName("listener");
         final List<String> found = new ArrayList<>();
@@ -196,9 +198,7 @@ class PluginDescriptorTest {
         }
 
         assertEquals(List.of("com.intellij.openapi.vfs.newvfs.BulkFileListener "
-                        + "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival",
-                "com.intellij.codeInsight.lookup.LookupManagerListener "
-                        + "de.splatgames.aether.xini.intellij.typing.XiniFolderCompletion"), found);
+                        + "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"), found);
     }
 
     @Test
@@ -206,7 +206,7 @@ class PluginDescriptorTest {
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
                 "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
-                "lang.quoteHandler", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
+                "lang.quoteHandler", "completion.contributor", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }
         assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());
