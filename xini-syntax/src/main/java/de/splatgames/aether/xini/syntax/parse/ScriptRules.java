@@ -126,9 +126,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 } finally {
                     this.blocks.restoreContext(saved);
                 }
-            } else if (this.context.kind() == XiniKind.L_BRACE
-                    && this.context.closer(this.parser().currentIndex()) >= 0) {
-                closed = this.context.closedAfterRepair(this.parser().currentIndex());
+            } else if (this.context.braceAt() != -1) {
+                closed = this.context.closedAfterRepair(this.context.braceAt());
                 final int saved = this.blocks.enterBody(true);
                 try {
                     this.blocks.scopedBlockLike();
@@ -502,8 +501,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
         }
         final int saved = this.blocks.enterBody(true);
         try {
-            if (this.context.kind() == XiniKind.L_BRACE
-                    && this.context.closer(this.parser().currentIndex()) >= 0) {
+            if (this.context.braceAt() != -1) {
                 this.blocks.scopedBlockLike();
             } else if (this.context.kind() == XiniKind.EQUALS) {
                 this.bump();
@@ -533,8 +531,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
             this.genericParameters();
         }
-        if (this.context.kind() != XiniKind.L_BRACE
-                || this.context.closer(this.parser().currentIndex()) < 0) {
+        if (this.context.braceAt() == -1) {
             this.context.expected("`{`", this.noBody(name, "tuple structs are not supported; declare named fields"));
             this.skipItem();
             return this.complete(declaration, XiniKind.STRUCT_DECL);
@@ -557,15 +554,14 @@ final class ScriptRules extends ParserBase<XiniKind> {
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
             this.typeParameters();
         }
-        if (this.context.kind() != XiniKind.L_BRACE
-                || this.context.closer(this.parser().currentIndex()) < 0) {
+        if (this.context.braceAt() == -1) {
             this.context.expected("`{`", this.noBody(name, null));
             this.skipItem();
             return this.complete(declaration, XiniKind.ENUM_DECL);
         }
-        final int opener = this.parser().currentIndex();
+        final int opener = this.context.braceAt();
         final int closer = this.context.closer(opener);
-        this.bump();
+        this.context.openBrace(opener);
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
         while (!this.context.atBound()) {
@@ -678,14 +674,13 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.consumeUntil(brace);
             this.complete(error, XiniKind.ERROR);
         }
-        if (this.context.kind() != XiniKind.L_BRACE
-                || this.context.closer(this.parser().currentIndex()) < 0) {
+        if (this.context.braceAt() == -1) {
             this.context.expected("`{`", null);
             this.skipItem();
             return this.complete(declaration, XiniKind.IMPL_DECL);
         }
-        final int opener = this.parser().currentIndex();
-        this.bump();
+        final int opener = this.context.braceAt();
+        this.context.openBrace(opener);
         final int previous = this.context.narrow(this.context.closer(opener));
         final int start = this.parser().currentIndex();
         while (!this.context.atBound()) {
@@ -967,9 +962,9 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Parses one matched named-field list.
      */
     private void fieldList() {
-        final int opener = this.parser().currentIndex();
+        final int opener = this.context.braceAt();
         final int closer = this.context.closer(opener);
-        this.bump();
+        this.context.openBrace(opener);
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
         while (!this.context.atBound()) {
@@ -1021,8 +1016,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
         if (this.context.kind() == XiniKind.L_PAREN
                 && this.context.closer(this.parser().currentIndex()) >= 0) {
             this.typeList(XiniKind.R_PAREN);
-        } else if (this.context.kind() == XiniKind.L_BRACE
-                && this.context.closer(this.parser().currentIndex()) >= 0) {
+        } else if (this.context.braceAt() != -1) {
             this.fieldList();
         }
         if (this.context.kind() == XiniKind.EQUALS) {

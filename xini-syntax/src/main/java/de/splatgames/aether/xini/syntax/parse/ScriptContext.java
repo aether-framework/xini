@@ -343,6 +343,59 @@ final class ScriptContext {
     }
 
     /**
+     * Returns the opening brace at the cursor, or the number of the block that begins there without one.
+     *
+     * @return raw token index or number that the other methods accept as an opener, or {@code -1} when no block with
+     *         an end begins at the cursor
+     */
+    int braceAt() {
+        return this.atBound() && this.kind() != XiniKind.EOF ? -1 : this.braceAt(this.parser.currentIndex());
+    }
+
+    /**
+     * Returns the opening brace at a token, or the number of the block that begins there without one.
+     *
+     * @param rawIndex raw token index
+     * @return raw token index or number that the other methods accept as an opener, or {@code -1} when no block with
+     *         an end begins there
+     */
+    int braceAt(final int rawIndex) {
+        final int unopened = this.brackets().opener(rawIndex);
+        if (unopened != -1) {
+            return this.closer(unopened) < this.bound ? unopened : -1;
+        }
+        return this.kindAt(rawIndex) == XiniKind.L_BRACE && this.closer(rawIndex) >= 0 ? rawIndex : -1;
+    }
+
+    /**
+     * Goes behind the opening brace of a block, or reports that it is missing.
+     *
+     * @param opener result of {@link #braceAt()}
+     */
+    void openBrace(final int opener) {
+        if (opener >= 0) {
+            this.parser.bump();
+            return;
+        }
+        final int before = this.before();
+        final Span last = this.line.span(before);
+        this.expected("`{`", "the block that ends with `}` begins here", TextFixes.likely("Add the missing `{`",
+                TextEdit.insert(last.unit(), last.end(), " {")));
+    }
+
+    /**
+     * Reports the first block without an opening brace, for a script that is not read.
+     */
+    void reportUnopened() {
+        final int opener = this.brackets().firstUnopened();
+        if (opener == -1) {
+            return;
+        }
+        final int before = this.before(~opener);
+        this.missing(before, "`{`", "the block that ends with `}` begins here", null);
+    }
+
+    /**
      * Returns the closing brace of the region when it stands inside the region.
      *
      * @return raw token index, or {@code -1}

@@ -260,7 +260,8 @@ final class MissingCloser {
             return false;
         }
         if (closes(cx, unrecovered)) {
-            cx.replace(new XiniMode.Script(frame.region(), frame.depth(), frame.indent(), true));
+            cx.replace(new XiniMode.Script(frame.region(), frame.depth(), frame.indent(), true,
+                    frame.resumed()));
             return false;
         }
         return true;
@@ -379,7 +380,7 @@ final class MissingCloser {
             return false;
         }
         int last = this.lineEnd(start);
-        while (last > start && isBlank(this.text.charAt(last - 1))) {
+        while (last > start && XiniRules.isBlank(this.text.charAt(last - 1))) {
             last--;
         }
         if (this.text.charAt(last - 1) == ';') {
@@ -390,7 +391,7 @@ final class MissingCloser {
         }
         // a key may have the name of a word that begins or continues an expression
         int behind = start + word.length();
-        while (behind < last && isBlank(this.text.charAt(behind))) {
+        while (behind < last && XiniRules.isBlank(this.text.charAt(behind))) {
             behind++;
         }
         return behind < last && "=:.".indexOf(this.text.charAt(behind)) >= 0;
@@ -471,7 +472,7 @@ final class MissingCloser {
                 continue;
             }
             final char before = this.text.charAt(index - 1);
-            final boolean spaced = isBlank(before) || before == '\n' || before == '\r' || before == '=';
+            final boolean spaced = XiniRules.isBlank(before) || before == '\n' || before == '\r' || before == '=';
             if (spaced && (current == '#' || current == ';' && (!this.script || depth == 0
                     && this.isNote(index, this.lineEnd(index)))
                     || this.script && this.text.startsWith("//", index))) {
@@ -497,7 +498,7 @@ final class MissingCloser {
                     return Shape.OTHER;
                 }
             }
-            if (!isBlank(current)) {
+            if (!XiniRules.isBlank(current)) {
                 last = index;
             }
             index++;
@@ -634,7 +635,7 @@ final class MissingCloser {
      */
     private int afterBlanks(final int start, final int stop) {
         int index = start;
-        while (index < stop && isBlank(this.text.charAt(index))) {
+        while (index < stop && XiniRules.isBlank(this.text.charAt(index))) {
             index++;
         }
         return index;
@@ -674,15 +675,5 @@ final class MissingCloser {
      */
     private int unit(final int offset) {
         return offset < this.end ? this.text.charAt(offset) : -1;
-    }
-
-    /**
-     * Tests a blank inside a line.
-     *
-     * @param character character to test
-     * @return whether it is a space or a tab
-     */
-    private static boolean isBlank(final char character) {
-        return character == ' ' || character == '\t';
     }
 }
