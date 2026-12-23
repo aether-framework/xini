@@ -301,7 +301,7 @@ samples/howto-override-before.xini	sample	xini-examples/src/test/resources/examp
 samples/howto-override-defaults.xini	sample	xini-examples/src/test/resources/examples/howto/override/config/defaults.xini	1	5	16
 samples/howto-override-export.json	sample	xini-examples/src/test/resources/examples/howto/override/server.json	1	6	21
 samples/howto-override-final-defaults.xini	sample	xini-examples/src/test/resources/examples/howto/override/final/config/defaults.xini	1	5	22
-samples/howto-override-final-error.txt	sample	xini-examples/src/test/resources/examples/howto/override/final/error.txt	1	8	68
+samples/howto-override-final-error.txt	sample	xini-examples/src/test/resources/examples/howto/override/final/error.txt	1	10	68
 samples/howto-override-final-local.xini	sample	xini-examples/src/test/resources/examples/howto/override/final/config/local.xini	1	5	51
 samples/howto-override-local.xini	sample	xini-examples/src/test/resources/examples/howto/override/config/local.xini	1	5	52
 samples/howto-override-server.xini	sample	xini-examples/src/test/resources/examples/howto/override/config/server.xini	1	4	85

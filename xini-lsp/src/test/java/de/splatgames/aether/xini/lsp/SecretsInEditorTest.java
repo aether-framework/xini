@@ -166,6 +166,20 @@ final class SecretsInEditorTest {
         assertThat(titles(text.replace("§", "secret "))).isEqualTo(open);
     }
 
+    @Test
+    @DisplayName("each unknown modifier is asked about and has its change, beside a secret and another syntax error")
+    void unknownModifiers() {
+        final String text = "#xini 1\nsecret a = 1\nsecrte b = 2\nread-olny c = 3\nd: [int] = [1\n";
+
+        assertThat(messages(text))
+                .anySatisfy(message -> assertThat(message).contains("secrte", "did you mean `secret`?"))
+                .anySatisfy(message -> assertThat(message).contains("read-olny", "did you mean `read-only`?"));
+        try (LspTestClient client = start(text)) {
+            assertThat(Json.write(actions(client, text))).contains("\"newText\":\"secret\"",
+                    "\"newText\":\"read-only\"");
+        }
+    }
+
     /**
      * Opens a document and returns the titles of its quick fixes.
      *

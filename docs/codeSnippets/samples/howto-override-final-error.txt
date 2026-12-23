@@ -3,6 +3,8 @@ error[XINI1600]: `server.host` is not open for overriding
   |
 5 | host = "127.0.0.1"
   | ^^^^
+  |
+  | = help: `server.host` is `final` in config/defaults.xini
 
 error: aborting due to 1 previous error
 for more information about this error, try `xini --explain XINI1600`

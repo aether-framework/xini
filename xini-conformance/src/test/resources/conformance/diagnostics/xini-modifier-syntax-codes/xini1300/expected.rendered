@@ -1,2 +1,3 @@
 mem:/input.xini:2:1: error[XINI1300]: unknown modifier
+mem:/input.xini:2:1: help: a line is `key = value`; only modifiers such as `read-only`, `override` or `secret` stand before a key or section
 note: some messages are shortened, because this file may contain a secret; the editor shows them in full

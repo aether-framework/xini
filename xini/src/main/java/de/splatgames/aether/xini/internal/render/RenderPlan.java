@@ -142,20 +142,28 @@ public final class RenderPlan {
     private final boolean hidesEnd;
 
     /**
+     * Whether a summary may name the modifier that a misspelled word means.
+     */
+    private final boolean namesModifiers;
+
+    /**
      * Stores one validated rendering strategy.
      *
      * @param mode selected mode
      * @param real real source lineage
      * @param renderMap masked human-render lineage or {@code null}
      * @param hidesEnd whether the plan masks because a secret is written, and so reports no span length
+     * @param namesModifiers whether a summary may name the modifier that a misspelled word means
      * @throws NullPointerException if {@code mode} or {@code real} is {@code null}
      */
     private RenderPlan(@NotNull final Mode mode, @NotNull final SourceMap real,
-                       @Nullable final SourceMap renderMap, final boolean hidesEnd) {
+                       @Nullable final SourceMap renderMap, final boolean hidesEnd,
+                       final boolean namesModifiers) {
         this.mode = Objects.requireNonNull(mode, "mode");
         this.real = Objects.requireNonNull(real, "real");
         this.renderMap = renderMap;
         this.hidesEnd = hidesEnd;
+        this.namesModifiers = namesModifiers;
     }
 
     /**
@@ -167,7 +175,7 @@ public final class RenderPlan {
      */
     @NotNull
     public static RenderPlan human(@NotNull final SourceMap sources) {
-        return new RenderPlan(Mode.HUMAN, Objects.requireNonNull(sources, "sources"), sources, false);
+        return new RenderPlan(Mode.HUMAN, Objects.requireNonNull(sources, "sources"), sources, false, false);
     }
 
     /**
@@ -179,7 +187,7 @@ public final class RenderPlan {
      */
     @NotNull
     public static RenderPlan shortPlan(@NotNull final SourceMap sources) {
-        return new RenderPlan(Mode.SHORT, Objects.requireNonNull(sources, "sources"), null, false);
+        return new RenderPlan(Mode.SHORT, Objects.requireNonNull(sources, "sources"), null, false, false);
     }
 
     /**
@@ -208,16 +216,17 @@ public final class RenderPlan {
         final SourceMap real = graph.sources();
         final List<XiniDocument> documents = graph.documents();
         if (SecretSummaries.summarise(graph, diagnostics, cancellation)) {
-            return new RenderPlan(Mode.SUMMARY, real, null, true);
+            return new RenderPlan(Mode.SUMMARY, real, null, true,
+                    SecretSummaries.namesModifiers(graph, diagnostics, cancellation));
         }
         if (!SecretSummaries.writtenSecret(graph, diagnostics, cancellation)) {
-            return new RenderPlan(Mode.HUMAN, real, real, false);
+            return new RenderPlan(Mode.HUMAN, real, real, false, false);
         }
         if (SecretSummaries.matchesSecretModifier(diagnostics)) {
-            return new RenderPlan(Mode.SHORT, real, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, true, false);
         }
         if (documents.size() > 1) {
-            return new RenderPlan(Mode.SHORT, real, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, true, false);
         }
         final Map<SourceId, XiniDocument> byUnit = new HashMap<>(documents.size());
         for (final XiniDocument document : documents) {
@@ -229,12 +238,12 @@ public final class RenderPlan {
             cancellation.checkCancelled();
             final XiniDocument document = byUnit.get(unit.id());
             if (document == null || unit.resource() == null) {
-                return new RenderPlan(Mode.SHORT, real, null, true);
+                return new RenderPlan(Mode.SHORT, real, null, true, false);
             }
             final FileEntries entries = evaluator.get(XiniModelQueries.FILE_ENTRIES,
                     new FileKey(key, unit.resource()));
             if (!entries.maskedRangesComplete()) {
-                return new RenderPlan(Mode.SHORT, real, null, true);
+                return new RenderPlan(Mode.SHORT, real, null, true, false);
             }
             ranges.put(unit.id(), WrittenLiterals.merge(WrittenLiterals.merge(entries.maskedRanges(),
                     writtenLiterals(evaluator, key, document, unit, cancellation)),
@@ -242,7 +251,7 @@ public final class RenderPlan {
             seen.add(unit.id());
         }
         if (seen.size() != documents.size()) {
-            return new RenderPlan(Mode.SHORT, real, null, true);
+            return new RenderPlan(Mode.SHORT, real, null, true, false);
         }
         return maskedSecretPlan(real, ranges, cancellation);
     }
@@ -331,8 +340,8 @@ public final class RenderPlan {
         cancellation.checkCancelled();
         final SourceMap masked = RenderMaps.replay(real, ranges, cancellation);
         cancellation.checkCancelled();
-        return masked == null ? new RenderPlan(Mode.SHORT, real, null, true)
-                : new RenderPlan(Mode.HUMAN, real, masked, false);
+        return masked == null ? new RenderPlan(Mode.SHORT, real, null, true, false)
+                : new RenderPlan(Mode.HUMAN, real, masked, false, false);
     }
 
     /**
@@ -499,7 +508,7 @@ public final class RenderPlan {
         final DiagnosticCode code = publicCode(sourceCode);
         final String frameworkCode = sourceCode != null && sourceCode.space() != XiniCodeSpace.SPACE
                 ? sourceCode.id() : null;
-        final Diagnostic shown = this.mode == Mode.SUMMARY ? SecretSummaries.summary(source, code)
+        final Diagnostic shown = this.mode == Mode.SUMMARY ? SecretSummaries.summary(source, code, this.namesModifiers)
                 : flatten(source, code, frameworkCode);
         final Span anchor = shown.anchorSpan();
         final String file;

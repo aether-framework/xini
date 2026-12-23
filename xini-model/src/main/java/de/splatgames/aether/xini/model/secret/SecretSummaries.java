@@ -22,21 +22,30 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.kind.KindSet;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
+import de.splatgames.aether.xini.syntax.diagnostic.ModifierHelp;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.text.Normalizer;
 import java.util.BitSet;
@@ -52,8 +61,9 @@ import java.util.Set;
  * fragment quoted by a lexer error, the literal of a script or the path a script derives a value from can all carry
  * secret text into a message. So a load that writes a secret and fails shows no message and no source line of its
  * own: every diagnostic that has a position is reduced to the summary of its code, its labels lose their messages and
- * it has no notes. The library facade renders a failed load with it, and so does the command line, which uses the
- * facade. The language server does not: the file is open in the editor, so it publishes every message in full.
+ * it has no notes; only an unknown modifier has a help, whose text is fixed. The library facade renders a failed load
+ * with it, and so does the command line, which uses the facade. The language server does not: the file is open in the
+ * editor, so it publishes every message in full.
  *
  * <p>A load fails when its diagnostics hold an error, or when one of them is the warning copy of a problem in a
  * branch not taken: that copy quotes the original message, and a malformed secret entry can leave its would-be value
@@ -112,6 +122,12 @@ public final class SecretSummaries {
      * configuration files and no plausible misspelling.
      */
     private static final Set<String> ORDINARY = Set.of("secure", "secured", "socket");
+
+    /**
+     * The kinds of a value after a key.
+     */
+    private static final KindSet VALUES = XiniKind.KINDS.setOf(XiniKind.PLAIN_VALUE, XiniKind.STRING_VALUE,
+            XiniKind.LIST_VALUE, XiniKind.MAP_VALUE, XiniKind.COMPUTED_VALUE, XiniKind.VALUE_CONTINUATION);
 
     /**
      * Prevents construction of the utility class.
@@ -180,6 +196,112 @@ public final class SecretSummaries {
             }
         }
         return false;
+    }
+
+    /**
+     * Returns whether a shortened report of a load may name the modifier that a misspelled word means.
+     *
+     * <p>It may only when the structure of every file is certain: each file was parsed, and the parser reports nothing
+     * but unknown modifiers that all have the question for a near one. No file may write {@code secret} or a word close
+     * to it outside a value, and no text in a value may run over several lines. The answer depends on the structure of
+     * the files and on the words before the keys, never on what a value says.
+     *
+     * @param graph source graph of the load, complete or failed
+     * @param diagnostics diagnostics of the load
+     * @param cancellation cooperative cancellation token
+     * @return whether every unknown modifier of the load may be named
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    public static boolean namesModifiers(@NotNull final XiniSourceGraph graph,
+                                         @NotNull final DiagnosticList diagnostics,
+                                         @NotNull final Cancellation cancellation) {
+        if (writtenSecret(graph, diagnostics, cancellation)) {
+            return false;
+        }
+        for (final Diagnostic diagnostic : diagnostics) {
+            if (XiniSyntaxCodes.RESERVED_ANNOTATION.equals(diagnostic.code())
+                    || diagnostic.code() instanceof XiniScriptSyntaxCodes && diagnostic.severity() == Severity.ERROR
+                    || XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.equals(diagnostic.code()) && !hasQuestion(diagnostic)) {
+                return false;
+            }
+        }
+        final Set<SourceId> parsed = new HashSet<>();
+        for (final XiniDocument document : graph.documents()) {
+            cancellation.checkCancelled();
+            parsed.add(document.unit().id());
+            for (final Diagnostic diagnostic : document.diagnostics()) {
+                if (!XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.equals(diagnostic.code()) || !hasQuestion(diagnostic)) {
+                    return false;
+                }
+            }
+            final String text = textBesideValues(document, cancellation);
+            if (text == null || mentionsSecret(text, cancellation)) {
+                return false;
+            }
+        }
+        for (final SourceUnit unit : graph.sources().units()) {
+            if (!parsed.contains(unit.id())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns whether a diagnostic asks for one modifier.
+     *
+     * @param diagnostic diagnostic of an unknown modifier
+     * @return whether one of its helps is the question for a near modifier
+     * @since 0.2.0
+     */
+    private static boolean hasQuestion(@NotNull final Diagnostic diagnostic) {
+        for (final Note note : diagnostic.notes()) {
+            if (note.kind() == NoteKind.HELP && ModifierHelp.isQuestion(note.message().toPlainString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the text of a file with a space in place of each value.
+     *
+     * @param document parsed file
+     * @param cancellation cooperative cancellation token
+     * @return the text, or {@code null} when a string or a comment inside a value runs over several lines
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @Nullable
+    private static String textBesideValues(@NotNull final XiniDocument document,
+                                           @NotNull final Cancellation cancellation) {
+        final String text = document.unit().text().asString();
+        final StringBuilder beside = new StringBuilder(text.length());
+        int end = 0;
+        int count = 0;
+        for (final SyntaxNode node : document.syntax().root().descendants()) {
+            if (++count % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            final Span span = node.span();
+            if (span.start() < end || !VALUES.contains(node.kind())) {
+                continue;
+            }
+            for (final SyntaxToken token : node.descendantTokens()) {
+                if (++count % POLL_INTERVAL == 0) {
+                    cancellation.checkCancelled();
+                }
+                if ((!token.kind().isTrivia() || token.kind() == XiniKind.BLOCK_COMMENT.kind())
+                        && token.text().indexOf('\n') >= 0) {
+                    return null;
+                }
+            }
+            beside.append(text, end, span.start()).append(' ');
+            end = span.end();
+        }
+        return beside.append(text, end, text.length()).toString();
     }
 
     /**
@@ -431,7 +553,8 @@ public final class SecretSummaries {
      *
      * <p>A diagnostic with a position gets the summary of {@code code} as its message; one without a position keeps
      * its message, which then speaks of the load as a whole. Labels keep their spans and styles without messages,
-     * tags and severity are kept, and notes, suggestions, trace and payload are dropped.
+     * tags and severity are kept, and notes, suggestions, trace and payload are dropped. An unknown modifier gets the
+     * fixed help about the shape of a line, which is the same for every word.
      *
      * @param source diagnostic to reduce
      * @param code code the summary is shown under
@@ -439,8 +562,24 @@ public final class SecretSummaries {
      * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
-    @SuppressWarnings("CheckReturnValue")
     public static Diagnostic summary(@NotNull final Diagnostic source, @NotNull final DiagnosticCode code) {
+        return summary(source, code, false);
+    }
+
+    /**
+     * Rebuilds one diagnostic in summary form, as {@link #summary(Diagnostic, DiagnosticCode)} does.
+     *
+     * @param source diagnostic to reduce
+     * @param code code the summary is shown under
+     * @param named whether the question for a near modifier is kept, as {@link #namesModifiers} decides
+     * @return the summary diagnostic
+     * @throws NullPointerException if a reference argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @SuppressWarnings("CheckReturnValue")
+    public static Diagnostic summary(@NotNull final Diagnostic source, @NotNull final DiagnosticCode code,
+                                     final boolean named) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(code, "code");
         final Message message = source.anchorSpan() == null
@@ -451,6 +590,16 @@ public final class SecretSummaries {
         }
         for (final DiagnosticTag tag : source.tags()) {
             builder.tag(tag);
+        }
+        if (XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.equals(code)) {
+            String help = ModifierHelp.LINE_SHAPE;
+            for (final Note note : source.notes()) {
+                final String text = note.message().toPlainString();
+                if (named && note.kind() == NoteKind.HELP && ModifierHelp.isQuestion(text)) {
+                    help = text;
+                }
+            }
+            builder.help(help);
         }
         return builder.build().withSeverity(source.severity());
     }

@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.model.internal.entry;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
@@ -37,6 +38,7 @@ import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.entry.TypeAnnotationView;
 import de.splatgames.aether.xini.syntax.view.entry.TypeReferenceView;
@@ -49,11 +51,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -90,6 +92,11 @@ public final class TypeAnnotations {
     @NotNull
     private static final List<String> LIBRARY_TYPES =
             Stream.concat(XiniType.builtInNames().stream(), Stream.of("List", "Map")).distinct().toList();
+
+    /**
+     * Longest type that a help writes out.
+     */
+    private static final int MAX_HELP_TYPE = 60;
 
     /**
      * Prevents construction of the stateless translator.
@@ -147,7 +154,7 @@ public final class TypeAnnotations {
                 }
                 final String expected = arityExpectation(view, meaning);
                 if (expected != null) {
-                    reportArity(view, meaning, expected, listed -> unqualified(listed, minor, names), diagnostics);
+                    reportArity(root, view, meaning, expected, minor, names, diagnostics);
                     return new Reading(typeSpan, null, 1);
                 }
                 stack.addLast(new ReadFrame(view, meaning));
@@ -353,16 +360,18 @@ public final class TypeAnnotations {
     /**
      * Reports wrong type arguments, and says how to reach the built-in type that a type of the file hides.
      *
-     * @param view syntactic reference
+     * @param root whole type of the annotation
+     * @param view syntactic reference in it with the wrong arguments
      * @param meaning meaning of its name
      * @param expected expected form text
-     * @param meanings finds what a name without a module means in the file
+     * @param minor minor version of the language that the file uses
+     * @param names names of the file
      * @param diagnostics active collector
      */
     @SuppressWarnings("CheckReturnValue")
-    private static void reportArity(@NotNull final TypeReferenceView view,
+    private static void reportArity(@NotNull final TypeReferenceView root, @NotNull final TypeReferenceView view,
                                     @NotNull final AnnotationNames.Meaning meaning, @NotNull final String expected,
-                                    @NotNull final Function<String, AnnotationNames.Meaning> meanings,
+                                    final int minor, @NotNull final Supplier<AnnotationNames> names,
                                     @NotNull final Diagnostics diagnostics) {
         final SyntaxToken token = Objects.requireNonNull(view.nameToken(), "nameToken");
         final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeSyntaxCodes.MALFORMED_TYPE,
@@ -374,15 +383,162 @@ public final class TypeAnnotations {
                     .help("write `" + AnnotationNames.PRELUDE + "::" + name + "` for the built-in type")
                     .suggest(TextFixes.likely("Change to `" + AnnotationNames.PRELUDE + "::" + name + "`",
                             TextEdit.replace(token.span(), AnnotationNames.PRELUDE + "::" + name)));
-        } else if (view.qualifier().isEmpty()) {
-            final String meant = "list".equalsIgnoreCase(name) && view.arguments().size() == 1 ? "List"
-                    : "map".equalsIgnoreCase(name) && view.arguments().size() == 2 ? "Map" : name;
-            if (!meant.equals(name) && AnnotationNames.PRELUDE.equals(meanings.apply(meant).module())) {
-                builder.suggest(TextFixes.certain("Change to `" + meant + "`",
-                        TextEdit.replace(token.span(), meant)));
+        } else {
+            final String type = collectionType(view);
+            if (type != null && resolves(root, minor < RANKED_SINCE ? AnnotationNames.NONE : names.get())) {
+                builder.help("a " + (type.startsWith("List") ? "list" : "map") + " type is written `" + type + "`")
+                        .suggest(spelling(view, type));
+                diagnostics.emit(builder.build());
+                return;
+            }
+            final String meant = view.qualifier().isEmpty() ? collectionName(name) : null;
+            if (meant != null && !meant.equals(name) && view.arguments().size() == ("List".equals(meant) ? 1 : 2)
+                    && AnnotationNames.PRELUDE.equals(unqualified(meant, minor, names).module())) {
+                final TextEdit edit = TextEdit.replace(token.span(), meant);
+                final String title = "Change to `" + meant + "`";
+                builder.suggest(meant.equalsIgnoreCase(name) ? TextFixes.certain(title, edit)
+                        : TextFixes.likely(title, edit));
             }
         }
         diagnostics.emit(builder.build());
+    }
+
+    /**
+     * Writes a list or map type as the language spells it.
+     *
+     * <p>Only a name that means a list or a map in another spelling counts, and only with the number of type arguments
+     * that the type takes. The same names inside the arguments are written right as well.
+     *
+     * @param view reference with type arguments
+     * @return the type without a trailing question mark, or {@code null} when the name means something else or the text
+     *         is too long for a help
+     * @since 0.2.0
+     */
+    @Nullable
+    private static String collectionType(@NotNull final TypeReferenceView view) {
+        final String constructor = collectionName(Objects.requireNonNull(view.nameToken(), "nameToken").text());
+        if (constructor == null || !view.qualifier().isEmpty()
+                || view.arguments().size() != ("List".equals(constructor) ? 1 : 2)) {
+            return null;
+        }
+        final StringBuilder text = new StringBuilder();
+        String name = null;
+        int depth = 0;
+        for (final SyntaxToken token : view.syntax().descendantTokens()) {
+            if (token.kind().isTrivia()) {
+                continue;
+            }
+            if (name != null) {
+                final String spelled = token.kind() == XiniKind.LT.kind() ? collectionName(name) : null;
+                text.append(spelled == null ? name : spelled);
+                name = null;
+            }
+            if (token.kind() == XiniKind.IDENT.kind()) {
+                name = token.text();
+            } else {
+                text.append(token.text()).append(token.kind() == XiniKind.COMMA.kind() ? " " : "");
+            }
+            if (token.kind() == XiniKind.LT.kind()) {
+                depth++;
+            } else if (token.kind() == XiniKind.GT.kind() && --depth == 0) {
+                break;
+            }
+            if (text.length() > MAX_HELP_TYPE) {
+                return null;
+            }
+        }
+        return text.length() > MAX_HELP_TYPE ? null : text.toString();
+    }
+
+    /**
+     * Builds the change that spells each list and map in a type as the language does.
+     *
+     * @param view type whose own name is spelled wrong
+     * @param type the type as the change leaves it
+     * @return the change, which is certain when only the case of the letters is wrong
+     * @since 0.2.0
+     */
+    @NotNull
+    private static Suggestion spelling(@NotNull final TypeReferenceView view, @NotNull final String type) {
+        final List<TextEdit> edits = new ArrayList<>();
+        final ArrayDeque<TypeReferenceView> open = new ArrayDeque<>();
+        open.add(view);
+        boolean certain = true;
+        String only = type;
+        while (!open.isEmpty()) {
+            final TypeReferenceView current = open.removeFirst();
+            final SyntaxToken token = Objects.requireNonNull(current.nameToken(), "nameToken");
+            final String meant = current.hasArguments() ? collectionName(token.text()) : null;
+            if (meant != null && !meant.equals(token.text())) {
+                edits.add(TextEdit.replace(token.span(), meant));
+                certain &= meant.equalsIgnoreCase(token.text());
+                only = edits.size() == 1 ? meant : type;
+            }
+            open.addAll(current.arguments());
+        }
+        final String title = "Change to `" + only + "`";
+        return certain ? TextFixes.certain(title, edits.toArray(TextEdit[]::new))
+                : TextFixes.likely(title, edits.toArray(TextEdit[]::new));
+    }
+
+    /**
+     * Returns whether a type is accepted once its lists and maps are spelled as the language does.
+     *
+     * <p>Only the built-in types count as known. Whether a type of the file is accepted depends on more than its name,
+     * such as whether the scripts of the file run.
+     *
+     * @param root whole type of an annotation
+     * @param names names that the file declares or imports
+     * @return whether each name is a built-in type, each list and map has its arguments, each key of a map is a string,
+     *         and nothing is optional twice
+     * @since 0.2.0
+     */
+    private static boolean resolves(@NotNull final TypeReferenceView root, @NotNull final AnnotationNames names) {
+        final ArrayDeque<TypeReferenceView> open = new ArrayDeque<>();
+        open.add(root);
+        while (!open.isEmpty()) {
+            final TypeReferenceView current = open.removeLast();
+            final String name = current.name();
+            if (name == null || !current.qualifier().isEmpty() || current.optionalMarks() > 1) {
+                return false;
+            }
+            if (!current.hasArguments()) {
+                if (XiniType.builtIn(name) == null) {
+                    return false;
+                }
+                continue;
+            }
+            final String constructor = collectionName(name);
+            final List<TypeReferenceView> arguments = current.arguments();
+            if (constructor == null || names.find(constructor) != null
+                    || arguments.size() != ("List".equals(constructor) ? 1 : 2)) {
+                return false;
+            }
+            if (arguments.size() == 2) {
+                final TypeReferenceView key = arguments.getFirst();
+                if (!"string".equals(key.name()) || key.optionalMarks() > 0) {
+                    return false;
+                }
+            }
+            open.addAll(arguments);
+        }
+        return true;
+    }
+
+    /**
+     * Returns the built-in type constructor that a name of other languages means.
+     *
+     * @param name name as written
+     * @return {@code List} or {@code Map}, or {@code null} when the name means neither
+     * @since 0.2.0
+     */
+    @Nullable
+    private static String collectionName(@NotNull final String name) {
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "list", "array" -> "List";
+            case "map" -> "Map";
+            default -> null;
+        };
     }
 
     /**

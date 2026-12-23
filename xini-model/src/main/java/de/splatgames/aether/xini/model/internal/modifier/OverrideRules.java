@@ -158,7 +158,8 @@ public final class OverrideRules {
                 if (closed != null && reports < remaining) {
                     final ResourceId lowerResource = OverrideReports.resource(context.graph(), closed.rank());
                     if (OverrideReports.notOpen(diagnostics, upper.representative(), upperResource,
-                            closed.representative(), lowerResource, context.graph())) {
+                            closed.representative(), lowerResource, context.graph(), obstacles.closedLayers() == 1,
+                            written(upper, XiniModifier.OVERRIDE))) {
                         reports++;
                     }
                 }
@@ -247,9 +248,10 @@ public final class OverrideRules {
                                       @NotNull final Cancellation cancellation) {
         if (standing.size() == 1
                 && standing.getFirst().representative().effectiveModifiers().contains(XiniModifier.FINAL)) {
-            return new Obstacles(standing.getFirst(), null, null, false);
+            return new Obstacles(standing.getFirst(), 1, null, null, false);
         }
         Layer closed = null;
+        int closedLayers = 0;
         Layer targeted = null;
         Layer scriptBelow = null;
         boolean needsOverride = false;
@@ -262,6 +264,7 @@ public final class OverrideRules {
             final ModifierSet lowerModifiers = lower.representative().effectiveModifiers();
             final boolean lowerScript = lower.form().isScript();
             if (lowerModifiers.contains(XiniModifier.FINAL)) {
+                closedLayers++;
                 if (closed == null) {
                     closed = lower;
                 }
@@ -280,6 +283,7 @@ public final class OverrideRules {
             }
             if (lowerScript || (lower.form() == Form.DECLARATION && upperScript)
                     || (lower.form() == Form.DATA && upperScript)) {
+                closedLayers++;
                 if (closed == null) {
                     closed = lower;
                 }
@@ -289,21 +293,22 @@ public final class OverrideRules {
                 }
             }
         }
-        return new Obstacles(closed, targeted, scriptBelow, needsOverride);
+        return new Obstacles(closed, closedLayers, targeted, scriptBelow, needsOverride);
     }
 
     /**
      * What keeps a definition from overriding the definitions below it.
      *
      * @param closed the first definition that does not let itself be overridden, or {@code null}
+     * @param closedLayers number of definitions that do not let themselves be overridden
      * @param targeted the first definition whose {@code open} does not permit the upper file, or {@code null}
      * @param scriptBelow the last definition that made {@code override} necessary, or {@code null}
      * @param needsOverride whether the definition has to write {@code override} and does not
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    public record Obstacles(@Nullable Layer closed, @Nullable Layer targeted, @Nullable Layer scriptBelow,
-                            boolean needsOverride) {
+    public record Obstacles(@Nullable Layer closed, int closedLayers, @Nullable Layer targeted,
+                            @Nullable Layer scriptBelow, boolean needsOverride) {
     }
 
     /**

@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.ModifierHelp;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
@@ -37,7 +38,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.BitSet;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -73,13 +73,6 @@ final class ItemRules extends ParserBase<XiniKind> {
      * Structures every script body and accepts the declaration forms of library files.
      */
     static final int SCRIPTS_LIBRARY = 3;
-
-    /**
-     * Modifier spellings in deterministic suggestion order.
-     */
-    @NotNull
-    private static final List<String> MODIFIER_NAMES = List.of(
-            "read-only", "volatile", "secret", "final", "open", "override", "deprecated", "required", "local");
 
     /**
      * Words that begin a script item, which a line without a key is more likely to be than a value without {@code =}.
@@ -965,6 +958,101 @@ final class ItemRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Returns the help for a word before a key or section that is no modifier.
+     *
+     * <p>The question for a near modifier is asked only when the line loads with that modifier in place of the word:
+     * the word is the only one before one key, the arguments fit, and the value is there or missing as the modifier
+     * wants it. Otherwise the help is the shape of a line. The line is read once, up to its first {@code =}.
+     *
+     * <p>The question for {@code secret} is asked only together with the change to it. A shortened report never repeats
+     * that question.
+     *
+     * @param word word as written
+     * @param change modifier that the change of the diagnostic writes, or {@code null} for none
+     * @param wordIndex raw token index of the word
+     * @param arguments whether an argument list follows directly
+     * @return text of the help
+     * @since 0.2.0
+     */
+    @NotNull
+    private String modifierHelp(@NotNull final String word, @Nullable final String change, final int wordIndex,
+                                final boolean arguments) {
+        final String near = "secret".equals(change) ? change : ModifierHelp.nearest(word);
+        final String modifier = this.seenModifiers == 0 ? near : null;
+        if (modifier == null || (arguments ? !modifier.equals("deprecated") && !modifier.equals("open")
+                : modifier.equals("deprecated"))) {
+            return ModifierHelp.LINE_SHAPE;
+        }
+        int index = this.line.nextOnLine(wordIndex);
+        if (arguments) {
+            final int closing = this.argumentsEnd(index, modifier.equals("open"));
+            if (closing < 0) {
+                return ModifierHelp.LINE_SHAPE;
+            }
+            index = this.line.nextOnLine(closing);
+        }
+        final boolean valueless = modifier.equals("required");
+        if (index >= 0 && "[".equals(this.line.text(index))) {
+            return valueless ? ModifierHelp.LINE_SHAPE : ModifierHelp.question(modifier);
+        }
+        boolean name = false;
+        boolean typed = false;
+        for (; index >= 0; index = this.line.nextOnLine(index)) {
+            final XiniKind kind = this.line.kindAt(index);
+            if (kind == XiniKind.EQUALS) {
+                return valueless || !(name || typed) ? ModifierHelp.LINE_SHAPE : ModifierHelp.question(modifier);
+            }
+            if (typed) {
+                continue;
+            }
+            typed = name && kind == XiniKind.COLON;
+            final boolean segment = kind == XiniKind.KEY_TEXT || kind == XiniKind.STRING || kind == XiniKind.RAW_STRING;
+            if (name && segment) {
+                return ModifierHelp.LINE_SHAPE;
+            }
+            name = segment;
+        }
+        return valueless && typed ? ModifierHelp.question(modifier) : ModifierHelp.LINE_SHAPE;
+    }
+
+    /**
+     * Finds the end of an argument list that a modifier accepts.
+     *
+     * <p>{@code deprecated} takes one quoted message. {@code open} takes module names and quoted file names with commas
+     * between them. The rules are those of {@link #modifier(int)}; a quoted text must also have content, and one with
+     * an escape is left alone, because its content is checked after parsing.
+     *
+     * @param opening raw token index of the opening parenthesis
+     * @param targets whether the list is one of {@code open}
+     * @return raw token index of the closing parenthesis, or {@code -1} when the modifier refuses the list
+     * @since 0.2.0
+     */
+    private int argumentsEnd(final int opening, final boolean targets) {
+        int index = opening;
+        do {
+            index = this.line.nextOnLine(index);
+            final XiniKind kind = index < 0 ? null : this.line.kindAt(index);
+            if (kind == XiniKind.STRING || kind == XiniKind.RAW_STRING) {
+                final String text = this.line.text(index);
+                if (text.length() <= 2 || kind == XiniKind.STRING && text.indexOf('\\') >= 0) {
+                    return -1;
+                }
+            } else if (kind != XiniKind.KEY_TEXT || !targets) {
+                return -1;
+            }
+            index = this.line.nextOnLine(index);
+            while (kind == XiniKind.KEY_TEXT && index >= 0 && this.line.kindAt(index) == XiniKind.DOT) {
+                final int part = this.line.nextOnLine(index);
+                if (part < 0 || this.line.kindAt(part) != XiniKind.KEY_TEXT) {
+                    return -1;
+                }
+                index = this.line.nextOnLine(part);
+            }
+        } while (targets && index >= 0 && this.line.kindAt(index) == XiniKind.COMMA);
+        return index >= 0 && this.line.kindAt(index) == XiniKind.R_PAREN ? index : -1;
+    }
+
+    /**
      * Parses and remaps one contextual modifier with its optional argument list.
      *
      * <p>Recovery may consume malformed arguments only before {@code recoveryLimit}. Script-item recognition has
@@ -986,7 +1074,7 @@ final class ItemRules extends ParserBase<XiniKind> {
         if (keyword == null) {
             if (this.line.reportUnknownModifierOnce()) {
                 final String excerpt = this.line.excerpt(wordIndex, wordIndex);
-                final String suggestion = EditDistance.bestMatch(word, MODIFIER_NAMES);
+                final String suggestion = EditDistance.bestMatch(word, ModifierHelp.MODIFIERS);
                 final Diagnostic.Builder builder = Diagnostic.builder(XiniModifierSyntaxCodes.UNKNOWN_MODIFIER,
                                 XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.message(Arg.code("word", excerpt)))
                         .label(Label.primary(this.line.span(wordIndex)));
@@ -1003,7 +1091,8 @@ final class ItemRules extends ParserBase<XiniKind> {
                         && this.line.kindAt(next) == XiniKind.KEY_TEXT && this.line.text(next).equals("unit"));
                 final Diagnostic.Builder completed = word.equals("fn")
                         ? suggested.help("a function needs a parameter list: `fn name() = ...`")
-                        : unit ? suggested.help("a unit declaration needs a body: `unit Ticks { t = 1 }`") : suggested;
+                        : unit ? suggested.help("a unit declaration needs a body: `unit Ticks { t = 1 }`")
+                        : suggested.help(this.modifierHelp(word, suggestion, wordIndex, arguments));
                 this.line.report(completed.build());
             }
             this.bump();
