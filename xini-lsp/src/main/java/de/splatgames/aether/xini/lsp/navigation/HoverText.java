@@ -239,9 +239,9 @@ final class HoverText {
         }
         final StringBuilder result = new StringBuilder("unit ").append(site.unit().name()).append(" of ")
                 .append(declaration.name());
-        final BigInteger factor = site.unit().factor();
-        if (factor != null && base != null) {
-            result.append(" = ").append(factor).append(' ').append(base);
+        final String worth = worth(site.unit(), base);
+        if (worth != null) {
+            result.append(" = ").append(worth);
         }
         return cap(result);
     }
@@ -259,21 +259,50 @@ final class HoverText {
         Objects.requireNonNull(site, "site");
         final StringBuilder result = new StringBuilder("unit ").append(site.unit()).append(" of ")
                 .append(site.type().name());
-        final UnitLiterals literals = UnitLiterals.of(site.type());
-        final BigInteger factor = literals.factor(site.unit());
+        final String worth = worth(UnitLiterals.of(site.type()), site.unit());
+        if (worth != null) {
+            result.append(" = ").append(worth);
+        }
+        return cap(result);
+    }
+
+    /**
+     * Says what a unit of a built-in type is worth in the next smaller unit that divides it.
+     *
+     * @param literals the units of the type
+     * @param unit the name of the unit
+     * @return the text, such as {@code 60 s}, or {@code null} for the smallest and for an unknown unit
+     * @since 0.2.0
+     */
+    @Nullable
+    static String worth(@NotNull final UnitLiterals literals, @NotNull final String unit) {
+        final BigInteger factor = literals.factor(unit);
         if (factor == null) {
-            return cap(result);
+            return null;
         }
         for (final String smaller : literals.units()) {
             final BigInteger other = Objects.requireNonNull(literals.factor(smaller), "factor");
             if (other.compareTo(factor) < 0) {
                 final BigInteger[] parts = factor.divideAndRemainder(other);
                 if (parts[1].signum() == 0) {
-                    return cap(result.append(" = ").append(parts[0]).append(' ').append(smaller));
+                    return parts[0] + " " + smaller;
                 }
             }
         }
-        return cap(result);
+        return null;
+    }
+
+    /**
+     * Says what a unit of a quantity type is worth in base units.
+     *
+     * @param unit the unit entry
+     * @param base the base unit's name, or {@code null} when the type has none
+     * @return the text, such as {@code 20 t}, or {@code null} when it is not known
+     * @since 0.2.0
+     */
+    @Nullable
+    static String worth(@NotNull final QuantityDeclaration.UnitSite unit, @Nullable final String base) {
+        return unit.factor() == null || base == null ? null : unit.factor() + " " + base;
     }
 
     /**
@@ -373,11 +402,11 @@ final class HoverText {
      */
     @NotNull
     private static String factor(@NotNull final QuantityDeclaration.UnitSite unit, @Nullable final String base) {
-        final BigInteger factor = unit.factor();
-        if (factor == null || base == null && !BigInteger.ONE.equals(factor)) {
-            return "?";
+        if (BigInteger.ONE.equals(unit.factor())) {
+            return "1";
         }
-        return BigInteger.ONE.equals(factor) ? "1" : factor + " " + base;
+        final String worth = worth(unit, base);
+        return worth == null ? "?" : worth;
     }
 
     /**
@@ -387,7 +416,7 @@ final class HoverText {
      * @return the base unit's name, or {@code null} when no unit has factor one
      */
     @Nullable
-    private static String baseUnit(@NotNull final QuantityDeclaration declaration) {
+    static String baseUnit(@NotNull final QuantityDeclaration declaration) {
         for (final QuantityDeclaration.UnitSite unit : declaration.units()) {
             if (BigInteger.ONE.equals(unit.factor())) {
                 return unit.name();
@@ -585,8 +614,8 @@ final class HoverText {
      * @return the written annotation, else the classified kind; {@code null} for a secret, a script or a missing value
      */
     @Nullable
-    private static String type(@NotNull final Declaration declaration, @NotNull final String text,
-                               @NotNull final XiniLevel level) {
+    static String type(@NotNull final Declaration declaration, @NotNull final String text,
+                       @NotNull final XiniLevel level) {
         final Span annotation = declaration.typeSpan();
         if (annotation != null && annotation.unit().equals(declaration.keySpan().unit())
                 && annotation.end() <= text.length()) {

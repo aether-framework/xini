@@ -50,6 +50,7 @@ experimental public final class de.splatgames.aether.xini.model.condition.Active
     public method conditions(): java.util.List<ConditionResult>
     public method equals(@Nullable java.lang.Object): boolean
     public method excludes(int, int): boolean
+    public method excludesBranch(int, int): boolean
     public method hashCode(): int
     public method inactiveRanges(): java.util.List<de.splatgames.aether.nodes.source.text.TextRange>
     public method isActive(int): boolean
@@ -1056,6 +1057,23 @@ experimental public record de.splatgames.aether.xini.model.query.OpenPermit @Api
     public final method toString(): java.lang.String
     public method upper(): de.splatgames.aether.nodes.source.ResourceId
 
+experimental public enum de.splatgames.aether.xini.model.query.OverrideOutlook @ApiStatus.Experimental
+    constant ACCEPTED
+    constant NEEDS_OVERRIDE
+    constant REFUSED
+    public static method valueOf(java.lang.String): OverrideOutlook
+    public static method values(): OverrideOutlook[]
+
+experimental public record de.splatgames.aether.xini.model.query.OverrideProbe @ApiStatus.Experimental
+    component key
+    component written
+    public constructor(KeyRef, java.util.Set<de.splatgames.aether.xini.model.modifier.XiniModifier>)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method key(): KeyRef
+    public final method toString(): java.lang.String
+    public method written(): java.util.Set<de.splatgames.aether.xini.model.modifier.XiniModifier>
+
 experimental public final class de.splatgames.aether.xini.model.query.XiniModelQueries @ApiStatus.Experimental
     public static final field ACTIVE_ITEMS: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.condition.ActiveItems>
     public static final field ANNOTATION_NAMES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.type.AnnotationNames>
@@ -1070,6 +1088,7 @@ experimental public final class de.splatgames.aether.xini.model.query.XiniModelQ
     public static final field MODEL_CHECK: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, java.lang.Boolean>
     public static final field MODULE_TABLE: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.header.ModuleTable>
     public static final field OPEN_PERMITS: de.splatgames.aether.nodes.pipeline.query.QueryDef<OpenPermit, java.lang.Boolean>
+    public static final field OVERRIDE_OUTLOOK: de.splatgames.aether.nodes.pipeline.query.QueryDef<OverrideProbe, OverrideOutlook>
     public static final field QUANTITY_TYPES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.type.QuantityTypes>
     public static final field SCRIPT_MODE: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.header.EffectiveScriptMode>
     public static final field SNAPSHOT: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.XiniResolvedSnapshot>

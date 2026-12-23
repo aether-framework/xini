@@ -127,6 +127,7 @@ experimental public final class de.splatgames.aether.xini.script.ScriptSyntax @A
 
 experimental public final class de.splatgames.aether.xini.script.XiniScriptQueries @ApiStatus.Experimental
     public static final field AUDIT: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.audit.XiniAuditReport>
+    public static final field CARET_TYPES: de.splatgames.aether.nodes.pipeline.query.QueryDef<CaretKey, de.splatgames.aether.xini.script.check.CaretTypes> @ApiStatus.Internal
     public static final field CHECKED_KEY: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, CheckedScript>
     public static final field CONSTANT_BODY: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.check.CheckedBody>
     public static final field EXTERN_BINDINGS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.ExternBindings>
@@ -134,6 +135,7 @@ experimental public final class de.splatgames.aether.xini.script.XiniScriptQueri
     public static final field FUNCTION_BODY: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.hir.HirFunction>
     public static final field HOST_GRANTS: de.splatgames.aether.nodes.pipeline.query.InputDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.HostGrants>
     public static final field ITEM_READS: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.name.ReadSet>
+    public static final field KEY_CHOICES: de.splatgames.aether.nodes.pipeline.query.QueryDef<KeyPlace, java.util.List<KeyChoice>> @ApiStatus.Internal
     public static final field KEY_DEPENDENCIES: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, KeyDependencies>
     public static final field KEY_FACTS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.type.KeyFacts>
     public static final field KEY_READS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.name.ReadSet>
@@ -416,6 +418,7 @@ experimental public final class de.splatgames.aether.xini.script.check.CheckEnvi
     public method toString(): java.lang.String
     public method types(): de.splatgames.aether.xini.script.type.TypeTable
     public method withAllowances(java.util.function.BiPredicate<java.lang.String, de.splatgames.aether.nodes.source.Span>): CheckEnvironment
+    public method withCaret(CaretRecorder): CheckEnvironment @ApiStatus.Internal
     public method withConfiguration(ConfigurationFacts): CheckEnvironment
     public method withExterns(de.splatgames.aether.xini.script.type.ExternDeclarations): CheckEnvironment
     public method withMinor(int): CheckEnvironment
@@ -460,6 +463,7 @@ experimental public final class de.splatgames.aether.xini.script.check.TypeCheck
     public static final field MAX_DEPTH: int = 256
     public static final field MAX_DIAGNOSTICS: int = 4096
     public method checkBody(BodyKind, java.util.List<de.splatgames.aether.xini.syntax.view.script.statement.StmtView>, @Nullable de.splatgames.aether.xini.syntax.view.script.expression.ExprView, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.analysis.unify.Expectation<de.splatgames.aether.xini.script.type.CheckType>): CheckedBody
+    public method checkFirstFunction(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirFunction @ApiStatus.Internal
     public method checkFirstMethod(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirMethod @ApiStatus.Internal
     public method checkFunction(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirFunction
     public method checkKeyFunction(de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView, de.splatgames.aether.xini.script.type.CheckType, boolean): CheckedBody
@@ -1917,6 +1921,7 @@ experimental public enum de.splatgames.aether.xini.script.type.BuiltinSignature$
     constant U32
     constant STRING
     public method accepts(CheckType, TypeMembers): boolean
+    public method key(): java.lang.String
     public method phrase(): java.lang.String
     public static method valueOf(java.lang.String): BuiltinSignature$Bound
     public static method values(): BuiltinSignature$Bound[]

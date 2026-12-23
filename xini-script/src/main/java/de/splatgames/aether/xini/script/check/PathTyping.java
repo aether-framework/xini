@@ -570,6 +570,10 @@ final class PathTyping {
         }
         final Draft node = Draft.of(Draft.Kind.CALL, span, signature.result());
         node.item = item;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Item(item));
+        }
         return this.checker.arguments(node, item.name().text(), signature.parameterTypes(), arguments)
                 ? node : Draft.error(span);
     }
@@ -767,6 +771,10 @@ final class PathTyping {
         }
         final Draft node = Draft.of(Draft.Kind.CALL_METHOD, span, method.signature().result());
         node.method = new MethodRef(Objects.requireNonNull(target.item(), "item"), method.name());
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Method(target.item(), method.name()));
+        }
         return this.checker.arguments(node, text, method.signature().parameterTypes(), arguments) ? node
                 : Draft.error(span);
     }
@@ -795,13 +803,17 @@ final class PathTyping {
         final Draft node = Draft.of(Draft.Kind.VARIANT, span, CheckType.declared(item));
         node.item = item;
         node.index = target.variant();
+        final List<CheckType> fields = variant.fields().stream().map(TypeTable.Field::type).toList();
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Variant(item, variant.name()));
+        }
         // the record that holds a field value is one level of the tree
         if (!this.checker.enter(span)) {
             return Draft.error(span);
         }
         try {
-            if (!this.checker.arguments(node, text, variant.fields().stream().map(TypeTable.Field::type).toList(),
-                    arguments)) {
+            if (!this.checker.arguments(node, text, fields, arguments)) {
                 return Draft.error(span);
             }
         } finally {

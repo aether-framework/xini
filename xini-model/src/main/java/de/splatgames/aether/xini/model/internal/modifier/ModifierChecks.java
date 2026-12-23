@@ -327,6 +327,27 @@ public final class ModifierChecks {
     }
 
     /**
+     * Finds the modifier of one definition of a key that another definition of the same key excludes.
+     *
+     * <p>{@code read-only} and {@code volatile} exclude each other across the definitions of a key.
+     *
+     * @param written whether the definition in question has a modifier
+     * @param elsewhere whether another definition has it
+     * @return the excluded modifier of the definition in question, or {@code null} when none is
+     */
+    @Nullable
+    public static XiniModifier clashingAcrossDefinitions(@NotNull final Predicate<XiniModifier> written,
+                                                         @NotNull final Predicate<XiniModifier> elsewhere) {
+        if (written.test(XiniModifier.READ_ONLY) && elsewhere.test(XiniModifier.VOLATILE)) {
+            return XiniModifier.READ_ONLY;
+        }
+        if (written.test(XiniModifier.VOLATILE) && elsewhere.test(XiniModifier.READ_ONLY)) {
+            return XiniModifier.VOLATILE;
+        }
+        return null;
+    }
+
+    /**
      * Reports the one exclusive pair whose members are both protective across same-path definitions.
      *
      * <p>The scope retains protective modifiers only. Consequently, a definition condition such as {@code required}
@@ -343,18 +364,11 @@ public final class ModifierChecks {
                 && facts.written().contains(XiniModifier.VOLATILE))) {
             return 0;
         }
-        final XiniModifier own;
-        final XiniModifier other;
-        if (facts.written().contains(XiniModifier.READ_ONLY) && facts.samePath().contains(XiniModifier.VOLATILE)) {
-            own = XiniModifier.READ_ONLY;
-            other = XiniModifier.VOLATILE;
-        } else if (facts.written().contains(XiniModifier.VOLATILE)
-                && facts.samePath().contains(XiniModifier.READ_ONLY)) {
-            own = XiniModifier.VOLATILE;
-            other = XiniModifier.READ_ONLY;
-        } else {
+        final XiniModifier own = clashingAcrossDefinitions(facts.written()::contains, facts.samePath()::contains);
+        if (own == null) {
             return 0;
         }
+        final XiniModifier other = own == XiniModifier.READ_ONLY ? XiniModifier.VOLATILE : XiniModifier.READ_ONLY;
         final Span ownSite = Objects.requireNonNull(facts.written().site(own), "own site");
         final Span firstOwnSite = Objects.requireNonNull(facts.samePath().site(own), "same-path own site");
         final Span otherSite = Objects.requireNonNull(facts.samePath().site(other), "same-path other site");

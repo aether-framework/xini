@@ -12,6 +12,24 @@ change what is marked experimental; each such change is listed here with the ste
 
 🖊️ **Editors**
 
+- Completion suggests what may stand at the caret while you type: directives and the words after `#xini` and
+  `#scripts`, the symbols of a condition with their origin, modifiers, `true` and `false` for a `bool`, and types,
+  those of the file and its modules included. A header offers the sections, and a key line the keys that the included
+  files have in this section and your file does not set yet, with `override` where the language asks for it. Behind a
+  number stand the units of the key's type. The documentation of a type or key is shown beside the list.
+- Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
+  `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
+  locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
+  type stands at the top of its group. A function writes its parentheses. A public name of an included file that you have
+  not imported stands last and adds its `use` line. A number gets the units of the expected type.
+- While you write the arguments of a call in a script, the editor shows the signature of the function and marks the
+  parameter you are at: for your own functions and methods, those of a section, `extern fn`, closures, enum variants and
+  everything built in. The documentation of the function and of its parameters comes with it, and `max(1, ` already
+  shows `int` instead of `T`.
+- Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
+  are not saved yet included.
+- The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
+  and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.

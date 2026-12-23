@@ -181,6 +181,10 @@ final class BuiltinTyping {
         this.open(signature, variables);
         final Draft node = Draft.of(Draft.Kind.CALL_BUILTIN, span, CheckType.ERROR);
         node.builtin = signature;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature, variables));
+        }
         final boolean counted;
         if (!signature.typeParameters().isEmpty() && arguments.size() == signature.parameters().size()) {
             this.join(node, parameterTypes(signature, variables), arguments, expected);
@@ -399,7 +403,7 @@ final class BuiltinTyping {
      * @param receiver the receiver
      * @return {@code true} for a mutable local and the places inside it
      */
-    private boolean isChangeable(@NotNull final Draft receiver) {
+    boolean isChangeable(@NotNull final Draft receiver) {
         Draft root = receiver;
         while (root.kind == Draft.Kind.FIELD || root.kind == Draft.Kind.INDEX) {
             this.checker.step();
@@ -407,7 +411,7 @@ final class BuiltinTyping {
         }
         final LocalScopes.Binding local = root.kind != Draft.Kind.LOCAL || root.local == null ? null
                 : this.scopes.find(root.local.name());
-        return local != null && local.id().equals(root.local) && local.mutable() && !this.scopes.isCaptured(local);
+        return local != null && local.id().equals(root.local) && this.scopes.isAssignable(local);
     }
 
     /**
@@ -450,6 +454,10 @@ final class BuiltinTyping {
         final Draft node = Draft.of(signature.isMutating() ? Draft.Kind.UPDATE_BUILTIN : Draft.Kind.CALL_BUILTIN, span,
                 CheckType.ERROR);
         node.builtin = signature;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature, variables));
+        }
         for (final BuiltinSignature.TypeParameter parameter : signature.typeParameters()) {
             if (parameter.explicit()) {
                 node.typeArgument = argument;

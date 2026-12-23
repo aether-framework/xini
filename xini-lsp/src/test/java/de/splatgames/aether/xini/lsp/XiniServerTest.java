@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.lsp;
 
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.symbol.LspDocumentSymbolParams;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRangeParams;
@@ -77,6 +78,9 @@ final class XiniServerTest {
             assertThat(initialization.capabilities().has("semanticTokensProvider")).isTrue();
             assertThat(initialization.capabilities().has("documentLinkProvider")).isTrue();
             assertThat(initialization.capabilities().has("documentFormattingProvider")).isTrue();
+            assertThat(String.valueOf(initialization.capabilities().find("completionProvider")))
+                    .contains("\"resolveProvider\":true").contains("\"[\"", "\":\"", "\"/\"")
+                    .doesNotContain("\"#\"");
             assertThat(String.valueOf(initialization.capabilities().find("experimental")))
                     .isEqualTo("{\"xiniKeyOverrides\":true}");
             assertThat(serverInfo.name()).isEqualTo("xini-lsp");
@@ -111,6 +115,30 @@ final class XiniServerTest {
             final String iniUri = "file:///workspace/plain.ini";
             client.open(iniUri, "ini", "[plain]\nkey = value\n");
             assertThat(folding(client, iniUri)).isEqualTo("[{\"startLine\":0,\"endLine\":1}]");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    /**
+     * Completes in an unsaved file that includes another open file.
+     */
+    @Test
+    @DisplayName("server completes keys, sections and units with the names of an included file")
+    void serverCompletesWithTheNamesOfAnIncludedFile() {
+        try (LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(30))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open("file:///workspace/base.xini", "xini",
+                    "#xini 1\n[server.log]\nlevel = 'info'\nwait: duration = 5s\n");
+            client.open(URI, "xini",
+                    "#xini 1\n#include 'base.xini'\n[server.log]\nread-only le\nwait = 5m\n[server.]\n");
+
+            assertThat(completion(client, new LspPosition(3, 12))).contains("{\"label\":\"level\",\"kind\":10,"
+                    + "\"detail\":\"string in base.xini\",\"sortText\":\"00000\",\"textEdit\":{\"range\":{"
+                    + "\"start\":{\"line\":3,\"character\":10},\"end\":{\"line\":3,\"character\":12}},"
+                    + "\"newText\":\"level\"}").doesNotContain("\"label\":\"wait\"");
+            assertThat(completion(client, new LspPosition(4, 9)))
+                    .contains("{\"label\":\"min\",\"kind\":11,\"detail\":\"60 s\"");
+            assertThat(completion(client, new LspPosition(5, 8))).contains("\"label\":\"log\"");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -178,6 +206,19 @@ final class XiniServerTest {
     private static String libraryText(@NotNull final LspTestClient client, @NotNull final String uri) {
         return client.request("xini/libraryText",
                 LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier(uri))).toString();
+    }
+
+    /**
+     * Sends a completion request for the main document and renders its canonical protocol value.
+     *
+     * @param client initialized test client
+     * @param position the caret
+     * @return canonical JSON text
+     */
+    @NotNull
+    private static String completion(@NotNull final LspTestClient client, @NotNull final LspPosition position) {
+        return client.request("textDocument/completion", LspCompletionParams.CODEC.encode(
+                new LspCompletionParams(new LspTextDocumentIdentifier(URI), position, null, null))).toString();
     }
 
     /**

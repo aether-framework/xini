@@ -142,6 +142,7 @@ final class MemberTyping {
             return Draft.error(span);
         }
         final Draft receiver = this.checker.infer(receiverView);
+        this.receiver(span, receiver);
         if (isMalformed(view)) {
             this.inference.poison(receiver.type);
             return Draft.error(span);
@@ -365,6 +366,20 @@ final class MemberTyping {
         node.type = type.arguments().getLast();
     }
 
+    /**
+     * Notes the type of a receiver when the caret is behind it.
+     *
+     * @param span span of the field access or the method call
+     * @param value the value before the dot
+     * @since 0.2.0
+     */
+    private void receiver(@NotNull final Span span, @NotNull final Draft value) {
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.receiver(span, value.type, this.checker.builtins().isChangeable(value));
+        }
+    }
+
     // ---------------------------------------------------------------------------------------- method calls
 
     /**
@@ -386,6 +401,7 @@ final class MemberTyping {
         final SyntaxToken token = view.nameToken();
         final List<ExprView> arguments = view.arguments();
         final Draft receiver = receiverView == null ? Draft.error(span) : this.checker.infer(receiverView);
+        this.receiver(span, receiver);
         if (token == null) {
             this.checker.inferAll(arguments, 0);
             return Draft.error(span);
@@ -426,6 +442,10 @@ final class MemberTyping {
         final Draft node = Draft.with(Draft.Kind.CALL_METHOD, span, method.signature().result(), receiver);
         node.method = new MethodRef(owner, method.name());
         final List<CheckType> parameters = method.signature().parameterTypes();
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Method(owner, method.name()));
+        }
         return this.checker.arguments(node, name, parameters.subList(1, parameters.size()), arguments) ? node
                 : Draft.error(span);
     }
@@ -597,6 +617,7 @@ final class MemberTyping {
             final CheckType type = this.inference.known(current);
             final Draft step;
             if (link instanceof final FieldExprView field) {
+                this.receiver(span, current);
                 step = Draft.of(Draft.Kind.STEP_FIELD, span, CheckType.ERROR);
                 // after a local that is never set there is no part to name, and nothing to report
                 if (!isMalformed(field) && !type.hasError() && type.form() != CheckType.Form.NEVER) {

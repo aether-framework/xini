@@ -372,6 +372,16 @@ final class LocalScopes {
     }
 
     /**
+     * Reports whether an assignment at this point can change a binding.
+     *
+     * @param binding the binding
+     * @return {@code true} for a mutable binding that no closure captures
+     */
+    boolean isAssignable(@NotNull final Binding binding) {
+        return binding.mutable() && !this.isCaptured(binding);
+    }
+
+    /**
      * Reports whether a binding is declared outside of the innermost closure.
      *
      * @param binding the binding

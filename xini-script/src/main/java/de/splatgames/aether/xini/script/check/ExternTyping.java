@@ -126,15 +126,20 @@ final class ExternTyping {
             this.checker.inferAll(arguments, 0);
             return Draft.error(span);
         }
-        if (node.capability == CapabilityFunction.ENV_GET && arguments.size() == 1) {
-            return this.variable(node, arguments.getFirst());
-        }
+        final String path = CheckReports.bounded(module + "::" + name);
         final List<CheckType> parameters = node.capability != null
                 ? node.capability.parameterTypes()
                 : Objects.requireNonNull(this.signature(Objects.requireNonNull(node.item, "item")), "signature")
                         .parameterTypes();
-        return this.checker.arguments(node, CheckReports.bounded(module + "::" + name), parameters, arguments) ? node
-                : Draft.error(span);
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, node.capability != null ? new CaretTypes.Callee.Capability(node.capability)
+                    : new CaretTypes.Callee.Item(node.item));
+        }
+        if (node.capability == CapabilityFunction.ENV_GET && arguments.size() == 1) {
+            return this.variable(node, arguments.getFirst());
+        }
+        return this.checker.arguments(node, path, parameters, arguments) ? node : Draft.error(span);
     }
 
     /**

@@ -132,8 +132,8 @@ does not see that branch.
 | after a number in the value of a key of a quantity type | typing | the units of the key's declared type |
 | inside `${ }`, a `script { }` block, a `fn` body or a `check` | typing | locals, parameters, items, keywords of the expression grammar |
 | after `self.` or `root.` | `.` | key and section names along the path |
-| after `.` on a value in a script | `.` | fields of a struct value, then methods once XIP-0001 declares them |
-| after `::` | `:` | the members of a module, an enum or a quantity type |
+| after `.` on a value in a script | `.` | fields, then methods, of the type of the value |
+| after `::` | `:` | the members of a module or a type |
 
 Each row is specified in detail below.
 
@@ -208,18 +208,48 @@ and the server does not guess a type from the spelling. The same rule applies to
 
 #### Scripts
 
-In a script context the server offers, in this order: locals and parameters in scope, items of the file (`fn`,
-`const`, `struct`, `enum`, `type`, `extern fn`, `extern` capabilities), the names that `use` brought in, the built-in
-functions, and the keywords that may start an expression or a statement. A `mut fn` is offered only where the
-language allows a call of it.
+Inside a script the place of the caret decides what the server offers. A file that does not say `#scripts allow` gets
+nothing there, because nothing in its scripts is checked.
 
-After `self.` the server offers the keys and child sections of the enclosing section; after `root.` the root keys
-and top-level sections; after a further `.` the keys and sections below that path. Each key item shows its declared
-type. A `secret` key is offered with the detail `secret <type>` and nothing else: the script that reads it becomes
-`secret` itself, which the hover of the key already says.
+At a free place, where a value can start, the groups come in this order. Inside a group the items that fit the
+expected type come first, then the names in alphabetical order, upper and lower case mixed.
 
-After `.` on a struct value, the fields of the struct are offered with their types. After `::` on an enum, its
-variants; on a module path, the public items of the module; on a quantity type, its units.
+1. Locals and parameters in scope, the innermost and newest first.
+2. The values that the expected type lists: the variants of an enum, `Some()` and `None`, `Ok()` and `Err()`, `true` and
+   `false`.
+3. The items of the file, then the names that `use` brought in.
+4. The built-in functions and constructors.
+5. The keywords that can stand there. A place where a statement can start gets `let`, `for`, `while` and `loop` too,
+   `return` inside a function, and `break` and `continue` inside a loop.
+6. The functions of the host as `host::name()` and the declared capabilities, then the modules the file sees.
+7. The public items of these modules that the file does not import. Such an item adds its `use` line: behind the last
+   `use` before the caret, else at the start of a script block before the caret, else in a new block behind the
+   header. When the short name is taken, the item writes `module::name` and adds no import.
+
+A local hides an item of the same name, and an item hides a built-in function. In a file of version 1.1 the hidden
+function is offered as `xini.prelude::name`. A file of version 1.0 is not offered what version 1.1 added.
+
+A function writes its name and `()`, with the caret between them when it has parameters, and only its name when `(`
+already follows. Where `::` already follows, only names that a path can start with are offered. A `mut fn` is offered only where the language allows a call of it. On the left side of an assignment the
+server offers only what can be assigned.
+
+| Caret | Items |
+|---|---|
+| after `self.`, `super.`, `root.` or a longer path | the keys, then the sections below that path; a name that is no identifier or a reserved word gets quotes |
+| after `.` on a value | the fields in the order of their declaration, the methods of its `impl` blocks, then the built-in methods of its type; behind an integer the units of the file too. Only what can be called when `(` already follows |
+| after a number | the units of the type that the place expects; with a letter behind the number the units of the other quantity types of the file too |
+| after `::` on an enum or a struct | the variants in the order of their declaration, then the functions of its `impl` blocks without `self` |
+| after `::` on a built-in type | its constants |
+| after `::` on a quantity type | its units, `ZERO`, `MIN` and `MAX` |
+| after `::` on a module | its public items and its keys |
+| in the place of a type | the types that a key can have, `struct` and `enum` types included |
+| in a pattern | the variants of the matched type, those that no arm names yet first, and `_` |
+| in the braces of a struct literal or of a struct pattern | the fields that it does not name yet |
+| directly in a `script { }` block | the words that start an item |
+| in a `use` | the modules, then the public items of the written module |
+
+Nothing is offered where a new name is written, in comments and in text outside `\{ }`, and behind a value whose type
+the checker does not know. An item that is accepted never leads to an error about its own name.
 
 #### Signature help
 
