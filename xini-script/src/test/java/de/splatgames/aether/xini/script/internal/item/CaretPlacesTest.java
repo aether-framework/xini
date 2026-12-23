@@ -119,7 +119,11 @@ class CaretPlacesTest {
         "#xini 1\n#scripts allow\nv = 1¦2\n",
         "#xini 1\n#scripts allow\nscript {\nfn f() -> int { 1 }\n¦\nfn g() -> int { 2 }\n}\n",
         "#xini 1\n#scripts allow\nscript {\nfn f() -> int { 1 }\nfn f() -> int { ¦ }\n}\n",
-        "#xini 1\n#scripts allow\nscript {\nfn () -> int { ¦ }\n}\n"})
+        "#xini 1\n#scripts allow\nscript {\nfn () -> int { ¦ }\n}\n",
+        "#xini 1\n#scripts allow\nfn h(a: int, ¦) -> int = a\n",
+        "#xini 1\n#scripts allow\nfn h(¦) -> int = 1\n",
+        "#xini 1\n#scripts allow\nmut fn w(¦) { }\n",
+        "#xini 1\n#scripts allow\nscript {\nfn h(a: int, ¦) -> int { a }\n}\n"})
     @DisplayName("no answer outside a body and in an item that does not count")
     void nothing(@NotNull final String marked) {
         assertThat(file(marked)).isEqualTo(CaretTypes.NONE);

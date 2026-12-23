@@ -168,10 +168,9 @@ public final class KeyChecks {
         }
         final ReadSet reads = collect(context, definition, script, copy, diagnostics, budget);
         final Facts facts = facts(context, file.load(), reads);
-        script(definition, script.kind(), copy, context.get(KeyQueries.KEY_OUTLINE, definition),
+        return script(definition, script.kind(), copy, context.get(KeyQueries.KEY_OUTLINE, definition),
                 CheckEnvironments.forFile(context, file.load(), file.resource(), diagnostics, budget)
-                        .withConfiguration(facts).withCaret(recorder), facts, diagnostics);
-        return true;
+                        .withConfiguration(facts).withCaret(recorder), facts, diagnostics) != null;
     }
 
     /**
@@ -313,7 +312,9 @@ public final class KeyChecks {
                                           @NotNull final KeyFacts own, @NotNull final CheckEnvironment environment,
                                           @NotNull final Facts facts) {
         final FunctionBodyView body = FunctionBodyView.find(new FunctionItemView(node));
-        if (body == null || own.type().form() != CheckType.Form.FUNCTION) {
+        // only a copy with a caret in its parameter list can have another number of parameters than its type
+        if (body == null || own.type().form() != CheckType.Form.FUNCTION || own.type().arguments().size()
+                != (body.parameters() == null ? 0 : body.parameters().parameters().size()) + 1) {
             return null;
         }
         return new CheckedScript(definition, own.type(),

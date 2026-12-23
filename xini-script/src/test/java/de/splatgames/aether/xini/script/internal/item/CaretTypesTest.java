@@ -114,7 +114,19 @@ class CaretTypesTest {
             'v = ${ let p = P { x: 1, y: "" }; p.y.| }'~~'string / null / p:P / null'
             'v = ${ let xs = [1, 2]; xs.map(|e| e.ab¦) }'~~'int / null / e!:int xs:List<int> / Builtin#0'
             'v = ${ "a\\{root.a.n.|}" }'~~'int / null /  / null'
+            'v = ${ let a = 1; "x\\{a.|'~~'int / null / a:int / null'
+            'v = ${ let a = 1; "x\\{a.| }'~~'int / null / a:int / null'
+            'v = ${ let a = 1; "x\\{a.|^let k = 2; k }'~~'int / null / a:int / null'
             'v = ${ unknown.| }'~~'null / null /  / null'
+            'v = ${ let mut p = P { x: 1, y: "" }; p.|x = 2; 1 }'~~'P / null / p:P / null'
+            'v = ${ let mut p = P { x: 1, y: "" }; p.| = 2; 1 }'~~'P / null / p:P / null'
+            'v = ${ let mut p = P { x: 1, y: "" }; p.|x += 2; 1 }'~~'P / null / p:P / null'
+            'v = ${ let mut l = [P { x: 1, y: "" }]; l[0].|x = 2; 1 }'~~'P / null / l:List<P> / null'
+            'v = ${ let mut p = P { x: 1, y: "" }; (p).|x = 2; 1 }'~~'P / null / p:P / null'
+            'v = ${ let p = P { x: 1, y: "" }; p.|x = 2; 1 }'~~'P / null / p:P / null'
+            'v = ${ let xs = [1]; xs.map(|q| {^let z = q;^z.¦^}^}'~~'int / null / z:int q!:int xs:List<int> / Builtin#0'
+            'v = ${ add({ let z = 1; z.| }^}'~~'int / int / z:int / Item#0'
+            'v = ${ add(add({ let z = 1; z.| }^let k = 2; k }'~~'int / int / z:int / Item#0'
             """)
     @DisplayName("the value before the dot has its type")
     void receivers(@NotNull final String body, @NotNull final String expected) {
@@ -147,6 +159,12 @@ class CaretTypesTest {
             'check c = |'~~'null / null /  / null'
             'check c = { let x = 1; x.| }'~~'int / null / x:int / null'
             'mut fn w(n: int) { self.own = |; }'~~'null / int / n!:int / null'
+            'v = ${ let a = 1; let b: int = |^(a).abs() }'~~'null / int / a:int / null'
+            'v = ${ let a = 1; let b: int = |^[a].len() }'~~'null / int / a:int / null'
+            'v = ${ let a = 1; let b: int = |^{ a } }'~~'null / int / a:int / null'
+            'v = ${ let a = 1; let b: int = |^-a }'~~'null / int / a:int / null'
+            'v = ${ let a = 1; a |}'~~'null / null / a:int / null'
+            'v = ${ let mut x = 1; x |+= 12c; x }'~~'null / null / x:int / null'
             """)
     @DisplayName("every place in a body knows its locals and the type it asks for")
     void positions(@NotNull final String body, @NotNull final String expected) {
@@ -173,6 +191,12 @@ class CaretTypesTest {
             'v = ${ "abc".contains(| }'~~'null / string /  / Builtin#0'
             'v = ${ self.g(| }^fn g(n: int) -> int = n'~~'null / int /  / Value#0'
             'v = ${ add(1, (| }'~~'null / int /  / Item#1'
+            'v = ${ add(1 | }'~~'null / null /  / Item#0'
+            'v = ${ add(1, "a|'~~'null / int /  / Item#1'
+            'v = ${ add(1, "a| }'~~'null / int /  / Item#1'
+            'v = ${ add(1, "a|^let k = 2; k }'~~'null / int /  / Item#1'
+            'v = ${ add(1, "a\\"|^let k = 2; k }'~~'null / int /  / Item#1'
+            'v = ${ add(1, "\\{add(2, | }'~~'null / int /  / Item#1'
             """)
     @DisplayName("an unclosed call knows its callee and the argument")
     void calls(@NotNull final String body, @NotNull final String expected) {

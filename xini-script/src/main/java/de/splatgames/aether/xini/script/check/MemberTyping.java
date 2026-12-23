@@ -617,6 +617,7 @@ final class MemberTyping {
             final CheckType type = this.inference.known(current);
             final Draft step;
             if (link instanceof final FieldExprView field) {
+                this.receiver(span, current.type);
                 step = Draft.of(Draft.Kind.STEP_FIELD, span, CheckType.ERROR);
                 // after a local that is never set there is no part to name, and nothing to report
                 if (!isMalformed(field) && !type.hasError() && type.form() != CheckType.Form.NEVER) {
