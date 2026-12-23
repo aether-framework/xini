@@ -26,6 +26,7 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.impl.DocumentMarkupModel;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.LocalFileSystem;
@@ -131,13 +132,22 @@ final class OverrideChecks {
     /**
      * Checks that the icons go with the language server.
      *
-     * @param project project whose server is stopped
+     * @param project project whose server is started and stopped
      * @param directory directory of the project
      * @throws Exception if the IDE cannot answer
      */
     void checkWithoutServer(@NotNull final Project project, @NotNull final Path directory) throws Exception {
         final Editor app = LibraryIdeCheck.openEditor(project, LocalFileSystem.getInstance()
                 .refreshAndFindFileByNioFile(directory.resolve("config/over.xini")));
+        // Selecting the file has started the server again. Only an answer of that server takes the old icon away.
+        this.check.client(project);
+        final Document base = LibraryIdeCheck.read(() -> FileDocumentManager.getInstance().getDocument(
+                LocalFileSystem.getInstance().findFileByNioFile(directory.resolve("config/base.xini"))));
+        edit(project, base, "port = 1\n", "");
+        this.expectIcons(project, app, "a server that starts again takes the icon away", List.of());
+        edit(project, base, "[db]\n", "[db]\nport = 1\n");
+        this.expectIcons(project, app, "a server that starts again brings the icon back", List.of(MOVED));
+        this.check.stopServer(project);
         this.expectIcons(project, app, "there are no icons without the server", List.of());
     }
 
