@@ -37,7 +37,8 @@ final class AfterEditBenchmarkTest {
 
     @ParameterizedTest
     @CsvSource({"none, key", "none, type", "none, hover", "none, diagnostics", "block, key", "block, script",
-            "block, signature", "block, hover", "many, type", "many, script", "many, signature", "many, diagnostics"})
+            "block, signature", "block, hover", "many, type", "many, script", "many, signature", "many, diagnostics",
+            "block, hints", "many, hints"})
     @DisplayName("every request has an answer after each edit")
     void everyRequestAnswers(@NotNull final String scripts, @NotNull final String request) {
         final AfterEditBenchmark.Editor state = new AfterEditBenchmark.Editor();

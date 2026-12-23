@@ -34,6 +34,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
@@ -42,6 +43,7 @@ import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
@@ -52,6 +54,8 @@ import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -419,6 +423,54 @@ public final class ItemTexts {
             }
         }
         return found;
+    }
+
+    /**
+     * Finds the function in a section that a script names.
+     *
+     * @param load the load that read the script
+     * @param target the name of the function in the script
+     * @return the function that a call of the name runs, with the parts of its script, or {@code null} when the name
+     *         stands for no function in a section
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    public static FunctionItemView sectionFunction(@NotNull final XiniEditorLoad load,
+                                                   @NotNull final ConfigurationTarget.Key target) {
+        return sectionFunction(load, definingFile(load, target), target.path());
+    }
+
+    /**
+     * Returns the file whose definition of a key a script reads.
+     *
+     * @param load the load that read the script
+     * @param target the name of the key in the script
+     * @return the file that the name states, otherwise the one whose definition wins in the load
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static ResourceId definingFile(@NotNull final XiniEditorLoad load,
+                                          @NotNull final ConfigurationTarget.Key target) {
+        Objects.requireNonNull(load, "load");
+        final ResourceId named = Objects.requireNonNull(target, "target").definingFile();
+        return named != null ? named
+                : load.evaluator().get(XiniScriptQueries.KEY_TYPE, new KeyRef(load.key(), target.path())).file();
+    }
+
+    /**
+     * Returns the parameters that a function in a section declares.
+     *
+     * @param item the function, with the parts of its script
+     * @return the parameters in written order, empty when the declaration is not complete
+     * @throws NullPointerException if {@code item} is {@code null}
+     */
+    @NotNull
+    @Unmodifiable
+    public static List<ParamView> parameters(@NotNull final FunctionItemView item) {
+        final FunctionBodyView body = FunctionBodyView.find(Objects.requireNonNull(item, "item"));
+        return body == null || body.parameters() == null ? List.of() : body.parameters().parameters();
     }
 
     /**
