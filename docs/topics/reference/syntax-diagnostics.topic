@@ -415,7 +415,7 @@ port = 1]]></code-block>
     </chapter>
     <chapter title="XINI1300: unknown modifier" id="XINI1300">
         <secondary-label ref="error"/>
-        <p>An unknown modifier appears before the key or section header. Modifier words are contextual, and only the nine supported spellings are recognized in that position. The diagnostic labels the first unknown word on the line and may suggest a close spelling.</p>
+        <p>An unknown modifier appears before the key or section header. Modifier words are contextual, and only the nine supported spellings are recognized in that position. The diagnostic labels the first unknown word on the line and the help names the modifier when the word is clearly a misspelling of one. A word close to <code>secret</code> is never named, and no word is while a file of the load holds <code>secret</code>.</p>
         <p>A line is <code>key = value</code>, so a key without <code>=</code> before its value is read this way too: <code>port 80</code> needs <code>port = 80</code>. Correct the word, add the missing <code>=</code>, or move the word into the key position. Quote a key segment when its intended text would otherwise be read as separate words.</p>
         <code-block lang="plain text"><![CDATA[raed-only x = 1]]></code-block>
     </chapter>

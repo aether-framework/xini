@@ -912,8 +912,7 @@ final class XiniLanguageXiniParseTest {
                 1 | raed-only key = value
                   | ^^^^^^^^^ help: a modifier with a similar name exists: `read-only`
                   |
-                  | = help: a line is `key = value`; only modifiers such as `read-only`, \
-                `override` or `secret` stand before a key or section
+                  | = help: did you mean `read-only`?
 
                 error: aborting due to 1 previous error
                 """);

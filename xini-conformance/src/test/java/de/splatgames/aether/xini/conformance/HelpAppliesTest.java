@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.management.ManagementFactory;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -427,5 +428,67 @@ final class HelpAppliesTest {
             text.append(line.replace("@", Integer.toString(index))).append('\n');
         }
         return text.toString();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a misspelled modifier gets the question for the near one, and the files load with it")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
+            overide k = 2                | override   | override k = 2
+            overrride k = 2              | override   | override k = 2
+            ovreride k = 2               | override   | override k = 2
+            Override k = 2               | override   | override k = 2
+            overide k: int = 2           | override   | override k: int = 2
+            overide s.v = 2              | override   | override s.v = 2
+            overide [db]\\nx = 2          | override   | override [db]\\nx = 2
+            readonly n = 1               | read-only  | read-only n = 1
+            read_only n = 1              | read-only  | read-only n = 1
+            raed-only n = 1              | read-only  | read-only n = 1
+            volatil n = 1                | volatile   | volatile n = 1
+            fianl n = 1                  | final      | final n = 1
+            FINAL n = 1                  | final      | final n = 1
+            opne n = ${ 1 }              | open       | open n = ${ 1 }
+            loacl n = 1                  | local      | local n = 1
+            requird r: int               | required   | required r: int
+            depricated("old") n = 1      | deprecated | deprecated("old") n = 1
+            """)
+    void theNearModifierIsAccepted(@NotNull final String line, @NotNull final String modifier,
+                                   @NotNull final String corrected) {
+        final String lower = "k = 1\ns.v = 1\n[db]\nx = 1";
+        final XiniLoadResult broken = loadOver(line.replace("\\n", "\n"), lower);
+
+        assertThat(broken.codes()).contains("XINI1300");
+        assertThat(broken.render()).containsOnlyOnce("help: ")
+                .contains("help: did you mean `" + modifier + "`?");
+        assertThat(loadOver(corrected.replace("\\n", "\n"), lower).codes())
+                .filteredOn(code -> !(modifier.equals("required") && code.equals("XINI1310"))).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a word that means no modifier clearly, or whose line would not load with it, gets no question")
+    @ValueSource(strings = {
+            "port 80", "oven temperature = 1", "locale k = 2", "locals k = 2", "opens k = 2", "finale k = 2",
+            "finals k = 2", "overrode k = 2", "overtime k = 2", "overline k = 2", "overwrite k = 2", "repaired k = 2",
+            "retired k = 2", "rewired k = 2", "vocal k = 2", "focal k = 2", "penal k = 2", "pen k = 2", "pin k = 2",
+            "level k = 2", "legal k = 2", "loyal k = 2", "local-host k = 2", "socket k = 2", "secure k = 2",
+            "secrte k = 2", "Secret_ k = 2", "sacred k = 2", "decorated k = 2", "voltage k = 2", "read k = 2",
+            "overide k", "overide k 2", "overide my key = 2", "read-only overide k = 2", "overide read-only k = 2",
+            "overide(app) k = 2", "requird k = 2", "requird k: int = 2", "requird [db]", "depricated k = 2",
+            "overide = 2"
+    })
+    void noModifierIsGuessed(@NotNull final String line) {
+        final XiniLoadResult result = loadOver(line, "k = 1\n[db]\nx = 1");
+
+        assertThat(result.render()).doesNotContain("did you mean");
+    }
+
+    @Test
+    @DisplayName("beside a secret, two files that differ only in the word before a key give the same report")
+    void noModifierIsNamedBesideASecret() {
+        for (final String lower : List.of("secret password = \"hunter2\"\nk = 1", "# a secrte\nk = 1")) {
+            assertThat(loadOver("overide k = 2", lower).render()).isEqualTo(loadOver("abcdefg k = 2", lower).render())
+                    .contains("help: a line is `key = value`").doesNotContain("hunter2");
+        }
+        assertThat(loadOver("overide k = 2", "k = 1").render())
+                .isNotEqualTo(loadOver("abcdefg k = 2", "k = 1").render());
     }
 }

@@ -22,6 +22,8 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
@@ -180,6 +182,25 @@ public final class SecretSummaries {
             }
         }
         return false;
+    }
+
+    /**
+     * Returns whether a shortened report of a load may name the modifier that a misspelled word means.
+     *
+     * <p>It may only when no file of the load writes {@code secret} or a word close to it.
+     *
+     * @param graph source graph of the load, complete or failed
+     * @param diagnostics diagnostics of the load
+     * @param cancellation cooperative cancellation token
+     * @return whether no file of the load holds such a word
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    public static boolean namesModifiers(@NotNull final XiniSourceGraph graph,
+                                         @NotNull final DiagnosticList diagnostics,
+                                         @NotNull final Cancellation cancellation) {
+        return !writtenSecret(graph, diagnostics, cancellation) && !mentionsSecret(graph, cancellation);
     }
 
     /**
@@ -425,8 +446,24 @@ public final class SecretSummaries {
      * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
-    @SuppressWarnings("CheckReturnValue")
     public static Diagnostic summary(@NotNull final Diagnostic source, @NotNull final DiagnosticCode code) {
+        return summary(source, code, false);
+    }
+
+    /**
+     * Rebuilds one diagnostic in summary form, as {@link #summary(Diagnostic, DiagnosticCode)} does.
+     *
+     * @param source diagnostic to reduce
+     * @param code code the summary is shown under
+     * @param named whether the question for a near modifier is kept, as {@link #namesModifiers} decides
+     * @return the summary diagnostic
+     * @throws NullPointerException if a reference argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @SuppressWarnings("CheckReturnValue")
+    public static Diagnostic summary(@NotNull final Diagnostic source, @NotNull final DiagnosticCode code,
+                                     final boolean named) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(code, "code");
         final Message message = source.anchorSpan() == null
@@ -439,7 +476,14 @@ public final class SecretSummaries {
             builder.tag(tag);
         }
         if (XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.equals(code)) {
-            builder.help(ModifierHelp.LINE_SHAPE);
+            String help = ModifierHelp.LINE_SHAPE;
+            for (final Note note : source.notes()) {
+                final String text = note.message().toPlainString();
+                if (named && note.kind() == NoteKind.HELP && ModifierHelp.isQuestion(text)) {
+                    help = text;
+                }
+            }
+            builder.help(help);
         }
         return builder.build().withSeverity(source.severity());
     }

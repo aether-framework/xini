@@ -104,7 +104,9 @@ change what is marked experimental; each such change is listed here with the ste
     `false`.
   - `list<int>`, `[int]` and `map<string, int>` get the help to write `List<int>` or `Map<string, int>`.
   - `XINI1600` says in which file the key is `final` or needs `open`.
-  - An unknown modifier, as in `port 80`, comes with the shape of a line. This help is the same for every word.
+  - An unknown modifier, as in `port 80`, comes with the shape of a line. If the word is clearly a misspelled modifier, as
+    in `overide port = 80`, the help asks whether you meant `override`. No modifier is named when a file of the load
+    holds `secret` or a word close to it.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
 - The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
   value is secret. Before, it pointed at the start of the entry.
