@@ -14,9 +14,9 @@ script {
     /// may stand where any other type is expected. In `if ok { 1 } else { fail("no") }` the second branch gives
     /// nothing, so the whole expression is an `int`.
     ///
-    /// A script writes `never` in one place: as the return type of a function that always stops, such as one that
-    /// builds the message for [fail()]. A key cannot have this type. A key whose whole script is a call of [fail()] is
-    /// therefore the error `XINI2308`.
+    /// The one useful place to write `never` is the return type of a function that always stops, such as one that
+    /// builds the message for [fail()]. A key cannot have this type, so a key without a declared type whose whole
+    /// script is a call of [fail()] is the error `XINI2308`.
     ///
     /// A function that returns normally but has nothing to give returns `()`, not `never`.
     ///

@@ -19,9 +19,10 @@ script {
     /// Take it where the host or a file format works with 32 bits, as graphics and audio do. Everywhere else [double]
     /// is the better choice, because it is more exact and needs no suffix. [f32] is another name for this type.
     ///
-    /// A number is a `float` where the key or variable is declared so, or with the suffix `F`: `1.5F`. A decimal
-    /// fraction is rounded to the nearest `float`. A whole number must fit exactly, so `16777217` is the error
-    /// `XINI1105`; whole numbers are exact up to 16,777,216. A literal beyond the range is the error `XINI1104`.
+    /// A number is a `float` where the key or variable is declared so, with the suffix `F` as in `1.5F`, or beside a
+    /// `float` in a script, as in `speed * 2.0`. A decimal fraction is rounded to the nearest `float`. Whole numbers
+    /// are exact up to 16,777,216. At a declared key `16777217` is the error `XINI1105` and a literal beyond the range
+    /// `XINI1104`; in a script both are `XINI2303`.
     ///
     /// `float` and [double] do not mix in one operation. [numeric::to] makes a `double` of every `float`, and shows the
     /// digits that were lost before: `0.1F` becomes `0.10000000149011612`. The other direction traps with `XINI3006`
@@ -57,8 +58,10 @@ script {
     /// calculate with.
     ///
     /// `1.5`, `1_000.5`, `1e3` and `-2.5e-3` are numbers. A digit is needed on both sides of the point, so `.5` and
-    /// `5.` are texts. `NaN`, `Infinity` and `-Infinity` are written like this. A whole number fits where a `double` is
-    /// declared, and `1.5D` has the fixed type `double`.
+    /// `5.` are texts. `NaN`, `Infinity` and `-Infinity` are written like this; `nan` is a text, with the warning
+    /// `XINI1024`. So is `1e400` at a key without a type, with `XINI1020`. A whole number fits where a `double` is
+    /// declared. The suffix `D` fixes the type: `5D` is `5.0`, not five days, and earns the warning `XINI1023` where no
+    /// type is declared.
     ///
     /// A `double` stores binary fractions (IEEE 754), and most decimal fractions are only close to one: `0.1 + 0.2` is
     /// `0.30000000000000004`. `==` therefore earns the warning `XINI2806`; check instead whether the difference is
@@ -290,8 +293,8 @@ script {
         ///
         /// A result that is too large is infinite, and a finite negative value with a fractional exponent gives `NaN`.
         ///
-        /// The exponent `0.0` gives `1.0` for every value, even for `NaN`. A negative exponent divides: `2.0.pow(-1.0)`
-        /// is `0.5`.
+        /// The exponent `0.0` gives `1.0` for every value, even for `NaN`; an exponent `NaN` gives `NaN`. A negative
+        /// exponent divides: `2.0.pow(-1.0)` is `0.5`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -311,7 +314,7 @@ script {
 
         /// Returns `e`, the base of the natural logarithm, raised to the power of the value.
         ///
-        /// A `double` is infinite from about `710.0` on.
+        /// A `double` is infinite from about `709.8` on.
         ///
         /// Cost: steps 1; allocation 0.
         ///

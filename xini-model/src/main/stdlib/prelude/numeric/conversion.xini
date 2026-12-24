@@ -21,7 +21,8 @@ script {
         ///
         /// A conversion to a type that holds every value of the old one, as from `int` to `long` or to `double`, never
         /// traps. Between [float] and [double] infinite values and `NaN` stay what they are. `7.0` converts to an
-        /// integer type and `7.9` does not; call [float::round] or [float::trunc] first.
+        /// integer type; `7.9`, `NaN` and infinite values do not. For a fraction call [float::round] or [float::trunc]
+        /// first.
         ///
         /// Cost: steps 1; allocation 0.
         ///

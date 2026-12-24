@@ -51,7 +51,8 @@ script {
         /// text is meant for people and is not promised to be valid XINI.
         ///
         /// A string template takes only values with a text form of their own. For a list or a map, call this method
-        /// inside it: `"\{hosts.to_string()}"`. An optional value shows whether it is there, as `Some(5)` or `None`.
+        /// inside it: `"\{hosts.to_string()}"`. A struct is refused there even when it declares a `to_string`; call it.
+        /// An optional value shows whether it is there, as `Some(5)` or `None`.
         ///
         /// Cost: steps 1 + values walked; allocation UTF-16 length of the result.
         ///

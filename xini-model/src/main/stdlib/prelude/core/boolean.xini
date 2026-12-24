@@ -43,8 +43,8 @@ script {
     ///
     /// A key that may be left out is declared `bool?`; then a script sees the difference between `false` and no answer.
     ///
-    /// A host reads the value as a Java `boolean` with `getBoolean`. The lenient view of a section also takes texts
-    /// such as `yes` and `off`.
+    /// A host reads the value as a Java `boolean` with `getBoolean`. It fails with `XINI5001` on `yes`. The lenient
+    /// view takes `yes`, `no`, `on`, `off`, `1` and `0` as well, and `True` in any case of letters.
     ///
     /// @see string::parse
     /// @see Option

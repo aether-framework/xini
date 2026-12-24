@@ -41,8 +41,9 @@ script {
 
     /// Stops the evaluation with `msg`.
     ///
-    /// It stands in the branch that has no answer, as in the last arm of a `match`. A key whose whole script is a call
-    /// of `fail` is the error `XINI2308`, because the key would have no type.
+    /// It stands in the branch that has no answer, as in the last arm of a `match`. A key without a declared type whose
+    /// whole script is a call of `fail` is the error `XINI2308`, because the key would have no type. With a type, as in
+    /// `a: int = ${ fail("no") }`, the file loads and the error comes when the key is read.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -64,7 +65,8 @@ script {
 
     /// Marks code that is not written yet. Stops the evaluation when it is reached.
     ///
-    /// The rest of the file loads and works. The error comes when a key is computed that needs the missing part.
+    /// It can be the whole script of a key with a declared type, as in `workers: int = ${ todo() }`. The file loads and
+    /// works, and the error comes when such a key is read.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -84,8 +86,9 @@ script {
 
     /// Marks code that can never run. Stops the evaluation when it runs after all.
     ///
-    /// Use it where the values make a branch impossible but the compiler cannot see it. For a value that a wrong file
-    /// can cause, use [fail()] with a message that helps.
+    /// Use it where the values make a branch impossible but the compiler cannot see it. In the example
+    /// [integer::rem_floor] gives only `0` or `1`, while `%` would give `-1` for a negative number. For a value that a
+    /// wrong file can cause, use [fail()] with a message that helps.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -95,7 +98,7 @@ script {
     ///
     /// [demo]
     /// workers: int = 5
-    /// parity = ${ match self.workers % 2 { 0 => "even", 1 => "odd", _ => unreachable() } } # "odd"
+    /// parity = ${ match self.workers.rem_floor(2) { 0 => "even", 1 => "odd", _ => unreachable() } } # "odd"
     /// ```
     ///
     /// @trap XINI3009 always, with the message "unreachable code was reached"

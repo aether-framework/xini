@@ -6,8 +6,8 @@
 //! For the values of a list there are [List::min] and [List::max].
 //!
 //! The arguments of a call have one common type with an order: numbers, texts, characters, durations, sizes, quantity
-//! types, dates and times. `bool`, `path`, `uri`, `period`, lists and maps have no order, which is the error
-//! `XINI2301`. An [int] and a [long] do not mix; a literal takes the type of the other arguments.
+//! types, dates and times. `bool`, `path`, `uri`, `period`, lists, maps and optional values have no order, which is the
+//! error `XINI2301`. An [int] beside a [long] is this error too; a literal takes the type of the other arguments.
 //!
 //! Texts are compared character by character by their Unicode numbers, not as in a dictionary. `"B"` is smaller than
 //! `"a"`, `"é"` larger than `"z"`, and `"file10"` smaller than `"file9"`.
@@ -73,8 +73,8 @@ script {
     ///
     /// On floats a `NaN` argument gives `NaN`, and `-0.0` counts as smaller than `0.0`.
     ///
-    /// The limits come after the value, the smaller one first. They may be equal, and then the result is that limit. To
-    /// limit one side only, use [max()] or [min()].
+    /// The limits come after the value, the smaller one first. They may be equal, as `0.0` and `-0.0` are here, and
+    /// then the result is that limit. To limit one side only, use [max()] or [min()].
     ///
     /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
     ///

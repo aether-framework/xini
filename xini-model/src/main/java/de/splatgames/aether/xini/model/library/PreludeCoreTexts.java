@@ -101,7 +101,9 @@ script {
         /// text is meant for people and is not promised to be valid XINI.
         ///
         /// A string template takes only values with a text form of their own. For a list or a map, call this method
-        /// inside it: `"\\{hosts.to_string()}"`. An optional value shows whether it is there, as `Some(5)` or `None`.
+        /// inside it: `"\\{hosts.to_string()}"`. A struct is refused there even when it declares a `to_string`; call \
+it.
+        /// An optional value shows whether it is there, as `Some(5)` or `None`.
         ///
         /// Cost: steps 1 + values walked; allocation UTF-16 length of the result.
         ///
@@ -196,8 +198,9 @@ script {
 
     /// Stops the evaluation with `msg`.
     ///
-    /// It stands in the branch that has no answer, as in the last arm of a `match`. A key whose whole script is a call
-    /// of `fail` is the error `XINI2308`, because the key would have no type.
+    /// It stands in the branch that has no answer, as in the last arm of a `match`. A key without a declared type whose
+    /// whole script is a call of `fail` is the error `XINI2308`, because the key would have no type. With a type, as in
+    /// `a: int = ${ fail("no") }`, the file loads and the error comes when the key is read.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -219,7 +222,8 @@ script {
 
     /// Marks code that is not written yet. Stops the evaluation when it is reached.
     ///
-    /// The rest of the file loads and works. The error comes when a key is computed that needs the missing part.
+    /// It can be the whole script of a key with a declared type, as in `workers: int = ${ todo() }`. The file loads and
+    /// works, and the error comes when such a key is read.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -239,8 +243,9 @@ script {
 
     /// Marks code that can never run. Stops the evaluation when it runs after all.
     ///
-    /// Use it where the values make a branch impossible but the compiler cannot see it. For a value that a wrong file
-    /// can cause, use [fail()] with a message that helps.
+    /// Use it where the values make a branch impossible but the compiler cannot see it. In the example
+    /// [integer::rem_floor] gives only `0` or `1`, while `%` would give `-1` for a negative number. For a value that a
+    /// wrong file can cause, use [fail()] with a message that helps.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -250,7 +255,7 @@ script {
     ///
     /// [demo]
     /// workers: int = 5
-    /// parity = ${ match self.workers % 2 { 0 => "even", 1 => "odd", _ => unreachable() } } # "odd"
+    /// parity = ${ match self.workers.rem_floor(2) { 0 => "even", 1 => "odd", _ => unreachable() } } # "odd"
     /// ```
     ///
     /// @trap XINI3009 always, with the message "unreachable code was reached"
@@ -333,8 +338,8 @@ script {
     ///
     /// A key that may be left out is declared `bool?`; then a script sees the difference between `false` and no answer.
     ///
-    /// A host reads the value as a Java `boolean` with `getBoolean`. The lenient view of a section also takes texts
-    /// such as `yes` and `off`.
+    /// A host reads the value as a Java `boolean` with `getBoolean`. It fails with `XINI5001` on `yes`. The lenient
+    /// view takes `yes`, `no`, `on`, `off`, `1` and `0` as well, and `True` in any case of letters.
     ///
     /// @see string::parse
     /// @see Option
@@ -368,8 +373,8 @@ script {
 //! For the values of a list there are [List::min] and [List::max].
 //!
 //! The arguments of a call have one common type with an order: numbers, texts, characters, durations, sizes, quantity
-//! types, dates and times. `bool`, `path`, `uri`, `period`, lists and maps have no order, which is the error
-//! `XINI2301`. An [int] and a [long] do not mix; a literal takes the type of the other arguments.
+//! types, dates and times. `bool`, `path`, `uri`, `period`, lists, maps and optional values have no order, which is the
+//! error `XINI2301`. An [int] beside a [long] is this error too; a literal takes the type of the other arguments.
 //!
 //! Texts are compared character by character by their Unicode numbers, not as in a dictionary. `"B"` is smaller than
 //! `"a"`, `"é"` larger than `"z"`, and `"file10"` smaller than `"file9"`.
@@ -435,8 +440,8 @@ script {
     ///
     /// On floats a `NaN` argument gives `NaN`, and `-0.0` counts as smaller than `0.0`.
     ///
-    /// The limits come after the value, the smaller one first. They may be equal, and then the result is that limit. To
-    /// limit one side only, use [max()] or [min()].
+    /// The limits come after the value, the smaller one first. They may be equal, as `0.0` and `-0.0` are here, and
+    /// then the result is that limit. To limit one side only, use [max()] or [min()].
     ///
     /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
     ///
@@ -539,9 +544,9 @@ script {
     /// may stand where any other type is expected. In `if ok { 1 } else { fail("no") }` the second branch gives
     /// nothing, so the whole expression is an `int`.
     ///
-    /// A script writes `never` in one place: as the return type of a function that always stops, such as one that
-    /// builds the message for [fail()]. A key cannot have this type. A key whose whole script is a call of [fail()] is
-    /// therefore the error `XINI2308`.
+    /// The one useful place to write `never` is the return type of a function that always stops, such as one that
+    /// builds the message for [fail()]. A key cannot have this type, so a key without a declared type whose whole
+    /// script is a call of [fail()] is the error `XINI2308`.
     ///
     /// A function that returns normally but has nothing to give returns `()`, not `never`.
     ///

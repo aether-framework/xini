@@ -76,8 +76,9 @@ script {
     /// It is the type for counts, ports and limits, and the one that a whole number gets when nothing else is declared.
     /// A number that may pass two billion, such as a count of bytes or milliseconds, needs [long].
     ///
-    /// A number is written in decimal with an optional sign, or behind `0x`, `0o` or `0b` in the bases 16, 8 and 2. `_`
-    /// may separate digits: `30_000`. A leading zero as in `007` makes the value a text.
+    /// A number is written in decimal, or behind `0x`, `0o` or `0b` in the bases 16, 8 and 2. `_` may separate digits:
+    /// `30_000`. A `-` may stand before it, and a `+` only in a value of the file, not in a script. A leading zero as
+    /// in `007` makes the value a text.
     ///
     /// A literal takes the type that its place needs: in `self.size * 2` the `2` is a `long` when `size` is one.
     /// Without such a place it is an `int`, or a `long` when `int` is too small. One that does not fit is an error
@@ -134,8 +135,8 @@ script {
     /// name for it. For a time span or an amount of memory, [duration] and [size] keep the unit with the number.
     ///
     /// A whole number becomes a `long` in three ways: the key or variable is declared `long`, the literal ends in `L`
-    /// as in `30L`, or the literal is too large for `int`. A lower-case `l` works in a file with the warning
-    /// `XINI1022`. With `L` the literal has a fixed type, so `n: int = 5L` is an error although `5` would fit.
+    /// as in `30L`, or the literal is too large for `int`. A lower-case `l` works too, with the warning `XINI1022`.
+    /// With `L` the literal has a fixed type, so `n: int = 5L` is an error although `5` would fit.
     ///
     /// An `int` value does not become a `long` on its own, neither in `a + b` nor when it is assigned. Write
     /// `a.to<long>() + b`. Only a literal without a suffix adapts.
@@ -797,7 +798,8 @@ script {
         /// Writes the number in the number system with the base `radix`, with lower-case letters and no prefix.
         ///
         /// A negative number is a `-` and the digits of its absolute value, not its bits. For the bits convert to an
-        /// unsigned type first, as in `n.wrapping_to<u32>()`.
+        /// unsigned type first, as in `n.wrapping_to<u32>()`. To read base 16 back, put `0x` in front:
+        /// `("0x" + s).parse<int>()`. That works for numbers from `0` on.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///

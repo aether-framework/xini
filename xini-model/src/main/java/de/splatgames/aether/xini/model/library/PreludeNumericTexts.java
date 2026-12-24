@@ -63,9 +63,9 @@ script {
     /// Take it for a number that no [long] and no [u64] can hold, such as a key of a cipher or an identifier of 128
     /// bits. For everything smaller the sized types are the better choice, because scripts can calculate with them.
     ///
-    /// A number is a `bigint` only where that is declared, as with `x: bigint`. Without the type a number beyond the
-    /// range of [u64] is read as text, with the warning `XINI1020`. The bases `0x`, `0o` and `0b` and the separator `_`
-    /// work as at an [int]. A fraction or a suffix is the error `XINI1102`.
+    /// A number is a `bigint` only where that is declared, as with `x: bigint`. Without the type a number above the
+    /// largest [u64] or below the smallest [long] is read as text, with the warning `XINI1020`. The bases `0x`, `0o`
+    /// and `0b` and the separator `_` work as at an [int]. A fraction or a suffix is the error `XINI1102`.
     ///
     /// Scripts can compare, sort and print a `bigint`, but not calculate with it: an operator such as `+` is the error
     /// `XINI2307`, and [numeric::to] does not know the type. A number that is small enough becomes an [int] by way of
@@ -92,10 +92,11 @@ script {
     #[intrinsic]
     pub type bigint;
 
-    /// A decimal number of any size that keeps its digits: `1.50` stays `1.50`.
+    /// A decimal number with any number of digits, which it keeps: `1.50` stays `1.50`.
     ///
     /// Take it for prices, rates and other amounts that must arrive in the application exactly as they are written. A
-    /// [double] rounds them to a binary fraction; a `decimal` has no such error and a far larger range.
+    /// [double] rounds them to a binary fraction; a `decimal` has no such error. Only an exponent of ten digits or more
+    /// is refused, with `XINI1104`.
     ///
     /// A number is a `decimal` only where that is declared, as with `price: decimal = 1.50`; without the type it is a
     /// [double]. Whole numbers, exponents, `_` and a sign are fine: `3`, `1e3`, `1_000.50`. A number with a suffix,
@@ -122,7 +123,8 @@ script {
     /// ```
     ///
     /// A host reads the value as a Java `BigDecimal` with `getDecimal`, with all its digits: `1.50` has the scale 2.
-    /// Java's `equals` tells `1.50` and `1.5` apart, so compare there with `compareTo`.
+    /// `getDouble` gives the nearest `double`; `getFloat` and `getInt` fail with `XINI5001`. Java's `equals` tells
+    /// `1.50` and `1.5` apart, so compare there with `compareTo`.
     ///
     /// @see double
     /// @see bigint
@@ -164,7 +166,8 @@ script {
         ///
         /// A conversion to a type that holds every value of the old one, as from `int` to `long` or to `double`, never
         /// traps. Between [float] and [double] infinite values and `NaN` stay what they are. `7.0` converts to an
-        /// integer type and `7.9` does not; call [float::round] or [float::trunc] first.
+        /// integer type; `7.9`, `NaN` and infinite values do not. For a fraction call [float::round] or [float::trunc]
+        /// first.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -285,9 +288,10 @@ script {
     /// Take it where the host or a file format works with 32 bits, as graphics and audio do. Everywhere else [double]
     /// is the better choice, because it is more exact and needs no suffix. [f32] is another name for this type.
     ///
-    /// A number is a `float` where the key or variable is declared so, or with the suffix `F`: `1.5F`. A decimal
-    /// fraction is rounded to the nearest `float`. A whole number must fit exactly, so `16777217` is the error
-    /// `XINI1105`; whole numbers are exact up to 16,777,216. A literal beyond the range is the error `XINI1104`.
+    /// A number is a `float` where the key or variable is declared so, with the suffix `F` as in `1.5F`, or beside a
+    /// `float` in a script, as in `speed * 2.0`. A decimal fraction is rounded to the nearest `float`. Whole numbers
+    /// are exact up to 16,777,216. At a declared key `16777217` is the error `XINI1105` and a literal beyond the range
+    /// `XINI1104`; in a script both are `XINI2303`.
     ///
     /// `float` and [double] do not mix in one operation. [numeric::to] makes a `double` of every `float`, and shows the
     /// digits that were lost before: `0.1F` becomes `0.10000000149011612`. The other direction traps with `XINI3006`
@@ -323,8 +327,10 @@ script {
     /// calculate with.
     ///
     /// `1.5`, `1_000.5`, `1e3` and `-2.5e-3` are numbers. A digit is needed on both sides of the point, so `.5` and
-    /// `5.` are texts. `NaN`, `Infinity` and `-Infinity` are written like this. A whole number fits where a `double` is
-    /// declared, and `1.5D` has the fixed type `double`.
+    /// `5.` are texts. `NaN`, `Infinity` and `-Infinity` are written like this; `nan` is a text, with the warning
+    /// `XINI1024`. So is `1e400` at a key without a type, with `XINI1020`. A whole number fits where a `double` is
+    /// declared. The suffix `D` fixes the type: `5D` is `5.0`, not five days, and earns the warning `XINI1023` where no
+    /// type is declared.
     ///
     /// A `double` stores binary fractions (IEEE 754), and most decimal fractions are only close to one: `0.1 + 0.2` is
     /// `0.30000000000000004`. `==` therefore earns the warning `XINI2806`; check instead whether the difference is
@@ -556,8 +562,8 @@ script {
         ///
         /// A result that is too large is infinite, and a finite negative value with a fractional exponent gives `NaN`.
         ///
-        /// The exponent `0.0` gives `1.0` for every value, even for `NaN`. A negative exponent divides: `2.0.pow(-1.0)`
-        /// is `0.5`.
+        /// The exponent `0.0` gives `1.0` for every value, even for `NaN`; an exponent `NaN` gives `NaN`. A negative
+        /// exponent divides: `2.0.pow(-1.0)` is `0.5`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -577,7 +583,7 @@ script {
 
         /// Returns `e`, the base of the natural logarithm, raised to the power of the value.
         ///
-        /// A `double` is infinite from about `710.0` on.
+        /// A `double` is infinite from about `709.8` on.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -928,8 +934,9 @@ script {
     /// It is the type for counts, ports and limits, and the one that a whole number gets when nothing else is declared.
     /// A number that may pass two billion, such as a count of bytes or milliseconds, needs [long].
     ///
-    /// A number is written in decimal with an optional sign, or behind `0x`, `0o` or `0b` in the bases 16, 8 and 2. `_`
-    /// may separate digits: `30_000`. A leading zero as in `007` makes the value a text.
+    /// A number is written in decimal, or behind `0x`, `0o` or `0b` in the bases 16, 8 and 2. `_` may separate digits:
+    /// `30_000`. A `-` may stand before it, and a `+` only in a value of the file, not in a script. A leading zero as
+    /// in `007` makes the value a text.
     ///
     /// A literal takes the type that its place needs: in `self.size * 2` the `2` is a `long` when `size` is one.
     /// Without such a place it is an `int`, or a `long` when `int` is too small. One that does not fit is an error
@@ -986,8 +993,8 @@ script {
     /// name for it. For a time span or an amount of memory, [duration] and [size] keep the unit with the number.
     ///
     /// A whole number becomes a `long` in three ways: the key or variable is declared `long`, the literal ends in `L`
-    /// as in `30L`, or the literal is too large for `int`. A lower-case `l` works in a file with the warning
-    /// `XINI1022`. With `L` the literal has a fixed type, so `n: int = 5L` is an error although `5` would fit.
+    /// as in `30L`, or the literal is too large for `int`. A lower-case `l` works too, with the warning `XINI1022`.
+    /// With `L` the literal has a fixed type, so `n: int = 5L` is an error although `5` would fit.
     ///
     /// An `int` value does not become a `long` on its own, neither in `a + b` nor when it is assigned. Write
     /// `a.to<long>() + b`. Only a literal without a suffix adapts.
@@ -1649,7 +1656,8 @@ script {
         /// Writes the number in the number system with the base `radix`, with lower-case letters and no prefix.
         ///
         /// A negative number is a `-` and the digits of its absolute value, not its bits. For the bits convert to an
-        /// unsigned type first, as in `n.wrapping_to<u32>()`.
+        /// unsigned type first, as in `n.wrapping_to<u32>()`. To read base 16 back, put `0x` in front:
+        /// `("0x" + s).parse<int>()`. That works for numbers from `0` on.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///
