@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -441,6 +442,38 @@ final class LineContext {
      * @throws NullPointerException if {@code expected} is {@code null}
      */
     void reportStray(@NotNull final String expected) {
+        this.reportStray(expected, null);
+    }
+
+    /**
+     * Returns the payload of the only error of a line that has nothing but stray text.
+     *
+     * <p>That the line has no key is noticed at its end, so the end decides whether the error stands in a conditional
+     * branch that is left out.
+     *
+     * @return payload, or {@code null} when something else follows on the line
+     */
+    @Nullable
+    String strayLine() {
+        final int first = this.index();
+        int last = first;
+        for (int next = this.nextOnLine(first); next >= 0; next = this.nextOnLine(next)) {
+            if (this.kindAt(next) != XiniKind.STRAY_TEXT) {
+                return null;
+            }
+            last = next;
+        }
+        return MissingPieces.noticedBehind(this.span(last).end() - this.span(first).start());
+    }
+
+    /**
+     * Reports stray name syntax with a payload.
+     *
+     * @param expected description used when the token is not stray text
+     * @param payload payload of the diagnostic, or {@code null}
+     * @throws NullPointerException if {@code expected} is {@code null}
+     */
+    void reportStray(@NotNull final String expected, @Nullable final String payload) {
         Objects.requireNonNull(expected, "expected");
         if (this.kindAt(this.index()) != XiniKind.STRAY_TEXT) {
             this.reportExpected(expected);
@@ -453,8 +486,9 @@ final class LineContext {
         final int codePoint = token.codePointAt(0);
         if ((codePoint >= 0x202A && codePoint <= 0x202E)
                 || (codePoint >= 0x2066 && codePoint <= 0x2069)) {
-            this.report(XiniPathSyntaxCodes.BIDI_CONTROL_IN_NAME,
-                    XiniPathSyntaxCodes.BIDI_CONTROL_IN_NAME.message(), this.span(this.index()));
+            this.report(Diagnostic.builder(XiniPathSyntaxCodes.BIDI_CONTROL_IN_NAME,
+                    XiniPathSyntaxCodes.BIDI_CONTROL_IN_NAME.message())
+                    .payload(payload).label(Label.primary(this.span(this.index()))).build());
             return;
         }
         final TokenInput tokens = this.parser.tokens();
@@ -469,8 +503,9 @@ final class LineContext {
         final String display = codePoint >= 0x21 && codePoint <= 0x7E
                 ? new String(Character.toChars(codePoint))
                 : String.format(Locale.ROOT, "U+%04X", codePoint);
-        this.report(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
-                XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", display)), this.span(this.index()));
+        this.report(Diagnostic.builder(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
+                XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", display)))
+                .payload(payload).label(Label.primary(this.span(this.index()))).build());
     }
 
     /**

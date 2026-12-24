@@ -32,6 +32,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
@@ -136,6 +137,12 @@ final class ScriptContext {
     private int regionEnd = -1;
 
     /**
+     * Raw index of the last conditional directive inside the region, {@code -1} without one, or {@code -2} until it is
+     * looked for.
+     */
+    private int lastDirective = -2;
+
+    /**
      * Parser position at which the most recent script diagnostic was submitted.
      */
     private int reportedAt = -1;
@@ -214,6 +221,7 @@ final class ScriptContext {
         this.regionStart = regionStart;
         this.regionEnd = regionEnd;
         this.bound = regionEnd;
+        this.lastDirective = -2;
         this.reportedAt = -1;
         this.reportedFrom = -1;
         this.otherReports = 0;
@@ -367,7 +375,7 @@ final class ScriptContext {
         if (opener >= 0) {
             this.parser.bump();
         } else if (!this.startsLine(~opener)) {
-            this.missingBefore("`{`", ~opener, UNOPENED, null);
+            this.missingBefore("`{`", ~opener, UNOPENED, null, null);
         } else {
             this.expectedBody("`{`", place, UNOPENED, null);
         }
@@ -379,7 +387,7 @@ final class ScriptContext {
     void reportUnopened() {
         final int opener = this.brackets().firstUnopened();
         if (opener != -1 && !this.startsLine(~opener)) {
-            this.missingBefore("`{`", ~opener, UNOPENED, null);
+            this.missingBefore("`{`", ~opener, UNOPENED, null, null);
         } else if (opener != -1) {
             final int before = this.before(~opener);
             this.missing(before, ~opener, "`{`", LINE_END, UNOPENED, this.missingBrace(before));
@@ -393,11 +401,12 @@ final class ScriptContext {
      * @param index raw index of the token before which it is missing
      * @param help optional fixed help phrase
      * @param fix optional fix
+     * @param payload payload of the error, or {@code null}
      */
     private void missingBefore(@NotNull final String bracket, final int index, @Nullable final String help,
-                               @Nullable final Suggestion fix) {
+                               @Nullable final Suggestion fix, @Nullable final String payload) {
         this.report(MISSING.bind(Arg.text("expected", bracket), Arg.text("place", "before this")),
-                this.line.span(index), help, fix, null);
+                this.line.span(index), help, fix, payload);
     }
 
     /**
@@ -440,7 +449,7 @@ final class ScriptContext {
         // the bracket stands directly behind the name, so the blank between the two goes
         final boolean blank = first == before + 2 && this.kindAt(before + 1) == XiniKind.WHITESPACE;
         this.missingBefore("`(`", first, null, TextFixes.likely("Add the missing `(`", TextEdit.replace(
-                Span.of(name.unit(), name.end(), blank ? this.line.span(first).start() : name.end()), "(")));
+                Span.of(name.unit(), name.end(), blank ? this.line.span(first).start() : name.end()), "(")), null);
     }
 
     /**
@@ -917,11 +926,36 @@ final class ScriptContext {
                 && this.opensParameters(opener)) {
             final Span last = this.line.span(this.before(index));
             this.missingBefore("`)`", index, help, TextFixes.likely("Add the missing `)`",
-                    TextEdit.insert(last.unit(), last.end(), ")")));
+                    TextEdit.insert(last.unit(), last.end(), ")")), this.lastDirective() < index ? null
+                    // the open bracket reaches into another conditional branch, where the form ends
+                    : MissingPieces.noticedBehind(tokens.end(this.before(this.regionEnd)) - tokens.start(index)));
         } else if (index < tokens.size()) {
             this.reportExpected(closerOf(kind), this.line.kindAt(index).kind().display(), this.line.span(index), help,
                     null);
         }
+    }
+
+    /**
+     * Finds the last conditional directive that an open bracket drew into the region.
+     *
+     * @return raw token index, or {@code -1} when the region has none
+     */
+    private int lastDirective() {
+        if (this.lastDirective == -2) {
+            this.lastDirective = -1;
+            final TokenInput tokens = this.parser.tokens();
+            for (int index = this.regionStart; index < this.regionEnd; index++) {
+                this.poll(index - this.regionStart);
+                if (this.line.kindAt(index) == XiniKind.ERROR_TOKEN) {
+                    final CharSequence text = tokens.text(index);
+                    if (text.charAt(0) == '#'
+                            && DirectiveNames.isConditional(DirectiveNames.recognize(text, 0, text.length()))) {
+                        this.lastDirective = index;
+                    }
+                }
+            }
+        }
+        return this.lastDirective;
     }
 
     /**

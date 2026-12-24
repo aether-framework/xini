@@ -121,7 +121,8 @@ final class MissingBracketSweepTest {
      */
     @NotNull
     private static final List<String> UNFINISHED = List.of("fn a()", "fn a() -> int", "fn a(x: int) -> int = x +",
-            "fn a() -> int =", "fn a() -> string = \"\\{1\"");
+            "fn a() -> int =", "fn a() -> string = \"\\{1\"", "fn a(x: int = x", "fn a(x: int -> int = x",
+            "fn a(x: int -> int { x }");
 
     /**
      * Lines of a file that follow such a form.
@@ -288,6 +289,58 @@ final class MissingBracketSweepTest {
                 assertThat(errors(text)).as(text).isNotEmpty();
             }
         }
+    }
+
+    /**
+     * Leaves a closing bracket without its opening one on the last line of a branch that is left out.
+     *
+     * @param branch branch in which {@code |} separates lines
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "a = |x = 1|}", "script |fn q() -> int { 1 }|}", "script {|fn q() -> int  1 }|}", "unit u: int |a = 1|}",
+            "a = 1|  }", "a = 1|} }", "a = 1|//"
+    })
+    @Timeout(100)
+    @DisplayName("a line of stray text at the end of a branch that is left out is one error")
+    void strayLineAtTheEndOfABranch(@NotNull final String branch) {
+        for (final String terminator : List.of("\n", "\r\n")) {
+            assertThat(errors(("#xini 1\n#scripts allow\n#if 1 == 2\n" + branch.replace('|', '\n')
+                    + "\n#endif\nk = 1\n").replace("\n", terminator))).as(branch).hasSize(1);
+        }
+    }
+
+    /**
+     * Forgets the closing bracket of a parameter list whose region reaches into the branch that is active.
+     *
+     * @param behind text behind the open list in the branch that is left out
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"x: int = x", "x: int -> int = x", "x: int"})
+    @Timeout(100)
+    @DisplayName("a parameter list whose bracket stands in the active branch is an error")
+    void parametersAcrossBranches(@NotNull final String behind) {
+        for (final String header : List.of("fn a) -> int", "fn a)", "fn a) -> int = 1 +")) {
+            assertThat(errors("#xini 1\n#scripts allow\n#if 1 == 2\nfn z(" + behind + "\n#else\n" + header
+                    + "\n#endif\nm = 1\n")).as(header).isNotEmpty();
+        }
+    }
+
+    /**
+     * Forgets the closing bracket of a parameter list in a script that ends inside a branch that is left out.
+     *
+     * @param branch branch in which {@code |} separates lines
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "script {|fn a( -> int {|1|}|}", "script {|  fn a() -> int { 1 }|  fn b(x: int -> int {|  2|  }|}",
+            "fn a( -> int|  let x = 1;|  x|  }"
+    })
+    @Timeout(100)
+    @DisplayName("a parameter list without its bracket is no error in a script that ends in a branch that is left out")
+    void parametersInABranch(@NotNull final String branch) {
+        assertThat(errors("#xini 1\n#scripts allow\n#if 1 == 2\n" + branch.replace('|', '\n')
+                + "\n#endif\nk = 1\n")).isEmpty();
     }
 
     /**
