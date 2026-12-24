@@ -96,14 +96,16 @@ final class EditorHost implements AutoCloseable {
 
     /**
      * Describes the language for a machine of any speed: the checks of the quick fixes see a clock that stands still.
+     * A quick fix that fails ends its request, because it would look like a mistake without a fix otherwise.
      *
      * @return the features of the language server
      */
     @NotNull
     static LanguageFeatures features() {
         return XiniLanguageFeatures.builder(XiniParseOptions.defaults())
-                .codeActions(new XiniCodeActions(new ClosedIncludingTexts(Runnable::run, () -> 0L), () -> 0L),
-                        Set.of(CodeActionKind.QUICK_FIX))
+                .codeActions(new XiniCodeActions(new ClosedIncludingTexts(Runnable::run, () -> 0L), () -> 0L, line -> {
+                    throw new AssertionError(line);
+                }), Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE))
                 .build();
     }
 

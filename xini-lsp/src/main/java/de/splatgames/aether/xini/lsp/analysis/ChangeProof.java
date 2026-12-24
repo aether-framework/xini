@@ -113,6 +113,12 @@ final class ChangeProof implements AutoCloseable {
     private static final String MISSING_ARMS = "XINI2401";
 
     /**
+     * Codes of the errors about a value of another type than its place asks for.
+     */
+    @NotNull
+    private static final Set<String> MISMATCHES = Set.of("XINI1102", "XINI2301");
+
+    /**
      * What stands for a value that the user has yet to write.
      */
     static final String TODO = "todo()";
@@ -165,6 +171,12 @@ final class ChangeProof implements AutoCloseable {
      */
     @Nullable
     private XiniEditorLoad shortLoad;
+
+    /**
+     * What an earlier request computed for that load, or {@code null} without one and while the load is open.
+     */
+    @Nullable
+    private LoadState shortState;
 
     /**
      * What that load says about the shorter text, or {@code null} without one.
@@ -339,10 +351,52 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
+     * Checks a change that repairs nothing, unless an earlier request did or the time is over.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap
+     * @return whether the changed text is known to have no new message and the keys it had
+     * @throws NullPointerException if {@code edits} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean isHarmless(@NotNull final List<TextEdit> edits) {
+        Objects.requireNonNull(edits, "edits");
+        return this.check(edits, "add", () -> {
+            final Change change = this.change(edits);
+            return change != null && change.addsNoMessage() && change.keepsKeys(true);
+        });
+    }
+
+    /**
+     * Finds out whether another name has a type that its place does not take, unless the time is over.
+     *
+     * <p>Another mistake that comes to light with the right name does not count, such as a wrong argument of the
+     * function that is now called.
+     *
+     * @param edits the one edit that writes the other name into the text of the editor
+     * @return whether the name is known not to fit; {@code false} too when there was no time to check
+     * @throws NullPointerException if {@code edits} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean misfits(@NotNull final List<TextEdit> edits) {
+        Objects.requireNonNull(edits, "edits");
+        return this.check(edits, "fit", () -> {
+            final Change change = this.change(edits);
+            if (change == null) {
+                return false;
+            }
+            final Places places = change.places();
+            final Span name = places.edits().getFirst().span();
+            return change.after().isMismatch(places.after(name.start(), false), places.after(name.end(), true))
+                    && !change.before().isMismatch(name.start(), name.end());
+        });
+    }
+
+    /**
      * Takes the result of an earlier request, or checks a change if there is time for it.
      *
      * @param edits the edits
-     * @param code the code of the mistake, an empty text for a removal, or {@code as} and the type of a conversion
+     * @param code the code of the mistake, an empty text for a removal, {@code as} and the type of a conversion, 
+     *             {@code fit} for another name, or {@code add} for a change that repairs nothing
      * @param check the check
      * @return whether the change is good; {@code false} when nobody knows
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -523,10 +577,10 @@ final class ChangeProof implements AutoCloseable {
             }
             this.isChanged = true;
         } else {
-            current = Objects.requireNonNull(this.shortLoad);
             places = Places.of(part.text(), moved);
+            current = this.shortened(places.text());
         }
-        final Meaning after = current.replaceText(places.text()) ? this.meaning(current) : null;
+        final Meaning after = moved != null || current.replaceText(places.text()) ? this.meaning(current) : null;
         this.time.loaded(since);
         return after == null ? null : new Change(places, moved == null ? whole : Objects.requireNonNull(
                 this.shortBefore), after, moved == null ? null : part, current);
@@ -544,6 +598,13 @@ final class ChangeProof implements AutoCloseable {
             return;
         }
         this.isShortened = true;
+        final Shorter known = this.checked.takeShorter(this.context);
+        if (known != null) {
+            this.excerpt = known.part();
+            this.shortState = known.state();
+            this.shortBefore = known.said();
+            return;
+        }
         final XiniDocument document = current.graph().root();
         if (document == null) {
             return;
@@ -563,6 +624,28 @@ final class ChangeProof implements AutoCloseable {
             this.shortLoad = opened;
             this.shortBefore = said;
         }
+    }
+
+    /**
+     * Loads a change of the shorter text, going on with what an earlier request computed.
+     *
+     * @param text the changed text
+     * @return the load
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private XiniEditorLoad shortened(@NotNull final String text) {
+        final LoadState kept = this.shortState;
+        this.shortState = null;
+        final XiniEditorLoad open = this.shortLoad;
+        XiniEditorLoad current = open != null && open.replaceText(text) ? open
+                : kept == null ? null : XiniEditorLoad.resume(this.context, kept, text);
+        if (current == null) {
+            current = XiniEditorLoad.openEdited(this.context, this.context.path(),
+                    Map.of(Objects.requireNonNull(this.load).rootFile().resource(), text));
+        }
+        this.shortLoad = current;
+        return current;
     }
 
     /**
@@ -588,7 +671,14 @@ final class ChangeProof implements AutoCloseable {
             this.load.close();
         }
         if (this.shortLoad != null) {
-            this.shortLoad.close();
+            final boolean isLoaded = this.shortLoad.isLoaded();
+            final LoadState released = this.shortLoad.release();
+            this.shortLoad = null;
+            this.shortState = isLoaded ? released : null;
+        }
+        if (this.isShortened && !this.context.cancellation().isCancelled()
+                && (this.excerpt == null) == (this.shortState == null)) {
+            this.checked.giveShorter(this.context, new Shorter(this.excerpt, this.shortState, this.shortBefore));
         }
     }
 
@@ -600,7 +690,8 @@ final class ChangeProof implements AutoCloseable {
      */
     @NotNull
     private Meaning meaning(@NotNull final XiniEditorLoad current) {
-        final Meaning meaning = new Meaning(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        final Meaning meaning = new Meaning(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
+                new ArrayList<>());
         final XiniDocument document = current.isLoaded() ? current.graph().root() : null;
         if (document == null) {
             return meaning;
@@ -614,6 +705,10 @@ final class ChangeProof implements AutoCloseable {
             final Span span = message.anchorSpan();
             meaning.messages().add(new Message(String.valueOf(message.code()), message.message().toPlainString(),
                     span == null ? -1 : span.start(), span != null && span.unit().equals(document.unit().id())));
+            if (MISMATCHES.contains(String.valueOf(message.code())) && span != null
+                    && span.unit().equals(document.unit().id())) {
+                meaning.mismatches().add(TextRange.of(span.start(), span.end()));
+            }
         }
         for (final HirExpr body : UnusedNames.bodies(current)) {
             final BodyUses _ = BodyUses.of(body, new HashSet<>(), new HashMap<>(),
@@ -650,14 +745,16 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
-     * Writes modifiers with what stands in their parentheses.
+     * Writes modifiers with what stands in their parentheses, but without {@code required}, which only asks for a value
+     * and is gone when the key has one.
      *
      * @param modifiers the modifiers
      * @return a text that is the same for the same modifiers
      */
     @NotNull
     private static String modifiers(@NotNull final ModifierSet modifiers) {
-        return modifiers.asSet() + " " + modifiers.deprecation() + " " + modifiers.openTargets();
+        return modifiers.asSet().stream().filter(modifier -> modifier != XiniModifier.REQUIRED).toList()
+                + " " + modifiers.deprecation() + " " + modifiers.openTargets();
     }
 
     /**
@@ -739,16 +836,40 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
+     * The shorter text of a file, as one request leaves it to the next.
+     *
+     * @param part the text, or {@code null} for a file that has too few lines to leave out
+     * @param state what the load of the text computed, or {@code null} without a text
+     * @param said what the load says about the text, or {@code null} without one
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Shorter(@Nullable Excerpt part, @Nullable LoadState state, @Nullable Meaning said) {
+    }
+
+    /**
      * What a load says about a file.
      *
      * @param messages the messages
      * @param types the expressions with their types
      * @param keys the keys and functions with their modifiers and declared types
+     * @param mismatches where values of another type than their place asks for stand in the file
      * @author Erik Pförtner
      * @since 0.2.0
      */
     private record Meaning(@NotNull List<Message> messages, @NotNull List<Typed> types,
-                           @NotNull List<Key> keys) {
+                           @NotNull List<Key> keys, @NotNull List<TextRange> mismatches) {
+
+        /**
+         * Reports whether a value with a name in it has another type than its place asks for.
+         *
+         * @param start where the name begins
+         * @param end where it ends
+         * @return whether an error about a type covers the name
+         */
+        private boolean isMismatch(final int start, final int end) {
+            return this.mismatches.stream().anyMatch(range -> range.start() <= start && range.end() >= end);
+        }
 
         /**
          * Counts the messages with a code.

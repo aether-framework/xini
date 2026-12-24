@@ -177,6 +177,10 @@ final class XiniTypingContext {
         if (offset <= 0) {
             return -1;
         }
+        final XiniOpenBrackets known = XiniOpenBrackets.of(editor);
+        if (known != null) {
+            return known.before(offset);
+        }
         final Document document = editor.getDocument();
         final HighlighterIterator tokens = tokensAt(editor, offset - 1);
         int closed = 0;
@@ -313,7 +317,7 @@ final class XiniTypingContext {
      * @return a tab when the code style asks for tabs, otherwise as many blanks as it says
      */
     @NotNull
-    private static String oneLevel(@NotNull final Editor editor) {
+    static String oneLevel(@NotNull final Editor editor) {
         if (editor.getProject() == null) {
             return " ".repeat(new CommonCodeStyleSettings.IndentOptions().INDENT_SIZE);
         }

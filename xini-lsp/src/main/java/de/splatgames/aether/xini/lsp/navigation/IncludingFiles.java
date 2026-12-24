@@ -258,7 +258,7 @@ public final class IncludingFiles {
         final Map<VfsPath, Includes> files = new HashMap<>();
         for (final Open file : List.copyOf(Objects.requireNonNull(open, "open"))) {
             cancellation.checkCancelled();
-            files.put(file.path(), includes(file.text(), cancellation));
+            files.put(file.path(), file.includes(cancellation));
         }
         final Set<VfsPath> opened = Set.copyOf(files.keySet());
         final RealFiles real = new RealFiles();
@@ -480,17 +480,39 @@ public final class IncludingFiles {
     }
 
     /**
-     * Reads which paths the include lines of a text name.
+     * Reports whether a file on disk has certain include lines and no others. A file that a search has read and that
+     * did not change since is not read again.
      *
-     * @param text the text of a file
+     * @param file the file
+     * @param requests the written paths
      * @param cancellation token of the request
-     * @return the written paths, which decide what the file includes
+     * @return whether it names exactly these paths; a file that does not exist names none, and for one that no load
+     *         can read the answer is {@code false}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    @NotNull
-    @Unmodifiable
-    static Set<String> requests(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
-        return Set.copyOf(includes(text, cancellation).requests());
+    @Blocking
+    boolean isWritten(@NotNull final VfsPath file, @NotNull final Set<String> requests,
+                      @NotNull final Cancellation cancellation) {
+        cancellation.checkCancelled();
+        final Path path = file.resource().toPath();
+        if (path == null) {
+            return requests.isEmpty();
+        }
+        try {
+            final BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class);
+            final Known earlier = this.known.get().get(path);
+            if (earlier != null && earlier.isCurrent(attributes)) {
+                return earlier.includes().requests().equals(requests);
+            }
+            return attributes.isRegularFile() && attributes.size() <= LOADER.maxBytes()
+                    && LOADER.decode(String.valueOf(path.getFileName()), Files.readAllBytes(path))
+                    instanceof final LoadResult.Loaded loaded
+                    && includes(loaded.text(), cancellation).requests().equals(requests);
+        } catch (final NoSuchFileException _) {
+            return requests.isEmpty();
+        } catch (final IOException _) {
+            return false;
+        }
     }
 
     /**
@@ -580,25 +602,97 @@ public final class IncludingFiles {
     }
 
     /**
-     * An open document.
+     * An open document. Its include lines are read once, whatever number of searches asks for them.
      *
-     * @param path its address
-     * @param text its text in the editor
+     * <h2>Thread safety</h2>
+     * Thread-safe.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */
     @ApiStatus.Internal
-    public record Open(@NotNull VfsPath path, @NotNull SourceText text) {
+    public static final class Open {
 
         /**
-         * Checks the components.
-         *
-         * @throws NullPointerException if a component is {@code null}
+         * Its address.
          */
-        @SuppressWarnings("RequireJavadocComplete")
-        public Open {
-            Objects.requireNonNull(path, "path");
-            Objects.requireNonNull(text, "text");
+        @NotNull
+        private final VfsPath path;
+
+        /**
+         * Its text in the editor.
+         */
+        @NotNull
+        private final SourceText text;
+
+        /**
+         * Its include lines, or {@code null} until a search needs them. Two threads may read them at the same time and
+         * find the same.
+         */
+        @Nullable
+        private volatile Includes includes;
+
+        /**
+         * Creates an open document.
+         *
+         * @param path its address
+         * @param text its text in the editor
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        public Open(@NotNull final VfsPath path, @NotNull final SourceText text) {
+            this.path = Objects.requireNonNull(path, "path");
+            this.text = Objects.requireNonNull(text, "text");
+        }
+
+        /**
+         * Returns the address of the document.
+         *
+         * @return the address
+         */
+        @NotNull
+        public VfsPath path() {
+            return this.path;
+        }
+
+        /**
+         * Returns the text of the document in the editor.
+         *
+         * @return the text
+         */
+        @NotNull
+        public SourceText text() {
+            return this.text;
+        }
+
+        /**
+         * Returns the paths that the include lines name.
+         *
+         * @param cancellation token of the request
+         * @return the written paths, which decide what the document includes
+         * @throws de.splatgames.aether.nodes.control.CancelledException if the text was not read before and
+         *         cancellation is observed
+         */
+        @NotNull
+        @Unmodifiable
+        Set<String> requests(@NotNull final Cancellation cancellation) {
+            return this.includes(cancellation).requests();
+        }
+
+        /**
+         * Returns the include lines and reads them if nobody did before.
+         *
+         * @param cancellation token of the request
+         * @return the include lines
+         */
+        @NotNull
+        private Includes includes(@NotNull final Cancellation cancellation) {
+            final Includes known = this.includes;
+            if (known != null) {
+                return known;
+            }
+            final Includes read = IncludingFiles.includes(this.text, cancellation);
+            this.includes = read;
+            return read;
         }
     }
 

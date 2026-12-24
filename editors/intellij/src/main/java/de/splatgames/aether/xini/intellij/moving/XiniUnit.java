@@ -336,7 +336,7 @@ record XiniUnit(@NotNull ASTNode container, @Nullable ASTNode node, @NotNull AST
      * @return the leaf, or {@code null} at the end of the file
      */
     @Nullable
-    private static ASTNode code(@NotNull final ASTNode node, final boolean down) {
+    static ASTNode code(@NotNull final ASTNode node, final boolean down) {
         ASTNode leaf = XiniNodes.visible(node, down);
         while (leaf != null && XiniNodes.isComment(leaf)) {
             ProgressManager.checkCanceled();

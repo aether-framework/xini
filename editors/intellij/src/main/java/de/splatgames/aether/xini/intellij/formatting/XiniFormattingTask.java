@@ -24,6 +24,8 @@ import com.intellij.diff.fragments.DiffFragment;
 import com.intellij.diff.fragments.LineFragment;
 import com.intellij.formatting.service.AsyncDocumentFormattingService;
 import com.intellij.formatting.service.AsyncFormattingRequest;
+import com.intellij.notification.NotificationGroupManager;
+import com.intellij.notification.NotificationType;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.command.WriteCommandAction;
@@ -37,6 +39,7 @@ import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.progress.impl.BackgroundableProcessIndicator;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.util.text.CharArrayUtil;
@@ -132,6 +135,11 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
     private final boolean waits;
 
     /**
+     * Whether the text is formatted because it is committed.
+     */
+    private final boolean commit;
+
+    /**
      * Dialogs that were open at the start.
      */
     @NotNull
@@ -160,11 +168,12 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
      * @param width width of a level
      * @param blanks whether blanks indent
      * @param waits whether the platform waits for the answer
+     * @param commit whether the text is formatted because it is committed
      */
     XiniFormattingTask(@NotNull final AsyncFormattingRequest request, @NotNull final VirtualFile file,
                        @NotNull final Document document, @Nullable final Editor asked,
                        @Nullable final List<int[]> lines, final int width, final boolean blanks,
-                       final boolean waits) {
+                       final boolean waits, final boolean commit) {
         this.request = request;
         this.file = file;
         this.document = document;
@@ -174,6 +183,7 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
         this.width = width;
         this.blanks = blanks;
         this.waits = waits;
+        this.commit = commit;
         if (asked != null) {
             final WeakReference<XiniFormattingTask> last = document.getUserData(LAST);
             final XiniFormattingTask earlier = last == null ? null : last.get();
@@ -268,18 +278,19 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
             return;
         }
         final String formatted = layout.text();
-        final String message = message(formatted != null, layout.reason());
+        final boolean taken;
         if (this.waits || formatted == null) {
+            // The platform does not take over a text for a document that has changed, and does not say so.
+            taken = formatted == null || this.document.getModificationStamp() == this.stamp;
             this.answer(formatted);
-            this.say(message, layout.reason() != null);
-            return;
+        } else {
+            taken = this.change(changes(text, formatted));
+            this.answer(null);
         }
-        final boolean changed = this.change(changes(text, formatted));
-        this.answer(null);
-        if (changed) {
-            this.say(message, layout.reason() != null);
+        if (taken) {
+            this.report(formatted != null, layout.reason());
         } else if (!this.isStopped()) {
-            this.say("Not formatted: the text changed in the meantime", true);
+            this.report(false, "the text changed in the meantime");
         }
     }
 
@@ -332,6 +343,26 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
         }
         this.answer(null);
         this.say("Not formatted: " + reason, true);
+    }
+
+    /**
+     * Tells how the formatting ended: in the editor to a user who asked for it, and as a notification when the text
+     * goes into a commit. After a save it stays silent, because that happens all the time.
+     *
+     * @param changed whether the text changes
+     * @param reason why a part keeps its layout, or {@code null}
+     */
+    private void report(final boolean changed, @Nullable final String reason) {
+        if (this.asked != null) {
+            this.say(message(changed, reason), reason != null);
+        } else if (this.commit && reason != null) {
+            final String title = "'" + this.file.getName() + "' is "
+                    + (changed ? "formatted only in part" : "not formatted");
+            NotificationGroupManager.getInstance().getNotificationGroup("XINI").createNotification(
+                    StringUtil.escapeXmlEntities(title),
+                    StringUtil.escapeXmlEntities(StringUtil.capitalize(reason)), NotificationType.WARNING)
+                    .notify(this.request.getContext().getProject());
+        }
     }
 
     /**

@@ -179,11 +179,11 @@ public final class XiniFormatting implements FormattingProvider {
         final XiniParse scripts = XiniLanguage.of(detection.level(), options.parseOptions().forVersion(detection))
                 .parse(moved, cancellation);
         final XiniParse parse = withoutScriptErrors(scripts, options, detection, moved, cancellation);
-        final XiniFormatResult result = XiniFormatter.create(options).format(parse, cancellation);
-        final String text = selected == null ? result.text()
-                : SelectedLines.of(result.text(), original, selected, cancellation);
+        final Layout layout = layout(XiniFormatter.create(options), parse, scripts, cancellation);
+        final String text = selected == null ? layout.text()
+                : SelectedLines.of(layout.text(), original, selected, cancellation);
         if (text.equals(original.asString())) {
-            return new Outcome(null, reason(parse, scripts, result, original, removed, selected, cancellation));
+            return new Outcome(null, reason(parse, scripts, layout, original, removed, selected, cancellation));
         }
         if (selected != null) {
             final SourceText changed = SourceText.of(unit.name(), text);
@@ -196,7 +196,32 @@ public final class XiniFormatting implements FormattingProvider {
                         + " on have no safe layout of their own; format the whole file instead");
             }
         }
-        return new Outcome(text, reason(parse, scripts, result, original, removed, selected, cancellation));
+        return new Outcome(text, reason(parse, scripts, layout, original, removed, selected, cancellation));
+    }
+
+    /**
+     * Formats a text, and its correct scripts also when others have errors.
+     *
+     * @param formatter the formatter
+     * @param parse the text as the formatter gets it
+     * @param scripts the text with the structure of its scripts
+     * @param cancellation token that ends the work
+     * @return the formatted text
+     */
+    @NotNull
+    private static Layout layout(@NotNull final XiniFormatter formatter, @NotNull final XiniParse parse,
+                                 @NotNull final XiniParse scripts, @NotNull final Cancellation cancellation) {
+        final BrokenScripts broken = parse == scripts ? null : BrokenScripts.of(parse, scripts, cancellation);
+        if (broken != null) {
+            final XiniFormatResult result = formatter.format(broken.replaced(), cancellation);
+            final String text = result.status() == XiniFormatResult.Status.REFUSED ? null
+                    : broken.restore(result.text(), cancellation);
+            if (text != null) {
+                return new Layout(text, result, broken);
+            }
+        }
+        final XiniFormatResult result = formatter.format(parse, cancellation);
+        return new Layout(result.text(), result, null);
     }
 
     /**
@@ -232,7 +257,7 @@ public final class XiniFormatting implements FormattingProvider {
      * @return the offset of each error in the order of the text
      */
     @NotNull
-    private static List<Integer> errors(@NotNull final XiniParse parse) {
+    static List<Integer> errors(@NotNull final XiniParse parse) {
         return parse.diagnostics().stream()
                 .filter(diagnostic -> diagnostic.severity().isError() && !diagnostic.labels().isEmpty())
                 .map(diagnostic -> diagnostic.labels().getFirst().span().start()).sorted().toList();
@@ -276,7 +301,7 @@ public final class XiniFormatting implements FormattingProvider {
      *
      * @param parse the parsed text
      * @param scripts the same with the structure of its scripts, when that has too many errors to be formatted
-     * @param result what the formatter made of it
+     * @param layout what the formatter made of it
      * @param original the text of the editor
      * @param removed number of blanks that it has in front of the parsed text
      * @param selected the selected lines, or {@code null} for the whole text
@@ -285,9 +310,10 @@ public final class XiniFormatting implements FormattingProvider {
      */
     @Nullable
     private static String reason(@NotNull final XiniParse parse, @NotNull final XiniParse scripts,
-                                 @NotNull final XiniFormatResult result,
+                                 @NotNull final Layout layout,
                                  @NotNull final SourceText original, final int removed,
                                  @Nullable final List<TextRange> selected, @NotNull final Cancellation cancellation) {
+        final XiniFormatResult result = layout.result();
         if (result.status() == XiniFormatResult.Status.INI_LEVEL_KEPT) {
             return markerLine(original, cancellation) >= 0 ? misplacedMarker(original, cancellation)
                     : "the file has no '#xini' line, so it is plain INI, and plain INI keeps every character";
@@ -309,9 +335,12 @@ public final class XiniFormatting implements FormattingProvider {
         if (error >= 0) {
             return "line " + line(original, error) + " has a syntax error";
         }
-        final int script = scriptError(parse, scripts, removed, selected, cancellation);
+        final BrokenScripts broken = layout.broken();
+        final int script = broken == null ? scriptError(parse, scripts, removed, selected, cancellation)
+                : broken.error(removed, selected);
         if (script >= 0) {
-            return "line " + line(original, script) + " has a syntax error, so the scripts keep their layout";
+            return "line " + line(original, script) + " has a syntax error, so "
+                    + (broken == null ? "the scripts keep their layout" : "this script keeps its layout");
         }
         for (final Diagnostic diagnostic : result.diagnostics()) {
             if (XiniFormatCodes.DECLARATION_KEPT.equals(diagnostic.code())) {
@@ -494,6 +523,19 @@ public final class XiniFormatting implements FormattingProvider {
                 .parseOptions(XiniFormatOptions.defaults().parseOptions()
                         .withScriptStructure(ScriptStructure.STRUCTURED))
                 .build();
+    }
+
+    /**
+     * What the formatter made of a text.
+     *
+     * @param text the formatted text
+     * @param result the answer of the formatter, whose offsets are those of the text before
+     * @param broken the scripts that keep their layout because of an error, or {@code null} when all scripts keep it or
+     *         none does
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Layout(@NotNull String text, @NotNull XiniFormatResult result, @Nullable BrokenScripts broken) {
     }
 
     /**

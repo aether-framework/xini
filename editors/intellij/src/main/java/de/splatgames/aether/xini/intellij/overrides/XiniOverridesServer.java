@@ -32,7 +32,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
@@ -254,7 +253,8 @@ public interface XiniOverridesServer extends LanguageServer {
      * The look of the problems that the language server reports.
      *
      * <p>The platform hands over the problems as types of LSP4J. This class reads them, and {@link XiniProblems}
-     * decides.
+     * decides. The text of a problem has another type in the LSP4J of newer versions of the IDE, so it comes from the
+     * platform and never from the problem itself.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -279,7 +279,7 @@ public interface XiniOverridesServer extends LanguageServer {
         public ProblemHighlightType getSpecialHighlightType(@NotNull final Diagnostic diagnostic) {
             final Either<String, Integer> code = diagnostic.getCode();
             final ProblemHighlightType look = XiniProblems.look(code == null ? null : code.getLeft(),
-                    Objects.requireNonNullElse(diagnostic.getMessage(), ""));
+                    super.getMessage(diagnostic));
             return look == null ? super.getSpecialHighlightType(diagnostic) : look;
         }
     }

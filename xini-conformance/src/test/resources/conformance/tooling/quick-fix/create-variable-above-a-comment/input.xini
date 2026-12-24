@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+script {
+    fn q() -> int {
+        // The sum.
+        1 + <|>extra
+    }
+}
+a = 1

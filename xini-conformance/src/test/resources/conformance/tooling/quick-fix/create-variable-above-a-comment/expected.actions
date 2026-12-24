@@ -1,0 +1,9 @@
+Create local variable 'extra'	quickfix.xini.select.77.6
+  5:1-5:1 "        let extra: int = todo();\n"
+Create parameter 'extra'	quickfix
+  4:10-4:10 "extra: int"
+Create constant 'extra'	quickfix.xini.select.55.6
+  3:9-3:9 "\n    const extra: int = todo();"
+Create function 'extra'	quickfix.xini.select.123.6
+  6:18-6:18 "()"
+  7:6-7:6 "\n\n    fn extra() -> int = todo();"

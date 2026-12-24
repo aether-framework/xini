@@ -116,6 +116,8 @@ refused tooling/quick-fix/create-beside-a-pattern	XINI4102
 refused tooling/quick-fix/create-constant	XINI4102
 refused tooling/quick-fix/create-field	XINI4102
 refused tooling/quick-fix/create-function	XINI4102
+refused tooling/quick-fix/create-function-beside-parentheses	XINI4102
+refused tooling/quick-fix/create-function-hidden-by-a-local	XINI4102
 refused tooling/quick-fix/create-function-without-a-result	XINI4102
 refused tooling/quick-fix/create-method	XINI4102
 refused tooling/quick-fix/create-struct	XINI4102
@@ -146,10 +148,10 @@ refused tooling/rename/field-shorthand	XINI4102
 refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 751
+skipped load-errors 752
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 565
+written 567
