@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.intellij;
 
 import com.intellij.codeInsight.hint.HintManager;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationInfo;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.editor.Editor;
@@ -47,8 +48,8 @@ import java.util.function.BooleanSupplier;
 /**
  * Knows which files the language server can answer questions about, and why it cannot for the others.
  *
- * <p>A server that runs does not know a file yet: the platform tells it about the open files a moment later, and never
- * about a file that is not part of the project. A question asked before that would get an empty answer, which looks as
+ * <p>A server that runs does not know a file yet: the platform tells it about the open files a moment later. It never
+ * does for an excluded file, and until version 2026.2 for no file outside the project. A question asked before that would get an empty answer, which looks as
  * if there was nothing to find.
  *
  * @author Erik Pförtner
@@ -71,6 +72,11 @@ public final class XiniServerFiles implements LspClientManagerListener, Disposab
      * Time between two looks at the server in milliseconds.
      */
     private static final long PAUSE = 50;
+
+    /**
+     * First version of the platform that tells a server about files outside the project.
+     */
+    private static final int KNOWS_OUTSIDE = 263;
 
     /**
      * Project of the files.
@@ -147,7 +153,7 @@ public final class XiniServerFiles implements LspClientManagerListener, Disposab
      * Waits until a server can answer questions about a file. The caller must not hold the read lock.
      *
      * @param file the file
-     * @return its client, or {@code null} at once for a file that is not part of the project, after a moment when no
+     * @return its client, or {@code null} at once for a file that no server is told about, after a moment when no
      *         server starts, and after the longest wait
      * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
      */
@@ -158,7 +164,7 @@ public final class XiniServerFiles implements LspClientManagerListener, Disposab
             ProgressManager.checkCanceled();
             final LspClient client = this.client(file);
             final long waited = System.nanoTime() - start;
-            if (client != null || waited > LONGEST || !this.isPart(file) || waited > APPEARS && !this.isStarting()) {
+            if (client != null || waited > LONGEST || !this.isServed(file) || waited > APPEARS && !this.isStarting()) {
                 return client;
             }
             TimeoutUtil.sleep(PAUSE);
@@ -201,7 +207,29 @@ public final class XiniServerFiles implements LspClientManagerListener, Disposab
      * Reports whether the platform tells a server about a file when an editor shows it.
      *
      * @param file the file
-     * @return whether it belongs to the content of the project
+     * @return whether it does
+     */
+    public boolean isServed(@NotNull final VirtualFile file) {
+        return this.isPart(file) || isServedOutside(ApplicationInfo.getInstance().getBuild().getBaselineVersion())
+                && ReadAction.compute(() -> !this.project.isDisposed()
+                && XiniClientDescriptor.isReal(this.project, file));
+    }
+
+    /**
+     * Reports whether a version of the platform tells a server about files outside the project.
+     *
+     * @param version first number of the build, such as 262 for 2026.2
+     * @return {@code true} from 2026.3 on
+     */
+    static boolean isServedOutside(final int version) {
+        return version >= KNOWS_OUTSIDE;
+    }
+
+    /**
+     * Reports whether a file belongs to the content of the project.
+     *
+     * @param file the file
+     * @return whether it does
      */
     public boolean isPart(@NotNull final VirtualFile file) {
         return file.isInLocalFileSystem() && ReadAction.compute(
@@ -217,7 +245,7 @@ public final class XiniServerFiles implements LspClientManagerListener, Disposab
      */
     @NotNull
     public String reason(@NotNull final VirtualFile file, @NotNull final String again) {
-        return this.isPart(file) ? "The XINI language server is not ready. " + again + " in a moment."
+        return this.isServed(file) ? "The XINI language server is not ready. " + again + " in a moment."
                 : this.outside(file) + ", so the XINI language server does not know it.";
     }
 

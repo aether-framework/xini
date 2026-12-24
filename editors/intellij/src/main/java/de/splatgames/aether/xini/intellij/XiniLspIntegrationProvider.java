@@ -90,7 +90,7 @@ public final class XiniLspIntegrationProvider implements LspIntegrationProvider,
         Objects.requireNonNull(project, "project");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(clientStarter, "clientStarter");
-        if (XiniClientDescriptor.supports(file)) {
+        if (XiniClientDescriptor.supports(file) && XiniClientDescriptor.isReal(project, file)) {
             XiniReloadedFiles.watch(project);
             clientStarter.ensureClientStarted(new XiniClientDescriptor(project, this.pluginDirectory));
             XiniLibraryPresence.of(project).show();
