@@ -65,6 +65,13 @@ final class XiniReferencesTest {
     private static final String UNRELATED = "file:///w/c.xini";
 
     @Test
+    @DisplayName("a reason with the name of a file that holds a line break is one line")
+    void oneLine() {
+        assertThat(XiniReferences.oneLine("`a\nb\u2028c\u2029d\u0085e\tf.xini` cannot be read."))
+                .isEqualTo("`a b c d e f.xini` cannot be read.");
+    }
+
+    @Test
     @DisplayName("declarations in an open document that includes the file are found, not in one that does not")
     void openIncludersAreSearched() {
         try (XiniAnalysis fixture = XiniAnalysis.open(

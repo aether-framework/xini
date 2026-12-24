@@ -179,7 +179,13 @@ change what is marked experimental; each such change is listed here with the ste
   nothing and removes one character at a time.
 - The errors of a file in IntelliJ IDEA are right again after the file was read again from the disk without a difference,
   for example after a `git checkout`. Before, they could be missing, or stay after the mistake was repaired in an
-  included file. Other editors that drop the messages in the same way can send the request `xini/publishAgain`.
+  included file. Quick fixes work again after it as well. Other editors that drop messages and refuse fixes in the same
+  way can send the request `xini/publishAgain`.
+- *Find references* tells the user in every editor why uses may be missing, for example when more files use the name than
+  one search reads. The search itself still answers with what it found.
+- An editor that does not watch files no longer gets old places. When a closed file changed on the disk, *Find
+  references*, rename, quick fixes and the requests `xini/uses`, `xini/renameFiles` and `xini/keyOverrides` end with the
+  error `ContentModified`, and the next request reads the file again.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole

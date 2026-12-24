@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  * Sends the diagnostics of a document again to an editor that counts another version of it than it reported.
  *
  * <p>IntelliJ IDEA counts a new version when it has read a file again whose text is the same, tells the server nothing
- * about it, and drops every list of diagnostics that names the version before.
+ * about it, and drops every list of diagnostics that names the version before. It refuses edits of that version too.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -51,7 +51,10 @@ final class PublishAgainRequest {
 
     /**
      * Sends the current diagnostics of a document without a version, as all later ones until the editor changes,
-     * closes or opens the document.
+     * closes or opens the document. The edits of quick fixes and renames name none either until then.
+     *
+     * <p>An editor that asks for an edit next waits for this answer first. Until then, an edit can still name the
+     * version that the editor no longer has.
      *
      * @param document the document
      * @param context the context of the request
