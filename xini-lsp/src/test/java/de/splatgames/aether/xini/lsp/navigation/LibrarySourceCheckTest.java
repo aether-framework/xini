@@ -270,7 +270,7 @@ final class LibrarySourceCheckTest {
         try (XiniAnalysis marked = open(CLOCK, text);
              XiniAnalysis same = open(CLOCK, text.replace("secret k", "final k"))) {
             assertThat(messages(marked)).isNotEmpty().hasSameSizeAs(messages(same));
-            assertThat(hover(marked, text.indexOf("f(x"))).startsWith("```xini\nfn f(");
+            assertThat(hover(marked, text.indexOf("f(x"))).startsWith("xini:clock\n\n```xini\nfn f(");
         }
     }
 
@@ -296,7 +296,8 @@ final class LibrarySourceCheckTest {
             final var targets = fixture.analysis().definition(new FilePosition(fixture.file(), use), Cancellation.NONE);
             assertThat(targets).hasSize(1);
             assertThat(targets.getFirst().focusRange().start()).isEqualTo(text.indexOf("struct Point") + 7);
-            assertThat(hover(fixture, text.indexOf("struct Point") + 7)).startsWith("```xini\npub struct Point");
+            assertThat(hover(fixture, text.indexOf("struct Point") + 7)).startsWith("xini:clock\n\n```xini\n"
+                    + "pub struct Point");
         }
     }
 
@@ -321,9 +322,11 @@ final class LibrarySourceCheckTest {
                 + "    pub const LIMIT: int = 4242;\n\n");
         try (XiniAnalysis fixture = open(CLOCK, text)) {
             final String function = hover(fixture, text.indexOf("fn double") + 4);
-            assertThat(function).startsWith("```xini\npub fn double(x: int) -> int\n```").doesNotContain("x * 2");
+            assertThat(function).startsWith("xini:clock\n\n```xini\npub fn double(x: int) -> int\n```")
+                    .doesNotContain("x * 2");
             final String constant = hover(fixture, text.indexOf("const LIMIT") + 7);
-            assertThat(constant).startsWith("```xini\npub const LIMIT: int").doesNotContain("4242");
+            assertThat(constant).startsWith("xini:clock\n\n```xini\npub const LIMIT: int")
+                    .doesNotContain("4242");
         }
     }
 

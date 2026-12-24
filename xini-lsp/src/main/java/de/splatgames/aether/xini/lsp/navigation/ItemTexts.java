@@ -591,7 +591,9 @@ public final class ItemTexts {
                     new FileKey(load.load().key(), file));
             for (final Declaration declaration : entries.writtenKeys()) {
                 if (declaration.path().equals(path)) {
-                    return markup(XiniHover.key(load, declaration));
+                    // The list names the file of a key, but not the section that holds it.
+                    final DocPage page = XiniHover.key(load, declaration);
+                    return page == null ? null : Markup.markdown(page.markdown());
                 }
             }
             return null;

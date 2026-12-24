@@ -110,9 +110,11 @@ final class KeyAssignmentTest {
     void hover() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, TEXT)) {
             for (final String caret : List.of("k = 2", "k = 3", "k += 4")) {
-                assertThat(hover(fixture, caret)).as(caret).startsWith("key s.k: int\nvalue: 1\n");
+                assertThat(hover(fixture, caret)).as(caret).startsWith("\\[s\\]\n\n```xini\nk: int\n```\n\n---\n\n"
+                        + "**Value:** `1`\n");
             }
-            assertThat(hover(fixture, "p = \"x")).startsWith("key s.p: string\nvalue: \"MARKERq7\"\n");
+            assertThat(hover(fixture, "p = \"x")).startsWith("\\[s\\]\n\n```xini\nsecret p\n```\n\n---\n\n"
+                    + "**Value:** `\"MARKERq7\"`\n\n**Type:** `string`\n");
         }
     }
 
@@ -142,9 +144,10 @@ final class KeyAssignmentTest {
                 + "mut fn f(b: boolean) {\n  self.p = 40sec;\n  self.p += if b { 41sec } else { Ticks::sec(42) };\n"
                 + "  self.q = 43sec;\n}\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
-            assertThat(amount(fixture, text.indexOf("sec;\n  self.p +=") + 1)).isEqualTo("Ticks: 800 t = 40sec");
-            assertThat(amount(fixture, text.indexOf("sec }") + 1)).isEqualTo("Ticks: 820 t = 41sec");
-            assertThat(amount(fixture, text.indexOf("sec;\n}") + 1)).isEqualTo("Ticks: 860 t = 43sec");
+            assertThat(amount(fixture, text.indexOf("sec;\n  self.p +=") + 1)).startsWith("Ticks\n\n```xini\n")
+                    .contains("**Value:** `40sec = 800 t`");
+            assertThat(amount(fixture, text.indexOf("sec }") + 1)).contains("**Value:** `41sec = 820 t`");
+            assertThat(amount(fixture, text.indexOf("sec;\n}") + 1)).contains("**Value:** `43sec = 860 t`");
         }
     }
 
