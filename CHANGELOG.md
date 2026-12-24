@@ -367,7 +367,9 @@ change what is marked experimental; each such change is listed here with the ste
   quick fix adds the `;`. It counts as certain only where nothing else can be meant.
 - A forgotten `{` in a script costs only its block: the function, `struct` or `if` that lacks it keeps its name and its
   contents, and everything behind the block is read as before.
-- A function whose parameter list lacks its `(` or `)` keeps its parameters, so its calls give no errors any more.
+- A function whose parameter list lacks its `(` or `)` keeps its parameters, so its calls give no errors any more. It
+  has one error, which names the bracket. In a header over several lines the quick fix writes the `)` before `->`, `=`
+  or `{`, so that the header does not end too early.
 - Quick fixes add a missing `{`, `}`, `]`, `(` or `)` in a script, and the missing bracket of a list, a map or a computed
   value `${ }`, where its place is clear. The bracket of a block or list over several lines gets its own line, as deep as
   the line that opens it.

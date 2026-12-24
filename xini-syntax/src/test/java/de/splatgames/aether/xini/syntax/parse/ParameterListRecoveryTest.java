@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.xini.syntax.ScriptStructure;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,7 @@ final class ParameterListRecoveryTest {
     @CsvSource(delimiter = '~', textBlock = """
             script {|fn f(a: int, b: int ^-> int { a }|fn g() -> int = 1;|}     ~ ) ~ fn f(a: int, b: int) -> int { a }
             script {|fn f(a: int, b: int ^-> int {|  a|}|fn g() -> int = 1;|}   ~ ) ~ fn f(a: int, b: int) -> int {
+            script {|fn f(|  a: int,|  b: int|^-> int {|  a|}|fn g() -> int = 1;|} ~ ) ~ ) -> int {
             script {|fn f(a: int, b: int ^{|  a|}|fn g() -> int = 1;|}          ~ ) ~ fn f(a: int, b: int) {
             script {|fn f(a: int, b: int ^= (a) + b;|fn g() -> int = 1;|}       ~ ) ~ fn f(a: int, b: int) = (a) + b;
             script {|fn f(a: int, b: fn(int) -> int ^-> int { a }|}   ~ ) ~ fn f(a: int, b: fn(int) -> int) -> int { a }
@@ -75,6 +77,53 @@ final class ParameterListRecoveryTest {
         assertThat(parsed.dump().split("PARAM@", -1).length - 1).isEqualTo(source.contains("self") ? 1 : 2);
         assertThat(applied(text, report)).contains(fixed);
         assertThat(ScriptParseSupport.parse(String.join("\n", applied(text, report))).reported()).isEmpty();
+    }
+
+    /**
+     * Checks a function that stands in the file itself, where its header must end on one line.
+     *
+     * @param source source with a mark
+     * @param fixed source after the fix
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', textBlock = """
+            fn f(a: int ^-> int {|  a|}|              ~ fn f(a: int) -> int {|  a|}|
+            [s]|fn f(a: int ^-> int {|  a|}|b = 5|    ~ [s]|fn f(a: int) -> int {|  a|}|b = 5|
+            [s]|fn f(a: int ^{ }|b = 5|               ~ [s]|fn f(a: int) { }|b = 5|
+            [s]|fn f(a: int ^= 1|b = 5|               ~ [s]|fn f(a: int) = 1|b = 5|
+            fn f(a: int ^-> int {|  a|}|fn g() = 1|   ~ fn f(a: int) -> int {|  a|}|fn g() = 1|
+            fn f(|  a: int|^-> int {|  a|}|           ~ fn f(|  a: int|) -> int {|  a|}|
+            fn f(|  a: int,|^{|}|                     ~ fn f(|  a: int,|) {|}|
+            [s]|fn f(|  a: int|^= 1|b = 5|            ~ [s]|fn f(|  a: int|) = 1|b = 5|
+            fn f(a: int // first|^-> int {|  a|}|     ~ fn f(a: int // first|) -> int {|  a|}|
+            """)
+    @DisplayName("a function of the file without the bracket behind its parameters has one error with one fix")
+    void namesOnlyTheBracket(@NotNull final String source, @NotNull final String fixed) {
+        for (final ScriptStructure structure : ScriptStructure.values()) {
+            for (final String terminator : List.of("\n", "\r\n")) {
+                final String marked = "#xini 1|#scripts allow|".concat(source).replace("|", terminator);
+                final String text = marked.replace("^", "");
+                final List<Diagnostic> found = ScriptParseSupport.parse(text, structure).reported();
+
+                assertThat(found).as("%s", structure).extracting(report -> report.message().toPlainString())
+                        .containsExactly("missing `)` before this");
+                assertThat(found.getFirst().labels().getFirst().span().start()).isEqualTo(marked.indexOf('^'));
+                final String repaired = apply(text, found.getFirst());
+                assertThat(repaired)
+                        .isEqualTo("#xini 1|#scripts allow|".concat(fixed).replace("|", terminator));
+                assertThat(ScriptParseSupport.parse(repaired, structure).reported()).isEmpty();
+            }
+        }
+    }
+
+    /**
+     * Checks that the missing end of a body stays an error of its own when the parameter list lacks its end too.
+     */
+    @Test
+    @DisplayName("a body without its end is still named behind parameters without theirs")
+    void keepsTheErrorOfTheBody() {
+        assertThat(ScriptParseSupport.parse("#xini 1\n#scripts allow\nfn f(a: int -> int {\n  a\n").reported())
+                .extracting(report -> report.code().id()).contains("XINI2001");
     }
 
     /**

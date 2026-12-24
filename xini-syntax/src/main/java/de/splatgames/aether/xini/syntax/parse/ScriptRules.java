@@ -112,6 +112,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                     && this.context.kindAt(this.context.next(this.parser().currentIndex())) == XiniKind.L_PAREN) {
                 this.consumeErrorToken();
             }
+            final int parameters = this.parser().currentIndex();
             this.parameterList(false);
             final boolean result = this.context.kind() == XiniKind.ARROW;
             if (result) {
@@ -119,6 +120,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.types.type();
             }
             this.reservedWhere();
+            closed = this.context.closedBehindParameters(parameters, this.parser().currentIndex());
             if (this.context.kind() == XiniKind.EQUALS) {
                 this.bump();
                 final int saved = this.blocks.enterBody(true);
@@ -128,7 +130,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                     this.blocks.restoreContext(saved);
                 }
             } else if (this.context.braceAt() != -1) {
-                closed = this.context.closedAfterRepair(this.context.braceAt());
+                closed |= this.context.closedAfterRepair(this.context.braceAt());
                 final int saved = this.blocks.enterBody(true);
                 try {
                     this.blocks.body(ScriptContext.FUNCTION_HEADER);

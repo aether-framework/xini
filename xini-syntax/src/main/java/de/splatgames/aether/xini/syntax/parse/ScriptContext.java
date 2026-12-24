@@ -545,12 +545,51 @@ final class ScriptContext {
     }
 
     /**
+     * Reports whether a parameter list ends before the result type or the body without its closing bracket.
+     *
+     * @param opener raw index of the token at which the list begins
+     * @return whether the token is an opening bracket whose missing partner is reported
+     * @throws IllegalStateException if no region is active
+     */
+    private boolean unclosedParameters(final int opener) {
+        final int end = this.kindAt(opener) == XiniKind.L_PAREN ? this.closer(opener) : -1;
+        return end >= 0 && !this.brackets().closes(end, opener) && AFTER_PARAMETERS.contains(this.kindAt(end).kind());
+    }
+
+    /**
+     * Reports whether a function has its end although the missing bracket of its parameters hid it from the lexer.
+     *
+     * @param opener raw index of the token at which the parameter list begins
+     * @param body raw index of the equals sign or the opening brace of the body, or of a token before it
+     * @return whether only the bracket of the parameters is missing
+     * @throws IllegalStateException if no region is active
+     */
+    boolean closedBehindParameters(final int opener, final int body) {
+        if (!this.unclosedParameters(opener)) {
+            return false;
+        }
+        int start = body;
+        while (start < this.regionEnd && this.kindAt(start) != XiniKind.L_BRACE
+                && this.kindAt(start) != XiniKind.EQUALS) {
+            this.poll(start - opener);
+            start++;
+        }
+        return this.kindAt(start) == XiniKind.EQUALS || this.brackets().closes(this.closer(start), start);
+    }
+
+    /**
      * Reports the first block without a closing brace in a region that is not parsed further.
      *
      * @param function whether the region ends with the block that it begins with
      * @return whether the closing bracket of the region stands inside it, because such a block took its place
      */
     boolean closedInside(final boolean function) {
+        final int parameters = this.next(this.parser.currentIndex() - 1);
+        if (function && this.unclosedParameters(parameters)) {
+            final int body = this.closer(parameters);
+            this.missingCloser(parameters, body);
+            return this.closedBehindParameters(parameters, body);
+        }
         final int unfinished = this.brackets().unfinished();
         if (unfinished < 0) {
             return false;
@@ -926,15 +965,16 @@ final class ScriptContext {
         final String help = kind == XiniKind.L_BRACE ? "the block that began with `{` ends here" : null;
         final int before = this.startsLine(index) ? this.before(index) : -1;
         final TokenInput tokens = this.parser.tokens();
-        if (before >= 0) {
-            this.missing(before, index, closerOf(kind), LINE_END, help, this.line.missingEnd(opener, before));
-        } else if (index < tokens.size() && AFTER_PARAMETERS.contains(tokens.kind(index))
-                && this.opensParameters(opener)) {
-            final Span last = this.line.span(this.before(index));
-            this.missingBefore("`)`", index, help, TextFixes.likely("Add the missing `)`",
-                    TextEdit.insert(last.unit(), last.end(), ")")), this.lastDirective() < index ? null
+        if (index < tokens.size() && AFTER_PARAMETERS.contains(tokens.kind(index)) && this.opensParameters(opener)) {
+            // a line that ends behind the bracket would end the header, so the bracket stands on the line of the token
+            final Span place = this.line.span(before >= 0 ? index : this.before(index));
+            this.missingBefore("`)`", index, help, TextFixes.likely("Add the missing `)`", before >= 0
+                    ? TextEdit.insert(place.unit(), place.start(), ") ")
+                    : TextEdit.insert(place.unit(), place.end(), ")")), this.lastDirective() < index ? null
                     // the open bracket reaches into another conditional branch, where the form ends
                     : MissingPieces.noticedBehind(tokens.end(this.before(this.regionEnd)) - tokens.start(index)));
+        } else if (before >= 0) {
+            this.missing(before, index, closerOf(kind), LINE_END, help, this.line.missingEnd(opener, before));
         } else if (index < tokens.size()) {
             this.reportExpected(closerOf(kind), this.line.kindAt(index).kind().display(), this.line.span(index), help,
                     null);
