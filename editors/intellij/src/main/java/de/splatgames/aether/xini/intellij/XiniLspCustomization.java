@@ -17,11 +17,14 @@
 package de.splatgames.aether.xini.intellij;
 
 import com.intellij.platform.lsp.api.customization.LspCustomization;
+import com.intellij.platform.lsp.api.customization.LspSelectionRangeCustomizer;
+import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}.
+ * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, and the selection ranges
+ * of the server are off, because {@code XiniSelectionHandler} finds them in the tree.
  *
  * <p>Every other customizer - diagnostics, hover, navigation, formatting and the rest - stays the platform default. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
@@ -57,5 +60,19 @@ final class XiniLspCustomization extends LspCustomization {
     @NotNull
     public LspSemanticTokensCustomizer getSemanticTokensCustomizer() {
         return this.semanticTokens;
+    }
+
+    /**
+     * Turns the selection ranges of the server off.
+     *
+     * <p>The server knows no parts of a script, and the platform waits only a tenth of a second for its answer.
+     *
+     * @return the platform's mark for a feature that is off
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspSelectionRangeCustomizer getSelectionRangeCustomizer() {
+        return LspSelectionRangeDisabled.INSTANCE;
     }
 }

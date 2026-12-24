@@ -56,8 +56,10 @@ import com.intellij.openapi.application.ApplicationStarter;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.actionSystem.EditorAction;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
 import com.intellij.openapi.editor.actionSystem.TypedAction;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
@@ -72,6 +74,7 @@ import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
+import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
@@ -168,6 +171,31 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                 }
             }
             copy = ${ twice(root.server.port) }
+            """;
+
+    /**
+     * Text of the file in which declarations are selected and moved.
+     */
+    @NotNull
+    private static final String MOVED = """
+            #xini 1.1
+            #scripts allow
+            [a]
+            x = 1
+            last = 2
+
+            [b]
+            y = 1
+
+            script {
+                /// Doubles.
+                fn twice(n: int) -> int {
+                    let x = n * 2;
+                    x
+                }
+
+                fn one() -> int { 1 }
+            }
             """;
 
     /**
@@ -342,6 +370,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkTwoFiles(project, shared, reader);
         this.checkSpelling(project, shared);
         this.checkTyping(project, typed);
+        this.checkSelecting(project, xini);
+        this.checkMoving(project, xini);
+        this.checkLongFile(project, xini);
         this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
@@ -946,6 +977,168 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
+     * Checks the steps of a growing and a shrinking selection, right after the file was opened.
+     *
+     * @param project project of the file
+     * @param directory directory of the project
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSelecting(@NotNull final Project project, @NotNull final Path directory) throws Exception {
+        final Editor editor = openText(project, directory.resolve("config/selected.xini"), MOVED);
+        final String function = MOVED.substring(MOVED.indexOf("fn twice"), MOVED.indexOf("\n\n    fn one"));
+        final List<String> steps = List.of("n", "n * 2", "let x = n * 2;", "let x = n * 2;\n        x",
+                function.substring(function.indexOf('{')), function, "/// Doubles.\n    " + function);
+        final List<String> grown = new ArrayList<>();
+        final List<String> shrunk = new ArrayList<>();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("n * 2"));
+            for (int step = 0; step < steps.size(); step++) {
+                press(project, editor, IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET);
+                grown.add(editor.getSelectionModel().getSelectedText());
+            }
+            for (int step = 1; step < steps.size(); step++) {
+                press(project, editor, IdeActions.ACTION_EDITOR_UNSELECT_WORD_AT_CARET);
+                shrunk.add(editor.getSelectionModel().getSelectedText());
+            }
+        });
+        final List<String> brace = new ArrayList<>();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getSelectionModel().removeSelection();
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("}\n\n    fn one"));
+            press(project, editor, IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET);
+            brace.add(editor.getSelectionModel().getSelectedText());
+            press(project, editor, IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET);
+            brace.add(editor.getSelectionModel().getSelectedText());
+        });
+        this.expect("the selection grows from a closing brace to the block and the function",
+                brace.equals(steps.subList(4, 6)), brace);
+        this.expect("the selection grows from a name to the function with its comment", grown.equals(steps), grown);
+        this.expect("the selection shrinks by the same steps", shrunk.equals(steps.reversed().subList(1, steps.size())),
+                shrunk);
+    }
+
+    /**
+     * Checks that a function moves with its comment and back in one step, that a key stays in its section, and that
+     * moving a line does not ask for sections.
+     *
+     * @param project project of the file
+     * @param directory directory of the project
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkMoving(@NotNull final Project project, @NotNull final Path directory) throws Exception {
+        final Editor editor = openText(project, directory.resolve("config/moved.xini"), MOVED);
+        final List<String> texts = new ArrayList<>();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("fn twice"));
+            press(project, editor, IdeActions.ACTION_MOVE_STATEMENT_DOWN_ACTION);
+            texts.add(editor.getDocument().getText());
+            UndoManager.getInstance(project).undo(TextEditorProvider.getInstance().getTextEditor(editor));
+            texts.add(editor.getDocument().getText());
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("fn one"));
+            press(project, editor, IdeActions.ACTION_MOVE_STATEMENT_UP_ACTION);
+            texts.add(editor.getDocument().getText());
+            UndoManager.getInstance(project).undo(TextEditorProvider.getInstance().getTextEditor(editor));
+            editor.getCaretModel().moveToOffset(MOVED.indexOf("last"));
+            press(project, editor, IdeActions.ACTION_MOVE_STATEMENT_DOWN_ACTION);
+            texts.add(editor.getDocument().getText());
+            press(project, editor, IdeActions.ACTION_MOVE_LINE_DOWN_ACTION);
+            press(project, editor, IdeActions.ACTION_MOVE_LINE_DOWN_ACTION);
+            texts.add(editor.getDocument().getText());
+        });
+        final String one = "    fn one() -> int { 1 }\n";
+        final String twice = MOVED.substring(MOVED.indexOf("    /// Doubles"), MOVED.indexOf("\n" + one));
+        final String swapped = MOVED.replace(twice + "\n" + one, one + "\n" + twice);
+        this.expect("a function moves down with its comment", texts.get(0).equals(swapped), texts.get(0));
+        this.expect("one step takes the move back", texts.get(1).equals(MOVED), texts.get(1));
+        this.expect("a function moves up over another one with its comment", texts.get(2).equals(swapped),
+                texts.get(2));
+        this.expect("the last key of a section stays", texts.get(3).equals(MOVED), texts.get(3));
+        this.expect("moving a line takes it over a header", texts.get(4).contains("x = 1\n\n[b]\nlast = 2\ny = 1\n"),
+                texts.get(4));
+    }
+
+    /**
+     * Measures both actions in the middle of a file with 5,000 lines.
+     *
+     * @param project project of the file
+     * @param directory directory of the project
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkLongFile(@NotNull final Project project, @NotNull final Path directory) throws Exception {
+        final StringBuilder text = new StringBuilder("#xini 1\n");
+        for (int section = 0; section < 500; section++) {
+            text.append("[section").append(section).append("]\n");
+            for (int key = 0; key < 9; key++) {
+                text.append("key").append(key).append(" = [").append(key).append(", 2]\n");
+            }
+        }
+        final Editor editor = openText(project, directory.resolve("config/long.xini"), text.toString());
+        for (final String action : List.of(IdeActions.ACTION_EDITOR_SELECT_WORD_AT_CARET,
+                IdeActions.ACTION_MOVE_STATEMENT_DOWN_ACTION, IdeActions.ACTION_MOVE_STATEMENT_UP_ACTION)) {
+            final List<Long> times = new ArrayList<>();
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                for (int round = 0; round < 21; round++) {
+                    editor.getSelectionModel().removeSelection();
+                    editor.getCaretModel().moveToOffset(
+                            editor.getDocument().getText().indexOf("key4", text.length() / 2));
+                    final long start = System.nanoTime();
+                    press(project, editor, action);
+                    times.add((System.nanoTime() - start) / 1_000);
+                }
+            });
+            final long first = times.getFirst();
+            times.sort(null);
+            final long median = times.get(times.size() / 2);
+            say(action + " in 5,000 lines: first " + first + " us, median " + median + " us, longest "
+                    + times.getLast() + " us");
+            this.expect(action + " takes less than a second in a long file", median < 1_000_000, median);
+        }
+    }
+
+    /**
+     * Creates a file and opens it.
+     *
+     * @param project project of the file
+     * @param path path of the new file
+     * @param text text of the file
+     * @return the editor
+     * @throws IOException if the file cannot be written
+     */
+    @NotNull
+    private static Editor openText(@NotNull final Project project, @NotNull final Path path, @NotNull final String text)
+            throws IOException {
+        Files.writeString(path, text);
+        return openEditor(project, LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path));
+    }
+
+    /**
+     * Runs an action as its keys do.
+     *
+     * @param project project of the editor
+     * @param editor editor with the caret
+     * @param action identifier of the action
+     */
+    private static void press(@NotNull final Project project, @NotNull final Editor editor,
+                              @NotNull final String action) {
+        ((EditorAction) ActionManager.getInstance().getAction(action))
+                .actionPerformed(editor, context(project, editor));
+    }
+
+    /**
+     * Returns what an action needs to know about an editor.
+     *
+     * @param project project of the editor
+     * @param editor editor with an open file
+     * @return the project, the editor and its file
+     */
+    @NotNull
+    private static DataContext context(@NotNull final Project project, @NotNull final Editor editor) {
+        return SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.EDITOR, editor)
+                .add(CommonDataKeys.VIRTUAL_FILE, FileDocumentManager.getInstance().getFile(editor.getDocument()))
+                .build();
+    }
+
+    /**
      * Checks that a closing bracket and Enter change their own line only, also after the server had time to answer.
      *
      * @param project project of the file
@@ -956,8 +1149,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(typed);
         final Editor editor = openEditor(project, file);
         final Document document = editor.getDocument();
-        final DataContext context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
-                .add(CommonDataKeys.EDITOR, editor).add(CommonDataKeys.VIRTUAL_FILE, file).build();
+        final DataContext context = context(project, editor);
         ApplicationManager.getApplication().invokeAndWait(() -> {
             WriteCommandAction.runWriteCommandAction(project, () -> document.setText("k   =   ${\n 1+1\n    "));
             editor.getCaretModel().moveToOffset(document.getTextLength());
