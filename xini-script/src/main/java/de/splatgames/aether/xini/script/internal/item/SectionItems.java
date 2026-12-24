@@ -345,7 +345,8 @@ public final class SectionItems {
         }
         return new Item(section.child(ScriptIdentifiers.normalize(name)), kind, node.range().start(),
                 heading(node, check ? Objects.requireNonNull(checkView, "check").nameToken()
-                        : Objects.requireNonNull(function, "function").nameToken()), active.isActive(node.range().start()), local, secret, deprecated, open, override, targets);
+                        : Objects.requireNonNull(function, "function").nameToken()),
+                active.isActive(node.range().start()), local, secret, deprecated, open, override, targets);
     }
 
     /**
