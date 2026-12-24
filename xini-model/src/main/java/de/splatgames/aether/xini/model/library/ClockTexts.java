@@ -53,12 +53,26 @@ final class ClockTexts {
 #![stable(version = "1.0")]
 //! The current time.
 //!
-//! A file asks for it with `extern clock;`, and the host must grant it. Two calls can give different values.
+//! Begin with [now], which gives a moment with its parts, or with [unix_millis] for a plain number.
+//!
+//! The clock is a capability: a script has it only when the file asks and the host agrees. The file writes
+//! `extern clock;` in a `script` block, and without this line a use is the error `XINI2619`. The host grants it with
+//! `ScriptPolicy.allow().clock(Clock.systemUTC())`. When the scripts of a file may run but the clock is not granted,
+//! the file does not load and reports `XINI2613`.
+//!
+//! The host may also pass a clock that stands still, for example in a test. A key that is computed from the clock is
+//! not fixed when the file loads, so do not expect the same value from two reads.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// Returns the current date and time in UTC. The offset is always `0`.
+    /// Returns the current date and time in UTC, from the clock that the host grants.
+    ///
+    /// The offset is always `0`, even when the clock of the host has another zone. So the hour is not the hour on the
+    /// wall in most places, and a script cannot find out the local zone.
+    ///
+    /// Two calls can give different values. A script that needs one moment several times keeps it in a variable.
+    /// Compare the result with a key of the type `offsetdatetime`; a `datetime` or a `date` does not mix with it.
     ///
     /// ```
     /// #xini 1
@@ -66,8 +80,10 @@ script {
     ///
     /// script { extern clock; }
     ///
-    /// [demo]
-    /// year = ${ clock::now().year() }
+    /// [sale]
+    /// start: offsetdatetime = 2026-12-19T09:00+01:00
+    /// end: offsetdatetime = 2027-01-06T00:00+01:00
+    /// running = ${ let now = clock::now(); now >= self.start && now < self.end }
     /// ```
     ///
     /// @return the current date and time in UTC
@@ -76,7 +92,10 @@ script {
     #[intrinsic]
     pub fn now() -> offsetdatetime;
 
-    /// Returns the milliseconds since 1970-01-01 00:00 UTC.
+    /// Returns the milliseconds since 1970-01-01 00:00 UTC, from the clock that the host grants.
+    ///
+    /// This is the form in which many programs and databases store a moment, and the only one with which a script can
+    /// calculate: the difference of two values is a number of milliseconds, and `n.ms` makes a duration of it.
     ///
     /// ```
     /// #xini 1
@@ -84,8 +103,9 @@ script {
     ///
     /// script { extern clock; }
     ///
-    /// [demo]
-    /// started = ${ clock::unix_millis() }
+    /// [season]
+    /// started: long = 1_797_667_200_000
+    /// running_for = ${ (clock::unix_millis() - self.started).ms }
     /// ```
     ///
     /// @return the number of milliseconds, negative before 1970

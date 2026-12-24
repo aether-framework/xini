@@ -3,13 +3,25 @@
 #![stable(version = "1.0")]
 //! Random numbers.
 //!
-//! A file asks for them with `extern random;`, and the host must grant it. The host chooses a seed, and every
-//! load of the file with the same seed starts the same numbers again. Do not create passwords or keys with it.
+//! Begin with [next_int] for a whole number below a bound, or with [next_double] for a share between 0 and 1.
+//!
+//! Random numbers are a capability: a script has them only when the file asks and the host agrees. The file writes
+//! `extern random;` in a `script` block, and without this line a use is the error `XINI2619`. The host grants them with
+//! `ScriptPolicy.allow().random(seed)`. When the scripts of a file may run but random numbers are not granted, the file
+//! does not load and reports `XINI2613`.
+//!
+//! The host chooses the seed, and every load of the file with the same seed starts the same numbers again. This makes a
+//! test repeatable. For other numbers in each load the host passes another seed. Within one load the numbers go on, so
+//! do not expect the same value from two reads of a computed key.
+//!
+//! The numbers can be predicted. Do not create passwords or keys with them.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// Returns a random `long` from the whole range of the type.
+    /// Returns a random `long` from the whole range of the type, so half of the numbers are negative.
+    ///
+    /// For a number in a range take [next_int]; the remainder `%` of a negative number is negative.
     ///
     /// ```
     /// #xini 1
@@ -17,15 +29,19 @@ script {
     ///
     /// script { extern random; }
     ///
-    /// [demo]
-    /// id = ${ random::next_long() }
+    /// [world]
+    /// seed = ${ random::next_long() }
     /// ```
     ///
     /// @return the random number
+    /// @see next_int
     #[intrinsic]
     pub fn next_long() -> long;
 
-    /// Returns a random `int` from `0` up to, but not including, `bound`.
+    /// Returns a random `int` from `0` up to, but not including, `bound`. Each of these numbers is equally likely.
+    ///
+    /// For a range that begins elsewhere add its first number: `random::next_int(6) + 1` is a dice, from 1 to 6. A list
+    /// gives one of its entries with the length as the bound.
     ///
     /// ```
     /// #xini 1
@@ -33,17 +49,23 @@ script {
     ///
     /// script { extern random; }
     ///
-    /// [demo]
+    /// [lobby]
+    /// maps: List<string> = ["ice", "forest", "castle"]
+    /// map = ${ self.maps[random::next_int(self.maps.len())] }
     /// dice = ${ random::next_int(6) + 1 }
     /// ```
     ///
     /// @param bound the number that is never reached
     /// @return the random number
     /// @trap XINI3009 when `bound` is not positive
+    /// @see next_double
     #[intrinsic]
     pub fn next_int(bound: int) -> int;
 
     /// Returns a random `double` from `0.0` up to, but not including, `1.0`.
+    ///
+    /// Compare it with a share to let something happen that often: the result is less than `0.25` in about one of four
+    /// calls.
     ///
     /// ```
     /// #xini 1
@@ -51,11 +73,13 @@ script {
     ///
     /// script { extern random; }
     ///
-    /// [demo]
-    /// share = ${ random::next_double() }
+    /// [chest]
+    /// chance: double = 0.25
+    /// rare = ${ random::next_double() < self.chance }
     /// ```
     ///
     /// @return the random number
+    /// @see next_int
     #[intrinsic]
     pub fn next_double() -> double;
 }
