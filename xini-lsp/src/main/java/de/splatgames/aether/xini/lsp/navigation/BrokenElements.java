@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
@@ -99,14 +100,7 @@ final class BrokenElements {
         Objects.requireNonNull(document, "document");
         final XiniEditorLoad model = load.load();
         final FileKey file = new FileKey(model.key(), load.document());
-        final List<Diagnostic> errors = new ArrayList<>(document.diagnostics().errors());
-        for (final Diagnostic diagnostic : model.evaluator().accumulated(XiniScriptQueries.SCRIPT_SYNTAX, file,
-                Accumulator.DIAGNOSTICS)) {
-            load.cancellation().checkCancelled();
-            if (diagnostic.severity() == Severity.ERROR && isScriptSyntax(diagnostic.code())) {
-                errors.add(diagnostic);
-            }
-        }
+        final List<Diagnostic> errors = syntaxErrors(model, load.document(), document);
         if (errors.isEmpty()) {
             return new BrokenElements(List.of());
         }
@@ -121,6 +115,35 @@ final class BrokenElements {
             }
         }
         return new BrokenElements(List.copyOf(found));
+    }
+
+    /**
+     * Collects the syntax errors of one file: those of the document and those of the scripts in it.
+     *
+     * @param load the load that read the file
+     * @param file the file
+     * @param document the parsed file
+     * @return the errors of the document, then those of its scripts
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static List<Diagnostic> syntaxErrors(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                         @NotNull final XiniDocument document) {
+        Objects.requireNonNull(load, "load");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(document, "document");
+        final List<Diagnostic> errors = new ArrayList<>(document.diagnostics().errors());
+        for (final Diagnostic diagnostic : load.evaluator().accumulated(XiniScriptQueries.SCRIPT_SYNTAX,
+                new FileKey(load.key(), file), Accumulator.DIAGNOSTICS)) {
+            load.cancellation().checkCancelled();
+            final Span span = diagnostic.anchorSpan();
+            if (diagnostic.severity() == Severity.ERROR && isScriptSyntax(diagnostic.code()) && span != null
+                    && span.unit().equals(document.unit().id())) {
+                errors.add(diagnostic);
+            }
+        }
+        return errors;
     }
 
     /**

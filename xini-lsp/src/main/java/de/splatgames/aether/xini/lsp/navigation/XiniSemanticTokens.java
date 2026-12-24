@@ -229,7 +229,8 @@ public final class XiniSemanticTokens implements HighlightProvider {
             case Site.ModulePart _ -> MODULE;
             case Site.Wildcard _ -> WILDCARD;
             case Site.KeyName _, Site.KeyValue _, Site.SectionName _, Site.IncludePath _,
-                 Site.HeaderName _ -> null;
+                 Site.HeaderName _, Site.SymbolUse _, Site.DirectiveWord _, Site.OverrideWord _,
+                 Site.AllowAttribute _ -> null;
         };
     }
 
