@@ -519,22 +519,38 @@ class XiniDocumentEditorTest {
         for (int index = 0; index < 2_048; index++) {
             text.append("[existing").append(index).append("]\nk = 0\n");
         }
-        final AtomicInteger checks = new AtomicInteger();
-        final Cancellation cancellation = () -> {
-            checks.incrementAndGet();
-            return false;
-        };
         final XiniDocument document = XiniDocument.parse("app.xini", text.toString());
+        final AtomicInteger one = new AtomicInteger();
+        final AtomicInteger many = new AtomicInteger();
 
-        final XiniDocument result = XiniDocumentEditor.edit(document, editor -> {
-            for (int index = 0; index < 64; index++) {
-                editor.add("added" + index + ".k", index);
-            }
-        }, cancellation);
+        addSections(document, 1, one);
+        final XiniDocument result = addSections(document, 64, many);
 
+        // an addition asks about 33 times, and about 45 times when it looks for the style of the file again
         assertAll(
                 () -> assertThat(result.text()).endsWith("[added63]\nk = 63\n"),
-                () -> assertThat(checks.get()).isLessThan(14_500));
+                () -> assertThat(many.get() - one.get()).isLessThan(63 * 40));
+    }
+
+    /**
+     * Adds sections with one key each in a single edit.
+     *
+     * @param document document to edit
+     * @param count number of sections
+     * @param checks receives how often the edit asked whether it is cancelled
+     * @return the edited document
+     */
+    @NotNull
+    private static XiniDocument addSections(@NotNull final XiniDocument document, final int count,
+                                            @NotNull final AtomicInteger checks) {
+        return XiniDocumentEditor.edit(document, editor -> {
+            for (int index = 0; index < count; index++) {
+                editor.add("added" + index + ".k", index);
+            }
+        }, () -> {
+            checks.incrementAndGet();
+            return false;
+        });
     }
 
     @Test
