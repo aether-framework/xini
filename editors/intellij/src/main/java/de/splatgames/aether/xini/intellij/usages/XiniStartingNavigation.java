@@ -99,7 +99,7 @@ public final class XiniStartingNavigation implements AnActionListener {
             return;
         }
         HintManager.getInstance().hideAllHints();
-        if (!files.isPart(place)) {
+        if (!files.isServed(place)) {
             XiniServerFiles.show(editor, files.reason(place, AGAIN));
             return;
         }
