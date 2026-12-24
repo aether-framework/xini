@@ -210,8 +210,8 @@ final class NameFixes {
             proposals.add(this.fixes.item(name, title("enum", type), "enum " + type + " { }"));
             proposals.add(this.fixes.item(name, title("type alias", type), "type " + type + " = " + ANY + ";"));
         }
-        proposals.add(this.quantity(name, isNumber && !value.group(1).isEmpty() ? value.group(1)
-                : type.toLowerCase(Locale.ROOT)));
+        proposals.add(this.proof.guard().one(() -> this.quantity(name, isNumber && !value.group(1).isEmpty()
+                ? value.group(1) : type.toLowerCase(Locale.ROOT))));
         return proposals;
     }
 
@@ -235,7 +235,7 @@ final class NameFixes {
         if (parent != null && parent.kind().equals(XiniKind.CALL_EXPR.kind()) && use.equals(parent.firstChild())) {
             final String declared = isLeftOut ? null : this.function(name.text(), parent, "", ANY);
             return declared == null ? List.of()
-                    : List.of(this.fixes.item(name, title("function", name.text()), declared));
+                    : Collections.singletonList(this.fixes.item(name, title("function", name.text()), declared));
         }
         if (parent != null && isTarget(use)) {
             return this.variables(name, use, null);
@@ -245,12 +245,16 @@ final class NameFixes {
         }
         final String known = this.type(use);
         final String type = known == null ? ANY : known;
-        final List<@Nullable Proposal> variables = new ArrayList<>();
-        for (final Proposal variable : this.variables(name, use, known)) {
-            variables.add(this.ended(use, variable));
-        }
-        final Proposal parameter = this.ended(use, this.parameter(name, type));
-        final Proposal constant = isLeftOut ? null : this.ended(use, this.constant(name, type));
+        final FixGuard guard = this.proof.guard();
+        final List<@Nullable Proposal> variables = guard.all(() -> {
+            final List<@Nullable Proposal> ended = new ArrayList<>();
+            for (final Proposal variable : this.variables(name, use, known)) {
+                ended.add(this.ended(use, variable));
+            }
+            return ended;
+        });
+        final Proposal parameter = guard.one(() -> this.ended(use, this.parameter(name, type)));
+        final Proposal constant = isLeftOut ? null : guard.one(() -> this.ended(use, this.constant(name, type)));
         final List<@Nullable Proposal> proposals = new ArrayList<>();
         if (CONSTANT.matcher(name.text()).matches()) {
             proposals.add(constant);
@@ -261,8 +265,8 @@ final class NameFixes {
         proposals.addAll(variables);
         proposals.add(parameter);
         proposals.add(constant);
-        proposals.add(this.key(name, type));
-        proposals.add(isLeftOut ? null : this.value(name, use, type));
+        proposals.add(guard.one(() -> this.key(name, type)));
+        proposals.add(isLeftOut ? null : guard.one(() -> this.value(name, use, type)));
         return proposals;
     }
 
@@ -846,7 +850,7 @@ final class NameFixes {
                 && use.equals(parent.firstChild())) {
             return List.of();
         }
-        return List.of(this.fixes.item(name, title("enum", part.group(1)) + " with '"
+        return Collections.singletonList(this.fixes.item(name, title("enum", part.group(1)) + " with '"
                 + MistakeFixes.shown(part.group(2)) + "'", "enum " + part.group(1) + " { " + part.group(2) + " }"));
     }
 

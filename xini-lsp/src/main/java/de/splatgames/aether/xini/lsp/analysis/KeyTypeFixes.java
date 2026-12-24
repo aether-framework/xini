@@ -134,7 +134,8 @@ final class KeyTypeFixes {
         final String written = value == null ? "" : value.text().strip();
         final List<@Nullable Proposal> proposals = new ArrayList<>();
         if (isNear) {
-            final Map<String, Included> included = this.included();
+            final Map<String, Included> read = this.proof.guard().one(this::included);
+            final Map<String, Included> included = read == null ? Map.of() : read;
             for (final String existing : nearest(type, included.keySet())) {
                 final Included found = Objects.requireNonNull(included.get(existing));
                 proposals.add(new Proposal("Change to `" + MistakeFixes.shown(found.path()) + "` from '"

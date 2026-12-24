@@ -60,6 +60,15 @@ class ExcerptTest {
     }
 
     @ParameterizedTest(name = "{0}")
+    @DisplayName("the shorter text keeps what stands above the first token")
+    @ValueSource(strings = {"; a comment\n", "#!/usr/bin/env xini\n", "\n"})
+    void front(@NotNull final String front) {
+        final String text = front + HEAD + plain("a") + "x: Wight = 5\n";
+
+        assertThat(excerpt(text, List.of(), Set.of()).text()).isEqualTo(front + HEAD + "x: Wight = 5\n");
+    }
+
+    @ParameterizedTest(name = "{0}")
     @DisplayName("a line that may matter to another place stays")
     @ValueSource(strings = {
             "secret z = 1", "z: Wight = 1", "z = ${ 1 }", "z = \"${ 1 }\"", "z = 5kg", "z = 1 ; note", "z = word",
