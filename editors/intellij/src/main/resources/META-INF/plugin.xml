@@ -113,7 +113,9 @@
                 implementationClass="de.splatgames.aether.xini.intellij.typing.XiniEnterInList"/>
         <typingActionsExtension implementation="de.splatgames.aether.xini.intellij.typing.XiniTypingActions"/>
         <typedHandler implementation="de.splatgames.aether.xini.intellij.typing.XiniBracketHandler"/>
-        <backspaceHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
+        <!-- Before that of the platform, which would join a line with a comment. -->
+        <backspaceHandlerDelegate order="first"
+                                  implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
         <copyPastePreProcessor implementation="de.splatgames.aether.xini.intellij.typing.XiniPasteHandler"/>
         <completion.contributor language="XINI" order="first"
                 implementationClass="de.splatgames.aether.xini.intellij.typing.XiniItemInsertion"/>
