@@ -406,7 +406,7 @@ final class QuickFixServerTest {
                 client.change(URI, List.of(new LspContentChange(null, changed)));
                 // a new declaration has no use yet for its own parameters
                 assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message)
-                        .allMatch(message -> fix.title().startsWith("Create the")
+                        .allMatch(message -> fix.title().startsWith("Create ")
                                 && message.startsWith("unused parameter"));
                 assertThat(client.serverRequests()).noneMatch(sent -> sent.method().equals("workspace/applyEdit"));
             }
@@ -533,21 +533,62 @@ final class QuickFixServerTest {
     @NotNull
     static Stream<Fix> mistakes() {
         return Stream.of(
-                new Fix("Create the function `cost`", false,
+                new Fix("Create function 'cost'", false,
                         "script {\n    const N: int = 1;\n}\nn: int = 3\na: int = ${ <|>cost(self.n, N) }\n",
                         "script {\n    const N: int = 1;\n\n    fn cost(n: int, value: int) -> int = todo();\n}\n"
                                 + "n: int = 3\na: int = ${ cost(self.n, N) }\n"),
-                new Fix("Create the constant `LIMIT`", false,
+                new Fix("Create constant 'LIMIT'", false,
                         "script {\n    fn q() -> int = <|>LIMIT;\n}\na = ${ q() }\n",
                         "script {\n    const LIMIT: int = todo();\n    fn q() -> int = LIMIT;\n}\na = ${ q() }\n"),
-                new Fix("Create the variable `sum`", false,
+                new Fix("Create local variable 'sum'", false,
                         "script {\n    fn q() -> int {\n        <|>sum\n    }\n}\na = ${ q() }\n",
                         "script {\n    fn q() -> int {\n        let sum: int = todo();\n        sum\n    }\n}\n"
                                 + "a = ${ q() }\n"),
-                new Fix("Create the struct `Zone`", false,
+                new Fix("Create local variable 'asdasd'", false,
+                        "script {\n    fn q() {\n        <|>asdasd\n    }\n}\na = ${ q(); 1 }\n",
+                        "script {\n    fn q() {\n        let asdasd = todo();\n"
+                                + "        asdasd;\n    }\n}\na = ${ q(); 1 }\n"),
+                new Fix("Create local variable 'n'", false, "a = ${ <|>n = 2; n }\n", "a = ${ let n = 2; n }\n"),
+                new Fix("Create local variable 'n'", false, "a = ${ <|>n = 2; n = 3; n }\n",
+                        "a = ${ let mut n = 2; n = 3; n }\n"),
+                new Fix("Create local variable 'n'", false, "a = ${ <|>n += 2; n }\n",
+                        "a = ${ let mut n: int = todo(); n += 2; n }\n"),
+                new Fix("Create constant 'asdasd'", false,
+                        "script {\n    fn q() -> int = <|>asdasd;\n}\na = ${ q() }\n",
+                        "script {\n    const asdasd: int = todo();\n    fn q() -> int = asdasd;\n}\na = ${ q() }\n"),
+                new Fix("Create key 'asdasd'", false, "[s]\n; the sum\na: string = ${ <|>asdasd }\n",
+                        "[s]\nasdasd: string = ${ todo() }\n; the sum\na: string = ${ self.asdasd }\n"),
+                new Fix("Create function 'asdasd'", false,
+                        "script {\n    fn q() -> int = <|>asdasd;\n}\na = ${ q() }\n",
+                        "script {\n    fn q() -> int = asdasd();\n\n    fn asdasd() -> int = todo();\n}\n"
+                                + "a = ${ q() }\n"),
+                new Fix("Create parameter 'by'", false,
+                        "script {\n    fn q(n: int) -> int = if n > 9 { n } else { q(n * <|>by) };\n}\n"
+                                + "a: int = ${ q(1) }\n",
+                        "script {\n    fn q(n: int, by: int) -> int = if n > 9 { n } else { q(n * by, by) };\n}\n"
+                                + "a: int = ${ q(1, todo()) }\n"),
+                new Fix("Create variant 'Slow' in 'M'", false,
+                        "script {\n    enum M {\n        Fast\n    }\n}\na: int = ${ let m = M::<|>Slow; "
+                                + "if m == M::Fast { 1 } else { 2 } }\n",
+                        "script {\n    enum M {\n        Fast,\n        Slow\n    }\n}\na: int = ${ let m = M::Slow; "
+                                + "if m == M::Fast { 1 } else { 2 } }\n"),
+                new Fix("Create field 'h' in 'P'", false,
+                        "script { struct P { w: int } }\na: int = ${ let p = P { w: 1 }; p.<|>h + p.w }\n",
+                        "script { struct P { w: int, h: int } }\n"
+                                + "a: int = ${ let p = P { w: 1, h: todo() }; p.h + p.w }\n"),
+                new Fix("Create method 'area' in 'P'", false,
+                        "script {\n    struct P { w: int }\n}\na: int = ${ P { w: 1 }.<|>area(2) }\n",
+                        "script {\n    struct P { w: int }\n\n"
+                                + "    impl P { fn area(self, value: int) -> int = todo(); }\n}\n"
+                                + "a: int = ${ P { w: 1 }.area(2) }\n"),
+                new Fix("Create quantity type 'Health'", false,
+                        "script {\n    const F: <|>Health = 1hp;\n}\na: Health = ${ F }\n",
+                        "unit Health { hp = 1 }\n\nscript {\n    const F: Health = 1hp;\n}\na: Health = ${ F }\n"),
+                new Fix("Change to `None`", true, "a: int? = ${ <|>nil }\n", "a: int? = ${ None }\n"),
+                new Fix("Create struct 'Zone'", false,
                         "script {\n    fn q(z: <|>Zone?) -> int = 1;\n}\na = ${ q(None) }\n",
                         "script {\n    fn q(z: Zone?) -> int = 1;\n\n    struct Zone { }\n}\na = ${ q(None) }\n"),
-                new Fix("Create the enum `Mode` with `Fast`", false,
+                new Fix("Create enum 'Mode' with 'Fast'", false,
                         "script {\n    fn q() -> int = 1;\n}\nm: <|>Mode = Fast\na = ${ q() }\n",
                         "script {\n    fn q() -> int = 1;\n\n    enum Mode { Fast }\n}\n"
                                 + "m: Mode = Fast\na = ${ q() }\n"),
@@ -584,7 +625,7 @@ final class QuickFixServerTest {
                 new Fix("Remove the second `half`", false,
                         "fn half(n: int) -> int = n\n<|>fn half(n: int) -> int = n / 2\n",
                         "fn half(n: int) -> int = n\n"),
-                new Fix("Create the function `check`", false,
+                new Fix("Create function 'check'", false,
                         "script {\n    fn q(n: int) -> int { <|>check(n); n }\n}\na = ${ q(-4) }\n",
                         "script {\n    fn q(n: int) -> int { check(n); n }\n\n    fn check(n: int) { todo(); }\n}\n"
                                 + "a = ${ q(-4) }\n"),
@@ -638,6 +679,75 @@ final class QuickFixServerTest {
     }
 
     /**
+     * Lists what is offered for a name that does not exist, in the order of the editor.
+     *
+     * @return the file, with {@code <|>} at the name, and the titles behind {@code Create }
+     */
+    @NotNull
+    static Stream<Arguments> unknownNames() {
+        return Stream.of(
+                Arguments.of("script { fn q() { <|>asdasd } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() { <|>asdasd; } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() { <|>ASDASD } }", List.of("constant 'ASDASD'",
+                        "local variable 'ASDASD'", "parameter 'ASDASD'")),
+                Arguments.of("script { fn q() -> int = <|>asdasd; }", List.of("parameter 'asdasd'",
+                        "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("a = ${ <|>asdasd }", List.of("local variable 'asdasd'", "constant 'asdasd'",
+                        "key 'asdasd'", "function 'asdasd'")),
+                Arguments.of("a = ${ <|>ASDASD + 1 }", List.of("constant 'ASDASD'", "local variable 'ASDASD'")),
+                Arguments.of("a = ${ let q = <|>asdasd; 1 }", List.of("local variable 'asdasd'",
+                        "constant 'asdasd'", "key 'asdasd'", "function 'asdasd'")),
+                Arguments.of("a: string = ${ \"x\" + <|>ASDASD }", List.of("constant 'ASDASD'",
+                        "local variable 'ASDASD'")),
+                Arguments.of("a = ${ <|>asdasd = 2; 1 }", List.of("local variable 'asdasd'")),
+                Arguments.of("a = ${ <|>asdasd += 2; 1 }", List.of("local variable 'asdasd'")),
+                Arguments.of("a = ${ <|>asdasd(1, 2) }", List.of("function 'asdasd'")),
+                Arguments.of("a = ${ let q = <|>asdasd(1); 1 }", List.of("function 'asdasd'")),
+                Arguments.of("a: int = ${ <|>Asdasd(1) }", List.of("function 'Asdasd'")),
+                Arguments.of("a: int = ${ <|>cost(gone) }", List.of("function 'cost'")),
+                Arguments.of("script { fn q(d: duration) -> int = 1; }\na = ${ q(<|>LIMIT) }",
+                        List.of("constant 'LIMIT'", "local variable 'LIMIT'")),
+                Arguments.of("script { fn q(a: <|>Asdasd) -> int = 1; }", List.of("struct 'Asdasd'",
+                        "enum 'Asdasd'", "type alias 'Asdasd'", "quantity type 'Asdasd'")),
+                Arguments.of("script { const F: <|>Health = 1hp; }\na = 1", List.of("quantity type 'Health'")),
+                Arguments.of("a: int = ${ let m = <|>Asdasd::Slow; 1 }", List.of("enum 'Asdasd' with 'Slow'")),
+                Arguments.of("script { enum M { Fast } }\na: int = ${ let m = M::<|>Slow; 1 }",
+                        List.of("variant 'Slow' in 'M'")),
+                Arguments.of("script { struct P { w: int } fn q(p: P) -> int = p.<|>asd; }",
+                        List.of("field 'asd' in 'P'")),
+                Arguments.of("script { struct P { w: int } fn q(p: P) -> int = p.<|>asd(1); }",
+                        List.of("method 'asd' in 'P'")),
+                Arguments.of("script { struct P { w: int } }\na: int = ${ P::<|>neu(1).w }",
+                        List.of("function 'neu' in 'P'")));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("an unknown name in a script always gets declarations, the best one first")
+    @MethodSource("unknownNames")
+    void unknownName(@NotNull final String line, @NotNull final List<String> kinds) {
+        final String marked = HEAD + line + "\n";
+        final String text = marked.replace("<|>", "");
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, marked.indexOf("<|>"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactlyElementsOf(kinds.stream().map(kind -> "Create " + kind).toList());
+        }
+    }
+
+    @Test
+    @DisplayName("a similar name stands above the declarations of an unknown one")
+    void similarNameFirst() {
+        final String text = HEAD + "script { fn shipping(n: int) -> int = n; }\na = ${ shiping(1) }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.indexOf("shiping"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactly("Change to `shipping`", "Create function 'shiping'");
+        }
+    }
+
+    /**
      * Lists the places where such a change could be wrong.
      *
      * @return the file, with {@code <|>} at the mistake, and the title that is not offered
@@ -656,12 +766,6 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "m: <|>String = Fast\n", "Create"),
                 Arguments.of(HEAD + "size: int = <|>1.5\n#if DEBUG == 1\nb: int = ${ self.size }\n#endif\n",
                         "Change the type"),
-                Arguments.of(HEAD + "a = ${ let n = <|>cost(1); 2 }\n", "Create"),
-                Arguments.of(HEAD + "a: int = ${ <|>cost(gone) }\n", "Create the function"),
-                Arguments.of(HEAD + "a = ${ <|>n = 2; 1 }\n", "Create"),
-                Arguments.of(HEAD + "a: int = ${ <|>Cost(1) }\n", "Create"),
-                Arguments.of(HEAD + "script { fn q(d: duration) -> int = 1; }\na = ${ q(<|>LIMIT) }\n",
-                        "Create the constant"),
                 Arguments.of(HEAD + "z: <|>zone = 1\n", "Create"),
                 Arguments.of(HEAD + "a: List<<|>Mode> = [Fast]\n", "Create"),
                 Arguments.of(HEAD + "t: duration = ${ <|>5parsec }\n", "Change to"),
@@ -686,12 +790,12 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "script {\n    /* About it. */\n    <|>unit Health { hp = 1 }\n}\n"
                         + "h: Health = 3hp\n",
                         "Move the unit"),
-                Arguments.of(HEAD + "script { fn q(n: <|>T) -> int = 1; }\na = 1\n", "Create"),
-                Arguments.of(HEAD + "script { const F: <|>Health = 1hp; }\na = 1\n", "Create"),
+                Arguments.of(HEAD + "script { fn q<T>(n: <|>T) -> int = 1; }\na = 1\n", "Create"),
+                Arguments.of(HEAD + "script { const F: <|>Health = 1hp; }\na = 1\n", "Create struct"),
                 Arguments.of(HEAD + "script { fn q(h: <|>Health) -> int = 1; }\na = ${ q(1hp) }\n",
-                        "Create the struct"),
+                        "Create struct"),
                 Arguments.of(HEAD + "script { fn q(h: <|>Health) -> int = 1; }\nh: Health = 1hp\n",
-                        "Create the struct"),
+                        "Create struct"),
                 Arguments.of(HEAD + "port = 5\ndeprecated(\"do not use `port` for this\") old = 80\n"
                         + "a = ${ self.<|>old }\n", "Change to"),
                 Arguments.of(HEAD + "port = 5\ndeprecated(\"the sibling of `port`\") old = 80\n"
@@ -1081,8 +1185,9 @@ final class QuickFixServerTest {
             final List<LspCodeAction> actions = actions(client, text, text.indexOf("helper"),
                     text.lastIndexOf("helper") + 1, "quickfix", shown);
 
-            assertThat(actions).extracting(LspCodeAction::title).containsExactly("Add `use app.lib::helper;`");
-            assertThat(actions.getFirst().diagnostics()).hasSize(2);
+            assertThat(actions).extracting(LspCodeAction::title).containsExactly("Add `use app.lib::helper;`",
+                    "Create function 'helper'");
+            assertThat(actions).allSatisfy(action -> assertThat(action.diagnostics()).hasSize(2));
         }
     }
 

@@ -87,7 +87,7 @@ class HelpWithoutScriptsTest {
      * How the quick fixes for unused names start. The others belong to a message of the library, and the library says
      * less about scripts that do not run.
      */
-    private static final Pattern UNUSED = Pattern.compile("Remove (?!`)");
+    private static final Pattern UNUSED = Pattern.compile("Remove (?!`|the last argument)");
 
     /**
      * A file with what the corpora rarely have: names that nothing reads and calls between functions.
@@ -177,14 +177,14 @@ class HelpWithoutScriptsTest {
                         different.add(mistake + " [" + instead.strip() + "] in\n" + text + "\nallow: " + titles
                                 + "\nother: " + others);
                     } else if (others != null) {
-                        titles.forEach(title -> kinds.add(title.replaceAll(" *`.*", "")));
+                        titles.forEach(title -> kinds.add(title.replaceAll(" *[`'].*", "")));
                     }
                 });
             }
         }
 
         assertThat(different).as(() -> String.join("\n----\n", different)).isEmpty();
-        assertThat(kinds).contains("Remove the second", "Change the type to", "Create the enum", "Allow no value with");
+        assertThat(kinds).contains("Remove the second", "Change the type to", "Create enum", "Allow no value with");
     }
 
     @Test
@@ -318,7 +318,7 @@ class HelpWithoutScriptsTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
             final var analysis = fixture.analysis();
             final var file = fixture.file();
-            final int headEnd = head + ALLOW.length();
+            final int headEnd = head < 0 ? head + ALLOW.length() : text.indexOf('\n', head);
             put(answers, "tokens", () -> analysis.highlights(file, null, Cancellation.NONE).stream()
                     .filter(token -> token.range().start() < head || token.range().start() >= headEnd).toList());
             put(answers, "hints", () -> analysis.inlayHints(file, TextRange.of(0, text.length()), Cancellation.NONE));

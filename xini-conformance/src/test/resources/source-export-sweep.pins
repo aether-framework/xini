@@ -111,11 +111,15 @@ refused tooling/inlay/unclosed-call	XINI4102
 refused tooling/quick-fix/arm-behind-a-mistake	XINI4102
 refused tooling/quick-fix/arm-in-the-middle	XINI4102
 refused tooling/quick-fix/arm-that-never-runs	XINI4102
+refused tooling/quick-fix/create-assigned-variable	XINI4102
 refused tooling/quick-fix/create-constant	XINI4102
+refused tooling/quick-fix/create-field	XINI4102
 refused tooling/quick-fix/create-function	XINI4102
 refused tooling/quick-fix/create-function-without-a-result	XINI4102
+refused tooling/quick-fix/create-method	XINI4102
 refused tooling/quick-fix/create-struct	XINI4102
 refused tooling/quick-fix/create-variable	XINI4102
+refused tooling/quick-fix/create-variant	XINI4102
 refused tooling/quick-fix/create-without-a-type	XINI4102
 refused tooling/quick-fix/declared-type	XINI4102
 refused tooling/quick-fix/deprecated-key	XINI4102
@@ -143,4 +147,4 @@ skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 561
+written 562

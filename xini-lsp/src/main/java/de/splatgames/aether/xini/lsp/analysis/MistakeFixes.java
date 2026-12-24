@@ -44,7 +44,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -57,8 +56,8 @@ import java.util.stream.Stream;
  * Proposes changes for mistakes whose diagnostics carry none.
  *
  * <p>A proposal follows from the diagnostic and from the syntax around it. Whether it repairs the mistake and breaks
- * nothing is for {@link ChangeProof} to find out; until then nobody may offer it. Where a new declaration needs a type
- * that nothing tells, there is no proposal.
+ * nothing is for {@link ChangeProof} to find out; until then nobody may offer it. {@link NameFixes} declares what does
+ * not exist.
  *
  * <h2>Thread safety</h2>
  * An instance serves one request on one thread.
@@ -73,7 +72,8 @@ final class MistakeFixes {
      */
     @NotNull
     static final Set<String> CODES = Set.of("XINI1013", "XINI1100", "XINI1102", "XINI1106", "XINI1201",
-            "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2211", "XINI2301", "XINI2305", "XINI2402");
+            "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301", "XINI2305",
+            "XINI2402", "XINI2513");
 
     /**
      * Largest number of missing arguments that are added.
@@ -96,18 +96,6 @@ final class MistakeFixes {
      */
     @NotNull
     private static final Pattern PATH = Pattern.compile("[\\p{L}_][\\p{L}\\p{N}_-]*(\\.[\\p{L}_][\\p{L}\\p{N}_-]*)*");
-
-    /**
-     * A constant by convention.
-     */
-    @NotNull
-    private static final Pattern CONSTANT = Pattern.compile("[A-Z][A-Z0-9_]*");
-
-    /**
-     * A function or a variable by convention.
-     */
-    @NotNull
-    private static final Pattern LOCAL = Pattern.compile("[a-z][A-Za-z0-9_]*");
 
     /**
      * A type or a variant by convention.
@@ -133,12 +121,6 @@ final class MistakeFixes {
      */
     @NotNull
     private static final Pattern FILE_COMMENT = Pattern.compile("[ \\t]*(?:;|#[ #])");
-
-    /**
-     * A type parameter of other languages, which XINI does not have.
-     */
-    @NotNull
-    private static final Pattern TYPE_PARAMETER = Pattern.compile("[A-Z][0-9]?");
 
     /**
      * The built-in types that a message recommends for the name of another language.
@@ -243,7 +225,10 @@ final class MistakeFixes {
         final List<@Nullable Proposal> proposals = new ArrayList<>();
         final Proposal first = switch (String.valueOf(diagnostic.code())) {
             case "XINI1013", "XINI1201" -> this.secondKey(token);
-            case "XINI1100", "XINI2202" -> this.type(token, diagnostic);
+            case "XINI1100", "XINI2202" -> {
+                proposals.addAll(this.type(token, diagnostic));
+                yield null;
+            }
             case "XINI1102" -> {
                 proposals.add(this.withUnit(span, diagnostic));
                 yield this.declaredType(token, span, diagnostic);
@@ -252,7 +237,10 @@ final class MistakeFixes {
             case "XINI1106" -> this.optional(token, diagnostic);
             case "XINI1312" -> this.successor(span, diagnostic);
             case "XINI2117" -> this.unitDeclaration(token);
-            case "XINI2201" -> this.name(token);
+            case "XINI2201", "XINI2209", "XINI2513" -> {
+                proposals.addAll(new NameFixes(this, this.proof).of(token, diagnostic));
+                yield null;
+            }
             case "XINI2211" -> this.unit(span, diagnostic);
             case "XINI2305" -> this.arguments(token, span, diagnostic);
             case "XINI2402" -> this.arm(token, span);
@@ -289,53 +277,60 @@ final class MistakeFixes {
 
     /**
      * Writes the built-in type that the message names for a type of another language. Otherwise declares a type that
-     * does not exist: a struct in a script, an enum for a key with a word as its value.
+     * does not exist: for a key an enum with the word that is its value, in a script what the name can stand for.
      *
      * @param name the first token of the type
      * @param diagnostic the diagnostic with its notes
-     * @return the proposal, or {@code null}
+     * @return the proposals, the best one first
      */
-    @Nullable
-    private Proposal type(@NotNull final SyntaxToken name, @NotNull final Diagnostic diagnostic) {
+    @NotNull
+    private List<@Nullable Proposal> type(@NotNull final SyntaxToken name, @NotNull final Diagnostic diagnostic) {
         final String type = name.text();
         final SyntaxNode annotation = around(name, Set.of(XiniKind.TYPE_ANNOTATION));
-        final String builtIn = type.toLowerCase(Locale.ROOT);
-        if (BUILT_IN.contains(builtIn)) {
+        final String builtIn = builtIn(type, annotation == null, diagnostic);
+        if (builtIn != null) {
             // the name of another language, where a type of the user would only confuse
-            return diagnostic.suggestions().isEmpty() ? new Proposal("Change to `" + builtIn + "`",
-                    List.of(this.replace(name.range(), builtIn))) : null;
-        }
-        if (annotation == null && diagnostic.suggestions().isEmpty()) {
-            for (final Note note : diagnostic.notes()) {
-                final Matcher quoted = QUOTED.matcher(note.message().toPlainString());
-                while (quoted.find()) {
-                    if (BUILT_IN.contains(quoted.group(1))) {
-                        return new Proposal("Change to `" + quoted.group(1) + "`",
-                                List.of(this.replace(name.range(), quoted.group(1))));
-                    }
-                }
-            }
-        }
-        if (!TYPE.matcher(type).matches()) {
-            return null;
+            return diagnostic.suggestions().isEmpty() ? List.of(new Proposal("Change to `" + builtIn + "`",
+                    List.of(this.replace(name.range(), builtIn)))) : List.of();
         }
         if (annotation == null) {
-            // a missing import, a type parameter and a quantity look the same, and a struct would be in their way
-            final String quoted = Pattern.quote(type);
-            return !diagnostic.suggestions().isEmpty() || TYPE_PARAMETER.matcher(type).matches()
-                    || this.proof.reports("XINI2211")
-                    || Pattern.compile("\\bunit\\s+" + quoted + "\\b|\\b" + quoted + "\\??\\s*=\\s*[-+\\d]")
-                    .matcher(this.text).find() ? null
-                    : this.item(name, "Create the struct `" + shown(type) + "`", "struct " + type + " { }");
+            return new NameFixes(this, this.proof).ofType(name);
         }
         final SyntaxNode entry = annotation.parent();
         final SyntaxNode value = entry == null ? null : entry.child(XiniKind.PLAIN_VALUE.kind());
         final String variant = value == null ? "" : value.text().strip();
         final Proposal created = !annotation.text().replaceAll("[\\s:]", "").equals(type)
-                || !TYPE.matcher(variant).matches() ? null
-                : this.item(name, "Create the enum `" + shown(type) + "` with `" + shown(variant) + "`",
+                || !TYPE.matcher(type).matches() || !TYPE.matcher(variant).matches() ? null
+                : this.item(name, "Create enum '" + shown(type) + "' with '" + shown(variant) + "'",
                 "enum " + type + " { " + variant + " }");
-        return created == null ? null : new Proposal(created.title(), created.edits(), lastSegment(entry));
+        return created == null ? List.of()
+                : List.of(new Proposal(created.title(), created.edits(), lastSegment(entry)));
+    }
+
+    /**
+     * Finds the built-in type that stands for a type of another language.
+     *
+     * @param type the name of the type
+     * @param isInScript whether a script names it, where the notes recommend a type
+     * @param diagnostic the diagnostic with its notes
+     * @return the built-in type, or {@code null} for a name of the user
+     */
+    @Nullable
+    private static String builtIn(@NotNull final String type, final boolean isInScript,
+                                  @NotNull final Diagnostic diagnostic) {
+        final String lower = type.toLowerCase(Locale.ROOT);
+        if (BUILT_IN.contains(lower)) {
+            return lower;
+        }
+        for (final Note note : isInScript ? diagnostic.notes() : List.<Note>of()) {
+            final Matcher quoted = QUOTED.matcher(note.message().toPlainString());
+            while (quoted.find()) {
+                if (BUILT_IN.contains(quoted.group(1))) {
+                    return quoted.group(1);
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -616,128 +611,6 @@ final class MistakeFixes {
     }
 
     /**
-     * Declares a function, a constant or a variable that does not exist, with the types that its use tells.
-     *
-     * @param name the name
-     * @return the proposal, or {@code null} when the types are unknown
-     */
-    @Nullable
-    private Proposal name(@NotNull final SyntaxToken name) {
-        final SyntaxNode use = name.parent();
-        if (use == null || !use.kind().equals(XiniKind.NAME_EXPR.kind()) || !use.text().equals(name.text())) {
-            return null;
-        }
-        final SyntaxNode parent = use.parent();
-        if (parent != null && parent.kind().equals(XiniKind.CALL_EXPR.kind()) && use.equals(parent.firstChild())) {
-            return LOCAL.matcher(name.text()).matches() ? this.function(name, parent) : null;
-        }
-        final String type = this.expected(use.range().start());
-        if (type == null || parent != null && parent.kind().equals(XiniKind.ASSIGN_STMT.kind())
-                && use.equals(parent.firstChild())) {
-            return null;
-        }
-        if (CONSTANT.matcher(name.text()).matches()) {
-            final UseSite site = this.useSite;
-            return site == null || !BUILT_IN.contains(type) || type.equals("duration") ? null
-                    : new Proposal("Create the constant `" + shown(name.text()) + "`",
-                    List.of(this.insert(site.offset(), site.before() + "const " + name.text() + ": " + type + " = "
-                            + TODO + ";" + site.after())));
-        }
-        return LOCAL.matcher(name.text()).matches() ? this.variable(name, use, type) : null;
-    }
-
-    /**
-     * Declares a variable in front of the statement that uses it.
-     *
-     * @param name the name
-     * @param use the use
-     * @param type the type that the place asks for
-     * @return the proposal, or {@code null} without a place for a statement
-     */
-    @Nullable
-    private Proposal variable(@NotNull final SyntaxToken name, @NotNull final SyntaxNode use,
-                              @NotNull final String type) {
-        SyntaxNode statement = use;
-        while (statement.parent() != null && !statement.parent().kind().equals(XiniKind.BLOCK_EXPR.kind())
-                && !statement.parent().kind().equals(XiniKind.COMPUTED_VALUE.kind())
-                && !statement.parent().kind().equals(XiniKind.SCRIPT_BODY.kind())) {
-            statement = statement.parent();
-        }
-        if (statement.parent() == null || XiniKind.of(statement.kind()) == XiniKind.FN_DECL
-                || XiniKind.of(statement.kind()) == XiniKind.CONST_DECL) {
-            return null;
-        }
-        final int start = statement.range().start();
-        final int line = this.lineStart(start);
-        final String indentation = this.text.substring(line, start);
-        final String behind = indentation.isBlank()
-                ? TextFixes.terminatorAt(this.text, TextFixes.lineEnd(this.text, start)) + indentation : " ";
-        return new Proposal("Create the variable `" + shown(name.text()) + "`", List.of(this.insert(start,
-                "let " + name.text() + ": " + type + " = " + TODO + ";" + behind)));
-    }
-
-    /**
-     * Declares a function for a call.
-     *
-     * @param name the name
-     * @param call the call
-     * @return the proposal, or {@code null} when a type is unknown
-     */
-    @Nullable
-    private Proposal function(@NotNull final SyntaxToken name, @NotNull final SyntaxNode call) {
-        final SyntaxNode parent = call.parent();
-        final boolean isStatement = parent != null && parent.kind().equals(XiniKind.EXPR_STMT.kind());
-        final String result = isStatement ? "" : this.expected(call.range().start());
-        final SyntaxNode list = call.child(XiniKind.ARG_LIST.kind());
-        if (result == null || list == null) {
-            return null;
-        }
-        final List<SyntaxNode> arguments = list.children();
-        final StringBuilder parameters = new StringBuilder();
-        if (!arguments.isEmpty() && !this.proof.time().allows(2)) {
-            return null;
-        }
-        if (!arguments.isEmpty()) {
-            // the types are those that the arguments have on their own
-            final List<TextEdit> alone = List.of(this.replace(name.range(), "{ let _ = "),
-                    this.insert(call.range().end(), "; " + TODO + " }"));
-            final List<@Nullable String> types = this.proof.types(alone,
-                    arguments.stream().map(SyntaxNode::range).toList());
-            final Set<String> taken = new HashSet<>();
-            for (int index = 0; index < arguments.size(); index++) {
-                final String type = types.get(index);
-                if (type == null) {
-                    return null;
-                }
-                parameters.append(index == 0 ? "" : ", ").append(parameter(arguments.get(index), taken))
-                        .append(": ").append(type);
-            }
-        }
-        return this.item(name, "Create the function `" + shown(name.text()) + "`", "fn " + name.text() + "("
-                + parameters + ")" + (result.isEmpty() ? " { " + TODO + "; }" : " -> " + result + " = " + TODO + ";"));
-    }
-
-    /**
-     * Names a parameter after its argument.
-     *
-     * @param argument the argument
-     * @param taken the names in use, which receives the new one
-     * @return the name
-     */
-    @NotNull
-    private static String parameter(@NotNull final SyntaxNode argument, @NotNull final Set<String> taken) {
-        final XiniKind kind = XiniKind.of(argument.kind());
-        final SyntaxToken last = argument.lastToken();
-        final String name = last != null && (kind == XiniKind.NAME_EXPR || kind == XiniKind.FIELD_EXPR)
-                && LOCAL.matcher(last.text()).matches() ? last.text() : "value";
-        String free = name;
-        for (int number = 2; !taken.add(free); number++) {
-            free = name + number;
-        }
-        return free;
-    }
-
-    /**
      * Writes a unit as the help of the diagnostic spells it.
      *
      * @param span the span of the literal
@@ -838,7 +711,7 @@ final class MistakeFixes {
      * @return the proposal, or {@code null} without a place
      */
     @Nullable
-    private Proposal item(@NotNull final SyntaxToken use, @NotNull final String title, @NotNull final String item) {
+    Proposal item(@NotNull final SyntaxToken use, @NotNull final String title, @NotNull final String item) {
         SyntaxNode before = null;
         for (final SyntaxNode node : use.ancestors()) {
             if (isItem(node)) {
@@ -860,6 +733,19 @@ final class MistakeFixes {
         if (before == null) {
             return new Proposal(title, List.of(this.insert(site.offset(), site.before() + item + site.after())));
         }
+        return this.behind(before, title, item);
+    }
+
+    /**
+     * Adds an item behind another one, on a line of its own when that one has its own.
+     *
+     * @param before the other item
+     * @param title the title
+     * @param item the source of the item
+     * @return the proposal
+     */
+    @NotNull
+    Proposal behind(@NotNull final SyntaxNode before, @NotNull final String title, @NotNull final String item) {
         final int start = before.range().start();
         final int end = before.range().end();
         final int lineEnd = TextFixes.lineEnd(this.text, end);
@@ -886,13 +772,43 @@ final class MistakeFixes {
     }
 
     /**
+     * Returns the text of the editor.
+     *
+     * @return the text
+     */
+    @NotNull
+    String text() {
+        return this.text;
+    }
+
+    /**
+     * Returns the syntax of the file.
+     *
+     * @return the syntax with its scripts if they run, or {@code null} for a file that could not be loaded
+     */
+    @Nullable
+    SyntaxNode root() {
+        return this.root;
+    }
+
+    /**
+     * Returns where a {@code use} would go.
+     *
+     * @return the place, or {@code null} without one
+     */
+    @Nullable
+    UseSite useSite() {
+        return this.useSite;
+    }
+
+    /**
      * Finds the type that a place asks for.
      *
      * @param offset the start of the expression
      * @return the type, or {@code null} when any fits
      */
     @Nullable
-    private String expected(final int offset) {
+    String expected(final int offset) {
         final CheckType type = this.proof.load().evaluator().get(XiniScriptQueries.CARET_TYPES,
                 new CaretKey(this.file, offset)).expected();
         return type == null ? null : type.toString();
@@ -939,7 +855,7 @@ final class MistakeFixes {
      * @return the node, or {@code null}
      */
     @Nullable
-    private static SyntaxNode around(@NotNull final SyntaxToken token, @NotNull final Set<XiniKind> kinds) {
+    static SyntaxNode around(@NotNull final SyntaxToken token, @NotNull final Set<XiniKind> kinds) {
         for (final SyntaxNode node : token.ancestors()) {
             if (kinds.contains(XiniKind.of(node.kind()))) {
                 return node;
@@ -956,7 +872,7 @@ final class MistakeFixes {
      * @return the node, or {@code null}
      */
     @Nullable
-    private static SyntaxNode around(@NotNull final SyntaxNode inner, @NotNull final XiniKind kind) {
+    static SyntaxNode around(@NotNull final SyntaxNode inner, @NotNull final XiniKind kind) {
         for (final SyntaxNode node : inner.ancestors()) {
             if (node.kind().equals(kind.kind())) {
                 return node;
@@ -991,7 +907,7 @@ final class MistakeFixes {
      * @return the name, or its beginning
      */
     @NotNull
-    private static String shown(@NotNull final String name) {
+    static String shown(@NotNull final String name) {
         return name.length() <= TextFixes.MAX_TITLE / 2 ? name : name.substring(0, TextFixes.MAX_TITLE / 2) + "...";
     }
 
@@ -1002,7 +918,7 @@ final class MistakeFixes {
      * @param comment what a line with a comment begins with
      * @return the start of the first line of these comments, or of the line itself
      */
-    private int commented(final int line, @NotNull final Pattern comment) {
+    int commented(final int line, @NotNull final Pattern comment) {
         int start = line;
         while (start > 0) {
             final int above = this.lineStart(start - (this.text.startsWith("\r\n", start - 2) ? 2 : 1));
@@ -1020,7 +936,7 @@ final class MistakeFixes {
      * @param offset an offset in the line
      * @return the start of the line
      */
-    private int lineStart(final int offset) {
+    int lineStart(final int offset) {
         int start = offset;
         while (start > 0 && this.text.charAt(start - 1) != '\n' && this.text.charAt(start - 1) != '\r') {
             start--;
@@ -1047,7 +963,7 @@ final class MistakeFixes {
      * @return the edit
      */
     @NotNull
-    private TextEdit replace(@NotNull final TextRange part, @NotNull final String replacement) {
+    TextEdit replace(@NotNull final TextRange part, @NotNull final String replacement) {
         return TextEdit.replace(Span.of(this.context.unit().id(), part.start(), part.end()), replacement);
     }
 
@@ -1059,7 +975,7 @@ final class MistakeFixes {
      * @return the edit
      */
     @NotNull
-    private TextEdit insert(final int offset, @NotNull final String inserted) {
+    TextEdit insert(final int offset, @NotNull final String inserted) {
         return TextEdit.insert(this.context.unit().id(), offset, inserted);
     }
 

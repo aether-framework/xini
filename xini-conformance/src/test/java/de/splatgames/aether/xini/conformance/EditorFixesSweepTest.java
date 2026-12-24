@@ -183,7 +183,16 @@ final class EditorFixesSweepTest {
             "a = ${ match 1 { 1 => 2, 1 => 3, _ => 4 } }", "a = ${ match 1 { gone::X => 2, _ => 3, 4 => 5 } }",
             "fn b(z: String?) -> int = 1", "fn b(z: T?) -> int = 1", "a: int = ${ check(LIMITS, 5); 1 }",
             "q: double = 1.5\na: decimal = ${ self.q }",
-            "deprecated(\"not `port`\") old = 2\na = ${ self.old }");
+            "deprecated(\"not `port`\") old = 2\na = ${ self.old }",
+            "fn b() { asdasd }", "fn b() -> int = asdasd\na: int = ${ root.b() }", "a = ${ asdasd; 1 }",
+            "a = ${ let q = ASDASD; 1 }", "a: int = ${ n = 2; n = 3; n }", "a: int = ${ n += 2; n }",
+            "a = ${ if asdasd { 1 } else { 2 } }", "a: int = ${ let m = Asdasd::Slow; 1 }",
+            "a: int = ${ let m = Mode::Slower; 1 }", "a: int = ${ Box { w: 1 }.h }",
+            "a: int = ${ Box { w: 1 }.h(2, 3) }",
+            "a: int = ${ for x in asdasd { let n = x; } 1 }", "a: string = ${ \"x ${ asdasd } y\" }",
+            "script { enum Kind { Old } struct Bag { w: int } }\na: int = ${ let k = Kind::New; 1 }\n"
+                    + "b: int = ${ Bag { w: 1 }.h }\nc: int = ${ Bag { w: 1 }.half(2) }",
+            "a: int? = ${ null }", "script { const F: Vigour = 1vp; }");
 
     /**
      * Where the line stands.
@@ -236,8 +245,10 @@ final class EditorFixesSweepTest {
         }
         assertThat(failures.stream().limit(12)).as("%s failures", failures.size()).isEmpty();
         assertThat(applied).isGreaterThanOrEqualTo(MINIMUM_FIXES);
-        assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS).contains("Create the function ",
-                "Create the constant ", "Create the variable ", "Create the struct ", "Create the enum ",
+        assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS).contains("Create function ",
+                "Create constant ", "Create local variable ", "Create parameter ", "Create key ", "Create struct ",
+                "Create enum ", "Create type alias ", "Create quantity type ", "Create variant ", "Create field ",
+                "Create method ", "Change to ",
                 "Move the unit out of the script", "Add the missing argument as ", "Remove the last argument",
                 "Change the type to ", "Remove the arm that never runs", "Remove the second ",
                 "Allow no value with ");
@@ -268,7 +279,7 @@ final class EditorFixesSweepTest {
                 if (!action.title().endsWith("`_unused`") && !action.title().endsWith(" `unused`")) {
                     Shown.open(server, "n" + first + "-" + fixes.size(), action.changed(), file.getValue());
                     fixes.put(action, before);
-                    kinds.add(action.title().split("`")[0]);
+                    kinds.add(action.title().split("[`']")[0]);
                 }
             }
             index++;
@@ -317,8 +328,7 @@ final class EditorFixesSweepTest {
         if (action.title().startsWith("Remove the second ")) {
             assertThat(lost(before.text(), action.changed())).as("lost modifiers and types").isEmpty();
         }
-        if (action.title().startsWith("Create the ") && action.title().endsWith("`")
-                && !action.title().contains(" struct ") && !action.title().contains(" enum ")) {
+        if (action.title().matches("Create (?:constant|key|function|method) .*")) {
             assertThat(action.changed().split("todo\\(\\)", -1).length).as("an invented value")
                     .isGreaterThan(before.text().split("todo\\(\\)", -1).length);
         }

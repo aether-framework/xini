@@ -1,2 +1,2 @@
-Create the enum `Mode` with `Fast`	quickfix
+Create enum 'Mode' with 'Fast'	quickfix
   4:23-4:23 "\n\n    enum Mode { Fast }"

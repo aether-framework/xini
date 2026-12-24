@@ -265,6 +265,21 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
+     * Finds the type that an expression has in the text of the editor.
+     *
+     * @param expression the range of the expression
+     * @return the type, or {@code null} when the check did not reach it
+     * @throws NullPointerException if {@code expression} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String type(@NotNull final TextRange expression) {
+        Objects.requireNonNull(expression, "expression");
+        return this.before().types().stream().filter(typed -> typed.start() == expression.start()
+                && typed.end() == expression.end()).map(Typed::type).findFirst().orElse(null);
+    }
+
+    /**
      * Finds the types that expressions have in a changed text.
      *
      * @param edits the edits on the text of the editor, which do not overlap

@@ -1,0 +1,796 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.lsp.analysis.MistakeFixes.Proposal;
+import de.splatgames.aether.xini.script.name.UseSite;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Proposes declarations for names that do not exist.
+ *
+ * <p>The use of a name says what it can be: a value is a variable, a parameter, a constant, a key or a function, a
+ * call is a function or a method, and a type is a struct, an enum, another name for a type or a quantity. The spelling
+ * decides the order. Types come from the place and from the values beside the name; where neither tells one, the type
+ * is {@code int}, and every value that nobody has written is {@code todo()}.
+ *
+ * <p>Proposals with the same title for the same name are alternatives, of which the first one that fits is offered.
+ *
+ * <h2>Thread safety</h2>
+ * An instance serves one request on one thread.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class NameFixes {
+
+    /**
+     * What stands for a value that the user has yet to write.
+     */
+    private static final String TODO = ChangeProof.TODO;
+
+    /**
+     * The type of a value about which nothing is known.
+     */
+    private static final String ANY = "int";
+
+    /**
+     * A name in backquotes, as messages write it.
+     */
+    @NotNull
+    private static final Pattern QUOTED = Pattern.compile("`([^`]+)`");
+
+    /**
+     * A name that a script can declare.
+     */
+    @NotNull
+    private static final Pattern NAME = Pattern.compile("[\\p{L}_][\\p{L}\\p{N}_]*");
+
+    /**
+     * A constant by convention.
+     */
+    @NotNull
+    private static final Pattern CONSTANT = Pattern.compile("[A-Z][A-Z0-9_]*");
+
+    /**
+     * A function or a variable by convention.
+     */
+    @NotNull
+    private static final Pattern LOCAL = Pattern.compile("[a-z][A-Za-z0-9_]*");
+
+    /**
+     * A type by convention, with a part of it.
+     */
+    @NotNull
+    private static final Pattern PART = Pattern.compile("([A-Z][A-Za-z0-9_]*)\\s*::\\s*([\\p{L}_][\\p{L}\\p{N}_]*)");
+
+    /**
+     * A type parameter of other languages, which XINI does not have.
+     */
+    @NotNull
+    private static final Pattern TYPE_PARAMETER = Pattern.compile("[A-Z][0-9]?");
+
+    /**
+     * A comment on a line of its own above a key.
+     */
+    @NotNull
+    private static final Pattern COMMENT = Pattern.compile("[ \\t]*(?:;|//|#[ #])");
+
+    /**
+     * How the note about the word for no value of another language begins.
+     */
+    private static final String EMPTY = "the empty value is ";
+
+    /**
+     * Makes the edits.
+     */
+    @NotNull
+    private final MistakeFixes fixes;
+
+    /**
+     * The load that is asked for types.
+     */
+    @NotNull
+    private final ChangeProof proof;
+
+    /**
+     * Creates the proposals of one request.
+     *
+     * @param fixes makes the edits
+     * @param proof the load of the request
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    NameFixes(@NotNull final MistakeFixes fixes, @NotNull final ChangeProof proof) {
+        this.fixes = Objects.requireNonNull(fixes, "fixes");
+        this.proof = Objects.requireNonNull(proof, "proof");
+    }
+
+    /**
+     * Proposes declarations for a name in an expression.
+     *
+     * @param name the name that does not exist
+     * @param diagnostic the diagnostic about it
+     * @return the proposals, the best one first
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    List<@Nullable Proposal> of(@NotNull final SyntaxToken name, @NotNull final Diagnostic diagnostic) {
+        final SyntaxNode use = name.parent();
+        if (use == null || !NAME.matcher(name.text()).matches()) {
+            return List.of();
+        }
+        return switch (String.valueOf(diagnostic.code())) {
+            case "XINI2209" -> this.member(name, use, diagnostic);
+            case "XINI2513" -> this.enumeration(name, use);
+            default -> use.kind().equals(XiniKind.NAME_EXPR.kind()) && use.text().equals(name.text())
+                    ? this.name(name, use, diagnostic) : List.of();
+        };
+    }
+
+    /**
+     * Proposes declarations for a type in a script.
+     *
+     * @param name the type that does not exist
+     * @return the proposals, the best one first
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    List<@Nullable Proposal> ofType(@NotNull final SyntaxToken name) {
+        final String type = name.text();
+        final String quoted = Pattern.quote(type);
+        if (!NAME.matcher(type).matches() || this.isLeftOut(type)
+                || TYPE_PARAMETER.matcher(type).matches() && this.proof.reports("XINI2108")
+                || Pattern.compile("\\bunit\\s+" + quoted + "\\b").matcher(this.fixes.text()).find()) {
+            // a type parameter or a unit in the wrong place, which another message explains
+            return List.of();
+        }
+        final Matcher value = Pattern.compile("\\b" + quoted + "\\??\\s*=\\s*[-+]?\\d[\\d_.]*(\\p{L}*)")
+                .matcher(this.fixes.text());
+        final boolean isNumber = value.find();
+        final List<@Nullable Proposal> proposals = new ArrayList<>();
+        if (!isNumber && !this.proof.reports("XINI2211")) {
+            proposals.add(this.fixes.item(name, title("struct", type), "struct " + type + " { }"));
+            proposals.add(this.fixes.item(name, title("enum", type), "enum " + type + " { }"));
+            proposals.add(this.fixes.item(name, title("type alias", type), "type " + type + " = " + ANY + ";"));
+        }
+        proposals.add(this.quantity(name, isNumber && !value.group(1).isEmpty() ? value.group(1)
+                : type.toLowerCase(Locale.ROOT)));
+        return proposals;
+    }
+
+    /**
+     * Proposes declarations for a name that stands alone or is called.
+     *
+     * @param name the name
+     * @param use the expression of the name
+     * @param diagnostic the diagnostic about it
+     * @return the proposals, the best one first
+     */
+    @NotNull
+    private List<@Nullable Proposal> name(@NotNull final SyntaxToken name, @NotNull final SyntaxNode use,
+                                          @NotNull final Diagnostic diagnostic) {
+        if (diagnostic.notes().stream().anyMatch(note -> note.message().toPlainString().startsWith(EMPTY))) {
+            // the word for no value of another language, which has a fix of its own
+            return List.of();
+        }
+        final SyntaxNode parent = use.parent();
+        final boolean isLeftOut = this.isLeftOut(name.text());
+        if (parent != null && parent.kind().equals(XiniKind.CALL_EXPR.kind()) && use.equals(parent.firstChild())) {
+            final String declared = isLeftOut ? null : this.function(name.text(), parent, "", ANY);
+            return declared == null ? List.of()
+                    : List.of(this.fixes.item(name, title("function", name.text()), declared));
+        }
+        if (parent != null && isTarget(use)) {
+            return this.assigned(name, parent);
+        }
+        final String known = this.type(use);
+        final String type = known == null ? ANY : known;
+        final List<@Nullable Proposal> variables = new ArrayList<>();
+        for (final Proposal variable : this.variables(name, use, known)) {
+            variables.add(this.ended(use, variable));
+        }
+        final Proposal parameter = this.ended(use, this.parameter(name, type));
+        final Proposal constant = isLeftOut ? null : this.ended(use, this.constant(name, type));
+        final List<@Nullable Proposal> proposals = new ArrayList<>();
+        if (CONSTANT.matcher(name.text()).matches()) {
+            proposals.add(constant);
+            proposals.addAll(variables);
+            proposals.add(parameter);
+            return proposals;
+        }
+        proposals.addAll(variables);
+        proposals.add(parameter);
+        proposals.add(constant);
+        proposals.add(this.key(name, type));
+        proposals.add(isLeftOut ? null : this.value(name, use, type));
+        return proposals;
+    }
+
+    /**
+     * Ends a name that stands alone at the end of a function without a result, which would otherwise be the result.
+     *
+     * @param use the expression of the name
+     * @param proposal the proposal, or {@code null}
+     * @return the proposal with a semicolon behind the name where one is missing
+     */
+    @Nullable
+    private Proposal ended(@NotNull final SyntaxNode use, @Nullable final Proposal proposal) {
+        final SyntaxNode parent = use.parent();
+        if (proposal == null || parent == null || !parent.kind().equals(XiniKind.BLOCK_EXPR.kind())
+                || !this.isStatement(use)) {
+            return proposal;
+        }
+        final List<TextEdit> edits = new ArrayList<>(proposal.edits());
+        edits.add(this.fixes.insert(use.range().end(), ";"));
+        return new Proposal(proposal.title(), edits, proposal.key());
+    }
+
+    /**
+     * Declares a variable where it is assigned.
+     *
+     * @param name the name
+     * @param assignment the assignment
+     * @return the proposals, of which the first one that fits counts
+     */
+    @NotNull
+    private List<@Nullable Proposal> assigned(@NotNull final SyntaxToken name, @NotNull final SyntaxNode assignment) {
+        final String title = title("local variable", name.text());
+        final int start = assignment.range().start();
+        final SyntaxToken operator = name.nextToken();
+        if (operator != null && operator.text().equals("=")) {
+            return List.of(new Proposal(title, List.of(this.fixes.insert(start, "let "))),
+                    new Proposal(title, List.of(this.fixes.insert(start, "let mut "))));
+        }
+        final String type = this.assignedType(assignment);
+        return List.of(this.before(assignment, title, "let mut " + name.text() + ": " + (type == null ? ANY : type)
+                + " = " + TODO + ";"));
+    }
+
+    /**
+     * Declares a variable in front of the statement that uses it.
+     *
+     * @param name the name
+     * @param use the use
+     * @param type the type that the place asks for, or {@code null} for any
+     * @return the proposals, of which the first one that fits counts; none without a place for a statement
+     */
+    @NotNull
+    private List<@Nullable Proposal> variables(@NotNull final SyntaxToken name, @NotNull final SyntaxNode use,
+                                               @Nullable final String type) {
+        SyntaxNode statement = use;
+        while (statement.parent() != null && !isBody(statement.parent())) {
+            if (XiniKind.of(statement.kind()) == XiniKind.FN_DECL) {
+                return List.of();
+            }
+            statement = statement.parent();
+        }
+        if (statement.parent() == null) {
+            return List.of();
+        }
+        final String title = title("local variable", name.text());
+        final Proposal typed = this.before(statement, title,
+                "let " + name.text() + ": " + (type == null ? ANY : type) + " = " + TODO + ";");
+        final Proposal open = this.before(statement, title, "let " + name.text() + " = " + TODO + ";");
+        final XiniKind parent = use.parent() == null ? null : XiniKind.of(use.parent().kind());
+        // the statement works with every type, so the value decides
+        final boolean isOpen = type == null && (parent == XiniKind.EXPR_STMT || parent == XiniKind.LET_STMT
+                || parent == XiniKind.BLOCK_EXPR);
+        return isOpen ? List.of(open, typed) : List.of(typed, open);
+    }
+
+    /**
+     * Adds a statement in front of another one, on a line of its own when that one begins its line.
+     *
+     * @param statement the other statement
+     * @param title the title
+     * @param added the source of the new statement
+     * @return the proposal
+     */
+    @NotNull
+    private Proposal before(@NotNull final SyntaxNode statement, @NotNull final String title,
+                            @NotNull final String added) {
+        final String text = this.fixes.text();
+        final int start = statement.range().start();
+        final String indentation = text.substring(this.fixes.lineStart(start), start);
+        final String behind = indentation.isBlank()
+                ? TextFixes.terminatorAt(text, TextFixes.lineEnd(text, start)) + indentation : " ";
+        return new Proposal(title, List.of(this.fixes.insert(start, added + behind)));
+    }
+
+    /**
+     * Declares a constant at the beginning of a script block.
+     *
+     * @param name the name
+     * @param type the type
+     * @return the proposal, or {@code null} without a place
+     */
+    @Nullable
+    private Proposal constant(@NotNull final SyntaxToken name, @NotNull final String type) {
+        final UseSite site = this.fixes.useSite();
+        return site == null ? null : new Proposal(title("constant", name.text()), List.of(this.fixes.insert(
+                site.offset(), site.before() + "const " + name.text() + ": " + type + " = " + TODO + ";"
+                        + site.after())));
+    }
+
+    /**
+     * Adds a parameter to the function around a name, and an argument to each of its calls.
+     *
+     * @param name the name
+     * @param type the type
+     * @return the proposal, or {@code null} without a function, for one that every file can call, and for one that is
+     *         used in another way than by a call
+     */
+    @Nullable
+    private Proposal parameter(@NotNull final SyntaxToken name, @NotNull final String type) {
+        final SyntaxNode function = MistakeFixes.around(name, Set.of(XiniKind.FN_DECL, XiniKind.FN_ITEM));
+        final SyntaxNode root = this.fixes.root();
+        if (function == null || root == null) {
+            return null;
+        }
+        final boolean isKey = function.kind().equals(XiniKind.FN_ITEM.kind());
+        final SyntaxNode body = isKey ? function.child(XiniKind.SCRIPT_BODY.kind()) : function;
+        final SyntaxNode list = body == null ? null : body.child(XiniKind.PARAM_LIST.kind());
+        SyntaxToken called = function.firstToken();
+        while (called != null && !called.text().equals("fn")) {
+            if (called.text().equals("pub")) {
+                return null;
+            }
+            called = called.nextToken();
+        }
+        called = called == null ? null : called.nextToken();
+        if (called == null || list == null || name.range().start() < list.range().end()) {
+            return null;
+        }
+        final List<TextEdit> edits = new ArrayList<>();
+        edits.add(this.appended(list, name.text() + ": " + type));
+        for (final SyntaxNode node : root.descendants()) {
+            for (final SyntaxToken token : node.tokens()) {
+                if (!token.text().equals(called.text()) || token.range().equals(called.range())) {
+                    continue;
+                }
+                final SyntaxNode call = node.kind().equals(XiniKind.NAME_EXPR.kind()) ? node.parent() : node;
+                final SyntaxNode arguments = call == null ? null : call.child(XiniKind.ARG_LIST.kind());
+                final SyntaxToken next = token.nextToken();
+                if (arguments == null || next == null || next.range().start() != arguments.range().start()) {
+                    return null;
+                }
+                final boolean isInside = function.range().start() <= token.range().start()
+                        && token.range().end() <= function.range().end();
+                edits.add(this.appended(arguments, isInside ? name.text() : TODO));
+            }
+        }
+        return new Proposal(title("parameter", name.text()), edits, isKey ? called.text() : null);
+    }
+
+    /**
+     * Declares a key above the one that uses a name, and reads it there.
+     *
+     * @param name the name
+     * @param type the type
+     * @return the proposal, or {@code null} outside the value of a key
+     */
+    @Nullable
+    private Proposal key(@NotNull final SyntaxToken name, @NotNull final String type) {
+        final SyntaxNode entry = MistakeFixes.around(name, Set.of(XiniKind.ENTRY));
+        if (entry == null) {
+            return null;
+        }
+        final String text = this.fixes.text();
+        final int line = this.fixes.lineStart(entry.range().start());
+        final String indentation = text.substring(line, entry.range().start());
+        return !indentation.isBlank() ? null : new Proposal(title("key", name.text()), List.of(
+                this.fixes.insert(this.fixes.commented(line, COMMENT), indentation + name.text() + ": " + type
+                        + " = ${ " + TODO + " }" + TextFixes.terminatorAt(text, TextFixes.lineEnd(text, line))),
+                this.fixes.insert(name.range().start(), "self.")), name.text());
+    }
+
+    /**
+     * Declares a function that gives the value of a name, and calls it there.
+     *
+     * @param name the name
+     * @param use the expression of the name
+     * @param type the type
+     * @return the proposal, or {@code null} without a place
+     */
+    @Nullable
+    private Proposal value(@NotNull final SyntaxToken name, @NotNull final SyntaxNode use,
+                           @NotNull final String type) {
+        final Proposal item = this.fixes.item(name, title("function", name.text()), "fn " + name.text() + "()"
+                + (this.isStatement(use) ? " { " + TODO + "; }" : " -> " + type + " = " + TODO + ";"));
+        if (item == null) {
+            return null;
+        }
+        final List<TextEdit> edits = new ArrayList<>(item.edits());
+        edits.add(this.fixes.insert(name.range().end(), "()"));
+        return new Proposal(item.title(), edits);
+    }
+
+    /**
+     * Writes a function for a call.
+     *
+     * @param name the name
+     * @param call the call
+     * @param self the first parameter for a method, else an empty text
+     * @param result the type of the result when the place asks for none
+     * @return the source of the function, or {@code null} when there is no time to find the types of the arguments
+     */
+    @Nullable
+    private String function(@NotNull final String name, @NotNull final SyntaxNode call, @NotNull final String self,
+                            @NotNull final String result) {
+        final SyntaxNode list = call.child(XiniKind.ARG_LIST.kind());
+        final List<SyntaxNode> arguments = list == null ? List.of() : list.children();
+        if (list == null || !arguments.isEmpty() && !this.proof.time().allows(2)) {
+            return null;
+        }
+        final StringBuilder parameters = new StringBuilder(self);
+        if (!arguments.isEmpty()) {
+            // the types are those that the arguments have on their own
+            final List<TextEdit> alone = List.of(this.fixes.replace(
+                            TextRange.of(call.range().start(), list.range().start()), "{ let _ = "),
+                    this.fixes.insert(call.range().end(), "; " + TODO + " }"));
+            final List<@Nullable String> types = this.proof.types(alone,
+                    arguments.stream().map(SyntaxNode::range).toList());
+            final Set<String> taken = new HashSet<>();
+            for (int index = 0; index < arguments.size(); index++) {
+                parameters.append(parameters.isEmpty() ? "" : ", ").append(parameter(arguments.get(index), taken))
+                        .append(": ").append(isValue(types.get(index)) ? types.get(index) : ANY);
+            }
+        }
+        final String known = this.type(call);
+        return "fn " + name + "(" + parameters + ")" + (this.isStatement(call) ? " { " + TODO + "; }"
+                : " -> " + (known == null ? result : known) + " = " + TODO + ";");
+    }
+
+    /**
+     * Names a parameter after its argument.
+     *
+     * @param argument the argument
+     * @param taken the names in use, which receives the new one
+     * @return the name
+     */
+    @NotNull
+    private static String parameter(@NotNull final SyntaxNode argument, @NotNull final Set<String> taken) {
+        final XiniKind kind = XiniKind.of(argument.kind());
+        final SyntaxToken last = argument.lastToken();
+        final String name = last != null && (kind == XiniKind.NAME_EXPR || kind == XiniKind.FIELD_EXPR)
+                && LOCAL.matcher(last.text()).matches() ? last.text() : "value";
+        String free = name;
+        for (int number = 2; !taken.add(free); number++) {
+            free = name + number;
+        }
+        return free;
+    }
+
+    /**
+     * Adds what a struct or an enum of this file lacks.
+     *
+     * @param name the name of the part
+     * @param use the expression with the name
+     * @param diagnostic the diagnostic, which names the type last
+     * @return the proposal, or none for a type of another file
+     */
+    @NotNull
+    private List<@Nullable Proposal> member(@NotNull final SyntaxToken name, @NotNull final SyntaxNode use,
+                                            @NotNull final Diagnostic diagnostic) {
+        final Matcher quoted = QUOTED.matcher(diagnostic.message().toPlainString());
+        String owner = "";
+        while (quoted.find()) {
+            owner = quoted.group(1);
+        }
+        final SyntaxNode type = this.declaration(owner);
+        if (type == null) {
+            return List.of();
+        }
+        final String place = "' in '" + MistakeFixes.shown(owner) + "'";
+        final String shown = MistakeFixes.shown(name.text());
+        final SyntaxNode call = use.kind().equals(XiniKind.METHOD_CALL_EXPR.kind()) ? use : use.parent();
+        final boolean isStatic = use.kind().equals(XiniKind.NAME_EXPR.kind());
+        if (call != null && (!isStatic && call.equals(use)
+                || isStatic && call.kind().equals(XiniKind.CALL_EXPR.kind()) && use.equals(call.firstChild()))) {
+            final String declared = this.function(name.text(), call, isStatic ? "" : "self", isStatic ? owner : ANY);
+            return declared == null ? List.of()
+                    : List.of(this.method(owner, type, "Create " + (isStatic ? "function" : "method") + " '" + shown
+                    + place, declared));
+        }
+        if (isStatic && type.kind().equals(XiniKind.ENUM_DECL.kind())) {
+            return List.of(new Proposal("Create variant '" + shown + place,
+                    List.of(this.part(type, XiniKind.VARIANT, name.text())), owner));
+        }
+        if (!use.kind().equals(XiniKind.FIELD_EXPR.kind()) || !type.kind().equals(XiniKind.STRUCT_DECL.kind())) {
+            return List.of();
+        }
+        final String known = isTarget(use) ? this.assignedType(Objects.requireNonNull(use.parent())) : this.type(use);
+        final List<TextEdit> edits = new ArrayList<>();
+        edits.add(this.part(type, XiniKind.FIELD_DECL, name.text() + ": " + (known == null ? ANY : known)));
+        for (final SyntaxNode node : Objects.requireNonNull(this.fixes.root()).descendants()) {
+            final SyntaxNode made = node.kind().equals(XiniKind.STRUCT_EXPR.kind()) ? node.firstChild() : null;
+            if (made != null && made.text().strip().equals(owner)) {
+                edits.add(this.part(node, XiniKind.FIELD_INIT, name.text() + ": " + TODO));
+            }
+        }
+        return List.of(new Proposal("Create field '" + shown + place, edits, owner));
+    }
+
+    /**
+     * Adds a function to what a type can do.
+     *
+     * @param owner the name of the type
+     * @param type the declaration of the type
+     * @param title the title
+     * @param declared the source of the function
+     * @return the proposal
+     */
+    @NotNull
+    private Proposal method(@NotNull final String owner, @NotNull final SyntaxNode type, @NotNull final String title,
+                            @NotNull final String declared) {
+        final Pattern head = Pattern.compile("impl\\s+" + Pattern.quote(owner) + "\\s*\\{");
+        SyntaxNode last = null;
+        for (final SyntaxNode node : Objects.requireNonNull(this.fixes.root()).descendants()) {
+            if (node.kind().equals(XiniKind.IMPL_DECL.kind()) && head.matcher(node.text()).lookingAt()) {
+                for (final SyntaxNode function : node.children()) {
+                    last = function.kind().equals(XiniKind.FN_DECL.kind()) ? function : last;
+                }
+            }
+        }
+        return last == null ? this.fixes.behind(type, title, "impl " + owner + " { " + declared + " }")
+                : this.fixes.behind(last, title, declared);
+    }
+
+    /**
+     * Declares an enum for a variant of a type that does not exist.
+     *
+     * @param name the name of the type
+     * @param use the expression with both names
+     * @return the proposal, or none for the name of a module and for a call
+     */
+    @NotNull
+    private List<@Nullable Proposal> enumeration(@NotNull final SyntaxToken name, @NotNull final SyntaxNode use) {
+        final Matcher part = PART.matcher(use.text());
+        final SyntaxNode parent = use.parent();
+        if (!use.kind().equals(XiniKind.NAME_EXPR.kind()) || !part.matches() || this.isLeftOut(name.text())
+                || parent != null && parent.kind().equals(XiniKind.CALL_EXPR.kind())
+                && use.equals(parent.firstChild())) {
+            return List.of();
+        }
+        return List.of(this.fixes.item(name, title("enum", part.group(1)) + " with '"
+                + MistakeFixes.shown(part.group(2)) + "'", "enum " + part.group(1) + " { " + part.group(2) + " }"));
+    }
+
+    /**
+     * Declares a quantity in front of the script block that names it.
+     *
+     * @param name the name of the quantity
+     * @param unit the name of its unit
+     * @return the proposal, or {@code null} without a place
+     */
+    @Nullable
+    private Proposal quantity(@NotNull final SyntaxToken name, @NotNull final String unit) {
+        final SyntaxNode block = MistakeFixes.around(name, Set.of(XiniKind.SCRIPT_BLOCK));
+        if (block == null) {
+            return null;
+        }
+        final String text = this.fixes.text();
+        final int line = this.fixes.lineStart(block.range().start());
+        final String end = TextFixes.terminatorAt(text, TextFixes.lineEnd(text, line));
+        return !text.substring(line, block.range().start()).isBlank() ? null
+                : new Proposal(title("quantity type", name.text()), List.of(this.fixes.insert(
+                this.fixes.commented(line, COMMENT), "unit " + name.text() + " { " + unit + " = 1 }" + end + end)));
+    }
+
+    /**
+     * Finds the declaration of a struct or an enum.
+     *
+     * @param type its name
+     * @return the declaration, or {@code null} when this file has none
+     */
+    @Nullable
+    private SyntaxNode declaration(@NotNull final String type) {
+        final SyntaxNode root = this.fixes.root();
+        for (final SyntaxNode node : root == null ? List.<SyntaxNode>of() : root.descendants()) {
+            if (node.kind().equals(XiniKind.STRUCT_DECL.kind()) || node.kind().equals(XiniKind.ENUM_DECL.kind())) {
+                SyntaxToken word = node.firstToken();
+                while (word != null && !word.text().equals("struct") && !word.text().equals("enum")) {
+                    word = word.nextToken();
+                }
+                final SyntaxToken name = word == null ? null : word.nextToken();
+                if (name != null && name.text().equals(type)) {
+                    return node;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Adds a part between the braces of a type or a value.
+     *
+     * @param owner the type or the value
+     * @param kind the kind of the parts
+     * @param part the source of the new part
+     * @return the edit
+     */
+    @NotNull
+    private TextEdit part(@NotNull final SyntaxNode owner, @NotNull final XiniKind kind, @NotNull final String part) {
+        SyntaxNode last = null;
+        for (final SyntaxNode child : owner.children()) {
+            last = child.kind().equals(kind.kind()) ? child : last;
+        }
+        final String text = this.fixes.text();
+        if (last == null) {
+            final int open = text.indexOf('{', owner.range().start()) + 1;
+            return this.fixes.insert(open, " " + part + (text.startsWith("}", open) ? " " : ""));
+        }
+        final int start = last.range().start();
+        final String indentation = text.substring(this.fixes.lineStart(start), start);
+        return this.fixes.insert(last.range().end(), "," + (indentation.isBlank()
+                ? TextFixes.terminatorAt(text, TextFixes.lineEnd(text, start)) + indentation : " ") + part);
+    }
+
+    /**
+     * Adds an element at the end of a list in parentheses.
+     *
+     * @param list the list
+     * @param element the source of the element
+     * @return the edit
+     */
+    @NotNull
+    private TextEdit appended(@NotNull final SyntaxNode list, @NotNull final String element) {
+        final String text = this.fixes.text();
+        final SyntaxToken close = Objects.requireNonNull(list.lastToken());
+        final SyntaxToken previous = Objects.requireNonNull(close.previousToken());
+        final boolean isFirst = previous.text().equals("(");
+        final boolean isEnded = previous.text().equals(",");
+        return this.fixes.insert(previous.range().end(), isFirst ? element : isEnded ? " " + element : ", " + element);
+    }
+
+    /**
+     * Finds the type that a name or call must have.
+     *
+     * @param use the expression
+     * @return the type that its place or the other side of its operator has, or {@code null} when any fits
+     */
+    @Nullable
+    private String type(@NotNull final SyntaxNode use) {
+        final String expected = this.fixes.expected(use.range().start());
+        if (isValue(expected)) {
+            return expected;
+        }
+        final SyntaxNode parent = use.parent();
+        if (parent != null && parent.kind().equals(XiniKind.BINARY_EXPR.kind())) {
+            for (final SyntaxNode side : parent.children()) {
+                final String type = side.equals(use) ? null : this.written(side);
+                if (type != null) {
+                    return type;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds the type of the value that an assignment writes.
+     *
+     * @param assignment the assignment
+     * @return the type, or {@code null} when it is unknown
+     */
+    @Nullable
+    private String assignedType(@NotNull final SyntaxNode assignment) {
+        return this.written(assignment.children().getLast());
+    }
+
+    /**
+     * Finds the type of an expression, also of a literal beside a mistake, which the check gives no type.
+     *
+     * @param expression the expression
+     * @return the type, or {@code null} when it is unknown
+     */
+    @Nullable
+    private String written(@NotNull final SyntaxNode expression) {
+        final String type = this.proof.type(expression.range());
+        if (isValue(type)) {
+            return type;
+        }
+        final String text = expression.text().strip();
+        return text.startsWith("\"") ? "string" : text.equals("true") || text.equals("false") ? "boolean"
+                : text.matches("\\d[\\d_]*") ? "int" : text.matches("\\d[\\d_]*\\.\\d+") ? "double" : null;
+    }
+
+    /**
+     * Reports whether nothing reads the value of an expression.
+     *
+     * @param use the expression
+     * @return whether it stands alone, or as the last one in a function without a result
+     */
+    private boolean isStatement(@NotNull final SyntaxNode use) {
+        final SyntaxNode parent = use.parent();
+        return parent != null && parent.kind().equals(XiniKind.EXPR_STMT.kind())
+                || "()".equals(this.fixes.expected(use.range().start()));
+    }
+
+    /**
+     * Reports whether a type is one that a declaration can have.
+     *
+     * @param type the type, or {@code null}
+     * @return whether it has values and is known in all its parts
+     */
+    private static boolean isValue(@Nullable final String type) {
+        return type != null && !type.equals("()") && !type.equals("never") && type.indexOf('{') < 0;
+    }
+
+    /**
+     * Reports whether an expression is what an assignment writes to.
+     *
+     * @param use the expression
+     * @return whether it stands on the left side
+     */
+    private static boolean isTarget(@NotNull final SyntaxNode use) {
+        final SyntaxNode parent = use.parent();
+        return parent != null && parent.kind().equals(XiniKind.ASSIGN_STMT.kind()) && use.equals(parent.firstChild());
+    }
+
+    /**
+     * Reports whether a node has statements.
+     *
+     * @param node the node
+     * @return whether it is a block or the value of a key
+     */
+    private static boolean isBody(@NotNull final SyntaxNode node) {
+        final SyntaxNode parent = node.parent();
+        return node.kind().equals(XiniKind.BLOCK_EXPR.kind()) || node.kind().equals(XiniKind.SCRIPT_BODY.kind())
+                && parent != null && parent.kind().equals(XiniKind.COMPUTED_VALUE.kind());
+    }
+
+    /**
+     * Reports whether a branch that the preprocessor leaves out declares a name.
+     *
+     * @param name the name
+     * @return whether a second declaration would stand beside that one
+     */
+    private boolean isLeftOut(@NotNull final String name) {
+        return this.proof.isInactive(Pattern.compile("\\b(?:fn|const|struct|enum|type|unit)\\s+" + Pattern.quote(name)
+                + "(?![\\p{L}\\p{N}_])"));
+    }
+
+    /**
+     * Writes a title.
+     *
+     * @param kind what is created
+     * @param name its name
+     * @return the title
+     */
+    @NotNull
+    private static String title(@NotNull final String kind, @NotNull final String name) {
+        return "Create " + kind + " '" + MistakeFixes.shown(name) + "'";
+    }
+}

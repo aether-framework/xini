@@ -48,8 +48,11 @@ change what is marked experimental; each such change is listed here with the ste
   without the name and offers the removal only when that changes no type and brings no new message, except that another
   name is unused then, in files of up to 4,000 lines. A parameter and a `pub` item are never removed, and *Apply all
   safe fixes* leaves all of these to you.
-- More fixes for *Alt+Enter*: create the function, constant, variable or struct that a script uses and nobody declares,
-  with the types of the place, and the enum of a key from its value; add the missing argument or remove the one too
+- A name that a script uses and nobody declares always gets fixes: create the local variable, parameter, constant, key
+  or function, for a type the struct, enum, type alias or quantity type, and the missing variant, field or method of a
+  type in the same file. The spelling decides the order, so `MAX_SPEED` begins with the constant. A similar name that
+  exists stands above all of these. The types come from the place, else the type is `int`.
+- More fixes for *Alt+Enter*: create the enum of a key from its value; add the missing argument or remove the one too
   many; give a declaration the type of its value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a
   match arm that never runs or the second line of a key; use the key that a deprecation recommends; write `string` for
   `String`. The editor applies each in memory first, in files of up to 4,000 lines, and offers it only when the mistake

@@ -152,7 +152,8 @@ final class MistakeActions {
         for (final FileDiagnostic mistake : mistakes) {
             for (final MistakeFixes.Proposal proposal : fixes.of(mistake.diagnostic())) {
                 // of two calls in each other, the one around the caret is meant
-                if (proposals.entrySet().stream().noneMatch(inner -> !inner.getKey().equals(proposal)
+                if (proposals.entrySet().stream().noneMatch(inner -> inner.getValue().getFirst() != mistake
+                        && !inner.getKey().equals(proposal)
                         && inner.getKey().title().equals(proposal.title())
                         && isAround(mistake, inner.getValue().getFirst()))) {
                     proposals.computeIfAbsent(proposal, _ -> new ArrayList<>()).add(mistake);
@@ -160,7 +161,10 @@ final class MistakeActions {
             }
         }
         proposals.forEach((proposal, solved) -> {
-            if ((proposal.key() == null || !isMentioned.test(proposal.key())) && proof.time().begin()
+            // the same change with another type, for the case that the first one does not fit
+            final boolean isAnother = offered.entrySet().stream().anyMatch(one -> one.getValue().getFirst()
+                    == solved.getFirst() && one.getKey().title().equals(proposal.title()));
+            if (!isAnother && (proposal.key() == null || !isMentioned.test(proposal.key())) && proof.time().begin()
                     && proof.repairs(proposal.edits(), String.valueOf(solved.getFirst().diagnostic().code()))) {
                 offered.computeIfAbsent(proposal, _ -> new ArrayList<>()).addAll(solved);
             }

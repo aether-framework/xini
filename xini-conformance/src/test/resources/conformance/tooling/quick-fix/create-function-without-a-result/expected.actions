@@ -1,2 +1,2 @@
-Create the function `check`	quickfix
+Create function 'check'	quickfix
   4:40-4:40 "\n\n    fn check(n: int) { todo(); }"
