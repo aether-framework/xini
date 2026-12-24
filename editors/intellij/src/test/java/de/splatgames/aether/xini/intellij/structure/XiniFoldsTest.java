@@ -186,6 +186,27 @@ class XiniFoldsTest {
     }
 
     @Test
+    @DisplayName("a block without its opening brace does not fold, and the blocks in it and behind it do")
+    void unopened() {
+        final String text = """
+                script {
+                  fn f() -> int
+                    if a {
+                      1
+                    }
+                  }
+                  fn g() {
+                    2
+                  }
+                }
+                """;
+        assertEquals(List.of("script {...}\n",
+                        text.replace("{\n      1\n    }", "{...}"),
+                        text.replace("{\n    2\n  }", "{...}")),
+                folded(text));
+    }
+
+    @Test
     @DisplayName("a description of a part has its range and nothing of the file")
     void description() {
         final String text = "pw = [\nhunter2\n]\n";
@@ -225,7 +246,7 @@ class XiniFoldsTest {
     }
 
     @Test
-    @DisplayName("every declaration with a block on several lines folds in all sample files")
+    @DisplayName("every declaration with a block in braces on several lines folds in all sample files")
     void nothingLost() {
         int blocks = 0;
         for (final SampleFiles.Sample sample : SampleFiles.all()) {
@@ -237,7 +258,7 @@ class XiniFoldsTest {
                 final ASTNode node = open.removeLast();
                 final XiniKind kind = XiniNodes.kindOf(node);
                 if ((kind == XiniKind.BLOCK_EXPR || kind == XiniKind.UNIT_LIST) && node.textContains('\n')
-                        && isBlockOfDeclaration(node)) {
+                        && isBlockOfDeclaration(node) && XiniNodes.child(node, XiniKind.L_BRACE) != null) {
                     blocks++;
                     assertTrue(starts.contains(node.getStartOffset()), sample.path() + ":" + node.getStartOffset());
                 }
