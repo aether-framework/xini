@@ -345,23 +345,34 @@ script {
         return """
 #xini 1.1
 #module xini.prelude
-//! A moment.
+//! Moments, the same for the whole world.
 //!
-//! It is a day and a time with the distance to UTC, and `clock::now()` returns one. The earlier moment is the
-//! smaller value, whatever the offsets. Two values of one moment with different offsets are not equal, and the one with
-//! the later local date and time is the greater.
+//! Begin with [offsetdatetime]: a day and a time together with the distance to UTC. It is the type to take when
+//! something happens at one exact moment, and the type that `clock::now()` returns. Its page explains the one surprise,
+//! that `==` also compares the offsets.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A day with a time and its offset from UTC, and so a moment on the time line. It is written without quotes, with
-    /// `Z` for UTC or an offset of hours and minutes: `2026-12-19T08:30:00Z`, `2026-12-19T08:30:00+01:00`.
+    /// A day with a time and its offset from UTC, and so one exact moment, such as `2026-12-19T08:30+01:00`.
     ///
-    /// Values are ordered by their moment, and at the same moment by the date and time as written. Two values are equal
-    /// only when their offsets are equal too. `09:30+01:00` and `08:30Z` of one day are the same moment, but `==`
-    /// gives `false`, and `09:30+01:00` is the greater of the two.
+    /// A file writes a [datetime] and then the offset, without quotes and without blanks. `Z` stands for UTC; any other
+    /// offset has a sign, two digits for the hours and two for the minutes, up to `18:00`. `+01` and `+0100` are
+    /// errors, and so is a value without an offset: XINI never adds the zone of the machine.
     ///
-    /// The parts are read as written, at the offset of the value, and not converted to UTC.
+    /// The offset is a fixed distance, not a time zone. A value with `+01:00` does not move to `+02:00` in summer.
+    ///
+    /// Values are ordered by their moment, whatever the offsets. Two values are equal only when their offsets are equal
+    /// too: `09:30+01:00` and `08:30Z` of one day are the same moment, but `==` gives `false`, and the value with the
+    /// later local time is the greater. To ask whether two moments are the same, `==` is therefore the wrong test when
+    /// the offsets can differ.
+    ///
+    /// A script has no form of its own for a moment. It reads one from a key or gets the current one from
+    /// `clock::now()`, compares it and reads its parts. The parts are those that are written, not those in UTC. There
+    /// is no arithmetic. As text the value keeps its offset, and seconds that are zero are left out.
+    ///
+    /// Take a [datetime] for a wall time that each place reads on its own clock, and a [date] when the time does not
+    /// matter.
     ///
     /// ```xini
     /// #xini 1
@@ -372,6 +383,26 @@ script {
     /// london: offsetdatetime = 2026-12-19T08:30:00Z
     /// earlier = ${ self.berlin < self.london } # true
     /// ```
+    ///
+    /// A sale that starts everywhere at once, and a look at equality:
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [sale]
+    /// start: offsetdatetime = 2026-12-19T09:30+01:00
+    /// start_utc: offsetdatetime = 2026-12-19T08:30Z
+    /// order: offsetdatetime = 2026-12-19T08:45Z
+    /// in_sale = ${ self.order >= self.start } # true
+    /// equal = ${ self.start == self.start_utc } # false
+    /// hour = ${ self.start.hour() } # 9
+    /// ```
+    ///
+    /// A Java host reads a `java.time.OffsetDateTime`, for example with `getOffsetDateTime`.
+    ///
+    /// @see datetime
+    /// @see date
     #[intrinsic]
     pub type offsetdatetime;
 
@@ -478,7 +509,8 @@ script {
         #[intrinsic]
         fn second(self) -> int;
 
-        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`. It is `0` when the value has no
+        /// fraction.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -495,7 +527,9 @@ script {
         #[intrinsic]
         fn nanosecond(self) -> int;
 
-        /// Returns the offset from UTC in seconds. It is negative west of Greenwich.
+        /// Returns the offset from UTC in seconds, from `-64800` to `64800`.
+        ///
+        /// It is positive east of Greenwich, negative west of it, and `0` for `Z`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -505,7 +539,9 @@ script {
         ///
         /// [demo]
         /// x: offsetdatetime = 2026-12-19T08:30:15.5+01:00
+        /// west: offsetdatetime = 2026-12-19T08:30-03:30
         /// result = ${ self.x.offset_seconds() } # 3600
+        /// negative = ${ self.west.offset_seconds() } # -12600
         /// ```
         ///
         /// @return the offset in seconds
