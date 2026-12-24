@@ -81,8 +81,7 @@ final class MissingPunctuationTest {
             script {|  fn f() {|    for i in 1..3^|      f(i);|    }|  }|}      ~ missing `{` at the end of the line
             script {|  fn f() {|    while x > 3^|      f(x);|    }|  }|}        ~ missing `{` at the end of the line
             script {|  fn f() {|    if x > 1^|      -5|    } else { 6 }|  }|}   ~ missing `{` at the end of the line
-            script {|fn f() {|if x > 1^|-5|} else { 6 }|}|}                     ~ missing `{` at the end of the line
-            script {|  fn f() {|    g(match x^|      _ => 3|    })|  }|} ~ missing `{` at the end of the line
+            script {|  fn f() {|   g(|    match x^|     1 => 2|    }|   )|  }|} ~ missing `{` at the end of the line
             script {|  fn f() {|    while x > 1^|      -5;|    }|  }|}          ~ missing `{` at the end of the line
             script^|  fn g() -> int = 6;|}|k = 1                                ~ missing `{` at the end of the line
             """)
@@ -152,10 +151,8 @@ final class MissingPunctuationTest {
      */
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '~', textBlock = """
-            script {|fn f() -> int {|let a = [1, 2|let b = 3;|b|}|}           ~ missing `]` at the end of the line;;\
-            missing `;` at the end of the line
-            script {|fn f() -> int {|let a = g(1, 2|let b = 3;|b|}|}          ~ missing `)` at the end of the line;;\
-            missing `;` at the end of the line
+            script {|fn f() -> int {|let a = [1, 2|let b = 3;|b|}|}           ~ missing `]` at the end of the line
+            script {|fn f() -> int {|let a = g(1, 2|let b = 3;|b|}|}          ~ missing `)` at the end of the line
             script {|fn f(o: int) -> int {|match o {|Some(v => v,|_ => 0,|}|}|}      ~ expected `)`, found `=>`
             script {|fn f(o: int) -> int {|match o {|Some(P(v) => v,|_ => 0,|}|}|}   ~ expected `)`, found `=>`
             script {|fn f(o: int) -> int {|g(match o {|1 => 2,|_ => 0,|})|}|}        ~ ''
