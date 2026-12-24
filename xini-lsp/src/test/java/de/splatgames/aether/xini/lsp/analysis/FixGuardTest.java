@@ -18,9 +18,9 @@ package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
-import de.splatgames.aether.nodes.pipeline.query.IncrementalQueryEngine;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
-import de.splatgames.aether.nodes.pipeline.query.Snapshot;
+import de.splatgames.aether.nodes.query.IncrementalQueryEngine;
+import de.splatgames.aether.nodes.query.Snapshot;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -54,8 +54,7 @@ final class FixGuardTest {
         }
 
         assertThat(lines).singleElement().asString().matches("a quick fix failed and is left out: "
-                + "de\\.splatgames\\.aether\\.nodes\\.pipeline\\.query\\.QueryFailedException "
-                + "at FixGuardTest\\.java:\\d+, "
+                + "de\\.splatgames\\.aether\\.nodes\\.pipeline\\.query\\.QueryFailedException, "
                 + "caused by java\\.lang\\.IllegalStateException at FixGuardTest\\.java:\\d+");
     }
 

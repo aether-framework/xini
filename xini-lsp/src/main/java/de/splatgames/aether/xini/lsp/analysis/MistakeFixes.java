@@ -72,8 +72,8 @@ final class MistakeFixes {
      * Codes of the mistakes that have proposals.
      */
     @NotNull
-    static final Set<String> CODES = Set.of("XINI1013", "XINI1100", "XINI1102", "XINI1106", "XINI1201",
-            "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301", "XINI2305",
+    static final Set<String> CODES = Set.of("XINI0003", "XINI1013", "XINI1100", "XINI1102", "XINI1106",
+            "XINI1201", "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301", "XINI2305",
             "XINI2402", "XINI2513");
 
     /**
@@ -239,6 +239,7 @@ final class MistakeFixes {
         final List<@Nullable Proposal> proposals = new ArrayList<>();
         final FixGuard guard = this.proof.guard();
         final Proposal first = guard.one(() -> switch (String.valueOf(diagnostic.code())) {
+            case "XINI0003" -> this.marker(span.start());
             case "XINI1013", "XINI1201" -> this.secondKey(token);
             case "XINI1100", "XINI2202" -> {
                 proposals.addAll(this.type(token, diagnostic));
@@ -316,6 +317,33 @@ final class MistakeFixes {
      */
     private static boolean holdsWords(@NotNull final String text, @NotNull final String lines) {
         return lines.lines().map(line -> line.replaceAll("^[\\s#;/*]+|[\\s*/]+$", "")).allMatch(text::contains);
+    }
+
+    /**
+     * Moves the line {@code #xini} to the first line, or below a line for the system.
+     *
+     * @param offset where the word {@code #xini} stands
+     * @return the proposal, or {@code null} when the file has such a line there
+     */
+    @Nullable
+    private Proposal marker(final int offset) {
+        final Matcher front = FILE_START.matcher(this.text);
+        final int place = front.lookingAt() ? front.end() : 0;
+        final int start = Math.max(place, this.lineStart(offset));
+        if (this.text.startsWith("#xini", place) || offset < place || !this.text.startsWith("#xini", offset)
+                || !this.text.substring(start, offset).isBlank()) {
+            return null;
+        }
+        final int end = TextFixes.lineEnd(this.text, offset);
+        if (start == place) {
+            return new Proposal("Remove the indentation of `#xini`",
+                    List.of(this.replace(TextRange.of(start, offset), "")));
+        }
+        final String line = TextFixes.terminatorAt(this.text, end);
+        final int next = this.text.startsWith(line, end) ? end + line.length() : end;
+        return new Proposal("Move `#xini` to the top", List.of(
+                this.insert(place, this.text.substring(offset, end) + line),
+                this.replace(TextRange.of(start, next), "")));
     }
 
     /**

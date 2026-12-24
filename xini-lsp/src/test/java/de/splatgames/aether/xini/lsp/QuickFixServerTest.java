@@ -1766,6 +1766,39 @@ final class QuickFixServerTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a `#xini` line that is not the first one moves to the top")
+    @CsvSource(delimiter = '|', value = {
+            "; my file\\n#xini 1\\na = 1\\n | Move `#xini` to the top | #xini 1\\n; my file\\na = 1\\n",
+            "; my file\\r\\n#xini 1\\r\\na = 1\\r\\n | Move `#xini` to the top "
+                    + "| #xini 1\\r\\n; my file\\r\\na = 1\\r\\n",
+            "\uFEFF; my file\\n#xini 1 | Move `#xini` to the top | \uFEFF#xini 1\\n; my file\\n",
+            "#!/usr/bin/xini\\n; my file\\n  #xini 1\\na = 1\\n | Move `#xini` to the top "
+                    + "| #!/usr/bin/xini\\n#xini 1\\n; my file\\na = 1\\n",
+            "'  #xini 1\\na = 1\\n' | Remove the indentation of `#xini` | #xini 1\\na = 1\\n"})
+    void marker(@NotNull final String before, @NotNull final String title, @NotNull final String after) {
+        final String text = before.replace("\\n", "\n").replace("\\r", "\r");
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            final List<LspCodeAction> offered = actions(client, text, text.indexOf("#xini"), "quickfix", List.of());
+
+            assertThat(offered).extracting(LspCodeAction::title).containsExactly(title);
+            assertThat(apply(text, offered.getFirst()))
+                    .isEqualTo(after.replace("\\n", "\n").replace("\\r", "\r"));
+        }
+    }
+
+    @Test
+    @DisplayName("a second `#xini` line does not move above the first one")
+    void secondMarker() {
+        final String text = "#xini 1\na = 1\n#xini 1\n";
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            assertThat(actions(client, text, text.lastIndexOf("#xini"), "quickfix", List.of()))
+                    .extracting(LspCodeAction::title).doesNotContain("Move `#xini` to the top");
+        }
+    }
+
     @Test
     @DisplayName("a quantity type can go in a long file when a key above it has documentation")
     void removalBehindDocumentation() {

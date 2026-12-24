@@ -137,17 +137,15 @@ final class FixGuard {
      * Describes a failure without its message.
      *
      * @param failure the failure
-     * @return its class and the place in the code
+     * @return its class, and the place in the code if the failure knows one
      */
     @NotNull
     private static String described(@NotNull final Throwable failure) {
-        String place = "an unknown place";
         for (final StackTraceElement frame : failure.getStackTrace()) {
             if (frame.getClassName().startsWith(OWN)) {
-                place = frame.getFileName() + ":" + frame.getLineNumber();
-                break;
+                return failure.getClass().getName() + " at " + frame.getFileName() + ":" + frame.getLineNumber();
             }
         }
-        return failure.getClass().getName() + " at " + place;
+        return failure.getClass().getName();
     }
 }
