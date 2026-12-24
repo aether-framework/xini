@@ -16,11 +16,13 @@
 
 package de.splatgames.aether.xini.intellij.formatting;
 
+import com.intellij.CodeStyleBundle;
 import com.intellij.application.options.CodeStyle;
 import com.intellij.formatting.FormattingContext;
 import com.intellij.formatting.service.AsyncDocumentFormattingService;
 import com.intellij.formatting.service.AsyncFormattingRequest;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -107,7 +109,17 @@ public final class XiniFormattingService extends AsyncDocumentFormattingService 
                 || Boolean.TRUE.equals(document.getUserData(FORMAT_DOCUMENT_SYNCHRONOUSLY));
         return new XiniFormattingTask(request, place, document, XiniAskedFormatting.take(document),
                 lines(text, request.getFormattingRanges()), Math.max(1, indent.INDENT_SIZE),
-                !indent.USE_TAB_CHARACTER, waits);
+                !indent.USE_TAB_CHARACTER, waits, isBeforeCommit());
+    }
+
+    /**
+     * Reports whether the platform formats the files of a commit right now.
+     *
+     * @return {@code true} within the step before a commit, which only its name tells from a save
+     */
+    private static boolean isBeforeCommit() {
+        return CodeStyleBundle.message("process.reformat.code.before.commit")
+                .equals(CommandProcessor.getInstance().getCurrentCommandName());
     }
 
     /**

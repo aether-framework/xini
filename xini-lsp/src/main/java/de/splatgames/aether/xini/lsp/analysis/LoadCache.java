@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.IdeInputs;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
@@ -25,9 +26,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.SoftReference;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Keeps the states of recent editor loads between requests.
@@ -35,7 +38,8 @@ import java.util.Objects;
  * <p>A request takes a state out and puts it back when it ends, so no two requests share one; a second request for the
  * same file meanwhile opens its own. A state is used again after an edit too; it then computes what the edit changed. A
  * cancelled request leaves its state to the next one. Every host has a cache of its own, which goes with the host when
- * the host is closed. The states are softly reachable and give way when memory runs short.
+ * the host is closed. The states are softly reachable and give way when memory runs short. Those of a document that the
+ * editor has closed go with the next request for any file.
  *
  * <h2>Thread safety</h2>
  * Thread-safe.
@@ -62,6 +66,12 @@ final class LoadCache {
      */
     @NotNull
     private final Map<View, SoftReference<LoadState>> states = new LinkedHashMap<>();
+
+    /**
+     * The documents that were open at the last request; guarded by {@link #states}.
+     */
+    @NotNull
+    private Set<VfsPath> open = Set.of();
 
     /**
      * Creates an empty cache.
@@ -96,6 +106,7 @@ final class LoadCache {
     LoadState take(@NotNull final FeatureContext context, @NotNull final VfsPath root, final boolean assumed) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(root, "root");
+        this.forgetClosed(context);
         final LoadState state = this.remove(new View(root, assumed));
         if (state == null) {
             return new LoadState(context, root, assumed);
@@ -108,6 +119,25 @@ final class LoadCache {
             throw cancelled;
         }
         return usable ? state : new LoadState(context, root, assumed);
+    }
+
+    /**
+     * Drops the states of the documents that were closed since the last request. A file that never was open keeps its
+     * states, because requests that look into other files come back to it.
+     *
+     * @param context the context of the request
+     */
+    private void forgetClosed(@NotNull final FeatureContext context) {
+        final Set<VfsPath> now = new HashSet<>();
+        for (final FileId file : context.analysis().openFiles()) {
+            now.add(context.analysis().path(file));
+        }
+        synchronized (this.states) {
+            final Set<VfsPath> before = this.open;
+            final boolean _ = this.states.keySet().removeIf(
+                    view -> before.contains(view.root()) && !now.contains(view.root()));
+            this.open = now;
+        }
     }
 
     /**

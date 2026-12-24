@@ -67,6 +67,8 @@
         <renameHandler implementation="de.splatgames.aether.xini.intellij.XiniRenameHandler" order="first"/>
         <psi.declarationProvider implementation="de.splatgames.aether.xini.intellij.usages.XiniDeclarations"/>
         <notificationGroup id="XINI" displayType="BALLOON"/>
+        <lang.formatter language="XINI"
+                        implementationClass="de.splatgames.aether.xini.intellij.formatting.XiniIndentModelBuilder"/>
         <formattingService implementation="de.splatgames.aether.xini.intellij.formatting.XiniFormattingService"
                            order="first"/>
         <searcher forClass="com.intellij.find.usages.api.UsageSearchParameters"
@@ -102,6 +104,8 @@
         <lang.commenter language="XINI" implementationClass="de.splatgames.aether.xini.intellij.typing.XiniCommenter"/>
         <lang.braceMatcher language="XINI"
                            implementationClass="de.splatgames.aether.xini.intellij.typing.XiniBraceMatcher"/>
+        <lang.smartEnterProcessor language="XINI"
+                                  implementationClass="de.splatgames.aether.xini.intellij.typing.XiniSmartEnter"/>
         <lang.quoteHandler language="XINI"
                            implementationClass="de.splatgames.aether.xini.intellij.typing.XiniQuoteHandler"/>
         <lineIndentProvider implementation="de.splatgames.aether.xini.intellij.typing.XiniLineIndentProvider"/>
@@ -110,6 +114,8 @@
         <enterHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniEnterInComment"
                               order="first"/>
         <enterHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniEnterAfterBrace"
+                              order="first"/>
+        <enterHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniEnterInString"
                               order="first"/>
         <editorActionHandler action="EditorChooseLookupItem"
                 implementationClass="de.splatgames.aether.xini.intellij.typing.XiniEnterInList"/>

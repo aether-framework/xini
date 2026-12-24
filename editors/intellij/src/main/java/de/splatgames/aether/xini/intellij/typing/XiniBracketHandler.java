@@ -58,14 +58,14 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
     }
 
     /**
-     * Steps over a closing bracket that belongs to the opening one before the caret.
+     * Steps over a closing bracket that belongs to the opening one before the caret, and over the end of a statement.
      *
      * @param typed typed character
      * @param project project of the editor
      * @param editor editor with any language
      * @param file file in the editor
      * @param fileType type of the file
-     * @return {@link Result#STOP} when the caret has moved behind the bracket, otherwise {@link Result#CONTINUE}
+     * @return {@link Result#STOP} when the caret has moved, otherwise {@link Result#CONTINUE}
      */
     @Override
     @NotNull
@@ -77,6 +77,11 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
                 && text.charAt(offset) == typed && !editor.getSelectionModel().hasSelection()
                 && CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET
                 && XiniBracketLayout.isOwnCloser(editor, offset)) {
+            editor.getCaretModel().moveToOffset(offset + 1);
+            return Result.STOP;
+        }
+        if (typed == ';' && file instanceof XiniPsiFile && !editor.getSelectionModel().hasSelection()
+                && XiniTypingContext.kindAt(editor, offset) == XiniKind.SEMI) {
             editor.getCaretModel().moveToOffset(offset + 1);
             return Result.STOP;
         }
@@ -100,7 +105,7 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
     }
 
     /**
-     * Closes the bracket or indents the line after a bracket was typed.
+     * Closes the bracket or indents the line after a bracket or the dot of a call was typed.
      *
      * @param typed typed character
      * @param project project of the editor
@@ -112,14 +117,15 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
     @NotNull
     public Result charTyped(final char typed, @NotNull final Project project, @NotNull final Editor editor,
                             @NotNull final PsiFile file) {
-        if ("([{]".indexOf(typed) < 0 || !(file instanceof XiniPsiFile)) {
+        if ("([{].".indexOf(typed) < 0 || !(file instanceof XiniPsiFile)) {
             return Result.CONTINUE;
         }
         final Document document = editor.getDocument();
         final int offset = editor.getCaretModel().getOffset() - 1;
         final XiniKind kind = XiniTypingContext.kindAt(editor, offset);
-        if (typed == ']') {
-            if (kind == XiniKind.R_BRACKET && XiniTypingContext.isFirstOnLine(document, offset)) {
+        if (typed == ']' || typed == '.') {
+            if ((kind == XiniKind.R_BRACKET || kind == XiniKind.DOT)
+                    && XiniTypingContext.isFirstOnLine(document, offset)) {
                 EnterHandler.adjustLineIndentNoCommit(XiniPsiLanguage.INSTANCE, document, editor, offset);
             }
             return Result.CONTINUE;

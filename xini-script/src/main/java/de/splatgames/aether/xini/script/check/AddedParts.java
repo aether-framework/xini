@@ -117,19 +117,72 @@ final class AddedParts {
                                      final int close, @NotNull final List<String> parts) {
         final Span span = last.span();
         final int end = comma < 0 ? span.end() : comma;
-        final String indentation = blanksBefore(text, span.start());
+        final String blanks = blanksBefore(text, span.start());
+        int place = end;
+        int next = end;
+        boolean isLine = false;
+        while (next < close) {
+            // a comment behind the last part belongs to it
+            if (text.charAt(next) == ' ' || text.charAt(next) == '\t') {
+                next++;
+            } else if (text.startsWith("//", next) || text.startsWith("/*", next)) {
+                isLine = text.startsWith("//", next);
+                next = isLine ? TextFixes.lineEnd(text, next) : commentEnd(text, next);
+                place = next;
+            } else {
+                break;
+            }
+        }
+        if (blanks != null && next < close && (text.charAt(next) == '\n' || text.charAt(next) == '\r')) {
+            place = next;
+        }
+        final String indentation = blanks == null && isLine ? lineBlanks(text, span.start()) + INDENTATION : blanks;
         final String between = indentation == null ? " " : TextFixes.terminatorAt(text, span.start()) + indentation;
         final String added = between + String.join("," + between, parts) + (comma < 0 ? "" : ",");
-        final int line = TextFixes.lineEnd(text, end);
-        final String rest = text.substring(end, line).strip();
-        // a comment at the end of the line belongs to the last part
-        final int place = indentation != null && line <= close && (rest.isEmpty() || rest.startsWith("//")) ? line
-                : end;
         if (comma >= 0) {
             return new TextEdit[] {TextEdit.insert(span.unit(), place, added)};
         }
         return place == end ? new TextEdit[] {TextEdit.insert(span.unit(), end, "," + added)}
                 : new TextEdit[] {TextEdit.insert(span.unit(), end, ","), TextEdit.insert(span.unit(), place, added)};
+    }
+
+    /**
+     * Finds the end of a comment between slashes and stars, which can hold others.
+     *
+     * @param text the text of the file
+     * @param start the start of the comment
+     * @return the offset behind it, or the end of the text when it has none
+     */
+    private static int commentEnd(@NotNull final String text, final int start) {
+        int depth = 1;
+        int next = start + 2;
+        while (next < text.length() && depth > 0) {
+            final boolean isOpen = text.startsWith("/*", next);
+            final boolean isEnd = text.startsWith("*/", next);
+            depth += isOpen ? 1 : isEnd ? -1 : 0;
+            next += isOpen || isEnd ? 2 : 1;
+        }
+        return next;
+    }
+
+    /**
+     * Finds the blanks that begin the line of a place.
+     *
+     * @param text the text of the file
+     * @param offset the place
+     * @return the blanks
+     */
+    @NotNull
+    private static String lineBlanks(@NotNull final String text, final int offset) {
+        int start = offset;
+        while (start > 0 && text.charAt(start - 1) != '\n' && text.charAt(start - 1) != '\r') {
+            start--;
+        }
+        int end = start;
+        while (end < offset && (text.charAt(end) == ' ' || text.charAt(end) == '\t')) {
+            end++;
+        }
+        return text.substring(start, end);
     }
 
     /**

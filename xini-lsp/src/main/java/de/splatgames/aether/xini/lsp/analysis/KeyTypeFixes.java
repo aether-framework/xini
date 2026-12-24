@@ -75,7 +75,7 @@ final class KeyTypeFixes {
      * A comment on a line of its own above a key.
      */
     @NotNull
-    private static final Pattern COMMENT = Pattern.compile("[ \\t]*(?:;|#[ #])");
+    private static final Pattern COMMENT = Pattern.compile("[ \\t]*(?:;|//|#[ #])");
 
     /**
      * Digits of the longest number that is surely an {@code int}.

@@ -68,7 +68,8 @@ final class EditorServer implements AutoCloseable {
     @NotNull
     private static final JsonObject CLIENT = JsonFields.requireObject(Json.parse("""
             {"workspace": {"workspaceEdit": {"documentChanges": true}}, "textDocument": {"codeAction": {
-             "isPreferredSupport": true, "codeActionLiteralSupport": {"codeActionKind": {"valueSet": ["quickfix"]}}}}}
+             "isPreferredSupport": true, "codeActionLiteralSupport": {"codeActionKind": {
+             "valueSet": ["quickfix", "refactor.rewrite"]}}}}}
             """));
 
     /**
@@ -399,6 +400,73 @@ final class EditorServer implements AutoCloseable {
     }
 
     /**
+     * Asks for the changes of a selection that repair nothing.
+     *
+     * @param file the file, relative to the folder with slashes
+     * @param text the text of the file
+     * @param start where the selection begins
+     * @param end where it ends
+     * @return the changes
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    @Unmodifiable
+    List<Action> rewrites(@NotNull final String file, @NotNull final String text, final int start, final int end) {
+        final JsonValue answer = this.request("textDocument/codeAction", JsonObject.builder()
+                .put("textDocument", JsonObject.builder()
+                        .put("uri", this.folder + Objects.requireNonNull(file, "file")).build())
+                .put("range", JsonObject.builder().put("start", position(text, start)).put("end", position(text, end))
+                        .build())
+                .put("context", Json.parse("{\"diagnostics\": [], \"only\": [\"refactor.rewrite\"]}"))
+                .build());
+        return answer instanceof final JsonArray sent ? sent.elements().stream().map(JsonFields::requireObject)
+                .map(action -> Action.of(action, text)).toList() : List.of();
+    }
+
+    /**
+     * Asks where the name at a place is declared.
+     *
+     * @param file the file, relative to the folder with slashes
+     * @param text the text of the file
+     * @param offset the place
+     * @return the places of the declarations, each as the name of the file and the position; empty for no name
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    @Unmodifiable
+    List<String> declarations(@NotNull final String file, @NotNull final String text, final int offset) {
+        final JsonValue answer = this.request("textDocument/definition", JsonObject.builder()
+                .put("textDocument", JsonObject.builder()
+                        .put("uri", this.folder + Objects.requireNonNull(file, "file")).build())
+                .put("position", position(text, offset))
+                .build());
+        final List<JsonValue> places = switch (answer) {
+            case final JsonArray sent -> sent.elements();
+            case final JsonObject sent -> List.of(sent);
+            default -> List.of();
+        };
+        return places.stream().map(JsonFields::requireObject).map(place -> {
+            final String address = JsonFields.require(place, "uri", JsonCodecs.STRING);
+            return address.substring(address.lastIndexOf('/') + 1) + ' ' + position(JsonFields.requireObject(
+                    JsonFields.require(place, "range", JsonCodecs.RAW)), "start");
+        }).toList();
+    }
+
+    /**
+     * Writes a place as the protocol does.
+     *
+     * @param text the text of the file
+     * @param offset the place
+     * @return the position
+     */
+    @NotNull
+    private static JsonValue position(@NotNull final String text, final int offset) {
+        final String before = text.substring(0, offset);
+        return Json.parse("{\"line\": " + before.chars().filter(character -> character == '\n').count()
+                + ", \"character\": " + (offset - before.lastIndexOf('\n') - 1) + "}");
+    }
+
+    /**
      * Shuts the server down and ends the connection.
      */
     @Override
@@ -449,17 +517,66 @@ final class EditorServer implements AutoCloseable {
     }
 
     /**
+     * One replaced part of a text.
+     *
+     * @param start where it begins
+     * @param end where it ends
+     * @param length the length of the new text
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Replaced(int start, int end, int length) {
+    }
+
+    /**
      * One quick fix.
      *
      * @param title its title
      * @param preferred whether the server recommends it
      * @param repairs the messages that it is offered for
      * @param changed the text behind the change
+     * @param edits where the change is made, ascending
      * @author Erik Pförtner
      * @since 0.2.0
      */
     record Action(@NotNull String title, boolean preferred, @NotNull @Unmodifiable List<Message> repairs,
-                  @NotNull String changed) {
+                  @NotNull String changed, @NotNull @Unmodifiable List<Replaced> edits) {
+
+        /**
+         * Finds a place of the text in the changed text.
+         *
+         * @param offset the place
+         * @return the place in the changed text, or -1 when the text there is replaced
+         */
+        int moved(final int offset) {
+            int shift = 0;
+            for (final Replaced edit : this.edits) {
+                if (edit.end() <= offset) {
+                    shift += edit.length() - (edit.end() - edit.start());
+                } else if (edit.start() <= offset) {
+                    return -1;
+                }
+            }
+            return offset + shift;
+        }
+
+        /**
+         * Tells whether the change wrote what stands at a place.
+         *
+         * @param offset the place in the changed text
+         * @return whether it is part of a new text
+         */
+        boolean isNew(final int offset) {
+            int shift = 0;
+            for (final Replaced edit : this.edits) {
+                final int start = edit.start() + shift;
+                if (start <= offset && offset < start + edit.length()) {
+                    return true;
+                }
+                shift += edit.length() - (edit.end() - edit.start());
+            }
+            return false;
+        }
 
         /**
          * Reads a quick fix and applies its change, character by character as it is sent.
@@ -473,10 +590,14 @@ final class EditorServer implements AutoCloseable {
             final List<JsonObject> documents = objects(JsonFields.requireObject(
                     JsonFields.require(sent, "edit", JsonCodecs.RAW)), "documentChanges");
             assertThat(documents).hasSize(1);
+            final List<JsonObject> edits = objects(documents.getFirst(), "edits");
+            final JsonValue repairs = JsonFields.find(sent, "diagnostics", JsonCodecs.RAW);
             return new Action(JsonFields.require(sent, "title", JsonCodecs.STRING),
                     Boolean.TRUE.equals(JsonFields.find(sent, "isPreferred", JsonCodecs.BOOLEAN)),
-                    Message.list((JsonArray) JsonFields.require(sent, "diagnostics", JsonCodecs.RAW)),
-                    apply(text, objects(documents.getFirst(), "edits")));
+                    repairs == null ? List.of() : Message.list((JsonArray) repairs), apply(text, edits),
+                    edits.stream().map(edit -> new Replaced(offset(text, edit, "start"), offset(text, edit, "end"),
+                            JsonFields.require(edit, "newText", JsonCodecs.STRING).length()))
+                            .sorted(Comparator.comparingInt(Replaced::start)).toList());
         }
 
         /**

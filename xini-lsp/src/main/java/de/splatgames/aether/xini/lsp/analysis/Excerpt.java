@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.lsp.analysis;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -51,7 +52,7 @@ import java.util.regex.Pattern;
  * Immutable and thread-safe.
  *
  * @param text the shorter text
- * @param cuts the lines that are left out, in their order and with their line ends
+ * @param cuts the lines that are left out, in their order, each with the documentation above it and its line end
  * @param names the names of the keys on these lines
  * @author Erik Pförtner
  * @since 0.2.0
@@ -140,16 +141,42 @@ record Excerpt(@NotNull String text, @NotNull List<Cut> cuts, @NotNull Set<Strin
                 continue;
             }
             final Matcher line = LINE.matcher(whole).region(start, next - 1);
-            if (line.matches() && !often.contains(line.group(1))
-                    && places.stream().noneMatch(place -> place >= start && place < next)) {
-                left.append(whole, end, start);
-                cuts.add(new Cut(start, next, start - left.length()));
+            if (!line.matches() || often.contains(line.group(1))) {
+                continue;
+            }
+            final int from = documented(whole, end, start);
+            final SyntaxToken previous = Objects.requireNonNull(node.firstToken()).previousToken();
+            // documentation further up would belong to the next item then
+            if (!whole.substring(Math.min(from, Math.max(end, previous == null ? 0 : previous.range().end())), from)
+                    .contains("///") && places.stream().noneMatch(place -> place >= from && place < next)) {
+                left.append(whole, end, from);
+                cuts.add(new Cut(from, next, from - left.length()));
                 names.add(line.group(1));
                 end = next;
             }
         }
         return cuts.size() < MIN_LINES ? null
                 : new Excerpt(left.append(whole, end, whole.length()).toString(), cuts, names);
+    }
+
+    /**
+     * Finds the documentation directly above a key, which goes with it.
+     *
+     * @param text the text of the file
+     * @param from the start of the first line that is not left out yet
+     * @param line the start of the line of the key
+     * @return the start of the first line of the documentation, or of the key without one
+     */
+    private static int documented(@NotNull final String text, final int from, final int line) {
+        int start = line;
+        while (start > from) {
+            final int above = text.lastIndexOf('\n', start - 2) + 1;
+            if (above < from || !text.substring(above, start).stripLeading().startsWith("///")) {
+                break;
+            }
+            start = above;
+        }
+        return start;
     }
 
     /**
@@ -243,7 +270,7 @@ record Excerpt(@NotNull String text, @NotNull List<Cut> cuts, @NotNull Set<Strin
     }
 
     /**
-     * A line that is left out.
+     * A line that is left out, with the documentation above it.
      *
      * @param start where it starts in the whole text
      * @param end where the next line starts

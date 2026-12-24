@@ -72,9 +72,9 @@ final class MistakeFixes {
      * Codes of the mistakes that have proposals.
      */
     @NotNull
-    static final Set<String> CODES = Set.of("XINI1013", "XINI1100", "XINI1102", "XINI1106", "XINI1201",
-            "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301", "XINI2305",
-            "XINI2402", "XINI2513");
+    static final Set<String> CODES = Set.of("XINI0003", "XINI1013", "XINI1100", "XINI1102", "XINI1106",
+            "XINI1201", "XINI1310", "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301",
+            "XINI2305", "XINI2402", "XINI2513");
 
     /**
      * Largest number of missing arguments that are added.
@@ -118,6 +118,19 @@ final class MistakeFixes {
     private static final Pattern FILE_COMMENT = Pattern.compile("[ \\t]*(?:;|#[ #])");
 
     /**
+     * What a file may have above its first comment: a byte order mark and a line for the system.
+     */
+    @NotNull
+    private static final Pattern FILE_START = Pattern.compile("\uFEFF?(?:#![^\r\n]*(?:\r\n|\n|\r))?");
+
+    /**
+     * A comment of a script or of the file, or a quoted text, which can hold the signs of one.
+     */
+    @NotNull
+    private static final Pattern COMMENT_OR_TEXT = Pattern.compile("\"(?:[^\"\\\\\r\n]++|\\\\.)*+\"|'[^'\r\n]*+'"
+            + "|(?<comment>//[^\r\n]*|/\\*(?s:.*?)\\*/|(?<![^\\s])[;#][^\r\n]*)");
+
+    /**
      * The built-in types that a message recommends for the name of another language.
      */
     @NotNull
@@ -138,6 +151,18 @@ final class MistakeFixes {
     @NotNull
     private static final Pattern REFUSAL = Pattern.compile("\\b(?:not|never|cannot)\\b|n't\\b",
             Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A text in quotes that is written with nothing but what it means.
+     */
+    @NotNull
+    private static final Pattern PLAIN_TEXT = Pattern.compile("([\"'])([^\"'\\\\\r\n]+)\\1");
+
+    /**
+     * A whole number without zeros in front, which could be a part of a name such as {@code 007}.
+     */
+    @NotNull
+    private static final Pattern WHOLE = Pattern.compile("-?(?:0|[1-9]\\d*)");
 
     /**
      * The context of the request.
@@ -220,6 +245,7 @@ final class MistakeFixes {
         final List<@Nullable Proposal> proposals = new ArrayList<>();
         final FixGuard guard = this.proof.guard();
         final Proposal first = guard.one(() -> switch (String.valueOf(diagnostic.code())) {
+            case "XINI0003" -> this.marker(span.start());
             case "XINI1013", "XINI1201" -> this.secondKey(token);
             case "XINI1100", "XINI2202" -> {
                 proposals.addAll(this.type(token, diagnostic));
@@ -231,6 +257,7 @@ final class MistakeFixes {
             }
             case "XINI2301" -> this.declaredType(token, span, diagnostic);
             case "XINI1106" -> this.optional(token, diagnostic);
+            case "XINI1310" -> this.value(token);
             case "XINI1312" -> this.successor(span, diagnostic);
             case "XINI2117" -> this.unitDeclaration(token);
             case "XINI2201", "XINI2209", "XINI2513" -> {
@@ -244,6 +271,7 @@ final class MistakeFixes {
         });
         proposals.add(first);
         proposals.add(guard.one(() -> this.sourceType(span, diagnostic)));
+        proposals.add(guard.one(() -> this.converted(span, diagnostic)));
         proposals.removeIf(proposal -> proposal == null || !guard.holds(() -> !proposal.edits().isEmpty()
                 && (proposal.title().startsWith("Remove") || !this.losesComment(proposal.edits()))));
         return proposals;
@@ -253,10 +281,11 @@ final class MistakeFixes {
      * Reports whether a comment is lost with the text that the edits replace.
      *
      * @param edits the edits
-     * @return whether words between two tokens there stand in no new text
+     * @return whether a comment there stands in no comment of the new text, or other words between two tokens nowhere
      */
     private boolean losesComment(@NotNull final List<TextEdit> edits) {
         final String written = edits.stream().map(TextEdit::replacement).collect(Collectors.joining("\n"));
+        final String comments = comments(written);
         for (final TextEdit edit : edits) {
             final int end = edit.span().end();
             int next = edit.span().start();
@@ -264,8 +293,8 @@ final class MistakeFixes {
                     : this.root.tokenAtOffset(next).preferRight();
             while (next < end) {
                 final int start = token == null ? end : Math.clamp(token.range().start(), next, end);
-                if (this.text.substring(next, start).lines().map(line -> line.replaceAll("^[\\s#;/*]+|[\\s*/]+$", ""))
-                        .anyMatch(words -> !written.contains(words))) {
+                final String between = this.text.substring(next, start);
+                if (!holdsWords(comments, comments(between)) || !holdsWords(written, between)) {
                     return true;
                 }
                 next = token == null ? end : Math.max(start, token.range().end());
@@ -273,6 +302,56 @@ final class MistakeFixes {
             }
         }
         return false;
+    }
+
+    /**
+     * Collects the comments of a text.
+     *
+     * @param text the text
+     * @return the comments, each on lines of its own
+     */
+    @NotNull
+    private static String comments(@NotNull final String text) {
+        return COMMENT_OR_TEXT.matcher(text).results().map(found -> found.group("comment")).filter(Objects::nonNull)
+                .collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * Reports whether a text holds the words of every line of another one.
+     *
+     * @param text the text
+     * @param lines the other text, whose signs of comments do not count
+     * @return whether it does
+     */
+    private static boolean holdsWords(@NotNull final String text, @NotNull final String lines) {
+        return lines.lines().map(line -> line.replaceAll("^[\\s#;/*]+|[\\s*/]+$", "")).allMatch(text::contains);
+    }
+
+    /**
+     * Moves the line {@code #xini} to the first line, or below a line for the system.
+     *
+     * @param offset where the word {@code #xini} stands
+     * @return the proposal, or {@code null} when the file has such a line there
+     */
+    @Nullable
+    private Proposal marker(final int offset) {
+        final Matcher front = FILE_START.matcher(this.text);
+        final int place = front.lookingAt() ? front.end() : 0;
+        final int start = Math.max(place, this.lineStart(offset));
+        if (this.text.startsWith("#xini", place) || offset < place || !this.text.startsWith("#xini", offset)
+                || !this.text.substring(start, offset).isBlank()) {
+            return null;
+        }
+        final int end = TextFixes.lineEnd(this.text, offset);
+        if (start == place) {
+            return new Proposal("Remove the indentation of `#xini`",
+                    List.of(this.replace(TextRange.of(start, offset), "")));
+        }
+        final String line = TextFixes.terminatorAt(this.text, end);
+        final int next = this.text.startsWith(line, end) ? end + line.length() : end;
+        return new Proposal("Move `#xini` to the top", List.of(
+                this.insert(place, this.text.substring(offset, end) + line),
+                this.replace(TextRange.of(start, next), "")));
     }
 
     /**
@@ -443,6 +522,59 @@ final class MistakeFixes {
         return type == null || !type.text().strip().equals(found) ? null
                 : new Proposal("Change the type of `" + shown(name) + "` to `" + shown(expected) + "`",
                 List.of(this.replace(type.range(), expected)), name);
+    }
+
+    /**
+     * Writes a literal as the type that the place asks for, such as a number that stands in quotes.
+     *
+     * @param span the span of the value
+     * @param diagnostic the diagnostic, which names both types
+     * @return the proposal, or {@code null} unless the value is a literal that says the same without its quotes or its
+     *         decimal places, and the message knows no conversion
+     */
+    @Nullable
+    private Proposal converted(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
+        final String code = String.valueOf(diagnostic.code());
+        final String expected = argument(diagnostic, argument(diagnostic, "kind") == null ? "expected" : "type");
+        if (!code.equals("XINI1102") && !code.equals("XINI2301") || expected == null
+                || !diagnostic.suggestions().isEmpty()) {
+            return null;
+        }
+        final String written = this.text.substring(span.start(), span.end());
+        final Matcher quoted = PLAIN_TEXT.matcher(written);
+        final String literal = quoted.matches() ? quoted.group(2) : written.replaceFirst("\\.0+$", "");
+        final boolean isType = switch (expected) {
+            case "int", "long" -> WHOLE.matcher(literal).matches();
+            case "float", "double", "decimal" -> WHOLE.matcher(literal.replaceFirst("\\.\\d+$", "")).matches();
+            case "boolean" -> literal.equals("true") || literal.equals("false");
+            case "string" -> false;
+            default -> WHOLE.matcher(literal.replaceFirst("(?:\\.\\d+)?\\p{L}+$", "")).matches()
+                    && Character.isLetter(literal.charAt(literal.length() - 1));
+        };
+        return !isType || literal.equals(written) ? null : new Proposal("Change to `" + shown(literal) + "`",
+                List.of(TextEdit.replace(span, literal)));
+    }
+
+    /**
+     * Gives a required key a value of its own, which the user has yet to write.
+     *
+     * @param key the first token of the key
+     * @return the proposal, or {@code null} for a section; it holds only while no file includes this one, because
+     *         such a file is asked for the value
+     */
+    @Nullable
+    private Proposal value(@NotNull final SyntaxToken key) {
+        final SyntaxNode entry = around(key, Set.of(XiniKind.ENTRY));
+        final SyntaxNode modifiers = entry == null ? null : entry.child(XiniKind.MODIFIER_LIST.kind());
+        for (final SyntaxNode modifier : modifiers == null ? List.<SyntaxNode>of() : modifiers.children()) {
+            final SyntaxToken next = modifier.lastToken() == null ? null : modifier.lastToken().nextToken();
+            if (modifier.text().strip().equals("required") && next != null) {
+                return new Proposal("Add a value and remove `required`", List.of(
+                        this.replace(TextRange.of(modifier.range().start(), next.range().start()), ""),
+                        this.insert(entry.range().end(), " = ${ " + ChangeProof.TODO + " }")), Proposal.ANY);
+            }
+        }
+        return null;
     }
 
     /**
@@ -1031,7 +1163,8 @@ final class MistakeFixes {
     }
 
     /**
-     * Goes up over the comments that stand directly above a line.
+     * Goes up over the comments that stand directly above a line. A blank line ends them, so a licence at the top of
+     * the file is none of them when such a line stands below it.
      *
      * @param line the start of the line
      * @param comment what a line with a comment begins with
@@ -1050,17 +1183,74 @@ final class MistakeFixes {
     }
 
     /**
+     * Finds the comments of a script that stand directly above a statement, on lines of their own. Lines that go on
+     * with a comment behind code are none of them: all that follow a comment behind an opening brace, and behind other
+     * code those that begin in the same column.
+     *
+     * @param from the end of the last token before the statement
+     * @param start the start of the statement, which begins its line
+     * @return the start of the first line of these comments, or {@code -1} when there are none
+     */
+    int described(final int from, final int start) {
+        int first = -1;
+        int next = from;
+        // the column of a comment behind code that the next line can go on with
+        int behind = -1;
+        boolean isCommented = false;
+        while (next < start) {
+            final char sign = this.text.charAt(next);
+            if (sign == '\n' || sign == '\r') {
+                // a blank line, or one that only the preprocessor reads, ends what belongs together
+                first = isCommented ? first : -1;
+                behind = isCommented ? behind : -1;
+                isCommented = false;
+                next += this.text.startsWith("\r\n", next) ? 2 : 1;
+            } else if (sign == ' ' || sign == '\t') {
+                next++;
+            } else if (this.text.startsWith("//", next) || this.text.startsWith("/*", next)) {
+                final int line = this.lineStart(next);
+                // a line that begins in another comment, or behind one, is no place for a statement
+                if (line < from) {
+                    behind = behind < 0 ? next - line : behind;
+                } else if (first < 0 && this.text.substring(line, next).isBlank()
+                        && (behind < 0 || this.text.charAt(from - 1) != '{' && behind != next - line)) {
+                    first = line;
+                }
+                isCommented = true;
+                next = this.text.startsWith("//", next) ? TextFixes.lineEnd(this.text, next) : this.commentEnd(next);
+            } else {
+                first = -1;
+                behind = -1;
+                isCommented = false;
+                next = TextFixes.lineEnd(this.text, next);
+            }
+        }
+        return first;
+    }
+
+    /**
      * Finds the start of a line.
      *
      * @param offset an offset in the line
      * @return the start of the line, in the first one behind a byte order mark
      */
     int lineStart(final int offset) {
+        return lineStart(this.text, offset);
+    }
+
+    /**
+     * Finds the start of a line of a text.
+     *
+     * @param text the text
+     * @param offset an offset in the line
+     * @return the offset of its first character, behind a byte order mark
+     */
+    static int lineStart(@NotNull final String text, final int offset) {
         int start = offset;
-        while (start > 0 && this.text.charAt(start - 1) != '\n' && this.text.charAt(start - 1) != '\r') {
+        while (start > 0 && text.charAt(start - 1) != '\n' && text.charAt(start - 1) != '\r') {
             start--;
         }
-        return start == 0 && offset > 0 && this.text.charAt(0) == '\uFEFF' ? 1 : start;
+        return start == 0 && offset > 0 && text.charAt(0) == '\uFEFF' ? 1 : start;
     }
 
     /**
@@ -1116,11 +1306,17 @@ final class MistakeFixes {
      *
      * @param title what the editor shows
      * @param edits the edits on the text of the editor
-     * @param key the key that changes for the files that include this one, or {@code null}
+     * @param key the key that changes for the files that include this one, {@link #ANY} for a change that is wrong
+     *            beside every such file, or {@code null}
      * @author Erik Pförtner
      * @since 0.2.0
      */
     record Proposal(@NotNull String title, @NotNull List<TextEdit> edits, @Nullable String key) {
+
+        /**
+         * A name that every text has in it.
+         */
+        static final String ANY = "";
 
         /**
          * Describes a change that no other file can see.
