@@ -94,12 +94,12 @@ change what is marked experimental; each such change is listed here with the ste
   files stay as they are. A symbol that only the application or XINI sets cannot be renamed, and neither can one that a
   script reads in an inactive `#if` branch, because the name may mean something else there.
 - *Reformat Code* in IntelliJ IDEA lays out a XINI file; until now it always said the file was formatted already. It
-  works for the whole file and for selected lines, in the dialog, for folders, on save and before a commit, with the
-  indentation of your code style and of `.editorconfig`. Undo takes one step and the caret stays at its text. Where a
-  syntax error keeps lines as they are, a message names its line. A selection changes only the selected lines in every
-  editor, and a line beside them where a line break or a comma moves between the two. Scripts are laid out whether
-  `#scripts` allows them to run or not, and a `#xini` line with only blanks in front of it moves to the start of the
-  file.
+  works for the whole file and for selected lines, in the dialog, for folders, before a commit and on save, where XINI
+  is in the list of file types under *Tools | Actions on Save*, with the indentation of your code style and of
+  `.editorconfig`. Undo takes one step and the caret stays at its text. Where a syntax error keeps lines as they are, a
+  message names its line. A selection changes only the selected lines in every editor, and a line beside them where a
+  line break or a comma moves between the two. Scripts are laid out whether `#scripts` allows them to run or not, and a
+  `#xini` line with only blanks in front of it moves to the start of the file.
 - The formatter no longer gives up on a whole file because of one comment without a safe place: it keeps that declaration
   as it is, formats the rest and reports `XINI7008`. Two comments no longer become one, and a unit without its closing
   brace no longer gets a comma.
@@ -177,6 +177,10 @@ change what is marked experimental; each such change is listed here with the ste
   stay in the comment. In front of a `{` or a statement that slipped to a deeper line, Backspace first goes back to the
   indentation of the line above and then joins the two lines. Behind a line comment and in a text block it joins
   nothing and removes one character at a time.
+- In IntelliJ IDEA lines within brackets take their place on Enter, on paste and with *Auto-Indent Lines*, also in a file
+  with mistakes and without the language server. Enter splits a string in a script and closes a `/*` comment or a block
+  that has text behind its `{`. *Complete Current Statement* (*Ctrl+Shift+Enter*) adds missing brackets, the block behind
+  `fn`, `if` or `while`, and the `;` at the end.
 - The errors of a file in IntelliJ IDEA are right again after the file was read again from the disk without a difference,
   for example after a `git checkout`. Before, they could be missing, or stay after the mistake was repaired in an
   included file. Other editors that drop the messages in the same way can send the request `xini/publishAgain`.

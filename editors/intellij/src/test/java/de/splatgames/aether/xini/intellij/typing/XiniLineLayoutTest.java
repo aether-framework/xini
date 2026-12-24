@@ -16,11 +16,13 @@
 
 package de.splatgames.aether.xini.intellij.typing;
 
+import com.intellij.lang.LanguageFormatting;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.ide.CopyPasteManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.codeStyle.CodeStyleManager;
+import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,6 +40,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -96,6 +99,12 @@ class XiniLineLayoutTest extends EditorTest {
         assertEquals(after.replace('^', '\n'), this.typed(before.replace('^', '\n'), "\n"));
     }
 
+    @Test
+    @DisplayName("comes from a model that puts XINI into the list of file types that a save formats")
+    void listedForSaving() {
+        assertNotNull(LanguageFormatting.INSTANCE.forLanguage(XiniPsiLanguage.INSTANCE));
+    }
+
     @ParameterizedTest
     @DisplayName("is completed with its brackets, its block and its end")
     @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '~', textBlock = """
@@ -103,6 +112,8 @@ class XiniLineLayoutTest extends EditorTest {
             `script {^    pub fn f(a: int|^}`#           `script {^    pub fn f(a: int) {^        |^    }^}`
             `script {^    fn f() -> int|^}`#             `script {^    fn f() -> int {^        |^    }^}`
             `script {^    fn f() = 1|^    fn g() = 1;^}`#  `script {^    fn f() = 1;^    |^    fn g() = 1;^}`
+            `script {^    fn f() = 1|^}`#                `script {^    fn f() = 1;^    |^}`
+            `script {^    extern fn f(a: int|^}`#        `script {^    extern fn f(a: int);^    |^}`
             `script {^    fn f() { 1 }|^}`#              `script {^    fn f() { 1 }^    |^}`
             `script {^    const A: int = 1|^}`#          `script {^    const A: int = 1;^    |^}`
             `script {^    enum A|^}`#                    `script {^    enum A {^        |^    }^}`
@@ -110,6 +121,8 @@ class XiniLineLayoutTest extends EditorTest {
             `k = ${^    if a|^    b^}`#                  `k = ${^    if a {^        |^    }^    b^}`
             `k = ${^    if f(a|^    b^}`#                `k = ${^    if f(a) {^        |^    }^    b^}`
             `k = ${^    if a {^    } else|^}`#           `k = ${^    if a {^    } else {^        |^    }^}`
+            `k = ${^    let a = if b|^    c^}`#          `k = ${^    let a = if b {^        |^    }^    c^}`
+            `k = ${^    let a = if b { 1 } else { 2 }|^    c^}`#  `k = ${^    let a = if b { 1 } else { 2 };^    |^    c^}`
             `k = ${^    while a > 1| // c^}`#            `k = ${^    while a > 1 {^        |^    } // c^}`
             `k = ${^    let a = f(1, [2|^    b^}`#       `k = ${^    let a = f(1, [2]);^    |^    b^}`
             `k = ${^    l|et a = 1^}`#                   `k = ${^    let a = 1;^    |^}`

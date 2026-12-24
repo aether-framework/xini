@@ -49,14 +49,14 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
      */
     @NotNull
     private static final Set<XiniKind> BLOCKS = EnumSet.of(XiniKind.FN, XiniKind.IF, XiniKind.ELSE, XiniKind.WHILE,
-            XiniKind.FOR, XiniKind.MATCH, XiniKind.ENUM, XiniKind.STRUCT, XiniKind.IMPL);
+            XiniKind.FOR, XiniKind.LOOP, XiniKind.MATCH, XiniKind.ENUM, XiniKind.STRUCT, XiniKind.IMPL);
 
     /**
      * Words that begin a statement which always ends with a semicolon.
      */
     @NotNull
     private static final Set<XiniKind> ENDED = EnumSet.of(XiniKind.LET, XiniKind.CONST, XiniKind.TYPE, XiniKind.USE,
-            XiniKind.RETURN, XiniKind.BREAK, XiniKind.CONTINUE);
+            XiniKind.EXTERN, XiniKind.RETURN, XiniKind.BREAK, XiniKind.CONTINUE);
 
     /**
      * Words whose blocks hold parts that end with a comma.
@@ -90,12 +90,12 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
         final XiniKind end = XiniTypingContext.kindAt(editor, last);
         final int begin = beginning(editor, last);
         final String closers = missingClosers(editor, begin, last);
-        if (end == XiniKind.SEMI || end == XiniKind.COMMA || XiniTypingContext.shapeOf(end) == XiniKind.R_BRACE
-                || closers.isEmpty() && !isComplete(end)) {
+        final Statement statement = Statement.of(editor, begin, last);
+        if (end == XiniKind.SEMI || end == XiniKind.COMMA || closers.isEmpty() && (!isComplete(end)
+                || XiniTypingContext.shapeOf(end) == XiniKind.R_BRACE && !statement.isEnded())) {
             return false;
         }
         final int offset = XiniTypingContext.tokensAt(editor, last).getEnd();
-        final Statement statement = Statement.of(editor, begin, last);
         if (statement.needsBlock()) {
             if (XiniTypingContext.kindAt(editor, nextCode(editor, offset)) == XiniKind.L_BRACE) {
                 document.insertString(offset, closers);
@@ -124,7 +124,7 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
     @NotNull
     private static String ending(@NotNull final Editor editor, @NotNull final Statement statement, final int begin,
                                  final int offset) {
-        if (statement.first() != null && ENDED.contains(statement.first())) {
+        if (statement.isEnded()) {
             return ";";
         }
         final int opener = XiniTypingContext.openerBefore(editor, begin);
@@ -309,11 +309,12 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
      * What the tokens of a statement outside its brackets say.
      *
      * @param first kind of the first token, without the word that makes a declaration public
+     * @param open last word that still needs a block, or {@code null}
      * @param kinds kinds of all tokens
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Statement(@Nullable XiniKind first, @NotNull Set<XiniKind> kinds) {
+    private record Statement(@Nullable XiniKind first, @Nullable XiniKind open, @NotNull Set<XiniKind> kinds) {
 
         /**
          * Reads a statement.
@@ -327,6 +328,7 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
         static Statement of(@NotNull final Editor editor, final int begin, final int last) {
             final Set<XiniKind> kinds = EnumSet.noneOf(XiniKind.class);
             XiniKind first = null;
+            XiniKind open = null;
             int depth = 0;
             for (final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, begin);
                     !tokens.atEnd() && tokens.getStart() <= last; tokens.advance()) {
@@ -336,22 +338,22 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
                 }
                 if (XiniTypingContext.isCloser(kind)) {
                     depth = Math.max(0, depth - 1);
-                    if (depth == 0 && XiniTypingContext.shapeOf(kind) == XiniKind.R_BRACE) {
-                        // What stands behind a block, such as an else, begins anew.
-                        kinds.clear();
-                        first = null;
-                    }
                     continue;
                 }
                 if (depth == 0) {
                     first = first == null ? kind : first;
                     kinds.add(kind);
+                    if (BLOCKS.contains(kind)) {
+                        open = kind;
+                    } else if (kind == XiniKind.L_BRACE) {
+                        open = null;
+                    }
                 }
                 if (XiniTypingContext.isOpener(kind)) {
                     depth++;
                 }
             }
-            return new Statement(first, kinds);
+            return new Statement(first, open, kinds);
         }
 
         /**
@@ -370,8 +372,18 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
          * @return {@code true} behind a word such as {@code while}, unless a function has only an expression
          */
         boolean needsBlock() {
-            return this.first != null && BLOCKS.contains(this.first) && !this.has(XiniKind.L_BRACE)
-                    && (this.first != XiniKind.FN || !this.has(XiniKind.EQUALS));
+            return this.open != null && this.first != XiniKind.EXTERN
+                    && (this.open != XiniKind.FN || !this.has(XiniKind.EQUALS));
+        }
+
+        /**
+         * Reports whether the statement always ends with a semicolon.
+         *
+         * @return {@code true} behind a word such as {@code let}
+         */
+        boolean isEnded() {
+            return this.first != null && (ENDED.contains(this.first)
+                    || this.first == XiniKind.FN && this.has(XiniKind.EQUALS));
         }
 
         /**

@@ -49,8 +49,8 @@ import java.util.function.BooleanSupplier;
  * Knows which files the language server can answer questions about, and why it cannot for the others.
  *
  * <p>A server that runs does not know a file yet: the platform tells it about the open files a moment later. It never
- * does for an excluded file, and until version 2026.2 for no file outside the project. A question asked before that would get an empty answer, which looks as
- * if there was nothing to find.
+ * does for an excluded file, and until version 2026.2 for no file outside the project. A question asked before that
+ * would get an empty answer, which looks as if there was nothing to find.
  *
  * @author Erik Pförtner
  * @since 0.2.0

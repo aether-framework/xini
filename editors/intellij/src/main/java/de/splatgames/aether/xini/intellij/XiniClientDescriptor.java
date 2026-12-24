@@ -115,8 +115,8 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     /**
      * Tests whether a file is one on the disk that the project does not exclude.
      *
-     * <p>Until version 2026.2 the platform tests this itself. Later it also asks about texts that only have a view, such
-     * as an old revision, and about files in archives, whose addresses would name no file.
+     * <p>Until version 2026.2 the platform tests this itself. Later it also asks about texts that only have a view,
+     * such as an old revision, and about files in archives, whose addresses would name no file.
      *
      * @param project project that shows the file
      * @param file the file
@@ -129,8 +129,8 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     /**
      * Tests whether the XINI language server handles a file.
      *
-     * <p>The platform remembers the path of a file that is refused, and an old revision has the path of the file itself.
-     * So such a view is served too, under the address that {@link #getFileUri} gives it, or the file would get no help
+     * <p>The platform remembers the path of a file that is refused, and an old revision has the path of the file
+     * itself. So such a view is served too, under the address that {@link #getFileUri} gives it, or the file would get no help
      * from the server any more.
      *
      * @param file file considered by the LSP client manager

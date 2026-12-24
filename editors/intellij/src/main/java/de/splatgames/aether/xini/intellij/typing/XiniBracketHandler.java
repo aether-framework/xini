@@ -124,7 +124,8 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
         final int offset = editor.getCaretModel().getOffset() - 1;
         final XiniKind kind = XiniTypingContext.kindAt(editor, offset);
         if (typed == ']' || typed == '.') {
-            if ((kind == XiniKind.R_BRACKET || kind == XiniKind.DOT) && XiniTypingContext.isFirstOnLine(document, offset)) {
+            if ((kind == XiniKind.R_BRACKET || kind == XiniKind.DOT)
+                    && XiniTypingContext.isFirstOnLine(document, offset)) {
                 EnterHandler.adjustLineIndentNoCommit(XiniPsiLanguage.INSTANCE, document, editor, offset);
             }
             return Result.CONTINUE;

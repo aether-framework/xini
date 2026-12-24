@@ -36,7 +36,8 @@ import java.util.TreeMap;
  * Finds the line whose indentation another line within brackets follows.
  *
  * <p>Everything here reads the tokens of the editor, so it answers without the language server and before the file is
- * read again. A line at the level of the entries follows no other one, because a deeper line can continue a value there.
+ * read again. A line at the level of the entries follows no other one, because a deeper line can continue a value
+ * there.
  *
  * @author Erik Pförtner
  * @since 0.2.0
