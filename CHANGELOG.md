@@ -53,10 +53,14 @@ change what is marked experimental; each such change is listed here with the ste
 - A name that a script uses and nobody declares always gets fixes: create the local variable, parameter, constant, key
   or function, for a type the struct, enum, type alias or quantity type, and the missing variant, field or method of a
   type in the same file. The spelling decides the order, so `MAX_SPEED` begins with the constant. A similar name that
-  exists stands above all of these. The types come from the place, else the type is `int`. A variable that a loop or
+  exists stands above all of these, unless its type does not fit. The types come from the place, else the type is `int`. A variable that a loop or
   several branches write to is declared in front of them, and a comment stays with what it describes. A new variant
   also adds the arm that a `match` lacks then, a method that `string` does not have becomes a function that takes the
   value, and `Zed::new(1)` becomes `Zed { a: 1 }`.
+- A literal that only its quotes or its decimal places keep from the declared type is changed to that type: `"5"` becomes
+  `5`, `"true"` becomes `true`, and `5.0` becomes `5` for an `int`. A `required` key that no other file includes gets a
+  value of its own instead.
+- Statements that you select in a script can be put into an `if`, where that takes nothing from the lines behind them.
 - An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
   for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
 - In a file of thousands of lines the first *Alt+Enter* shows more of its fixes at once: a check leaves out the plain
