@@ -82,7 +82,16 @@ final class PendingAnswers {
      * Creates an empty list of questions with the usual bound.
      */
     PendingAnswers() {
-        this(BOUND, () -> ApplicationManager.getApplication().isDispatchThread(), ProgressManager::checkCanceled);
+        this(BOUND);
+    }
+
+    /**
+     * Creates an empty list of questions for the threads of the IDE.
+     *
+     * @param bound longest wait for one answer
+     */
+    PendingAnswers(@NotNull final Duration bound) {
+        this(bound, () -> ApplicationManager.getApplication().isDispatchThread(), ProgressManager::checkCanceled);
     }
 
     /**
