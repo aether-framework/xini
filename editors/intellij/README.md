@@ -142,7 +142,9 @@ XINI files as well. The platform shows the reason when the server refuses a new 
 
 *Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
 `XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
-hands its search to the one that the platform runs for *Find usages*. Without a running server it says so. Where the server knows a place, that place wins: a
+hands its search to the one that the platform runs for *Find usages*. While the server starts, the search waits, and
+`XiniStartingNavigation` repeats the way from a use to its declaration as soon as the server answers. Without a server the
+search says so. Where the server knows a place, that place wins: a
 key that overrides another one leads to that key. Declared names in library texts lead nowhere, and neither do the names of
 `#define`, whose uses the server does not list.
 
