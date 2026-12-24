@@ -69,10 +69,11 @@ script {
     ///
     /// There are two ways to read a key:
     ///
-    /// - By its name in the script, as in `self.port`. The value has the type of the key, and a missing key is the
-    ///   error `XINI2501` when the file loads. Take this way whenever the name is known.
-    /// - By a computed name, as in `self.get(name)`. The result is a [Value], and a missing key gives `None`. The
-    ///   script then finds out the type with `match`.
+    /// - By its name in the script, as in `self.port`, which has the type of the key.
+    /// - By a computed name, as in `self.get(name)`, which gives a [Value] in a `Some`.
+    ///
+    /// Take the first way whenever the name is known: a missing key is then the error `XINI2501` when the file loads.
+    /// With `get` it is `None`, and the script finds out the type with `match`.
     ///
     /// A path in a text starts at the section it is given to and separates its steps with dots:
     /// `root.get("server.port")`. Upper and lower case count. A name that needs quotes in the file needs them in the
@@ -265,8 +266,8 @@ script {
     ///
     /// Each variant holds a value of the type in its parentheses:
     ///
-    /// - `Bool`, `Char`, `Text`, `Duration` and `Size` hold a value of the type they are named after; `Text` is a
-    ///   `string`.
+    /// - `Bool`, `Char`, `Duration` and `Size` hold a value of the type they are named after.
+    /// - `Text` holds a `string`.
     /// - `Int` holds any integer type but `u64`, as a `long`. `UInt` holds a `u64`.
     /// - `Float` holds a `float` or a `double`, as a `double`.
     /// - `List` and `Map` hold values that are of type `Value` again.

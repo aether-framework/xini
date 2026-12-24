@@ -13,8 +13,8 @@ script {
     ///
     /// Each variant holds a value of the type in its parentheses:
     ///
-    /// - `Bool`, `Char`, `Text`, `Duration` and `Size` hold a value of the type they are named after; `Text` is a
-    ///   `string`.
+    /// - `Bool`, `Char`, `Duration` and `Size` hold a value of the type they are named after.
+    /// - `Text` holds a `string`.
     /// - `Int` holds any integer type but `u64`, as a `long`. `UInt` holds a `u64`.
     /// - `Float` holds a `float` or a `double`, as a `double`.
     /// - `List` and `Map` hold values that are of type `Value` again.

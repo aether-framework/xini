@@ -6,16 +6,16 @@
 //! These types, functions and methods are there in every file whose scripts run. By theme:
 //!
 //! - Yes and no: [boolean], also written `bool`.
-//! - Numbers: [int] and [long], [float] and [double], and the types of an exact width from [i8] to [u64]. [bigint] and
-//!   [decimal] calculate without a limit and without rounding of tenths.
+//! - Numbers: [int] and [long], [float] and [double], and the types of an exact width from [i8] to [u64].
+//! - Numbers without a largest value: [bigint] for whole ones, [decimal] for prices and other exact fractions.
 //! - Text: [string], [char], [path] and [uri].
 //! - Several values: [List] and [Map].
 //! - A value that may be missing or an action that may fail: [Option], also written `string?`, and [Result].
 //! - Amounts with a unit: [duration], [size], and the types that a file declares itself with `unit`.
 //! - The calendar and the clock: [date], [time], [datetime], [offsetdatetime] and [period].
 //! - The configuration itself: [Section] for `self` and `root`, and [Value] for a key whose type is not known.
-//! - Functions for all of them: [min], [max] and [clamp] compare values, [assert] and [fail] stop with a message,
-//!   [debug] shows a value, and [todo] and [unreachable] mark places that are not finished or never reached.
+//! - Functions that compare: [min], [max] and [clamp].
+//! - Functions that stop with a message: [assert], [fail], [todo] and [unreachable]. [debug] only shows a value.
 //!
 //! Begin with the type of the key that you want to calculate with; its page lists the operators and the methods.
 //!

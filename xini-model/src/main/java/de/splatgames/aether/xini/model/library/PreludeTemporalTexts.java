@@ -69,8 +69,7 @@ script {
     ///
     /// A script can do the following with a date:
     ///
-    /// - Compare two of them. The earlier day is the smaller one, and [min], [max] and [List::sorted] use the same
-    ///   order.
+    /// - Compare two of them. The earlier day is the smaller one, also for [min], [max] and [List::sorted].
     /// - Read [date::year], [date::month] and [date::day] as numbers.
     /// - Turn it into text, which has the form of the file.
     ///
