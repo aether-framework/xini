@@ -194,11 +194,13 @@ public final class XiniBackspaceHandler extends BackspaceHandlerDelegate {
     }
 
     /**
-     * Reports whether a line would become a part of the comment or the text above when both lines were joined.
+     * Reports whether a line would become a part of the comment, the text or the mistake above when both lines were
+     * joined.
      *
      * @param editor editor with XINI
      * @param line number of the line, which is not the first one
-     * @return {@code true} below a line that ends with a line comment, and for a line that begins in a text block or in
+     * @return {@code true} below a line that ends with a line comment or with a mistake such as {@code #} in a
+     *         script, which reaches to the end of its line, and for a line that begins in a text block or in
      *         a comment
      */
     private static boolean staysApart(@NotNull final Editor editor, final int line) {
@@ -210,7 +212,12 @@ public final class XiniBackspaceHandler extends BackspaceHandlerDelegate {
         final int start = document.getLineStartOffset(line - 1);
         final int last = CharArrayUtil.shiftBackward(document.getCharsSequence(), start, end - 1,
                 XiniTypingContext.BLANKS);
-        return last >= start && isLineComment(XiniTypingContext.kindAt(editor, last));
+        if (last < start) {
+            return false;
+        }
+        final HighlighterIterator above = XiniTypingContext.tokensAt(editor, last);
+        final XiniKind kind = XiniTypingContext.kindAt(above);
+        return isLineComment(kind) || kind == XiniKind.ERROR_TOKEN && above.getEnd() == end;
     }
 
     /**

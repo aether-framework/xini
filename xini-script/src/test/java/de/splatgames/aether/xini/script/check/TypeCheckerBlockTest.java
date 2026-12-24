@@ -56,7 +56,7 @@ class TypeCheckerBlockTest {
     }
 
     @Test
-    @DisplayName("branches of different types are XINI2301 at the later block")
+    @DisplayName("branches of different types are XINI2301 at the value of the later block")
     void reportsIncompatibleBranches() {
         final CheckSupport.Outcome outcome = CheckSupport.body("c: boolean", "int",
                 "if c { 1 } else { \"a\" }");
@@ -64,7 +64,7 @@ class TypeCheckerBlockTest {
         assertThat(outcome.codes()).containsExactly("XINI2301");
         assertThat(outcome.first("XINI2301").message()).isEqualTo("mismatched types: expected `int`, found `string`");
         assertThat(outcome.first("XINI2301").line()).isEqualTo(7);
-        assertThat(outcome.first("XINI2301").column()).isEqualTo(18);
+        assertThat(outcome.first("XINI2301").column()).isEqualTo(20);
     }
 
     @Test
@@ -137,8 +137,8 @@ class TypeCheckerBlockTest {
 
         assertThat(valid.codes()).isEmpty();
         assertThat(valid.function().body().type().name()).isEqualTo("never");
-        assertThat(empty.codes()).containsExactly("XINI2301");
-        assertThat(empty.first("XINI2301").message()).isEqualTo("mismatched types: expected `int`, found `()`");
+        assertThat(empty.codes()).containsExactly("XINI2325");
+        assertThat(empty.first("XINI2325").message()).isEqualTo("missing return statement");
         assertThat(bare.codes()).containsExactly("XINI2301");
         assertThat(bare.first("XINI2301").line()).isEqualTo(7);
         assertThat(bare.first("XINI2301").column()).isEqualTo(2);

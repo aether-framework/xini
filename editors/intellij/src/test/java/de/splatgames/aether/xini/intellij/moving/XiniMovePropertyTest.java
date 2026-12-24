@@ -20,17 +20,8 @@ package de.splatgames.aether.xini.intellij.moving;
 import com.intellij.lang.ASTNode;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiFile;
-import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.Severity;
-import de.splatgames.aether.nodes.source.SourceUnit;
-import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.intellij.lang.PlatformProject;
 import de.splatgames.aether.xini.intellij.lang.SampleFiles;
-import de.splatgames.aether.xini.syntax.LevelDetection;
-import de.splatgames.aether.xini.syntax.ScriptStructure;
-import de.splatgames.aether.xini.syntax.XiniLanguage;
-import de.splatgames.aether.xini.syntax.XiniLevel;
-import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -45,7 +36,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -189,6 +182,32 @@ class XiniMovePropertyTest {
         assertTrue(tally.moves > 300 && tally.back > 300 && tally.several > 20, count);
     }
 
+    @Test
+    @DisplayName("without one closing bracket, what moves still leaves every key and its value whole")
+    void missingBracket() {
+        final Random random = new Random(20_261_224);
+        final Tally tally = new Tally();
+        final List<SampleFiles.Sample> samples = SampleFiles.all();
+        int files = 0;
+        for (int index = 0; index < samples.size(); index += 4) {
+            final SampleFiles.Sample sample = samples.get(index);
+            final List<Integer> closing = IntStream.range(0, sample.text().length())
+                    .filter((final int offset) -> "]})".indexOf(sample.text().charAt(offset)) >= 0).boxed().toList();
+            if (closing.isEmpty() || sample.errors(sample.text()) > 0) {
+                continue;
+            }
+            final int gone = closing.get(random.nextInt(closing.size()));
+            final SampleFiles.Sample broken = new SampleFiles.Sample(sample.path() + " without " + gone,
+                    sample.name(), new StringBuilder(sample.text()).deleteCharAt(gone).toString(), sample.library());
+            files++;
+            check(broken, LINES, tally);
+        }
+
+        assertEquals(List.of(), tally.wrong.subList(0, Math.min(40, tally.wrong.size())),
+                tally.wrong.size() + " of " + tally.moves);
+        assertTrue(files > 100 && tally.moves > 300, files + " files, " + tally.moves + " moves");
+    }
+
     /**
      * Tries the moves of one file.
      *
@@ -237,7 +256,7 @@ class XiniMovePropertyTest {
         // The editor reads the library texts as its user's files and sees errors there.
         final SampleFiles.Sample opened =
                 new SampleFiles.Sample(sample.path(), sample.name(), sample.text(), false);
-        if (plan instanceof XiniMove.Lines && errors(opened, text) == 0 && other >= 0 && other < rows.size()) {
+        if (plan instanceof XiniMove.Lines && opened.errors(text) == 0 && other >= 0 && other < rows.size()) {
             // The platform swaps the line with the one beside it.
             final List<String> swapped = new ArrayList<>(rows);
             Collections.swap(swapped, line, other);
@@ -372,26 +391,7 @@ class XiniMovePropertyTest {
         }
         Collections.sort(keys);
         Collections.sort(comments);
-        return new Data(List.copyOf(keys), errors(sample, text), List.copyOf(comments));
-    }
-
-    /**
-     * Counts the errors the parser reports.
-     *
-     * @param sample file the text belongs to
-     * @param text the text
-     * @return the number
-     */
-    private static int errors(@NotNull final SampleFiles.Sample sample, @NotNull final String text) {
-        final SourceText source = SourceText.of(sample.name(), text);
-        final LevelDetection detection = XiniLanguage.detectLevel(source, null, source.name());
-        final XiniLanguage language = sample.library() ? XiniLanguage.library()
-                : detection.level() == XiniLevel.INI ? XiniLanguage.ini()
-                : XiniLanguage.xini(XiniParseOptions.defaults()
-                        .withScriptStructure(ScriptStructure.STRUCTURED).forVersion(detection));
-        return (int) language.parse(SourceUnit.standalone(source)).diagnostics().stream()
-                .filter((@NotNull final Diagnostic found) -> found.severity() == Severity.ERROR)
-                .count();
+        return new Data(List.copyOf(keys), sample.errors(text), List.copyOf(comments));
     }
 
     /**

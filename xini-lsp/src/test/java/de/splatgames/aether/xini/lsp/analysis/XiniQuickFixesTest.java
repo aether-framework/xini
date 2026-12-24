@@ -32,10 +32,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -163,6 +168,23 @@ final class XiniQuickFixesTest {
     }
 
     @Test
+    @DisplayName("one request proves a bounded number of casts")
+    void boundedConversions() {
+        final String functions = IntStream.range(0, 20)
+                .mapToObj(index -> "    fn f" + index + "(n: double) -> int { n as int }\n")
+                .collect(Collectors.joining());
+        final String text = HEAD + "script {\n" + functions + "}\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            final List<String> first = actions(open, text, Set.of()).stream().map(CodeAction::title)
+                    .filter(title -> title.startsWith("Convert it with")).toList();
+            assertThat(first).hasSizeBetween(1, ProofTime.MAX_PROOFS);
+            // what is checked costs nothing the next time, so the next request reaches further
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .filteredOn(title -> title.startsWith("Convert it with")).hasSizeGreaterThan(first.size());
+        }
+    }
+
+    @Test
     @DisplayName("a cast in a computed value is rewritten too")
     void conversionInValue() {
         final String text = HEAD + "n: double = 1.5\na = ${ self.n as int }\n";
@@ -192,6 +214,92 @@ final class XiniQuickFixesTest {
                     TextRange.of(0, text.length())), source.token())).isInstanceOf(CancelledException.class);
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
                     .containsExactly("Declare it with `let mut`");
+        }
+    }
+
+    /**
+     * Returns functions without their result and the file that the added return gives.
+     *
+     * @return one row for each layout
+     */
+    @NotNull
+    static Stream<Arguments> missingReturns() {
+        return Stream.of(
+                Arguments.of("brace on its own line",
+                        "script {\n  fn f() -> int {\n    let _a = 1;\n  }\n}\n",
+                        "script {\n  fn f() -> int {\n    let _a = 1;\n    return 0;\n  }\n}\n", "0"),
+                Arguments.of("empty body on one line", "script {\n    fn f() -> string {}\n}\n",
+                        "script {\n    fn f() -> string {\n        return \"\";\n    }\n}\n", "\"\""),
+                Arguments.of("statements on the line of the brace", "script {\n    fn f() -> bool { let _a = 1; }\n}\n",
+                        "script {\n    fn f() -> bool { let _a = 1;\n        return false;\n    }\n}\n", "false"),
+                Arguments.of("tabs and CRLF", "script {\r\n\tfn f() -> char {\r\n\t}\r\n}\r\n",
+                        "script {\r\n\tfn f() -> char {\r\n\t\treturn todo();\r\n\t}\r\n}\r\n", "todo()"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("missingReturns")
+    @DisplayName("the added return is laid out as the file is, and its kind names the made-up value")
+    void addsAReturn(@NotNull final String name, @NotNull final String body, @NotNull final String expected,
+                     @NotNull final String value) {
+        final String text = HEAD + body;
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            final CodeAction action = actions(open, text, Set.of()).stream()
+                    .filter(one -> one.title().equals("Add 'return' statement")).findFirst().orElseThrow();
+            assertThat(action.isPreferred()).isFalse();
+            assertThat(actions(open, text, Set.of(CodeActionKind.SOURCE_FIX_ALL))).isEmpty();
+            final List<TextReplacement> edits = action.edit().edits(open.file());
+            assertThat(edits).hasSize(1);
+            final TextReplacement edit = edits.getFirst();
+            final String changed = new StringBuilder(text)
+                    .replace(edit.range().start(), edit.range().end(), edit.newText()).toString();
+            assertThat(changed).isEqualTo(HEAD + expected);
+            final String[] kind = action.kind().toString().split("\\.");
+            final int start = Integer.parseInt(kind[kind.length - 2]);
+            assertThat(action.kind()).isEqualTo(ValueSelection.kind(start, value.length()));
+            assertThat(changed.substring(start, start + value.length())).isEqualTo(value);
+        }
+    }
+
+    @Test
+    @DisplayName("the value of the last statement is offered to be returned")
+    void returnsTheLastValue() {
+        final String text = HEAD + "script {\n    fn f() -> int {\n        1;\n    }\n}\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .containsSubsequence("Return this value", "Add 'return' statement");
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("the first todo() that a created part writes is named for selection")
+    @ValueSource(strings = {
+            "script {\r\n    fn f() -> int {\r\n        total + 1\r\n    }\r\n}\r\n",
+            "script { fn f() -> int { count } }\n", "a = ${ missing + 1 }\n",
+            "script { fn f(a: int, b: int) -> int { a + b } }\nx = ${ f() }\n",
+            "script { struct P { w: int } }\na: int = ${ let p = P { w: 1 }; p.h + p.w }\n",
+            "script { enum M { Fast } fn f(m: M) -> int { match m { M::Fast => 1 } }\n"
+                    + "fn g() -> M { M::Slow } }\n",
+            "script { fn f(n: int) -> int {\n    if n > 0 {\n        if n > 1 {\n            total = 1;\n"
+                    + "        } else {\n            total = 2;\n        }\n    }\n    total\n} }\n"})
+    void selectsTheTodo(@NotNull final String body) {
+        // a missing field is named as such only since the second version
+        final String text = HEAD.replace("#xini 1", "#xini 1.1") + body;
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            final List<CodeAction> writing = actions(open, text, Set.of()).stream()
+                    .filter(action -> action.edit().edits(open.file()).stream()
+                            .anyMatch(edit -> edit.newText().contains("todo()")))
+                    .toList();
+            assertThat(writing).isNotEmpty();
+            for (final CodeAction action : writing) {
+                final StringBuilder changed = new StringBuilder(text);
+                for (final TextReplacement edit : action.edit().edits(open.file()).reversed()) {
+                    changed.replace(edit.range().start(), edit.range().end(), edit.newText());
+                }
+                final String[] kind = action.kind().toString().split("\\.");
+                assertThat(kind).as(action.title()).contains("select");
+                final int start = Integer.parseInt(kind[kind.length - 2]);
+                assertThat(changed.substring(start, start + 6)).as(action.title()).isEqualTo("todo()");
+            }
         }
     }
 

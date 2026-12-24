@@ -21,6 +21,8 @@ change what is marked experimental; each such change is listed here with the ste
   What you accept directly behind `=` or the `:` of a type stands with a blank in front of it.
 - Beside `for`, `while`, `if`, `match`, `fn`, `struct`, `enum` and `impl`, completion offers the frame of the
   construct with the caret in its first gap, and a `match` with all its arms for a local whose type lists its cases.
+  A frame is indented as your file is. An editor without snippets gets no frames, and behind `else` only `if` is
+  offered.
 - Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
   `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
   locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
@@ -57,13 +59,17 @@ change what is marked experimental; each such change is listed here with the ste
   value, and `Zed::new(1)` becomes `Zed { a: 1 }`.
 - An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
   for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
+- In a file of thousands of lines the first *Alt+Enter* shows more of its fixes at once: a check leaves out the plain
+  keys that nothing else names. A type that is nearly the name of a public one in an included file gets that one first,
+  and the title names the file.
 - More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
   value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
   of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory
   first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
   keys keep their modifiers and declared types. A request takes about half a second at most: the first change is always
   checked, and what does not fit in the rest of the time comes with the next request at the same place. New code
-  contains `todo()` where you decide, for a value and for a body. A `unit` takes its comments along. Where another file
+  contains `todo()` where you decide, for a value and for a body, and the first `todo()` is selected. A `unit` takes its
+  comments along. Where another file
   of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
   what that file reads is not offered.
 - *Allow no value with `?`* is no longer offered while a file that includes this one, open or closed, names the key.
@@ -146,6 +152,10 @@ change what is marked experimental; each such change is listed here with the ste
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
   The parameters of `open` and `override` functions keep their colour.
   In a file with an error, a constant, function or type is grey when its name stands nowhere else in the file.
+- IntelliJ IDEA marks problems as in Java. A name, type, key, unit or included file that is not found has the colour of
+  an unknown symbol, a straight red underline in the usual colour schemes, and only real mistakes have the wavy line. A
+  `final` that says nothing, a second `#include` of the same file and a `match` arm that never runs are grey, and a
+  deprecated key is struck through where a script reads it or a file overrides it.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
@@ -167,6 +177,9 @@ change what is marked experimental; each such change is listed here with the ste
   stay in the comment. In front of a `{` or a statement that slipped to a deeper line, Backspace first goes back to the
   indentation of the line above and then joins the two lines. Behind a line comment and in a text block it joins
   nothing and removes one character at a time.
+- The errors of a file in IntelliJ IDEA are right again after the file was read again from the disk without a difference,
+  for example after a `git checkout`. Before, they could be missing, or stay after the mistake was repaired in an
+  included file. Other editors that drop the messages in the same way can send the request `xini/publishAgain`.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole
@@ -265,6 +278,10 @@ change what is marked experimental; each such change is listed here with the ste
     in `overide port = 80`, the help asks whether you meant `override`. It asks only when the files of the load have no
     other syntax error and no other unknown word, and write neither `secret` nor a word close to it.
     An editor always asks and offers the change.
+- A function or closure without its result is one error at its closing brace, `XINI2325` "missing return
+  statement", no longer a mismatch of types on every line of the body. A wrong last expression is marked alone.
+  The quick fix "Add 'return' statement" writes the line with a value of the declared type and selects the value, so
+  that typing replaces it; where the last statement has the wanted type, "Return this value" is offered as well.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
 - The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
   value is secret; the editor always shows the script. Before, it pointed at the start of the entry.

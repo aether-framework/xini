@@ -72,6 +72,14 @@ import java.util.function.Predicate;
 final class Inference {
 
     /**
+     * Title of the change that returns the value of the last statement.
+     */
+    private static final String RETURN_VALUE = "Return this value";
+    /**
+     * Title of the change that adds a {@code return} with a made-up value.
+     */
+    private static final String ADD_RETURN = "Add 'return' statement";
+    /**
      * Tells which diagnostic a failed coercion reports.
      *
      * @author Erik Pförtner
@@ -675,20 +683,8 @@ final class Inference {
         }
         if (outcome == Outcome.TOO_LARGE) {
             this.tooLarge(draft.span);
-        } else if (outcome == Outcome.MISMATCH && style == Style.BOOLEAN) {
-            this.reports.expectedBoolean(draft.span, this.show(found), comparisonHelp(this.defaulted(found)));
-        } else if (outcome == Outcome.MISMATCH && style == Style.PATTERN) {
-            this.reports.patternType(draft.span, this.show(wanted), this.show(found));
-        } else if (outcome == Outcome.MISMATCH && style == Style.CHECK) {
-            this.reports.checkResult(draft.span, this.show(found));
         } else if (outcome == Outcome.MISMATCH) {
-            final Repair repair = this.repair(draft, found, wanted, style);
-            if (style == Style.WRITE && path != null) {
-                this.reports.writtenType(draft.span, path, this.show(wanted), this.show(found), repair);
-            } else {
-                this.reports.mismatch(draft.span, this.show(wanted), this.show(found), repair,
-                        CheckReports.declarations(wanted, found));
-            }
+            this.mismatched(draft.valueSource(), found, wanted, style, path);
         }
         this.poison(found);
         this.poison(wanted);
@@ -699,16 +695,83 @@ final class Inference {
     }
 
     /**
+     * Reports a value of the wrong type at the smallest part that is wrong: the value that a block passes on, or the
+     * closing brace of a block that ends without one. A block whose brace is not written was reported by the parser.
+     *
+     * @param value the node that gives the value
+     * @param found its resolved type
+     * @param wanted the resolved expected type
+     * @param style which diagnostic the failure reports
+     * @param path path of the written key for {@link Style#WRITE}, otherwise {@code null}
+     */
+    private void mismatched(@NotNull final Draft value, @NotNull final CheckType found,
+                            @NotNull final CheckType wanted, @NotNull final Style style,
+                            @Nullable final XiniPath path) {
+        final boolean empty = value.kind == Draft.Kind.BLOCK && !value.flag;
+        final Span span = empty ? value.closing : value.span;
+        if (span == null) {
+            return;
+        }
+        if (empty && value.result) {
+            this.reports.missingReturn(span, this.show(wanted), this.returns(value, span, wanted));
+        } else if (style == Style.BOOLEAN) {
+            this.reports.expectedBoolean(span, this.show(found), comparisonHelp(this.defaulted(found)));
+        } else if (style == Style.PATTERN) {
+            this.reports.patternType(span, this.show(wanted), this.show(found));
+        } else if (style == Style.CHECK) {
+            this.reports.checkResult(span, this.show(found));
+        } else {
+            final Repair repair = this.repair(value, found, wanted, style);
+            if (style == Style.WRITE && path != null) {
+                this.reports.writtenType(span, path, this.show(wanted), this.show(found), repair);
+            } else {
+                this.reports.mismatch(span, this.show(wanted), this.show(found), repair,
+                        CheckReports.declarations(wanted, found));
+            }
+        }
+    }
+
+    /**
+     * Returns the changes that give a body its result: returning the value of the last statement if it fits, and a
+     * {@code return} with a value made up for the type, which the author types over.
+     *
+     * @param block the block without a value
+     * @param closing span of its closing brace
+     * @param wanted the result type
+     * @return the changes, each inserting one text
+     */
+    @NotNull
+    private List<Suggestion> returns(@NotNull final Draft block, @NotNull final Span closing,
+                                     @NotNull final CheckType wanted) {
+        final List<Suggestion> fixes = new ArrayList<>(2);
+        final Draft last = block.children.isEmpty() ? null : block.children.getLast();
+        if (last != null && last.kind == Draft.Kind.EXPR) {
+            final CheckType type = this.resolve(last.children.getFirst().type);
+            if (type.form() != CheckType.Form.UNIT && type.form() != CheckType.Form.NEVER && !type.hasError()
+                    && this.probe(wanted, type)) {
+                fixes.add(TextFixes.likely(RETURN_VALUE,
+                        TextEdit.insert(last.span.unit(), last.span.start(), "return ")));
+            }
+        }
+        final String value = BlockValues.placeholder(wanted);
+        if (block.library || !value.equals("None") && !value.equals(BlockValues.UNWRITTEN)) {
+            fixes.add(TextFixes.likely(ADD_RETURN,
+                    TextEdit.insert(closing.unit(), closing.start(), "return " + value + "; ")));
+        }
+        return fixes;
+    }
+
+    /**
      * Finds how a value of the wrong type is written correctly.
      *
-     * @param draft the value
+     * @param value the value
      * @param found its resolved type
      * @param wanted the resolved expected type
      * @param style which diagnostic the failure reports
      * @return the help and the change, or {@code null} when none would be accepted or shown
      */
     @Nullable
-    private Repair repair(@NotNull final Draft draft, @NotNull final CheckType found,
+    private Repair repair(@NotNull final Draft value, @NotNull final CheckType found,
                                 @NotNull final CheckType wanted, @NotNull final Style style) {
         if (wanted.form() == CheckType.Form.OPTIONAL && this.probe(wanted.arguments().getFirst(), found)) {
             return new Repair("write `Some(..)` around the value");
@@ -723,10 +786,6 @@ final class Inference {
         // a number written into the script is corrected there and not converted
         if (from == null || found.form() == CheckType.Form.VARIABLE && !wanted.equals(CheckType.STRING)) {
             return null;
-        }
-        Draft value = draft;
-        while (value.kind == Draft.Kind.BLOCK && value.flag) {
-            value = value.children.getLast();
         }
         // a text written into the script would have to be another text, not be read as a value
         if (value.kind == Draft.Kind.LITERAL && from.equals(CheckType.STRING)) {

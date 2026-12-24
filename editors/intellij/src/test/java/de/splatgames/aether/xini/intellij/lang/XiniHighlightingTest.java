@@ -35,6 +35,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Proxy;
 import java.time.Duration;
@@ -125,9 +127,32 @@ class XiniHighlightingTest {
     }
 
     @Test
+    @DisplayName("change up to the bracket that a line further down opens or closes")
+    void followsABracketFurtherDown() {
+        assertTimeoutPreemptively(Duration.ofMinutes(1), () -> {
+            for (final String text : List.of(
+                    "#xini 1\nscript {\nfn f() -> int {\n1\n}\n@\n\n[s]\nk = 1\nm = 2\n@\n",
+                    "#xini 1\na = [\n1,\n2\n@\n\n[s]\nk = 1\nm = 2\n@\n",
+                    "#xini 1\na = ${\n1 +\n2\n@\nb = 1\n[s]\nk = 1\n@\n",
+                    "#xini 1\nfn f() -> int {\n1\n@\nb = 1\n[s]\nk = 1\n@\n")) {
+                final String bracket = text.contains("= [") ? "]" : "}";
+                for (int place = text.indexOf('@'); place >= 0; place = text.indexOf('@', place + 1)) {
+                    final int offset = text.substring(0, place).replace("@", "").length();
+                    final Editing editing = new Editing("x.xini", text.replace("@", ""));
+                    editing.insert(offset, bracket);
+                    editing.assertFresh("bracket added at " + offset);
+                    editing.delete(offset, offset + 1);
+                    editing.assertFresh("bracket removed at " + offset);
+                }
+            }
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {20_261_223L, 1L, 2L, 3L, 4L})
     @DisplayName("are those of a fresh start after every one of many changes")
-    void staysEqualToAFreshStart() {
-        final Random random = new Random(20_261_223L);
+    void staysEqualToAFreshStart(final long seed) {
+        final Random random = new Random(seed);
         final List<String> pieces = List.of("a", " ", "\n", "{", "}", "(", ")", "[", "]", "\"", "\"\"\"", "\\{", "'",
                 "'''", "/*", "*/", "//", "#", "=", ":", "$", "fn ", "script {\n", "#xini 1\n", "#!x\n", "x = ${ ",
                 "0x", "\"a \\{ 1 + 2 } b\"", ";", "-> ", "#if 1\n", "#endif\n", ".", "secret ", "20t",

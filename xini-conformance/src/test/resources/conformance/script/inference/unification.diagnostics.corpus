@@ -18,7 +18,7 @@ if-else-incompatible
 c: boolean = true
 a = ${ if self.c { 1 } else { "a" } }
 ---
-error XINI2301 5:29
+error XINI2301 5:31
 ===
 match-arms-incompatible
 :error
@@ -48,7 +48,7 @@ if-without-else-value
 c: boolean = true
 a = ${ if self.c { 1 }; 2 }
 ---
-error XINI2301 5:18
+error XINI2301 5:20
 ===
 never-branch-ignored
 :ok

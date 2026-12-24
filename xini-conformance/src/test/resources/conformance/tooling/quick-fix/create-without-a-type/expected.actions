@@ -1,2 +1,2 @@
-Create function 'cost'	quickfix
+Create function 'cost'	quickfix.xini.select.66.6
   2:15-2:15 "\n\nscript {\n    fn cost(value: int) -> int = todo();\n}\n"

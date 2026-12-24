@@ -240,6 +240,18 @@ class XiniBackspaceTest extends EditorTest {
     }
 
     @ParameterizedTest
+    @DisplayName("never joins a line with a mistake that reaches to the end of the line above, as # in a script")
+    @CsvSource(delimiter = '~', quoteCharacter = '`', commentCharacter = '%', textBlock = """
+            `fn f() {^    a; # b^    |c;^}`          ~ `fn f() {^    a; # b^   |c;^}`
+            `fn f() {^    a; # b^        |c;^}`      ~ `fn f() {^    a; # b^    |c;^}`
+            `fn f() {^    a; # b  ^    |c;^}`        ~ `fn f() {^    a; # b  ^   |c;^}`
+            `script {^    # b^    |fn f() { }^}`     ~ `script {^    # b^   |fn f() { }^}`
+            """)
+    void joinsNothingWithAMistake(final String before, final String after) {
+        assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
+    }
+
+    @ParameterizedTest
     @DisplayName("goes to the start of the line where nothing above can go on")
     @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
             `[a]^    |k = 1`                         # `[a]^|k = 1`

@@ -514,16 +514,12 @@ class XiniOverridesServiceTest extends OverridesTestCase {
     }
 
     /**
-     * Waits until the server was not asked for some pauses.
+     * Waits until the service has asked for everything and plans nothing more.
      *
      * @throws InterruptedException if the test ends
      */
     private void settle() throws InterruptedException {
-        int before;
-        do {
-            before = this.asked.size();
-            Thread.sleep(5 * PAUSE);
-        } while (this.asked.size() != before);
+        assertTrue(until(this.service::isIdle), "the service does not come to rest");
     }
 
     /**

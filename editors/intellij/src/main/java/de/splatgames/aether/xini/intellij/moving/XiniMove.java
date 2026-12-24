@@ -144,7 +144,8 @@ final class XiniMove {
      * Decides about the move of blank lines.
      *
      * <p>Blank lines pass the whole unit beside them. They stay where that unit holds them, where a comment would
-     * start or stop to belong to a declaration, and at the edges of the file.
+     * start or stop to belong to a declaration, below a value or block without its closing bracket, and at the edges of
+     * the file.
      *
      * @param file file with the lines
      * @param text text of the file
@@ -167,6 +168,7 @@ final class XiniMove {
                 ? null : XiniUnit.at(near);
         if (unit == null || (down ? unit.first().getStartOffset() <= end : unit.end() > start)
                 || XiniContents.of(unit.first(), unit.end()).broken()
+                || leavesOpen(down ? above : XiniNodes.visible(unit.first(), false), down ? below : unit.first())
                 // A file has to begin with its version line, if it has one.
                 || !down && unit.node() != null && XiniNodes.kindOf(unit.node()) == XiniKind.HEADER
                 // Behind a last line without a break, the blank line would be that break and so be gone.
@@ -353,6 +355,36 @@ final class XiniMove {
             if (XiniNodes.kindOf(node) == XiniKind.ERROR) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether something ends between two leaves without its closing bracket, so that only the parser's guess
+     * says where it ends.
+     *
+     * @param upper leaf above, or {@code null} at the start of the file
+     * @param lower leaf below, or {@code null} at the end of the file
+     * @return {@code true} when a node around the upper leaf only has an opening bracket and no closing one
+     */
+    private static boolean leavesOpen(@Nullable final ASTNode upper, @Nullable final ASTNode lower) {
+        ASTNode node = upper == null ? null : upper.getTreeParent();
+        while (node != null && (lower == null
+                || node.getStartOffset() + node.getTextLength() <= lower.getStartOffset())) {
+            int brackets = 0;
+            for (ASTNode child = node.getFirstChildNode(); child != null; child = child.getTreeNext()) {
+                ProgressManager.checkCanceled();
+                final XiniKind kind = XiniNodes.kindOf(child);
+                // As an operator, "<" and ">" need no partner.
+                if (kind != null && kind != XiniKind.LT && kind != XiniKind.GT) {
+                    brackets += XiniNodes.OPENING.containsValue(kind) ? 1
+                            : XiniNodes.OPENING.containsKey(kind) ? -1 : 0;
+                }
+            }
+            if (brackets > 0) {
+                return true;
+            }
+            node = node.getTreeParent();
         }
         return false;
     }
