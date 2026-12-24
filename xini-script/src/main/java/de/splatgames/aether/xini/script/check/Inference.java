@@ -72,6 +72,14 @@ import java.util.function.Predicate;
 final class Inference {
 
     /**
+     * Title of the change that returns the value of the last statement.
+     */
+    private static final String RETURN_VALUE = "Return this value";
+    /**
+     * Title of the change that adds a {@code return} with a made-up value.
+     */
+    private static final String ADD_RETURN = "Add 'return' statement";
+    /**
      * Tells which diagnostic a failed coercion reports.
      *
      * @author Erik Pförtner
@@ -705,7 +713,7 @@ final class Inference {
             return;
         }
         if (empty && value.result) {
-            this.reports.missingReturn(span, this.show(wanted));
+            this.reports.missingReturn(span, this.show(wanted), this.returns(value, span, wanted));
         } else if (style == Style.BOOLEAN) {
             this.reports.expectedBoolean(span, this.show(found), comparisonHelp(this.defaulted(found)));
         } else if (style == Style.PATTERN) {
@@ -721,6 +729,36 @@ final class Inference {
                         CheckReports.declarations(wanted, found));
             }
         }
+    }
+
+    /**
+     * Returns the changes that give a body its result: returning the value of the last statement if it fits, and a
+     * {@code return} with a value made up for the type, which the author types over.
+     *
+     * @param block the block without a value
+     * @param closing span of its closing brace
+     * @param wanted the result type
+     * @return the changes, each inserting one text
+     */
+    @NotNull
+    private List<Suggestion> returns(@NotNull final Draft block, @NotNull final Span closing,
+                                     @NotNull final CheckType wanted) {
+        final List<Suggestion> fixes = new ArrayList<>(2);
+        final Draft last = block.children.isEmpty() ? null : block.children.getLast();
+        if (last != null && last.kind == Draft.Kind.EXPR) {
+            final CheckType type = this.resolve(last.children.getFirst().type);
+            if (type.form() != CheckType.Form.UNIT && type.form() != CheckType.Form.NEVER && !type.hasError()
+                    && this.probe(wanted, type)) {
+                fixes.add(TextFixes.likely(RETURN_VALUE,
+                        TextEdit.insert(last.span.unit(), last.span.start(), "return ")));
+            }
+        }
+        final String value = BlockValues.placeholder(wanted);
+        if (block.library || !value.equals("None") && !value.equals(BlockValues.UNWRITTEN)) {
+            fixes.add(TextFixes.likely(ADD_RETURN,
+                    TextEdit.insert(closing.unit(), closing.start(), "return " + value + "; ")));
+        }
+        return fixes;
     }
 
     /**

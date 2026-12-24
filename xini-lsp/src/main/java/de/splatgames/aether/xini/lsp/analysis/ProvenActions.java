@@ -95,6 +95,12 @@ public final class ProvenActions implements CodeActionProvider {
     private static final String AS_CAST = "XINI2107";
 
     /**
+     * Code of the error about a body without its result. Its changes need no load, but they are laid out as the file
+     * is.
+     */
+    private static final String MISSING_RETURN = "XINI2325";
+
+    /**
      * How the title of every removal begins.
      */
     private static final String REMOVE = "Remove ";
@@ -110,14 +116,16 @@ public final class ProvenActions implements CodeActionProvider {
      *
      * @param diagnostic the diagnostic that carries it
      * @param suggestion the suggestion
-     * @return whether it is a change at an unused name that is not certain, or a conversion for a cast
+     * @return whether it is a change at an unused name that is not certain, a conversion for a cast, or a change at a
+     *         missing return
      * @throws NullPointerException if an argument is {@code null}
      */
     static boolean handles(@NotNull final Diagnostic diagnostic, @NotNull final Suggestion suggestion) {
         final String code = String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").code());
         final boolean certain = Objects.requireNonNull(suggestion, "suggestion").applicability()
                 == Applicability.MACHINE_APPLICABLE;
-        return code.equals(AS_CAST) || !certain && (code.equals(UNUSED_VARIABLE) || code.equals(UNUSED_NAME));
+        return code.equals(AS_CAST) || code.equals(MISSING_RETURN)
+                || !certain && (code.equals(UNUSED_VARIABLE) || code.equals(UNUSED_NAME));
     }
 
     /**
@@ -170,7 +178,7 @@ public final class ProvenActions implements CodeActionProvider {
                     final WorkspaceEdit.Builder _ = edit.replace(context.file(),
                             TextRange.of(one.span().start(), one.span().end()), one.replacement());
                 }
-                actions.add(CodeAction.of(change.title(), CodeActionKind.QUICK_FIX, edit.build())
+                actions.add(CodeAction.of(change.title(), change.kind(), edit.build())
                         .withSolved(List.copyOf(entry.getValue())));
             }
         }
@@ -183,10 +191,12 @@ public final class ProvenActions implements CodeActionProvider {
      * @param title what the editor shows
      * @param edits the edits
      * @param type the type that the call of a conversion must have, or {@code null} for every other change
+     * @param kind the kind of the action
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Change(@NotNull String title, @NotNull List<TextEdit> edits, @Nullable String type) {
+    private record Change(@NotNull String title, @NotNull List<TextEdit> edits, @Nullable String type,
+                          @NotNull CodeActionKind kind) {
 
         /**
          * Reads a suggestion.
@@ -204,8 +214,16 @@ public final class ProvenActions implements CodeActionProvider {
                     return null;
                 }
             }
-            return new Change(XiniQuickFixes.titled(suggestion).title(), List.copyOf(suggestion.edits()),
-                    String.valueOf(diagnostic.code()).equals(AS_CAST) ? converted(suggestion) : null);
+            final String title = XiniQuickFixes.titled(suggestion).title();
+            final String code = String.valueOf(diagnostic.code());
+            if (code.equals(MISSING_RETURN)
+                    && suggestion.edits().getFirst().replacement().stripTrailing().endsWith(";")) {
+                final MissingReturn.Laid laid = MissingReturn.layOut(context.text().asString(),
+                        suggestion.edits().getFirst());
+                return new Change(title, List.of(laid.edit()), null, laid.kind());
+            }
+            return new Change(title, List.copyOf(suggestion.edits()),
+                    code.equals(AS_CAST) ? converted(suggestion) : null, CodeActionKind.QUICK_FIX);
         }
 
         /**

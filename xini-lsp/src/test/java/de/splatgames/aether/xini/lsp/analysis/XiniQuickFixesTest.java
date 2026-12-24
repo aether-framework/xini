@@ -32,12 +32,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -208,6 +211,58 @@ final class XiniQuickFixesTest {
                     TextRange.of(0, text.length())), source.token())).isInstanceOf(CancelledException.class);
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
                     .containsExactly("Declare it with `let mut`");
+        }
+    }
+
+    /**
+     * Returns functions without their result and the file that the added return gives.
+     *
+     * @return one row for each layout
+     */
+    @NotNull
+    static Stream<Arguments> missingReturns() {
+        return Stream.of(
+                Arguments.of("brace on its own line",
+                        "script {\n  fn f() -> int {\n    let _a = 1;\n  }\n}\n",
+                        "script {\n  fn f() -> int {\n    let _a = 1;\n    return 0;\n  }\n}\n", "0"),
+                Arguments.of("empty body on one line", "script {\n    fn f() -> string {}\n}\n",
+                        "script {\n    fn f() -> string {\n        return \"\";\n    }\n}\n", "\"\""),
+                Arguments.of("statements on the line of the brace", "script {\n    fn f() -> bool { let _a = 1; }\n}\n",
+                        "script {\n    fn f() -> bool { let _a = 1;\n        return false;\n    }\n}\n", "false"),
+                Arguments.of("tabs and CRLF", "script {\r\n\tfn f() -> char {\r\n\t}\r\n}\r\n",
+                        "script {\r\n\tfn f() -> char {\r\n\t\treturn todo();\r\n\t}\r\n}\r\n", "todo()"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("missingReturns")
+    @DisplayName("the added return is laid out as the file is, and its kind names the made-up value")
+    void addsAReturn(@NotNull final String name, @NotNull final String body, @NotNull final String expected,
+                     @NotNull final String value) {
+        final String text = HEAD + body;
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            final CodeAction action = actions(open, text, Set.of()).stream()
+                    .filter(one -> one.title().equals("Add 'return' statement")).findFirst().orElseThrow();
+            assertThat(action.isPreferred()).isFalse();
+            assertThat(actions(open, text, Set.of(CodeActionKind.SOURCE_FIX_ALL))).isEmpty();
+            final List<TextReplacement> edits = action.edit().edits(open.file());
+            assertThat(edits).hasSize(1);
+            final TextReplacement edit = edits.getFirst();
+            assertThat(new StringBuilder(text).replace(edit.range().start(), edit.range().end(), edit.newText())
+                    .toString()).isEqualTo(HEAD + expected);
+            final String[] kind = action.kind().toString().split("\\.");
+            final int start = Integer.parseInt(kind[kind.length - 2]);
+            assertThat(action.kind()).isEqualTo(ValueSelection.kind(start, value.length()));
+            assertThat(edit.newText().substring(start, start + value.length())).isEqualTo(value);
+        }
+    }
+
+    @Test
+    @DisplayName("the value of the last statement is offered to be returned")
+    void returnsTheLastValue() {
+        final String text = HEAD + "script {\n    fn f() -> int {\n        1;\n    }\n}\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .containsSubsequence("Return this value", "Add 'return' statement");
         }
     }
 

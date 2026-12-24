@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.check;
 
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
@@ -88,11 +89,12 @@ final class CheckSupport {
      * @param column the one-based column
      * @param message the plain message
      * @param helps the plain texts of the help notes
+     * @param suggestions the offered changes
      * @author Erik Pförtner
      * @since 0.1.0
      */
     record Reported(@NotNull String code, @NotNull String severity, int line, int column, @NotNull String message,
-                    @NotNull List<String> helps) {
+                    @NotNull List<String> helps, @NotNull List<Suggestion> suggestions) {
     }
 
     /**
@@ -937,7 +939,7 @@ final class CheckSupport {
                     diagnostic.severity().name(), line, column,
                     diagnostic.message().toPlainString(),
                     diagnostic.notes().stream().filter(note -> note.kind() == NoteKind.HELP)
-                            .map(note -> note.message().toPlainString()).toList()));
+                            .map(note -> note.message().toPlainString()).toList(), diagnostic.suggestions()));
         }
         return result;
     }

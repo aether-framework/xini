@@ -1171,6 +1171,7 @@ public final class TypeChecker {
                 // what the parser could not read may have been the value, and it was reported already
                 node.closing = unfinished(block.syntax()) ? null : BlockValues.closingBrace(block.syntax());
                 node.result = BlockValues.givesResult(block.syntax(), this.functionBody);
+                node.library = node.result && !node.flag && this.meansLibrary("todo") && this.meansLibrary("None");
                 yield node;
             }
             case final IfExprView conditional -> this.conditional(conditional, span, expected);

@@ -16,6 +16,7 @@
 
 import {
     CancellationToken,
+    CodeAction,
     CodeLens,
     commands,
     ExtensionContext,
@@ -23,6 +24,8 @@ import {
     EventEmitter,
     languages,
     Location,
+    Position,
+    Selection,
     TextDocument,
     Uri,
     window,
@@ -44,6 +47,7 @@ import {
     realEnvironment,
     ServerSettings
 } from './server';
+import { selectedPart } from './selection';
 
 /** Milliseconds without a change after which the overrides of a document are asked for. */
 const OVERRIDES_PAUSE = 1_000;
@@ -53,6 +57,9 @@ const OVERRIDES_PAUSE = 1_000;
  * pause before a request, so that the refresh replaces a waiting request instead of ending one that is already sent.
  */
 const REFRESH_PAUSE = 500;
+
+/** Command behind a quick fix whose made-up value is selected; it is not offered to the user. */
+const SELECT_COMMAND = `${LANGUAGE_ID}.selectValue`;
 
 /** Active language client, retained so extension deactivation can stop it cleanly. */
 let client: LanguageClient | undefined;
@@ -66,10 +73,37 @@ let client: LanguageClient | undefined;
  * @param context extension installation path and disposal registrations
  */
 export async function activate(context: ExtensionContext): Promise<void> {
+    context.subscriptions.push(commands.registerCommand(SELECT_COMMAND, selectValue));
     const starting = startServer(context);
     registerLibraryTexts(context, starting);
     await starting;
     registerOverrides(context);
+}
+
+/** Lets a quick fix whose kind names a made-up value select that value once its edit is applied. */
+function selectAfter(uri: Uri, action: object): void {
+    if (!(action instanceof CodeAction)) {
+        return;
+    }
+    const part = selectedPart(action.kind?.value);
+    const edit = action.edit?.get(uri)[0];
+    if (part !== undefined && edit !== undefined) {
+        action.command = {
+            title: action.title,
+            command: SELECT_COMMAND,
+            arguments: [uri, edit.range.start, part.start, part.length]
+        };
+    }
+}
+
+/** Selects a part of the text that an edit inserted at a position. */
+function selectValue(uri: Uri, at: Position, start: number, length: number): void {
+    const editor = window.activeTextEditor;
+    if (editor?.document.uri.toString() !== uri.toString()) {
+        return;
+    }
+    const from = editor.document.offsetAt(at) + start;
+    editor.selection = new Selection(editor.document.positionAt(from), editor.document.positionAt(from + length));
 }
 
 /**
@@ -230,7 +264,14 @@ async function startServer(context: ExtensionContext): Promise<void> {
     const clientOptions: LanguageClientOptions = {
         documentSelector: DOCUMENT_SELECTOR,
         // The server reads its settings, such as those of the inlay hints, from this section alone.
-        synchronize: { configurationSection: LANGUAGE_ID }
+        synchronize: { configurationSection: LANGUAGE_ID },
+        middleware: {
+            provideCodeActions: async (document, range, actionContext, token, next) => {
+                const actions = await next(document, range, actionContext, token);
+                actions?.forEach((action) => selectAfter(document.uri, action));
+                return actions;
+            }
+        }
     };
     const startedClient = new LanguageClient(
         LANGUAGE_ID,

@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
@@ -43,10 +45,48 @@ import org.jetbrains.annotations.Nullable;
 final class BlockValues {
 
     /**
+     * Value of a result for which no value can be made up.
+     */
+    static final String UNWRITTEN = "todo()";
+
+    /**
      * Not instantiable.
      */
     private BlockValues() {
         throw new AssertionError("no instances");
+    }
+
+    /**
+     * Returns a value that can stand where a result of a type is missing, for the author to replace.
+     *
+     * @param wanted the result type
+     * @return the plainest value of the type, or {@link #UNWRITTEN}
+     */
+    @NotNull
+    static String placeholder(@NotNull final CheckType wanted) {
+        if (TypeRules.isInteger(wanted)) {
+            return "0";
+        }
+        if (TypeRules.isFloat(wanted)) {
+            return "0.0";
+        }
+        if (wanted.equals(CheckType.BOOLEAN)) {
+            return "false";
+        }
+        if (wanted.equals(CheckType.STRING)) {
+            return "\"\"";
+        }
+        if (wanted.equals(CheckType.DURATION)) {
+            return "0s";
+        }
+        if (wanted.equals(CheckType.SIZE)) {
+            return "0B";
+        }
+        return switch (wanted.form()) {
+            case OPTIONAL -> "None";
+            case LIST -> "[]";
+            default -> UNWRITTEN;
+        };
     }
 
     /**

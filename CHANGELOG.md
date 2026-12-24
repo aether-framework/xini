@@ -221,6 +221,8 @@ change what is marked experimental; each such change is listed here with the ste
     An editor always asks and offers the change.
 - A function or closure without its result is one error at its closing brace, `XINI2325` "missing return
   statement", no longer a mismatch of types on every line of the body. A wrong last expression is marked alone.
+  The quick fix "Add 'return' statement" writes the line with a value of the declared type and selects the value, so
+  that typing replaces it; where the last statement has the wanted type, "Return this value" is offered as well.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
 - The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
   value is secret; the editor always shows the script. Before, it pointed at the start of the entry.

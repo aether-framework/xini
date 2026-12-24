@@ -34,6 +34,8 @@
     <applicationListeners>
         <listener class="de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation"
                   topic="com.intellij.openapi.actionSystem.ex.AnActionListener"/>
+        <listener class="de.splatgames.aether.xini.intellij.XiniValueSelection"
+                  topic="com.intellij.openapi.command.CommandListener"/>
     </applicationListeners>
     <projectListeners>
         <listener class="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"

@@ -271,13 +271,15 @@ final class CheckReports {
      *
      * @param span span of the closing brace of the body
      * @param expected display name of the result type
+     * @param fixes changes that give the body a result, the value to give back first
      */
-    void missingReturn(@NotNull final Span span, @NotNull final String expected) {
+    void missingReturn(@NotNull final Span span, @NotNull final String expected,
+                       @NotNull final List<Suggestion> fixes) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISSING_RETURN,
                             XiniScriptCodes.MISSING_RETURN.message())
                     .primary(span, null);
-            this.explain(builder, new Repair("add `return` with a value of type `" + expected + "`"));
+            this.explain(builder, new Repair("add `return` with a value of type `" + expected + "`", fixes));
             this.emit(builder.build());
         }
     }

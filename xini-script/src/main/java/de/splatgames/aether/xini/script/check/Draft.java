@@ -423,6 +423,10 @@ final class Draft {
      */
     boolean result;
     /**
+     * Whether {@code todo} and {@code None} mean the library where a result is missing.
+     */
+    boolean library;
+    /**
      * Declaration index of a variant or of a field, position of a tuple element, or number of steps of an
      * {@link Kind#UPDATE_BUILTIN}.
      */

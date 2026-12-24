@@ -16,6 +16,9 @@
 
 package de.splatgames.aether.xini.script.check;
 
+import org.junit.jupiter.api.Test;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -184,6 +187,122 @@ final class MissingReturnTest {
     @DisplayName("a complete function has no error")
     void acceptsCompleteFunctions(@NotNull final String name, @NotNull final String source) {
         assertThat(errors(run(source))).isEmpty();
+    }
+
+    /**
+     * Returns bodies without their result and the changes offered for each, as the source that they produce.
+     *
+     * @return one row for each case
+     */
+    @NotNull
+    static Stream<Arguments> fixes() {
+        return Stream.of(
+                offers("i8", "", "return 0; "), offers("u64", "", "return 0; "), offers("long", "", "return 0; "),
+                offers("double", "", "return 0.0; "), offers("float", "", "return 0.0; "),
+                offers("bool", "", "return false; "), offers("string", "", "return \"\"; "),
+                offers("duration", "", "return 0s; "), offers("size", "", "return 0B; "),
+                offers("int?", "", "return None; "), offers("List<int>", "", "return []; "),
+                offers("char", "", "return todo(); "), offers("Map<string, int>", "", "return todo(); "),
+                offers("(int, int)", "", "return todo(); "));
+    }
+
+    /**
+     * Returns one row of {@link #fixes()}.
+     *
+     * @param type result type
+     * @param body statements of the function
+     * @param inserted text that the change inserts before the brace
+     * @return the row
+     */
+    @NotNull
+    private static Arguments offers(@NotNull final String type, @NotNull final String body,
+                                    @NotNull final String inserted) {
+        return Arguments.of(type, body, inserted);
+    }
+
+    /**
+     * Asserts that the made-up value is the offered one and that the changed source has no error.
+     *
+     * @param type result type
+     * @param body statements of the function
+     * @param inserted text that the change inserts
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fixes")
+    @DisplayName("the added return has a value of the type")
+    void addsAReturnThatChecks(@NotNull final String type, @NotNull final String body,
+                               @NotNull final String inserted) {
+        final String source = HEADER + "fn f() -> " + type + " {" + body + "}\n}\n";
+
+        final Suggestion fix = onlyFix(source, "Add 'return' statement");
+
+        assertThat(fix.edits()).singleElement().extracting(TextEdit::replacement).isEqualTo(inserted);
+        assertThat(errors(CheckSupport.run(apply(source, fix), "f"))).isEmpty();
+    }
+
+    /**
+     * Asserts that a last statement with a value of the type can be returned.
+     */
+    @Test
+    @DisplayName("a value followed by a semicolon can be returned")
+    void offersTheValueOfTheLastStatement() {
+        for (final String body : List.of("1;", "let a: i8 = 1;\n    a;", "let a: i8 = 1;\n    (a);")) {
+            final String source = HEADER + "fn f() -> i8 {\n    " + body + "\n}\n}\n";
+
+            final String changed = apply(source, onlyFix(source, "Return this value"));
+
+            assertThat(changed).contains("return ");
+            assertThat(errors(CheckSupport.run(changed, "f"))).as(body).isEmpty();
+        }
+        final String other = HEADER + "fn f() -> i8 {\n    \"a\";\n}\n}\n";
+        assertThat(titles(other)).containsExactly("Add 'return' statement");
+    }
+
+    /**
+     * Asserts that a name of the file is not used as if it were the library.
+     */
+    @Test
+    @DisplayName("an own todo is not called")
+    void leavesOutAShadowedTodo() {
+        assertThat(titles("#xini 1.1\n#scripts allow\nscript {\nfn todo() {}\nfn f() -> char {}\n}\n")).isEmpty();
+    }
+
+    /**
+     * Returns the titles of the changes of the missing return of a source.
+     *
+     * @param source the source
+     * @return the titles
+     */
+    @NotNull
+    private static List<String> titles(@NotNull final String source) {
+        return CheckSupport.run(source, "f").first("XINI2325").suggestions().stream()
+                .map(suggestion -> suggestion.message().toPlainString()).toList();
+    }
+
+    /**
+     * Returns one change of the missing return of a source.
+     *
+     * @param source the source
+     * @param title title of the change
+     * @return the change
+     */
+    @NotNull
+    private static Suggestion onlyFix(@NotNull final String source, @NotNull final String title) {
+        return CheckSupport.run(source, "f").first("XINI2325").suggestions().stream()
+                .filter(suggestion -> suggestion.message().toPlainString().equals(title)).findFirst().orElseThrow();
+    }
+
+    /**
+     * Applies a change that inserts one text.
+     *
+     * @param source the source
+     * @param fix the change
+     * @return the changed source
+     */
+    @NotNull
+    private static String apply(@NotNull final String source, @NotNull final Suggestion fix) {
+        final TextEdit edit = fix.edits().getFirst();
+        return new StringBuilder(source).insert(edit.span().start(), edit.replacement()).toString();
     }
 
     /**

@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.completion;
 
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.xini.lsp.internal.Indentation;
 import de.splatgames.aether.xini.script.check.CaretTypes;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeTable;
@@ -212,10 +213,10 @@ final class Skeletons {
      */
     @NotNull
     private static String laidOut(@NotNull final String text, final int offset, @NotNull final String frame) {
-        final String prefix = blanks(text.substring(text.lastIndexOf('\n', offset - 1) + 1, offset));
+        final String prefix = Indentation.blanks(text.substring(text.lastIndexOf('\n', offset - 1) + 1, offset));
         final int feed = text.indexOf('\n');
         final String end = feed > 0 && text.charAt(feed - 1) == '\r' ? "\r\n" : "\n";
-        final String unit = unit(text, prefix);
+        final String unit = Indentation.unit(text, prefix);
         final String[] lines = frame.split("\n", -1);
         final StringBuilder written = new StringBuilder(lines[0]);
         for (int index = 1; index < lines.length; index++) {
@@ -227,45 +228,6 @@ final class Skeletons {
                     .append(lines[index].substring(levels * LEVEL.length()));
         }
         return written.toString();
-    }
-
-    /**
-     * Finds what a document writes for one level of indentation: what the first line behind an opening brace has more
-     * than the line with the brace.
-     *
-     * @param text the text of the document
-     * @param prefix the indentation of the line of the caret
-     * @return that indentation; where no line shows it, a tab when the line of the caret holds one, otherwise four
-     *         blanks
-     */
-    @NotNull
-    private static String unit(@NotNull final String text, @NotNull final String prefix) {
-        String outer = null;
-        for (final String line : (Iterable<String>) text.lines()::iterator) {
-            if (!line.isBlank()) {
-                final String indent = blanks(line);
-                if (outer != null && indent.length() > outer.length() && indent.startsWith(outer)) {
-                    return indent.substring(outer.length());
-                }
-                outer = line.stripTrailing().endsWith("{") ? indent : null;
-            }
-        }
-        return prefix.indexOf('\t') >= 0 ? "\t" : LEVEL;
-    }
-
-    /**
-     * Returns the blanks and tabs that a line begins with.
-     *
-     * @param line the line or its beginning
-     * @return the indentation
-     */
-    @NotNull
-    private static String blanks(@NotNull final String line) {
-        int length = 0;
-        while (length < line.length() && (line.charAt(length) == ' ' || line.charAt(length) == '\t')) {
-            length++;
-        }
-        return line.substring(0, length);
     }
 
     /**
