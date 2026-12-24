@@ -137,7 +137,7 @@ public final class ClosedIncludingTexts implements IncludingTexts {
     /**
      * Searches in the background when a document is new or its answer is old.
      *
-     * <p>The other open files count with the texts that they had when this method last saw them, so that the caller
+     * <p>The other open files count with the texts that they had when they were last observed, so that the caller
      * depends on no text but its own.
      *
      * @param context the context of the open document
