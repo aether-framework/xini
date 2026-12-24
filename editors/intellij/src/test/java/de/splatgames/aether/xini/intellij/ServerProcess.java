@@ -149,10 +149,26 @@ final class ServerProcess implements AutoCloseable {
     @NotNull
     String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method)
             throws IOException {
+        return this.ask(uri, text, method, "");
+    }
+
+    /**
+     * Opens a document, asks one question about it and closes it.
+     *
+     * @param uri address of its file
+     * @param text the text, with {@code \\n} as its only line end
+     * @param method name of the request
+     * @param more JSON of the parameters behind the document, beginning with a comma, or an empty text
+     * @return the answer as JSON
+     * @throws IOException if the server does not answer
+     */
+    @NotNull
+    String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method,
+               @NotNull final String more) throws IOException {
         final String document = "{\"uri\":\"" + uri + "\"";
         this.send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":" + document
                 + ",\"languageId\":\"xini\",\"version\":1,\"text\":" + quoted(text) + "}}}");
-        final String answer = this.ask(method, "{\"textDocument\":" + document + "}}");
+        final String answer = this.ask(method, "{\"textDocument\":" + document + "}" + more + "}");
         this.send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{\"textDocument\":" + document
                 + "}}}");
         return answer;

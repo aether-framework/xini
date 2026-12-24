@@ -24,7 +24,6 @@ import de.splatgames.aether.nodes.lsp.LspLauncher;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
-import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
@@ -114,9 +113,14 @@ public final class XiniServer {
      * the request.
      *
      * <p>Two requests serve the plugin of an editor that cannot use the standard ones itself. {@code xini/uses} takes
-     * {@code {"textDocument": {"uri": string}, "position": Position}} and answers the locations of the name there, its
-     * declaration among them. {@code xini/renameFiles} takes a {@code newName} as well and answers the addresses of the
-     * files that the rename would change, or {@code null} when it is refused. It changes nothing.
+     * {@code {"textDocument": {"uri": string}, "position": Position}} and answers
+     * {@code {"places": [{"uri": string, "range": Range, "inactive": boolean}], "complete": boolean,
+     * "reason": string | null}}: the places of the name there, its declaration among them, and for each whether it
+     * stands in a branch of the preprocessor that is not active. When a limit or a file that cannot be read left
+     * something out, {@code complete} is {@code false} and {@code reason} tells the user why; that is never an error.
+     * The answer is {@code null} for a document that is unknown. {@code xini/renameFiles} takes a
+     * {@code newName} as well and answers the addresses of the files that the rename would change, or {@code null}
+     * when it is refused. It changes nothing.
      *
      * @param features immutable language registration
      * @return a new server builder
@@ -150,7 +154,7 @@ public final class XiniServer {
                 .request(KeyOverridesRequest.METHOD, KeyOverridesCodec.PARAMS, KeyOverridesCodec.ANSWER,
                         overrides::answer)
                 .request(NameRequests.USES, LspTextDocumentPositionParams.CODEC,
-                        JsonCodecs.listOf(LspLocation.CODEC), NameRequests::uses)
+                        NameUsesCodec.ANSWER, NameRequests::uses)
                 .request(NameRequests.RENAME_FILES, LspRenameParams.CODEC, JsonCodecs.listOf(JsonCodecs.STRING),
                         NameRequests::renameFiles)
                 .request(FormatRequest.METHOD, FormatRequest.PARAMS, FormatRequest.ANSWER, FormatRequest::format)

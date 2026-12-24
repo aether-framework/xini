@@ -416,10 +416,11 @@ final class RenameProof {
                 case final Site.KeyWrite write -> of(List.of(write.target().path()), write.target().definingFile());
                 case final Site.SectionRead read -> of(List.of(read.target().path()), read.definingFile());
                 case final Site.ItemUse use when use.alias() != null -> of(List.of(
-                        new NameTarget.ItemTarget(use.item()), new NameTarget.AliasTarget(use.file(), use.alias())));
+                        new NameTarget.ItemTarget(use.item()), new NameTarget.AliasTarget(use.file(),
+                                use.alias().range())));
                 case final Site.QuantityName name when name.alias() != null -> of(List.of(
                         new NameTarget.QuantityTarget(name.declaration().resource(), name.declaration().name()),
-                        new NameTarget.AliasTarget(name.file(), name.alias())));
+                        new NameTarget.AliasTarget(name.file(), name.alias().range())));
                 case final Site.VariantName variant -> named(site, variant.declaration());
                 case final Site.LocalName local ->
                         named(site, local.parameter(), local.declaration(), local.assigned());

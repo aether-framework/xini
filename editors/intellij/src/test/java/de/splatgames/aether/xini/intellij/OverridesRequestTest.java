@@ -87,6 +87,21 @@ class OverridesRequestTest {
         }
     }
 
+    @Test
+    @DisplayName("and one for each name in its answer about the uses")
+    void readsTheUsesThatTheServerWrites(@NotNull @TempDir final Path folder) throws IOException {
+        try (ServerProcess server = new ServerProcess()) {
+            final String answer = server.ask(folder.resolve("uses.xini").toUri().toString(),
+                    "#xini 1\nport = 1\n", "xini/uses", ",\"position\":{\"line\":1,\"character\":1}");
+            final String result = answer.substring(answer.indexOf("\"result\"") + "\"result\"".length());
+            final Set<String> names = Pattern.compile("\"(\\w+)\"\\s*:").matcher(result).results()
+                    .map(name -> name.group(1)).collect(Collectors.toCollection(TreeSet::new));
+
+            assertEquals(fields(XiniOverridesServer.UsesAnswer.class, XiniOverridesServer.NamePlace.class,
+                    XiniOverridesServer.Range.class, XiniOverridesServer.Position.class), names, answer);
+        }
+    }
+
     /**
      * Returns the names of the fields of some types.
      *

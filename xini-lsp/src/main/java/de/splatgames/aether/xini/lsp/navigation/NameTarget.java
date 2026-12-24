@@ -17,7 +17,7 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.source.ResourceId;
-import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
@@ -144,9 +144,9 @@ sealed interface NameTarget {
     static NameTarget nominal(@NotNull final Site site) {
         return switch (site) {
             case Site.ItemUse use -> use.alias() == null ? new ItemTarget(use.item())
-                    : new AliasTarget(use.file(), use.alias());
+                    : new AliasTarget(use.file(), use.alias().range());
             case Site.ItemName name -> new ItemTarget(name.item());
-            case Site.QuantityName name -> name.alias() != null ? new AliasTarget(name.file(), name.alias())
+            case Site.QuantityName name -> name.alias() != null ? new AliasTarget(name.file(), name.alias().range())
                     : new QuantityTarget(name.declaration().resource(), name.declaration().name());
             case Site.FieldName field -> new FieldTarget(field.owner(), field.variant(), field.name());
             case Site.MethodName method -> new MethodTarget(method.owner(), method.name());
@@ -340,7 +340,7 @@ sealed interface NameTarget {
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record AliasTarget(@NotNull ResourceId resource, @NotNull Span name) implements NameTarget {
+    record AliasTarget(@NotNull ResourceId resource, @NotNull TextRange name) implements NameTarget {
     }
 
     /**

@@ -22,17 +22,19 @@ import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
-import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
 import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
+import de.splatgames.aether.xini.lsp.navigation.NameUses;
+import de.splatgames.aether.xini.lsp.navigation.XiniReferences;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,28 +76,39 @@ final class NameRequests {
     /**
      * Finds the uses and the declaration of a name.
      *
+     * <p>A limit and a file that cannot be read are no failure: the answer then holds what was found and tells the
+     * user why something may be missing.
+     *
      * @param params the place of the name
      * @param context the context of the request
-     * @return the places, empty when no name is there, or {@code null} for a document that is unknown
-     * @throws RuntimeException if not every file could be searched and no use was found
+     * @return the places by address and position, none when no name is there, or {@code null} for a document that is
+     *         unknown
      */
     @Blocking
     @Nullable
-    @Unmodifiable
-    static List<LspLocation> uses(@NotNull final LspTextDocumentPositionParams params,
-                                  @NotNull final LspRequestContext context) {
+    static NameUsesCodec.Answer uses(@NotNull final LspTextDocumentPositionParams params,
+                                     @NotNull final LspRequestContext context) {
         final FilePosition caret = caret(params.textDocument(), params.position(), context);
-        if (caret == null) {
+        final NameUses uses = caret == null ? null
+                : context.inFile(caret.file(), features -> XiniReferences.uses(features, caret.offset()));
+        if (uses == null) {
             return null;
         }
         final Map<FileId, PositionConverter> converters = new HashMap<>();
-        final List<LspLocation> places = new ArrayList<>();
-        for (final FileRange place : context.analysis().references(caret, true, context.cancellation())) {
-            final PositionConverter positions = converters.computeIfAbsent(place.file(), file ->
+        final List<NameUses.Place> found = new ArrayList<>(uses.places());
+        found.sort(Comparator.comparing((@NotNull final NameUses.Place place) ->
+                        context.uriOf(place.range().file()))
+                .thenComparingInt(place -> place.range().range().start())
+                .thenComparingInt(place -> place.range().range().end()));
+        final List<NameUsesCodec.Place> places = new ArrayList<>();
+        for (final NameUses.Place place : found) {
+            final FileRange range = place.range();
+            final PositionConverter positions = converters.computeIfAbsent(range.file(), file ->
                     Objects.requireNonNull(context.positions(file), "a file that was read has a text"));
-            places.add(new LspLocation(context.uriOf(place.file()), positions.toRange(place.range())));
+            places.add(new NameUsesCodec.Place(context.uriOf(range.file()), positions.toRange(range.range()),
+                    place.inactive()));
         }
-        return List.copyOf(places);
+        return new NameUsesCodec.Answer(places, uses.reason());
     }
 
     /**
