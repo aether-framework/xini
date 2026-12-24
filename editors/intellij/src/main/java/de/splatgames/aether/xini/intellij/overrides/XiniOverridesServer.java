@@ -20,6 +20,7 @@ import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
+import kotlin.Unit;
 import org.eclipse.lsp4j.Diagnostic;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
 import org.eclipse.lsp4j.jsonrpc.messages.Either;
@@ -133,6 +134,17 @@ public interface XiniOverridesServer extends LanguageServer {
     CompletableFuture<FormatAnswer> layoutOf(@NotNull FormatParams params);
 
     /**
+     * Asks for the messages of a document again, and for all later ones until its text changes, without the version of
+     * the document.
+     *
+     * @param params the document
+     * @return an answer without a content
+     */
+    @JsonRequest("xini/publishAgain")
+    @NotNull
+    CompletableFuture<@Nullable Object> messagesAgain(@NotNull Params params);
+
+    /**
      * Asks a running server once and waits for its answer. Needs a background thread without read access.
      *
      * @param client client of the server
@@ -221,6 +233,21 @@ public interface XiniOverridesServer extends LanguageServer {
         final FormatAnswer answer = client.sendRequestSync(SEARCH_MILLIS,
                 server -> ((XiniOverridesServer) server).layoutOf(params));
         return answer == null ? null : new Layout(answer.text, answer.reason);
+    }
+
+    /**
+     * Asks for the messages of a document again and waits for nothing. The server gets the question between the changes
+     * of the document that came before and after it.
+     *
+     * @param client client of a server that knows the document
+     * @param file the document
+     */
+    static void publishAgain(@NotNull final LspClient client, @NotNull final VirtualFile file) {
+        final Params params = new Params(client.getDocumentIdentifier(file));
+        client.sendNotification(server -> {
+            ((XiniOverridesServer) server).messagesAgain(params);
+            return Unit.INSTANCE;
+        });
     }
 
     /**

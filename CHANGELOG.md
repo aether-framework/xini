@@ -174,6 +174,9 @@ change what is marked experimental; each such change is listed here with the ste
   stay in the comment. In front of a `{` or a statement that slipped to a deeper line, Backspace first goes back to the
   indentation of the line above and then joins the two lines. Behind a line comment and in a text block it joins
   nothing and removes one character at a time.
+- The errors of a file in IntelliJ IDEA are right again after the file was read again from the disk without a difference,
+  for example after a `git checkout`. Before, they could be missing, or stay after the mistake was repaired in an
+  included file. Other editors that drop the messages in the same way can send the request `xini/publishAgain`.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole

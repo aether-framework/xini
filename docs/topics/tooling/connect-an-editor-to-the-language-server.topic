@@ -265,6 +265,13 @@
         </list>
         <p>Members without a value are missing. Ignore members that you do not know.</p>
     </chapter>
+    <chapter title="Get the messages of a file again" id="publish-again">
+        <p>Some editors count a new version of a document although its text is the same, for example after reading the
+            file again. They then drop every message of the server, because it names the version before. Such an editor
+            sends <code>xini/publishAgain</code> with a <code>textDocument</code>. The answer is <code>null</code>.</p>
+        <p>The server sends the messages of the document again, without a version. All later ones have none either, until
+            the editor changes, closes or opens the document.</p>
+    </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
