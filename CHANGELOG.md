@@ -40,7 +40,7 @@ change what is marked experimental; each such change is listed here with the ste
 - Quick fixes at most mistakes: the missing `use`, `==` for `=`, a name that is nearly right, a conversion such as
   `.to<long>()`, the missing fields of a struct, the missing arms of a `match`, `override`, `let mut`, the result type of
   a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as` whose conversion exists, a misspelt `#include`
-  or `#define` in the header, a word without effect, and more. Where a change could break the file or one that includes
+  or `#define` in the header, a `#xini` line that is not the first one, a word without effect, and more. Where a change could break the file or one that includes
   it, there is no fix. A fix whose result is certain is preferred, and *Apply all safe fixes*, which IntelliJ IDEA does
   not offer, applies exactly these. A missing arm is added with `todo()`, which stops the script until you write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
   never does so on its own, and the host still decides.
@@ -98,8 +98,8 @@ change what is marked experimental; each such change is listed here with the ste
   indentation of your code style and of `.editorconfig`. Undo takes one step and the caret stays at its text. Where a
   syntax error keeps lines as they are, a message names its line. A selection changes only the selected lines in every
   editor, and a line beside them where a line break or a comma moves between the two. Scripts are laid out whether
-  `#scripts` allows them to run or not, and a `#xini` line with only blanks in front of it moves to the start of the
-  file.
+  `#scripts` allows them to run or not; where it does not, a script with an error stays as it is and the others are laid
+  out. A `#xini` line with only blanks in front of it moves to the start of the file.
 - The formatter no longer gives up on a whole file because of one comment without a safe place: it keeps that declaration
   as it is, formats the rest and reports `XINI7008`. Two comments no longer become one, and a unit without its closing
   brace no longer gets a comma.

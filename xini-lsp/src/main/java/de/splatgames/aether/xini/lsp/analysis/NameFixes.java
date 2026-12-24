@@ -123,6 +123,13 @@ final class NameFixes {
             XiniKind.FIELD_PATTERN);
 
     /**
+     * What gives a local name to a value.
+     */
+    @NotNull
+    private static final Set<XiniKind> LOCALS = Set.of(XiniKind.BINDING_PATTERN, XiniKind.NAME_PATTERN,
+            XiniKind.FIELD_PATTERN, XiniKind.PARAM, XiniKind.CLOSURE_PARAM);
+
+    /**
      * What a comment in a script begins with.
      */
     @NotNull
@@ -479,7 +486,8 @@ final class NameFixes {
     }
 
     /**
-     * Adds a statement in front of another one, on a line of its own when that one begins its line.
+     * Adds a statement in front of another one, on a line of its own when that one begins its line. The comments
+     * directly above the other statement stay with it.
      *
      * @param statement the other statement
      * @param title the title
@@ -492,9 +500,14 @@ final class NameFixes {
         final String text = this.fixes.text();
         final int start = statement.range().start();
         final String indentation = text.substring(this.fixes.lineStart(start), start);
-        final String behind = indentation.isBlank()
-                ? TextFixes.terminatorAt(text, TextFixes.lineEnd(text, start)) + indentation : " ";
-        return new Proposal(title, List.of(this.fixes.insert(start, added + behind)));
+        if (!indentation.isBlank()) {
+            return new Proposal(title, List.of(this.fixes.insert(start, added + " ")));
+        }
+        final String end = TextFixes.terminatorAt(text, TextFixes.lineEnd(text, start));
+        final SyntaxToken previous = Objects.requireNonNull(statement.firstToken()).previousToken();
+        final int above = this.fixes.described(previous == null ? 0 : previous.range().end(), start);
+        return new Proposal(title, List.of(above < 0 ? this.fixes.insert(start, added + end + indentation)
+                : this.fixes.insert(above, indentation + added + end)));
     }
 
     /**
@@ -788,14 +801,15 @@ final class NameFixes {
      * @param name the name of the method
      * @param call the call
      * @param type the type of the value before the dot
-     * @return the proposal, or none when no declaration can name that type
+     * @return the proposal, or none when no declaration can name that type, and when a local value has the name, which
+     *         the call would mean then
      */
     @NotNull
     private List<@Nullable Proposal> beside(@NotNull final SyntaxToken name, @NotNull final SyntaxNode call,
                                             @NotNull final String type) {
         final SyntaxNode receiver = Objects.requireNonNull(call.firstChild());
         final SyntaxNode list = call.child(XiniKind.ARG_LIST.kind());
-        final String declared = !isValue(type) || list == null || this.isLeftOut(name.text()) ? null
+        final String declared = !isValue(type) || list == null || this.isLeftOut(name.text()) || isLocal(name) ? null
                 : this.function(name.text(), call, parameter(receiver, new HashSet<>()) + ": " + type, ANY);
         final Proposal item = declared == null ? null
                 : this.fixes.item(name, title("function", name.text()), declared);
@@ -803,10 +817,34 @@ final class NameFixes {
             return List.of();
         }
         final List<TextEdit> edits = new ArrayList<>(item.edits());
-        edits.add(this.fixes.insert(receiver.range().start(), name.text() + "("));
-        edits.add(this.fixes.replace(TextRange.of(receiver.range().end(), list.range().start() + 1),
+        // a value in parentheses brings the ones of the call along
+        final boolean isEnclosed = receiver.kind().equals(XiniKind.PAREN_EXPR.kind());
+        edits.add(this.fixes.insert(receiver.range().start(), name.text() + (isEnclosed ? "" : "(")));
+        edits.add(this.fixes.replace(
+                TextRange.of(receiver.range().end() - (isEnclosed ? 1 : 0), list.range().start() + 1),
                 list.children().isEmpty() ? "" : ", "));
         return List.of(new Proposal(item.title(), edits));
+    }
+
+    /**
+     * Reports whether a local value or a parameter has the name of a called method.
+     *
+     * @param name the name of the method
+     * @return whether the function or the key around the call gives that name to a value, visible at the call or not
+     */
+    private static boolean isLocal(@NotNull final SyntaxToken name) {
+        final SyntaxNode around = MistakeFixes.around(name,
+                Set.of(XiniKind.FN_DECL, XiniKind.FN_ITEM, XiniKind.ENTRY));
+        if (around == null) {
+            return false;
+        }
+        for (final SyntaxNode node : around.descendants()) {
+            if (LOCALS.contains(XiniKind.of(node.kind()))
+                    && node.tokens().stream().anyMatch(token -> token.text().equals(name.text()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

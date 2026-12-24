@@ -128,7 +128,25 @@ final class XiniFormattingTest {
         final XiniFormatting.Outcome outcome = XiniFormatting.outcome(SourceUnit.standalone(SourceText.of("a.xini",
                 "#xini 1\nx   =   1\nscript {\n  fn a( {\n}\n}\n")), null, 4, true, Cancellation.none());
         assertThat(outcome.text()).isEqualTo("#xini 1\nx = 1\nscript {\n  fn a( {\n}\n}\n");
-        assertThat(outcome.reason()).isEqualTo("line 4 has a syntax error, so the scripts keep their layout");
+        assertThat(outcome.reason()).isEqualTo("line 4 has a syntax error, so this script keeps its layout");
+    }
+
+    @Test
+    @DisplayName("a script with an error keeps its own layout alone, whether it is a value or a block")
+    void correctScriptsBesideBrokenOnes() {
+        final String good = "script {\nfn a() -> int {\n1\n}\n}\n";
+        final String laidOut = "script {\n    fn a() -> int {\n        1\n    }\n}\n";
+        final String value = "#xini 1\nk   =   ${HOME:-/tmp}\nl   =   \"zzzzzzzzzzzz\"\n";
+        final String formattedValue = "#xini 1\nk = ${HOME:-/tmp}\nl = \"zzzzzzzzzzzz\"\n";
+        assertThat(outcome(value + good, 0)).isEqualTo(new XiniFormatting.Outcome(formattedValue + laidOut, null));
+        assertThat(outcome(formattedValue + laidOut, 0)).isEqualTo(new XiniFormatting.Outcome(null, null));
+        final String broken = "script {\nfn b() -> int {\nlet = 1;\n}\n}\n";
+        assertThat(outcome("#xini 1\n" + good + broken, 0)).isEqualTo(new XiniFormatting.Outcome(
+                "#xini 1\n" + laidOut + broken, "line 9 has a syntax error, so this script keeps its layout"));
+        assertThat(outcome("#xini 1\n" + good + broken, 5)).isEqualTo(new XiniFormatting.Outcome(
+                "#xini 1\nscript {\nfn a() -> int {\n1\n    }\n}\n" + broken, null));
+        assertThat(outcome("#xini 1\n" + good + broken, 9)).isEqualTo(new XiniFormatting.Outcome(
+                null, "line 9 has a syntax error, so this script keeps its layout"));
     }
 
     @Test

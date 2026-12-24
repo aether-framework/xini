@@ -28,12 +28,16 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
  * Offers the changes that need a look at the file: first those that a diagnostic carries and that are checked or laid
  * out, then the repairs of mistakes. Both share one load of the file, one limit of time and the results of the requests
- * before. A change that fails is left out, and the error stream names the exception and its place without its message.
+ * before. A change that fails is left out, and the log names the exception and its place without its message, once for
+ * each place, because an editor asks again at every move of the caret.
  *
  * <h2>Thread safety</h2>
  * Safe for use by several threads.
@@ -63,15 +67,41 @@ public final class XiniCodeActions implements CodeActionProvider {
     private final CheckedChanges checked = new CheckedChanges();
 
     /**
-     * Creates the provider.
+     * Receives a line for each place in the code where a change failed.
+     */
+    @NotNull
+    private final Consumer<String> log;
+
+    /**
+     * The lines that the log has already. They name places in the code, so there are few.
+     */
+    @NotNull
+    private final Set<String> written = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Creates a provider that writes to the error stream, which is the log of the server.
      *
      * @param including looks into the closed files that can include the document
      * @param clock the clock that limits the checks of a request, in nanoseconds
      * @throws NullPointerException if an argument is {@code null}
      */
     public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock) {
+        this(including, clock, line -> System.err.println(line));
+    }
+
+    /**
+     * Creates a provider with a log of its own.
+     *
+     * @param including looks into the closed files that can include the document
+     * @param clock the clock that limits the checks of a request, in nanoseconds
+     * @param log receives a line for each place in the code where a change failed; what it throws ends the request
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock,
+                           @NotNull final Consumer<String> log) {
         this.including = Objects.requireNonNull(including, "including");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.log = Objects.requireNonNull(log, "log");
     }
 
     /**
@@ -93,8 +123,11 @@ public final class XiniCodeActions implements CodeActionProvider {
         if (!Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX) || diagnostics.isEmpty()) {
             return List.of();
         }
-        // the error stream is the log of the server
-        final FixGuard guard = new FixGuard(line -> System.err.println(line));
+        final FixGuard guard = new FixGuard(line -> {
+            if (this.written.add(line)) {
+                this.log.accept(line);
+            }
+        });
         try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), this.clock),
                 this.checked, guard)) {
             final List<CodeAction> actions = new ArrayList<>(

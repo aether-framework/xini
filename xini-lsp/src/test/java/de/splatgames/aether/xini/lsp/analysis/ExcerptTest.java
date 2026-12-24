@@ -80,6 +80,28 @@ class ExcerptTest {
     }
 
     @Test
+    @DisplayName("documentation goes with its key and never to the next one")
+    void documentation() {
+        final String text = HEAD + plain("a") + "/// One.\n  /// Two.\nz = 1\nx: Wight = 5\n";
+        final Excerpt part = excerpt(text, List.of(), Set.of());
+
+        assertThat(part.text()).isEqualTo(HEAD + "x: Wight = 5\n");
+        assertThat(part.place(text.indexOf("Wight"))).isEqualTo(part.text().indexOf("Wight"));
+        assertThat(part.original(part.text().indexOf("Wight"))).isEqualTo(text.indexOf("Wight"));
+        assertThat(excerpt(text, List.of(), Set.of(text.indexOf("Two"))).text())
+                .isEqualTo(HEAD + "/// One.\n  /// Two.\nz = 1\nx: Wight = 5\n");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a key stays when its documentation stands above other comments")
+    @ValueSource(strings = {"/// One.\n; note\n", "/// One.\n\n", "/// One.\n; note\n/// Two.\n"})
+    void separateDocumentation(@NotNull final String above) {
+        final String text = HEAD + plain("a") + above + "z = 1\nx: Wight = 5\n";
+
+        assertThat(excerpt(text, List.of(), Set.of()).text()).isEqualTo(HEAD + above + "z = 1\nx: Wight = 5\n");
+    }
+
+    @Test
     @DisplayName("the line of a message stays")
     void message() {
         final String text = HEAD + plain("a") + "z = 1\n";

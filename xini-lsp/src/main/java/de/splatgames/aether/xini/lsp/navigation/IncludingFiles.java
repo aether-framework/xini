@@ -494,6 +494,29 @@ public final class IncludingFiles {
     }
 
     /**
+     * Reports whether a file on disk has certain include lines and no others.
+     *
+     * @param file the file
+     * @param requests the written paths
+     * @param cancellation token of the request
+     * @return whether it names exactly these paths; {@code false} for a file that no load can read
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Blocking
+    static boolean isWritten(@NotNull final VfsPath file, @NotNull final Set<String> requests,
+                             @NotNull final Cancellation cancellation) {
+        final Path path = file.resource().toPath();
+        try {
+            return path != null && Files.isRegularFile(path) && Files.size(path) <= LOADER.maxBytes()
+                    && LOADER.decode(String.valueOf(path.getFileName()), Files.readAllBytes(path))
+                    instanceof final LoadResult.Loaded loaded
+                    && requests(loaded.text(), cancellation).equals(requests);
+        } catch (final IOException _) {
+            return false;
+        }
+    }
+
+    /**
      * Reads the include lines of a text.
      *
      * <p>Only the text up to its last include line is parsed, which is the header of nearly every file.
