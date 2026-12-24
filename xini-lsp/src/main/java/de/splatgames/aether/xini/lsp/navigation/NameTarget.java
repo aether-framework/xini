@@ -210,6 +210,7 @@ sealed interface NameTarget {
             case final VariantTarget variant -> variant.owner().file();
             case final LocalTarget local -> local.resource();
             case final SegmentTarget segment -> segment.local();
+            case final SymbolTarget symbol -> symbol.resource();
             case PathTarget _ -> null;
         };
     }
@@ -241,13 +242,15 @@ sealed interface NameTarget {
     /**
      * Returns the file that a target cannot leave.
      *
-     * @return the file of an alias, a local or a {@code local} key, or {@code null} when other files can use the name
+     * @return the file of an alias, a local, a symbol or a {@code local} key, or {@code null} when other files
+     *         can use the name
      */
     @Nullable
     default ResourceId onlyFile() {
         return switch (this) {
             case final AliasTarget alias -> alias.resource();
             case final LocalTarget local -> local.resource();
+            case final SymbolTarget symbol -> symbol.resource();
             case final PathTarget path when path.local() -> path.files().iterator().next();
             default -> null;
         };
@@ -316,6 +319,17 @@ sealed interface NameTarget {
      * @since 0.2.0
      */
     record SegmentTarget(@NotNull XiniPath path, @Nullable ResourceId local) implements NameTarget {
+    }
+
+    /**
+     * A symbol of the preprocessor. No symbol leaves the file whose {@code #define} names it.
+     *
+     * @param resource the file
+     * @param name the name with its dots
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record SymbolTarget(@NotNull ResourceId resource, @NotNull String name) implements NameTarget {
     }
 
     /**

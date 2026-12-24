@@ -16,13 +16,18 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
+import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightKind;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.condition.ConditionExpressionView;
 import de.splatgames.aether.xini.syntax.view.condition.ConditionalDirectiveView;
@@ -36,7 +41,11 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Marks the symbols of the preprocessor: where {@code #define} and {@code #undef} name them and where conditions test
@@ -49,6 +58,11 @@ import java.util.List;
  * @since 0.2.0
  */
 final class PreprocessorSymbols {
+
+    /**
+     * Nodes visited between two cancellation polls.
+     */
+    private static final int POLL_INTERVAL = 1_024;
 
     /**
      * Prevents instances of a class with static members only.
@@ -66,7 +80,8 @@ final class PreprocessorSymbols {
     @NotNull
     static @Unmodifiable List<DocumentHighlight> highlights(
             @NotNull final FeatureContext context, @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
-        final List<Occurrence> found = occurrences(context);
+        final List<Occurrence> found = occurrences(context.syntax().tree().root(),
+                context.cancellation());
         String symbol = null;
         for (final Occurrence occurrence : found) {
             if (occurrence.range().start() <= offset && offset <= occurrence.range().end()) {
@@ -87,18 +102,174 @@ final class PreprocessorSymbols {
     }
 
     /**
-     * Collects every symbol of the document.
+     * Finds the symbol at a caret.
      *
-     * @param context active feature context
+     * <p>A name in a value or script is one only where the file defines it, or where the application or the language
+     * does; every other name there means something else.
+     *
+     * @param load the load of the requesting document
+     * @param offset the caret in UTF-16 units
+     * @return the symbol, or {@code null} when none stands there
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    static Symbol at(@NotNull final NavigationLoad load, final int offset) {
+        final XiniDocument document = document(load);
+        if (document == null) {
+            return null;
+        }
+        final List<Occurrence> found = occurrences(document.syntax().root(), load.cancellation());
+        for (final Occurrence occurrence : found) {
+            if (occurrence.range().start() <= offset && offset <= occurrence.range().end()) {
+                return new Symbol(occurrence.name(), occurrence.range(), defines(found, occurrence.name()));
+            }
+        }
+        final Site site = load.siteAt(offset);
+        if (site instanceof final Site.SymbolUse use) {
+            final String name = plain(use.name());
+            final boolean defined = defines(found, name);
+            return defined || use.state() == Site.SymbolState.HOST || use.state() == Site.SymbolState.BUILT_IN
+                    ? new Symbol(name, use.span().range(), defined) : null;
+        }
+        if (site == null || site instanceof Site.KeyValue) {
+            for (final Occurrence value : values(document, load.cancellation())) {
+                if (value.range().start() <= offset && offset <= value.range().end()
+                        && defines(found, value.name())) {
+                    return new Symbol(value.name(), value.range(), true);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Lists the places of a symbol in the requesting document, which no symbol leaves.
+     *
+     * @param load the load of the requesting document
+     * @param name the name of the symbol
+     * @param declarations whether the {@code #define} lines are listed
+     * @return the places in offset order, those of branches that are not active included
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    static List<FileRange> references(@NotNull final NavigationLoad load, @NotNull final String name,
+                                      final boolean declarations) {
+        final XiniDocument document = document(load);
+        if (document == null) {
+            return List.of();
+        }
+        final Set<TextRange> ranges = new TreeSet<>(Comparator.comparingInt(TextRange::start)
+                .thenComparingInt(TextRange::end));
+        for (final Occurrence occurrence : occurrences(document.syntax().root(), load.cancellation())) {
+            if (occurrence.name().equals(name) && (declarations || !occurrence.defines())) {
+                ranges.add(occurrence.range());
+            }
+        }
+        final Map<Integer, Site> sites = new HashMap<>();
+        for (final Site site : load.index(load.document()).all()) {
+            if (site instanceof final Site.SymbolUse use) {
+                if (plain(use.name()).equals(name)) {
+                    ranges.add(use.span().range());
+                }
+            } else if (!(site instanceof Site.KeyValue)) {
+                sites.put(site.nameSpan().start(), site);
+            }
+        }
+        for (final Occurrence value : values(document, load.cancellation())) {
+            if (value.name().equals(name) && !sites.containsKey(value.range().start())) {
+                ranges.add(value.range());
+            }
+        }
+        final List<FileRange> result = new ArrayList<>();
+        for (final TextRange range : ranges) {
+            final FileRange host = load.load().locate(Span.of(document.unit().id(), range));
+            if (host != null && result.size() < XiniReferences.MAX_REFERENCES) {
+                result.add(host);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Returns the requesting document as its load read it.
+     *
+     * @param load the load
+     * @return the document, or {@code null} when it was not read or is an INI file, which has no symbols
+     */
+    @Nullable
+    static XiniDocument document(@NotNull final NavigationLoad load) {
+        for (final XiniDocument document : load.load().graph().documents()) {
+            if (load.document().equals(document.unit().resource())) {
+                return document.level() == XiniLevel.XINI ? document : null;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reports whether a {@code #define} of the file names a symbol, in any branch.
+     *
+     * @param found the symbols of the directives
+     * @param name the name of the symbol
+     * @return whether one does
+     */
+    private static boolean defines(@NotNull final List<Occurrence> found, @NotNull final String name) {
+        return found.stream().anyMatch(occurrence -> occurrence.defines() && occurrence.name().equals(name));
+    }
+
+    /**
+     * Returns the name of a symbol as its directive writes it.
+     *
+     * @param written the name as a script writes it, which may have blanks beside its dots
+     * @return the name without blanks
+     */
+    @NotNull
+    static String plain(@NotNull final String written) {
+        return written.chars().noneMatch(Character::isWhitespace) ? written
+                : written.codePoints().filter(character -> !Character.isWhitespace(character)).collect(
+                        StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+    }
+
+    /**
+     * Collects the values that are one name, as in {@code ${NAME}}, whatever the name means.
+     *
+     * @param document the file
+     * @param cancellation request cancellation
+     * @return the names in offset order
+     */
+    @NotNull
+    static List<Occurrence> values(@NotNull final XiniDocument document, @NotNull final Cancellation cancellation) {
+        final List<Occurrence> found = new ArrayList<>();
+        int count = 0;
+        for (final SyntaxNode node : document.syntax().root().descendants()) {
+            if (++count % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            final TextRange name = node.kind().equals(XiniKind.COMPUTED_VALUE.kind())
+                    ? DirectiveSites.wholeName(document.text(), node) : null;
+            if (name != null) {
+                found.add(new Occurrence(document.text().substring(name.start(), name.end()), name,
+                        DocumentHighlightKind.READ, false));
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Collects every symbol that a directive names.
+     *
+     * @param root the root of the syntax of a file
+     * @param cancellation request cancellation
      * @return the occurrences in offset order
      */
     @NotNull
-    private static List<Occurrence> occurrences(@NotNull final FeatureContext context) {
+    static List<Occurrence> occurrences(@NotNull final SyntaxNode root, @NotNull final Cancellation cancellation) {
         final List<Occurrence> found = new ArrayList<>();
         final ArrayDeque<SyntaxNode> open = new ArrayDeque<>();
-        open.push(context.syntax().tree().root());
+        open.push(root);
         while (!open.isEmpty()) {
-            context.cancellation().checkCancelled();
+            cancellation.checkCancelled();
             final SyntaxNode node = open.pop();
             final Occurrence occurrence = occurrence(node);
             if (occurrence != null) {
@@ -128,17 +299,17 @@ final class PreprocessorSymbols {
             return null;
         }
         return switch (kind) {
-            case DEFINE_DIRECTIVE -> of(new DefineDirectiveView(node).name(), DocumentHighlightKind.WRITE);
-            case UNDEF_DIRECTIVE -> of(new UndefDirectiveView(node).name(), DocumentHighlightKind.WRITE);
+            case DEFINE_DIRECTIVE -> of(new DefineDirectiveView(node).name(), DocumentHighlightKind.WRITE, true);
+            case UNDEF_DIRECTIVE -> of(new UndefDirectiveView(node).name(), DocumentHighlightKind.WRITE, false);
             // Only #ifdef and #ifndef have a symbol of their own; a condition has symbol references.
-            case IF_DIRECTIVE -> of(new ConditionalDirectiveView(node).symbol(), DocumentHighlightKind.READ);
+            case IF_DIRECTIVE -> of(new ConditionalDirectiveView(node).symbol(), DocumentHighlightKind.READ, false);
             case SYMBOL_REF -> {
                 final ConditionExpressionView reference = new ConditionExpressionView(node);
                 final String name = reference.symbolName();
                 final List<SyntaxToken> parts = reference.symbolParts();
                 yield name == null ? null : new Occurrence(name,
                         TextRange.of(parts.getFirst().range().start(), parts.getLast().range().end()),
-                        DocumentHighlightKind.READ);
+                        DocumentHighlightKind.READ, false);
             }
             default -> null;
         };
@@ -149,11 +320,14 @@ final class PreprocessorSymbols {
      *
      * @param token the name, or {@code null}
      * @param kind whether the name is defined or read
+     * @param defines whether the directive gives the symbol its value
      * @return the occurrence, or {@code null} without a name
      */
     @Nullable
-    private static Occurrence of(@Nullable final SyntaxToken token, @NotNull final DocumentHighlightKind kind) {
-        return token == null || token.range().isEmpty() ? null : new Occurrence(token.text(), token.range(), kind);
+    private static Occurrence of(@Nullable final SyntaxToken token, @NotNull final DocumentHighlightKind kind,
+                                 final boolean defines) {
+        return token == null || token.range().isEmpty() ? null
+                : new Occurrence(token.text(), token.range(), kind, defines);
     }
 
     /**
@@ -162,9 +336,23 @@ final class PreprocessorSymbols {
      * @param name name of the symbol, with its dots
      * @param range range of the name
      * @param kind whether the name is defined or read
+     * @param defines whether the place is the name in a {@code #define}
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Occurrence(@NotNull String name, @NotNull TextRange range, @NotNull DocumentHighlightKind kind) {
+    record Occurrence(@NotNull String name, @NotNull TextRange range, @NotNull DocumentHighlightKind kind,
+                      boolean defines) {
+    }
+
+    /**
+     * The symbol at a caret.
+     *
+     * @param name name of the symbol, with its dots
+     * @param range range of the whole name at the caret
+     * @param defined whether a {@code #define} of the file names it, in any branch
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Symbol(@NotNull String name, @NotNull TextRange range, boolean defined) {
     }
 }
