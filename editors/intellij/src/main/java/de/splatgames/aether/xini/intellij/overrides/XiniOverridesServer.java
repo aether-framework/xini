@@ -18,27 +18,18 @@ package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
-import org.eclipse.lsp4j.ReferenceContext;
-import org.eclipse.lsp4j.ReferenceParams;
-import org.eclipse.lsp4j.RenameParams;
-import org.eclipse.lsp4j.ResourceOperation;
-import org.eclipse.lsp4j.TextDocumentEdit;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
-import org.eclipse.lsp4j.WorkspaceEdit;
-import org.eclipse.lsp4j.jsonrpc.messages.Either;
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest;
 import org.eclipse.lsp4j.services.LanguageServer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The language server with the request that only XINI has, and the plugin's own questions to it.
+ * The language server with the requests that only XINI has.
  *
  * <p>The platform speaks to a language server through LSP4J and creates the connection from this interface. It is the
  * only type of the plugin that names LSP4J, which the platform may replace one day:
@@ -70,6 +61,26 @@ public interface XiniOverridesServer extends LanguageServer {
     CompletableFuture<Answer> keyOverrides(@NotNull Params params);
 
     /**
+     * Asks for the declaration and the uses of a name.
+     *
+     * @param params the place of the name
+     * @return the places, {@code null} for a document that the server does not know
+     */
+    @JsonRequest("xini/uses")
+    @NotNull
+    CompletableFuture<@Nullable List<@Nullable Location>> usesOfName(@NotNull NameParams params);
+
+    /**
+     * Asks which files a rename would change. Nothing is changed.
+     *
+     * @param params the place of the name and the new name
+     * @return the addresses of the files, {@code null} when the rename is refused
+     */
+    @JsonRequest("xini/renameFiles")
+    @NotNull
+    CompletableFuture<@Nullable List<String>> filesOfRename(@NotNull NameParams params);
+
+    /**
      * Asks a running server once and waits for its answer. Needs a background thread without read access.
      *
      * @param client client of the server
@@ -99,19 +110,19 @@ public interface XiniOverridesServer extends LanguageServer {
     @Nullable
     static List<Use> uses(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
                           final int character) {
-        final ReferenceParams params = new ReferenceParams(client.getDocumentIdentifier(file),
-                new org.eclipse.lsp4j.Position(line, character), new ReferenceContext(true));
-        final List<? extends org.eclipse.lsp4j.Location> places = client.sendRequestSync(SEARCH_MILLIS,
-                server -> server.getTextDocumentService().references(params));
+        final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, null);
+        final List<@Nullable Location> places = client.sendRequestSync(SEARCH_MILLIS,
+                server -> ((XiniOverridesServer) server).usesOfName(params));
         if (places == null) {
             return null;
         }
         final List<Use> uses = new ArrayList<>();
-        for (final org.eclipse.lsp4j.Location place : places) {
-            final org.eclipse.lsp4j.Position start = place.getRange().getStart();
-            final org.eclipse.lsp4j.Position end = place.getRange().getEnd();
-            uses.add(new Use(place.getUri(), start.getLine(), start.getCharacter(), end.getLine(),
-                    end.getCharacter()));
+        for (final Location place : places) {
+            if (place != null && place.uri != null && Answer.isRange(place.range)) {
+                final Position start = place.range.start;
+                final Position end = place.range.end;
+                uses.add(new Use(place.uri, start.line, start.character, end.line, end.character));
+            }
         }
         return uses;
     }
@@ -131,25 +142,10 @@ public interface XiniOverridesServer extends LanguageServer {
     @Nullable
     static List<String> renamed(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
                                 final int character, @NotNull final String name) {
-        final RenameParams params = new RenameParams(client.getDocumentIdentifier(file),
-                new org.eclipse.lsp4j.Position(line, character), name);
-        final WorkspaceEdit edit = client.sendRequestSync(SEARCH_MILLIS,
-                server -> server.getTextDocumentService().rename(params));
-        if (edit == null) {
-            return null;
-        }
-        final Set<String> addresses = new LinkedHashSet<>();
-        if (edit.getChanges() != null) {
-            addresses.addAll(edit.getChanges().keySet());
-        }
-        if (edit.getDocumentChanges() != null) {
-            for (final Either<TextDocumentEdit, ResourceOperation> change : edit.getDocumentChanges()) {
-                if (change.isLeft()) {
-                    addresses.add(change.getLeft().getTextDocument().getUri());
-                }
-            }
-        }
-        return List.copyOf(addresses);
+        final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, name);
+        final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS,
+                server -> ((XiniOverridesServer) server).filesOfRename(params));
+        return addresses == null ? null : List.copyOf(addresses);
     }
 
     /**
@@ -188,6 +184,50 @@ public interface XiniOverridesServer extends LanguageServer {
          */
         Params(@NotNull final TextDocumentIdentifier textDocument) {
             this.textDocument = textDocument;
+        }
+    }
+
+    /**
+     * Parameters of the requests about a name. The fields are written as JSON under their names.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class NameParams {
+
+        /**
+         * The document.
+         */
+        @NotNull
+        final TextDocumentIdentifier textDocument;
+
+        /**
+         * The place of the name.
+         */
+        @NotNull
+        final Position position;
+
+        /**
+         * The new name, or {@code null} when the request takes none.
+         */
+        @Nullable
+        final String newName;
+
+        /**
+         * Creates the parameters.
+         *
+         * @param textDocument the document
+         * @param line line of the name, counted from 0
+         * @param character character in the line, counted from 0
+         * @param newName the new name, or {@code null} when the request takes none
+         */
+        NameParams(@NotNull final TextDocumentIdentifier textDocument, final int line, final int character,
+                   @Nullable final String newName) {
+            this.textDocument = textDocument;
+            this.position = new Position();
+            this.position.line = line;
+            this.position.character = character;
+            this.newName = newName;
         }
     }
 
