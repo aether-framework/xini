@@ -356,7 +356,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         final int opener = this.parser().currentIndex();
         final int closer = this.context.closer(opener);
         if (this.context.kind() != XiniKind.L_BRACE || closer < 0) {
-            this.context.expected("a block", null);
+            this.expectedBody("a block");
             return this.complete(this.open(), XiniKind.ERROR);
         }
         final Marker block = this.open();
@@ -372,6 +372,15 @@ final class BlockRules extends ParserBase<XiniKind> {
         this.context.chain(savedChain);
         this.context.close(previousBound, opener);
         return this.complete(block, XiniKind.BLOCK_EXPR);
+    }
+
+    /**
+     * Reports that a block is missing or lacks its opening brace.
+     *
+     * @param expected fixed grammar phrase
+     */
+    private void expectedBody(@NotNull final String expected) {
+        this.context.expectedBody(expected, ScriptContext.LINE_END, null, this.context.atBound() ? "{ }" : null);
     }
 
     /**
@@ -641,7 +650,7 @@ final class BlockRules extends ParserBase<XiniKind> {
                     && this.context.closer(this.parser().currentIndex()) >= 0) {
                 this.block();
             } else {
-                this.context.expected("`if` or a block", null);
+                this.expectedBody("`if` or a block");
                 this.complete(this.open(), XiniKind.ERROR);
             }
             this.complete(arm, XiniKind.ELSE_ARM);
@@ -686,7 +695,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         this.expressions.expressionNoStruct();
         if (this.context.kind() != XiniKind.L_BRACE
                 || this.context.closer(this.parser().currentIndex()) < 0) {
-            this.context.expected("`{`", null);
+            this.expectedBody("`{`");
             this.complete(this.open(), XiniKind.ERROR);
             return this.complete(match, XiniKind.MATCH_EXPR);
         }
@@ -830,7 +839,11 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.block();
             return;
         }
-        this.expectedBehind(condition, "a block");
+        if (this.assignsInCondition(condition)) {
+            this.expectedBehind(condition, "a block");
+        } else {
+            this.expectedBody("a block");
+        }
         this.complete(this.open(), XiniKind.ERROR);
     }
 

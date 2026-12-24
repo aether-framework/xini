@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.message.MessageTemplate;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.kind.KindSet;
@@ -49,6 +51,17 @@ import java.util.Objects;
  * @since 0.1.0
  */
 final class ScriptContext {
+
+    /**
+     * Place of something that is missing behind the last token of a line.
+     */
+    static final String LINE_END = "at the end of the line";
+
+    /**
+     * Message of something that is missing at the end of a line.
+     */
+    @NotNull
+    private static final MessageTemplate MISSING = MessageTemplate.of("missing {expected} {place}");
 
     /**
      * Maximum number of expression or pattern levels without a matched bracket between returns.
@@ -645,10 +658,34 @@ final class ScriptContext {
         this.requireActive();
         final int before = this.startsLine() ? this.before() : -1;
         if (before >= 0 && !BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
-            this.missing(before, this.parser.currentIndex(), expected, help, fix);
+            this.missing(before, this.parser.currentIndex(), expected, LINE_END, help, fix);
         } else {
             this.unexpected(expected, help, fix);
         }
+    }
+
+    /**
+     * Reports a body that is missing or lacks its opening brace.
+     *
+     * @param expected fixed grammar phrase for a body that is missing in the middle of a line
+     * @param place where the brace is missing when the line ends there, for example {@link #LINE_END}
+     * @param help optional repair guidance
+     * @param body the smallest body, or {@code null} when the current token looks like the inside of the body
+     * @throws NullPointerException if a required argument is {@code null}
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    void expectedBody(@NotNull final String expected, @NotNull final String place, @Nullable final String help,
+                      @Nullable final String body) {
+        final int before = this.startsLine() ? this.before() : -1;
+        if (before < 0 || BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
+            this.unexpected(expected, help, null);
+            return;
+        }
+        final Span last = this.line.span(before);
+        this.missing(before, this.parser.currentIndex(), "`{`", place, help, body == null
+                ? TextFixes.likely("Add the missing `{`", TextEdit.insert(last.unit(), last.end(), " {"))
+                : TextFixes.likely("Add a body", TextEdit.insert(last.unit(), last.end(), " " + body)));
     }
 
     /**
@@ -692,8 +729,7 @@ final class ScriptContext {
     void unexpected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
         final boolean ended = this.atBound();
         this.reportExpected(expected, ended ? "the end of the script" : this.kind().kind().display(),
-                ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix,
-                null);
+                ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix);
     }
 
     /**
@@ -702,12 +738,14 @@ final class ScriptContext {
      * @param before raw index of that token
      * @param index raw index of the token at which it was noticed
      * @param expected fixed grammar phrase
+     * @param place where it is missing
      * @param help optional fixed help phrase
      * @param fix optional fix
      */
     private void missing(final int before,
                          final int index,
                          @NotNull final String expected,
+                         @NotNull final String place,
                          @Nullable final String help,
                          @Nullable final Suggestion fix) {
         final TokenInput tokens = this.parser.tokens();
@@ -715,8 +753,9 @@ final class ScriptContext {
         final CharSequence text = tokens.text(before);
         // an empty place would show nothing in an editor, so the last character stands for it
         final int width = text.length() > 1 && Character.isLowSurrogate(text.charAt(text.length() - 1)) ? 2 : 1;
-        this.reportExpected(expected, "the end of the line", Span.of(tokens.unitId(before), end - width, end), help,
-                fix, MissingPieces.noticedBehind((index >= this.bound ? end : tokens.start(index)) - end + width));
+        this.report(MISSING.bind(Arg.text("expected", expected), Arg.text("place", place)),
+                Span.of(tokens.unitId(before), end - width, end), help, fix,
+                MissingPieces.noticedBehind((index >= this.bound ? end : tokens.start(index)) - end + width));
     }
 
     /**
@@ -734,10 +773,10 @@ final class ScriptContext {
         final int before = this.startsLine(index) ? this.before(index) : -1;
         final TokenInput tokens = this.parser.tokens();
         if (before >= 0) {
-            this.missing(before, index, closerOf(kind), help, null);
+            this.missing(before, index, closerOf(kind), LINE_END, help, null);
         } else if (index < tokens.size()) {
             this.reportExpected(closerOf(kind), this.line.kindAt(index).kind().display(), this.line.span(index), help,
-                    null, null);
+                    null);
         }
     }
 
@@ -813,31 +852,43 @@ final class ScriptContext {
     }
 
     /**
-     * Reports one missing or wrong piece of syntax.
+     * Reports a wrong piece of syntax.
      *
      * @param expected fixed grammar phrase
      * @param found what stands there instead
      * @param place marked text
      * @param help optional fixed help phrase
      * @param fix optional fix
-     * @param noticed payload that says where it was noticed, or {@code null} when that is the marked text
-     * @throws NullPointerException if a required argument is {@code null}
      */
-    @SuppressWarnings("CheckReturnValue")
     private void reportExpected(@NotNull final String expected,
                                 @NotNull final String found,
                                 @NotNull final Span place,
                                 @Nullable final String help,
-                                @Nullable final Suggestion fix,
-                                @Nullable final String noticed) {
-        Objects.requireNonNull(expected, "expected");
+                                @Nullable final Suggestion fix) {
+        this.report(XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
+                Arg.text("expected", expected), Arg.text("found", found)), place, help, fix, null);
+    }
+
+    /**
+     * Reports one missing or wrong piece of syntax.
+     *
+     * @param message what is wrong
+     * @param place marked text
+     * @param help optional fixed help phrase
+     * @param fix optional fix
+     * @param noticed payload that says where it was noticed, or {@code null} when that is the marked text
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void report(@NotNull final Message message,
+                        @NotNull final Span place,
+                        @Nullable final String help,
+                        @Nullable final Suggestion fix,
+                        @Nullable final String noticed) {
         this.requireActive();
         if (this.flagged() || this.line.truncatedAtBoundary()) {
             return;
         }
-        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX,
-                        XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
-                                Arg.text("expected", expected), Arg.text("found", found)))
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX, message)
                 .payload(noticed)
                 .label(Label.primary(place));
         if (help != null) {

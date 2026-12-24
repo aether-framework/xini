@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.syntax.parse;
 
 import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,22 +49,22 @@ final class MissingPunctuationTest {
      */
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '~', textBlock = """
-            script {|const S: int = 1^|type Z = string;|}                       ~ expected `;`
-            script {|const S: int = 1^ // one|// two||type Z = string;|}        ~ expected `;`
-            script {|const S: int = 1^|const T: int = 2^|type Z = string^|}     ~ expected `;`
-            script {|use a.b::C^|const T: int = 2;|}                            ~ expected `;`
-            script {|fn f() -> int = 5^|fn g() -> int = 6;|}                    ~ expected `;`
-            script {|fn f() -> int {|let a = 1^|let b = 2^|a + b|}|}            ~ expected `;`
-            script {|fn f() -> int {|  let mut a = 1;|  a = 2^|  a += 3^|  a|}|}     ~ expected `;`
-            script {|fn f(test: int)^||fn g() -> int = 6;|}                     ~ expected a block or `=`
-            script {|fn f(test: int) -> int^|fn g() -> int = 6;|}               ~ expected a block or `=`
-            script {|enum E^|fn g() -> int = 6;|}                               ~ expected `{`
-            script {|struct P^|fn g() -> int = 6;|}                             ~ expected `{`
-            script {|impl E^|fn g() -> int = 6;|}                               ~ expected `{`
-            script {|fn f(x: int) -> int {|match x^|}|}                         ~ expected `{`
-            script {|fn f(x: int) -> int {|if x > 1^|x|}|}                      ~ expected a block
-            script {|fn f(x: int) -> int {|for i in 1..3^|x|}|}                 ~ expected a block
-            script {|fn f(x: int) -> int {|while x > 3^|x|}|}                   ~ expected a block
+            script {|const S: int = 1^|type Z = string;|}                       ~ missing `;` at the end of the line
+            script {|const S: int = 1^ // one|// two||type Z = string;|}        ~ missing `;` at the end of the line
+            script {|const S: int = 1^|const T: int = 2^|type Z = string^|}     ~ missing `;` at the end of the line
+            script {|use a.b::C^|const T: int = 2;|}                            ~ missing `;` at the end of the line
+            script {|fn f() -> int = 5^|fn g() -> int = 6;|}                    ~ missing `;` at the end of the line
+            script {|fn f() -> int {|let a = 1^|let b = 2^|a + b|}|}            ~ missing `;` at the end of the line
+            script {|fn f() -> int {|  let mut a = 1;|  a = 2^|  a += 3^|  a|}|}   ~ missing `;` at the end of the line
+            script {|fn f(test: int)^||fn g() -> int = 6;|}                     ~ missing `{` after the function header
+            script {|fn f(test: int) -> int^|fn g() -> int = 6;|}               ~ missing `{` after the function header
+            script {|enum E^|fn g() -> int = 6;|}                               ~ missing `{` at the end of the line
+            script {|struct P^|fn g() -> int = 6;|}                             ~ missing `{` at the end of the line
+            script {|impl E^|fn g() -> int = 6;|}                               ~ missing `{` at the end of the line
+            script {|fn f(x: int) -> int {|match x^|}|}                         ~ missing `{` at the end of the line
+            script {|fn f(x: int) -> int {|if x > 1^|x|}|}                      ~ missing `{` at the end of the line
+            script {|fn f(x: int) -> int {|for i in 1..3^|x|}|}                 ~ missing `{` at the end of the line
+            script {|fn f(x: int) -> int {|while x > 3^|x|}|}                   ~ missing `{` at the end of the line
             """)
     @DisplayName("the mark stands on the last character before the missing token")
     void marksTheEndOfTheUnfinishedLine(@NotNull final String source, @NotNull final String message) {
@@ -80,7 +81,7 @@ final class MissingPunctuationTest {
 
             assertThat(parsed.diagnostics()).containsExactlyElementsOf(places);
             assertThat(parsed.reported()).extracting(found -> found.message().toPlainString())
-                    .allSatisfy(text -> assertThat(text).isEqualTo(message + ", found the end of the line"));
+                    .allSatisfy(text -> assertThat(text).isEqualTo(message));
         }
     }
 
@@ -125,6 +126,41 @@ final class MissingPunctuationTest {
         assertThat(found).isNotEmpty();
         assertThat(found.getFirst()).isEqualTo(sure ? Applicability.MACHINE_APPLICABLE
                 : Applicability.MAYBE_INCORRECT);
+    }
+
+    /**
+     * Checks which change is offered for a missing body, and that no change is offered in the middle of a line.
+     *
+     * @param source source in which one body is missing
+     * @param title title of the change
+     * @param line changed line
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', textBlock = """
+            script {|fn f(a: int) // one||fn g() -> int = 6;|}   ~ Add a body           ~ fn f(a: int) { } // one
+            script {|fn f() -> int|fn g() -> int = 6;|}          ~ Add a body           ~ fn f() -> int { todo() }
+            script {|fn f() -> int|}                             ~ Add a body           ~ fn f() -> int { todo() }
+            script {|fn f() -> int|5|}                           ~ Add the missing `{`  ~ fn f() -> int {
+            script {|enum E|fn g() -> int = 6;|}                 ~ Add a body           ~ enum E { }
+            script {|struct P|a: int|}                           ~ Add the missing `{`  ~ struct P {
+            script {|impl E|enum E { A }|}                       ~ Add a body           ~ impl E { }
+            script {|impl E|fn f(self) -> int = 1;|}             ~ Add the missing `{`  ~ impl E {
+            script {|fn f(x: int) {|if x > 1|}|}                 ~ Add a body           ~ if x > 1 { }
+            script {|fn f(x: int) {|while x > 1|f(x);|}|}        ~ Add the missing `{`  ~ while x > 1 {
+            script {|fn f(x: int) -> int {|match x|1 => 2|}|}    ~ Add the missing `{`  ~ match x {
+            """)
+    @DisplayName("a missing body is offered as a body or as its opening bracket")
+    void suggestsTheBody(@NotNull final String source, @NotNull final String title, @NotNull final String line) {
+        final String text = source.replace('|', '\n');
+        final List<Suggestion> found = ScriptParseSupport.parse(text).reported().getFirst().suggestions();
+
+        assertThat(found).extracting(change -> change.message().toPlainString()).containsExactly(title);
+        assertThat(found).extracting(Suggestion::applicability).containsExactly(Applicability.MAYBE_INCORRECT);
+        final TextEdit edit = found.getFirst().edits().getFirst();
+        assertThat((text.substring(0, edit.span().start()) + edit.replacement() + text.substring(edit.span().end()))
+                .lines()).contains(line);
+        assertThat(ScriptParseSupport.parse(text.replace("\n", " ")).reported())
+                .allSatisfy(diagnostic -> assertThat(diagnostic.suggestions()).isEmpty());
     }
 
     /**

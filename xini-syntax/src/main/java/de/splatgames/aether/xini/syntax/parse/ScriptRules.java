@@ -52,6 +52,11 @@ final class ScriptRules extends ParserBase<XiniKind> {
     private static final int GENERIC_SCAN_LIMIT = 64;
 
     /**
+     * Place of a body that a function lacks.
+     */
+    private static final String FUNCTION_HEADER = "after the function header";
+
+    /**
      * Shared bounded script-region state.
      */
     @NotNull
@@ -113,7 +118,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.consumeErrorToken();
             }
             this.parameterList(false);
-            if (this.context.kind() == XiniKind.ARROW) {
+            final boolean result = this.context.kind() == XiniKind.ARROW;
+            if (result) {
                 this.bump();
                 this.types.type();
             }
@@ -138,7 +144,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
             } else if (this.context.kind() == XiniKind.L_BRACE) {
                 this.context.skipTo(Integer.MAX_VALUE);
             } else {
-                this.context.expected("`=`, `->` or a block", null);
+                this.context.expectedBody("`=`, `->` or a block", FUNCTION_HEADER, null,
+                        this.context.atBound() ? result ? "{ todo() }" : "{ }" : null);
             }
             this.trailing("the end of the function");
         } finally {
@@ -487,7 +494,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.typeParameters();
         }
         this.parameterList(method);
-        if (this.context.kind() == XiniKind.ARROW) {
+        final boolean result = this.context.kind() == XiniKind.ARROW;
+        if (result) {
             this.bump();
             this.types.type();
         }
@@ -510,8 +518,9 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.expressions.expression();
                 this.itemSemicolon();
             } else {
-                this.context.expected(this.context.library() ? "a block, `=` or `;`" : "a block or `=`",
-                        this.noBody(name, null));
+                this.context.expectedBody(this.context.library() ? "a block, `=` or `;`" : "a block or `=`",
+                        FUNCTION_HEADER, this.noBody(name, null),
+                        this.smallestBody(false, result ? "{ todo() }" : "{ }"));
             }
         } finally {
             this.blocks.restoreContext(saved);
@@ -535,7 +544,9 @@ final class ScriptRules extends ParserBase<XiniKind> {
         }
         if (this.context.kind() != XiniKind.L_BRACE
                 || this.context.closer(this.parser().currentIndex()) < 0) {
-            this.context.expected("`{`", this.noBody(name, "tuple structs are not supported; declare named fields"));
+            this.context.expectedBody("`{`", ScriptContext.LINE_END,
+                    this.noBody(name, "tuple structs are not supported; declare named fields"),
+                    this.smallestBody(false, "{ }"));
             this.skipItem();
             return this.complete(declaration, XiniKind.STRUCT_DECL);
         }
@@ -559,7 +570,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
         }
         if (this.context.kind() != XiniKind.L_BRACE
                 || this.context.closer(this.parser().currentIndex()) < 0) {
-            this.context.expected("`{`", this.noBody(name, null));
+            this.context.expectedBody("`{`", ScriptContext.LINE_END, this.noBody(name, null),
+                    this.smallestBody(false, "{ }"));
             this.skipItem();
             return this.complete(declaration, XiniKind.ENUM_DECL);
         }
@@ -680,7 +692,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
         }
         if (this.context.kind() != XiniKind.L_BRACE
                 || this.context.closer(this.parser().currentIndex()) < 0) {
-            this.context.expected("`{`", null);
+            this.context.expectedBody("`{`", ScriptContext.LINE_END, null, this.smallestBody(true, "{ }"));
             this.skipItem();
             return this.complete(declaration, XiniKind.IMPL_DECL);
         }
@@ -1419,6 +1431,20 @@ final class ScriptRules extends ParserBase<XiniKind> {
             return otherwise;
         }
         return "`" + this.parser().tokens().text(name) + "` has no body";
+    }
+
+    /**
+     * Decides whether a declaration without an opening brace lacks its whole body.
+     *
+     * @param methods whether the body holds methods, so that a function belongs to it
+     * @param body smallest body of the declaration
+     * @return the body when the next declaration or the end follows, {@code null} when the inside of the body follows
+     * @since 0.2.0
+     */
+    @Nullable
+    private String smallestBody(final boolean methods, @NotNull final String body) {
+        final XiniKind kind = this.context.kind();
+        return this.context.atBound() || startsItemKind(kind) && !(methods && kind == XiniKind.FN) ? body : null;
     }
 
     /**
