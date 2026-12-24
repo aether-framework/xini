@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script {
+    <|>unit Health { hp = 1 }
+    fn q() -> int = 1;
+}
+a = ${ q() }

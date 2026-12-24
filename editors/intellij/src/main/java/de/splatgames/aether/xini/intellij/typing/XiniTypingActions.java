@@ -33,7 +33,7 @@ import org.jetbrains.annotations.NotNull;
  * moving them would change what the file means.
  *
  * <p>The platform asks for this when a curly or round bracket is the first text of its line. Its own way builds the
- * tree of the file first and needs a formatter in the IDE, which XINI has in the language server.
+ * tree of the file first and needs a formatter in the IDE, while the one of XINI is in the language server.
  *
  * @author Erik Pförtner
  * @since 0.2.0

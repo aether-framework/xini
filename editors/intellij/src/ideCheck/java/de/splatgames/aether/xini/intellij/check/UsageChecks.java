@@ -79,7 +79,7 @@ final class UsageChecks {
      * A file with one declaration of each kind; the number behind {@code @} is how often the name before it is used.
      */
     @NotNull
-    private static final String KINDS = "#xini 1.1\n#scripts allow\n#define FAST\n#if FAST\nquick = 1\n#endif\n"
+    private static final String KINDS = "#xini 1.1\n#scripts allow\n#define FAST@1\n#if FAST\nquick = 1\n#endif\n"
             + "unit Weight@1 { g@1 = 1, kg@1 = 1000g }\n"
             + "script {\n    const LIMIT@2: int = 5;\n    type Name@1 = string;\n"
             + "    enum Mode@4 { Fast@1, Slow@1 }\n    struct Point@2 { x@3: int }\n"

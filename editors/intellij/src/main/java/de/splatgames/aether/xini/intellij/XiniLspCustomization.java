@@ -37,7 +37,8 @@ import org.jetbrains.annotations.NotNull;
  * them in the tree. The links of the server are off too, because <em>Go to definition</em> opens the same files and the
  * platform can lose colours when links are drawn as well.
  *
- * <p>Every other customizer - diagnostics, hover, navigation, formatting and the rest - stays the platform default. The
+ * <p>Every other customizer - diagnostics, hover, navigation and the rest - stays the platform default. Formatting does
+ * too, but the platform never gets to it: {@code XiniFormattingService} stands in front. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
  *
  * <p>The support instances are created with the customization and returned on every call; they hold no state and

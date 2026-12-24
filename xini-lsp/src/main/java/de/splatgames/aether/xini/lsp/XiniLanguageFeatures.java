@@ -20,7 +20,7 @@ import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.ModeTable;
-import de.splatgames.aether.xini.lsp.analysis.UnusedNameActions;
+import de.splatgames.aether.xini.lsp.analysis.XiniCodeActions;
 import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.analysis.XiniQuickFixes;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.lsp.completion.XiniSignatureHelp;
 import de.splatgames.aether.xini.lsp.hint.XiniInlayHints;
 import de.splatgames.aether.xini.lsp.internal.XiniFolding;
 import de.splatgames.aether.xini.lsp.internal.XiniSyntaxProvider;
+import de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts;
 import de.splatgames.aether.xini.lsp.navigation.XiniDefinition;
 import de.splatgames.aether.xini.lsp.navigation.XiniDocumentHighlights;
 import de.splatgames.aether.xini.lsp.navigation.XiniFormatting;
@@ -191,10 +192,14 @@ public final class XiniLanguageFeatures {
     @Contract("_ -> new")
     public static LanguageFeatures.Builder builder(@NotNull final XiniParseOptions options) {
         final XiniParseOptions checked = Objects.requireNonNull(options, "options");
+        final ClosedIncludingTexts including = new ClosedIncludingTexts();
         return LanguageFeatures.builder(LANGUAGE_ID)
                 .fileExtensions("ini", "xini")
                 .syntax(new XiniSyntaxProvider(checked, false))
-                .diagnostics(XiniDiagnostics.INSTANCE)
+                .diagnostics((context, diagnostics) -> {
+                    including.observe(context);
+                    XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
+                })
                 .restartableLexer(XiniLexer.xini().lexer(), XiniKind.VOCABULARY, relexOptions(checked))
                 .folding(XiniFolding.INSTANCE)
                 .symbols(XiniInactiveOutline.INSTANCE)
@@ -209,7 +214,8 @@ public final class XiniLanguageFeatures {
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
                 .quickFixes(XiniQuickFixes.INSTANCE)
-                .codeActions(UnusedNameActions.INSTANCE, Set.of(CodeActionKind.QUICK_FIX))
+                .codeActions(new XiniCodeActions(including, System::nanoTime),
+                        Set.of(CodeActionKind.QUICK_FIX))
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }

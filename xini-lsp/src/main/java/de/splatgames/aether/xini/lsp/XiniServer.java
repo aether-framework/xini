@@ -157,6 +157,7 @@ public final class XiniServer {
                         NameUsesCodec.ANSWER, NameRequests::uses)
                 .request(NameRequests.RENAME_FILES, LspRenameParams.CODEC, JsonCodecs.listOf(JsonCodecs.STRING),
                         NameRequests::renameFiles)
+                .request(FormatRequest.METHOD, FormatRequest.PARAMS, FormatRequest.ANSWER, FormatRequest::format)
                 .capabilities(KeyOverridesRequest::announce);
     }
 

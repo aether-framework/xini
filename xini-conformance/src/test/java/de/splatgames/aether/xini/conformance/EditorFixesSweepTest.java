@@ -126,6 +126,9 @@ final class EditorFixesSweepTest {
             "script {\n    struct Box { w: int }\n\n    // keep two\n\n"
                     + "    impl Box { fn half(self) -> int = self.w / 2; }\n}\n",
             "script {\n    const ONE: int = 1;\n    fn two() -> int = ONE; // keep two\n    type Text = string;\n}\n",
+            "script {\n    /// About it.\n    unit Health { hp = 1 }\n    // keep two\n"
+                    + "    const FULL: Health = 1hp;\n}\n",
+            "script { unit Health { hp = 1 } }\n", "script { const N: string = 1; fn q() -> int = TOP; }\n",
             "script { fn q() { 1 } }\n", "script { fn q() -> { 1 } }\n", "script { pub fn q() -> int = 1; }\n",
             "script {\n#if DEBUG == 1\n    fn q() -> int = 1;\n#endif\n}\n", "script {\n# keep two\n}\n");
 
@@ -166,7 +169,30 @@ final class EditorFixesSweepTest {
             "a: int = ${ match None { x => { let n: int? = x; 1 } } }",
             "a: int = ${ let n = match 1 { _ => 2 }.to_string(); 1 }",
             "a: int = ${ let mut /* keep three */ n = min(1, 2); 1 }",
-            "a: int = ${ let n = { \"b\" = 1, \"b\" = 2 }; 1 }", "a: int = ${ let m = 1; let n = [m, -2]; m }");
+            "a: int = ${ let n = { \"b\" = 1, \"b\" = 2 }; 1 }", "a: int = ${ let m = 1; let n = [m, -2]; m }",
+            "n: int = 3\na: int = ${ cost(self.n, LIMIT) }", "a = ${ cost(1); 2 }", "a: int = ${ LIMITS + 1 }",
+            "a: string = ${ let n = 1; greeting }", "fn b(z: Zone?) -> int = 1", "a: Speed = Fast", "w: Speed = Fast",
+            "w: int",
+            "a: duration = ${ 5sec }", "a: int = ${ root.rate() }", "a: int = ${ root.rate(1, 2) }",
+            "a: int = ${ root.rate(1, /* keep three */ 2) }", "a = ${ let n: int = \"x\"; n }",
+            "fn b() -> int = \"x\"", "a: int = ${ \"x\" }", "a: int = \"x\"",
+            "a: int = ${ match 1 { 1 => 2, _ => 3, 4 => 5 } }", "a = 1\na = 2", "a = 1\n; keep three\na = ${ 2 }",
+            "size = 1\nsize = 2", "m: Map<string, int> = { b = 1, b = 2 }",
+            "deprecated(\"use `port`\") old = 2\na = ${ self.old }", "a = ${ let n = 1; m = n; 2 }",
+            "secret k = 1\nk = 2", "k = 1\nsecret k = 2", "k = 5\nk: duration = 5s", "secret k = 1\nsecret k = 2",
+            "a = ${ match 1 { 1 => 2, 1 => 3, _ => 4 } }", "a = ${ match 1 { gone::X => 2, _ => 3, 4 => 5 } }",
+            "fn b(z: String?) -> int = 1", "fn b(z: T?) -> int = 1", "a: int = ${ check(LIMITS, 5); 1 }",
+            "q: double = 1.5\na: decimal = ${ self.q }",
+            "deprecated(\"not `port`\") old = 2\na = ${ self.old }",
+            "fn b() { asdasd }", "fn b() -> int = asdasd\na: int = ${ root.b() }", "a = ${ asdasd; 1 }",
+            "a = ${ let q = ASDASD; 1 }", "a: int = ${ n = 2; n = 3; n }", "a: int = ${ n += 2; n }",
+            "a = ${ if asdasd { 1 } else { 2 } }", "a: int = ${ let m = Asdasd::Slow; 1 }",
+            "a: int = ${ let m = Mode::Slower; 1 }", "a: int = ${ Box { w: 1 }.h }",
+            "a: int = ${ Box { w: 1 }.h(2, 3) }",
+            "a: int = ${ for x in asdasd { let n = x; } 1 }", "a: string = ${ \"x ${ asdasd } y\" }",
+            "script { enum Kind { Old } struct Bag { w: int } }\na: int = ${ let k = Kind::New; 1 }\n"
+                    + "b: int = ${ Bag { w: 1 }.h }\nc: int = ${ Bag { w: 1 }.half(2) }",
+            "a: int? = ${ null }", "script { const F: Vigour = 1vp; }");
 
     /**
      * Where the line stands.
@@ -219,7 +245,13 @@ final class EditorFixesSweepTest {
         }
         assertThat(failures.stream().limit(12)).as("%s failures", failures.size()).isEmpty();
         assertThat(applied).isGreaterThanOrEqualTo(MINIMUM_FIXES);
-        assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS);
+        assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS).contains("Create function ",
+                "Create constant ", "Create local variable ", "Create parameter ", "Create key ", "Create struct ",
+                "Create enum ", "Create type alias ", "Create quantity type ", "Create variant ", "Create field ",
+                "Create method ", "Change to ",
+                "Move the unit out of the script", "Add the missing argument as ", "Remove the last argument",
+                "Change the type to ", "Remove the arm that never runs", "Remove the second ",
+                "Allow no value with ");
     }
 
     /**
@@ -247,7 +279,7 @@ final class EditorFixesSweepTest {
                 if (!action.title().endsWith("`_unused`") && !action.title().endsWith(" `unused`")) {
                     Shown.open(server, "n" + first + "-" + fixes.size(), action.changed(), file.getValue());
                     fixes.put(action, before);
-                    kinds.add(action.title().split("`")[0]);
+                    kinds.add(action.title().split("[`']")[0]);
                 }
             }
             index++;
@@ -282,8 +314,9 @@ final class EditorFixesSweepTest {
                     .isLessThan(count(before.own(), repaired));
         }
         if (action.title().startsWith("Remove the ") || action.title().startsWith("Remove only ")) {
-            assertThat(after.own().stream().filter(message -> count(after.own(), message)
-                    > count(before.own(), message))).as("new messages").isEmpty();
+            // what only the removed text used is unused now
+            assertThat(after.own().stream().filter(message -> !message.code().equals("XINI2801")
+                    && count(after.own(), message) > count(before.own(), message))).as("new messages").isEmpty();
             if (!before.results().isEmpty()) {
                 // without the error in a removed function the file loads for the first time
                 assertThat(after.results()).as("what the scripts give").isEqualTo(before.results());
@@ -291,6 +324,13 @@ final class EditorFixesSweepTest {
             assertThat(after.actions().stream().filter(one -> one.title().equals(action.title())).count())
                     .as("the same fixes behind the change").isLessThan(before.actions().stream()
                             .filter(one -> one.title().equals(action.title())).count());
+        }
+        if (action.title().startsWith("Remove the second ")) {
+            assertThat(lost(before.text(), action.changed())).as("lost modifiers and types").isEmpty();
+        }
+        if (action.title().matches("Create (?:constant|key|function|method) .*")) {
+            assertThat(action.changed().split("todo\\(\\)", -1).length).as("an invented value")
+                    .isGreaterThan(before.text().split("todo\\(\\)", -1).length);
         }
         // a line without `=` is a key only now, which can be there twice
         assertThat(added(before.own(), after.own()).stream().filter(message -> !(message.code().equals("XINI1201")
@@ -322,6 +362,43 @@ final class EditorFixesSweepTest {
             assertThat(action.changed().contains(note)).as("the comment `%s`", note).isEqualTo(
                     before.text().contains(note) && !isGone);
         }
+    }
+
+    /**
+     * Collects what stands in front of the values.
+     *
+     * @param text the file
+     * @return the names with their modifiers and types, each once
+     */
+    @NotNull
+    private static Set<String> headers(@NotNull final String text) {
+        return text.lines().filter(line -> line.contains("="))
+                .map(line -> line.substring(0, line.indexOf('=')).strip()).collect(Collectors.toSet());
+    }
+
+    /**
+     * Finds the names that a change leaves with fewer modifiers or without their type.
+     *
+     * @param before the file before the change
+     * @param after the changed file
+     * @return what stood in front of the values and has no line left that says as much
+     */
+    @NotNull
+    private static List<String> lost(@NotNull final String before, @NotNull final String after) {
+        final List<Set<String>> left = headers(after).stream().map(EditorFixesSweepTest::words).toList();
+        return headers(before).stream()
+                .filter(header -> left.stream().noneMatch(words -> words.containsAll(words(header)))).toList();
+    }
+
+    /**
+     * Reads the words of what stands in front of a value.
+     *
+     * @param header the name with its modifiers and its type
+     * @return the words, each once
+     */
+    @NotNull
+    private static Set<String> words(@NotNull final String header) {
+        return Set.copyOf(List.of(header.replace(':', ' ').strip().split("\\s+")));
     }
 
     /**
