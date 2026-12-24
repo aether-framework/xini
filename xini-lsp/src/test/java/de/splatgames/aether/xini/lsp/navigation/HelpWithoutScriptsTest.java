@@ -278,6 +278,8 @@ class HelpWithoutScriptsTest {
             found = files.filter(file -> file.toString().endsWith(".xini") && Files.isRegularFile(file)).sorted()
                     .map(HelpWithoutScriptsTest::read)
                     .filter(text -> text.contains(ALLOW) && !text.contains("#include") && text.length() < 1_500)
+                    // a line in a branch that is switched off requests nothing, and is shown as switched off itself
+                    .filter(text -> !text.contains("#if false\n" + ALLOW))
                     .toList();
         } catch (final IOException failed) {
             throw new UncheckedIOException(failed);
