@@ -191,6 +191,23 @@ public final class XiniLanguageFeatures {
     @NotNull
     @Contract("_ -> new")
     public static LanguageFeatures.Builder builder(@NotNull final XiniParseOptions options) {
+        return builder(options, XiniDiagnostics.INSTANCE);
+    }
+
+    /**
+     * Starts a fresh registration builder with all editor features installed and a given check of the documents.
+     *
+     * @param options profile, script structure and syntax limits used by document parsing
+     * @param check finds the mistakes of a document
+     * @return a new mutable language-features builder
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract("_, _ -> new")
+    static LanguageFeatures.Builder builder(@NotNull final XiniParseOptions options,
+                                            @NotNull final XiniDiagnostics check) {
+        Objects.requireNonNull(check, "check");
         final XiniParseOptions checked = Objects.requireNonNull(options, "options");
         final ClosedIncludingTexts including = new ClosedIncludingTexts();
         return LanguageFeatures.builder(LANGUAGE_ID)
@@ -198,7 +215,7 @@ public final class XiniLanguageFeatures {
                 .syntax(new XiniSyntaxProvider(checked, false))
                 .diagnostics((context, diagnostics) -> {
                     including.observe(context);
-                    XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
+                    check.diagnostics(context, diagnostics);
                 })
                 .restartableLexer(XiniLexer.xini().lexer(), XiniKind.VOCABULARY, relexOptions(checked))
                 .folding(XiniFolding.INSTANCE)

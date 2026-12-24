@@ -47,8 +47,9 @@ import java.util.Objects;
  * labels: a diagnostic with labels needs a primary one, and the host places a locationless diagnostic at the start of
  * the requested file. Notes keep their kind and message and keep only their translated labels.
  *
- * <p>The client gets a message as text, in which a name or a value stands between backquotes. A backquote inside one is
- * followed by {@link #JOINER}, so that the client can tell it from the one at the end.
+ * <p>The client gets a message as text, in which a name or a value stands between backquotes. For a client that asks
+ * for it, a backquote inside one is followed by {@link #JOINER}, so that the client can tell it from the one at the
+ * end. No other client gets that character, because it would be copied along with the message.
  *
  * <p>A note that names an include above the file of the anchor is dropped: a check of that file alone does not have it,
  * and the host shows a mistake once only when both checks say the same about it. An include between other files keeps
@@ -96,20 +97,23 @@ final class HostDiagnostics {
      *
      * @param diagnostic diagnostic of the load
      * @param load load whose source map the diagnostic's spans name
+     * @param marks whether the client asks for a mark behind a backquote inside a name or a value
      * @return an equivalent diagnostic whose labels name host units
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    static Diagnostic translate(@NotNull final Diagnostic diagnostic, @NotNull final XiniEditorLoad load) {
+    static Diagnostic translate(@NotNull final Diagnostic diagnostic,
+                                @NotNull final XiniEditorLoad load,
+                                final boolean marks) {
         Objects.requireNonNull(diagnostic, "diagnostic");
         Objects.requireNonNull(load, "load");
-        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), marked(diagnostic.message()))
+        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), marked(diagnostic.message(), marks))
                 .code(diagnostic.code());
         final Span anchor = diagnostic.anchorSpan();
         if (anchor != null && load.hostSpan(anchor) != null) {
             for (final Label label : diagnostic.labels()) {
-                final Label translated = translate(label, load);
+                final Label translated = translate(label, load, marks);
                 if (translated != null) {
                     Objects.requireNonNull(builder.label(translated), "builder");
                 }
@@ -123,12 +127,13 @@ final class HostDiagnostics {
             }
             final List<Label> labels = new ArrayList<>(note.labels().size());
             for (final Label label : note.labels()) {
-                final Label translated = translate(label, load);
+                final Label translated = translate(label, load, marks);
                 if (translated != null) {
                     labels.add(translated);
                 }
             }
-            Objects.requireNonNull(builder.child(Note.of(note.kind(), marked(note.message()), labels)), "builder");
+            final Message message = marked(note.message(), marks);
+            Objects.requireNonNull(builder.child(Note.of(note.kind(), message, labels)), "builder");
         }
         for (final Suggestion suggestion : diagnostic.suggestions()) {
             final Suggestion translated = load.hostSuggestion(suggestion);
@@ -173,25 +178,31 @@ final class HostDiagnostics {
      *
      * @param label label of the load's source map
      * @param load load that translates spans
+     * @param marks whether the client asks for the marks
      * @return the label on a host unit, or {@code null} when its span cannot be translated
      */
     @Nullable
-    private static Label translate(@NotNull final Label label, @NotNull final XiniEditorLoad load) {
+    private static Label translate(@NotNull final Label label,
+                                   @NotNull final XiniEditorLoad load,
+                                   final boolean marks) {
         final Span span = load.hostSpan(label.span());
         final Message message = label.message();
-        return span == null ? null : new Label(span, message == null ? null : marked(message), label.style());
+        return span == null ? null : new Label(span, message == null ? null : marked(message, marks),
+                label.style());
     }
 
     /**
      * Marks the backquotes inside the names and values of a message.
      *
      * @param message message of the load
-     * @return the message with {@link #JOINER} behind each of them, or the message itself when there is none
+     * @param marks whether the client asks for the marks
+     * @return the message with {@link #JOINER} behind each of them, or the message itself when there is none or the
+     *         client does not ask
      * @since 0.2.0
      */
     @NotNull
-    private static Message marked(@NotNull final Message message) {
-        if (!(message instanceof final Message.Formatted formatted)
+    private static Message marked(@NotNull final Message message, final boolean marks) {
+        if (!marks || !(message instanceof final Message.Formatted formatted)
                 || formatted.args().stream().noneMatch(HostDiagnostics::holdsBackquote)) {
             return message;
         }

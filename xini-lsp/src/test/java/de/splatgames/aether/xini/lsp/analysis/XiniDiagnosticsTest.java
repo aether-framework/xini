@@ -134,12 +134,23 @@ final class XiniDiagnosticsTest {
             "8080 |`8080 ` is a string, but `sp` needs `int`",
             "a`b|`a`\u2060b` is a string, but `sp` needs `int`",
             "a ` b|`a `\u2060 b` is a string, but `sp` needs `int`",
-            "`|``\u2060` is a string, but `sp` needs `int`"})
-    @DisplayName("a backquote inside a value is told from one that ends it")
+            "`|``\u2060` is a string, but `sp` needs `int`",
+            "0123456789012345678901234567890123456789012345678901234567`8`0|"
+                    + "`0123456789012345678901234567890123456789012345678901234567`\u20608…` is a string, "
+                    + "but `sp` needs `int`"})
+    @DisplayName("a backquote inside a value is told from one that ends it for a client that asks for it only")
     void backquotesInValues(@NotNull final String value, @NotNull final String message) {
-        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\nsp: int = \"" + value + "\"\n",
-                XiniLanguageFeatures.create(), new MapFileLoader())) {
+        final String text = "#xini 1\nsp: int = \"" + value + "\"\n";
+        final LanguageFeatures asking = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics(XiniDiagnostics.marking(() -> true))
+                .build();
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, asking, new MapFileLoader())) {
             assertThat(only(diagnostics(fixture)).diagnostic().message().toPlainString()).isEqualTo(message);
+        }
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(),
+                new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().message().toPlainString())
+                    .isEqualTo(message.replace("\u2060", ""));
         }
     }
 

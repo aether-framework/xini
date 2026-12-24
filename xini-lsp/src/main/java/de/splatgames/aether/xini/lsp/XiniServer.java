@@ -18,7 +18,9 @@ package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.json.JsonBoolean;
 import de.splatgames.aether.nodes.json.JsonObject;
+import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.lsp.LanguageServer;
 import de.splatgames.aether.nodes.lsp.LspLauncher;
@@ -29,6 +31,7 @@ import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifie
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
+import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
 import de.splatgames.aether.xini.lsp.internal.DocPageJson;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
@@ -41,6 +44,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Configures and launches the XINI Language Server Protocol process.
@@ -83,6 +87,14 @@ public final class XiniServer {
     private static final String EXPERIMENTAL = "experimental";
 
     /**
+     * Name of the initialization option of a client that asks for marks in the messages.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String MARK_INNER_BACKQUOTES = "markInnerBackquotes";
+
+    /**
      * Prevents construction of the server namespace.
      *
      * @throws AssertionError always
@@ -94,16 +106,25 @@ public final class XiniServer {
     /**
      * Starts a fresh server builder with the default XINI syntax registration.
      *
+     * <p>A client that styles names and values in messages can send the initialization option
+     * {@code {"markInnerBackquotes": true}}. A message has them between backquotes, and one that is part of a name or a
+     * value then has the invisible character U+2060 behind it, so that it is not taken for the end. Such a client
+     * removes the character before it shows or copies the text. No other client receives it.
+     *
      * @return a new server builder
      */
     @NotNull
     @Contract("-> new")
     public static LanguageServer.Builder builder() {
         final ClientFrames frames = new ClientFrames();
-        return builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+        final AtomicBoolean marks = new AtomicBoolean();
+        return builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults(), XiniDiagnostics.marking(marks::get))
                 .completion(frames, XiniCompletion.TRIGGERS)
                 .build())
-                .onInitialize(frames::learn);
+                .onInitialize(initialize -> {
+                    frames.learn(initialize);
+                    marks.set(asksForMarks(initialize.initializationOptions()));
+                });
     }
 
     /**
@@ -194,6 +215,18 @@ public final class XiniServer {
                 .request(PublishAgainRequest.METHOD, KeyOverridesCodec.PARAMS, JsonCodecs.RAW,
                         PublishAgainRequest::answer)
                 .capabilities(XiniServer::announce);
+    }
+
+    /**
+     * Reports whether a client asks for marks in the messages.
+     *
+     * @param options its initialization options, or {@code null} when it sent none
+     * @return {@code true} only when the option is there and {@code true}
+     * @since 0.2.0
+     */
+    private static boolean asksForMarks(@Nullable final JsonValue options) {
+        return options instanceof final JsonObject object
+                && JsonBoolean.TRUE.equals(object.find(MARK_INNER_BACKQUOTES));
     }
 
     /**

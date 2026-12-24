@@ -34,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -88,6 +89,12 @@ class XiniServedFilesTest {
         assertTrue(this.isServed(this.ide.addFileToProject("a.xini", "a = 1\n").getVirtualFile()));
         assertTrue(this.isServed(this.file("a.xini")));
         assertFalse(this.isServed(this.file("a.txt")));
+    }
+
+    @Test
+    @DisplayName("asks the server to mark the backquotes inside of names")
+    void options() {
+        assertEquals(Map.of("markInnerBackquotes", true), this.client.createInitializationOptions());
     }
 
     @Test

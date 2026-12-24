@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
@@ -130,6 +131,22 @@ class XiniProblemsTest {
                 XiniProblems.message(null, "`" + "`\u2060".repeat(20_000) + "` is a string"));
         assertEquals("<html>" + NAME + "`".repeat(20_000) + "</span> is a string</html>",
                 tooltip(null, "`" + "`\u2060".repeat(20_000) + "` is a string"));
+    }
+
+    @Test
+    @DisplayName("keeps no mark of the server in any line")
+    void marks() {
+        final String text = """
+                key `a`\u2060b` is set twice
+                help: write `x`\u2060` in front of it
+                note: a value ends at `\u2060
+                file:///w/base.xini:3:1: `a`\u2060b` is set here""";
+        assertEquals("""
+                Key 'a`b' is set twice
+                Write 'x`' in front of it
+                A value ends at `
+                'a`b' is set here: base.xini:3""", XiniProblems.message("XINI0100", text));
+        assertFalse(tooltip("XINI0100", text).contains("\u2060"));
     }
 
     @Test
