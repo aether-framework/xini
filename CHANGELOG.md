@@ -18,6 +18,9 @@ change what is marked experimental; each such change is listed here with the ste
   files have in this section and your file does not set yet, with `override` where the language asks for it. Behind a
   number stand the units of the key's type. The documentation of a type or key is shown beside the list.
   A key of a `bool` or of an enum lists its values as soon as you type `=` or the blank behind it.
+  What you accept directly behind `=` or the `:` of a type stands with a blank in front of it.
+- Beside `for`, `while`, `if`, `match`, `fn`, `struct`, `enum` and `impl`, completion offers the frame of the
+  construct with the caret in its first gap, and a `match` with all its arms for a local whose type lists its cases.
 - Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
   `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
   locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
@@ -34,7 +37,7 @@ change what is marked experimental; each such change is listed here with the ste
   are not saved yet included.
 - Quick fixes at most mistakes: the missing `use`, `==` for `=`, a name that is nearly right, a conversion such as
   `.to<long>()`, the missing fields of a struct, the missing arms of a `match`, `override`, `let mut`, the result type of
-  a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as`, a misspelt `#include`
+  a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as` whose conversion exists, a misspelt `#include`
   or `#define` in the header, a word without effect, and more. Where a change could break the file or one that includes
   it, there is no fix. A fix whose result is certain is preferred, and *Apply all safe fixes*, which IntelliJ IDEA does
   not offer, applies exactly these. A missing arm is added with `todo()`, which stops the script until you write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
@@ -42,8 +45,23 @@ change what is marked experimental; each such change is listed here with the ste
 - *Remove …* at a grey name takes away the variable, function, method, constant or type that nothing uses, with its
   documentation and its attributes. Where the value of a variable can fail or do something, as a call, a calculation or
   a list element can, only the name goes and the value stays, and the title says so. The editor first checks the file
-  without the name and offers the removal only when that brings no new message and changes no type, in files of up to
-  4,000 lines. A parameter and a `pub` item are never removed, and *Apply all safe fixes* leaves all of these to you.
+  without the name and offers the removal only when that changes no type and brings no new message, except that another
+  name is unused then, in files of up to 4,000 lines. A parameter and a `pub` item are never removed, and *Apply all
+  safe fixes* leaves all of these to you.
+- A name that a script uses and nobody declares always gets fixes: create the local variable, parameter, constant, key
+  or function, for a type the struct, enum, type alias or quantity type, and the missing variant, field or method of a
+  type in the same file. The spelling decides the order, so `MAX_SPEED` begins with the constant. A similar name that
+  exists stands above all of these. The types come from the place, else the type is `int`.
+- More fixes for *Alt+Enter*: create the enum of a key from its value; add the missing argument or remove the one too
+  many; give a declaration the type of its value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a
+  match arm that never runs or the second line of a key; use the key that a deprecation recommends; write `string` for
+  `String`. The editor applies each in memory first, in files of up to 4,000 lines, and offers it only when the mistake
+  is gone, no new one has come, and all other keys keep their modifiers and declared types. This takes about 150 ms at
+  most: the first change is always checked, and what does not fit in the rest of the time is not offered. New code
+  contains `todo()` where you decide, for a value and for a body. A `unit` takes its comments along. Where another file
+  of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
+  what that file reads is not offered.
+- *Allow no value with `?`* is no longer offered while a file that includes this one, open or closed, names the key.
 - *Rename* changes a function, constant, type, field, variant, method, parameter or local of a script, a quantity type or
   a unit in every file of the workspace that reads it, closed files included. The language server loads the changed files
   before it answers. If the new name would change what anything means, or a place cannot be judged, such as one in an
@@ -57,7 +75,18 @@ change what is marked experimental; each such change is listed here with the ste
   `[server.http]`. Other texts that spell the name stay as they are, and the message names the first one. The new name
   may need quotes, as in `"max conn"`. Java code that reads the key by its name is not found; the editor reminds you to
   change the application too.
-  `#define` symbols cannot be renamed yet. In IntelliJ IDEA rename is *Shift+F6*.
+  In IntelliJ IDEA rename is *Shift+F6*.
+  There, nothing is renamed when one of the files is read-only, in an excluded folder or not part of the project; a
+  message names the file.
+- *Rename* and *Find references* work on the symbol of a `#define`: they reach its `#define` and `#undef` lines, the
+  conditions, values such as `${SLOW}` and the scripts of that file. A symbol does not cross an `#include`, so other
+  files stay as they are. A symbol that only the application or XINI sets cannot be renamed, and neither can one that a
+  script reads in an inactive `#if` branch, because the name may mean something else there.
+- *Reformat Code* in IntelliJ IDEA lays out a XINI file; until now it always said the file was formatted already. It
+  works for the whole file and for selected lines, in the dialog, for folders, on save and before a commit, with the
+  indentation of your code style and of `.editorconfig`. Undo takes one step and the caret stays at its text. Where a
+  syntax error keeps lines as they are, a message names its line. A selection changes only the selected lines in every
+  editor.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
   show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
@@ -108,7 +137,9 @@ change what is marked experimental; each such change is listed here with the ste
   In a file with an error, a constant, function or type is grey when its name stands nowhere else in the file.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
-  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
+  not open. When the workspace is too large to search all of it, a name for which nothing was found gives an error and
+  not an empty list.
 - A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
   definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import

@@ -17,6 +17,10 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.Analysis;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
@@ -69,6 +73,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * Finds the files of a workspace that can include a document, directly or through other files.
@@ -97,6 +102,12 @@ import java.util.function.BooleanSupplier;
  */
 @ApiStatus.Internal
 public final class IncludingFiles {
+
+    /**
+     * The search that the requests of all documents share, so that a file is read once for all of them.
+     */
+    @NotNull
+    static final IncludingFiles SHARED = new IncludingFiles();
 
     /**
      * Largest number of files with include lines in one search.
@@ -179,6 +190,50 @@ public final class IncludingFiles {
      */
     public IncludingFiles() {
         // files are read by the first search
+    }
+
+    /**
+     * Returns the texts of the open files.
+     *
+     * @param context the context of a request
+     * @param unread is told the path of a file whose text is not known
+     * @return the open files, or {@code null} when the text of one is not known
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    @Unmodifiable
+    static List<Open> open(@NotNull final FeatureContext context, @NotNull final Consumer<? super String> unread) {
+        final Analysis analysis = context.analysis();
+        final List<Open> open = new ArrayList<>();
+        for (final FileId file : analysis.openFiles()) {
+            context.cancellation().checkCancelled();
+            final ParsedFile parsed = context.syntax(file);
+            if (parsed == null) {
+                unread.accept(analysis.path(file).value());
+                return null;
+            }
+            open.add(new Open(analysis.path(file), parsed.text()));
+        }
+        return List.copyOf(open);
+    }
+
+    /**
+     * Returns the folders of the workspace on this machine.
+     *
+     * @param context the context of a request
+     * @return the folders, without addresses that name no local folder
+     */
+    @NotNull
+    @Unmodifiable
+    static List<Path> folders(@NotNull final FeatureContext context) {
+        final List<Path> folders = new ArrayList<>();
+        for (final VfsPath folder : context.folders()) {
+            final Path path = folder.resource().toPath();
+            if (path != null) {
+                folders.add(path);
+            }
+        }
+        return List.copyOf(folders);
     }
 
     /**
@@ -422,6 +477,20 @@ public final class IncludingFiles {
     private static String identity(@NotNull final VfsPath file, @NotNull final RealFiles real) {
         final Path path = file.resource().toPath();
         return path == null ? file.value() : real.of(path).toString();
+    }
+
+    /**
+     * Reads which paths the include lines of a text name.
+     *
+     * @param text the text of a file
+     * @param cancellation token of the request
+     * @return the written paths, which decide what the file includes
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    static Set<String> requests(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
+        return Set.copyOf(includes(text, cancellation).requests());
     }
 
     /**

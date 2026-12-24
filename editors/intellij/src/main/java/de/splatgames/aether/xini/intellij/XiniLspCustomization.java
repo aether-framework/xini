@@ -40,7 +40,8 @@ import org.jetbrains.annotations.NotNull;
  * platform can lose colours when links are drawn as well.
  *
  * <p>Hovers are off as well, because {@code XiniDocumentation} asks for the same documentation in its parts. Every other
- * customizer - diagnostics, navigation, formatting and the rest - stays the platform default. The
+ * customizer - diagnostics, navigation and the rest - stays the platform default. Formatting does
+ * too, but the platform never gets to it: {@code XiniFormattingService} stands in front. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
  *
  * <p>The support instances are created with the customization and returned on every call; they hold no state and

@@ -49,11 +49,11 @@ class XiniPageTest {
     @DisplayName("has the method and the parameters the server reads")
     void asksAsTheServerReads() throws NoSuchMethodException {
         final String request = List.of(XiniOverridesServer.class
-                .getMethod("documentation", XiniOverridesServer.PlaceParams.class).getAnnotations()).toString();
+                .getMethod("documentation", XiniOverridesServer.NameParams.class).getAnnotations()).toString();
 
         assertTrue(request.contains("\"xini/documentation\""), request);
-        assertEquals(List.of("position", "textDocument"),
-                Arrays.stream(XiniOverridesServer.PlaceParams.class.getDeclaredFields()).map(Field::getName).sorted()
+        assertEquals(List.of("newName", "position", "textDocument"),
+                Arrays.stream(XiniOverridesServer.NameParams.class.getDeclaredFields()).map(Field::getName).sorted()
                         .toList());
         assertEquals(List.of("character", "line"),
                 Arrays.stream(XiniOverridesServer.Position.class.getDeclaredFields()).map(Field::getName).sorted()
@@ -76,7 +76,7 @@ class XiniPageTest {
             final XiniPage page = XiniPage.read(((Map<?, ?>) answer).get("result"));
 
             assertEquals("function", page.kind());
-            assertEquals(new XiniPage.Place("shop.xini › [prices]", new XiniPage.Target(uri, 2, 1)), page.place());
+            assertEquals(new XiniPage.Place("[prices]", new XiniPage.Target(uri, 2, 1)), page.place());
             assertEquals("fn shipping(total: int) -> int", page.signature());
             assertEquals(new XiniPage.Token(3, 11, "function", List.of("declaration"), null), page.tokens().get(1));
             assertEquals("Adds the costs.", page.text());

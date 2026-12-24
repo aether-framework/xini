@@ -19,8 +19,10 @@ package de.splatgames.aether.xini.lsp.navigation;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -68,6 +70,28 @@ final class XiniFormattingTest {
         }
     }
 
+    @Test
+    @DisplayName("a selected line is formatted without the wrong lines around it")
+    void onlyTheSelectedLinesChange() {
+        final String text = "#xini 1\na   =   1\nb   =   2\nc   =   3\n";
+        assertThat(format(text, new TextRange(18, 22), FormattingOptions.defaults()))
+                .isEqualTo("#xini 1\na   =   1\nb = 2\nc   =   3\n");
+    }
+
+    @Test
+    @DisplayName("no selection of lines loses, doubles or moves a character")
+    void everySelectionKeepsTheCharacters() {
+        final String text = "#xini 1.1\n#scripts allow\nscript {\nfn a() -> int {\n1\n}\n          fn b() -> int {\n"
+                + "   2\n }\n}\n\n\n\n\nport   =   1\n[a]\nlist=[1,\n[2,3],\n4]\n   # end\n";
+        final String characters = text.replaceAll("\\s", "");
+        for (int start = 0; start < text.length(); start++) {
+            for (int end = start; end <= text.length(); end += 7) {
+                final String result = format(text, new TextRange(start, end), FormattingOptions.defaults());
+                assertThat(result.replaceAll("\\s", "")).as(start + ".." + end).isEqualTo(characters);
+            }
+        }
+    }
+
     /**
      * Formats a document and applies the edits.
      *
@@ -77,8 +101,22 @@ final class XiniFormattingTest {
      */
     @NotNull
     private static String format(@NotNull final String text, @NotNull final FormattingOptions options) {
+        return format(text, null, options);
+    }
+
+    /**
+     * Formats a document or a part of it and applies the edits.
+     *
+     * @param text document text
+     * @param range the selected part, or {@code null} for the whole document
+     * @param options editor options
+     * @return the formatted text
+     */
+    @NotNull
+    private static String format(@NotNull final String text, @Nullable final TextRange range,
+                                 @NotNull final FormattingOptions options) {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
-            final List<TextReplacement> edits = fixture.analysis().format(fixture.file(), null, options,
+            final List<TextReplacement> edits = fixture.analysis().format(fixture.file(), range, options,
                     Cancellation.none());
             String result = text;
             for (final TextReplacement edit : edits.reversed()) {

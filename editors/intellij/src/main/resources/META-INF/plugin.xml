@@ -34,6 +34,8 @@
     <applicationListeners>
         <listener class="de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation"
                   topic="com.intellij.openapi.actionSystem.ex.AnActionListener"/>
+        <listener class="de.splatgames.aether.xini.intellij.formatting.XiniAskedFormatting"
+                  topic="com.intellij.openapi.actionSystem.ex.AnActionListener"/>
     </applicationListeners>
     <projectListeners>
         <listener class="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"
@@ -60,8 +62,11 @@
                 id="xini" order="first"/>
         <codeInsight.lineMarkerProvider language="XINI"
                                         implementationClass="de.splatgames.aether.xini.intellij.overrides.XiniOverridesMarkers"/>
+        <renameHandler implementation="de.splatgames.aether.xini.intellij.XiniRenameHandler" order="first"/>
         <psi.declarationProvider implementation="de.splatgames.aether.xini.intellij.usages.XiniDeclarations"/>
         <notificationGroup id="XINI" displayType="BALLOON"/>
+        <formattingService implementation="de.splatgames.aether.xini.intellij.formatting.XiniFormattingService"
+                           order="first"/>
         <searcher forClass="com.intellij.find.usages.api.UsageSearchParameters"
                   implementationClass="de.splatgames.aether.xini.intellij.usages.XiniUsageSearcher"/>
         <codeInsight.gotoSuper language="XINI"

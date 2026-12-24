@@ -33,9 +33,8 @@ import java.util.concurrent.CompletableFuture;
  * The language server with the requests that only XINI has.
  *
  * <p>The platform speaks to a language server through LSP4J and creates the connection from this interface. It is the
- * only type of the plugin that names LSP4J, which the platform may replace one day:
- * {@link #ask(LspClient, VirtualFile)} and {@link #document(LspClient, VirtualFile, int, int)} take and return nothing
- * of it.
+ * only type of the plugin that names LSP4J, which the platform may replace one day: the static
+ * methods take and return nothing of it, and the answers have types of their own.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -51,6 +50,11 @@ public interface XiniOverridesServer extends LanguageServer {
      * Longest time to wait for a documentation in milliseconds, the time the platform gives to a hover.
      */
     int DOCUMENTATION_MILLIS = 300;
+
+    /**
+     * Longest time to wait for a search in the whole workspace in milliseconds.
+     */
+    int SEARCH_MILLIS = 15_000;
 
     /**
      * Asks which keys of a document override another one and which are overridden.
@@ -70,7 +74,7 @@ public interface XiniOverridesServer extends LanguageServer {
      */
     @JsonRequest("xini/documentation")
     @NotNull
-    CompletableFuture<Map<String, Object>> documentation(@NotNull PlaceParams params);
+    CompletableFuture<Map<String, Object>> documentation(@NotNull NameParams params);
 
     /**
      * Asks a running server for the documentation at a place and waits for its answer for a short time.
@@ -86,13 +90,40 @@ public interface XiniOverridesServer extends LanguageServer {
     @Nullable
     static Map<String, Object> document(@NotNull final LspClient client, @NotNull final VirtualFile file,
                                         final int line, final int character) {
-        final Position position = new Position();
-        position.line = line;
-        position.character = character;
-        final PlaceParams params = new PlaceParams(client.getDocumentIdentifier(file), position);
+        final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, null);
         return client.sendRequestSync(DOCUMENTATION_MILLIS,
                 server -> ((XiniOverridesServer) server).documentation(params));
     }
+
+    /**
+     * Asks for the declaration and the uses of a name.
+     *
+     * @param params the place of the name
+     * @return the places, {@code null} for a document that the server does not know
+     */
+    @JsonRequest("xini/uses")
+    @NotNull
+    CompletableFuture<@Nullable List<@Nullable Location>> usesOfName(@NotNull NameParams params);
+
+    /**
+     * Asks which files a rename would change. Nothing is changed.
+     *
+     * @param params the place of the name and the new name
+     * @return the addresses of the files, {@code null} when the rename is refused
+     */
+    @JsonRequest("xini/renameFiles")
+    @NotNull
+    CompletableFuture<@Nullable List<String>> filesOfRename(@NotNull NameParams params);
+
+    /**
+     * Asks for the layout of a text. The server does not keep the text.
+     *
+     * @param params the text and the indentation
+     * @return the new text and the reason for what stays
+     */
+    @JsonRequest("xini/format")
+    @NotNull
+    CompletableFuture<FormatAnswer> layoutOf(@NotNull FormatParams params);
 
     /**
      * Asks a running server once and waits for its answer. Needs a background thread without read access.
@@ -108,6 +139,107 @@ public interface XiniOverridesServer extends LanguageServer {
         final Answer answer = client.sendRequestSync(TIMEOUT_MILLIS,
                 server -> ((XiniOverridesServer) server).keyOverrides(params));
         return answer == null ? null : answer.read();
+    }
+
+    /**
+     * Asks for the declaration and the uses of a name and waits for the answer. Needs a background thread without read
+     * access.
+     *
+     * @param client client of the server
+     * @param file the document
+     * @param line line of the name, counted from 0
+     * @param character character in the line, counted from 0
+     * @return the places, or {@code null} when the server needs too long or answers with an error
+     * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+     */
+    @Nullable
+    static List<Use> uses(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
+                          final int character) {
+        final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, null);
+        final List<@Nullable Location> places = client.sendRequestSync(SEARCH_MILLIS,
+                server -> ((XiniOverridesServer) server).usesOfName(params));
+        if (places == null) {
+            return null;
+        }
+        final List<Use> uses = new ArrayList<>();
+        for (final Location place : places) {
+            if (place != null && place.uri != null && Answer.isRange(place.range)) {
+                final Position start = place.range.start;
+                final Position end = place.range.end;
+                uses.add(new Use(place.uri, start.line, start.character, end.line, end.character));
+            }
+        }
+        return uses;
+    }
+
+    /**
+     * Asks which files a rename would change and waits for the answer. Nothing is changed. Needs a background thread
+     * without read access.
+     *
+     * @param client client of the server
+     * @param file the document
+     * @param line line of the name, counted from 0
+     * @param character character in the line, counted from 0
+     * @param name the new name
+     * @return the addresses of the files, or {@code null} when the server needs too long or refuses
+     * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+     */
+    @Nullable
+    static List<String> renamed(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
+                                final int character, @NotNull final String name) {
+        final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, name);
+        final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS,
+                server -> ((XiniOverridesServer) server).filesOfRename(params));
+        return addresses == null ? null : List.copyOf(addresses);
+    }
+
+    /**
+     * Asks for the layout of a text and waits for the answer. Needs a background thread, but no read access.
+     *
+     * @param client client of the server
+     * @param file file of the text, which the server need not know
+     * @param text the text
+     * @param lines first and last line of each part to format, counted from 0, or {@code null} for the whole text
+     * @param width width of a level
+     * @param blanks whether blanks indent
+     * @return the answer, or {@code null} when the server needs too long or answers with an error
+     * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+     */
+    @Nullable
+    static Layout format(@NotNull final LspClient client, @NotNull final VirtualFile file, @NotNull final String text,
+                         @Nullable final List<int[]> lines, final int width, final boolean blanks) {
+        final FormatParams params =
+                new FormatParams(client.getDocumentIdentifier(file), text, lines, width, blanks);
+        final FormatAnswer answer = client.sendRequestSync(SEARCH_MILLIS,
+                server -> ((XiniOverridesServer) server).layoutOf(params));
+        return answer == null ? null : new Layout(answer.text, answer.reason);
+    }
+
+    /**
+     * The layout of a text.
+     *
+     * @param text the new text, or {@code null} when nothing changes
+     * @param reason why a part of the text keeps its layout, as the end of a sentence, or {@code null}
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Layout(@Nullable String text, @Nullable String reason) {
+    }
+
+    /**
+     * A place with a name.
+     *
+     * @param address address of the file
+     * @param line line of the start, counted from 0
+     * @param character character of the start in its line, counted from 0
+     * @param endLine line of the end, counted from 0
+     * @param endCharacter character of the end in its line, which does not belong to the name
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Use(@NotNull String address, int line, int character, int endLine, int endCharacter) {
     }
 
     /**
@@ -135,12 +267,12 @@ public interface XiniOverridesServer extends LanguageServer {
     }
 
     /**
-     * Parameters of a request about a place. The fields are written as JSON under their names.
+     * Parameters of the requests about a name. The fields are written as JSON under their names.
      *
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    final class PlaceParams {
+    final class NameParams {
 
         /**
          * The document.
@@ -149,20 +281,157 @@ public interface XiniOverridesServer extends LanguageServer {
         final TextDocumentIdentifier textDocument;
 
         /**
-         * The place in the document.
+         * The place of the name.
          */
         @NotNull
         final Position position;
 
         /**
+         * The new name, or {@code null} when the request takes none.
+         */
+        @Nullable
+        final String newName;
+
+        /**
          * Creates the parameters.
          *
          * @param textDocument the document
-         * @param position the place in the document
+         * @param line line of the name, counted from 0
+         * @param character character in the line, counted from 0
+         * @param newName the new name, or {@code null} when the request takes none
          */
-        PlaceParams(@NotNull final TextDocumentIdentifier textDocument, @NotNull final Position position) {
+        NameParams(@NotNull final TextDocumentIdentifier textDocument, final int line, final int character,
+                   @Nullable final String newName) {
             this.textDocument = textDocument;
-            this.position = position;
+            this.position = new Position();
+            this.position.line = line;
+            this.position.character = character;
+            this.newName = newName;
+        }
+    }
+
+    /**
+     * Parameters of the request for a layout. The fields are written as JSON under their names.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class FormatParams {
+
+        /**
+         * The file of the text.
+         */
+        @NotNull
+        final TextDocumentIdentifier textDocument;
+
+        /**
+         * The text.
+         */
+        @NotNull
+        final String text;
+
+        /**
+         * The indentation.
+         */
+        @NotNull
+        final FormatOptions options;
+
+        /**
+         * The parts to format, or {@code null} for the whole text.
+         */
+        @Nullable
+        final List<Range> ranges;
+
+        /**
+         * Creates the parameters.
+         *
+         * @param textDocument the file of the text
+         * @param text the text
+         * @param lines first and last line of each part, counted from 0, or {@code null} for the whole text
+         * @param width width of a level
+         * @param blanks whether blanks indent
+         */
+        FormatParams(@NotNull final TextDocumentIdentifier textDocument, @NotNull final String text,
+                     @Nullable final List<int[]> lines, final int width, final boolean blanks) {
+            this.textDocument = textDocument;
+            this.text = text;
+            this.options = new FormatOptions(width, blanks);
+            this.ranges = lines == null ? null : lines.stream().map(FormatParams::range).toList();
+        }
+
+        /**
+         * Returns whole lines as a range.
+         *
+         * @param lines first and last line
+         * @return the range, which ends in the last line
+         */
+        @NotNull
+        private static Range range(final int @NotNull [] lines) {
+            final Range range = new Range();
+            range.start = new Position();
+            range.start.line = lines[0];
+            range.end = new Position();
+            range.end.line = lines[1];
+            // A range that ends at the first character of a line does not contain that line.
+            range.end.character = 1;
+            return range;
+        }
+    }
+
+    /**
+     * Indentation of a request. The fields are written as JSON under their names.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class FormatOptions {
+
+        /**
+         * Width of a level.
+         */
+        final int tabSize;
+
+        /**
+         * Whether blanks indent.
+         */
+        final boolean insertSpaces;
+
+        /**
+         * Creates the options.
+         *
+         * @param tabSize width of a level
+         * @param insertSpaces whether blanks indent
+         */
+        FormatOptions(final int tabSize, final boolean insertSpaces) {
+            this.tabSize = tabSize;
+            this.insertSpaces = insertSpaces;
+        }
+    }
+
+    /**
+     * Answer to the request for a layout. The fields are filled from JSON, so each of them may be missing.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class FormatAnswer {
+
+        /**
+         * The new text.
+         */
+        @Nullable
+        String text;
+
+        /**
+         * Why a part keeps its layout.
+         */
+        @Nullable
+        String reason;
+
+        /**
+         * Creates an empty answer, which is then filled.
+         */
+        FormatAnswer() {
         }
     }
 

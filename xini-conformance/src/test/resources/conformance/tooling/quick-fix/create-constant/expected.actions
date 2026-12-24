@@ -1,0 +1,5 @@
+Create constant 'LIMIT'	quickfix
+  3:9-3:9 "\n    const LIMIT: int = todo();"
+Create parameter 'LIMIT'	quickfix
+  4:10-4:10 "LIMIT: int"
+  6:10-6:10 "todo()"

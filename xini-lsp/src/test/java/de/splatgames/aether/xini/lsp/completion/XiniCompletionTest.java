@@ -19,6 +19,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
@@ -288,6 +289,33 @@ final class XiniCompletionTest {
         final String text = "#xini 1\nscript { enum Mode { Fast, Slow } }\n" + line;
         assertThat(XiniCompletion.TRIGGERS).contains('=', ' ');
         assertThat(typed(text, line.endsWith(" <|>") ? ' ' : '=')).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"flag: bool =<|>", "flag: bool =tr<|>", "mode: Mode =<|>", "mode: Mode =Fa<|>", "k:<|>",
+            "k:in<|>", "unit U: long { u = 1 }\nk:<|>"})
+    @DisplayName("what is accepted directly behind an equals sign or a colon writes the blank behind the sign")
+    void blankBeforeValue(@NotNull final String line) {
+        final String head = "#xini 1\n#scripts allow\nscript { enum Mode { Fast, Slow } }\n";
+        final String text = head + line.replace("<|>", "") + "\n";
+        final int sign = Math.max(text.lastIndexOf('='), line.startsWith("k:") || line.contains("\nk:")
+                ? text.lastIndexOf(':') : -1);
+
+        assertThat(complete(head + line + "\n").items()).isNotEmpty().allSatisfy(item -> {
+            assertThat(item.insertText()).doesNotStartWith(" ");
+            assertThat(item.additionalEdits()).containsExactly(
+                    new TextReplacement(TextRange.of(sign, sign + 1), text.charAt(sign) + " "));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"flag: bool = <|>", "flag: bool = tr<|>", "mode: Mode = <|>", "k: <|>", "k: in<|>"})
+    @DisplayName("behind a blank nothing is added")
+    void noSecondBlank(@NotNull final String line) {
+        final String head = "#xini 1\n#scripts allow\nscript { enum Mode { Fast, Slow } }\n";
+
+        assertThat(complete(head + line + "\n").items()).isNotEmpty()
+                .allSatisfy(item -> assertThat(item.additionalEdits()).isEmpty());
     }
 
     @ParameterizedTest

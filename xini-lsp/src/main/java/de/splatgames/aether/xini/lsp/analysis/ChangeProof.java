@@ -1,0 +1,690 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.ModifierSet;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.hir.HirExpr;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Finds out what a change does to a file, by loading the changed text in memory.
+ *
+ * <p>A removal holds when the load of the changed text reports no message that the load of the text before did not, and
+ * when every expression that is left has the type it had. Messages and expressions of the text before are looked for
+ * where they stand after the change; a block that began with the removed text begins with what follows it.
+ *
+ * <p>The only new messages that a change may bring are those about another unused name: what only the removed text
+ * used is the next one to remove.
+ *
+ * <p>A repair holds when the load reports the mistake less often and nothing new. The types of expressions may differ,
+ * because the mistake can have hidden them.
+ *
+ * <p>A key can lose a modifier or its type without any message. So after both kinds of change every key and function
+ * of the file has the modifiers and the declared types that it had, and a repair loses none of them. Only a declaration
+ * whose type the change itself writes may have another one.
+ *
+ * <p>A load runs no script, so whether the removed text could fail or do something is for the caller to know.
+ *
+ * <h2>Cost</h2>
+ * The load is shared with the other requests at the document, so only what depends on the change is computed again. The
+ * first question also collects the messages and types of the text before.
+ *
+ * <h2>Thread safety</h2>
+ * An instance serves one request on one thread and has to be closed.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class ChangeProof implements AutoCloseable {
+
+    /**
+     * Code of the message about an item that nothing uses, which is never the trace of another mistake. An unused
+     * variable is one when a pattern spells a constant or a variant in lower case.
+     */
+    private static final String UNUSED_ITEM = "XINI7202";
+
+    /**
+     * Codes of the messages about a name that nothing uses.
+     */
+    @NotNull
+    private static final Set<String> UNUSED = Set.of("XINI2801", UNUSED_ITEM);
+
+    /**
+     * Code of the error about a value whose type is {@code never}.
+     */
+    private static final String NO_TYPE = "XINI2308";
+
+    /**
+     * What stands for a value that the user has yet to write.
+     */
+    static final String TODO = "todo()";
+
+    /**
+     * The context of the request.
+     */
+    @NotNull
+    private final FeatureContext context;
+
+    /**
+     * The limits of the request.
+     */
+    @NotNull
+    private final ProofTime time;
+
+    /**
+     * The load of the document, or {@code null} before the first question and after a load that failed.
+     */
+    @Nullable
+    private XiniEditorLoad load;
+
+    /**
+     * What the load says about the text of the editor, or {@code null} before the first question.
+     */
+    @Nullable
+    private Meaning before;
+
+    /**
+     * Whether the load holds a changed text.
+     */
+    private boolean isChanged;
+
+    /**
+     * Creates the checks of one request.
+     *
+     * @param context the context of the request
+     * @param time the limits of the request
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    ChangeProof(@NotNull final FeatureContext context, @NotNull final ProofTime time) {
+        this.context = Objects.requireNonNull(context, "context");
+        this.time = Objects.requireNonNull(time, "time");
+    }
+
+    /**
+     * Returns the limits, which the caller asks before each check.
+     *
+     * @return the limits of the request
+     */
+    @NotNull
+    ProofTime time() {
+        return this.time;
+    }
+
+    /**
+     * Reports whether the text of the editor has a message in a range that may be the cause of another mistake.
+     *
+     * @param code a code that does not count, as those about unused items
+     * @param range the range
+     * @return whether another message begins there
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean hasOther(@NotNull final String code, @NotNull final TextRange range) {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(range, "range");
+        return this.before().messages().stream().anyMatch(message -> message.isOwn() && !message.code().equals(code)
+                && !message.code().equals(UNUSED_ITEM) && message.start() >= range.start()
+                && message.start() < range.end());
+    }
+
+    /**
+     * Reports whether the text of the editor has a message with a code.
+     *
+     * @param code the code
+     * @return whether it has one, wherever it stands
+     * @throws NullPointerException if {@code code} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean reports(@NotNull final String code) {
+        return this.before().count(Objects.requireNonNull(code, "code")) > 0;
+    }
+
+    /**
+     * Reports whether a branch that the preprocessor leaves out has a word in it.
+     *
+     * @param word the word
+     * @return whether one of the files of the load has it there
+     * @throws NullPointerException if {@code word} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean isInactive(@NotNull final Pattern word) {
+        Objects.requireNonNull(word, "word");
+        final XiniEditorLoad current = this.load();
+        for (final XiniDocument document : current.isLoaded() ? current.graph().documents() : List.<XiniDocument>of()) {
+            this.context.cancellation().checkCancelled();
+            final String text = document.text();
+            final Matcher matcher = word.matcher(text);
+            for (final TextRange range : current.evaluator().get(XiniModelQueries.ACTIVE_ITEMS,
+                    new FileKey(current.key(), document.unit().resource())).inactiveRanges()) {
+                if (matcher.region(range.start(), Math.min(range.end(), text.length())).find()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks one removal.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap
+     * @return whether the rest of the file means the same without the removed text
+     * @throws NullPointerException if {@code edits} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean holds(@NotNull final List<TextEdit> edits) {
+        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
+        final Meaning after = this.after(places);
+        return after != null && this.before != null && places.addsNoMessage(this.before, after)
+                && places.addsNoType(this.before, after)
+                && places.keepsKeys(this.before, after, false);
+    }
+
+    /**
+     * Checks one repair.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap
+     * @param code the code of the mistake
+     * @return whether the mistake is reported less often and nothing else is new
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean repairs(@NotNull final List<TextEdit> edits, @NotNull final String code) {
+        Objects.requireNonNull(code, "code");
+        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
+        final Meaning after = this.after(places);
+        return after != null && this.before != null && after.count(code) < this.before.count(code)
+                && places.addsNoMessage(this.before, after)
+                && places.keepsKeys(this.before, after, true);
+    }
+
+    /**
+     * Checks a rewritten expression.
+     *
+     * <p>It holds when the load of the changed text reports no message that the load of the text before did not, when
+     * every key keeps its modifiers and its type, and when the checker knows the new expression to have the wanted
+     * type.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap; the new expression ends where
+     *              the last one ends
+     * @param type the type that the new expression has to have
+     * @return whether the changed text loads and the expression has the type
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean yields(@NotNull final List<TextEdit> edits, @NotNull final String type) {
+        Objects.requireNonNull(type, "type");
+        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
+        final Meaning after = this.after(places);
+        if (after == null || this.before == null || !places.addsNoMessage(this.before, after)
+                || !places.keepsKeys(this.before, after, true)) {
+            return false;
+        }
+        final int end = places.after(places.edits().getLast().span().end(), true);
+        return after.types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
+    }
+
+    /**
+     * Finds the type that an expression has in the text of the editor.
+     *
+     * @param expression the range of the expression
+     * @return the type, or {@code null} when the check did not reach it
+     * @throws NullPointerException if {@code expression} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String type(@NotNull final TextRange expression) {
+        Objects.requireNonNull(expression, "expression");
+        return this.before().types().stream().filter(typed -> typed.start() == expression.start()
+                && typed.end() == expression.end()).map(Typed::type).findFirst().orElse(null);
+    }
+
+    /**
+     * Finds the types that expressions have in a changed text.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap
+     * @param expressions the ranges of the expressions in the text of the editor
+     * @return the types in the same order; {@code null} for an expression that the check did not reach
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    List<@Nullable String> types(@NotNull final List<TextEdit> edits, @NotNull final List<TextRange> expressions) {
+        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
+        final Meaning after = this.after(places);
+        final List<@Nullable String> types = new ArrayList<>(expressions.size());
+        for (final TextRange expression : expressions) {
+            final int start = places.after(expression.start(), false);
+            final int end = places.after(expression.end(), true);
+            String type = null;
+            for (final Typed typed : after == null ? List.<Typed>of() : after.types()) {
+                if (typed.start() == start && typed.end() == end) {
+                    type = typed.type();
+                }
+            }
+            types.add(type);
+        }
+        return types;
+    }
+
+    /**
+     * Opens the load of the text in the editor, or puts that text back after a check.
+     *
+     * @return the load, which this object closes; it holds the text of the editor until the next check
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    XiniEditorLoad load() {
+        if (this.load == null) {
+            this.load = XiniEditorLoad.openForHelp(this.context);
+        }
+        if (this.isChanged) {
+            this.isChanged = false;
+            final boolean _ = this.load.replaceText(this.context.text().asString());
+        }
+        return this.load;
+    }
+
+    /**
+     * Loads the changed text.
+     *
+     * @param places the changed text
+     * @return what the load says about it, or {@code null} when it cannot be loaded
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    private Meaning after(@NotNull final Places places) {
+        final Meaning _ = this.before();
+        final XiniEditorLoad current = this.load == null ? this.load() : this.load;
+        if (!current.isLoaded()) {
+            return null;
+        }
+        final long since = this.time.now();
+        this.isChanged = true;
+        final Meaning after = current.replaceText(places.text()) ? this.meaning(current) : null;
+        this.time.loaded(since);
+        return after;
+    }
+
+    /**
+     * Returns what the load says about the text of the editor.
+     *
+     * @return the messages, types and keys
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private Meaning before() {
+        if (this.before == null) {
+            this.before = this.meaning(this.load());
+        }
+        return this.before;
+    }
+
+    /**
+     * Gives the load back.
+     */
+    @Override
+    public void close() {
+        if (this.load != null) {
+            this.load.close();
+        }
+    }
+
+    /**
+     * Collects the messages of a load, the types of its expressions and its keys.
+     *
+     * @param current the load
+     * @return what the load says; nothing for an empty load
+     */
+    @NotNull
+    private Meaning meaning(@NotNull final XiniEditorLoad current) {
+        final Meaning meaning = new Meaning(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        final XiniDocument document = current.isLoaded() ? current.graph().root() : null;
+        if (document == null) {
+            return meaning;
+        }
+        final Set<Diagnostic> messages = new LinkedHashSet<>(current.evaluator().accumulated(
+                XiniModelQueries.MODEL_CHECK, current.key(), Accumulator.DIAGNOSTICS));
+        messages.addAll(current.evaluator().accumulated(
+                XiniScriptQueries.SCRIPT_CHECK, current.key(), Accumulator.DIAGNOSTICS));
+        for (final Diagnostic message : messages) {
+            this.context.cancellation().checkCancelled();
+            final Span span = message.anchorSpan();
+            meaning.messages().add(new Message(String.valueOf(message.code()), message.message().toPlainString(),
+                    span == null ? -1 : span.start(), span != null && span.unit().equals(document.unit().id())));
+        }
+        for (final HirExpr body : UnusedNames.bodies(current)) {
+            final BodyUses _ = BodyUses.of(body, new HashSet<>(), new HashMap<>(),
+                    this.context.cancellation()::checkCancelled, expression -> meaning.types().add(new Typed(
+                            expression.span().start(), expression.span().end(), expression.type().toString())));
+        }
+        final String text = document.syntax().root().text();
+        for (final Declaration key : current.evaluator().get(XiniModelQueries.FILE_ENTRIES, current.rootFile())
+                .declarations()) {
+            this.context.cancellation().checkCancelled();
+            final Span type = key.typeSpan();
+            final int start = type == null ? key.keySpan().end() : type.start();
+            final int end = type == null ? start : type.end();
+            meaning.keys().add(new Key(key.path().toString(), modifiers(key.effectiveModifiers()), start, end,
+                    header(text, start, end)));
+        }
+        String section = "";
+        for (final SyntaxNode node : document.syntax().root().descendants()) {
+            this.context.cancellation().checkCancelled();
+            if (node.kind().equals(XiniKind.SECTION_PATH.kind())) {
+                section = node.text().strip();
+            }
+            final String name = node.kind().equals(XiniKind.FN_ITEM.kind()) ? new FunctionItemView(node).name() : null;
+            if (name != null) {
+                final int start = node.range().start();
+                int end = start;
+                while (end < node.range().end() && text.charAt(end) != '=' && text.charAt(end) != '{') {
+                    end++;
+                }
+                meaning.keys().add(new Key("fn " + section + "." + name, "", start, end, header(text, start, end)));
+            }
+        }
+        return meaning;
+    }
+
+    /**
+     * Writes modifiers with what stands in their parentheses.
+     *
+     * @param modifiers the modifiers
+     * @return a text that is the same for the same modifiers
+     */
+    @NotNull
+    private static String modifiers(@NotNull final ModifierSet modifiers) {
+        return modifiers.asSet() + " " + modifiers.deprecation() + " " + modifiers.openTargets();
+    }
+
+    /**
+     * Reads a declared type without its blanks.
+     *
+     * @param text the text of the file
+     * @param start the start of the type
+     * @param end the end of the type
+     * @return the type as it is written
+     */
+    @NotNull
+    private static String header(@NotNull final String text, final int start, final int end) {
+        return text.substring(start, end).replaceAll("\\s+", "");
+    }
+
+    /**
+     * What a load says about a file.
+     *
+     * @param messages the messages
+     * @param types the expressions with their types
+     * @param keys the keys and functions with their modifiers and declared types
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Meaning(@NotNull List<Message> messages, @NotNull List<Typed> types,
+                           @NotNull List<Key> keys) {
+
+        /**
+         * Counts the messages with a code.
+         *
+         * @param code the code
+         * @return how many there are
+         */
+        private long count(@NotNull final String code) {
+            return this.messages.stream().filter(message -> message.code().equals(code)).count();
+        }
+    }
+
+    /**
+     * A message.
+     *
+     * @param code its code
+     * @param text its text
+     * @param start where it stands, or -1 for a message without a place
+     * @param isOwn whether it stands in the changed file
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Message(@NotNull String code, @NotNull String text, int start, boolean isOwn) {
+    }
+
+    /**
+     * An expression with its type.
+     *
+     * @param start the start of the expression
+     * @param end the end of the expression
+     * @param type the type
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Typed(int start, int end, @NotNull String type) {
+    }
+
+    /**
+     * A key or a function as it is declared.
+     *
+     * @param path its path
+     * @param modifiers its modifiers, with those of its sections
+     * @param start where the declared type begins
+     * @param end where it ends
+     * @param header the declared type as it is written, empty without one
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Key(@NotNull String path, @NotNull String modifiers, int start, int end, @NotNull String header) {
+
+        /**
+         * Returns the declaration without its place, to compare it with one of another text.
+         *
+         * @param isWritten whether the change writes its type, which then does not count
+         * @return the declaration
+         */
+        @NotNull
+        private Key unplaced(final boolean isWritten) {
+            return new Key(this.path, this.modifiers, 0, 0, isWritten ? "" : this.header);
+        }
+    }
+
+    /**
+     * Finds the places of a text in the changed text.
+     *
+     * @param text the changed text
+     * @param edits the edits, ascending
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Places(@NotNull String text, @NotNull List<TextEdit> edits) {
+
+        /**
+         * Applies edits.
+         *
+         * @param text the text before
+         * @param edits the edits, which do not overlap
+         * @return the places
+         */
+        @NotNull
+        private static Places of(@NotNull final String text, @NotNull final List<TextEdit> edits) {
+            final List<TextEdit> sorted = new ArrayList<>(edits);
+            sorted.sort(Comparator.comparingInt(edit -> edit.span().start()));
+            final StringBuilder changed = new StringBuilder(text);
+            for (final TextEdit edit : sorted.reversed()) {
+                changed.replace(edit.span().start(), edit.span().end(), edit.replacement());
+            }
+            return new Places(changed.toString(), sorted);
+        }
+
+        /**
+         * Reports whether the changed text says nothing that the text before does not, but for unused names.
+         *
+         * @param before what the load says about the text before
+         * @param after what it says about the changed text
+         * @return whether there is no new message other than about an unused name
+         */
+        private boolean addsNoMessage(@NotNull final Meaning before, @NotNull final Meaning after) {
+            // a value that the user has yet to write has no type for the key
+            final boolean isOpen = this.edits.stream().anyMatch(edit -> edit.replacement().contains(TODO));
+            final Map<Message, Integer> known = new HashMap<>();
+            for (final Message message : before.messages()) {
+                known.merge(message.isOwn() ? new Message(message.code(), message.text(),
+                        this.first(this.after(message.start(), false)), true) : message, 1, Integer::sum);
+            }
+            for (final Message message : after.messages()) {
+                final Message placed = message.isOwn() ? new Message(message.code(), message.text(),
+                        this.first(message.start()), true) : message;
+                if (!UNUSED.contains(message.code()) && !(isOpen && message.code().equals(NO_TYPE)
+                        && message.text().contains("`never`")) && known.merge(placed, -1, Integer::sum) < 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Reports whether every expression of the changed text has the type it had.
+         *
+         * @param before what the load says about the text before
+         * @param after what it says about the changed text
+         * @return whether there is no new type
+         */
+        private boolean addsNoType(@NotNull final Meaning before, @NotNull final Meaning after) {
+            final Set<Typed> types = new HashSet<>();
+            for (final Typed typed : before.types()) {
+                types.add(new Typed(this.first(this.after(typed.start(), false)),
+                        this.last(this.after(typed.end(), true)), typed.type()));
+            }
+            return after.types().stream().allMatch(typed -> types.contains(
+                    new Typed(this.first(typed.start()), this.last(typed.end()), typed.type())));
+        }
+
+        /**
+         * Reports whether every key of the changed text is declared as it was.
+         *
+         * @param before what the load says about the text before
+         * @param after what it says about the changed text
+         * @param isComplete whether every declaration of a key has to be left, at least once
+         * @return whether no key has other modifiers or another type, but for a type that the change writes
+         */
+        private boolean keepsKeys(@NotNull final Meaning before, @NotNull final Meaning after,
+                                  final boolean isComplete) {
+            final Set<Integer> written = new HashSet<>();
+            final Set<Key> old = new HashSet<>();
+            for (final Key key : before.keys()) {
+                final boolean isWritten = key.end() > key.start() && this.edits.stream().anyMatch(edit -> edit.span()
+                        .start() >= key.start() && edit.span().end() <= key.end());
+                if (isWritten) {
+                    written.add(this.after(key.start(), false));
+                }
+                old.add(key.unplaced(isWritten));
+            }
+            final Set<String> known = new HashSet<>();
+            before.keys().forEach(key -> known.add(key.path()));
+            final Set<Key> now = new HashSet<>();
+            for (final Key key : after.keys()) {
+                // a value that could not be read has no key before the repair
+                if (known.contains(key.path())) {
+                    now.add(key.unplaced(written.contains(key.start())));
+                }
+            }
+            return isComplete ? now.equals(old) : old.containsAll(now);
+        }
+
+        /**
+         * Finds where a place of the text before is.
+         *
+         * @param offset the offset before
+         * @param isEnd whether it is the end of a range, which then lies behind a replacement
+         * @return the offset in the changed text
+         */
+        private int after(final int offset, final boolean isEnd) {
+            int shift = 0;
+            for (final TextEdit edit : this.edits) {
+                final int start = edit.span().start();
+                if (offset < start || isEnd && offset == start) {
+                    break;
+                }
+                if (offset < edit.span().end()) {
+                    return start + shift + (isEnd ? edit.replacement().length() : 0);
+                }
+                shift += edit.replacement().length() - edit.span().length();
+            }
+            return offset + shift;
+        }
+
+        /**
+         * Goes forward to the next sign that is no blank and in no comment.
+         *
+         * @param offset an offset in the changed text
+         * @return the offset of the sign, or the length of the text
+         */
+        private int first(final int offset) {
+            int place = offset;
+            while (place >= 0 && place < this.text.length()) {
+                if (Character.isWhitespace(this.text.charAt(place))) {
+                    place++;
+                } else if (this.text.startsWith("//", place)) {
+                    final int end = this.text.indexOf('\n', place);
+                    place = end < 0 ? this.text.length() : end;
+                } else if (this.text.startsWith("/*", place)) {
+                    final int end = this.text.indexOf("*/", place + 2);
+                    place = end < 0 ? this.text.length() : end + 2;
+                } else {
+                    break;
+                }
+            }
+            return place;
+        }
+
+        /**
+         * Goes back over blanks.
+         *
+         * @param offset an offset in the changed text
+         * @return the end of the last sign before it
+         */
+        private int last(final int offset) {
+            int place = offset;
+            while (place > 0 && Character.isWhitespace(this.text.charAt(place - 1))) {
+                place--;
+            }
+            return place;
+        }
+    }
+}

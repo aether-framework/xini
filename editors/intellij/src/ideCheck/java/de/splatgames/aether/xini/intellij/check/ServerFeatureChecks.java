@@ -20,6 +20,7 @@ import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.hint.ParameterInfoControllerBase;
 import com.intellij.codeInsight.hint.ParameterInfoListener;
 import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.codeInsight.lookup.LookupElementPresentation;
 import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.codeInsight.lookup.impl.LookupImpl;
 import com.intellij.openapi.actionSystem.ActionManager;
@@ -230,6 +231,9 @@ final class ServerFeatureChecks {
         this.accept("Tab replaces the text behind the caret", HEAD + "[db]\n|use = 3\n", "ho",
                 List.of("host", "house"), TAB, HEAD + "[db]\nhost| = 3\n");
         this.accept("a value", HEAD + "x: boolean =|", " t", List.of("true"), ENTER, HEAD + "x: boolean = true|");
+        this.accept("a value directly behind the sign", HEAD + "x: boolean =|", "t", List.of("true"), ENTER,
+                HEAD + "x: boolean = true|");
+        this.frame();
         this.accept("a unit", HEAD + "a: duration = 5|", "m", List.of("min", "ms"), ENTER,
                 HEAD + "a: duration = 5min|");
     }
@@ -640,26 +644,31 @@ final class ServerFeatureChecks {
         this.check.expect((breaks ? "Enter breaks the line behind " : "Enter accepts the first item behind ") + what,
                 LibraryIdeCheck.await(1, () -> expected.equals(shown(entered))), shown(entered));
 
+        // a value that stands directly behind the sign brings the blank, which the platform writes at the last
+        // caret only
+        final int sign = open.lastIndexOf("=|");
+        final String spaced = sign < 0 ? open : open.substring(0, sign) + "= " + open.substring(sign + 1);
+        final String written = spaced.replace("|", first + "|");
         final Editor chosen = this.open(marked);
         this.type(chosen, last);
         if (this.expectList(chosen, "an item to choose behind " + what, List.of(first))) {
             this.run(chosen, "EditorDown");
             this.run(chosen, "EditorUp");
             this.run(chosen, ENTER);
-            this.expectText(chosen, "Enter writes the chosen item behind " + what, open.replace("|", first + "|"));
+            this.expectText(chosen, "Enter writes the chosen item behind " + what, written);
         }
         final Editor tabbed = this.open(marked);
         this.type(tabbed, last);
         if (this.expectList(tabbed, "an item for Tab behind " + what, List.of(first))) {
             this.run(tabbed, TAB);
-            this.expectText(tabbed, "Tab writes the item behind " + what, open.replace("|", first + "|"));
+            this.expectText(tabbed, "Tab writes the item behind " + what, written);
         }
         final Editor called = this.open(open);
         this.run(called, "CodeCompletion");
         if (this.expectList(called, "a list that was asked for behind " + what, List.of(first))) {
             this.run(called, ENTER);
             this.expectText(called, "Enter writes the item of a list that was asked for behind " + what,
-                    open.replace("|", first + "|"));
+                    written);
         }
     }
 
@@ -831,6 +840,38 @@ final class ServerFeatureChecks {
             caret[0] = OverrideChecks.caret(this.project);
             return target.equals(caret[0]);
         }), caret[0]);
+    }
+
+    /**
+     * Accepts the frame of a loop at a nested place, which the list shows by its label.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void frame() throws Exception {
+        final Editor editor = this.open(HEAD + "script {\n    fn f() {\n        |\n    }\n}\n");
+        this.type(editor, "fo");
+        final List<String> shown = new ArrayList<>();
+        final boolean labelled = LibraryIdeCheck.await(() -> {
+            shown.clear();
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                if (LookupManager.getActiveLookup(editor) instanceof final LookupImpl list) {
+                    for (final LookupElement item : list.getItems()) {
+                        final LookupElementPresentation presentation = new LookupElementPresentation();
+                        item.renderElement(presentation);
+                        shown.add(presentation.getItemText());
+                    }
+                }
+            });
+            return shown.size() > 1 && shown.get(1).equals("for … in … { }");
+        });
+        this.check.expect("the list shows a frame by its label", labelled, shown);
+        if (!labelled) {
+            return;
+        }
+        this.run(editor, "EditorDown");
+        this.run(editor, ENTER);
+        this.expectText(editor, "a frame is written at the indent of its line with the caret in its gap",
+                HEAD + "script {\n    fn f() {\n        for | in  {\n            \n        }\n    }\n}\n");
     }
 
     /**

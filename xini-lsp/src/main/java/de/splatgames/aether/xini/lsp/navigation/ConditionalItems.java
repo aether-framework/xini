@@ -32,14 +32,17 @@ import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ExternFnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.StructDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeAliasDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
+import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -72,6 +75,11 @@ final class ConditionalItems {
      * Nodes visited between two cancellation polls.
      */
     private static final int POLL_INTERVAL = 1_024;
+
+    /**
+     * The name of the type of a section.
+     */
+    private static final String SECTION = "Section";
 
     /**
      * The context of the request.
@@ -211,8 +219,7 @@ final class ConditionalItems {
             if (kind == null) {
                 continue;
             }
-            final SyntaxToken name;
-            boolean type = false;
+            final boolean active = !behind && branches.isActive(node.range().start());
             switch (kind) {
                 case CONST_DECL -> {
                     final ConstDeclView view = new ConstDeclView(node);
@@ -222,45 +229,112 @@ final class ConditionalItems {
                                 ScriptIdentifiers.normalize(view.nameToken().text()), value.syntax(),
                                 behind ? hosts(load, value.syntax()) : Map.of()));
                     }
-                    continue;
                 }
                 case USE_DECL -> {
                     final UseDeclView view = new UseDeclView(node);
-                    name = view.aliasToken() == null ? view.nameToken() : view.aliasToken();
+                    final SyntaxToken name = view.aliasToken() == null ? view.nameToken() : view.aliasToken();
                     if (name != null && view.nameToken() != null) {
                         items.imports().add(new Import(file, module(view.module()),
                                 ScriptIdentifiers.normalize(view.nameToken().text()),
-                                ScriptIdentifiers.normalize(name.text()),
-                                !behind && branches.isActive(node.range().start())));
+                                ScriptIdentifiers.normalize(name.text()), active));
                     }
-                    continue;
                 }
-                case STRUCT_DECL -> {
-                    name = new StructDeclView(node).nameToken();
-                    type = true;
+                case STRUCT_DECL -> type(items, new StructDeclView(node).nameToken(), node, active);
+                case ENUM_DECL -> type(items, new EnumDeclView(node).nameToken(), node, active);
+                case TYPE_ALIAS_DECL -> type(items, new TypeAliasDeclView(node).nameToken(), node, active);
+                case FN_DECL -> {
+                    final SyntaxNode parent = node.parent();
+                    final SyntaxToken type = parent != null && parent.kind().equals(XiniKind.IMPL_DECL.kind())
+                            ? new ImplDeclView(parent).typeNameToken() : null;
+                    // the methods of two types can have one name
+                    function(items, items.owner() + (type == null ? "" : text(type) + "."),
+                            new FnDeclView(node).nameToken(), node, active);
                 }
-                case ENUM_DECL -> {
-                    name = new EnumDeclView(node).nameToken();
-                    type = true;
+                case EXTERN_FN_DECL ->
+                        function(items, items.owner(), new ExternFnDeclView(node).nameToken(), node, active);
+                case FN_ITEM -> {
+                    final SyntaxNode body = node.child(XiniKind.SCRIPT_BODY.kind());
+                    // another file can give the section the same function
+                    function(items, "", new FunctionItemView(node).nameToken(), body == null ? node : body, active);
                 }
-                case TYPE_ALIAS_DECL -> {
-                    name = new TypeAliasDeclView(node).nameToken();
-                    type = true;
-                }
-                // the methods of two types can have one name
-                case FN_DECL -> name = node.parent() != null && node.parent().kind().equals(XiniKind.IMPL_DECL.kind())
-                        ? null : new FnDeclView(node).nameToken();
-                case EXTERN_FN_DECL -> name = new ExternFnDeclView(node).nameToken();
                 default -> {
-                    continue;
+                    // nothing else has a name that another condition can give another type
                 }
-            }
-            if (name != null) {
-                items.items().add(new Item(ScriptIdentifiers.normalize(name.text()), type,
-                        !behind && branches.isActive(node.range().start())));
             }
         }
         return items;
+    }
+
+    /**
+     * Adds a type.
+     *
+     * @param items receives it
+     * @param name the name, or {@code null} for a broken declaration
+     * @param node the declaration
+     * @param active whether the load knows it
+     */
+    private static void type(@NotNull final FileItems items, @Nullable final SyntaxToken name,
+                             @NotNull final SyntaxNode node, final boolean active) {
+        if (name != null) {
+            items.items().add(new Item(items.owner(), text(name), true, words(node), false, active));
+        }
+    }
+
+    /**
+     * Adds a function, of which only the type of its result counts.
+     *
+     * @param items receives it
+     * @param owner what the function belongs to
+     * @param name the name, or {@code null} for a broken declaration
+     * @param node the node that holds the type of the result and the body
+     * @param active whether the load knows it
+     */
+    private static void function(@NotNull final FileItems items, @NotNull final String owner,
+                                 @Nullable final SyntaxToken name, @NotNull final SyntaxNode node,
+                                 final boolean active) {
+        if (name == null) {
+            return;
+        }
+        SyntaxNode result = null;
+        boolean value = false;
+        for (final SyntaxNode child : node.children()) {
+            if (TypeView.TYPE.cast(child) != null) {
+                result = child;
+                break;
+            }
+            value |= ExprView.TYPE.cast(child) != null && !child.kind().equals(XiniKind.BLOCK_EXPR.kind());
+        }
+        items.items().add(new Item(owner, text(name), false, result != null ? words(result)
+                : value ? words(node) : List.of(), result == null && value, active));
+    }
+
+    /**
+     * Returns the text of a name.
+     *
+     * @param name the name
+     * @return the text that names are compared by
+     */
+    @NotNull
+    private static String text(@NotNull final SyntaxToken name) {
+        return ScriptIdentifiers.normalize(name.text());
+    }
+
+    /**
+     * Returns the words of a declaration without its comments.
+     *
+     * @param node the declaration
+     * @return the words
+     */
+    @NotNull
+    @Unmodifiable
+    private static List<String> words(@NotNull final SyntaxNode node) {
+        final List<String> words = new ArrayList<>();
+        for (final SyntaxToken token : node.descendantTokens()) {
+            if (!NameScan.COMMENTS.contains(token.kind())) {
+                words.add(text(token));
+            }
+        }
+        return List.copyOf(words);
     }
 
     /**
@@ -311,15 +385,21 @@ final class ConditionalItems {
         private final Map<String, Set<ResourceId>> modules = new HashMap<>();
 
         /**
-         * The functions that another condition can replace.
+         * The functions and imports whose result can be a section under another condition.
          */
         @NotNull
-        private final Set<String> functions = new HashSet<>();
+        @Unmodifiable
+        private final Set<String> functions;
 
         /**
-         * Whether another condition can replace a type.
+         * Whether a type can be or hold a section under another condition.
          */
         private final boolean changingType;
+
+        /**
+         * Whether a file declares or imports a {@code Map} or {@code List} of its own.
+         */
+        private final boolean ownCollections;
 
         /**
          * Whether every file could be read.
@@ -335,54 +415,77 @@ final class ConditionalItems {
         private Items(@NotNull final Collection<FileItems> files, final boolean complete) {
             this.complete = complete;
             final Set<String> types = new HashSet<>();
-            final Map<String, List<Boolean>> declared = new HashMap<>();
-            final Set<String> replaced = new HashSet<>();
+            final Set<String> declared = new HashSet<>();
+            final Map<String, Alternatives> alternatives = new HashMap<>();
+            final Map<String, List<String>> readers = new HashMap<>();
+            final List<String> sections = new ArrayList<>(List.of(SECTION));
             for (final FileItems file : files) {
-                final String owner = file.module() == null ? file.file() + "#" : file.module() + "::";
                 if (file.module() != null) {
                     this.modules.computeIfAbsent(file.module(), _ -> new HashSet<>()).add(file.file());
                 }
                 for (final Constant constant : file.constants()) {
+                    declared.add(constant.name());
                     this.constants.computeIfAbsent(constant.name(), _ -> new ArrayList<>()).add(constant);
                 }
                 for (final Item item : file.items()) {
+                    declared.add(item.name());
                     if (item.type()) {
                         types.add(item.name());
                     }
-                    if (isReplaced(declared, owner + item.name(), item.active())) {
-                        replaced.add(item.name());
+                    if (item.open()) {
+                        sections.add(item.name());
                     }
+                    item.words().forEach(word -> readers.computeIfAbsent(word, _ -> new ArrayList<>())
+                            .add(item.name()));
+                    alternatives.computeIfAbsent(item.owner() + item.name(), _ -> new Alternatives(item.name()))
+                            .add(item.words(), item.active());
                 }
             }
+            final Map<String, List<String>> aliases = new HashMap<>();
             for (final FileItems file : files) {
-                final String owner = file.module() == null ? file.file() + "#" : file.module() + "::";
                 for (final Import line : file.imports()) {
                     this.imports.computeIfAbsent(line.alias(), _ -> new ArrayList<>()).add(line);
-                    if (isReplaced(declared, owner + line.alias(), line.active())) {
-                        replaced.add(line.alias());
-                        if (types.contains(line.name())) {
-                            types.add(line.alias());
-                        }
+                    aliases.computeIfAbsent(line.name(), _ -> new ArrayList<>()).add(line.alias());
+                    if (!declared.contains(line.name())) {
+                        // nobody knows what the name of a file that was not found gives
+                        sections.add(line.alias());
                     }
+                    alternatives.computeIfAbsent(file.owner() + line.alias(), _ -> new Alternatives(line.alias()))
+                            .add(List.of(line.module(), line.name()), line.active());
                 }
             }
-            this.changingType = replaced.stream().anyMatch(types::contains);
-            this.functions.addAll(replaced);
+            aliases.forEach((name, all) -> readers.computeIfAbsent(name, _ -> new ArrayList<>()).addAll(all));
+            this.ownCollections = types.contains("Map") || types.contains("List") || this.imports.containsKey("Map")
+                    || this.imports.containsKey("List");
+            final Set<String> holding = reached(sections, readers);
+            final Set<String> allTypes = reached(types, aliases);
+            final List<String> replaced = alternatives.values().stream().filter(Alternatives::isReplaced)
+                    .map(Alternatives::name).filter(holding::contains).toList();
+            this.changingType = replaced.stream().anyMatch(allTypes::contains);
+            this.functions = reached(replaced, aliases);
         }
 
         /**
-         * Notes a declaration and reports whether another one can take its place.
+         * Follows names to everything that stands behind them.
          *
-         * @param declared the declarations so far, by owner and name
-         * @param name the owner and the name
-         * @param active whether the load knows the declaration
-         * @return whether there are several and one of them is not active
+         * @param from the names to start with
+         * @param next what each name leads to
+         * @return the names and everything that they lead to
          */
-        private static boolean isReplaced(@NotNull final Map<String, List<Boolean>> declared,
-                                          @NotNull final String name, final boolean active) {
-            final List<Boolean> all = declared.computeIfAbsent(name, _ -> new ArrayList<>());
-            all.add(active);
-            return all.size() > 1 && all.contains(false);
+        @NotNull
+        @Unmodifiable
+        private static Set<String> reached(@NotNull final Collection<String> from,
+                                           @NotNull final Map<String, List<String>> next) {
+            final Set<String> reached = new HashSet<>(from);
+            final ArrayDeque<String> open = new ArrayDeque<>(reached);
+            while (!open.isEmpty()) {
+                for (final String name : next.getOrDefault(open.remove(), List.of())) {
+                    if (reached.add(name)) {
+                        open.add(name);
+                    }
+                }
+            }
+            return Set.copyOf(reached);
         }
 
         /**
@@ -395,7 +498,7 @@ final class ConditionalItems {
         }
 
         /**
-         * Reports whether another condition can replace a type.
+         * Reports whether another condition can replace a type that is a section or holds one.
          *
          * @return whether it can
          */
@@ -404,14 +507,24 @@ final class ConditionalItems {
         }
 
         /**
-         * Returns the functions and imports that another condition can replace.
+         * Reports whether a file declares or imports a {@code Map} or {@code List} of its own.
+         *
+         * @return whether one does
+         */
+        boolean hasOwnCollections() {
+            return this.ownCollections;
+        }
+
+        /**
+         * Returns the functions and imports that give a section, or something that holds one, under some conditions
+         * and something else under others.
          *
          * @return their names
          */
         @NotNull
         @Unmodifiable
         Set<String> changingFunctions() {
-            return Set.copyOf(this.functions);
+            return this.functions;
         }
 
         /**
@@ -502,13 +615,82 @@ final class ConditionalItems {
     /**
      * A type or function of a script.
      *
+     * @param owner what it belongs to: a module, a file, a type or, for the function of a section, nothing
      * @param name the name
      * @param type whether it is a type
+     * @param words the words that say what it is: the whole type, or the type of the result of a function
+     * @param open whether the type of the result is not written, so that it can be anything
      * @param active whether the load knows it
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Item(@NotNull String name, boolean type, boolean active) {
+    private record Item(@NotNull String owner, @NotNull String name, boolean type,
+                        @NotNull @Unmodifiable List<String> words, boolean open, boolean active) {
+    }
+
+    /**
+     * What a name can stand for under the conditions of its owner.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Alternatives {
+
+        /**
+         * The name.
+         */
+        @NotNull
+        private final String name;
+
+        /**
+         * What it can be, each once.
+         */
+        @NotNull
+        private final Set<List<String>> kinds = new HashSet<>();
+
+        /**
+         * Whether one of them is not active.
+         */
+        private boolean inactive;
+
+        /**
+         * Creates a name without a meaning.
+         *
+         * @param name the name
+         */
+        private Alternatives(@NotNull final String name) {
+            this.name = name;
+        }
+
+        /**
+         * Adds a declaration.
+         *
+         * @param words the words that say what it is
+         * @param active whether the load knows it
+         */
+        private void add(@NotNull final List<String> words, final boolean active) {
+            this.kinds.add(words);
+            this.inactive |= !active;
+        }
+
+        /**
+         * Returns the name.
+         *
+         * @return the name
+         */
+        @NotNull
+        private String name() {
+            return this.name;
+        }
+
+        /**
+         * Reports whether another condition makes the name something else.
+         *
+         * @return whether it does; {@code false} when every branch says the same
+         */
+        private boolean isReplaced() {
+            return this.inactive && this.kinds.size() > 1;
+        }
     }
 
     /**
@@ -524,6 +706,16 @@ final class ConditionalItems {
      */
     private record FileItems(@NotNull ResourceId file, @Nullable String module, @NotNull List<Constant> constants,
                              @NotNull List<Import> imports, @NotNull List<Item> items) {
+
+        /**
+         * Returns what the items of the file belong to: the module, which can have several files, or the file.
+         *
+         * @return the start of the full names of the items
+         */
+        @NotNull
+        private String owner() {
+            return this.module == null ? this.file + "#" : this.module + "::";
+        }
     }
 
     /**

@@ -42,6 +42,8 @@ import com.intellij.openapi.ui.TestDialog;
 import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.lsp.api.LspClientManager;
+import com.intellij.platform.lsp.api.LspIntegrationProvider;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.KeyStroke;
@@ -72,6 +74,13 @@ final class RenameChecks {
      */
     @NotNull
     private static final String USER = "#xini 1.1\n#include 'base.xini'\n#scripts allow\na = ${ base::spawn() }\n";
+
+    /**
+     * A file with a function that a file elsewhere uses too.
+     */
+    @NotNull
+    private static final String NEAR =
+            "#xini 1.1\n#module near\n#scripts allow\nscript {\n    pub fn spawn() -> int { 1 }\n}\n";
 
     /**
      * Action that ends the input of a name. The key Enter runs it while the IDE waits for one.
@@ -131,7 +140,96 @@ final class RenameChecks {
         for (final int at : new int[] {declared, declared + 2, declared + 5, used, used + 2, used + 5}) {
             this.checkRename(editor, closed, at);
         }
+        this.checkEscape(editor, closed);
         this.checkRefusals(editor);
+        this.checkUnreachable();
+    }
+
+    /**
+     * Checks that a rename without a server, or while it starts, says so and changes nothing.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    void checkWithoutServer() throws Exception {
+        final Editor editor = LibraryIdeCheck.openText(this.project, this.folder.resolve("unserved.xini"), NEAR);
+        this.check.client(this.project);
+        LibraryIdeCheck.await(10, () -> !LibraryIdeCheck.serverColours(this.project, editor).isEmpty());
+        final Class<? extends LspIntegrationProvider> provider = LibraryIdeCheck.provider();
+        for (final boolean starting : new boolean[] {false, true}) {
+            this.check.stopServer(this.project);
+            RecordedHints.ERRORS.clear();
+            this.rename(editor, NEAR.indexOf("spawn") + 1, () -> {
+                if (starting) {
+                    LspClientManager.getInstance(this.project).startClientsIfNeeded(provider);
+                }
+            });
+            this.expectError(starting ? "a starting server" : "a stopped server",
+                    "The XINI language server is not ready. Rename again in a moment.");
+            this.check.expect("no name is typed without a server", !isTyping(editor), text(editor));
+        }
+    }
+
+    /**
+     * Checks that Escape takes a half-typed name back in every file.
+     *
+     * @param editor editor with the declaration
+     * @param closed file that no editor shows
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkEscape(@NotNull final Editor editor, @NotNull final VirtualFile closed) throws Exception {
+        if (this.start(editor, BASE.indexOf("spawn") + 1, " before Escape")) {
+            this.type(editor, "launch");
+            this.run(editor, IdeActions.ACTION_EDITOR_ESCAPE);
+            this.check.expect("Escape takes the typed name back",
+                    LibraryIdeCheck.await(5, () -> text(editor).equals(BASE)), text(editor));
+            this.check.expect("Escape ends the input of a name", !isTyping(editor), text(editor));
+            this.check.expect("Escape leaves the closed file", text(closed).equals(USER), text(closed));
+        }
+    }
+
+    /**
+     * Checks that a rename changes nothing when one of the files with the name cannot be changed, and says which.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkUnreachable() throws Exception {
+        final Path excluded = Files.createDirectories(this.folder.resolveSibling("excluded"));
+        this.checkUnreachable("near.xini", excluded.resolve("far.xini"), "../rename/near.xini",
+                "The file 'far.xini' is in an excluded folder.");
+        this.checkUnreachable("free.xini", this.folder.resolve("locked.xini"), "free.xini",
+                "The file 'locked.xini' is read-only.");
+    }
+
+    /**
+     * Checks a rename that would also change one other file.
+     *
+     * @param name name of the file with the declaration
+     * @param user the other file, which uses the name
+     * @param include how the other file names the first one
+     * @param reason start of the message
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkUnreachable(@NotNull final String name, @NotNull final Path user, @NotNull final String include,
+                                  @NotNull final String reason) throws Exception {
+        final String text = "#xini 1.1\n#include '" + include + "'\n#scripts allow\na = ${ near::spawn() }\n";
+        Files.writeString(user, text);
+        final boolean locked = user.getFileName().toString().equals("locked.xini");
+        if (locked) {
+            this.check.expect("the file is read-only", user.toFile().setReadOnly(), user);
+        }
+        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(user);
+        final Editor editor = LibraryIdeCheck.openText(this.project, this.folder.resolve(name), NEAR);
+        LibraryIdeCheck.await(10, () -> !LibraryIdeCheck.serverColours(this.project, editor).isEmpty());
+        this.rename(editor, NEAR.indexOf("spawn") + 1);
+        this.expectError("the other file " + user.getFileName(),
+                reason + " It has this name too, so nothing was renamed.");
+        final boolean typing = isTyping(editor);
+        this.check.expect("no name is typed when " + user.getFileName() + " cannot change", !typing, text(editor));
+        if (typing) {
+            this.run(editor, IdeActions.ACTION_EDITOR_ESCAPE);
+        }
+        this.check.expect("nothing changes when " + user.getFileName() + " cannot",
+                text(editor).equals(NEAR) && Files.readString(user).equals(text), text(editor));
     }
 
     /**
@@ -240,8 +338,21 @@ final class RenameChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void rename(@NotNull final Editor editor, final int at) throws Exception {
+        this.rename(editor, at, () -> { });
+    }
+
+    /**
+     * Runs Rename where it is enabled, directly after something else.
+     *
+     * @param editor the editor
+     * @param at place of the caret
+     * @param before runs before the action without a pause
+     * @throws Exception if the IDE cannot answer
+     */
+    private void rename(@NotNull final Editor editor, final int at, @NotNull final Runnable before)
+            throws Exception {
         ApplicationManager.getApplication().invokeAndWait(() -> editor.getCaretModel().moveToOffset(at));
-        this.run(editor, IdeActions.ACTION_RENAME);
+        this.run(editor, IdeActions.ACTION_RENAME, before);
     }
 
     /**
@@ -253,6 +364,19 @@ final class RenameChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void run(@NotNull final Editor editor, @NotNull final String id) throws Exception {
+        this.run(editor, id, () -> { });
+    }
+
+    /**
+     * Runs an action directly after something else.
+     *
+     * @param editor the editor
+     * @param id name of the action
+     * @param before runs before the action without a pause
+     * @throws Exception if the IDE cannot answer
+     */
+    private void run(@NotNull final Editor editor, @NotNull final String id, @NotNull final Runnable before)
+            throws Exception {
         final AnAction action = ActionManager.getInstance().getAction(id);
         final AnActionEvent[] event = new AnActionEvent[1];
         ApplicationManager.getApplication().invokeAndWait(() -> event[0] = AnActionEvent.createEvent(action,
@@ -263,7 +387,10 @@ final class RenameChecks {
         // The IDE asks in the background whether an action is enabled, where it may read the file.
         LibraryIdeCheck.read(() -> ActionUtil.updateAction(action, event[0]));
         this.check.expect(id + " is enabled", event[0].getPresentation().isEnabled(), text(editor));
-        ApplicationManager.getApplication().invokeAndWait(() -> ActionUtil.performAction(action, event[0]));
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            before.run();
+            ActionUtil.performAction(action, event[0]);
+        });
     }
 
     /**

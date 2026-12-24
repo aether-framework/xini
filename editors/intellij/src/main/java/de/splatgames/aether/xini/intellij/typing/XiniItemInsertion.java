@@ -42,6 +42,7 @@ import org.jetbrains.annotations.NotNull;
  *   <li>A folder that is accepted in front of a slash does not double it.</li>
  *   <li>With several carets, what an item writes elsewhere, such as a {@code use} line, is written once.</li>
  *   <li>The list opens again behind a folder that ends the path.</li>
+ *   <li>A closing brace of a text with a place for the caret is written without a backslash.</li>
  * </ul>
  *
  * @author Erik Pförtner
@@ -54,6 +55,12 @@ public final class XiniItemInsertion extends CompletionContributor implements Du
      */
     @NotNull
     private static final String CARET = "${0}";
+
+    /**
+     * A closing brace as it stands in the text of an item that has a place for the caret.
+     */
+    @NotNull
+    private static final String ESCAPED_BRACE = "\\}";
 
     /**
      * Creates the contributor.
@@ -108,11 +115,34 @@ public final class XiniItemInsertion extends CompletionContributor implements Du
         }
         document.deleteString(tail, end);
 
+        final int behind = document.getTextLength() - tail;
         final CaretModel carets = editor.getCaretModel();
         if (carets.getCurrentCaret().equals(carets.getPrimaryCaret())) {
             item.getDelegate().handleInsert(context);
         } else {
             placeCaret(context);
+        }
+        if (item.getLookupString().contains(ESCAPED_BRACE)) {
+            unescapeBraces(document, start, document.getTextLength() - behind);
+        }
+    }
+
+    /**
+     * Writes each closing brace of an inserted text without the backslash in front of it.
+     *
+     * <p>A language server escapes the brace in a text with a place for the caret, and the platform writes the
+     * backslash along.
+     *
+     * @param document the document
+     * @param start start of the inserted text
+     * @param end end of the inserted text
+     */
+    private static void unescapeBraces(@NotNull final Document document, final int start, final int end) {
+        for (int at = end - ESCAPED_BRACE.length(); at >= start; at--) {
+            if (document.getCharsSequence().subSequence(at, at + ESCAPED_BRACE.length()).toString()
+                    .equals(ESCAPED_BRACE)) {
+                document.deleteString(at, at + 1);
+            }
         }
     }
 

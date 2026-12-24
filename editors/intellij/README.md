@@ -140,16 +140,24 @@ The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlig
 to declaration, find usages, the occurrences of the name under the caret, completion, the parameters of a call, quick
 fixes, rename, and whole-file or selection reformatting.
 
+Every way to format a file goes through `XiniFormattingService`, which sends the text in the request `xini/format`. The
+platform itself would ask only a server that registers formatting for the file while it runs, and report every other
+file as formatted.
+
 The platform renames through a server only in files without a language of their own. `XiniRenameSupport` allows it in
-XINI files as well. The platform shows the reason when the server refuses a new name.
+XINI files as well, and `XiniRenameHandler` stands in front of it: it asks the server which files a rename would change.
+If one of them is read-only, in an excluded folder or not part of the project, nothing is renamed and a message names
+that file. Without a server the message says so. The platform shows the reason when the server refuses a new name.
 
 *Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
 `XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
-hands its search to the one that the platform runs for *Find usages*. While the server starts, the search waits, and
-`XiniStartingNavigation` repeats the way from a use to its declaration as soon as the server answers. Without a server the
-search says so. Where the server knows a place, that place wins: a
-key that overrides another one leads to that key. Declared names in library texts lead nowhere, and neither do the names of
-`#define`, whose uses the server does not list.
+asks the server for the uses. While the server starts, the search waits, and `XiniStartingNavigation` repeats the way
+from a use to its declaration as soon as the server answers, and takes away the platform's message that there is none.
+`XiniServerFiles` knows which files the server was told about. When a question cannot be asked or gets no answer, a
+message gives the reason, at once for a file that is not part of the project.
+
+Where the server knows a place, that place wins: a key that overrides another one leads to that key. Declared names in
+library texts lead nowhere, and neither do the names of `#define`, whose uses the server does not list.
 
 The quick fixes come from the platform without code of the plugin. The platform asks for the fixes of one message at a
 time, so the server's action for the whole file, `source.fixAll`, does not appear.
@@ -181,11 +189,12 @@ declaration* is held, the small hint shows the declaration alone; `XiniUses` fin
 server only when an action runs.
 
 Icons in the gutter mark the keys that override an entry of another place and those that are overridden, like the icons
-of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`. `XiniOverridesServer`
-declares both requests. It is the only class of the plugin that names the types with which the IDE speaks the
-protocol: the platform takes such an interface in no other form, and `PluginSourcesTest` keeps them out of every other
-class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a pause of 0.7
-seconds, however many keys were pressed. Until the next answer the icons move with their lines.
+of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`, which
+`XiniOverridesServer` declares, together with `xini/documentation` for the documentation and with `xini/uses` and
+`xini/renameFiles` for the uses and the rename. It is the only class of the plugin that names the types with which the
+IDE speaks the protocol: the platform takes such an interface in no other form, and `PluginSourcesTest` keeps them out
+of every other class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a
+pause of 0.7 seconds, however many keys were pressed. Until the next answer the icons move with their lines.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only

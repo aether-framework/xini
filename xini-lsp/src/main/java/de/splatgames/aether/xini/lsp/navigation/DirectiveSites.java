@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
@@ -273,24 +274,13 @@ final class DirectiveSites {
             if (!node.kind().equals(XiniKind.COMPUTED_VALUE.kind())) {
                 continue;
             }
-            final ComputedValueView computed = new ComputedValueView(node);
-            final SyntaxToken open = computed.open();
-            final SyntaxToken close = computed.close();
-            if (open == null || close == null) {
+            final TextRange whole = wholeName(document.text(), node);
+            if (whole == null) {
                 continue;
             }
-            int start = open.range().end();
-            int end = close.range().start();
-            while (start < end && isSpace(document.text().charAt(start))) {
-                start++;
-            }
-            while (end > start && isSpace(document.text().charAt(end - 1))) {
-                end--;
-            }
+            final int start = whole.start();
+            final int end = whole.end();
             final String name = document.text().substring(start, end);
-            if (!XiniSymbols.isValidName(name)) {
-                continue;
-            }
             final boolean known = this.steps.containsKey(name) || this.host.find(name) != null;
             if ((known || !keys.contains(name) && !LITERALS.contains(name))
                     && claimed.subSet(start, true, end, false).isEmpty()
@@ -299,6 +289,32 @@ final class DirectiveSites {
                         Span.of(this.unit, start, end)));
             }
         }
+    }
+
+    /**
+     * Finds the name in a computed value that is one name and nothing else.
+     *
+     * @param text the text of the file
+     * @param node the computed value
+     * @return the range of the name, or {@code null} when the value is anything else than the name of a symbol
+     */
+    @Nullable
+    static TextRange wholeName(@NotNull final String text, @NotNull final SyntaxNode node) {
+        final ComputedValueView computed = new ComputedValueView(node);
+        final SyntaxToken open = computed.open();
+        final SyntaxToken close = computed.close();
+        if (open == null || close == null) {
+            return null;
+        }
+        int start = open.range().end();
+        int end = close.range().start();
+        while (start < end && isSpace(text.charAt(start))) {
+            start++;
+        }
+        while (end > start && isSpace(text.charAt(end - 1))) {
+            end--;
+        }
+        return XiniSymbols.isValidName(text.substring(start, end)) ? TextRange.of(start, end) : null;
     }
 
     /**

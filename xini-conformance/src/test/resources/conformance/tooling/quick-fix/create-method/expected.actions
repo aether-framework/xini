@@ -1,0 +1,2 @@
+Create method 'half' in 'Box'	quickfix
+  4:26-4:26 "\n\n    impl Box { fn half(self) -> int = todo(); }"

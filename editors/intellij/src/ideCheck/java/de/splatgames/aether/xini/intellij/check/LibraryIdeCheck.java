@@ -362,7 +362,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Checks Rename, the hints in a line, the parameters of a call and a search without a server.
+     * Checks Rename, Reformat Code, the hints in a line, the parameters of a call and a search without a server.
      *
      * @param directory empty directory for the project
      * @throws Exception if the IDE cannot open a project or answer a question
@@ -372,10 +372,16 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final Project project = this.serve(folder);
         new ServerFeatureChecks(this, project, folder).checkMore(find(this.client(project), LIST));
         CheckClock.step("hints", () -> new InlayHintChecks(this).check(project, folder));
-        CheckClock.step("rename", () ->
-                new RenameChecks(this, project, Files.createDirectories(folder.resolve("rename"))).check());
+        final RenameChecks rename =
+                new RenameChecks(this, project, Files.createDirectories(folder.resolve("rename")));
+        CheckClock.step("rename", rename::check);
+        final FormattingChecks formatting =
+                new FormattingChecks(this, project, Files.createDirectories(folder.resolve("layout")));
+        CheckClock.step("formatting", formatting::check);
+        CheckClock.step("formatting without the server", formatting::checkWithoutServer);
         CheckClock.step("a search without the server", () ->
                 new UsageChecks(this, project, Files.createDirectories(folder.resolve("uses"))).checkWithoutServer());
+        CheckClock.step("a rename without the server", rename::checkWithoutServer);
     }
 
     /**
@@ -1636,7 +1642,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Creates a project with one module, which the language client needs to serve a file.
+     * Creates a project with one module, which the language client needs to serve a file. Its folder {@code excluded}
+     * is not part of the module.
      *
      * @param directory directory of the project
      * @return the directory
@@ -1654,7 +1661,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         Files.writeString(directory.resolve("check.iml"), """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <module type="EMPTY_MODULE" version="4"><component name="NewModuleRootManager">
-                <content url="file://$MODULE_DIR$" /><orderEntry type="sourceFolder" forTests="false" />
+                <content url="file://$MODULE_DIR$"><excludeFolder url="file://$MODULE_DIR$/excluded" /></content>
+                <orderEntry type="sourceFolder" forTests="false" />
                 </component></module>
                 """);
         return directory;

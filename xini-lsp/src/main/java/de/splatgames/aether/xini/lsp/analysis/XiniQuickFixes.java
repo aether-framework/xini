@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.lsp.analysis;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.assist.QuickFix;
@@ -68,6 +69,11 @@ public final class XiniQuickFixes implements QuickFixPolicy {
     private static final String SCRIPTS_NOT_REQUESTED = "XINI2015";
 
     /**
+     * Code of the diagnostic for a cast written with {@code as}.
+     */
+    private static final String AS_CAST = "XINI2107";
+
+    /**
      * Code of the diagnostic for a problem in a branch that is not active.
      */
     private static final String INACTIVE_BRANCH = "XINI1716";
@@ -84,7 +90,7 @@ public final class XiniQuickFixes implements QuickFixPolicy {
      * @param context feature context of the request
      * @param diagnostic diagnostic that carries the suggestion
      * @param suggestion suggestion on units of the host
-     * @return the quick fix, or {@code null} when {@link UnusedNameActions} decides about it
+     * @return the quick fix, or {@code null} when {@link XiniCodeActions} decides about it
      * @throws NullPointerException if an argument is {@code null}
      */
     @Override
@@ -96,7 +102,12 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         Objects.requireNonNull(suggestion, "suggestion");
         final DiagnosticCode code = diagnostic.diagnostic().code();
         final String id = code == null ? "" : code.id();
-        if (UnusedNameActions.handles(diagnostic.diagnostic(), suggestion)) {
+        if (UnusedNameActions.handles(diagnostic.diagnostic(), suggestion)
+                || MistakeActions.handles(diagnostic.diagnostic())) {
+            return null;
+        }
+        // the parser proposes a conversion without knowing the type of what is cast
+        if (id.equals(AS_CAST) && !converts(context, suggestion)) {
             return null;
         }
         final QuickFix fix = titled(suggestion);
@@ -109,10 +120,34 @@ public final class XiniQuickFixes implements QuickFixPolicy {
     }
 
     /**
+     * Reports whether the conversion that replaces a cast exists for what is cast and fits where it stands.
+     *
+     * @param context the context of the request
+     * @param suggestion the change that writes the conversion, whose last edit ends with the call
+     * @return whether the changed file loads and the call has the type that the cast named
+     */
+    private static boolean converts(@NotNull final FeatureContext context, @NotNull final Suggestion suggestion) {
+        for (final TextEdit edit : suggestion.edits()) {
+            if (!edit.span().unit().equals(context.unit().id())) {
+                return false;
+            }
+        }
+        final String call = suggestion.edits().stream().map(TextEdit::replacement)
+                .filter(written -> written.contains(".to")).findFirst().orElse("");
+        final String type = call.endsWith(".to_string()") ? "string"
+                : call.substring(call.indexOf('<') + 1, Math.max(call.indexOf('<') + 1, call.indexOf('>')));
+        // a single check needs no clock
+        try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), () -> 0L))) {
+            return proof.time().begin() && proof.yields(suggestion.edits(), type);
+        }
+    }
+
+    /**
      * Gives a suggestion its own message as the title.
      *
-     * <p>Without this, a fix that replaces one text with another is always called "Change to" the new text, which
-     * drops what the message says about it, such as that a value is converted.
+     * <p>Without this, a fix that replaces one text with another is called "Change to" the new text, which drops what
+     * the message says about it, such as that a value is converted, or the new text follows a message that is a title
+     * already.
      *
      * @param suggestion suggestion on units of the host
      * @return the fix; a message that is blank or not one line leaves the title that the framework chooses
