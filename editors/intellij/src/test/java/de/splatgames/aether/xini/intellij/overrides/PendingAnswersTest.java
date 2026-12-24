@@ -105,6 +105,17 @@ class PendingAnswersTest {
         });
         answers.ask();
 
-        assertThrows(CancellationException.class, new XiniOverridesServer.Fixes(answers)::getIntentionActionsSupport);
+        assertThrows(CancellationException.class, new XiniOverridesServer.Fixes(answers)::getQuickFixesSupport);
+    }
+
+    @Test
+    @DisplayName("wait, but the intentions at the caret do not, because the platform holds a lock around them")
+    void intentionsNeverWait() {
+        final PendingAnswers answers = new PendingAnswers(LONG, () -> false, () -> {
+            throw new AssertionError("waited");
+        });
+        answers.ask();
+
+        assertTrue(new XiniOverridesServer.Fixes(answers).getIntentionActionsSupport());
     }
 }

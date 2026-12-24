@@ -46,7 +46,7 @@ import java.util.function.BooleanSupplier;
 final class PendingAnswers {
 
     /**
-     * Longest wait for one answer. The server sends it without looking at any file.
+     * Longest wait for one answer. The server sends it without comparing any file with the disk.
      */
     private static final Duration BOUND = Duration.ofMillis(500);
 

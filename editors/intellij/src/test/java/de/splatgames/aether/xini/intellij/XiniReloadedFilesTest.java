@@ -42,6 +42,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -152,6 +153,39 @@ class XiniReloadedFilesTest {
         XiniOverridesServer.publishAgain(known, new LightVirtualFile("a.xini"));
         assertTrue(fixes.getQuickFixesSupport());
         assertTrue(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(500));
+    }
+
+    @Test
+    @DisplayName("and the files are compared after the answer, for which no quick fix waits")
+    @SuppressWarnings("unchecked")
+    void comparesFilesAfterTheAnswer() {
+        final ClassLoader loader = XiniReloadedFilesTest.class.getClassLoader();
+        final CompletableFuture<Object> answer = new CompletableFuture<>();
+        final List<String> requests = new CopyOnWriteArrayList<>();
+        final Object server = Proxy.newProxyInstance(loader, new Class<?>[]{XiniOverridesServer.class},
+                (self, method, arguments) -> {
+                    requests.add(method.getName());
+                    return method.getName().equals("messagesAgain") ? answer : new CompletableFuture<>();
+                });
+        final XiniClientDescriptor descriptor = new XiniClientDescriptor(this.ide.getProject(), null);
+        final LspClient known = (LspClient) Proxy.newProxyInstance(loader, new Class<?>[]{LspClient.class},
+                (self, method, arguments) -> switch (method.getName()) {
+                    case "getDocumentIdentifier" ->
+                            method.getReturnType().getConstructor(String.class).newInstance("file:///a.xini");
+                    case "getDescriptor" -> descriptor;
+                    case "sendNotification" -> ((Function1<Object, ?>) arguments[0]).invoke(server);
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+
+        XiniOverridesServer.publishAgain(known, new LightVirtualFile("a.xini"));
+        assertEquals(List.of("messagesAgain"), requests);
+        answer.complete(null);
+        assertEquals(List.of("messagesAgain", "filesAgain"), requests);
+
+        final long start = System.nanoTime();
+        assertTrue(((XiniOverridesServer.Fixes) descriptor.getLspCustomization().getCodeActionsCustomizer())
+                .getQuickFixesSupport());
+        assertTrue(System.nanoTime() - start < TimeUnit.MILLISECONDS.toNanos(400));
     }
 
     @Test
