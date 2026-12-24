@@ -50,6 +50,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -242,8 +243,35 @@ final class MistakeFixes {
         };
         proposals.add(first);
         proposals.add(this.sourceType(span, diagnostic));
-        proposals.removeIf(proposal -> proposal == null || proposal.edits().isEmpty());
+        proposals.removeIf(proposal -> proposal == null || proposal.edits().isEmpty()
+                || !proposal.title().startsWith("Remove") && this.losesComment(proposal.edits()));
         return proposals;
+    }
+
+    /**
+     * Reports whether a comment is lost with the text that the edits replace.
+     *
+     * @param edits the edits
+     * @return whether words between two tokens there stand in no new text
+     */
+    private boolean losesComment(@NotNull final List<TextEdit> edits) {
+        final String written = edits.stream().map(TextEdit::replacement).collect(Collectors.joining("\n"));
+        for (final TextEdit edit : edits) {
+            final int end = edit.span().end();
+            int next = edit.span().start();
+            SyntaxToken token = next == end || this.root == null ? null
+                    : this.root.tokenAtOffset(next).preferRight();
+            while (next < end) {
+                final int start = token == null ? end : Math.clamp(token.range().start(), next, end);
+                if (this.text.substring(next, start).lines().map(line -> line.replaceAll("^[\\s#;/*]+|[\\s*/]+$", ""))
+                        .anyMatch(words -> !written.contains(words))) {
+                    return true;
+                }
+                next = token == null ? end : Math.max(start, token.range().end());
+                token = token == null ? null : token.nextToken();
+            }
+        }
+        return false;
     }
 
     /**

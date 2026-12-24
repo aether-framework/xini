@@ -109,7 +109,7 @@ public final class ClosedIncludingTexts implements IncludingTexts {
     };
 
     /**
-     * The last known texts of the open files; guarded by {@link #states}.
+     * The texts of the open files when they were last observed; guarded by this object.
      */
     @NotNull
     private final Map<VfsPath, SourceText> texts = new HashMap<>();
@@ -138,25 +138,38 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      * Searches in the background when a document is new or its answer is old.
      *
      * <p>The other open files count with the texts that they had when they were last observed, so that the caller
-     * depends on no text but its own.
+     * depends on no text but its own. Files that are opened together are observed one after the other, so a document
+     * whose include lines are new also renews the answers for the documents that were observed before it.
      *
      * @param context the context of the open document
      * @throws NullPointerException if {@code context} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    public void observe(@NotNull final FeatureContext context) {
+    public synchronized void observe(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
         final Map<VfsPath, SourceText> open = new HashMap<>();
-        synchronized (this.states) {
-            for (final FileId file : context.analysis().openFiles()) {
-                final VfsPath path = context.analysis().path(file);
-                final SourceText text = path.equals(context.path()) ? context.text() : this.texts.get(path);
-                if (text != null) {
-                    open.put(path, text);
-                }
+        final SourceText before = this.texts.put(context.path(), context.text());
+        for (final FileId file : context.analysis().openFiles()) {
+            final VfsPath path = context.analysis().path(file);
+            final SourceText text = this.texts.get(path);
+            if (text != null) {
+                open.put(path, text);
             }
         }
+        final boolean _ = this.texts.keySet().retainAll(open.keySet());
         final State _ = this.answer(context, open);
+        if (before != null && IncludingFiles.requests(before, context.cancellation())
+                .equals(IncludingFiles.requests(context.text(), context.cancellation()))) {
+            return;
+        }
+        final List<Place> others;
+        synchronized (this.states) {
+            others = this.states.keySet().stream().filter(place -> !place.document().equals(context.path())
+                    && open.containsKey(place.document())).toList();
+        }
+        for (final Place other : others) {
+            final State _ = this.answer(other, open, context.cancellation());
+        }
     }
 
     /**
@@ -183,7 +196,11 @@ public final class ClosedIncludingTexts implements IncludingTexts {
                 open.put(context.analysis().path(file), parsed.text());
             }
         }
-        final State state = this.answer(context, open);
+        final State state;
+        synchronized (this) {
+            // an observation on another thread knows less texts and must not come later
+            state = this.answer(context, open);
+        }
         if (state == null) {
             return false;
         }
@@ -220,20 +237,30 @@ public final class ClosedIncludingTexts implements IncludingTexts {
                 folders.add(path);
             }
         }
-        if (folders.isEmpty()) {
-            return null;
-        }
+        return folders.isEmpty() ? null
+                : this.answer(new Place(context.path(), List.copyOf(folders)), open, context.cancellation());
+    }
+
+    /**
+     * Returns what is known about a document in its workspace and starts a search if that is nothing or old.
+     *
+     * @param place the document and the folders
+     * @param open the texts of the open files
+     * @param cancellation ends the work early
+     * @return the state, without an answer until the search has ended
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private State answer(@NotNull final Place place, @NotNull final Map<VfsPath, SourceText> open,
+                         @NotNull final Cancellation cancellation) {
         final Map<VfsPath, Set<String>> includes = new HashMap<>();
         open.forEach((path, text) -> {
-            if (!path.equals(context.path())) {
-                includes.put(path, IncludingFiles.requests(text, context.cancellation()));
+            if (!path.equals(place.document())) {
+                includes.put(path, IncludingFiles.requests(text, cancellation));
             }
         });
-        final Place place = new Place(context.path(), List.copyOf(folders));
         final State state;
         synchronized (this.states) {
-            this.texts.clear();
-            this.texts.putAll(open);
             state = this.states.computeIfAbsent(place, _ -> new State());
             if (!includes.equals(state.includes)) {
                 state.includes = includes;
