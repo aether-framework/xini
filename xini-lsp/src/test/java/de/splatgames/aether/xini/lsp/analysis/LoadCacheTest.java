@@ -46,14 +46,17 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -156,6 +159,47 @@ final class LoadCacheTest {
         assertThat(closed.get(2)).isNotSameAs(closed.get(0));
         assertThat(closed.get(3)).isSameAs(closed.get(2));
         assertThat(never.get(3)).isSameAs(never.get(0));
+    }
+
+    /**
+     * Verifies that a document that is closed while a request still uses its load does not keep that load.
+     *
+     * @throws Exception if a request fails or does not end in time
+     */
+    @Test
+    @DisplayName("a load that is in use while its document is closed is dropped with the next request")
+    void closedWhileInUse() throws Exception {
+        final String other = "file:///w/other.xini";
+        final CountDownLatch inUse = new CountDownLatch(1);
+        final CountDownLatch goOn = new CountDownLatch(1);
+        final List<Object> states = Collections.synchronizedList(new ArrayList<>());
+        final LanguageFeatures probing = probing(context -> {
+            try (XiniEditorLoad load = XiniEditorLoad.openShared(context, VfsPath.of(other))) {
+                states.add(load.key());
+                inUse.countDown();
+                await(goOn);
+            }
+        });
+        try (XiniAnalysis open = XiniAnalysis.open("file:///w/first.xini", TEXT, probing,
+                new MapFileLoader().put(other, TEXT));
+             ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            open.overlay(other, TEXT);
+            final Future<?> first = threads.submit(() -> request(open));
+            await(inUse);
+            final Future<?> closing = threads.submit(() -> open.removeOverlay(other));
+            assertThatThrownBy(() -> closing.get(200, TimeUnit.MILLISECONDS)).as("closing waits for the request")
+                    .isInstanceOf(TimeoutException.class);
+            goOn.countDown();
+            closing.get(60, TimeUnit.SECONDS);
+            assertThatCode(() -> first.get(60, TimeUnit.SECONDS)).satisfiesAnyOf(
+                    failure -> assertThat(failure).isNull(),
+                    failure -> assertThat(failure).hasCauseInstanceOf(CancelledException.class));
+            request(open);
+            request(open);
+        }
+        assertThat(states).hasSize(3);
+        assertThat(states.get(1)).isNotSameAs(states.get(0));
+        assertThat(states.get(2)).isSameAs(states.get(1));
     }
 
     /**
@@ -355,6 +399,19 @@ final class LoadCacheTest {
      */
     private static void request(@NotNull final XiniAnalysis open) {
         assertThat(open.analysis().documentHighlights(new FilePosition(open.file(), 0), Cancellation.none())).isEmpty();
+    }
+
+    /**
+     * Waits for a step of the test.
+     *
+     * @param step the step
+     */
+    private static void await(@NotNull final CountDownLatch step) {
+        try {
+            assertThat(step.await(60, TimeUnit.SECONDS)).isTrue();
+        } catch (final InterruptedException failure) {
+            throw new IllegalStateException("the test was interrupted", failure);
+        }
     }
 
     /**

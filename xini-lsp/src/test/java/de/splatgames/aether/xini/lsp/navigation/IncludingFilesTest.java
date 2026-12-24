@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.control.CancellationSource;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -89,6 +90,37 @@ final class IncludingFilesTest {
         assertThat(this.find("base.xini")).containsExactly("complete", "conf/mid.xini", "notes.txt", "top.xini");
         assertThat(this.find("conf/mid.xini")).containsExactly("complete", "top.xini");
         assertThat(this.find("top.xini")).containsExactly("complete");
+    }
+
+    @Test
+    @DisplayName("the include lines of a file on disk are compared as they are now, and a missing file has none")
+    void writtenLines() throws IOException {
+        this.write("top.xini", TOP);
+        final VfsPath top = VfsPath.of(ResourceId.file(this.folder.resolve("top.xini")));
+        final VfsPath gone = VfsPath.of(ResourceId.file(this.folder.resolve("gone.xini")));
+        final Set<String> base = Set.of("base.xini");
+        assertThat(this.files.isWritten(top, base, Cancellation.NONE)).isTrue();
+        assertThat(this.files.isWritten(top, Set.of(), Cancellation.NONE)).isFalse();
+        assertThat(this.files.isWritten(gone, Set.of(), Cancellation.NONE)).isTrue();
+        assertThat(this.files.isWritten(gone, base, Cancellation.NONE)).isFalse();
+
+        assertThat(this.find("base.xini")).containsExactly("complete", "top.xini");
+        assertThat(this.files.isWritten(top, base, Cancellation.NONE)).as("as the search read it").isTrue();
+        this.write("top.xini", HEAD + "#include 'another.xini'\n");
+        assertThat(this.files.isWritten(top, base, Cancellation.NONE)).isFalse();
+        assertThat(this.files.isWritten(top, Set.of("another.xini"), Cancellation.NONE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("comparing the include lines of a file ends with its request")
+    void writtenLinesCancelled() throws IOException {
+        this.write("top.xini", TOP);
+        final VfsPath top = VfsPath.of(ResourceId.file(this.folder.resolve("top.xini")));
+        try (CancellationSource source = CancellationSource.create()) {
+            source.cancel();
+            assertThatThrownBy(() -> this.files.isWritten(top, Set.of("base.xini"), source.token()))
+                    .isInstanceOf(CancelledException.class);
+        }
     }
 
     @Test

@@ -494,23 +494,36 @@ public final class IncludingFiles {
     }
 
     /**
-     * Reports whether a file on disk has certain include lines and no others.
+     * Reports whether a file on disk has certain include lines and no others. A file that a search has read and that
+     * did not change since is not read again.
      *
      * @param file the file
      * @param requests the written paths
      * @param cancellation token of the request
-     * @return whether it names exactly these paths; {@code false} for a file that no load can read
+     * @return whether it names exactly these paths; a file that does not exist names none, and for one that no load
+     *         can read the answer is {@code false}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Blocking
-    static boolean isWritten(@NotNull final VfsPath file, @NotNull final Set<String> requests,
-                             @NotNull final Cancellation cancellation) {
+    boolean isWritten(@NotNull final VfsPath file, @NotNull final Set<String> requests,
+                      @NotNull final Cancellation cancellation) {
+        cancellation.checkCancelled();
         final Path path = file.resource().toPath();
+        if (path == null) {
+            return requests.isEmpty();
+        }
         try {
-            return path != null && Files.isRegularFile(path) && Files.size(path) <= LOADER.maxBytes()
+            final BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class);
+            final Known earlier = this.known.get().get(path);
+            if (earlier != null && earlier.isCurrent(attributes)) {
+                return earlier.includes().requests().equals(requests);
+            }
+            return attributes.isRegularFile() && attributes.size() <= LOADER.maxBytes()
                     && LOADER.decode(String.valueOf(path.getFileName()), Files.readAllBytes(path))
                     instanceof final LoadResult.Loaded loaded
                     && requests(loaded.text(), cancellation).equals(requests);
+        } catch (final NoSuchFileException _) {
+            return requests.isEmpty();
         } catch (final IOException _) {
             return false;
         }
