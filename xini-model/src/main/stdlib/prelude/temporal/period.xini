@@ -2,26 +2,49 @@
 #module xini.prelude
 //! Lengths in days, months and years.
 //!
-//! Such a length depends on the calendar, since a month has 28 to 31 days. So periods have no order, and no part is
-//! converted to another. A `duration` is a length of time that is always the same.
+//! Begin with [period]. Such a length depends on the calendar, since a month has 28 to 31 days. So periods have no
+//! order, and no part is converted to another. A [duration] is a length of time that is always the same.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A length in years, months and days, such as `P1Y6M` or `P10D`. A `-` in front, as in `-P1M`, makes all parts
-    /// negative. Weeks, as in `P2W`, count as 7 days each.
+    /// A length in years, months and days of the calendar, such as `P1Y6M` or `P10D`.
     ///
-    /// It has no order, because a month has no fixed length. Two periods are equal when all three parts are, so `P12M`
-    /// and `P1Y` differ.
+    /// A file writes a `P` and then the parts, always in the order `Y`, `M`, `W`, `D` and each at most once: `P1Y6M`,
+    /// `P2W3D`, `P30D`. Weeks count as 7 days each, so `P2W` becomes `P14D`. A `-` in front, as in `-P1M`, makes all
+    /// parts negative. Fractions and hours are not possible: `P1.5Y` and `PT1H` are errors. Each part goes up to
+    /// `2147483647`.
+    ///
+    /// A script has no form of its own for a period and does not calculate with it. It reads [period::years],
+    /// [period::months] and [period::days], and calculates with these numbers.
+    ///
+    /// A period has no order, because a month has no fixed length: `P1M` is 28 days in one February and 31 in January.
+    /// So `<`, [min] and [List::sorted] are errors. Two periods are equal when all three parts are, so `P14D` equals
+    /// `P2W`, but `P12M` and `P1Y` differ.
+    ///
+    /// Which day a period leads to is decided by whoever adds it to a date, and in a script nothing does. In Java, one
+    /// month after January 31 is the last day of February.
+    ///
+    /// Take a period for what people count on a calendar: a subscription of a month, a warranty of two years. Take a
+    /// [duration] for what a clock measures: `24h` is always the same, while a day of the calendar has 23 or 25 hours
+    /// when summer time begins or ends.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
+    /// [archive]
     /// keep: period = P1Y6M
+    /// remind: period = P2W
     /// months = ${ self.keep.years() * 12 + self.keep.months() } # 18
+    /// days = ${ self.remind.days() } # 14
+    /// text = ${ "Reminder after \{self.remind}" } # "Reminder after P14D"
     /// ```
+    ///
+    /// A Java host reads a `java.time.Period` with `get(path, Period.class)`.
+    ///
+    /// @see duration
+    /// @see date
     #[intrinsic]
     pub type period;
 
