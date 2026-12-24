@@ -1361,7 +1361,7 @@ final class RenamePaths {
                             @NotNull final Map<Long, XiniPath> sections) {
             final var receiver = new MethodCallExprView(call).receiver();
             final SyntaxNode arguments = call.child(XiniKind.ARG_LIST.kind());
-            if (receiver == null || arguments == null || this.isOther(name) && !this.isChanging(call)
+            if (receiver == null || arguments == null || this.isOther(name) && !this.isChanging(call, receiver.syntax())
                     || !this.items.isActive(call.range().start()) && this.isCollection(receiver.syntax())) {
                 // without a receiver or arguments the call is a broken element, which is searched as a whole
                 return;
@@ -1404,14 +1404,22 @@ final class RenamePaths {
          * Reports whether another condition can give the value before a call another type.
          *
          * <p>A type can come from everywhere, so one that is declared twice counts for every call. A function counts
-         * only where its result is used without a type of its own, which is in the same function or value.
+         * only where its result is used without a type of its own, which is in the same function or value. A local
+         * whose written type is a collection stays one.
          *
          * @param call the call
+         * @param receiver the value before the call
          * @return whether it can
          */
-        private boolean isChanging(@NotNull final SyntaxNode call) {
+        private boolean isChanging(@NotNull final SyntaxNode call, @NotNull final SyntaxNode receiver) {
             final ConditionalItems.Items declared = RenamePaths.this.items();
-            if (!declared.isComplete() || declared.hasChangingType()) {
+            if (!declared.isComplete()) {
+                return true;
+            }
+            if (!declared.hasOwnCollections() && this.isCollection(receiver)) {
+                return false;
+            }
+            if (declared.hasChangingType()) {
                 return true;
             }
             if (declared.changingFunctions().isEmpty()) {
@@ -1429,7 +1437,7 @@ final class RenamePaths {
         /**
          * Reports whether an expression is a local whose written type is a collection.
          *
-         * <p>The load does not check the script, so every local of the name in the same function or value has to have
+         * <p>The load may not check the script, so every local of the name in the same function or value has to have
          * such a type.
          *
          * @param expression the expression
