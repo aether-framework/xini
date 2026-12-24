@@ -145,7 +145,7 @@ public final class UnusedNameActions implements CodeActionProvider {
         final List<CodeAction> actions = new ArrayList<>();
         final long lines = Math.max(1, context.text().asString().lines().limit(MAX_LINES + 1L).count());
         int proofs = (int) Math.min(MAX_PROOFS, MAX_LINES / lines);
-        try (RemovalProof proof = new RemovalProof(context)) {
+        try (ChangeProof proof = new ChangeProof(context)) {
             for (final Map.Entry<Change, List<FileDiagnostic>> entry : changes.entrySet()) {
                 final Change change = entry.getKey();
                 if (change.title().startsWith(REMOVE) && (proofs-- <= 0 || !proof.holds(change.edits()))) {

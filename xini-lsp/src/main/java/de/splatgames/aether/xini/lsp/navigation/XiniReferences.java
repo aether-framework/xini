@@ -178,7 +178,7 @@ public final class XiniReferences implements ReferencesProvider {
                                          @NotNull final Set<FileRange> declarations,
                                          @NotNull final BooleanSupplier spent) {
         final FeatureContext context = own.context();
-        final List<IncludingFiles.Open> open = IncludingFiles.open(context);
+        final List<IncludingFiles.Open> open = IncludingFiles.open(context, unread -> { });
         if (open == null) {
             return false;
         }

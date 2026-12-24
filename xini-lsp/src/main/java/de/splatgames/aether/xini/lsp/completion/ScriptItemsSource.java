@@ -94,7 +94,10 @@ final class ScriptItemsSource {
                 // the name is new, or nothing can stand here
             }
             case ITEM -> starts(at, place, header.moduleName() != null, items);
-            case METHOD -> items.add(ScopeItems.keyword(at, "fn"), false);
+            case METHOD -> {
+                items.add(ScopeItems.keyword(at, "fn"), false);
+                Skeletons.method(at, items);
+            }
             case EXTERN -> {
                 items.add(ScopeItems.keyword(at, "fn"), false);
                 List.of("clock", "random", "env").forEach(name ->
@@ -124,7 +127,10 @@ final class ScriptItemsSource {
     private static void starts(@NotNull final LoadedCaret at, @NotNull final ScriptPlace place,
                                final boolean module, @NotNull final ItemList items) {
         final List<String> words = place.isPublic() ? PUBLIC_ITEMS : ITEMS;
-        words.forEach(word -> items.add(ScopeItems.keyword(at, word), false));
+        words.forEach(word -> {
+            items.add(ScopeItems.keyword(at, word), false);
+            Skeletons.add(at, items, word);
+        });
         if (module && !place.isPublic()) {
             items.add(ScopeItems.keyword(at, "pub"), false);
         }

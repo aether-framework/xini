@@ -96,11 +96,28 @@ final class BrokenElements {
      */
     @NotNull
     static BrokenElements of(@NotNull final NavigationLoad load, @NotNull final XiniDocument document) {
+        return of(load, load.document(), document);
+    }
+
+    /**
+     * Finds the broken elements of any file of a load.
+     *
+     * @param load the load that read the file
+     * @param resource the file
+     * @param document the parsed file
+     * @return the broken elements, none for a file without a syntax error
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static BrokenElements of(@NotNull final NavigationLoad load, @NotNull final ResourceId resource,
+                             @NotNull final XiniDocument document) {
         Objects.requireNonNull(load, "load");
+        Objects.requireNonNull(resource, "resource");
         Objects.requireNonNull(document, "document");
         final XiniEditorLoad model = load.load();
-        final FileKey file = new FileKey(model.key(), load.document());
-        final List<Diagnostic> errors = syntaxErrors(model, load.document(), document);
+        final FileKey file = new FileKey(model.key(), resource);
+        final List<Diagnostic> errors = syntaxErrors(model, resource, document);
         if (errors.isEmpty()) {
             return new BrokenElements(List.of());
         }
@@ -144,6 +161,15 @@ final class BrokenElements {
             }
         }
         return errors;
+    }
+
+    /**
+     * Reports whether no element is broken.
+     *
+     * @return whether the file has no syntax error
+     */
+    boolean isEmpty() {
+        return this.ranges.isEmpty();
     }
 
     /**

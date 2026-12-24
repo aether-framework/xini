@@ -47,7 +47,7 @@ import java.util.TreeSet;
  * <p>Only a variable that a {@code let} declares alone is removed. Its value goes with it only when nothing can happen
  * while it is computed: literals, plain names, closures, and lists, tuples and structures of these. Anything else can
  * fail or do something, so only the name goes and the value stays as a statement. There is no change where something
- * assigns the variable. Whether the rest of the file still means the same is not known here; see {@link RemovalProof}.
+ * assigns the variable. Whether the rest of the file still means the same is not known here; see {@link ChangeProof}.
  *
  * <h2>Thread safety</h2>
  * An instance serves one call on one thread.

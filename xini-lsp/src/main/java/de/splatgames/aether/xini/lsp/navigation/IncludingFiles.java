@@ -73,6 +73,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * Finds the files of a workspace that can include a document, directly or through other files.
@@ -122,6 +123,12 @@ public final class IncludingFiles {
      * Largest number of files and folders of any name that one search passes.
      */
     private static final int MAX_VISITED = 100_000;
+
+    /**
+     * Says which bound a search reached that is not complete although it had time.
+     */
+    static final String TOO_MANY = "The workspace has more than " + MAX_FILES + " files with include lines or more "
+            + "than " + MAX_VISITED + " files in all, which is more than one search reads";
 
     /**
      * Largest number of include paths kept for one file, the number of include lines that a load follows.
@@ -189,18 +196,20 @@ public final class IncludingFiles {
      * Returns the texts of the open files.
      *
      * @param context the context of a request
+     * @param unread is told the path of a file whose text is not known
      * @return the open files, or {@code null} when the text of one is not known
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
     @Unmodifiable
-    static List<Open> open(@NotNull final FeatureContext context) {
+    static List<Open> open(@NotNull final FeatureContext context, @NotNull final Consumer<? super String> unread) {
         final Analysis analysis = context.analysis();
         final List<Open> open = new ArrayList<>();
         for (final FileId file : analysis.openFiles()) {
             context.cancellation().checkCancelled();
             final ParsedFile parsed = context.syntax(file);
             if (parsed == null) {
+                unread.accept(analysis.path(file).value());
                 return null;
             }
             open.add(new Open(analysis.path(file), parsed.text()));
