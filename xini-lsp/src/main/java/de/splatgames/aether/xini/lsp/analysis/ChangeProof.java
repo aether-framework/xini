@@ -711,7 +711,8 @@ final class ChangeProof implements AutoCloseable {
      */
     @NotNull
     private static String modifiers(@NotNull final ModifierSet modifiers) {
-        return modifiers.asSet().stream().filter(modifier -> modifier != XiniModifier.REQUIRED).toList() + " " + modifiers.deprecation() + " " + modifiers.openTargets();
+        return modifiers.asSet().stream().filter(modifier -> modifier != XiniModifier.REQUIRED).toList()
+                + " " + modifiers.deprecation() + " " + modifiers.openTargets();
     }
 
     /**

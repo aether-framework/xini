@@ -559,8 +559,8 @@ final class MistakeFixes {
      * Gives a required key a value of its own, which the user has yet to write.
      *
      * @param key the first token of the key
-     * @return the proposal, or {@code null} for a section; it holds only while no file includes this one, because such a
-     *         file is asked for the value
+     * @return the proposal, or {@code null} for a section; it holds only while no file includes this one, because
+     *         such a file is asked for the value
      */
     @Nullable
     private Proposal value(@NotNull final SyntaxToken key) {

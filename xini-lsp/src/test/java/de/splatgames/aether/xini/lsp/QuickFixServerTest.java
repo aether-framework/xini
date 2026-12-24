@@ -1074,7 +1074,8 @@ final class QuickFixServerTest {
                         "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.port }\n"),
                 new Fix("Add a value and remove `required`", false, "required <|>port: int\n",
                         "port: int = ${ todo() }\n"),
-                new Fix("Add a value and remove `required`", false, "[s]\n; the port\n  required <|>port: int ; of the server\nx = 1\n",
+                new Fix("Add a value and remove `required`", false,
+                        "[s]\n; the port\n  required <|>port: int ; of the server\nx = 1\n",
                         "[s]\n; the port\n  port: int = ${ todo() } ; of the server\nx = 1\n"),
                 new Fix("Add a value and remove `required`", false, "secret  required <|>port: string",
                         "secret  port: string = ${ todo() }"),
@@ -1094,7 +1095,8 @@ final class QuickFixServerTest {
                         "port: long = ${ let n: long = 5; n }\n"),
                 new Fix("Change to `5`", false, "port: int = ${ let n: int = <|>5.0; n }\n",
                         "port: int = ${ let n: int = 5; n }\n"),
-                new Fix("Change to `5s`", false, "script { fn f(n: duration) -> duration = n; }\na = ${ f(<|>\"5s\") }\n",
+                new Fix("Change to `5s`", false,
+                        "script { fn f(n: duration) -> duration = n; }\na = ${ f(<|>\"5s\") }\n",
                         "script { fn f(n: duration) -> duration = n; }\na = ${ f(5s) }\n"));
     }
 
