@@ -74,13 +74,13 @@ final class UnfinishedItemTest {
         final String text = read("difficulty.xini").replace(METHOD, "fn respawn_full(test : long) ");
 
         assertThat(errors(text)).containsExactly(
-                "error[XINI2100]: expected a block or `=`, found the end of the line (mem:/main.xini:34:36)");
+                "error[XINI2100]: missing `{` after the function header (mem:/main.xini:34:36)");
         assertThat(errors(text.replace(END, "    }\n\n[game]"))).containsExactly(
                 "error[XINI2001]: the script that starts here is not closed (mem:/main.xini:6:1)",
-                "error[XINI2100]: expected a block or `=`, found the end of the line (mem:/main.xini:34:36)");
+                "error[XINI2100]: missing `{` after the function header (mem:/main.xini:34:36)");
         assertThat(errors(text.replace("1hb;", "1hb"))).containsExactly(
-                "error[XINI2100]: expected `;`, found the end of the line (mem:/main.xini:17:25)",
-                "error[XINI2100]: expected a block or `=`, found the end of the line (mem:/main.xini:34:36)");
+                "error[XINI2100]: missing `;` at the end of the line (mem:/main.xini:17:25)",
+                "error[XINI2100]: missing `{` after the function header (mem:/main.xini:34:36)");
     }
 
     /**
@@ -94,7 +94,7 @@ final class UnfinishedItemTest {
         final String text = read("difficulty.xini").replace(METHOD, "fn respawn_full(test : long) {");
 
         assertThat(errors(text)).containsExactly(
-                "error[XINI2100]: expected `}`, found the end of the line (mem:/main.xini:34:38)");
+                "error[XINI2100]: missing `}` at the end of the line (mem:/main.xini:34:38)");
     }
 
     /**

@@ -1,0 +1,21 @@
+#xini 1
+#scripts allow
+
+script {
+    fn twice(n: int) -> int { n * 2 }
+}
+
+[town]
+ports = [7, 8] # the old harbour
+name = Hafen
+gates = [
+    "north",
+    "south"
+]
+houses = 12
+seats = ${ twice(4) }
+berths = 5
+# the prices of one day
+prices = { bread = 3, milk = 2 }
+closed = false
+wells = ${twice(5)}

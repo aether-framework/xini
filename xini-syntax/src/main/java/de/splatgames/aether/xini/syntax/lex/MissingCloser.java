@@ -299,10 +299,41 @@ final class MissingCloser {
      * @param cx lexer context in the form
      * @return whether the form begins in a conditional group, is too deep, or follows too many forms that ended early
      */
-    private static boolean isLeftAlone(@NotNull final LexContext cx) {
+    static boolean isLeftAlone(@NotNull final LexContext cx) {
         final ModeStack modes = cx.modes();
         return modes.depth() > MAX_FRAMES || modes.frames().getFirst() instanceof final XiniMode.Line line
                 && (line.groups() > 0 || line.cuts() >= MAX_CUTS);
+    }
+
+    /**
+     * Reports whether a region would take a line that can only be a line of the file.
+     *
+     * @param cx lexer context in the region
+     * @param frame state of the region
+     * @param stop offset at which the region would end
+     * @return whether a later line before that offset is a section header, a key, an item of the file or a conditional
+     *         directive
+     */
+    static boolean meetsFile(@NotNull final LexContext cx, @NotNull final XiniMode.Script frame, final int stop) {
+        final MissingCloser reader = new MissingCloser(cx, frame, stop - cx.offset());
+        if (cx.offset() > 0 && "\r\n".indexOf(cx.text().charAt(cx.offset() - 1)) < 0) {
+            reader.nextLine(reader.lineEnd(reader.position));
+        }
+        while (reader.position < reader.end) {
+            final int start = reader.position + reader.blanks();
+            final int behind = reader.lineEnd(start);
+            if (start < behind && reader.text.charAt(start) == '#' && isConditional(reader.text, start, behind)) {
+                return true;
+            }
+            reader.lines = 0;
+            final Shape shape = reader.shape();
+            // the last part of a list or of named fields ends in a comma too, so such a line decides nothing
+            if (shape != Shape.OTHER && shape != Shape.OPEN) {
+                return true;
+            }
+            reader.nextLine(behind);
+        }
+        return false;
     }
 
     /**

@@ -765,7 +765,10 @@ final class XiniRules implements LevelRules {
         } else if (cx.lexemeEquals("check")) {
             candidate = this.matchesNamedItem(cx, '=') ? XiniKind.KW_CHECK : null;
         } else if (cx.lexemeEquals("script")) {
-            candidate = this.matchesScriptBlock(cx) ? XiniKind.KW_SCRIPT : null;
+            if (!this.matchesScriptBlock(cx)) {
+                return this.scriptWithoutBrace(cx);
+            }
+            candidate = XiniKind.KW_SCRIPT;
         } else if (cx.lexemeEquals("unit")) {
             return this.unitKeyword(cx);
         } else if (cx.lexemeEquals("pub")) {
@@ -780,6 +783,35 @@ final class XiniRules implements LevelRules {
                 ? XiniMode.Script.Region.ITEMS : XiniMode.Script.Region.HEAD, 0, indent(cx));
         this.enterFromKey(cx, frame);
         return cx.mode().equals(frame) ? candidate : null;
+    }
+
+    /**
+     * Enters a script block whose opening brace is missing.
+     *
+     * @param cx active lexer context behind {@code script}
+     * @return script keyword kind when nothing else stands on the line and a block follows, otherwise {@code null}
+     */
+    @Nullable
+    private XiniKind scriptWithoutBrace(@NotNull final LexContext cx) {
+        if (!(cx.mode() instanceof XiniMode.Key) || !this.standsAlone(cx)) {
+            return null;
+        }
+        final XiniMode.Script head = new XiniMode.Script(XiniMode.Script.Region.ITEMS, 0, indent(cx));
+        return MissingOpener.opens(cx, head.region(), head, this.unrecovered) ? XiniKind.KW_SCRIPT : null;
+    }
+
+    /**
+     * Reports whether the current word is the only one on its line.
+     *
+     * @param cx active lexer context behind the word
+     * @return whether only blanks stand beside it
+     */
+    private boolean standsAlone(@NotNull final LexContext cx) {
+        final int mark = cx.offset();
+        cx.eatWhile(BLANK);
+        final int next = cx.peek();
+        cx.reset(mark);
+        return (next == '\n' || next == '\r') && startsLine(cx.text(), cx.tokenStart());
     }
 
     /**
@@ -1575,7 +1607,7 @@ final class XiniRules implements LevelRules {
      * @param unit UTF-16 unit
      * @return whether the unit is U+0020 or U+0009
      */
-    private static boolean isBlank(final char unit) {
+    static boolean isBlank(final char unit) {
         return unit == ' ' || unit == '\t';
     }
 }

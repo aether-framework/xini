@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.NestingScope;
@@ -175,6 +176,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         int comment = -1;
         boolean openerLine = true;
         boolean closed = false;
+        int end = tokens.size() - 1;
         final char closer = this.line.kindAt(open) == XiniKind.L_BRACKET ? ']' : '}';
         for (int index = open; index < tokens.size(); index++) {
             if ((index - open) % POLL_INTERVAL == 0) {
@@ -191,6 +193,7 @@ final class ValueRules extends ParserBase<XiniKind> {
                 }
             }
             if (this.line.isCut(index)) {
+                end = index;
                 break;
             }
             if (kind == XiniKind.NEWLINE) {
@@ -218,6 +221,11 @@ final class ValueRules extends ParserBase<XiniKind> {
                                         Arg.text("form", list ? "list" : "map"),
                                         Arg.code("token", list ? "]" : "}")))
                         .label(Label.primary(this.line.span(open)));
+                // the brackets inside a list or a map close first, so its own one has a place only behind them
+                final Suggestion fix = depth == 1 ? this.line.missingCloser(open, end) : null;
+                if (fix != null) {
+                    final Diagnostic.Builder _ = builder.suggest(fix);
+                }
                 final Diagnostic.Builder completed = comment < 0 ? builder
                         : builder.secondary(this.line.span(comment), "this comment runs to the end of its line");
                 this.line.report(completed.build());

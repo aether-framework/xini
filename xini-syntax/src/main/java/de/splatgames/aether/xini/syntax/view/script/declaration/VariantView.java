@@ -82,7 +82,8 @@ public record VariantView(@NotNull SyntaxNode syntax) implements AstView {
         if (NodeAccess.firstToken(this.syntax, XiniKind.KINDS.setOf(XiniKind.L_PAREN)) != null) {
             return Form.TUPLE;
         }
-        if (NodeAccess.firstToken(this.syntax, XiniKind.KINDS.setOf(XiniKind.L_BRACE)) != null) {
+        // one brace is enough, so a variant that lacks the other keeps its fields
+        if (NodeAccess.firstToken(this.syntax, XiniKind.KINDS.setOf(XiniKind.L_BRACE, XiniKind.R_BRACE)) != null) {
             return Form.STRUCT;
         }
         return Form.UNIT;

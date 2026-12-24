@@ -192,15 +192,14 @@ final class XiniFolds {
                 }
                 this.includes(node);
             }
-            case SCRIPT_BLOCK, STRUCT_DECL, ENUM_DECL, IMPL_DECL, MATCH_EXPR -> {
+            // A block is the body of a function or a check, of if, else, a loop, a closure or an arm.
+            case SCRIPT_BLOCK, STRUCT_DECL, ENUM_DECL, IMPL_DECL, MATCH_EXPR, BLOCK_EXPR -> {
                 final ASTNode brace = XiniNodes.child(node, XiniKind.L_BRACE);
                 if (brace != null) {
                     this.add(this.folds, node, brace.getStartOffset(), end, BRACES);
                 }
             }
             case UNIT_DECLARATION -> this.block(node, XiniNodes.child(node, XiniKind.UNIT_LIST));
-            // Every block of a script: the body of a function or a check, of if, else, a loop, a closure or an arm.
-            case BLOCK_EXPR -> this.add(this.folds, node, start, end, BRACES);
             case COMPUTED_VALUE -> this.add(this.folds, node, start, end, "${...}");
             case LIST_VALUE -> this.add(this.folds, node, start, end, "[...]");
             case MAP_VALUE -> this.add(this.folds, node, start, end, BRACES);

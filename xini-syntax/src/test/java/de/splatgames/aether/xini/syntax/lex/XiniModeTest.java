@@ -58,7 +58,8 @@ class XiniModeTest {
                 () -> assertThat(new XiniMode.Value()).hasToString("Value[]"),
                 () -> assertThat(new XiniMode.Key()).hasToString("Key[]"),
                 () -> assertThat(new XiniMode.Script(XiniMode.Script.Region.VALUE, 1))
-                        .hasToString("Script[region=VALUE, depth=1, indent=0, passed=-1, closes=false]"),
+                        .hasToString("Script[region=VALUE, depth=1, indent=0, passed=-1, closes=false, "
+                                + "resumed=false]"),
                 () -> assertThat(new XiniMode.Template(XiniMode.Template.Form.STRING))
                         .hasToString("Template[form=STRING]"),
                 () -> assertThat(new XiniMode.TupleIndex()).hasToString("TupleIndex[]"),

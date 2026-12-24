@@ -21,11 +21,15 @@ import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.LexCodes;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -441,6 +445,38 @@ final class LineContext {
      * @throws NullPointerException if {@code expected} is {@code null}
      */
     void reportStray(@NotNull final String expected) {
+        this.reportStray(expected, null);
+    }
+
+    /**
+     * Returns the payload of the only error of a line that has nothing but stray text.
+     *
+     * <p>That the line has no key is noticed at its end, so the end decides whether the error stands in a conditional
+     * branch that is left out.
+     *
+     * @return payload, or {@code null} when something else follows on the line
+     */
+    @Nullable
+    String strayLine() {
+        final int first = this.index();
+        int last = first;
+        for (int next = this.nextOnLine(first); next >= 0; next = this.nextOnLine(next)) {
+            if (this.kindAt(next) != XiniKind.STRAY_TEXT) {
+                return null;
+            }
+            last = next;
+        }
+        return MissingPieces.noticedBehind(this.span(last).end() - this.span(first).start());
+    }
+
+    /**
+     * Reports stray name syntax with a payload.
+     *
+     * @param expected description used when the token is not stray text
+     * @param payload payload of the diagnostic, or {@code null}
+     * @throws NullPointerException if {@code expected} is {@code null}
+     */
+    void reportStray(@NotNull final String expected, @Nullable final String payload) {
         Objects.requireNonNull(expected, "expected");
         if (this.kindAt(this.index()) != XiniKind.STRAY_TEXT) {
             this.reportExpected(expected);
@@ -453,8 +489,9 @@ final class LineContext {
         final int codePoint = token.codePointAt(0);
         if ((codePoint >= 0x202A && codePoint <= 0x202E)
                 || (codePoint >= 0x2066 && codePoint <= 0x2069)) {
-            this.report(XiniPathSyntaxCodes.BIDI_CONTROL_IN_NAME,
-                    XiniPathSyntaxCodes.BIDI_CONTROL_IN_NAME.message(), this.span(this.index()));
+            this.report(Diagnostic.builder(XiniPathSyntaxCodes.BIDI_CONTROL_IN_NAME,
+                    XiniPathSyntaxCodes.BIDI_CONTROL_IN_NAME.message())
+                    .payload(payload).label(Label.primary(this.span(this.index()))).build());
             return;
         }
         final TokenInput tokens = this.parser.tokens();
@@ -469,8 +506,9 @@ final class LineContext {
         final String display = codePoint >= 0x21 && codePoint <= 0x7E
                 ? new String(Character.toChars(codePoint))
                 : String.format(Locale.ROOT, "U+%04X", codePoint);
-        this.report(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
-                XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", display)), this.span(this.index()));
+        this.report(Diagnostic.builder(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
+                XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", display)))
+                .payload(payload).label(Label.primary(this.span(this.index()))).build());
     }
 
     /**
@@ -544,6 +582,103 @@ final class LineContext {
             }
         }
         return -1;
+    }
+
+    /**
+     * Checks cancellation at the fixed interval of a scan.
+     *
+     * @param distance number of tokens the scan has read
+     */
+    private void poll(final int distance) {
+        if (distance % POLL_INTERVAL == 0) {
+            this.parser.options().cancellation().checkCancelled();
+        }
+    }
+
+    /**
+     * Offers to close a list, a map or a computed value whose closing bracket is missing.
+     *
+     * <p>The place is known when the next lines of the file ended the form, or when the form is one line at the end of
+     * the file.
+     *
+     * @param opener raw index of the opening bracket
+     * @param end raw index of the line terminator at which the form ends, or of the end of the file
+     * @return the fix, or {@code null} when the place is not known
+     */
+    @Nullable
+    Suggestion missingCloser(final int opener, final int end) {
+        final TokenInput tokens = this.parser.tokens();
+        int before = end - 1;
+        while (before > opener && tokens.kind(before).isTrivia()) {
+            this.poll(end - before);
+            before--;
+        }
+        if (this.kindAt(end) == XiniKind.EOF) {
+            for (int index = opener; index < before; index++) {
+                this.poll(index - opener);
+                if (this.kindAt(index) == XiniKind.NEWLINE) {
+                    return null;
+                }
+            }
+        }
+        return this.missingEnd(opener, before);
+    }
+
+    /**
+     * Offers to write the closing bracket of a group that ends with a line.
+     *
+     * <p>The brace of a block of several lines gets its own line, as deep as the line on which the block opens, and so
+     * does the bracket of a list that begins behind the line of its opening one.
+     *
+     * @param opener raw index of the opening bracket
+     * @param before raw index of the last token of the group
+     * @return the fix, or {@code null} for a bracket whose place is not known
+     */
+    @Nullable
+    Suggestion missingEnd(final int opener, final int before) {
+        final TokenInput tokens = this.parser.tokens();
+        final String bracket = switch (this.kindAt(opener)) {
+            case L_BRACE, SCRIPT_OPEN -> "}";
+            case L_BRACKET -> "]";
+            case L_PAREN -> ")";
+            default -> null;
+        };
+        if (bracket == null || (tokens.flags(before) & (TokenFlags.MALFORMED | TokenFlags.UNTERMINATED)) != 0) {
+            return null;
+        }
+        String terminator = null;
+        boolean first = true;
+        for (int index = opener + 1; terminator == null && index < before; index++) {
+            this.poll(index - opener);
+            if (this.kindAt(index) == XiniKind.NEWLINE) {
+                terminator = tokens.text(index).toString();
+            }
+            first &= tokens.kind(index).isTrivia();
+            if (!"}".equals(bracket) && !(first && "]".equals(bracket))) {
+                break;
+            }
+        }
+        final boolean blank = "}".equals(bracket) && opener < before
+                && this.kindAt(opener + 1) == XiniKind.WHITESPACE;
+        final Span last = this.span(before);
+        return TextFixes.likely("Add the missing `" + bracket + "`", TextEdit.insert(last.unit(), last.end(),
+                terminator != null ? terminator + this.indentAt(opener) + bracket : blank ? " " + bracket : bracket));
+    }
+
+    /**
+     * Returns the blanks before the line of a token.
+     *
+     * @param index raw index of the token
+     * @return blanks, empty when the line stands at the margin
+     */
+    @NotNull
+    private String indentAt(final int index) {
+        int first = index;
+        while (first > 0 && this.kindAt(first - 1) != XiniKind.NEWLINE) {
+            this.poll(index - first);
+            first--;
+        }
+        return this.kindAt(first) == XiniKind.WHITESPACE ? this.parser.tokens().text(first).toString() : "";
     }
 
     /**
