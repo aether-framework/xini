@@ -469,10 +469,13 @@ final class HoverPages {
      */
     @NotNull
     DocPage local(@NotNull final Site.LocalName local) {
+        final String name = this.load.written(local);
+        final String type = local.type() == null ? "" : WrittenTypes.at(": " + local.type(),
+                this.load.text(local.file()), local.binding() + name.length());
         return DocPage.of(local.parameter() ? DocPage.Kind.PARAMETER : DocPage.Kind.VARIABLE, null,
-                DocSignature.of("", this.load.written(local),
+                DocSignature.of("", name,
                         local.parameter() ? HighlightKind.PARAMETER : HighlightKind.VARIABLE,
-                        local.type() == null ? "" : ": " + local.type(), this.types(local.file())), List.of(), null);
+                        type, this.types(local.file())), List.of(), null);
     }
 
     /**

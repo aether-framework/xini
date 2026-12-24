@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.lsp.navigation.WrittenTypes;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -260,7 +261,10 @@ final class ScriptItemsSource {
         for (final TypeTable.Field field : struct == null ? variant(caret, name) : struct.fields()) {
             if (!written.contains(field.name())) {
                 final CompletionItem item = CompletionItem.of(field.name(), CompletionKind.FIELD)
-                        .withDetail(field.type().name()).withInsertText(named ? field.name() : field.name() + ": ");
+                        .withDetail(struct == null ? field.type().name()
+                                : WrittenTypes.ofMember(caret.at().load(), struct.symbol(), field.name(),
+                                        ": " + field.type().name()).substring(2))
+                        .withInsertText(named ? field.name() : field.name() + ": ");
                 items.add(struct == null ? item : new ItemData(ItemData.Kind.MEMBER, struct.symbol().file(),
                         struct.symbol().name().text() + DeclaredItems.SEPARATOR + field.name()).addTo(item), false);
             }

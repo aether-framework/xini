@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
+import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
@@ -139,9 +140,9 @@ public final class TypeReports {
         Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.DECLARED_TYPE_DIFFERS,
                         XiniTypeCodes.DECLARED_TYPE_DIFFERS.message(
                                 Arg.code("key", ModelReports.bounded(later.path().toString())),
-                                Arg.type("type", TypeTexts.of(siteType, siteNames)),
+                                Arg.type("type", TypeTexts.of(siteType, siteNames, site.typeRef())),
                                 Arg.path("file", ModelReports.bounded(Objects.requireNonNull(siteFile, "siteFile"))),
-                                Arg.type("other", TypeTexts.of(laterType, laterNames))))
+                                Arg.type("other", TypeTexts.of(laterType, laterNames, later.typeRef()))))
                 .primary(laterSpan, null)
                 .secondary(siteSpan, "declared here");
         if (siteQuantity != null && laterQuantity != null && siteQuantity.name().equals(laterQuantity.name())
@@ -152,9 +153,10 @@ public final class TypeReports {
                     + ModelReports.displayName(laterQuantity.resource())
                     + " are two unit declarations; a type is its declaration");
         } else if (siteOrigin != null && laterOrigin != null && siteType.equals(laterType)) {
-            builder = builder.note("`" + TypeTexts.of(siteType, siteNames) + "` in "
+            builder = builder.note("`" + TypeTexts.of(siteType, siteNames, site.typeRef()) + "` in "
                     + ModelReports.displayName(siteOrigin) + " and `"
-                    + TypeTexts.of(laterType, laterNames) + "` in " + ModelReports.displayName(laterOrigin)
+                    + TypeTexts.of(laterType, laterNames, later.typeRef())
+                    + "` in " + ModelReports.displayName(laterOrigin)
                     + " are two types; a type is its declaration");
         }
         diagnostics.emit(builder.build());
@@ -315,16 +317,21 @@ public final class TypeReports {
                                                           final boolean secret, @Nullable final String symbol) {
         final XiniType expected = Objects.requireNonNull(conformance.expected(), "expected");
         final XiniValue offending = Objects.requireNonNull(conformance.offending(), "offending");
+        final Declaration site = declared.site();
+        final TypeRef written = site == null ? null : site.typeRef();
         Diagnostic.Builder builder = switch (conformance.outcome()) {
-            case MISMATCH -> mismatch(declaration, expected, names.get(), offending, primary, masked, secret,
-                    symbol == null);
-            case OUT_OF_RANGE -> valueFailure(XiniTypeCodes.VALUE_OUT_OF_RANGE, primary, expected, offending, masked);
-            case NOT_EXACT -> valueFailure(XiniTypeCodes.VALUE_NOT_EXACT, primary, expected, offending, masked);
+            case MISMATCH -> mismatch(declaration, expected, TypeTexts.of(expected, names.get(), written), offending,
+                    primary, masked, secret, symbol == null);
+            case OUT_OF_RANGE -> valueFailure(XiniTypeCodes.VALUE_OUT_OF_RANGE, primary,
+                    TypeTexts.of(expected, names.get(), written), offending, masked);
+            case NOT_EXACT -> valueFailure(XiniTypeCodes.VALUE_NOT_EXACT, primary,
+                    TypeTexts.of(expected, names.get(), written), offending, masked);
             case EMPTY -> Diagnostic.builder(XiniTypeCodes.EMPTY_TYPED_VALUE,
                             XiniTypeCodes.EMPTY_TYPED_VALUE.message(
                                     Arg.code("key", ModelReports.bounded(declaration.path().toString())),
                                     Arg.type("type", TypeTexts.of(
-                                            Objects.requireNonNull(declared.type(), "declared.type"), names.get()))))
+                                            Objects.requireNonNull(declared.type(), "declared.type"), names.get(),
+                                            written))))
                     .primary(declaration.keySpan(), null);
             case CHAR_LENGTH -> Diagnostic.builder(XiniTypeCodes.CHAR_LENGTH,
                             XiniTypeCodes.CHAR_LENGTH.message(masked
@@ -586,7 +593,7 @@ public final class TypeReports {
      *
      * @param declaration failing occurrence
      * @param expected expected type
-     * @param names meanings that the occurrence's own file gives to type names
+     * @param type expected type as the message writes it
      * @param offending offending value
      * @param span value span
      * @param masked whether source-derived arguments are masked
@@ -597,7 +604,7 @@ public final class TypeReports {
     @NotNull
     private static Diagnostic.Builder mismatch(@NotNull final Declaration declaration,
                                                @NotNull final XiniType expected,
-                                               @NotNull final AnnotationNames names,
+                                               @NotNull final String type,
                                                @NotNull final XiniValue offending, @NotNull final Span span,
                                                final boolean masked, final boolean secret,
                                                final boolean written) {
@@ -606,7 +613,7 @@ public final class TypeReports {
                                 Arg.code("text", shown(offending, masked)),
                                 Arg.text("kind", secret ? "a secret value" : kind(offending)),
                                 Arg.code("key", ModelReports.bounded(declaration.path().toString())),
-                                Arg.type("type", TypeTexts.of(expected, names))))
+                                Arg.type("type", type)))
                 .primary(span, null);
         boolean helped = false;
         if (!masked && LiteralClassifier.isBareText(offending)) {
@@ -671,17 +678,17 @@ public final class TypeReports {
      *
      * @param code diagnostic declaration
      * @param span primary source span
-     * @param expected expected type
+     * @param type expected type as the message writes it
      * @param offending offending value
      * @param masked whether source-derived arguments are masked
      * @return open builder
      */
     @NotNull
     private static Diagnostic.Builder valueFailure(@NotNull final XiniTypeCodes code, @NotNull final Span span,
-                                                   @NotNull final XiniType expected,
+                                                   @NotNull final String type,
                                                    @NotNull final XiniValue offending, final boolean masked) {
         return Diagnostic.builder(code, code.message(
-                        Arg.code("value", shown(offending, masked)), Arg.type("type", expected.name())))
+                        Arg.code("value", shown(offending, masked)), Arg.type("type", type)))
                 .primary(span, null);
     }
 

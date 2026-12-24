@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
+import de.splatgames.aether.xini.lsp.navigation.WrittenTypes;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
@@ -104,7 +105,8 @@ final class MemberItems {
             for (final TypeTable.Field field : struct.fields()) {
                 items.add(new ItemData(ItemData.Kind.MEMBER, struct.symbol().file(), struct.symbol().name().text()
                         + DeclaredItems.SEPARATOR + field.name()).addTo(CompletionItem.of(field.name(),
-                        CompletionKind.FIELD).withDetail(field.type().name())), caret.fits(field.type()));
+                        CompletionKind.FIELD).withDetail(WrittenTypes.ofMember(caret.at().load(), struct.symbol(),
+                        field.name(), ": " + field.type().name()).substring(2))), caret.fits(field.type()));
             }
             items.close();
         }
@@ -266,7 +268,9 @@ final class MemberItems {
         }
         final CompletionItem item = new ItemData(ItemData.Kind.KEY, facts.file(), key.path().toString()).addTo(
                 CompletionItem.of(name, function ? CompletionKind.FUNCTION : CompletionKind.PROPERTY)
-                        .withDetail(facts.type().hasError() ? "key" : facts.type().name())
+                        .withDetail(facts.type().hasError() ? "key" : function ? facts.type().name()
+                                : WrittenTypes.ofKey(caret.at().load(), facts.file(), key.path(),
+                                        facts.type().name()))
                         .withDeprecated(facts.deprecated() != null));
         final String written = written(name);
         if (!function || facts.type().form() != CheckType.Form.FUNCTION) {

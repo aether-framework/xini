@@ -17,9 +17,11 @@
 package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.xini.model.type.AnnotationNames;
+import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -42,21 +44,21 @@ public final class TypeTexts {
 
     /**
      * Writes a type with the path of the library before {@code List} and {@code Map} where these names mean something
-     * else in the file. The walk is a loop, so a deeply nested type needs no recursion.
+     * else in the file, and a built-in type by the name that the declaration writes, such as {@code bool}. The walk is
+     * a loop, so a deeply nested type needs no recursion.
      *
-     * @param type the type
+     * @param type the type, which is the declared one or a part of it
      * @param names the meanings that the file gives to the type names of its keys
-     * @return {@link XiniType#name()}, with the path where it is needed
-     * @throws NullPointerException if an argument is {@code null}
+     * @param written the type as the declaration writes it, or {@code null} when it is not known
+     * @return {@link XiniType#name()} with the written name, and with the path where it is needed
+     * @throws NullPointerException if {@code type} or {@code names} is {@code null}
      */
     @NotNull
-    public static String of(@NotNull final XiniType type, @NotNull final AnnotationNames names) {
+    public static String of(@NotNull final XiniType type, @NotNull final AnnotationNames names,
+                            @Nullable final TypeRef written) {
         Objects.requireNonNull(type, "type");
         final String list = prefix("List", names);
         final String map = prefix("Map", names);
-        if (list.isEmpty() && map.isEmpty()) {
-            return type.name();
-        }
         final StringBuilder text = new StringBuilder();
         final Deque<String> closing = new ArrayDeque<>();
         XiniType current = type;
@@ -72,13 +74,31 @@ public final class TypeTexts {
                 text.append(map).append("Map<string, ");
                 current = inner.valueType();
             } else {
-                text.append(inner.name());
+                text.append(name(inner, written));
                 break;
             }
             closing.push(">");
         }
         closing.forEach(text::append);
         return text.toString();
+    }
+
+    /**
+     * Writes a type without parts by the name that the declaration writes. A list and a map have one type at their end,
+     * so the name there belongs to every part.
+     *
+     * @param type the type
+     * @param written the whole type as the declaration writes it, or {@code null} when it is not known
+     * @return the written name when it means the type, otherwise {@link XiniType#name()}
+     */
+    @NotNull
+    private static String name(@NotNull final XiniType type, @Nullable final TypeRef written) {
+        TypeRef end = written;
+        while (end != null && !end.arguments().isEmpty()) {
+            end = end.arguments().getLast();
+        }
+        return end != null && end.module() == null && type.equals(XiniType.builtIn(end.name())) ? end.name()
+                : type.name();
     }
 
     /**

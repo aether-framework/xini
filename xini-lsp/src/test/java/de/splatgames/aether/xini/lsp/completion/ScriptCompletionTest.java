@@ -401,6 +401,18 @@ final class ScriptCompletionTest {
     }
 
     @Test
+    @DisplayName("a key, a field and a variant show their type as the file writes it")
+    void typesAsWritten() {
+        final String text = "#xini 1.1\n#scripts allow\nopen: bool = true\nscript {\nstruct Shop { size: i32 }\n"
+                + "enum Door { Ajar(bool), Shut }\n%s\n}\nb = ${ %s }\n";
+        assertThat(item(complete(text.formatted("", "self.<|>")), "open").detail()).isEqualTo("bool");
+        assertThat(item(complete(text.formatted("fn f(s: Shop) { let v = s.<|>; }", "1")), "size").detail())
+                .isEqualTo("i32");
+        assertThat(item(complete(text.formatted("fn f() { let v = Door::<|>; }", "1")), "Ajar").detail())
+                .isEqualTo("Ajar(bool)");
+    }
+
+    @Test
     @DisplayName("a local hides an item, and an item hides a function of the language")
     void hidden() {
         final CompletionList list = complete(block("fn clamp() -> int { 1 } fn f(half: string) { let a = <|>; }"));

@@ -914,7 +914,8 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Field candidate : fields) {
             if (candidate.name().equals(field.name())) {
                 return noted(new HoverPages(this).member(DocPage.Kind.FIELD, field.name(), XiniSemanticTokens.FIELD,
-                        ": " + candidate.type().name(),
+                        WrittenTypes.at(": " + candidate.type().name(), this.text(declaration.file()),
+                                declaration.span().end()),
                         field.variant() == null ? owner : owner + "::" + field.variant(), declaration.file(),
                         declaration.span()), ((Site.FieldName) declaration).documentation());
             }
@@ -941,7 +942,8 @@ final class NavigationLoad implements AutoCloseable {
         for (final TypeTable.Variant candidate : type.variants()) {
             if (candidate.name().equals(variant.name())) {
                 return noted(new HoverPages(this).member(DocPage.Kind.VARIANT, candidate.name(),
-                        HighlightKind.ENUM_MEMBER, payload(candidate), owner, declaration.file(),
+                        HighlightKind.ENUM_MEMBER, WrittenTypes.at(payload(candidate),
+                        this.text(declaration.file()), declaration.span().end()), owner, declaration.file(),
                         declaration.span()), this.variantDocumentation(declaration));
             }
         }
@@ -1037,6 +1039,18 @@ final class NavigationLoad implements AutoCloseable {
         final XiniDocument read = this.load.graph().find(site.file());
         return read == null || site.span().end() > read.text().length() ? ""
                 : read.text().substring(site.span().start(), site.span().end());
+    }
+
+    /**
+     * Returns the text of a file.
+     *
+     * @param file the file
+     * @return the text, empty when the load did not read the file
+     */
+    @NotNull
+    String text(@NotNull final ResourceId file) {
+        final XiniDocument read = this.load.graph().find(file);
+        return read == null ? "" : read.text();
     }
 
     /**

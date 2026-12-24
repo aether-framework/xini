@@ -97,6 +97,33 @@ final class ScriptMemberNavigationTest {
     }
 
     @Test
+    @DisplayName("a field, a variant, a parameter and a local show their type as the script writes it")
+    void typesAsWritten() {
+        final String text = """
+                #xini 1.1
+                #scripts allow
+                script {
+                    struct Shop { open: bool, sizes: List<i64>, name: string }
+                    enum Door { Shut, Ajar(bool, f32), Wide { by: i32 } }
+                    fn enter(shop: Shop, loud: bool) -> boolean {
+                        let calm: bool = !loud;
+                        let same = calm;
+                        same && shop.open && shop.sizes.is_empty()
+                    }
+                }
+                a: boolean = ${ let d = Door::Ajar(true, 1.0); let w = Door::Wide { by: 1 }; true }
+                """;
+        assertThat(hover(text, "shop.^open")).contains("\nopen: bool\n");
+        assertThat(hover(text, "shop.^sizes")).contains("\nsizes: List<i64>\n");
+        assertThat(hover(text, "Door::^Ajar")).contains("\nAjar(bool, f32)\n");
+        assertThat(hover(text, "Door::^Wide")).contains("\nWide { by: i32 }\n");
+        assertThat(hover(text, "!^loud")).contains("\nloud: bool\n");
+        assertThat(hover(text, "let ^calm")).contains("\ncalm: bool\n");
+        assertThat(hover(text, "same = ^calm")).contains("\ncalm: bool\n");
+        assertThat(hover(text, "let ^same")).contains("\nsame: boolean\n");
+    }
+
+    @Test
     @DisplayName("a field leads to its declaration in the struct of its receiver")
     void fieldDefinition() {
         for (final String place : List.of("self.^x + n", "b.at.^x + (", "[0]).^x +", "c.at.^x = 3", "{ ^x: wide",

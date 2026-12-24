@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.xini.lsp.navigation.WrittenTypes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.value.StringLiterals;
@@ -789,13 +790,14 @@ final class MistakeFixes {
         final String expected = type == null ? argument(diagnostic, "expected") : type;
         // a message about a number that is too large names no other type
         final String found = kind != null ? typeOf(kind) : type == null ? argument(diagnostic, "found")
-                : type.equals("int") ? "long" : null;
+                : WrittenTypes.canonical(type).equals("int") ? "long" : null;
         if (declaration == null || expected == null || found == null) {
             return null;
         }
         final SyntaxNode annotation = declaration.child(XiniKind.TYPE_ANNOTATION.kind());
         for (final SyntaxNode child : (annotation == null ? declaration : annotation).children()) {
-            if (child.range().end() <= span.start() && child.text().strip().equals(expected)) {
+            if (child.range().end() <= span.start()
+                    && WrittenTypes.canonical(child.text().strip()).equals(WrittenTypes.canonical(expected))) {
                 return new Proposal("Change type to '" + shown(found) + "'",
                         List.of(this.replace(child.range(), found)), nameOf(declaration));
             }
@@ -832,7 +834,7 @@ final class MistakeFixes {
         }
         final SyntaxNode annotation = source == null ? null : source.child(XiniKind.TYPE_ANNOTATION.kind());
         final SyntaxNode type = annotation == null ? null : annotation.firstChild();
-        return type == null || !type.text().strip().equals(found) ? null
+        return type == null || !WrittenTypes.canonical(type.text().strip()).equals(WrittenTypes.canonical(found)) ? null
                 : new Proposal("Change type of '" + shown(name) + "' to '" + shown(expected) + "'",
                 List.of(this.replace(type.range(), expected)), name);
     }
@@ -878,7 +880,7 @@ final class MistakeFixes {
         final String written = this.text.substring(span.start(), span.end());
         final Matcher quoted = PLAIN_TEXT.matcher(written);
         final String literal = quoted.matches() ? quoted.group(2) : written.replaceFirst("\\.0+$", "");
-        final boolean isType = switch (expected) {
+        final boolean isType = switch (WrittenTypes.canonical(expected)) {
             case "int", "long" -> WHOLE.matcher(literal).matches();
             case "float", "double", "decimal" -> WHOLE.matcher(literal.replaceFirst("\\.\\d+$", "")).matches();
             case "boolean" -> literal.equals("true") || literal.equals("false");
