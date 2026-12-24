@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.intellij.check;
 
 import com.intellij.codeInsight.navigation.CtrlMouseData;
+import com.intellij.codeInsight.hint.EditorHintListener;
+import com.intellij.codeInsight.hint.HintUtil;
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationOrUsageHandler2;
 import com.intellij.find.actions.FindUsagesAction;
 import com.intellij.find.usages.api.PsiUsage;
@@ -43,10 +45,13 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.ui.HintHint;
+import com.intellij.ui.LightweightHint;
 import com.intellij.util.messages.MessageBusConnection;
 import org.jetbrains.annotations.NotNull;
 
@@ -132,6 +137,7 @@ final class UsageChecks {
         this.checkOneUse();
         this.checkKinds();
         this.checkClosed();
+        this.checkIncomplete();
         LibraryIdeCheck.say("the uses took " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
@@ -143,18 +149,7 @@ final class UsageChecks {
      */
     void checkWithoutServer() throws Exception {
         final List<String> shown = new CopyOnWriteArrayList<>();
-        final MessageBusConnection connection = this.project.getMessageBus().connect();
-        connection.subscribe(Notifications.TOPIC, new Notifications() {
-            /**
-             * Records the text of a message.
-             *
-             * @param message the message
-             */
-            @Override
-            public void notify(@NotNull final Notification message) {
-                shown.add(message.getContent());
-            }
-        });
+        final MessageBusConnection connection = this.record(shown);
         try {
             final Editor editor = this.open("unserved.xini", SMALL);
             this.check.client(this.project);
@@ -171,6 +166,72 @@ final class UsageChecks {
                     shown);
         } finally {
             connection.disconnect();
+        }
+    }
+
+    /**
+     * Records the messages of the IDE.
+     *
+     * @param shown takes the text of each message
+     * @return the connection, which ends the recording
+     */
+    @NotNull
+    private MessageBusConnection record(@NotNull final List<String> shown) {
+        final MessageBusConnection connection = this.project.getMessageBus().connect();
+        connection.subscribe(Notifications.TOPIC, new Notifications() {
+            /**
+             * Records the text of a message.
+             *
+             * @param message the message
+             */
+            @Override
+            public void notify(@NotNull final Notification message) {
+                shown.add(StringUtil.unescapeXmlEntities(message.getContent()));
+            }
+        });
+        return connection;
+    }
+
+    /**
+     * Checks that a search says which file it could not read, with a use and without one, and that it marks a use in an
+     * inactive branch.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkIncomplete() throws Exception {
+        final String text = "#xini 1.1\n#module partly\n#scripts allow\nscript {\n    pub fn known() -> int { 1 }\n"
+                + "    pub fn lonely() -> int { 2 }\n}\n#if false\na = ${ known() }\n#endif\n";
+        // The server reads no file of more than a megabyte.
+        Files.writeString(this.folder.resolve("huge.xini"), "#xini 1.1\n#include 'partly.xini'\n"
+                + "; a long comment to fill the file\n".repeat(40_000));
+        final List<String> shown = new CopyOnWriteArrayList<>();
+        final MessageBusConnection connection = this.record(shown);
+        try {
+            final Editor editor = this.open("partly.xini", text);
+            this.expectUses("a use in an inactive branch is marked", editor, text.indexOf("known") + 1,
+                    uses -> uses.equals(List.of("partly.xini 9 (Use in an inactive branch)")));
+            this.check.expect("an incomplete list names the file", LibraryIdeCheck.await(5, () -> !shown.isEmpty()
+                    && shown.stream().allMatch(message -> message.contains("huge.xini"))), shown);
+            shown.clear();
+            final List<String> none = this.uses(editor, text.indexOf("lonely") + 1);
+            this.check.expect("an empty incomplete list names the file", none.isEmpty() && LibraryIdeCheck.await(5,
+                    () -> shown.size() == 1 && shown.getFirst().contains("huge.xini")), none + " " + shown);
+            // An IDE without a screen shows no hints, so the one of the platform for an empty list is only announced.
+            RecordedHints.ERRORS.clear();
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                final EditorHintListener listeners = ApplicationManager.getApplication().getMessageBus()
+                        .syncPublisher(EditorHintListener.TOPIC);
+                listeners.hintShown(editor, new LightweightHint(HintUtil.createInformationLabel("Another hint")), 0,
+                        new HintHint());
+                listeners.hintShown(editor, new LightweightHint(HintUtil.createInformationLabel(
+                        "No usages found in Project Files<br><a href='x'>Find Options</a>")), 0, new HintHint());
+            });
+            this.check.expect("the reason replaces the hint that there are no uses", LibraryIdeCheck.await(5,
+                    () -> RecordedHints.ERRORS.equals(shown)), RecordedHints.ERRORS);
+            RecordedHints.ERRORS.clear();
+        } finally {
+            connection.disconnect();
+            Files.delete(this.folder.resolve("huge.xini"));
         }
     }
 
@@ -354,7 +415,7 @@ final class UsageChecks {
      *
      * @param editor the editor
      * @param offset place in the declared name
-     * @return for each use the file and the line, sorted
+     * @return for each use the file, the line and the group if it has one, sorted
      * @throws Exception if the IDE cannot answer
      */
     @NotNull
@@ -368,7 +429,9 @@ final class UsageChecks {
             for (final Usage usage : ImplKt.buildQuery(this.project, target, options).findAll()) {
                 uses.add(LibraryIdeCheck.read(() -> usage instanceof final PsiUsage part
                         ? part.getFile().getName() + " " + (part.getFile().getFileDocument()
-                                .getLineNumber(part.getRange().getStartOffset()) + 1) : usage.toString()));
+                                .getLineNumber(part.getRange().getStartOffset()) + 1)
+                                + (part.getUsageType() == null ? "" : " (" + part.getUsageType() + ")")
+                        : usage.toString()));
             }
         }
         return uses.stream().sorted().toList();

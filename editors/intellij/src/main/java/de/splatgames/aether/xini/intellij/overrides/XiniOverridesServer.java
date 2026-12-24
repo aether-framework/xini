@@ -66,11 +66,11 @@ public interface XiniOverridesServer extends LanguageServer {
      * Asks for the declaration and the uses of a name.
      *
      * @param params the place of the name
-     * @return the places, {@code null} for a document that the server does not know
+     * @return the places and whether some may be missing, {@code null} for a document that the server does not know
      */
     @JsonRequest("xini/uses")
     @NotNull
-    CompletableFuture<@Nullable List<@Nullable Location>> usesOfName(@NotNull NameParams params);
+    CompletableFuture<@Nullable UsesAnswer> usesOfName(@NotNull NameParams params);
 
     /**
      * Asks which files a rename would change. Nothing is changed.
@@ -116,27 +116,17 @@ public interface XiniOverridesServer extends LanguageServer {
      * @param file the document
      * @param line line of the name, counted from 0
      * @param character character in the line, counted from 0
-     * @return the places, or {@code null} when the server needs too long or answers with an error
+     * @return the places, or {@code null} when the server needs too long, answers with an error or does not know the
+     *         document
      * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
      */
     @Nullable
-    static List<Use> uses(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
-                          final int character) {
+    static Uses uses(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
+                     final int character) {
         final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, null);
-        final List<@Nullable Location> places = client.sendRequestSync(SEARCH_MILLIS,
+        final UsesAnswer answer = client.sendRequestSync(SEARCH_MILLIS,
                 server -> ((XiniOverridesServer) server).usesOfName(params));
-        if (places == null) {
-            return null;
-        }
-        final List<Use> uses = new ArrayList<>();
-        for (final Location place : places) {
-            if (place != null && place.uri != null && Answer.isRange(place.range)) {
-                final Position start = place.range.start;
-                final Position end = place.range.end;
-                uses.add(new Use(place.uri, start.line, start.character, end.line, end.character));
-            }
-        }
-        return uses;
+        return answer == null ? null : answer.read();
     }
 
     /**
@@ -213,11 +203,24 @@ public interface XiniOverridesServer extends LanguageServer {
      * @param character character of the start in its line, counted from 0
      * @param endLine line of the end, counted from 0
      * @param endCharacter character of the end in its line, which does not belong to the name
+     * @param inactive whether it stands in a branch of the preprocessor that is not active
      *
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    record Use(@NotNull String address, int line, int character, int endLine, int endCharacter) {
+    record Use(@NotNull String address, int line, int character, int endLine, int endCharacter, boolean inactive) {
+    }
+
+    /**
+     * The places of a name.
+     *
+     * @param places the places that the server found, the declaration among them
+     * @param reason why places may be missing, as a sentence, or {@code null} when all are there
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Uses(@NotNull List<Use> places, @Nullable String reason) {
     }
 
     /**
@@ -410,6 +413,90 @@ public interface XiniOverridesServer extends LanguageServer {
          * Creates an empty answer, which is then filled.
          */
         FormatAnswer() {
+        }
+    }
+
+    /**
+     * Answer to the request for the uses of a name. The fields are filled from JSON, so each of them may be missing.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class UsesAnswer {
+
+        /**
+         * The places, sorted by file and position.
+         */
+        @Nullable
+        List<@Nullable NamePlace> places;
+
+        /**
+         * Whether the server has read every file that matters.
+         */
+        boolean complete;
+
+        /**
+         * Why places may be missing.
+         */
+        @Nullable
+        String reason;
+
+        /**
+         * Creates an empty answer, which is then filled.
+         */
+        UsesAnswer() {
+        }
+
+        /**
+         * Returns the answer in the types of the plugin, without the places that lead nowhere.
+         *
+         * @return the usable part of the answer
+         */
+        @NotNull
+        Uses read() {
+            final List<Use> uses = new ArrayList<>();
+            for (final NamePlace place : this.places == null ? List.<NamePlace>of() : this.places) {
+                if (place != null && place.uri != null && Answer.isRange(place.range)) {
+                    final Position start = place.range.start;
+                    final Position end = place.range.end;
+                    uses.add(new Use(place.uri, start.line, start.character, end.line, end.character,
+                            place.inactive));
+                }
+            }
+            return new Uses(uses, this.complete ? null
+                    : this.reason == null ? "Not every file was searched, so uses may be missing." : this.reason);
+        }
+    }
+
+    /**
+     * One place of a name in an answer. The fields are filled from JSON, so each of them may be missing.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class NamePlace {
+
+        /**
+         * Address of the file.
+         */
+        @Nullable
+        String uri;
+
+        /**
+         * The part of the file.
+         */
+        @Nullable
+        Range range;
+
+        /**
+         * Whether it stands in a branch of the preprocessor that is not active.
+         */
+        boolean inactive;
+
+        /**
+         * Creates an empty place, which is then filled.
+         */
+        NamePlace() {
         }
     }
 

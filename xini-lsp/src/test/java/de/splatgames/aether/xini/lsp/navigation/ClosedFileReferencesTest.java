@@ -20,7 +20,6 @@ import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.json.codec.JsonFields;
-import de.splatgames.aether.nodes.json.rpc.RpcErrorCodes;
 import de.splatgames.aether.nodes.json.rpc.RpcResponse;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
@@ -46,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Verifies through the protocol that references are found in files that no editor has open, and that a search that
- * could not read every file does not look like a name without a use.
+ * could not read every file still answers with what it found.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -109,8 +108,8 @@ final class ClosedFileReferencesTest {
     }
 
     @Test
-    @DisplayName("a search that cannot read every file fails instead of saying that there is no use")
-    void failsWithoutAWholeSearch() throws IOException {
+    @DisplayName("a search that cannot read every file answers with what it found and is no error")
+    void answersWithoutAWholeSearch() throws IOException {
         this.write("steps.xini", STEPS);
         try (LspTestClient client = this.start()) {
             client.open(this.uri("steps.xini"), "xini", STEPS);
@@ -119,9 +118,10 @@ final class ClosedFileReferencesTest {
             for (int index = 0; index <= XiniReferences.MAX_ROOTS; index++) {
                 this.write("r" + index + ".xini", "#xini 1\n#include 'steps.xini'\n");
             }
-            final RpcResponse answer = this.ask(client);
-            assertThat(answer.error()).isNotNull();
-            assertThat(answer.error().code()).isEqualTo(RpcErrorCodes.INTERNAL_ERROR);
+            assertThat(this.found(this.ask(client))).isEmpty();
+
+            client.open(this.uri("steps.xini"), "xini", STEPS + "own = ${ stride() }\n");
+            assertThat(this.found(this.ask(client))).containsExactly("steps.xini 5");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
