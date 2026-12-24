@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+script {
+    fn one() -> int = 1;
+}
+n: int = 3
+a: int = ${ <|>cost(self.n, one()) }

@@ -1,0 +1,2 @@
+Create function 'cost'	quickfix
+  2:15-2:15 "\n\nscript {\n    fn cost(value: int) -> int = todo();\n}\n"

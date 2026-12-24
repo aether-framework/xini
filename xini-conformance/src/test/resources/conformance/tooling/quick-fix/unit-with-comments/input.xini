@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+script {
+    fn q() -> int = 1;
+
+    // Points of life.
+    <|>unit Health {
+        hp = 1
+    } // starts full
+}
+a = ${ q() }
+h: Health = 3hp
