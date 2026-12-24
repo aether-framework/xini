@@ -1368,7 +1368,7 @@ final class MistakeFixes {
         if (diagnostic.message() instanceof final Message.Formatted formatted) {
             for (final Arg argument : formatted.args()) {
                 if (argument.name().equals(name)) {
-                    return "no value".equals(argument.value()) ? "()" : argument.value();
+                    return "no value".equals(argument.value()) ? "()" : HostDiagnostics.written(argument);
                 }
             }
         }

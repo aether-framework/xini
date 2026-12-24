@@ -21,6 +21,8 @@ import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes;
@@ -44,6 +46,9 @@ import java.util.Objects;
  * secondary label that cannot be translated is dropped. When the anchor cannot be translated the diagnostic loses all
  * labels: a diagnostic with labels needs a primary one, and the host places a locationless diagnostic at the start of
  * the requested file. Notes keep their kind and message and keep only their translated labels.
+ *
+ * <p>The client gets a message as text, in which a name or a value stands between backquotes. A backquote inside one is
+ * followed by {@link #JOINER}, so that the client can tell it from the one at the end.
  *
  * <p>A note that names an include above the file of the anchor is dropped: a check of that file alone does not have it,
  * and the host shows a mistake once only when both checks say the same about it. An include between other files keeps
@@ -70,6 +75,14 @@ final class HostDiagnostics {
             XiniIncludeCodes.TOO_MANY_INCLUDE_REQUESTS);
 
     /**
+     * The character behind a backquote that is part of a name or a value: a word joiner, which has no width.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String JOINER = "\u2060";
+
+    /**
      * Prevents construction of the static helper.
      *
      * @throws AssertionError always
@@ -91,7 +104,7 @@ final class HostDiagnostics {
     static Diagnostic translate(@NotNull final Diagnostic diagnostic, @NotNull final XiniEditorLoad load) {
         Objects.requireNonNull(diagnostic, "diagnostic");
         Objects.requireNonNull(load, "load");
-        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), diagnostic.message())
+        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), marked(diagnostic.message()))
                 .code(diagnostic.code());
         final Span anchor = diagnostic.anchorSpan();
         if (anchor != null && load.hostSpan(anchor) != null) {
@@ -115,7 +128,7 @@ final class HostDiagnostics {
                     labels.add(translated);
                 }
             }
-            Objects.requireNonNull(builder.child(Note.of(note.kind(), note.message(), labels)), "builder");
+            Objects.requireNonNull(builder.child(Note.of(note.kind(), marked(note.message()), labels)), "builder");
         }
         for (final Suggestion suggestion : diagnostic.suggestions()) {
             final Suggestion translated = load.hostSuggestion(suggestion);
@@ -165,6 +178,51 @@ final class HostDiagnostics {
     @Nullable
     private static Label translate(@NotNull final Label label, @NotNull final XiniEditorLoad load) {
         final Span span = load.hostSpan(label.span());
-        return span == null ? null : new Label(span, label.message(), label.style());
+        final Message message = label.message();
+        return span == null ? null : new Label(span, message == null ? null : marked(message), label.style());
+    }
+
+    /**
+     * Marks the backquotes inside the names and values of a message.
+     *
+     * @param message message of the load
+     * @return the message with {@link #JOINER} behind each of them, or the message itself when there is none
+     * @since 0.2.0
+     */
+    @NotNull
+    private static Message marked(@NotNull final Message message) {
+        if (!(message instanceof final Message.Formatted formatted)
+                || formatted.args().stream().noneMatch(HostDiagnostics::holdsBackquote)) {
+            return message;
+        }
+        return new Message.Formatted(formatted.template(), formatted.args().stream().map(argument ->
+                holdsBackquote(argument) ? new Arg(argument.name(), argument.value().replace("`", "`" + JOINER),
+                        argument.kind()) : argument).toList());
+    }
+
+    /**
+     * Returns the value of a part of a message as the load wrote it.
+     *
+     * @param argument the part, from a message of the load or from a translated one
+     * @return its value without the marks of the translation
+     * @since 0.2.0
+     */
+    @NotNull
+    static String written(@NotNull final Arg argument) {
+        return argument.value().replace("`" + JOINER, "`");
+    }
+
+    /**
+     * Reports whether a part of a message stands between backquotes and has one inside.
+     *
+     * @param argument the part
+     * @return whether its backquotes need a mark
+     * @since 0.2.0
+     */
+    private static boolean holdsBackquote(@NotNull final Arg argument) {
+        return switch (argument.kind()) {
+            case CODE, SYMBOL, TYPE, KEYWORD -> argument.value().contains("`");
+            case TEXT, PATH, NUMBER -> false;
+        };
     }
 }

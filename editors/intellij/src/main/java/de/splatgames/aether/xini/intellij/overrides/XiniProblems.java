@@ -98,11 +98,17 @@ final class XiniProblems {
             Pattern.compile("`.*` is (?:an? |of type )?([^`]+|`[^`]+`), but `.*` needs (`[^`]+`)");
 
     /**
-     * What stands between the quotes of a name. A backquote inside a word or between two blanks is part of the name,
-     * because no quote of the text stands there.
+     * A backquote that is part of a name: the server sets a word joiner behind it, which has no width.
      */
     @NotNull
-    private static final String QUOTED = "[^`]*(?:(?:(?<=\\w)`(?=\\w)|(?<= )`(?= ))[^`]*)*";
+    private static final String INNER = "`\u2060";
+
+    /**
+     * What stands between the quotes of a name. The quantifiers never give back what they took, so that a long name
+     * needs no deep stack.
+     */
+    @NotNull
+    private static final String QUOTED = "[^`]*+(?:" + INNER + "[^`]*+)*+";
 
     /**
      * A name in a text.
@@ -172,7 +178,7 @@ final class XiniProblems {
         for (final String line : lines(code, text)) {
             final Matcher place = PLACE.matcher(line);
             lines.add(NAME.matcher(place.matches() ? sentence(place.group(4)) + ": " + placeName(place)
-                    : sentence(line)).replaceAll("'$1'"));
+                    : sentence(line)).replaceAll("'$1'").replace(INNER, "`"));
         }
         return lines.toString();
     }
@@ -291,7 +297,7 @@ final class XiniProblems {
     private static String names(@NotNull final String text, @NotNull final String font) {
         return SPACED_NAME.matcher(StringUtil.escapeXmlEntities(text)).replaceAll(name -> Matcher.quoteReplacement(
                 "<span style=\"font-family: '" + StringUtil.escapeXmlEntities(font) + "'\">" + name.group(1)
-                        + name.group(2) + "</span>"));
+                        + name.group(2) + "</span>")).replace(INNER, "`");
     }
 
     /**

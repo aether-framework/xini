@@ -46,6 +46,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 import java.util.List;
@@ -124,6 +126,20 @@ final class XiniDiagnosticsTest {
                     XiniLanguageFeatures.create(), each)) {
                 assertThat(diagnostics(fixture)).extracting(XiniDiagnosticsTest::code).containsExactly("XINI1417");
             }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '#', ignoreLeadingAndTrailingWhitespace = false, value = {
+            "8080 |`8080 ` is a string, but `sp` needs `int`",
+            "a`b|`a`\u2060b` is a string, but `sp` needs `int`",
+            "a ` b|`a `\u2060 b` is a string, but `sp` needs `int`",
+            "`|``\u2060` is a string, but `sp` needs `int`"})
+    @DisplayName("a backquote inside a value is told from one that ends it")
+    void backquotesInValues(@NotNull final String value, @NotNull final String message) {
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\nsp: int = \"" + value + "\"\n",
+                XiniLanguageFeatures.create(), new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().message().toPlainString()).isEqualTo(message);
         }
     }
 

@@ -113,12 +113,23 @@ class XiniProblemsTest {
             "expected `int`, but this is `string` | Expected 'int', but this is 'string'",
             "`=` or `:` is missing after `port` | '=' or ':' is missing after 'port'",
             "one ` alone stays | One ` alone stays",
-            "`a`b` is a string, but `k` needs `int` | 'a`b' is a string, but 'k' needs 'int'",
-            "`a ` b` is a string, but `k` needs `int` | 'a ` b' is a string, but 'k' needs 'int'",
+            "`8080 ` is a string, but `k` needs `int` | '8080 ' is a string, but 'k' needs 'int'",
+            "`a`\u2060b` is a string, but `k` needs `int` | 'a`b' is a string, but 'k' needs 'int'",
+            "`a `\u2060 b` is a string, but `k` needs `int` | 'a ` b' is a string, but 'k' needs 'int'",
+            "``\u2060` is a string, but `k` needs `int` | '`' is a string, but 'k' needs 'int'",
             "a < b & c | A < b & c"})
     @DisplayName("starts with a capital and has its names in single quotes where only text is possible")
     void message(@NotNull final String text, @NotNull final String shown) {
         assertEquals(shown, XiniProblems.message(null, text));
+    }
+
+    @Test
+    @DisplayName("shows a value of many backquotes")
+    void manyBackquotes() {
+        assertEquals("'" + "`".repeat(20_000) + "' is a string",
+                XiniProblems.message(null, "`" + "`\u2060".repeat(20_000) + "` is a string"));
+        assertEquals("<html>" + NAME + "`".repeat(20_000) + "</span> is a string</html>",
+                tooltip(null, "`" + "`\u2060".repeat(20_000) + "` is a string"));
     }
 
     @Test
