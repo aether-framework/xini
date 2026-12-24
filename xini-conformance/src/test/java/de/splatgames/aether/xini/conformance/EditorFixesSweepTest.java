@@ -271,7 +271,20 @@ final class EditorFixesSweepTest {
             "a = ${ let n: float = [1.5][0]; n }",
             "a = ${ let n: long = [1][0] + 1; n }",
             "a = ${ let n: long = -[1][0]; n }",
-            "script { struct Pt { x: int } }\na = ${ let n: int = Pt { x: 1 }.x; n }");
+            "script { struct Pt { x: int } }\na = ${ let n: int = Pt { x: 1 }.x; n }",
+            // variables with a use in the middle of something
+            "a: int = ${ let n = self.port - 1; let m = 10 - n; m * n }",
+            "a: int = ${ let n = 7 - 2; let m = n - 1 - n; -n + m % n }",
+            "a: int = ${ let n = 2 > 1; let m = n && !n || n == true; if m { 1 } else { 2 } }",
+            "a: int = ${ let mut k = 1; let n = k + 1; k = 5; n * k }",
+            "a: int = ${ let mut k = 1; let n = 2; while k < 9 { k += n; }; let m = k; k = 0; m + k }",
+            "a: int = ${ let n = 10 / (self.port - 8080); if self.port > 1 { 3 } else { n } }",
+            "a: int = ${ let n = helper(2); let m = [n, 3]; m[0] + n }",
+            "a: int = ${ let n = 5; let f = |x: int| x * n; f(2) + { let n = 1; n } }",
+            "a: int = ${ let n: long = 5; let m: int? = 3; let k = n * 2; m ?? 1 }",
+            "script { struct Box { x: int } fn q(n: int) -> int { let x = n + 1; let b = Box { x }; b.x * x } }\n"
+                    + "a: int = ${ q(2) }",
+            "k = 1\na: int = ${ let n = self.k; let m = \"n is \\{n}\"; len(m) + n }");
 
     /**
      * Where the line stands.
@@ -315,6 +328,11 @@ final class EditorFixesSweepTest {
      * A whole statement, behind the start of a block or another statement.
      */
     private static final Pattern STATEMENT = Pattern.compile("(?<=[{;]\\s{1,9})[^\\s;{}][^;{}]*;");
+
+    /**
+     * What stands in front of the name of a variable.
+     */
+    private static final Pattern VARIABLE = Pattern.compile("\\blet\\s+(?:mut\\s+)?(?=\\w)");
 
     /**
      * A name, but no word that is part of the language.
@@ -721,6 +739,10 @@ final class EditorFixesSweepTest {
                     && server.count(folder + "/a.xini", REDUNDANT_CODE) != actions.stream()
                     .filter(action -> action.title().equals("Inline variable")).count();
             if (change == null) {
+                final Matcher variable = VARIABLE.matcher(text.substring(0, text.lastIndexOf("[z]")));
+                while (variable.find()) {
+                    actions.addAll(server.rewrites(folder + "/a.xini", text, variable.end(), variable.end()));
+                }
                 final Matcher statement = STATEMENT.matcher(text.substring(0, text.lastIndexOf("[z]")));
                 while (statement.find()) {
                     actions.addAll(server.rewrites(folder + "/a.xini", text, statement.start(), statement.end()));

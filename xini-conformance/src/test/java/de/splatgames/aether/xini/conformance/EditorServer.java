@@ -69,7 +69,7 @@ final class EditorServer implements AutoCloseable {
     private static final JsonObject CLIENT = JsonFields.requireObject(Json.parse("""
             {"workspace": {"workspaceEdit": {"documentChanges": true}}, "textDocument": {"codeAction": {
              "isPreferredSupport": true, "codeActionLiteralSupport": {"codeActionKind": {
-             "valueSet": ["quickfix", "refactor.rewrite"]}}}}}
+             "valueSet": ["quickfix", "refactor.rewrite", "refactor.inline"]}}}}}
             """));
 
     /**
@@ -434,7 +434,8 @@ final class EditorServer implements AutoCloseable {
                         .put("uri", this.folder + Objects.requireNonNull(file, "file")).build())
                 .put("range", JsonObject.builder().put("start", position(text, start)).put("end", position(text, end))
                         .build())
-                .put("context", Json.parse("{\"diagnostics\": [], \"only\": [\"refactor.rewrite\"]}"))
+                .put("context", Json.parse(
+                        "{\"diagnostics\": [], \"only\": [\"refactor.rewrite\", \"refactor.inline\"]}"))
                 .build());
         return answer instanceof final JsonArray sent ? sent.elements().stream().map(JsonFields::requireObject)
                 .map(action -> Action.of(action, text)).toList() : List.of();

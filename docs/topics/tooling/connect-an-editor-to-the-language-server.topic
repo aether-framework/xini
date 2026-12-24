@@ -136,6 +136,9 @@
             <li>A file at the INI level has no quick fixes.</li>
             <li>For selected statements of a script, <control>Surround with 'if'</control> has the kind
                 <code>refactor.rewrite</code>. Its condition is <code>todo()</code> until you write one.</li>
+            <li>At the name behind <code>let</code>, <control>Inline variable</control> writes the value at every use and
+                has the kind <code>refactor.inline</code>. It is not offered when the value calls a function of your
+                own, or when something it reads changes before the last use.</li>
         </list>
     </chapter>
     <chapter title="Find every use of a name" id="find-usages">
