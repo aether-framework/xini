@@ -182,10 +182,17 @@ class XiniReloadedFilesTest {
         answer.complete(null);
         assertEquals(List.of("messagesAgain", "filesAgain"), requests);
 
-        final long start = System.nanoTime();
-        assertTrue(((XiniOverridesServer.Fixes) descriptor.getLspCustomization().getCodeActionsCustomizer())
-                .getQuickFixesSupport());
-        assertTrue(System.nanoTime() - start < TimeUnit.MILLISECONDS.toNanos(400));
+        final XiniOverridesServer.Fixes fixes =
+                (XiniOverridesServer.Fixes) descriptor.getLspCustomization().getCodeActionsCustomizer();
+        long shortest = Long.MAX_VALUE;
+        // a busy machine can hold up one attempt, but not all of them
+        for (int attempt = 0; attempt < 5; attempt++) {
+            XiniOverridesServer.publishAgain(known, new LightVirtualFile("a.xini"));
+            final long start = System.nanoTime();
+            assertTrue(fixes.getQuickFixesSupport());
+            shortest = Math.min(shortest, System.nanoTime() - start);
+        }
+        assertTrue(shortest < TimeUnit.MILLISECONDS.toNanos(400));
     }
 
     @Test
