@@ -42,8 +42,11 @@ import java.util.List;
  * Leads from the use of a name to its declaration while the key for <i>Go to Declaration</i> is held.
  *
  * <p>The platform asks a language server only when an action such as <i>Go to Declaration</i> runs. The mouse over a
- * name is no action, so without this class the name is not underlined and has no hint. The class comes last among the
- * providers; whenever the platform asks the server itself, that answer counts.
+ * name is no action, so without this class the name is not underlined and has no hint.
+ *
+ * <p>The platform asks for each element from the smallest to the file and takes the first answer. Its own provider for
+ * language servers answers for the file, so this class does the same and comes last: whenever the platform asks the
+ * server itself, that answer counts.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -67,51 +70,54 @@ public final class XiniUses implements ImplicitReferenceProvider {
     @Override
     @Nullable
     public PsiSymbolReference getImplicitReference(@NotNull final PsiElement element, final int offset) {
-        if (element.getFirstChild() != null || !(element.getContainingFile() instanceof final XiniPsiFile file)
-                || element.getText().isBlank()) {
+        if (!(element instanceof final XiniPsiFile file)) {
             return null;
         }
+        final PsiElement word = file.findElementAt(offset);
         final VirtualFile shown = file.getOriginalFile().getVirtualFile();
-        if (shown == null) {
+        if (shown == null || word == null || !isWord(word.getText())) {
             return null;
         }
-        final TextRange range = element.getTextRange();
-        final XiniDocTarget target = XiniDocumentation.at(element.getProject(), shown, range.getStartOffset() + offset,
-                false);
+        final TextRange range = word.getTextRange();
+        final XiniDocTarget target = XiniDocumentation.at(file.getProject(), shown, offset, false);
         final XiniPage.Place place = target == null || target.page() == null ? null : target.page().foot();
         if (place == null || place.target() == null) {
             return null;
         }
         final XiniPage.Target declared = place.target();
-        final VirtualFile there = XiniDocLinks.file(element.getProject(), declared.uri());
+        final VirtualFile there = XiniDocLinks.file(file.getProject(), declared.uri());
         final int start = there == null ? -1
                 : XiniDocumentation.offset(there, declared.line(), declared.character());
         if (start < 0 || there.equals(shown) && range.contains(start)) {
             return null;
         }
-        return new Use(element, new Declared(element.getProject(), target.name(), target.page(), there, start));
+        return new Use(file, range, new Declared(file.getProject(), target.name(), target.page(), there, start));
+    }
+
+    /**
+     * Returns whether a text can be a name.
+     *
+     * <p>The server also answers right behind a name, where the next element already starts, such as the parenthesis of
+     * a call.
+     *
+     * @param text text of an element
+     * @return whether it starts like a name or a name in quotes
+     */
+    private static boolean isWord(@NotNull final String text) {
+        return !text.isEmpty() && (Character.isLetterOrDigit(text.charAt(0)) || "_\"'`".indexOf(text.charAt(0)) >= 0);
     }
 
     /**
      * The use of a name.
      *
-     * @param getElement element that is the name
+     * @param getElement file with the name
+     * @param getRangeInElement range of the name, which is underlined
      * @param declared declaration of the name
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Use(@NotNull PsiElement getElement, @NotNull Declared declared) implements PsiSymbolReference {
-
-        /**
-         * Returns the range that is underlined.
-         *
-         * @return the whole element
-         */
-        @Override
-        @NotNull
-        public TextRange getRangeInElement() {
-            return TextRange.from(0, this.getElement.getTextLength());
-        }
+    private record Use(@NotNull PsiElement getElement, @NotNull TextRange getRangeInElement, @NotNull Declared declared)
+            implements PsiSymbolReference {
 
         /**
          * Returns what the name stands for.

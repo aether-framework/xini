@@ -22,14 +22,9 @@ import com.intellij.platform.backend.documentation.DocumentationResult;
 import com.intellij.platform.backend.documentation.DocumentationTarget;
 import com.intellij.platform.backend.presentation.TargetPresentation;
 import com.intellij.pom.Navigatable;
-import com.intellij.ui.scale.ScaleContext;
-import com.intellij.util.IconUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
-import java.awt.Image;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -114,10 +109,6 @@ record XiniDocTarget(@NotNull Project project, @NotNull String name, @Nullable X
         if (this.page == null) {
             return null;
         }
-        final Icon icon = XiniFileType.INSTANCE.getIcon();
-        // An IDE without a window has icons without a size, which no image can have.
-        final Map<String, Image> images = icon.getIconWidth() <= 0 || icon.getIconHeight() <= 0 ? Map.of()
-                : Map.of(XiniPageHtml.FILE_ICON, IconUtil.toImage(icon, ScaleContext.create()));
-        return DocumentationResult.documentation(XiniPageHtml.html(this.project, this.page)).images(images);
+        return DocumentationResult.documentation(XiniPageHtml.html(this.project, this.page));
     }
 }

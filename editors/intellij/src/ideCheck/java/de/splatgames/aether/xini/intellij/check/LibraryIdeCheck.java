@@ -918,8 +918,10 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         for (final String[] entry : new String[][]{{"[server]", "Where the shop listens."},
                 {"port:", "Port of the shop"}, {"hosts", "Opens "}}) {
             final String hover = documentation(source, CONFIGURATION.indexOf(entry[0]) + 1, "XiniDocumentation");
+            // The icon of the file at the foot is the only picture; a comment cannot add one.
+            final String foreign = hover.replace("<div class=\"bottom\"><img src=\"data:image/svg+xml;base64,", "");
             this.expect("the hover of " + entry[0] + " has its documentation", hover.contains(entry[1])
-                    && !hover.contains("href=\"javascript") && !hover.contains("<img"), hover);
+                    && !hover.contains("href=\"javascript") && !foreign.contains("<img"), hover);
         }
     }
 

@@ -57,6 +57,12 @@ class XiniPageHtmlTest {
         public String word(@NotNull final String word, @NotNull final TextAttributesKey color, final boolean linked) {
             return "<em>" + word + "</em>";
         }
+
+        @Override
+        @NotNull
+        public String fileIcon() {
+            return XiniPageHtml.fileIcon(false);
+        }
     };
 
     @Test
@@ -69,7 +75,7 @@ class XiniPageHtmlTest {
 
         int before = -1;
         for (final String part : List.of("AllIcons.Nodes.Function", "shop.xini › [prices]", "fn a() -&gt; int",
-                "(Adds.)", "Returns:", "(the sum)", "src=\"http://xini.invalid/file.svg\"", "shop.xini, line 8")) {
+                "(Adds.)", "Returns:", "(the sum)", "src=\"data:image/svg+xml;base64,PHN2ZyB4", "shop.xini, line 8")) {
             assertTrue(html.indexOf(part) > before, part + " in " + html);
             before = html.indexOf(part);
         }
@@ -83,7 +89,7 @@ class XiniPageHtmlTest {
 
         assertFalse(html.contains("<table"), html);
         assertFalse(html.contains("()"), html);
-        assertFalse(html.contains("http://xini.invalid/file.svg"), html);
+        assertFalse(html.contains("<img"), html);
         assertTrue(html.contains("a = 1"), html);
     }
 

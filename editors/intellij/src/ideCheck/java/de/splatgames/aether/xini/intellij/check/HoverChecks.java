@@ -45,8 +45,6 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.ui.HintHint;
 import com.intellij.ui.JBColor;
-import com.intellij.util.JBHiDPIScaledImage;
-import com.intellij.util.SVGLoader;
 import org.jdom.JDOMException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -60,7 +58,6 @@ import javax.swing.UnsupportedLookAndFeelException;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
-import java.awt.Image;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -68,10 +65,14 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -84,6 +85,11 @@ import java.util.stream.Collectors;
  * @since 0.2.0
  */
 final class HoverChecks {
+
+    /**
+     * An icon of the platform in a page.
+     */
+    private static final Pattern ICON = Pattern.compile("<icon src=\"AllIcons\\.([^\"]+)\"");
 
     /**
      * File whose key is overridden.
@@ -225,8 +231,27 @@ final class HoverChecks {
                 themed.put(hover.getKey(), html(file, SHOP.indexOf(hover.getValue()) + 1));
             }
             themed.put("hint-function", hint(editor, file, call));
-            ApplicationManager.getApplication().invokeAndWait(() -> paint(project, editor, themed, tooltips,
-                    pictures));
+            final List<Picture> painted = new ArrayList<>();
+            ApplicationManager.getApplication().invokeAndWait(() -> lay(project, editor, themed, tooltips, painted));
+            // The panes load their icons beside the painting, so they are painted until the icons are there.
+            final int fill = "ExperimentalDark".equals(theme) ? 0x4F8A8E : 0x3D6F73;
+            final boolean complete = LibraryIdeCheck.await(() -> {
+                final AtomicBoolean drawn = new AtomicBoolean(true);
+                ApplicationManager.getApplication().invokeAndWait(() -> painted.forEach(picture -> {
+                    final BufferedImage image = save(picture.component(), picture.background(),
+                            pictures.resolve(picture.name()));
+                    if (picture.name().startsWith("hover-function") && !contains(image, fill)) {
+                        drawn.set(false);
+                    }
+                }));
+                return drawn.get();
+            });
+            this.check.expect("a documentation in " + theme + " shows the icon of the file", complete, painted.size());
+            ApplicationManager.getApplication().invokeAndWait(() -> painted.forEach(picture -> {
+                if (picture.component() instanceof final DocumentationHintEditorPane pane) {
+                    Disposer.dispose(pane);
+                }
+            }));
         }
         ApplicationManager.getApplication().invokeAndWait(() ->
                 EditorColorsManager.getInstance().setGlobalScheme(before));
@@ -388,58 +413,74 @@ final class HoverChecks {
     }
 
     /**
-     * Paints all pictures in the current theme.
+     * Lays all pictures out in the current theme.
      *
      * @param project project of the editor
      * @param editor an editor
      * @param pages the documentations by the names of their pictures
      * @param tooltips the messages by the names of their pictures
-     * @param pictures folder for the pictures
+     * @param pictures receives the pictures
      */
-    private static void paint(@NotNull final Project project, @NotNull final Editor editor,
+    private static void lay(@NotNull final Project project, @NotNull final Editor editor,
                               @NotNull final Map<String, String> pages, @NotNull final Map<String, String> tooltips,
-                              @NotNull final Path pictures) {
+                              @NotNull final List<Picture> pictures) {
         final boolean dark = !JBColor.isBright();
-        final Class<?> type = Objects.requireNonNull(editor.getVirtualFile()).getFileType().getClass();
         final String suffix = dark ? "-dark.png" : "-light.png";
         final Color background = Objects.requireNonNull(EditorColorsManager.getInstance().getGlobalScheme()
                 .getColor(EditorColors.DOCUMENTATION_COLOR));
         for (final Map.Entry<String, String> page : pages.entrySet()) {
             final DocumentationHintEditorPane pane = new DocumentationHintEditorPane(project, Map.of(),
-                    source -> icon(source, type, dark));
-            pane.setText(page.getValue().replace("<icon src=\"", "<img src=\"http://xini.invalid/"));
-            save(pane, background, pictures.resolve(page.getKey() + suffix));
-            Disposer.dispose(pane);
+                    source -> null);
+            pane.setText(ICON.matcher(page.getValue()).replaceAll(icon -> "<img src=\"" + icon(icon.group(1), dark)
+                    + "\""));
+            pane.setSize(560, 4_000);
+            pane.getPreferredSize();
+            pictures.add(new Picture(page.getKey() + suffix, pane, background));
         }
         for (final Map.Entry<String, String> tooltip : tooltips.entrySet()) {
             final HintHint hint = new HintHint(editor, new Point()).setAwtTooltip(true);
             final JEditorPane pane = LineTooltipRenderer.createEditorPane(tooltip.getValue(), hint,
                     new JLayeredPane(), false);
-            save(pane, hint.getTextBackground(), pictures.resolve(tooltip.getKey() + suffix));
+            pictures.add(new Picture(tooltip.getKey() + suffix, pane, hint.getTextBackground()));
         }
     }
 
     /**
-     * Loads an icon from its drawing, because an IDE without a window has no icons.
+     * Returns an icon of the platform as an address with its drawing, because an IDE without a window has no icons.
      *
-     * @param source name of the icon in the page
-     * @param type a class beside the drawing of the XINI file
+     * @param name group and name of the icon
      * @param dark whether the theme is dark
-     * @return the icon
+     * @return the address
      */
     @NotNull
-    private static Image icon(@NotNull final String source, @NotNull final Class<?> type, final boolean dark) {
-        final String[] names = source.substring(source.lastIndexOf('/') + 1).split("\\.");
-        final boolean platform = names.length == 3 && "AllIcons".equals(names[0]);
-        final String path = platform ? "expui/" + StringUtil.decapitalize(names[1]) + "/"
-                + StringUtil.decapitalize(names[2]) : "icons/xini";
-        final ClassLoader loader = (platform ? AllIcons.class : type).getClassLoader();
-        try (InputStream drawing = loader.getResourceAsStream(path + (dark ? "_dark.svg" : ".svg"))) {
-            return new JBHiDPIScaledImage(SVGLoader.load(Objects.requireNonNull(drawing, path), 2), 16, 16,
-                    BufferedImage.TYPE_INT_ARGB);
+    private static String icon(@NotNull final String name, final boolean dark) {
+        final String[] names = name.split("\\.");
+        final String path = "expui/" + StringUtil.decapitalize(names[0]) + "/" + StringUtil.decapitalize(names[1])
+                + (dark ? "_dark.svg" : ".svg");
+        try (InputStream drawing = AllIcons.class.getClassLoader().getResourceAsStream(path)) {
+            return "data:image/svg+xml;base64," + Base64.getEncoder()
+                    .encodeToString(Objects.requireNonNull(drawing, path).readAllBytes());
         } catch (final IOException failure) {
             throw new UncheckedIOException(failure);
         }
+    }
+
+    /**
+     * Returns whether a picture has a colour somewhere.
+     *
+     * @param image the picture
+     * @param color the colour without its transparency
+     * @return whether a point has it
+     */
+    private static boolean contains(@NotNull final BufferedImage image, final int color) {
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) & 0xFFFFFF) == color) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -448,8 +489,10 @@ final class HoverChecks {
      * @param component the component
      * @param background colour behind it
      * @param target file of the picture
+     * @return the picture
      */
-    private static void save(@NotNull final JComponent component, @NotNull final Color background,
+    @NotNull
+    private static BufferedImage save(@NotNull final JComponent component, @NotNull final Color background,
                              @NotNull final Path target) {
         component.setBackground(background);
         component.setSize(new Dimension(560, 4_000));
@@ -478,5 +521,18 @@ final class HoverChecks {
         } catch (final IOException failure) {
             throw new UncheckedIOException(failure);
         }
+        return image;
+    }
+
+    /**
+     * A component that becomes a picture.
+     *
+     * @param name name of the file
+     * @param component the component
+     * @param background colour behind it
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Picture(@NotNull String name, @NotNull JComponent component, @NotNull Color background) {
     }
 }

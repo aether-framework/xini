@@ -24,10 +24,15 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.HtmlBuilder;
 import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.ui.JBColor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 
@@ -43,12 +48,6 @@ import java.util.Objects;
  * @see XiniPage
  */
 final class XiniPageHtml {
-
-    /**
-     * Name under which a page shows the icon of XINI files.
-     */
-    @NotNull
-    static final String FILE_ICON = "http://xini.invalid/file.svg";
 
     /**
      * Prevents construction of the namespace.
@@ -110,7 +109,7 @@ final class XiniPageHtml {
             html.append(DocumentationMarkup.SECTIONS_TABLE.children(rows));
         }
         if (page.foot() != null) {
-            html.append(DocumentationMarkup.BOTTOM_ELEMENT.child(HtmlChunk.tag("img").attr("src", FILE_ICON))
+            html.append(DocumentationMarkup.BOTTOM_ELEMENT.child(HtmlChunk.tag("img").attr("src", style.fileIcon()))
                     .child(HtmlChunk.nbsp())
                     .child(link(page.foot().target(), HtmlChunk.text(page.foot().text()))));
         }
@@ -261,6 +260,25 @@ final class XiniPageHtml {
     }
 
     /**
+     * Writes the icon of XINI files as an address that holds the drawing itself.
+     *
+     * <p>The IDE reads any other address over the network and does not ask who made the page.
+     *
+     * @param dark whether the page has a dark background
+     * @return the address
+     */
+    @NotNull
+    static String fileIcon(final boolean dark) {
+        final String name = dark ? "/icons/xini_dark.svg" : "/icons/xini.svg";
+        try (InputStream drawing = XiniPageHtml.class.getResourceAsStream(name)) {
+            return "data:image/svg+xml;base64," + Base64.getEncoder()
+                    .encodeToString(Objects.requireNonNull(drawing, name).readAllBytes());
+        } catch (final IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+
+    /**
      * Writes texts and the words of a declaration as HTML.
      *
      * @author Erik Pförtner
@@ -287,6 +305,14 @@ final class XiniPageHtml {
          */
         @NotNull
         String word(@NotNull String word, @NotNull TextAttributesKey color, boolean linked);
+
+        /**
+         * Returns the address of the icon of XINI files.
+         *
+         * @return the address
+         */
+        @NotNull
+        String fileIcon();
     }
 
     /**
@@ -328,6 +354,17 @@ final class XiniPageHtml {
                 QuickDocHighlightingHelper.appendStyledSignatureFragment(html, word, color);
             }
             return html.toString();
+        }
+
+        /**
+         * Returns the icon of XINI files for the current theme.
+         *
+         * @return the address
+         */
+        @Override
+        @NotNull
+        public String fileIcon() {
+            return XiniPageHtml.fileIcon(!JBColor.isBright());
         }
     }
 }
