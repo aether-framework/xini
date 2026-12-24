@@ -292,6 +292,13 @@ final class ServerFeatureChecks {
         this.run(broken, "CodeCompletion");
         this.expectText(broken, "names are offered below an open bracket",
                 HEAD + "\nscript {\n    use world::grow;\n}\nb = [1, 2\na = ${ grow(|) }\n");
+
+        // The server has nothing to offer inside plain text. The IDE has to stay quiet then, also in its log.
+        final Editor plain = this.open(HEAD + "a = \"|\"\n");
+        this.type(plain, "gr");
+        this.run(plain, "CodeCompletion");
+        this.type(plain, "ow");
+        this.expectText(plain, "typing goes on where the server offers nothing", HEAD + "a = \"grow|\"\n");
     }
 
     /**
